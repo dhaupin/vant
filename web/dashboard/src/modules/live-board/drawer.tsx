@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { AppLink } from "../../frame/AppLink";
 import { useFocusTrap } from "../../frame/focus";
 import type { BoardEvent } from "../../frame/events";
+import { Help } from "../../frame/Tooltip";
 
 /**
  * Focused event detail drawer. It stays a plain side panel with a close
@@ -72,14 +73,16 @@ export function EventDetailDrawer({
             <h2 className="mt-0.5 text-base font-semibold">{familyLabel}</h2>
             <p className="mt-0.5 font-mono text-[10px] text-ink-soft">{timeText}</p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            data-testid="live-board-drawer-close"
-            className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
-          >
-            Close
-          </button>
+          <Help text="Close the event drawer and return to the row that opened it.">
+            <button
+              type="button"
+              onClick={onClose}
+              data-testid="live-board-drawer-close"
+              className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
+            >
+              Close
+            </button>
+          </Help>
         </div>
 
         <p className="mt-3 break-words text-sm text-ink-soft">{summary}</p>
@@ -93,19 +96,21 @@ export function EventDetailDrawer({
               {`Status: ${status}`}
             </span>
           ) : null}
-          <button
-            type="button"
-            onClick={onTogglePin}
-            aria-pressed={pinned}
-            data-testid="live-board-drawer-pin"
-            className={`rounded-md border px-2.5 py-1 text-xs ${
-              pinned
-                ? "border-accent/50 bg-accent/10 text-accent hover:bg-accent/15"
-                : "border-line text-ink-soft hover:bg-ink/5"
-            }`}
-          >
-            {pinned ? "Unpin event" : "Pin event"}
-          </button>
+          <Help text="Pin keeps this event at the top of the live board list, even when filters change. Unpin removes it from the pinned set.">
+            <button
+              type="button"
+              onClick={onTogglePin}
+              aria-pressed={pinned}
+              data-testid="live-board-drawer-pin"
+              className={`rounded-md border px-2.5 py-1 text-xs ${
+                pinned
+                  ? "border-accent/50 bg-accent/10 text-accent hover:bg-accent/15"
+                  : "border-line text-ink-soft hover:bg-ink/5"
+              }`}
+            >
+              {pinned ? "Unpin event" : "Pin event"}
+            </button>
+          </Help>
           {route ? (
             <AppLink
               to={route}
@@ -116,7 +121,9 @@ export function EventDetailDrawer({
           ) : null}
         </div>
 
-        <p className="mt-4 text-xs font-medium text-ink-soft">Full event data</p>
+        <Help text="The complete event payload the pod sent, shown as received. Long values wrap inside this panel.">
+          <p className="mt-4 text-xs font-medium text-ink-soft">Full event data</p>
+        </Help>
         <pre className="mt-1 flex-1 overflow-x-auto whitespace-pre-wrap break-words rounded border border-line bg-paper p-3 font-mono text-[10px] [overflow-wrap:anywhere]">
           {details}
         </pre>

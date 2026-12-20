@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ApiError, exec } from "../../api";
 import { Refusal } from "../../frame/Refusal";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery } from "../../frame/conn";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
+import { Help } from "../../frame/Tooltip";
 import { actionFailure } from "../../lib/action-result";
 import { plainGeometryAddress } from "../../lib/plain-display";
 import { HABITAT_ACTIONS, HabitatActionPanel } from "./actions";
@@ -198,7 +199,7 @@ function asError(error: unknown): ApiError | { message: string } {
   return error instanceof ApiError ? error : { message: error instanceof Error ? error.message : "The pod did not answer." };
 }
 
-function SummaryTile({ label, value }: { label: string; value: string | number }) {
+function SummaryTile({ label, value }: { label: ReactNode; value: string | number }) {
   return (
     <div className="rounded-lg border border-line bg-surface p-3">
       <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">{label}</p>
@@ -302,7 +303,11 @@ function AccessCheck({ enabled }: { enabled: boolean }) {
 
   return (
     <section className="mt-6" data-testid="habitat-access-check">
-      <h2 className="text-base font-semibold">Check access</h2>
+      <h2 className="text-base font-semibold">
+        <Help text="Ask the pod whether a user or agent can read or write one resource. This check does not change any access rule. The verdict comes from the pod's own policy and roles.">
+          Check access
+        </Help>
+      </h2>
       <p className="mt-0.5 text-xs text-ink-soft">
         Ask the pod whether a user or agent can read or write one resource. This
         check does not change any access rule.
@@ -313,7 +318,9 @@ function AccessCheck({ enabled }: { enabled: boolean }) {
         <>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
             <label className="text-xs text-ink-soft">
-              Resource
+              <Help text="The resource name to check, for example _brain:identity. Use the same name shown under Access boundaries.">
+                Resource
+              </Help>
               <input
                 value={resource}
                 onChange={(e) => setResource(e.target.value)}
@@ -322,7 +329,9 @@ function AccessCheck({ enabled }: { enabled: boolean }) {
               />
             </label>
             <label className="text-xs text-ink-soft">
-              Mode
+              <Help text="Choose read to ask for read access or write to ask for write access. The pod answers with an allow or deny verdict.">
+                Mode
+              </Help>
               <select
                 value={mode}
                 onChange={(e) => setMode(e.target.value === "write" ? "write" : "read")}
@@ -333,7 +342,9 @@ function AccessCheck({ enabled }: { enabled: boolean }) {
               </select>
             </label>
             <label className="text-xs text-ink-soft">
-              User or agent ID (optional)
+              <Help text="Optional. Enter the user or agent identity to test. Leave it empty to check with no user context.">
+                User or agent ID (optional)
+              </Help>
               <input
                 value={userId}
                 onChange={(e) => setUserId(e.target.value)}
@@ -342,7 +353,9 @@ function AccessCheck({ enabled }: { enabled: boolean }) {
               />
             </label>
             <label className="text-xs text-ink-soft">
-              Workspace (optional)
+              <Help text="Optional. Enter the workspace ID to test. Leave it empty when the resource is not workspace-scoped.">
+                Workspace (optional)
+              </Help>
               <input
                 value={workspace}
                 onChange={(e) => setWorkspace(e.target.value)}
@@ -351,7 +364,9 @@ function AccessCheck({ enabled }: { enabled: boolean }) {
               />
             </label>
             <label className="text-xs text-ink-soft sm:col-span-2">
-              Roles (optional, comma separated)
+              <Help text="Optional. Enter one or more role names separated by commas, for example admin, viewer. The pod checks the roles you provide here.">
+                Roles (optional, comma separated)
+              </Help>
               <input
                 value={roles}
                 onChange={(e) => setRoles(e.target.value)}
@@ -360,14 +375,16 @@ function AccessCheck({ enabled }: { enabled: boolean }) {
               />
             </label>
           </div>
-          <button
-            type="button"
-            onClick={() => void check()}
-            disabled={busy || !resource.trim()}
-            className="mt-3 rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
-          >
-            {busy ? "Checking…" : "Check access"}
-          </button>
+          <Help text="Send the access question to the pod. It changes no rule and saves nothing. A refusal keeps the pod's code and message.">
+            <button
+              type="button"
+              onClick={() => void check()}
+              disabled={busy || !resource.trim()}
+              className="mt-3 rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+            >
+              {busy ? "Checking…" : "Check access"}
+            </button>
+          </Help>
           {error ? (
             <p role="alert" className="mt-2 break-words text-sm text-err">
               {error}
@@ -450,23 +467,41 @@ function HabitatsBody({ caps }: { caps: Array<{ name: string; allowed?: boolean 
     <div>
       <div className="mt-4 flex flex-wrap items-start justify-between gap-3">
         <div className="grid flex-1 grid-cols-2 gap-2 sm:grid-cols-4">
-          <SummaryTile label="Workspaces" value={workspaceCount} />
-          <SummaryTile label="Boundaries" value={boundaryCount} />
-          <SummaryTile label="Current workspace" value={current ?? "none"} />
-          <SummaryTile label="Contexts" value={status.s === "ok" ? (status.data.contexts ?? 0) : "—"} />
+          <SummaryTile
+            label={<Help text="Number of isolated workspaces the pod reports.">Workspaces</Help>}
+            value={workspaceCount}
+          />
+          <SummaryTile
+            label={<Help text="Number of resource access rules reported by the pod.">Boundaries</Help>}
+            value={boundaryCount}
+          />
+          <SummaryTile
+            label={<Help text="The workspace this pod session is currently using, or none when none is active.">Current workspace</Help>}
+            value={current ?? "none"}
+          />
+          <SummaryTile
+            label={<Help text="Number of context scopes the pod reports for this workspace setup.">Contexts</Help>}
+            value={status.s === "ok" ? (status.data.contexts ?? 0) : "—"}
+          />
         </div>
-        <button
-          type="button"
-          onClick={() => setAttempt((n) => n + 1)}
-          disabled={loading}
-          className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
-        >
-          {loading ? "Refreshing…" : "Refresh"}
-        </button>
+        <Help text="Read the workspace status, workspace list, and access boundaries again from the pod. It changes nothing.">
+          <button
+            type="button"
+            onClick={() => setAttempt((n) => n + 1)}
+            disabled={loading}
+            className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+          >
+            {loading ? "Refreshing…" : "Refresh"}
+          </button>
+        </Help>
       </div>
 
       <section className="mt-6" data-testid="habitat-workspaces">
-        <h2 className="text-base font-semibold">Workspaces</h2>
+        <h2 className="text-base font-semibold">
+          <Help text="Workspaces are isolated containers for data, roles, and access rules. Each card shows the workspace owner, read and write rules, and any stored geometry address.">
+            Workspaces
+          </Help>
+        </h2>
         <p className="mt-0.5 text-xs text-ink-soft">
           Isolated containers for data, roles, and access rules.
         </p>
@@ -493,7 +528,11 @@ function HabitatsBody({ caps }: { caps: Array<{ name: string; allowed?: boolean 
       </section>
 
       <section className="mt-6" data-testid="habitat-boundaries">
-        <h2 className="text-base font-semibold">Access boundaries</h2>
+        <h2 className="text-base font-semibold">
+          <Help text="Access boundaries are the rules that decide which roles or users can read or write each resource. An empty list means the pod uses its default policy.">
+            Access boundaries
+          </Help>
+        </h2>
         <p className="mt-0.5 text-xs text-ink-soft">
           Rules that decide who can read or write each resource.
         </p>
@@ -519,7 +558,11 @@ function HabitatsBody({ caps }: { caps: Array<{ name: string; allowed?: boolean 
       <HabitatActionPanel caps={caps} onChanged={() => setAttempt((n) => n + 1)} />
 
       <section className="mt-6 rounded-lg border border-line bg-surface p-4 text-sm">
-        <h2 className="font-semibold">Pod host CLI remains available</h2>
+        <h2 className="font-semibold">
+          <Help text="These commands on the pod host do the same workspace, role, and policy work as the panel above. Use them when the dashboard seat cannot run the action or when you prefer the host shell.">
+            Pod host CLI remains available
+          </Help>
+        </h2>
         <p className="mt-1 text-ink-soft">
           Workspace, role, policy, and token changes are available above to an
           operator seat. The pod host CLI remains an alternative:
@@ -542,7 +585,7 @@ export default function Habitats() {
   if (!open) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">Habitats</h1>
+        <h1 className="text-lg font-semibold"><Help text="Habitats separate workspaces, roles, access boundaries, and habitat tokens. The pod owns every record; this page reads them and sends operator actions through the pod door.">Habitats</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         <NotConnected why="No account is signed in yet. Sign in to see habitats." />
       </div>
@@ -551,7 +594,7 @@ export default function Habitats() {
   if (!operatorSeat) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">Habitats</h1>
+        <h1 className="text-lg font-semibold"><Help text="Habitats separate workspaces, roles, access boundaries, and habitat tokens. The pod owns every record; this page reads them and sends operator actions through the pod door.">Habitats</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         <div className="mt-4 rounded-lg border border-line bg-surface p-4 text-sm">
           <p className="font-medium">Viewing habitats needs admin access</p>
@@ -569,7 +612,7 @@ export default function Habitats() {
     if (e.kind === "network") {
       return (
         <div>
-          <h1 className="text-lg font-semibold">Habitats</h1>
+          <h1 className="text-lg font-semibold"><Help text="Habitats separate workspaces, roles, access boundaries, and habitat tokens. The pod owns every record; this page reads them and sends operator actions through the pod door.">Habitats</Help></h1>
           <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
           <NotConnected why="The pod is not reachable, so habitats cannot be shown." />
         </div>
@@ -580,7 +623,7 @@ export default function Habitats() {
   if (toolsQ.isPending) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">Habitats</h1>
+        <h1 className="text-lg font-semibold"><Help text="Habitats separate workspaces, roles, access boundaries, and habitat tokens. The pod owns every record; this page reads them and sends operator actions through the pod door.">Habitats</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         <PanelSkeleton rows={4} />
       </div>
@@ -594,7 +637,7 @@ export default function Habitats() {
   if (!caps.some((cap) => cap.allowed !== false)) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">Habitats</h1>
+        <h1 className="text-lg font-semibold"><Help text="Habitats separate workspaces, roles, access boundaries, and habitat tokens. The pod owns every record; this page reads them and sends operator actions through the pod door.">Habitats</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         <NotConnected why="This account cannot use habitat actions on this pod. Use the pod host CLI instead." />
       </div>
@@ -603,7 +646,7 @@ export default function Habitats() {
 
   return (
     <div>
-      <h1 className="text-lg font-semibold">Habitats</h1>
+      <h1 className="text-lg font-semibold"><Help text="Habitats separate workspaces, roles, access boundaries, and habitat tokens. The pod owns every record; this page reads them and sends operator actions through the pod door.">Habitats</Help></h1>
       <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
       <HabitatsBody caps={caps} />
     </div>

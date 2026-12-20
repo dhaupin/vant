@@ -9,6 +9,7 @@ import {
   toolsByPrefix,
 } from "../../frame/conn";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
+import { Help } from "../../frame/Tooltip";
 import { actionResult } from "../../lib/action-result";
 
 /**
@@ -206,7 +207,9 @@ export function actionOutcome(raw: unknown, successText = "The pod accepted the 
 function CliNote() {
   return (
     <div className="mt-4 rounded-lg border border-line bg-surface p-4 text-sm">
-      <p className="font-medium">Where schedules live</p>
+      <Help text="The Schedules page reads and changes only timers held by the running pod process. For durable or real command jobs, use the pod host CLI or a real crontab entry.">
+        <p className="font-medium">Where schedules live</p>
+      </Help>
       <p className="mt-1 text-ink-soft">
         This list is the current pod process. A job created here is a log-only
         timer. A CLI add is one-shot and does not persist after that command
@@ -264,14 +267,18 @@ export function ScheduleForm({
 
   return (
     <section className="mt-4 rounded-lg border border-line bg-surface p-4 text-sm" data-testid="schedule-create">
-      <h2 className="font-semibold">Create a log-only timer</h2>
+      <Help text="cron_schedule creates a timer that only writes a log line. It cannot run a command or task. A pod refusal is shown below the form.">
+        <h2 className="font-semibold">Create a log-only timer</h2>
+      </Help>
       <p className="mt-1 text-xs text-ink-soft">
         The door&apos;s <code>cron_schedule</code> only writes a log line. It does not
         run a command or task. Use the pod host CLI for real jobs.
       </p>
       <form className="mt-3 grid gap-3 sm:grid-cols-3" onSubmit={submit}>
         <label className="text-xs font-medium text-ink-soft">
-          Job ID
+          <Help text="A unique name for the timer, up to 100 characters. It identifies the job in the list and in cron_run and cron_cancel calls.">
+            <span>Job ID</span>
+          </Help>
           <input
             value={id}
             onChange={(event) => setId(event.target.value)}
@@ -280,7 +287,9 @@ export function ScheduleForm({
           />
         </label>
         <label className="text-xs font-medium text-ink-soft">
-          Interval (ms)
+          <Help text="Whole milliseconds between runs, from 1000 to 86400000. For example, 60000 is one minute.">
+            <span>Interval (ms)</span>
+          </Help>
           <input
             value={intervalText}
             onChange={(event) => setIntervalText(event.target.value)}
@@ -295,15 +304,19 @@ export function ScheduleForm({
             checked={enabled}
             onChange={(event) => setEnabled(event.target.checked)}
           />
-          Start enabled
+          <Help text="When checked, the timer starts enabled. Uncheck to create it paused.">
+            <span>Start enabled</span>
+          </Help>
         </label>
-        <button
-          type="submit"
-          disabled={busy}
-          className="rounded bg-accent px-3 py-1.5 text-sm font-medium text-paper hover:bg-accent-deep disabled:opacity-50 sm:col-span-3 sm:w-fit"
-        >
-          {busy ? "Creating…" : "Create log-only timer"}
-        </button>
+        <Help text="Creates the timer with cron_schedule in this pod process. The answer or refusal appears below.">
+          <button
+            type="submit"
+            disabled={busy}
+            className="rounded bg-accent px-3 py-1.5 text-sm font-medium text-paper hover:bg-accent-deep disabled:opacity-50 sm:col-span-3 sm:w-fit"
+          >
+            {busy ? "Creating…" : "Create log-only timer"}
+          </button>
+        </Help>
       </form>
       {out ? (
         <p
@@ -381,73 +394,103 @@ export function JobRow({
       data-testid="schedule-row"
     >
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <span className="break-all font-mono text-xs font-medium">{job.id}</span>
-        <span
-          className={
-            job.enabled
-              ? "rounded-full border border-moss/40 bg-moss/10 px-2 py-0.5 text-[10px] text-moss"
-              : "rounded-full border border-line px-2 py-0.5 text-[10px] text-ink-soft"
-          }
-        >
-          {job.enabled ? "Enabled" : "Paused"}
-        </span>
-        {interval ? <span className="text-xs text-ink-soft">{interval}</span> : null}
+        <Help text="The job ID used to run or cancel this timer.">
+          <span className="break-all font-mono text-xs font-medium">{job.id}</span>
+        </Help>
+        <Help text={job.enabled ? "The timer is enabled and can fire on its interval." : "The timer is paused and will not fire until enabled again."}>
+          <span
+            className={
+              job.enabled
+                ? "rounded-full border border-moss/40 bg-moss/10 px-2 py-0.5 text-[10px] text-moss"
+                : "rounded-full border border-line px-2 py-0.5 text-[10px] text-ink-soft"
+            }
+          >
+            {job.enabled ? "Enabled" : "Paused"}
+          </span>
+        </Help>
+        {interval ? (
+          <Help text="The interval the pod reported for this timer.">
+            <span className="text-xs text-ink-soft">{interval}</span>
+          </Help>
+        ) : null}
         {job.brain ? (
-          <span className="text-[10px] text-ink-soft">Brain: {job.brain}</span>
+          <Help text="The brain this timer is bound to. A brain-bound timer only fires when its brain is active.">
+            <span className="text-[10px] text-ink-soft">Brain: {job.brain}</span>
+          </Help>
         ) : null}
       </div>
-      <p className="mt-1 text-xs text-ink-soft">
-        Runs: {job.runs} · Last run: {formatWhen(job.lastRun)} · Outcome:{" "}
-        {job.lastOutcome ?? "not reported"}
-        {job.failures > 0 ? ` · Failures: ${job.failures}` : ""}
-        {job.skips > 0 ? ` · Skipped: ${job.skips}` : ""}
-      </p>
+      <Help text="Run counts and the last outcome as the pod reports them. A missing outcome means the pod did not record one for the last run.">
+        <p className="mt-1 text-xs text-ink-soft">
+          Runs: {job.runs} · Last run: {formatWhen(job.lastRun)} · Outcome:{" "}
+          {job.lastOutcome ?? "not reported"}
+          {job.failures > 0 ? ` · Failures: ${job.failures}` : ""}
+          {job.skips > 0 ? ` · Skipped: ${job.skips}` : ""}
+        </p>
+      </Help>
       {job.nextRun ? (
-        <p className="mt-1 text-xs text-ink-soft">Next run: {formatWhen(job.nextRun)}</p>
+        <Help text="The next time the pod expects this job to run, when it reports one.">
+          <p className="mt-1 text-xs text-ink-soft">Next run: {formatWhen(job.nextRun)}</p>
+        </Help>
       ) : null}
-      {lease ? <p className="mt-1 text-xs text-ink-soft">{lease}</p> : null}
-      {authority ? <p className="mt-1 text-xs text-ink-soft">{authority}</p> : null}
+      {lease ? (
+        <Help text="A held lease stops two processes from running the same job at once. An expired lease lets the next run take over.">
+          <p className="mt-1 text-xs text-ink-soft">{lease}</p>
+        </Help>
+      ) : null}
+      {authority ? (
+        <Help text="Who created this timer, which capabilities it carries, and when that authority expires.">
+          <p className="mt-1 text-xs text-ink-soft">{authority}</p>
+        </Help>
+      ) : null}
       {canRun || canCancel ? (
         <div className="mt-2 flex flex-wrap gap-2">
           {canRun ? (
-            <button
-              type="button"
-              onClick={() => void runNow()}
-              disabled={busy !== null}
-              className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
-            >
-              {busy === "run" ? "Running…" : "Run now"}
-            </button>
+            <Help text="Runs this timer immediately with cron_run and shows the pod's answer or refusal below.">
+              <button
+                type="button"
+                onClick={() => void runNow()}
+                disabled={busy !== null}
+                className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+              >
+                {busy === "run" ? "Running…" : "Run now"}
+              </button>
+            </Help>
           ) : null}
           {canCancel ? (
             confirming ? (
               <>
+                <Help text="Confirming cancels this timer in the pod process now. The job cannot be resumed from this page after it is cancelled.">
+                  <button
+                    type="button"
+                    onClick={() => void cancel()}
+                    disabled={busy !== null}
+                    className="rounded border border-err/40 px-2 py-1 text-xs text-err hover:bg-err/5 disabled:opacity-50"
+                  >
+                    {busy === "cancel" ? "Cancelling…" : "Confirm cancel"}
+                  </button>
+                </Help>
+                <Help text="Closes the cancel prompt and leaves the timer as it is.">
+                  <button
+                    type="button"
+                    onClick={() => setConfirming(false)}
+                    disabled={busy !== null}
+                    className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+                  >
+                    Keep job
+                  </button>
+                </Help>
+              </>
+            ) : (
+              <Help text="Asks for confirmation, then cancels this timer with cron_cancel. The pod keeps no history for a cancelled timer.">
                 <button
                   type="button"
                   onClick={() => void cancel()}
                   disabled={busy !== null}
-                  className="rounded border border-err/40 px-2 py-1 text-xs text-err hover:bg-err/5 disabled:opacity-50"
-                >
-                  {busy === "cancel" ? "Cancelling…" : "Confirm cancel"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirming(false)}
-                  disabled={busy !== null}
                   className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
                 >
-                  Keep job
+                  Cancel job
                 </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                onClick={() => void cancel()}
-                disabled={busy !== null}
-                className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
-              >
-                Cancel job
-              </button>
+              </Help>
             )
           ) : null}
         </div>
@@ -522,18 +565,22 @@ function SchedulesBody({
     <div>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-lg font-semibold">Schedules</h1>
+          <Help text={INTRO}>
+            <h1 className="text-lg font-semibold">Schedules</h1>
+          </Help>
           <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         </div>
-        <button
-          type="button"
-          data-testid="schedules-refresh"
-          onClick={refresh}
-          disabled={state.s === "loading"}
-          className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
-        >
-          {state.s === "loading" ? "Refreshing…" : "Refresh"}
-        </button>
+        <Help text="Reads the pod's current timer list again with cron_list.">
+          <button
+            type="button"
+            data-testid="schedules-refresh"
+            onClick={refresh}
+            disabled={state.s === "loading"}
+            className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+          >
+            {state.s === "loading" ? "Refreshing…" : "Refresh"}
+          </button>
+        </Help>
       </div>
 
       {state.s === "loading" ? (
@@ -575,9 +622,11 @@ function SchedulesBody({
 
       {state.s === "ok" && jobs.length > 0 ? (
         <>
-          <p className="mt-4 text-xs text-ink-soft">
-            {jobs.length} schedule{jobs.length === 1 ? "" : "s"} · {enabled} enabled
-          </p>
+          <Help text="How many jobs the pod returned for this process, and how many of them are enabled.">
+            <p className="mt-4 text-xs text-ink-soft">
+              {jobs.length} schedule{jobs.length === 1 ? "" : "s"} · {enabled} enabled
+            </p>
+          </Help>
           <ul className="mt-2 space-y-2">
             {jobs.map((job) => (
               <JobRow
@@ -605,7 +654,9 @@ export default function Schedules() {
   if (!open) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">Schedules</h1>
+        <Help text={INTRO}>
+          <h1 className="text-lg font-semibold">Schedules</h1>
+        </Help>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         <div className="mt-4">
           <NotConnected why="No account is signed in yet. Sign in to see schedules." />
@@ -617,10 +668,14 @@ export default function Schedules() {
   if (!operatorSeat) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">Schedules</h1>
+        <Help text={INTRO}>
+          <h1 className="text-lg font-semibold">Schedules</h1>
+        </Help>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         <div className="mt-4 rounded-lg border border-line bg-surface p-4 text-sm">
-          <p className="font-medium">Reading schedules needs admin access</p>
+          <Help text="Reading the pod's timer list is an admin action. Bind an operator seat in Settings to view schedules.">
+            <p className="font-medium">Reading schedules needs admin access</p>
+          </Help>
           <p className="mt-1 text-ink-soft">
             Your current seat cannot read the pod&apos;s schedules. Sign in with
             an admin account and bind an operator seat in Settings to view them.
@@ -634,7 +689,9 @@ export default function Schedules() {
     const error = toolsQ.error as ApiError;
     return (
       <div>
-        <h1 className="text-lg font-semibold">Schedules</h1>
+        <Help text={INTRO}>
+          <h1 className="text-lg font-semibold">Schedules</h1>
+        </Help>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         <div className="mt-4">
           {error.kind === "network" ? (
@@ -650,7 +707,9 @@ export default function Schedules() {
   if (toolsQ.isPending) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">Schedules</h1>
+        <Help text={INTRO}>
+          <h1 className="text-lg font-semibold">Schedules</h1>
+        </Help>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         <div className="mt-4">
           <PanelSkeleton rows={3} />
@@ -663,7 +722,9 @@ export default function Schedules() {
   if (!caps.some((cap) => cap.name === "cron_list")) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">Schedules</h1>
+        <Help text={INTRO}>
+          <h1 className="text-lg font-semibold">Schedules</h1>
+        </Help>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         <div className="mt-4">
           <NotConnected why="This account cannot read schedules on this pod. Use vant cron list on the pod host instead." />

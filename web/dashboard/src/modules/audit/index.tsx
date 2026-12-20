@@ -372,7 +372,9 @@ export default function Audit() {
 
   return (
     <div>
-      <h1 className="text-lg font-semibold">Audit</h1>
+      <Help text="Audit has four sections: this app's own event inbox, the connection breakers, the pod audit ledger, and other audit actions. Each section shows the real answer; empty stays empty.">
+        <h1 className="text-lg font-semibold">Audit</h1>
+      </Help>
       <p className="mt-1 text-sm text-ink-soft">
         See what this app recorded, the pod's event history, and connection
         breakers. Each section shows the pod's own answer. An empty list stays
@@ -398,7 +400,9 @@ export default function Audit() {
         </div>
       )}
 
-      <h2 className="mt-8 text-sm font-semibold">Pod event history</h2>
+      <Help text="Reads the active pod's audit ledger through vant_audit_list. The pod returns the newest entries up to the chosen limit.">
+        <h2 className="mt-8 text-sm font-semibold">Pod event history</h2>
+      </Help>
       {!open ? (
         <div className="mt-3" data-testid="pod-audit-tools-no-seat">
           <NotConnected why="You are not connected yet. Sign in or add a guest token in Settings to read the pod's event history." />
@@ -435,7 +439,9 @@ export default function Audit() {
 
       {operatorSeat && toolsQ.isSuccess && other.length > 0 ? (
         <>
-          <h2 className="mt-6 text-sm font-semibold">More audit actions</h2>
+          <Help text="Other audit-related tools this pod exposes to an operator seat. Open one to review and call it.">
+            <h2 className="mt-6 text-sm font-semibold">More audit actions</h2>
+          </Help>
           <p className="mt-1 text-xs text-ink-soft">
             Other audit actions this pod offers. Open one to see what it needs.
           </p>
@@ -515,29 +521,33 @@ export function PodAuditLedgerPanel({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <label className="flex items-center gap-1 text-xs text-ink-soft">
-            Show
-            <select
-              aria-label="Pod audit entry limit"
-              value={limit}
-              onChange={(e) => onLimit?.(Number(e.target.value))}
-              className="rounded border border-line bg-paper px-1.5 py-1 text-xs"
+          <Help text="Choose how many newest entries the pod returns. Changing the limit clears the current search and event filter.">
+            <label className="flex items-center gap-1 text-xs text-ink-soft">
+              Show
+              <select
+                aria-label="Pod audit entry limit"
+                value={limit}
+                onChange={(e) => onLimit?.(Number(e.target.value))}
+                className="rounded border border-line bg-paper px-1.5 py-1 text-xs"
+              >
+                {LIMIT_OPTIONS.map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </Help>
+          <Help text="Reads the pod audit ledger again with the current limit.">
+            <button
+              type="button"
+              onClick={() => onRefresh?.()}
+              disabled={state.s === "loading"}
+              className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
             >
-              {LIMIT_OPTIONS.map((n) => (
-                <option key={n} value={n}>
-                  {n}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button
-            type="button"
-            onClick={() => onRefresh?.()}
-            disabled={state.s === "loading"}
-            className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
-          >
-            Refresh
-          </button>
+              Refresh
+            </button>
+          </Help>
         </div>
       </div>
 
@@ -559,9 +569,11 @@ export function PodAuditLedgerPanel({
 
       {state.s === "ok" ? (
         <>
-          <p className="mt-2 text-xs text-ink-soft" data-testid="pod-audit-counts">
-            Total in ledger: {state.total} · Returned: {entries.length} · Shown: {shown.length}
-          </p>
+          <Help text="Total is the pod's ledger count. Returned is how many entries the pod sent for the chosen limit. Shown is how many remain after search and event filters.">
+            <p className="mt-2 text-xs text-ink-soft" data-testid="pod-audit-counts">
+              Total in ledger: {state.total} · Returned: {entries.length} · Shown: {shown.length}
+            </p>
+          </Help>
 
           {entries.length === 0 ? (
             <div className="mt-3" data-testid="pod-audit-empty">
@@ -578,26 +590,30 @@ export function PodAuditLedgerPanel({
           ) : (
             <>
               <div className="mt-3 flex flex-wrap gap-2">
-                <input
-                  aria-label="Search pod audit entries"
-                  placeholder="Search events or details..."
-                  value={search}
-                  onChange={(e) => onSearch?.(e.target.value)}
-                  className="min-w-[12rem] flex-1 rounded border border-line bg-paper px-2 py-1 text-xs"
-                />
-                <select
-                  aria-label="Filter by event"
-                  value={effectiveAction}
-                  onChange={(e) => onAction?.(e.target.value)}
-                  className="rounded border border-line bg-paper px-1.5 py-1 text-xs"
-                >
-                  <option value="all">All events</option>
-                  {actions.map((name) => (
-                    <option key={name} value={name}>
-                      {name}
-                    </option>
-                  ))}
-                </select>
+                <Help text="Narrows the returned rows by action name, data text, or timestamp. The search stays in the page link.">
+                  <input
+                    aria-label="Search pod audit entries"
+                    placeholder="Search events or details..."
+                    value={search}
+                    onChange={(e) => onSearch?.(e.target.value)}
+                    className="min-w-[12rem] flex-1 rounded border border-line bg-paper px-2 py-1 text-xs"
+                  />
+                </Help>
+                <Help text="Show only entries with one action name. The choices come from the entries the pod returned.">
+                  <select
+                    aria-label="Filter by event"
+                    value={effectiveAction}
+                    onChange={(e) => onAction?.(e.target.value)}
+                    className="rounded border border-line bg-paper px-1.5 py-1 text-xs"
+                  >
+                    <option value="all">All events</option>
+                    {actions.map((name) => (
+                      <option key={name} value={name}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                </Help>
               </div>
 
               {onSaveFilter || savedFilters.length > 0 ? (
@@ -606,9 +622,11 @@ export function PodAuditLedgerPanel({
                   data-testid="pod-audit-saved-filters"
                 >
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
-                      Saved filters
-                    </span>
+                    <Help text="Saved filters store the search text, event filter, and limit in this browser for this property and seat. They store no audit data.">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
+                        Saved filters
+                      </span>
+                    </Help>
                     {savedFilters.length === 0 ? (
                       <span className="text-[10px] text-ink-soft">
                         No saved filters for this seat yet.
@@ -622,25 +640,29 @@ export function PodAuditLedgerPanel({
                           key={filter.id}
                           className="inline-flex overflow-hidden rounded border border-line bg-surface text-xs"
                         >
-                          <button
-                            type="button"
-                            onClick={() => onApplyFilter?.(filter)}
-                            data-testid={`audit-saved-apply-${filter.id}`}
-                            className="px-2 py-0.5 hover:bg-ink/5"
-                            title={`Apply ${filter.name}`}
-                          >
-                            {filter.name}
-                          </button>
-                          {onDeleteFilter ? (
+                          <Help text={`Applies the saved filter "${filter.name}" to the ledger view.`}>
                             <button
                               type="button"
-                              onClick={() => onDeleteFilter(filter.id)}
-                              aria-label={`Delete saved filter ${filter.name}`}
-                              data-testid={`audit-saved-delete-${filter.id}`}
-                              className="border-l border-line px-1.5 text-ink-soft hover:text-err"
+                              onClick={() => onApplyFilter?.(filter)}
+                              data-testid={`audit-saved-apply-${filter.id}`}
+                              className="px-2 py-0.5 hover:bg-ink/5"
+                              title={`Apply ${filter.name}`}
                             >
-                              ×
+                              {filter.name}
                             </button>
+                          </Help>
+                          {onDeleteFilter ? (
+                            <Help text={`Removes the saved filter "${filter.name}" from this browser.`}>
+                              <button
+                                type="button"
+                                onClick={() => onDeleteFilter(filter.id)}
+                                aria-label={`Delete saved filter ${filter.name}`}
+                                data-testid={`audit-saved-delete-${filter.id}`}
+                                className="border-l border-line px-1.5 text-ink-soft hover:text-err"
+                              >
+                                ×
+                              </button>
+                            </Help>
                           ) : null}
                         </span>
                       ))}
@@ -657,22 +679,26 @@ export function PodAuditLedgerPanel({
                         setPresetName("");
                       }}
                     >
-                      <input
-                        aria-label="Saved filter name"
-                        placeholder="Name this filter..."
-                        maxLength={60}
-                        value={presetName}
-                        onChange={(e) => setPresetName(e.target.value)}
-                        className="min-w-[10rem] flex-1 rounded border border-line bg-paper px-2 py-1 text-xs"
-                      />
-                      <button
-                        type="submit"
-                        disabled={!presetName.trim()}
-                        data-testid="audit-saved-save"
-                        className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
-                      >
-                        Save filter
-                      </button>
+                      <Help text="Give the current filter set a name of up to 60 characters. Saving the same name updates that saved filter.">
+                        <input
+                          aria-label="Saved filter name"
+                          placeholder="Name this filter..."
+                          maxLength={60}
+                          value={presetName}
+                          onChange={(e) => setPresetName(e.target.value)}
+                          className="min-w-[10rem] flex-1 rounded border border-line bg-paper px-2 py-1 text-xs"
+                        />
+                      </Help>
+                      <Help text="Saves the current search text, event filter, and limit under this name in this browser.">
+                        <button
+                          type="submit"
+                          disabled={!presetName.trim()}
+                          data-testid="audit-saved-save"
+                          className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+                        >
+                          Save filter
+                        </button>
+                      </Help>
                     </form>
                   ) : null}
                   <p className="mt-1 text-[10px] text-ink-soft">
@@ -695,27 +721,33 @@ export function PodAuditLedgerPanel({
                   className="mt-2 flex flex-wrap items-center gap-2"
                   data-testid="pod-audit-export"
                 >
-                  <span className="text-[10px] text-ink-soft">
-                    Export shown rows (no data added):
-                  </span>
-                  <button
-                    type="button"
-                    disabled={shown.length === 0}
-                    onClick={() => onExport("csv", shown)}
-                    data-testid="pod-audit-export-csv"
-                    className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
-                  >
-                    CSV
-                  </button>
-                  <button
-                    type="button"
-                    disabled={shown.length === 0}
-                    onClick={() => onExport("json", shown)}
-                    data-testid="pod-audit-export-json"
-                    className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
-                  >
-                    JSON
-                  </button>
+                  <Help text="Exports only the rows shown after search and filters. The file is built in this browser and adds no data.">
+                    <span className="text-[10px] text-ink-soft">
+                      Export shown rows (no data added):
+                    </span>
+                  </Help>
+                  <Help text="Downloads the shown entries as a CSV file.">
+                    <button
+                      type="button"
+                      disabled={shown.length === 0}
+                      onClick={() => onExport("csv", shown)}
+                      data-testid="pod-audit-export-csv"
+                      className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+                    >
+                      CSV
+                    </button>
+                  </Help>
+                  <Help text="Downloads the shown entries as a JSON file.">
+                    <button
+                      type="button"
+                      disabled={shown.length === 0}
+                      onClick={() => onExport("json", shown)}
+                      data-testid="pod-audit-export-json"
+                      className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+                    >
+                      JSON
+                    </button>
+                  </Help>
                 </div>
               ) : null}
 
@@ -756,17 +788,21 @@ export function PodAuditLedgerPanel({
                           {entry.action}
                         </span>
                         {entry.seq !== null ? (
-                          <span className="font-mono text-[10px] text-ink-soft">
-                            seq {entry.seq}
-                          </span>
+                          <Help text="The entry's position in the pod's audit chain, starting from 1.">
+                            <span className="font-mono text-[10px] text-ink-soft">
+                              seq {entry.seq}
+                            </span>
+                          </Help>
                         ) : null}
                         {entry.hash ? (
-                          <span
-                            className="font-mono text-[10px] text-ink-soft"
-                            title={entry.hash}
-                          >
-                            hash {entry.hash.slice(0, 8)}
-                          </span>
+                          <Help text="The first 8 characters of this entry's chain hash. Hover the value to see the full hash.">
+                            <span
+                              className="font-mono text-[10px] text-ink-soft"
+                              title={entry.hash}
+                            >
+                              hash {entry.hash.slice(0, 8)}
+                            </span>
+                          </Help>
                         ) : null}
                       </div>
                       <p className="mt-1 break-words font-mono text-[11px] text-ink-soft [overflow-wrap:anywhere]">
@@ -982,42 +1018,48 @@ function Inbox({ account }: { account: { role: "admin" | "viewer" } | null }) {
         ) : (
           <>
             <div className="mb-2 flex flex-wrap items-center gap-2">
-              <input
-                type="search"
-                aria-label="Search app audit events"
-                placeholder="Search events or details..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="min-w-[12rem] flex-1 rounded border border-line bg-paper px-2 py-1 text-xs"
-              />
-              <select
-                aria-label="Filter app audit events by kind"
-                value={kind === "all" || inboxKinds(state.events).includes(kind) ? kind : "all"}
-                onChange={(e) => setKind(e.target.value)}
-                className="rounded border border-line bg-paper px-1.5 py-1 text-xs"
-              >
-                <option value="all">All kinds</option>
-                {inboxKinds(state.events).map((name) => (
-                  <option key={name} value={name}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-              <label className="flex items-center gap-1 text-xs text-ink-soft">
-                Show
+              <Help text="Narrows this app's inbox by event kind, detail text, or time.">
+                <input
+                  type="search"
+                  aria-label="Search app audit events"
+                  placeholder="Search events or details..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="min-w-[12rem] flex-1 rounded border border-line bg-paper px-2 py-1 text-xs"
+                />
+              </Help>
+              <Help text="Show only events of one kind, such as a sign-in or connection error.">
                 <select
-                  aria-label="App audit event limit"
-                  value={limit}
-                  onChange={(e) => setLimit(Number(e.target.value))}
+                  aria-label="Filter app audit events by kind"
+                  value={kind === "all" || inboxKinds(state.events).includes(kind) ? kind : "all"}
+                  onChange={(e) => setKind(e.target.value)}
                   className="rounded border border-line bg-paper px-1.5 py-1 text-xs"
                 >
-                  {INBOX_LIMIT_OPTIONS.map((n) => (
-                    <option key={n} value={n}>
-                      {n}
+                  <option value="all">All kinds</option>
+                  {inboxKinds(state.events).map((name) => (
+                    <option key={name} value={name}>
+                      {name}
                     </option>
                   ))}
                 </select>
-              </label>
+              </Help>
+              <Help text="Choose how many recent events this app reads from its own audit store.">
+                <label className="flex items-center gap-1 text-xs text-ink-soft">
+                  Show
+                  <select
+                    aria-label="App audit event limit"
+                    value={limit}
+                    onChange={(e) => setLimit(Number(e.target.value))}
+                    className="rounded border border-line bg-paper px-1.5 py-1 text-xs"
+                  >
+                    {INBOX_LIMIT_OPTIONS.map((n) => (
+                      <option key={n} value={n}>
+                        {n}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </Help>
             </div>
             {(() => {
               const kindFilter =
@@ -1025,9 +1067,11 @@ function Inbox({ account }: { account: { role: "admin" | "viewer" } | null }) {
               const shown = filterInboxEvents(state.events, search, kindFilter);
               return (
                 <>
-                  <p className="mb-2 text-[10px] text-ink-soft" data-testid="audit-inbox-counts">
-                    Returned: {state.events.length} · Shown: {shown.length}
-                  </p>
+                  <Help text="Returned is how many events the dashboard service sent for the chosen limit. Shown is how many remain after search and kind filters.">
+                    <p className="mb-2 text-[10px] text-ink-soft" data-testid="audit-inbox-counts">
+                      Returned: {state.events.length} · Shown: {shown.length}
+                    </p>
+                  </Help>
                   {shown.length === 0 ? (
                     <div className="text-sm text-ink-soft" data-testid="audit-inbox-no-match">
                       <p>No events match this filter. Try another search or kind.</p>
@@ -1068,14 +1112,16 @@ function Inbox({ account }: { account: { role: "admin" | "viewer" } | null }) {
         )
       ) : null}
       {isAdmin ? (
-        <button
-          type="button"
-          onClick={() => setAttempt((a) => a + 1)}
-          disabled={state.s === "loading"}
-          className="mt-3 rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
-        >
-          Refresh
-        </button>
+        <Help text="Reads this app's audit inbox again from the dashboard service.">
+          <button
+            type="button"
+            onClick={() => setAttempt((a) => a + 1)}
+            disabled={state.s === "loading"}
+            className="mt-3 rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+          >
+            Refresh
+          </button>
+        </Help>
       ) : null}
     </div>
   );
@@ -1122,18 +1168,19 @@ function BreakerCard() {
         state.data?.breakers && Object.keys(state.data.breakers).length > 0 ? (
           <div className="flex flex-wrap gap-2">
             {Object.entries(state.data.breakers).map(([property, b]) => (
-              <span
-                key={property}
-                className={`rounded-md border px-2 py-1 text-xs font-mono ${
-                  b.state === "open"
-                    ? "border-err/50 bg-err/5 text-err"
-                    : b.state === "degraded"
-                      ? "border-accent/50 bg-accent/5 text-accent"
-                      : "border-line text-ink-soft"
-                }`}
-              >
-                {property}: {b.state} ({b.fails} failure{b.fails === 1 ? "" : "s"})
-              </span>
+              <Help key={property} text={b.state === "open" ? "The breaker is open: calls to this property pause until the cooldown ends or a probe succeeds." : b.state === "degraded" ? "The breaker is tracking failures for this property but has not opened yet." : "The breaker is closed and calls are flowing normally."}>
+                <span
+                  className={`rounded-md border px-2 py-1 text-xs font-mono ${
+                    b.state === "open"
+                      ? "border-err/50 bg-err/5 text-err"
+                      : b.state === "degraded"
+                        ? "border-accent/50 bg-accent/5 text-accent"
+                        : "border-line text-ink-soft"
+                  }`}
+                >
+                  {property}: {b.state} ({b.fails} failure{b.fails === 1 ? "" : "s"})
+                </span>
+              </Help>
             ))}
           </div>
         ) : (

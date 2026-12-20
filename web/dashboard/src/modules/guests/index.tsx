@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { exec, ApiError } from "../../api";
 import { Refusal } from "../../frame/Refusal";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery, toolsByPrefix } from "../../frame/conn";
+import { Help } from "../../frame/Tooltip";
 
 /**
  * Module: guests (catalog #12, Tier S) — P3 owner-seat rung.
@@ -89,7 +90,9 @@ export default function Guests() {
   if (!operatorSeat) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">Guests</h1>
+        <Help text="Guest management needs an active operator seat. An admin account can bind one in Settings after minting a seat token on the pod.">
+          <h1 className="text-lg font-semibold">Guests</h1>
+        </Help>
         <div className="mt-4 rounded-lg border border-line bg-surface p-4 text-sm">
           <p className="font-medium">Managing guests needs admin access</p>
           <p className="mt-1 text-ink-soft">
@@ -107,7 +110,9 @@ export default function Guests() {
 
   return (
     <div>
-      <h1 className="text-lg font-semibold">Guests</h1>
+      <Help text="Guest tokens let people or agents use this pod with a role and trust level. The pod shows a new token once; it stores only a hash and cannot recover the token later.">
+        <h1 className="text-lg font-semibold">Guests</h1>
+      </Help>
       <p className="mt-1 text-sm text-ink-soft">
         Invite people or agents to use this pod. A new guest token appears
         once. Copy it before you reload or hide it.
@@ -211,14 +216,18 @@ function Roster({ version }: { version: number }) {
     <section className="mt-6">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h2 className="text-base font-semibold">Guest list</h2>
+          <Help text="Every guest the pod knows, including expired and removed entries. The pod returns public guest fields only, never token secrets.">
+            <h2 className="text-base font-semibold">Guest list</h2>
+          </Help>
           <p className="mt-0.5 text-xs text-ink-soft">
             {guestSummaryText(rows)}.
           </p>
         </div>
-        <button type="button" onClick={() => void load()} className="text-xs text-ink-soft underline hover:text-ink">
-          Refresh list
-        </button>
+        <Help text="Reads the guest list from the pod again, including any new or revoked guests.">
+          <button type="button" onClick={() => void load()} className="text-xs text-ink-soft underline hover:text-ink">
+            Refresh list
+          </button>
+        </Help>
       </div>
       {revokedName ? (
         <p
@@ -239,46 +248,68 @@ function Roster({ version }: { version: number }) {
             return (
             <li key={g.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
               <span className="font-medium">{g.name ?? g.id}</span>
-              <span className="rounded-full border border-line px-2 py-0.5 text-[10px] uppercase tracking-wide text-ink-soft">
-                {g.role ?? "role not set"}
-              </span>
+              <Help text="The guest role decides what the door allows: observer reads, human reads and writes, and agent can also run actions allowed to agents.">
+                <span className="rounded-full border border-line px-2 py-0.5 text-[10px] uppercase tracking-wide text-ink-soft">
+                  {g.role ?? "role not set"}
+                </span>
+              </Help>
               {g.trustLevel ? (
-                <span className="text-[10px] text-ink-soft">Trust: {g.trustLevel}</span>
+                <Help text="The trust level is the guest's autonomy level. Higher trust allows more actions within the role.">
+                  <span className="text-[10px] text-ink-soft">Trust: {g.trustLevel}</span>
+                </Help>
               ) : null}
               {g.scopeOwner ? (
-                <span className="font-mono text-[10px] text-accent">Scope: {g.scopeOwner}</span>
+                <Help text="Scope limits this guest to one owner, such as a team or habitat. Empty means the guest is not scoped.">
+                  <span className="font-mono text-[10px] text-accent">Scope: {g.scopeOwner}</span>
+                </Help>
               ) : null}
               {status === "removed" ? (
-                <span className="text-[10px] text-err">
-                  Removed {typeof g.revokedAt === "number" ? new Date(g.revokedAt).toLocaleString() : g.revokedAt}
-                </span>
+                <Help text="This guest was revoked. The denylist is checked by every process, so access stops right away.">
+                  <span className="text-[10px] text-err">
+                    Removed {typeof g.revokedAt === "number" ? new Date(g.revokedAt).toLocaleString() : g.revokedAt}
+                  </span>
+                </Help>
               ) : status === "expired" ? (
-                <span className="text-[10px] text-err">
-                  Expired {new Date(g.expiresAt as number).toLocaleString()}
-                </span>
+                <Help text="The guest token passed its expiry time and is no longer accepted.">
+                  <span className="text-[10px] text-err">
+                    Expired {new Date(g.expiresAt as number).toLocaleString()}
+                  </span>
+                </Help>
               ) : g.expiresAt ? (
-                <span className="text-[10px] text-ink-soft">Expires {new Date(g.expiresAt).toLocaleString()}</span>
+                <Help text="The guest token stops working at this time.">
+                  <span className="text-[10px] text-ink-soft">Expires {new Date(g.expiresAt).toLocaleString()}</span>
+                </Help>
               ) : (
-                <span className="text-[10px] text-moss">Active</span>
+                <Help text="This guest can use the pod now. No expiry time was set.">
+                  <span className="text-[10px] text-moss">Active</span>
+                </Help>
               )}
               {g.lastSeenAt ? (
-                <span className="text-[10px] text-ink-soft">Last seen {new Date(g.lastSeenAt).toLocaleString()}</span>
+                <Help text="The last time the pod recorded activity from this guest.">
+                  <span className="text-[10px] text-ink-soft">Last seen {new Date(g.lastSeenAt).toLocaleString()}</span>
+                </Help>
               ) : null}
-              <span className="text-[10px] text-ink-soft" title={g.id}>
-                ID <span className="break-all font-mono">{g.id}</span>
-              </span>
+              <Help text="The guest ID used by guest_revoke and the guest ledger.">
+                <span className="text-[10px] text-ink-soft" title={g.id}>
+                  ID <span className="break-all font-mono">{g.id}</span>
+                </span>
+              </Help>
               {status === "active" ? (
                 confirmId === g.id ? (
                   <span className="ml-auto flex flex-wrap items-center gap-1">
-                    <span className="text-[10px] text-ink-soft">Remove access?</span>
-                    <button
-                      type="button"
-                      onClick={() => void revoke(g.id, g.name ?? g.id)}
-                      disabled={busyId === g.id}
-                      className="rounded border border-err/50 bg-err/10 px-2 py-0.5 text-xs text-err hover:bg-err/20 disabled:opacity-50"
-                    >
-                      {busyId === g.id ? "Removing…" : "Confirm remove"}
-                    </button>
+                    <Help text="Confirming revokes this guest now. The pod's denylist takes effect in every process and cannot be undone.">
+                      <span className="text-[10px] text-ink-soft">Remove access?</span>
+                    </Help>
+                    <Help text="Revokes this guest token with guest_revoke. Access stops right away.">
+                      <button
+                        type="button"
+                        onClick={() => void revoke(g.id, g.name ?? g.id)}
+                        disabled={busyId === g.id}
+                        className="rounded border border-err/50 bg-err/10 px-2 py-0.5 text-xs text-err hover:bg-err/20 disabled:opacity-50"
+                      >
+                        {busyId === g.id ? "Removing…" : "Confirm remove"}
+                      </button>
+                    </Help>
                     <button
                       type="button"
                       onClick={() => setConfirmId(null)}
@@ -289,14 +320,16 @@ function Roster({ version }: { version: number }) {
                     </button>
                   </span>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={() => setConfirmId(g.id)}
-                    disabled={busyId === g.id}
-                    className="ml-auto rounded border border-err/40 px-2 py-0.5 text-xs text-err hover:bg-err/5 disabled:opacity-50"
-                  >
-                    Remove access
-                  </button>
+                  <Help text="Asks for confirmation, then revokes this guest token. Access stops for every process right away.">
+                    <button
+                      type="button"
+                      onClick={() => setConfirmId(g.id)}
+                      disabled={busyId === g.id}
+                      className="ml-auto rounded border border-err/40 px-2 py-0.5 text-xs text-err hover:bg-err/5 disabled:opacity-50"
+                    >
+                      Remove access
+                    </button>
+                  </Help>
                 )
               ) : null}
             </li>
@@ -386,52 +419,64 @@ function IssueForm({ onIssued }: { onIssued?: () => void }) {
 
   return (
     <section className="mt-6 rounded-lg border border-line bg-surface p-4">
-      <h2 className="text-base font-semibold">Invite a guest</h2>
+      <Help text="guest_issue creates a new guest token. The token is returned once and stored only as a hash on the pod.">
+        <h2 className="text-base font-semibold">Invite a guest</h2>
+      </Help>
       <p className="mt-1 text-xs text-ink-soft">
         Pick a name, then choose what this guest can do and how much to trust
         it. Scope is optional. Use it to limit the guest to one owner, such as
         team:alpha.
       </p>
       <div className="mt-2 flex flex-wrap gap-2">
-        <input
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter") void issue(); }}
-          placeholder="Guest name"
-          aria-label="Guest name"
-          spellCheck={false}
-          className="min-w-40 flex-1 rounded border border-line bg-paper px-2 py-1 text-sm outline-none focus:border-accent"
-        />
-        <select value={role} onChange={(e) => setRole(e.target.value as (typeof ROLES)[number])}
-          aria-label="Guest role"
-          className="w-full rounded border border-line bg-paper px-2 py-1 text-sm sm:w-auto">
-          {ROLES.map((r) => (
-            <option key={r} value={r}>
-              {r === "observer" ? "Observer (read only)" : r === "human" ? "Human (read and write)" : "Agent (read, write, run)"}
-            </option>
-          ))}
-        </select>
-        <select value={trust} onChange={(e) => setTrust(e.target.value as (typeof TRUSTS)[number])}
-          aria-label="Trust level"
-          className="w-full rounded border border-line bg-paper px-2 py-1 text-sm sm:w-auto">
-          {TRUSTS.map((t) => <option key={t} value={t}>Trust: {t}</option>)}
-        </select>
-        <input
-          value={scope}
-          onChange={(e) => setScope(e.target.value)}
-          placeholder="Scope (optional), e.g. team:alpha"
-          aria-label="Scope owner (optional)"
-          spellCheck={false}
-          className="w-full rounded border border-line bg-paper px-2 py-1 font-mono text-xs outline-none focus:border-accent sm:w-64"
-        />
-        <button
-          type="button"
-          onClick={issue}
-          disabled={busy || !name.trim()}
-          className="w-full rounded bg-accent px-3 py-1 text-sm text-paper hover:bg-accent-deep disabled:opacity-50 sm:w-auto"
-        >
-          {busy ? "Creating…" : "Create guest"}
-        </button>
+        <Help text="A label for this guest, shown in the list and in audit events. It is not the guest ID and is not secret.">
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") void issue(); }}
+            placeholder="Guest name"
+            aria-label="Guest name"
+            spellCheck={false}
+            className="min-w-40 flex-1 rounded border border-line bg-paper px-2 py-1 text-sm outline-none focus:border-accent"
+          />
+        </Help>
+        <Help text="Observer can read. Human can read and write. Agent can read, write, and run actions allowed to agents. The pod door still enforces each tool's class.">
+          <select value={role} onChange={(e) => setRole(e.target.value as (typeof ROLES)[number])}
+            aria-label="Guest role"
+            className="w-full rounded border border-line bg-paper px-2 py-1 text-sm sm:w-auto">
+            {ROLES.map((r) => (
+              <option key={r} value={r}>
+                {r === "observer" ? "Observer (read only)" : r === "human" ? "Human (read and write)" : "Agent (read, write, run)"}
+              </option>
+            ))}
+          </select>
+        </Help>
+        <Help text="Sets the guest's autonomy level. Higher trust allows more actions within the chosen role.">
+          <select value={trust} onChange={(e) => setTrust(e.target.value as (typeof TRUSTS)[number])}
+            aria-label="Trust level"
+            className="w-full rounded border border-line bg-paper px-2 py-1 text-sm sm:w-auto">
+            {TRUSTS.map((t) => <option key={t} value={t}>Trust: {t}</option>)}
+          </select>
+        </Help>
+        <Help text="Optional owner scope, such as team:alpha. When set, the guest is limited to that owner's data. Leave empty for no scope.">
+          <input
+            value={scope}
+            onChange={(e) => setScope(e.target.value)}
+            placeholder="Scope (optional), e.g. team:alpha"
+            aria-label="Scope owner (optional)"
+            spellCheck={false}
+            className="w-full rounded border border-line bg-paper px-2 py-1 font-mono text-xs outline-none focus:border-accent sm:w-64"
+          />
+        </Help>
+        <Help text="Calls guest_issue with these fields. A pod refusal is shown above the token area and no token is issued.">
+          <button
+            type="button"
+            onClick={issue}
+            disabled={busy || !name.trim()}
+            className="w-full rounded bg-accent px-3 py-1 text-sm text-paper hover:bg-accent-deep disabled:opacity-50 sm:w-auto"
+          >
+            {busy ? "Creating…" : "Create guest"}
+          </button>
+        </Help>
       </div>
       {refusal ? (
         <p className="mt-2 break-words rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err">
@@ -454,23 +499,27 @@ function IssueForm({ onIssued }: { onIssued?: () => void }) {
             {shownToken}
           </pre>
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => void copyToken()}
-              className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
-            >
-              {copyState === "ok" ? "Copied" : "Copy token"}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setShownToken(null);
-                setCopyState("idle");
-              }}
-              className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
-            >
-              Hide token
-            </button>
+            <Help text="Copies the guest token to the clipboard. If the browser blocks the clipboard, select the token and copy it by hand.">
+              <button
+                type="button"
+                onClick={() => void copyToken()}
+                className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
+              >
+                {copyState === "ok" ? "Copied" : "Copy token"}
+              </button>
+            </Help>
+            <Help text="Hides the one-time token now. The pod stores only a hash, so the token cannot be shown again. Make sure you copied it first.">
+              <button
+                type="button"
+                onClick={() => {
+                  setShownToken(null);
+                  setCopyState("idle");
+                }}
+                className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
+              >
+                Hide token
+              </button>
+            </Help>
             <span role="status" aria-live="polite" className="text-xs text-ink-soft">
               {copyState === "fail"
                 ? "Could not copy. Select the token and copy it yourself."

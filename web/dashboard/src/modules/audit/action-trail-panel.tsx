@@ -7,6 +7,7 @@ import {
   saveActionTrail,
   type ActionTrailEntry,
 } from "../../lib/action-trail";
+import { Help } from "../../frame/Tooltip";
 
 /**
  * Operator-only list of tool calls made from this browser (prd-web.md §13).
@@ -38,9 +39,11 @@ export function ActionTrailPanel({
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-soft">
-            Dashboard action trail
-          </h2>
+          <Help text="Tool calls made from this browser, with tool name, time, and outcome code. This list is local to this browser and holds no arguments or results.">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-soft">
+              Dashboard action trail
+            </h2>
+          </Help>
           <p className="mt-1 text-xs text-ink-soft">
             Tool calls made from this browser. Stored in this browser only: tool name, time,
             and outcome code. Arguments and results are not kept.
@@ -48,24 +51,28 @@ export function ActionTrailPanel({
         </div>
         <div className="flex flex-wrap gap-2">
           {onRefresh ? (
-            <button
-              type="button"
-              onClick={onRefresh}
-              data-testid="action-trail-refresh"
-              className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
-            >
-              Refresh
-            </button>
+            <Help text="Reads the browser's local action trail again.">
+              <button
+                type="button"
+                onClick={onRefresh}
+                data-testid="action-trail-refresh"
+                className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
+              >
+                Refresh
+              </button>
+            </Help>
           ) : null}
           {entries.length > 0 && onClear ? (
-            <button
-              type="button"
-              onClick={onClear}
-              data-testid="action-trail-clear"
-              className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
-            >
-              Clear trail
-            </button>
+            <Help text="Deletes the stored action trail from this browser. The pod's audit ledger is not changed.">
+              <button
+                type="button"
+                onClick={onClear}
+                data-testid="action-trail-clear"
+                className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
+              >
+                Clear trail
+              </button>
+            </Help>
           ) : null}
         </div>
       </div>

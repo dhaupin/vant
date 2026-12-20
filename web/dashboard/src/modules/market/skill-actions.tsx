@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { exec } from "../../api";
 import { useOperatorSeat } from "../../frame/conn";
+import { Help } from "../../frame/Tooltip";
 import { actionErrorText, actionResult, type ActionResult } from "../../lib/action-result";
 import { plainActionResult } from "../../lib/plain-display";
 
@@ -332,7 +333,9 @@ export function SkillMarketPanel({
       className="mt-6 rounded-lg border border-line bg-surface p-4"
       data-testid="market-skill-panel"
     >
-      <h2 className="text-sm font-semibold">Skill market</h2>
+      <Help text="List, buy, deliver, and settle paid skills through escrow. The skills gate is off by default, so these actions are refused until an operator turns it on.">
+        <h2 className="text-sm font-semibold">Skill market</h2>
+      </Help>
       <p className="mt-1 text-xs text-ink-soft">
         List, buy, deliver, and settle paid skills through escrow. The skills gate
         is off by default. While it is off, these actions are refused until an
@@ -364,7 +367,9 @@ export function SkillMarketPanel({
       {active ? (
         <>
           <label className={FIELD_LABEL}>
-            Action
+            <Help text="Choose a skill market action. The fields below change to match it. Write actions ask for review and confirmation.">
+              <span>Action</span>
+            </Help>
             <select
               value={active.action}
               onChange={(event) => {
@@ -385,7 +390,9 @@ export function SkillMarketPanel({
 
           {active.action === "status" ? (
             <label className={FIELD_LABEL}>
-              Listing ID
+              <Help text="The skill listing id to read the status of. Required.">
+                <span>Listing ID</span>
+              </Help>
               <input
                 value={fields.listingId ?? ""}
                 onChange={(event) => setField("listingId", event.target.value)}
@@ -398,7 +405,9 @@ export function SkillMarketPanel({
           {active.action === "list" ? (
             <>
               <label className={FIELD_LABEL}>
-                Title
+                <Help text="Title for the skill listing. Required.">
+                  <span>Title</span>
+                </Help>
                 <input
                   value={fields.title ?? ""}
                   onChange={(event) => setField("title", event.target.value)}
@@ -407,7 +416,9 @@ export function SkillMarketPanel({
                 />
               </label>
               <label className={FIELD_LABEL}>
-                Description (optional)
+                <Help text="Short description of the skill. Optional.">
+                  <span>Description (optional)</span>
+                </Help>
                 <input
                   value={fields.description ?? ""}
                   onChange={(event) => setField("description", event.target.value)}
@@ -417,7 +428,9 @@ export function SkillMarketPanel({
               </label>
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className={FIELD_LABEL}>
-                  Payload kind
+                  <Help text="Whether the delivered skill payload is text or code.">
+                    <span>Payload kind</span>
+                  </Help>
                   <select
                     value={fields.payloadKind ?? "text"}
                     onChange={(event) => setField("payloadKind", event.target.value)}
@@ -428,7 +441,9 @@ export function SkillMarketPanel({
                   </select>
                 </label>
                 <label className={FIELD_LABEL}>
-                  Price in credits (optional, default 1)
+                  <Help text="Price in credits. Optional; the default is 1. Must be zero or more.">
+                    <span>Price in credits (optional, default 1)</span>
+                  </Help>
                   <input
                     value={fields.price ?? ""}
                     onChange={(event) => setField("price", event.target.value)}
@@ -440,7 +455,9 @@ export function SkillMarketPanel({
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className={FIELD_LABEL}>
-                  Capability tag (optional)
+                  <Help text="Optional capability tag buyers can search for, such as review.">
+                    <span>Capability tag (optional)</span>
+                  </Help>
                   <input
                     value={fields.capabilityTag ?? ""}
                     onChange={(event) => setField("capabilityTag", event.target.value)}
@@ -449,7 +466,9 @@ export function SkillMarketPanel({
                   />
                 </label>
                 <label className={FIELD_LABEL}>
-                  Seller agent ID (optional)
+                  <Help text="Seller agent id. Optional; sent as context.agentId and used for escrow and trust.">
+                    <span>Seller agent ID (optional)</span>
+                  </Help>
                   <input
                     value={fields.sellerId ?? ""}
                     onChange={(event) => setField("sellerId", event.target.value)}
@@ -468,7 +487,9 @@ export function SkillMarketPanel({
             <>
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className={FIELD_LABEL}>
-                  Listing ID
+                  <Help text="The skill listing to buy. Required.">
+                    <span>Listing ID</span>
+                  </Help>
                   <input
                     value={fields.listingId ?? ""}
                     onChange={(event) => setField("listingId", event.target.value)}
@@ -477,7 +498,9 @@ export function SkillMarketPanel({
                   />
                 </label>
                 <label className={FIELD_LABEL}>
-                  Buyer ID
+                  <Help text="Agent that buys the skill. Required.">
+                    <span>Buyer ID</span>
+                  </Help>
                   <input
                     value={fields.buyerId ?? ""}
                     onChange={(event) => setField("buyerId", event.target.value)}
@@ -487,7 +510,9 @@ export function SkillMarketPanel({
                 </label>
               </div>
               <label className={FIELD_LABEL}>
-                Workspace (optional org-pool scope)
+                <Help text="Workspace that scopes an org-pool purchase. Optional.">
+                  <span>Workspace (optional org-pool scope)</span>
+                </Help>
                 <input
                   value={fields.workspace ?? ""}
                   onChange={(event) => setField("workspace", event.target.value)}
@@ -502,7 +527,9 @@ export function SkillMarketPanel({
             <>
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className={FIELD_LABEL}>
-                  Trade ID
+                  <Help text="The skill trade to deliver against. Required.">
+                    <span>Trade ID</span>
+                  </Help>
                   <input
                     value={fields.tradeId ?? ""}
                     onChange={(event) => setField("tradeId", event.target.value)}
@@ -511,7 +538,9 @@ export function SkillMarketPanel({
                   />
                 </label>
                 <label className={FIELD_LABEL}>
-                  Seller agent ID (optional)
+                  <Help text="Seller agent id. Optional; the pod uses it to check the trade party.">
+                    <span>Seller agent ID (optional)</span>
+                  </Help>
                   <input
                     value={fields.agentId ?? ""}
                     onChange={(event) => setField("agentId", event.target.value)}
@@ -521,7 +550,9 @@ export function SkillMarketPanel({
                 </label>
               </div>
               <label className={FIELD_LABEL}>
-                Payload (required, 64KB max)
+                <Help text="The deliverable text or code. Required, up to 65536 characters.">
+                  <span>Payload (required, 64KB max)</span>
+                </Help>
                 <textarea
                   rows={5}
                   value={fields.payload ?? ""}
@@ -541,7 +572,9 @@ export function SkillMarketPanel({
             <>
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className={FIELD_LABEL}>
-                  Trade ID
+                  <Help text="The skill trade to settle. Required.">
+                    <span>Trade ID</span>
+                  </Help>
                   <input
                     value={fields.tradeId ?? ""}
                     onChange={(event) => setField("tradeId", event.target.value)}
@@ -550,7 +583,9 @@ export function SkillMarketPanel({
                   />
                 </label>
                 <label className={FIELD_LABEL}>
-                  Decision
+                  <Help text="Confirm debits escrow and records positive seller trust. Refute releases the hold with no debit and records a negative trust record.">
+                    <span>Decision</span>
+                  </Help>
                   <select
                     value={fields.decision ?? "confirm"}
                     onChange={(event) => setField("decision", event.target.value)}
@@ -562,7 +597,9 @@ export function SkillMarketPanel({
                 </label>
               </div>
               <label className={FIELD_LABEL}>
-                Buyer agent ID (must match the buyer of record)
+                <Help text="Buyer agent id. Required, and must match the buyer of record on the trade.">
+                  <span>Buyer agent ID (must match the buyer of record)</span>
+                </Help>
                 <input
                   value={fields.agentId ?? ""}
                   onChange={(event) => setField("agentId", event.target.value)}
@@ -574,17 +611,21 @@ export function SkillMarketPanel({
           ) : null}
 
           {active.action === "sweep" ? (
-            <p className="mt-3 rounded border border-line bg-paper p-3 text-xs text-ink-soft">
-              The sweep releases stale <span className="font-mono">pending_delivery</span>{" "}
-              escrow holds with no debit, restores supply, and adds no trust penalty.
-              Delivered trades stay for the buyer to settle.
-            </p>
+            <Help text="Sweep releases stale pending_delivery escrow holds with no debit, restores supply, and adds no trust penalty. Delivered trades stay for the buyer to settle.">
+              <p className="mt-3 rounded border border-line bg-paper p-3 text-xs text-ink-soft">
+                The sweep releases stale <span className="font-mono">pending_delivery</span>{" "}
+                escrow holds with no debit, restores supply, and adds no trust penalty.
+                Delivered trades stay for the buyer to settle.
+              </p>
+            </Help>
           ) : null}
 
           {active.action === "gate" ? (
             <>
               <label className={FIELD_LABEL}>
-                Gate action
+                <Help text="Read the current skills gate, or turn it on or off. Changing the gate needs an operator seat and confirmation.">
+                  <span>Gate action</span>
+                </Help>
                 <select
                   value={gateMode}
                   onChange={(event) => setField("gateMode", event.target.value)}
@@ -595,9 +636,11 @@ export function SkillMarketPanel({
                   {operatorSeat ? <option value="off">turn the skills gate off</option> : null}
                 </select>
               </label>
-              <p className="mt-2 rounded border border-line bg-paper p-3 text-xs text-ink-soft">
-                {GATE_COPY}
-              </p>
+              <Help text={GATE_COPY}>
+                <p className="mt-2 rounded border border-line bg-paper p-3 text-xs text-ink-soft">
+                  {GATE_COPY}
+                </p>
+              </Help>
             </>
           ) : null}
 
@@ -607,14 +650,16 @@ export function SkillMarketPanel({
             </p>
           ) : null}
 
-          <button
-            type="button"
-            onClick={() => void run()}
-            disabled={busy}
-            className="mt-3 rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep disabled:opacity-50"
-          >
-            {buttonText}
-          </button>
+          <Help text={needsConfirm ? "Write actions ask for review first. The confirm click sends the action to the pod." : "Send this read action to the pod and show its answer below."}>
+            <button
+              type="button"
+              onClick={() => void run()}
+              disabled={busy}
+              className="mt-3 rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep disabled:opacity-50"
+            >
+              {buttonText}
+            </button>
+          </Help>
           {out ? (
             <pre
               role={out.bad ? "alert" : "status"}

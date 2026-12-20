@@ -30,7 +30,7 @@
  *   pin             [major]   a vitest pin imports the module
  *   crashtest       [major]   a vant-dashboard pack row names the module
  *   refusal         [minor]   the module renders a refusal instead of sample data
- *   docs            [minor]   a docs page names the route
+ *   docs            [minor]   a docs/dashboard page names the route
  *
  * Run:
  *   node scripts/dashboard-issues.js              # write labs/issues/dashboard.{json,md}
@@ -253,8 +253,8 @@ function readPackRows(root) {
     return texts.join('\n');
 }
 
-function readDocs(root) {
-    const dir = path.join(root, 'docs');
+function readDocs(root, subdir) {
+    const dir = subdir ? path.join(root, 'docs', subdir) : path.join(root, 'docs');
     const pages = [];
     const walk = (d) => {
         let entries = [];
@@ -463,7 +463,7 @@ function build(root) {
     const door = readDoorTools();
     const pins = readPins(root);
     const packSrc = readPackRows(root);
-    const docs = readDocs(root);
+    const dashboardDocs = readDocs(root, 'dashboard');
     const coverage = readCoverage(root);
     // A cookie builder and the lander sanitizer live in other teams, so the
     // checks resolve them by definition rather than by file adjacency.
@@ -592,9 +592,10 @@ function build(root) {
         add(mod.id, lane, 'empty-state', emptyState ? 'pass' : 'open',
             emptyState ? 'has an explicit empty state' : 'no empty state: an absent pod can render as blank');
 
-        const documented = Boolean(mod.route) && docs.includes(mod.route);
+        const routeToken = mod.route ? '`' + mod.route + '`' : '';
+        const documented = Boolean(mod.route) && dashboardDocs.includes(routeToken);
         add(mod.id, lane, 'docs', documented ? 'pass' : 'open',
-            documented ? 'a docs page names ' + mod.route : 'no docs page names ' + (mod.route || '(no route)'));
+            documented ? 'docs/dashboard names ' + routeToken : 'no docs/dashboard page names ' + routeToken);
 
         for (const [check, row] of Object.entries(redteamChecks(source, { helperSource, serverSanitizes }))) {
             add(mod.id, lane, check, row.verdict, row.evidence);

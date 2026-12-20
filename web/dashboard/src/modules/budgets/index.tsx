@@ -5,6 +5,7 @@ import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery, toolsByPrefi
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
 import { ToolCall } from "../../frame/ToolCall";
 import { actionFailure } from "../../lib/action-result";
+import { Help } from "../../frame/Tooltip";
 import { ESCROW_ACTIONS, EscrowActions } from "../settlements/escrow-actions";
 
 /**
@@ -186,10 +187,12 @@ export function dailySummary(daily: DailyWindow | null): { value: string; detail
   return { value: spent, detail: "Spent today. No daily cap is set." };
 }
 
-function SummaryCard({ label, value, detail }: { label: string; value: string; detail: string }) {
+function SummaryCard({ label, value, detail, help }: { label: string; value: string; detail: string; help?: string }) {
   return (
     <div className="rounded-lg border border-line bg-surface p-3">
-      <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">{label}</p>
+      <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
+        {help ? <Help text={help}>{label}</Help> : label}
+      </p>
       <p className="mt-1 text-lg font-semibold tabular-nums">{value}</p>
       <p className="mt-1 text-xs text-ink-soft">{detail}</p>
     </div>
@@ -230,22 +233,34 @@ export function BudgetOverview({ data }: { data: EscrowStatus }) {
           label="Budgets"
           value={String(budgetRows.length)}
           detail="Budget rows the pod reports."
+          help="Number of budget rows the pod returned in escrow_status. The Budgets table below lists each one."
         />
         <SummaryCard
           label="Active holds"
           value={String(holdRows.length)}
           detail="Reservations that have not been released."
+          help="Number of holds the pod returned that have not been released. Holds reserve budget until released or expired."
         />
         <SummaryCard
           label="Workspace pools"
           value={String(data.workspacePools.length)}
           detail="Shared pools for workspaces."
+          help="Number of shared workspace budget pools the pod returned."
         />
-        <SummaryCard label="Daily spend" value={daily.value} detail={daily.detail} />
+        <SummaryCard
+          label="Daily spend"
+          value={daily.value}
+          detail={daily.detail}
+          help="Today's spend and daily cap as reported by the pod. Not measured means the pod could not read the daily window; not reported means no window was sent."
+        />
       </div>
 
       <section className="mt-6" data-testid="budget-ledger">
-        <h2 className="text-sm font-semibold">Budgets</h2>
+        <h2 className="text-sm font-semibold">
+          <Help text="Each row is a budget the pod holds, with spent, limit, and available amounts. A workspace key is shown with its workspace and owner name.">
+            Budgets
+          </Help>
+        </h2>
         {budgetRows.length === 0 ? (
           <div className="mt-2">
             <EmptyState
@@ -278,7 +293,11 @@ export function BudgetOverview({ data }: { data: EscrowStatus }) {
       </section>
 
       <section className="mt-6" data-testid="budget-holds">
-        <h2 className="text-sm font-semibold">Holds</h2>
+        <h2 className="text-sm font-semibold">
+          <Help text="Each hold reserves budget for an owner until it is released or its timeout passes. Expires shows the timeout time or not reported when the hold has none.">
+            Holds
+          </Help>
+        </h2>
         {holdRows.length === 0 ? (
           <p className="mt-1 text-xs text-ink-soft">No holds are open.</p>
         ) : (
@@ -308,7 +327,11 @@ export function BudgetOverview({ data }: { data: EscrowStatus }) {
       </section>
 
       <section className="mt-6" data-testid="budget-workspace-pools">
-        <h2 className="text-sm font-semibold">Workspace pools</h2>
+        <h2 className="text-sm font-semibold">
+          <Help text="Each row is a shared budget pool for one workspace, with spent, limit, and available amounts as the pod reports them.">
+            Workspace pools
+          </Help>
+        </h2>
         {data.workspacePools.length === 0 ? (
           <p className="mt-1 text-xs text-ink-soft">No workspace pools are set.</p>
         ) : (
@@ -337,7 +360,11 @@ export function BudgetOverview({ data }: { data: EscrowStatus }) {
 
       {approvalRows.length > 0 ? (
         <section className="mt-6" data-testid="budget-approvals">
-          <h2 className="text-sm font-semibold">Approvals</h2>
+          <h2 className="text-sm font-semibold">
+            <Help text="Approvals are escrow requests waiting for a decision or already approved. Waiting means the pod has not approved the request yet.">
+              Approvals
+            </Help>
+          </h2>
           <Table>
             <thead>
               <tr>
@@ -363,7 +390,11 @@ export function BudgetOverview({ data }: { data: EscrowStatus }) {
 
       {quotaRows.length > 0 ? (
         <section className="mt-6" data-testid="budget-quotas">
-          <h2 className="text-sm font-semibold">Quotas</h2>
+          <h2 className="text-sm font-semibold">
+            <Help text="Quotas show how much of a limit has been used in the current window, with the window start time when the pod reports it.">
+              Quotas
+            </Help>
+          </h2>
           <Table>
             <thead>
               <tr>
@@ -445,7 +476,7 @@ export default function Budgets() {
   if (!operatorSeat) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">Budgets</h1>
+        <h1 className="text-lg font-semibold"><Help text="Budgets shows the pod's budgets, holds, workspace pools, approvals, quotas, and daily spend window. The pod checks every spend; an operator seat can change budgets and holds with the escrow actions below.">Budgets</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">
           Check budgets, holds, workspace pools, and settlement limits for this pod.
         </p>
@@ -479,21 +510,23 @@ export default function Budgets() {
     <div>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-lg font-semibold">Budgets</h1>
+          <h1 className="text-lg font-semibold"><Help text="Budgets shows the pod's budgets, holds, workspace pools, approvals, quotas, and daily spend window. The pod checks every spend; an operator seat can change budgets and holds with the escrow actions below.">Budgets</Help></h1>
           <p className="mt-1 text-sm text-ink-soft">
             Check budgets, holds, workspace pools, and settlement limits for this pod.
             The pod checks every spend and shows its answer.
           </p>
         </div>
-        <button
-          type="button"
-          data-testid="budget-refresh"
-          onClick={() => setAttempt((n) => n + 1)}
-          disabled={state.s === "loading"}
-          className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
-        >
-          {state.s === "loading" ? "Refreshing…" : "Refresh"}
-        </button>
+        <Help text="Read escrow status again from the pod. It changes no budget or hold.">
+          <button
+            type="button"
+            data-testid="budget-refresh"
+            onClick={() => setAttempt((n) => n + 1)}
+            disabled={state.s === "loading"}
+            className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+          >
+            {state.s === "loading" ? "Refreshing…" : "Refresh"}
+          </button>
+        </Help>
       </div>
 
       {state.s === "loading" ? (
@@ -518,7 +551,11 @@ export default function Budgets() {
 
       {moreCaps.length > 0 ? (
         <details className="mt-6 rounded-lg border border-line bg-surface p-4" data-testid="budget-actions">
-          <summary className="cursor-pointer text-sm font-semibold">More budget actions</summary>
+          <summary className="cursor-pointer text-sm font-semibold">
+            <Help text="Extra escrow or budget tools the pod lists that are not in the guided action panel. Each row shows whether the action reads or changes a budget or hold.">
+              More budget actions
+            </Help>
+          </summary>
           <p className="mt-2 text-xs text-ink-soft">
             {changes > 0
               ? `${changes} of these actions change a budget or hold. The pod checks each one and shows its answer.`

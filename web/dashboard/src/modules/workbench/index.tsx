@@ -6,6 +6,7 @@ import { Refusal } from "../../frame/Refusal";
 import { PermissionExplainer } from "../../frame/PermissionExplainer";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
 import { AppLink } from "../../frame/AppLink";
+import { Help } from "../../frame/Tooltip";
 import { useEvents, type BoardEvent } from "../../frame/events";
 import type { PodAuditEntry } from "../audit";
 import { readAuditLedger } from "../audit";
@@ -188,13 +189,15 @@ function LoopState<T>({
         <p role="alert" className="break-words text-xs text-err">
           {state.err.message}
         </p>
-        <button
-          type="button"
-          onClick={onRetry}
-          className="mt-1 rounded border border-line px-2 py-0.5 text-[10px] hover:bg-ink/5"
-        >
-          Try again
-        </button>
+        <Help text="Read this pod tool again. A refusal or missing tool is repeated until the pod allows it or offers it.">
+          <button
+            type="button"
+            onClick={onRetry}
+            className="mt-1 rounded border border-line px-2 py-0.5 text-[10px] hover:bg-ink/5"
+          >
+            Try again
+          </button>
+        </Help>
       </div>
     );
   }
@@ -285,7 +288,11 @@ export function AgentSeatsPanel({
 }) {
   return (
     <section className="mt-4" data-testid="workbench-agent-seats">
-      <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-soft">Agent seats</h3>
+      <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-soft">
+        <Help text="The pod's crew roster joined to the tasks in the audit window. A task count only includes tasks returned in this ledger window.">
+          Agent seats
+        </Help>
+      </h3>
       <p className="mt-1 text-xs text-ink-soft">
         The pod&apos;s crew roster. Task counts come from the work ledger returned below.
       </p>
@@ -350,7 +357,11 @@ export function TaskDetail({
     <div className="rounded-lg border border-line bg-surface p-4" data-testid="workbench-task-detail">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h3 className="text-sm font-semibold">Selected task</h3>
+          <h3 className="text-sm font-semibold">
+            <Help text="Details for the task chosen in the task tree. The values come from the pod's audit ledger and roster; missing fields stay reported as missing.">
+              Selected task
+            </Help>
+          </h3>
           <p className="mt-1 break-words text-sm">{task.task ?? "No task text reported."}</p>
         </div>
         <span className={statusChip(task.status === "assigned")} data-testid="workbench-task-status">
@@ -365,7 +376,11 @@ export function TaskDetail({
       </p>
 
       <div className="mt-4" data-testid="workbench-agent-seat">
-        <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-soft">Agent seat</h4>
+        <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-soft">
+          <Help text="The agent seat inferred from the task's audit record and matched against the current roster. A note appears when the roster does not list the agent.">
+            Agent seat
+          </Help>
+        </h4>
         <p className="mt-1 text-sm">
           {seat.label}
           {seat.role ? ` · ${seat.role}` : ""}
@@ -380,7 +395,11 @@ export function TaskDetail({
       </div>
 
       <div className="mt-4" data-testid="workbench-run-log">
-        <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-soft">Run log</h4>
+        <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-soft">
+          <Help text="Audit rows for this work ID in the returned ledger window, newest first. Open Show row data to read the raw audit payload.">
+            Run log
+          </Help>
+        </h4>
         <p className="mt-1 text-xs text-ink-soft">
           Audit rows for this work ID in the returned ledger window, newest first.
         </p>
@@ -407,7 +426,11 @@ export function TaskDetail({
       </div>
 
       <div className="mt-4" data-testid="workbench-refusal-log">
-        <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-soft">Refusal log</h4>
+        <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-soft">
+          <Help text="Refusal rows for this task in the returned ledger window. Each line names the refusal reason and timestamp when the pod recorded one.">
+            Refusal log
+          </Help>
+        </h4>
         {task.refusals.length === 0 ? (
           <p className="mt-1 text-xs text-ink-soft">
             No refusal record for this task in the returned ledger window.
@@ -429,7 +452,9 @@ export function TaskDetail({
 
       <div className="mt-4" data-testid="workbench-session-events">
         <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-soft">
-          Live session events for this task
+          <Help text="Live events from the frame's event stream matched to this task by a reported work ID or task ID. No match means no event is shown.">
+            Live session events for this task
+          </Help>
         </h4>
         <p className="mt-1 text-xs text-ink-soft">
           Live stream: {fanStatus}. Events are matched only by a reported work ID or task ID.
@@ -455,14 +480,22 @@ export function TaskDetail({
 
       <div className="mt-4 grid gap-2 sm:grid-cols-2" data-testid="workbench-artifacts">
         <div className="rounded border border-line bg-paper p-3" data-testid="workbench-diff-card">
-          <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-soft">Diff card</h4>
+          <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-soft">
+            <Help text="A workspace summary from the pod's branch manager: whether the tree is dirty and which brain files changed. It is not a GitHub code diff and not mapped to one task.">
+              Diff card
+            </Help>
+          </h4>
           <p className="mt-1 break-words text-xs">{diffSummary}</p>
           <p className="mt-1 text-[10px] text-ink-soft">
             Workspace report from the pod&apos;s branch manager, not mapped per task and not a GitHub code diff.
           </p>
         </div>
         <div className="rounded border border-line bg-paper p-3" data-testid="workbench-pr-card">
-          <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-soft">PR card</h4>
+          <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-soft">
+            <Help text="Pull request status for this task. This pod has no PR tool, so the card stays unavailable instead of inventing one.">
+              PR card
+            </Help>
+          </h4>
           <p className="mt-1 text-xs">
             No pull request reported. This pod has no PR tool, so PR cards stay unavailable instead of invented.
           </p>
@@ -558,7 +591,11 @@ export function LiveSessionStream({
     <section className="mt-8" data-testid="workbench-live-stream">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 className="text-sm font-semibold">Live session stream</h2>
+          <h2 className="text-sm font-semibold">
+            <Help text="Newest agent, task, message, and stream events from the dashboard's single live connection. The stream status chip names the current connection state.">
+              Live session stream
+            </Help>
+          </h2>
           <p className="mt-1 text-xs text-ink-soft">
             Newest {WORKBENCH_EVENT_FAMILIES.join(", ")} events from the frame&apos;s single live connection.
           </p>
@@ -598,10 +635,12 @@ export function LiveSessionStream({
   );
 }
 
-function LoopCard({ testId, title, children }: { testId: string; title: string; children: ReactNode }) {
+function LoopCard({ testId, title, help, children }: { testId: string; title: string; help?: string; children: ReactNode }) {
   return (
     <div className="rounded-lg border border-line bg-surface p-3 text-sm" data-testid={testId}>
-      <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-soft">{title}</h3>
+      <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-soft">
+        {help ? <Help text={help}>{title}</Help> : title}
+      </h3>
       <div className="mt-2 space-y-1.5 text-xs">{children}</div>
     </div>
   );
@@ -628,13 +667,17 @@ export function DeliveryLoop({
 }) {
   return (
     <section className="mt-8" data-testid="workbench-delivery">
-      <h2 className="text-sm font-semibold">Delivery loop</h2>
+      <h2 className="text-sm font-semibold">
+        <Help text="The delivery loop from issue to review. Each card reads one pod tool; a missing, refused, or locked tool stays visible as unavailable instead of showing invented data.">
+          Delivery loop
+        </Help>
+      </h2>
       <p className="mt-1 text-xs text-ink-soft">
         Issue → assign → branch → diff → pull request → review, reported only from pod tools.
         Missing tools stay unavailable instead of showing invented cards.
       </p>
       <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <LoopCard testId="workbench-loop-issue" title="Issue & assignment">
+        <LoopCard testId="workbench-loop-issue" title="Issue & assignment" help="The selected task text and work ID act as the issue record. This pod records no GitHub issue.">
           {selected ? (
             <>
               <p className="break-words">{selected.task ?? "No task text reported."}</p>
@@ -656,7 +699,7 @@ export function DeliveryLoop({
           </p>
         </LoopCard>
 
-        <LoopCard testId="workbench-loop-branch" title="Branch">
+        <LoopCard testId="workbench-loop-branch" title="Branch" help="Brain branches reported by the pod's branch manager, not GitHub code branches. At most 16 names are shown.">
           <LoopState tool="vant_list_branches" state={branchState} onRetry={onRetry} testId="workbench-branch">
             {(branches) =>
               branches.length === 0 ? (
@@ -683,7 +726,7 @@ export function DeliveryLoop({
           </p>
         </LoopCard>
 
-        <LoopCard testId="workbench-loop-diff" title="Changed brain files (diff)">
+        <LoopCard testId="workbench-loop-diff" title="Changed brain files (diff)" help="Whether the pod's working tree is dirty and which brain files changed. This is a pod brain-file report, not a GitHub code diff and not mapped per task.">
           <div data-testid="workbench-diff-dirty">
             <LoopState tool="vant_branch_is_dirty" state={dirtyState} onRetry={onRetry} testId="workbench-dirty">
               {(dirty) => <p>Working tree: {dirty ? "dirty" : "clean"}.</p>}
@@ -714,7 +757,7 @@ export function DeliveryLoop({
           </p>
         </LoopCard>
 
-        <LoopCard testId="workbench-loop-sync" title="Sync providers">
+        <LoopCard testId="workbench-loop-sync" title="Sync providers" help="Whether sync is enabled and how many providers the pod reports. Provider names and connection details are not reported here; no sync write runs here.">
           <LoopState tool="vant_sync_status" state={syncState} onRetry={onRetry} testId="workbench-sync">
             {(sync) => {
               if (sync.providerCount === 0) {
@@ -743,14 +786,14 @@ export function DeliveryLoop({
           </p>
         </LoopCard>
 
-        <LoopCard testId="workbench-loop-pr" title="Pull request">
+        <LoopCard testId="workbench-loop-pr" title="Pull request" help="This pod does not expose a pull request tool, so the PR stage stays unavailable instead of showing an invented or inferred pull request.">
           <p>Unavailable: this pod does not expose a pull request tool.</p>
           <p className="text-ink-soft">
             PR cards stay empty instead of showing an invented or inferred pull request.
           </p>
         </LoopCard>
 
-        <LoopCard testId="workbench-loop-review" title="Review & approvals">
+        <LoopCard testId="workbench-loop-review" title="Review & approvals" help="Approvals stay with the human seat. No approval queue tool is registered on this pod; write actions ask for review and confirm.">
           <p>
             {operatorSeat
               ? "Operator seat bound. Writes in this workbench ask for review and confirm."
@@ -833,26 +876,30 @@ export function WorkbenchBody({ tools }: { tools: AccessTool[] }) {
     <div>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h1 className="text-lg font-semibold">Workbench</h1>
+          <h1 className="text-lg font-semibold"><Help text="Workbench joins the pod's task ledger, live session events, agent seats, branch and diff reports, sync status, and the work assignment gate in one place. Every card reports only what the pod returns.">Workbench</Help></h1>
           <p className="mt-1 text-sm text-ink-soft">
             Task trees, live session events, branch and run artifacts, and the human approval gate.
             Every card reports what the pod returns; unreported stages stay empty.
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <span
-            className="rounded-full border border-line px-2 py-0.5 text-[10px] uppercase tracking-wide text-ink-soft"
-            data-testid="workbench-seat"
-          >
-            {operatorSeat ? "Operator seat" : "Guest seat"}
-          </span>
-          <button
-            type="button"
-            onClick={refresh}
-            className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
-          >
-            Refresh
-          </button>
+          <Help text="The seat this page is using. An operator seat unlocks write actions and operator-only reads; a guest seat shows reads the pod allows for this token.">
+            <span
+              className="rounded-full border border-line px-2 py-0.5 text-[10px] uppercase tracking-wide text-ink-soft"
+              data-testid="workbench-seat"
+            >
+              {operatorSeat ? "Operator seat" : "Guest seat"}
+            </span>
+          </Help>
+          <Help text="Read the task ledger, roster, branches, diff, and sync status again from the pod. It changes nothing.">
+            <button
+              type="button"
+              onClick={refresh}
+              className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
+            >
+              Refresh
+            </button>
+          </Help>
         </div>
       </div>
 
@@ -863,7 +910,11 @@ export function WorkbenchBody({ tools }: { tools: AccessTool[] }) {
       </p>
 
       <section className="mt-6" data-testid="workbench-tasks">
-        <h2 className="text-sm font-semibold">Task tree</h2>
+        <h2 className="text-sm font-semibold">
+          <Help text="Tasks come from work:assigned and work:refused rows in the pod audit ledger. Choose a task to read its agent seat, run log, refusal log, live events, and artifact cards.">
+            Task tree
+          </Help>
+        </h2>
         <p className="mt-1 text-xs text-ink-soft">
           Tasks come from the pod&apos;s work:assigned and work:refused audit records. Each task keeps
           its reported agent seat, run log, refusal log, and live session events.
@@ -907,7 +958,11 @@ export function WorkbenchBody({ tools }: { tools: AccessTool[] }) {
       />
 
       <section className="mt-8" data-testid="workbench-assign">
-        <h2 className="text-sm font-semibold">Issue → assign</h2>
+        <h2 className="text-sm font-semibold">
+          <Help text="Send one work order to an agent. The human seat reviews the order before the pod runs it; assignment needs an operator seat.">
+            Issue → assign
+          </Help>
+        </h2>
         <p className="mt-1 text-xs text-ink-soft">
           Send one work order to an agent. The human seat reviews the work order before the pod runs it.
         </p>
@@ -949,7 +1004,7 @@ export default function Workbench() {
   if (toolsQ.isPending) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">Workbench</h1>
+        <h1 className="text-lg font-semibold"><Help text="Workbench joins the pod's task ledger, live session events, agent seats, branch and diff reports, sync status, and the work assignment gate in one place. Every card reports only what the pod returns.">Workbench</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">
           Task trees, live session events, branch and run artifacts, and the human approval gate.
         </p>
@@ -963,7 +1018,7 @@ export default function Workbench() {
     const error = toolsQ.error as ApiError;
     return (
       <div>
-        <h1 className="text-lg font-semibold">Workbench</h1>
+        <h1 className="text-lg font-semibold"><Help text="Workbench joins the pod's task ledger, live session events, agent seats, branch and diff reports, sync status, and the work assignment gate in one place. Every card reports only what the pod returns.">Workbench</Help></h1>
         <div className="mt-4" data-testid="workbench-tools-error">
           {error.kind === "network" ? (
             <NotConnected why="The dashboard cannot reach the pod, so the workbench cannot load." />

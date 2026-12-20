@@ -306,12 +306,18 @@ function EmailMode({
     const sent = step.s === "sent";
     return (
       <div className="mt-6 rounded-lg border border-line bg-surface p-4">
-        <p className="text-sm font-medium">Sign in with a one-time code</p>
+        <p className="text-sm font-medium">
+          <Help text="Sign in to this dashboard site with an email one-time code. The code is single use, expires in 10 minutes, and the server stores only a hash of your email.">
+            Sign in with a one-time code
+          </Help>
+        </p>
         {!sent ? (
           <>
             <p className="mt-1 text-xs text-ink-soft">
-              Enter your dashboard email and we will send a single-use code.
-              The server stores only a hash of your email.
+              <Help text="Enter the email address for your dashboard account. A 6-digit code is sent only when an email sender is configured on this site.">
+                Enter your dashboard email and we will send a single-use code.
+                The server stores only a hash of your email.
+              </Help>
             </p>
             <form
               onSubmit={(e) => {
@@ -340,8 +346,10 @@ function EmailMode({
         ) : (
           <>
             <p className="mt-1 text-xs text-ink-soft">
-              A code was sent to <span className="font-mono">{step.email}</span>.
-              It expires in 10 minutes and works once.
+              <Help text="Enter the 6-digit code from the email. The code is single use, expires in 10 minutes, and too many wrong tries burn it.">
+                A code was sent to <span className="font-mono">{step.email}</span>.
+                It expires in 10 minutes and works once.
+              </Help>
             </p>
             <form
               onSubmit={(e) => {
@@ -440,12 +448,18 @@ function TokenMode({ err, setErr }: { err: string | null; setErr: (value: string
 
     return (
       <div className="mt-6 rounded-lg border border-line bg-surface p-4">
-        <p className="text-sm font-medium">Use a pod token</p>
+        <p className="text-sm font-medium">
+          <Help text="Fallback sign-in when this site has no email sender or account store configured. Paste a guest token from the pod host; a server session saves it, otherwise it stays in this tab only.">
+            Use a pod token
+          </Help>
+        </p>
         <p className="mt-1 text-xs text-ink-soft">
-          Email sign-in is not set up here, so this site uses a pasted guest
-          token. With an account session, the server saves it for this
-          session. Without one, it stays in this tab's session storage,
-          clears when the tab closes, and is never logged.
+          <Help text="A guest token starts with vguest_ and is issued on the pod host with vant guest issue. The guest role and tool allowlist decide what it can do.">
+            Email sign-in is not set up here, so this site uses a pasted guest
+            token. With an account session, the server saves it for this
+            session. Without one, it stays in this tab's session storage,
+            clears when the tab closes, and is never logged.
+          </Help>
         </p>
         <form onSubmit={submit} className="mt-4 space-y-3">
           <input

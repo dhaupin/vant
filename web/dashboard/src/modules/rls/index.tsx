@@ -3,6 +3,7 @@ import { ApiError, exec } from "../../api";
 import { Refusal } from "../../frame/Refusal";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery } from "../../frame/conn";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
+import { Help } from "../../frame/Tooltip";
 import { plainGeometryAddress } from "../../lib/plain-display";
 import { HABITAT_ACTIONS, HabitatActionPanel } from "../habitats/actions";
 
@@ -336,7 +337,7 @@ export function rlsProblem(raw: unknown): ApiError | null {
   return new ApiError(error ?? code!, "refused", undefined, code ? { code } : {});
 }
 
-function SummaryTile({ label, value }: { label: string; value: string | number }) {
+function SummaryTile({ label, value }: { label: React.ReactNode; value: string | number }) {
   return (
     <div className="min-w-0 rounded-lg border border-line bg-surface p-3">
       <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">{label}</p>
@@ -438,7 +439,11 @@ function AgentLookup({ enabled }: { enabled: boolean }) {
 
   return (
     <section className="mt-6 min-w-0" data-testid="rls-agent-lookup">
-      <h2 className="text-base font-semibold">Agent provisioning lookup</h2>
+      <h2 className="text-base font-semibold">
+        <Help text="Look up the workspace, roles, team, and brain the pod resolves for one provisioned agent. The answer comes from the habitat registry; this lookup changes nothing.">
+          Agent provisioning lookup
+        </Help>
+      </h2>
       <p className="mt-0.5 text-xs text-ink-soft">
         Ask the pod which workspace, roles, and team it recognizes for one
         provisioned agent. This lookup does not create or change a subject.
@@ -451,7 +456,9 @@ function AgentLookup({ enabled }: { enabled: boolean }) {
         <>
           <div className="mt-3 flex flex-wrap items-end gap-2">
             <label className="min-w-0 flex-1 text-xs text-ink-soft">
-              Agent ID
+              <Help text="The agent ID shown in the Agents roster or returned when the agent was provisioned.">
+                Agent ID
+              </Help>
               <input
                 value={agentId}
                 onChange={(e) => setAgentId(e.target.value)}
@@ -584,7 +591,11 @@ function AccessCheck({ enabled }: { enabled: boolean }) {
 
   return (
     <section className="mt-6 min-w-0" data-testid="rls-access-check">
-      <h2 className="text-base font-semibold">Check access</h2>
+      <h2 className="text-base font-semibold">
+        <Help text="Ask the pod whether a declared user or agent context may read or write one resource. The answer is a verdict or a typed refusal; no rule changes.">
+          Check access
+        </Help>
+      </h2>
       <p className="mt-0.5 text-xs text-ink-soft">
         Ask the pod whether a user or agent context can read or write one
         resource. This check does not change any rule, and the pod owns the
@@ -597,7 +608,9 @@ function AccessCheck({ enabled }: { enabled: boolean }) {
         <>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
             <label className="text-xs text-ink-soft">
-              Resource
+              <Help text="The resource name to test, for example _brain:identity or _island:notes.">
+                Resource
+              </Help>
               <input
                 value={resource}
                 onChange={(e) => setResource(e.target.value)}
@@ -606,7 +619,9 @@ function AccessCheck({ enabled }: { enabled: boolean }) {
               />
             </label>
             <label className="text-xs text-ink-soft">
-              Mode
+              <Help text="Choose read or write. The pod checks the matching readableBy or writableBy rule.">
+                Mode
+              </Help>
               <select
                 value={mode}
                 onChange={(e) => setMode(e.target.value === "write" ? "write" : "read")}
@@ -617,7 +632,9 @@ function AccessCheck({ enabled }: { enabled: boolean }) {
               </select>
             </label>
             <label className="text-xs text-ink-soft sm:col-span-2">
-              Context (optional JSON object)
+              <Help text="Optional JSON object with roles, workspace, or other context fields. A declared context is not a verified identity; leave it empty to check the current caller.">
+                Context (optional JSON object)
+              </Help>
               <textarea
                 value={contextInput}
                 onChange={(e) => setContextInput(e.target.value)}
@@ -761,11 +778,20 @@ function RlsBody({ caps }: { caps: Array<{ name: string; allowed?: boolean }> })
     <div>
       <div className="mt-4 flex flex-wrap items-start justify-between gap-3">
         <div className="grid min-w-0 flex-1 grid-cols-2 gap-2 sm:grid-cols-4">
-          <SummaryTile label="Workspaces" value={workspaceCount} />
-          <SummaryTile label="Boundaries" value={boundaryCount} />
-          <SummaryTile label="Current workspace" value={current ?? "none"} />
           <SummaryTile
-            label="Contexts"
+            label={<Help text="Number of workspaces the pod reports in the workspace registry.">Workspaces</Help>}
+            value={workspaceCount}
+          />
+          <SummaryTile
+            label={<Help text="Number of resource boundary policies reported by the pod.">Boundaries</Help>}
+            value={boundaryCount}
+          />
+          <SummaryTile
+            label={<Help text="The workspace the pod currently treats as active for this request.">Current workspace</Help>}
+            value={current ?? "none"}
+          />
+          <SummaryTile
+            label={<Help text="Number of access contexts the pod reports. A dash means the status read did not answer.">Contexts</Help>}
             value={status.s === "ok" ? (status.data.contexts ?? 0) : "—"}
           />
         </div>
@@ -780,7 +806,11 @@ function RlsBody({ caps }: { caps: Array<{ name: string; allowed?: boolean }> })
       </div>
 
       <section className="mt-6 min-w-0" data-testid="rls-workspaces">
-        <h2 className="text-base font-semibold">Workspace registry</h2>
+        <h2 className="text-base font-semibold">
+          <Help text="The pod's real workspace list: each workspace is an isolated container with its own owner, roles, and access rules. Details shows the raw record.">
+            Workspace registry
+          </Help>
+        </h2>
         <p className="mt-0.5 text-xs text-ink-soft">
           Isolated containers for data, roles, and access rules.
         </p>
@@ -830,7 +860,11 @@ function RlsBody({ caps }: { caps: Array<{ name: string; allowed?: boolean }> })
       </section>
 
       <section className="mt-6 min-w-0" data-testid="rls-boundaries">
-        <h2 className="text-base font-semibold">Access boundaries</h2>
+        <h2 className="text-base font-semibold">
+          <Help text="The boundary policies that decide who can read or write each resource. An empty readableBy or writableBy list means nobody matches for that mode.">
+            Access boundaries
+          </Help>
+        </h2>
         <p className="mt-0.5 text-xs text-ink-soft">
           Rules that decide who can read or write each resource.
         </p>
@@ -875,7 +909,11 @@ function RlsBody({ caps }: { caps: Array<{ name: string; allowed?: boolean }> })
         className="mt-6 min-w-0 rounded-lg border border-line bg-surface p-4 text-sm"
         data-testid="rls-identity-proviso"
       >
-        <h2 className="font-semibold">Who row-level security recognizes</h2>
+        <h2 className="font-semibold">
+          <Help text="The pod resolves agents from the habitat registry and humans from grants. A declared context is not a verified identity; a verified habitat token wins when the door sees one.">
+            Who row-level security recognizes
+          </Help>
+        </h2>
         <p className="mt-1 text-ink-soft">
           Agents register via provisionAgent, humans via grant.
         </p>
@@ -895,7 +933,11 @@ function RlsBody({ caps }: { caps: Array<{ name: string; allowed?: boolean }> })
         className="mt-6 min-w-0 rounded-lg border border-line bg-surface p-4 text-sm"
         data-testid="rls-fail-closed"
       >
-        <h2 className="font-semibold">Fail-closed posture</h2>
+        <h2 className="font-semibold">
+          <Help text="These rules explain why a missing or malformed policy denies access instead of allowing it. The pod makes the final decision and this page shows it verbatim.">
+            Fail-closed posture
+          </Help>
+        </h2>
         <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-ink-soft">
           <li>An empty rule list means nobody matches, not everyone.</li>
           <li>A malformed policy row is denied, not ignored.</li>
@@ -915,7 +957,11 @@ function RlsBody({ caps }: { caps: Array<{ name: string; allowed?: boolean }> })
       </section>
 
       <section className="mt-6 rounded-lg border border-line bg-surface p-4 text-sm">
-        <h2 className="font-semibold">Pod host CLI remains available</h2>
+        <h2 className="font-semibold">
+          <Help text="An operator seat can use the Habitat actions above. The pod host CLI stays available for the same workspace, role, policy, and token changes.">
+            Pod host CLI remains available
+          </Help>
+        </h2>
         <p className="mt-1 text-ink-soft">
           Workspace, role, policy, and token changes are available above to an
           operator seat. The pod host CLI remains an alternative:
@@ -939,7 +985,11 @@ export default function RlsModule() {
     return (
       <div>
         <h1 className="text-lg font-semibold">RLS</h1>
-        <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
+        <p className="mt-1 text-sm text-ink-soft">
+        <Help text="Row-level security decides which workspaces and records a user or agent can read or write. The pod owns every verdict; this page shows its real answers and lets an operator run habitat actions.">
+          {INTRO}
+        </Help>
+      </p>
         <div className="mt-4">
           <NotConnected why="No account is signed in yet. Sign in to see row-level security." />
         </div>
@@ -951,7 +1001,11 @@ export default function RlsModule() {
     return (
       <div>
         <h1 className="text-lg font-semibold">RLS</h1>
-        <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
+        <p className="mt-1 text-sm text-ink-soft">
+        <Help text="Row-level security decides which workspaces and records a user or agent can read or write. The pod owns every verdict; this page shows its real answers and lets an operator run habitat actions.">
+          {INTRO}
+        </Help>
+      </p>
         <div className="mt-4 rounded-lg border border-line bg-surface p-4 text-sm">
           <p className="font-medium">Viewing row-level security needs admin access</p>
           <p className="mt-1 text-ink-soft">
@@ -970,7 +1024,11 @@ export default function RlsModule() {
       return (
         <div>
           <h1 className="text-lg font-semibold">RLS</h1>
-          <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
+          <p className="mt-1 text-sm text-ink-soft">
+        <Help text="Row-level security decides which workspaces and records a user or agent can read or write. The pod owns every verdict; this page shows its real answers and lets an operator run habitat actions.">
+          {INTRO}
+        </Help>
+      </p>
           <div className="mt-4">
             <NotConnected why="The pod is not reachable, so row-level security cannot be shown." />
           </div>
@@ -980,7 +1038,11 @@ export default function RlsModule() {
     return (
       <div>
         <h1 className="text-lg font-semibold">RLS</h1>
-        <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
+        <p className="mt-1 text-sm text-ink-soft">
+        <Help text="Row-level security decides which workspaces and records a user or agent can read or write. The pod owns every verdict; this page shows its real answers and lets an operator run habitat actions.">
+          {INTRO}
+        </Help>
+      </p>
         <div className="mt-4">
           <Refusal error={error} onRetry={() => toolsQ.refetch()} />
         </div>
@@ -992,7 +1054,11 @@ export default function RlsModule() {
     return (
       <div>
         <h1 className="text-lg font-semibold">RLS</h1>
-        <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
+        <p className="mt-1 text-sm text-ink-soft">
+        <Help text="Row-level security decides which workspaces and records a user or agent can read or write. The pod owns every verdict; this page shows its real answers and lets an operator run habitat actions.">
+          {INTRO}
+        </Help>
+      </p>
         <div className="mt-4">
           <PanelSkeleton rows={4} />
         </div>
@@ -1008,7 +1074,11 @@ export default function RlsModule() {
     return (
       <div>
         <h1 className="text-lg font-semibold">RLS</h1>
-        <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
+        <p className="mt-1 text-sm text-ink-soft">
+        <Help text="Row-level security decides which workspaces and records a user or agent can read or write. The pod owns every verdict; this page shows its real answers and lets an operator run habitat actions.">
+          {INTRO}
+        </Help>
+      </p>
         <div className="mt-4">
           <NotConnected why="This account cannot use row-level security tools on this pod. Use the pod host CLI instead." />
         </div>
@@ -1019,7 +1089,11 @@ export default function RlsModule() {
   return (
     <div>
       <h1 className="text-lg font-semibold">RLS</h1>
-      <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
+      <p className="mt-1 text-sm text-ink-soft">
+        <Help text="Row-level security decides which workspaces and records a user or agent can read or write. The pod owns every verdict; this page shows its real answers and lets an operator run habitat actions.">
+          {INTRO}
+        </Help>
+      </p>
       <RlsBody caps={caps} />
     </div>
   );

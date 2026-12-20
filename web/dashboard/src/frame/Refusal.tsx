@@ -1,5 +1,6 @@
 import type { ApiError } from "../api";
 import { PermissionExplainer } from "./PermissionExplainer";
+import { Help } from "./Tooltip";
 
 const PERMISSION_CODE_RE =
   /\b(E_GUEST_ADMIN|E_GUEST_CAP|E_FORBIDDEN|E_SELF_DISABLE|E_ADMIN_PROTECTED|E_ACCOUNT_DISABLED|PERMISSION_DENIED|SUDO_DENIED)\b/;
@@ -88,11 +89,19 @@ export function Refusal({
   }
   return (
     <div role="alert" className="rounded-lg border border-err/40 bg-err/5 p-4 text-sm">
-      <p className="font-medium text-err">{title}</p>
+      <p className="font-medium text-err">
+        <Help text="The dashboard grouped this failure by its cause: a missing property, an unreachable pod, a rejected token, a permission refusal, a rate limit, a breaker pause, or a server error. The pod's own message stays below.">
+          {title}
+        </Help>
+      </p>
       <p className="mt-1 text-ink-soft">{hint}</p>
       {detail ? <p className="mt-2 font-mono text-xs text-ink-soft">{detail}</p> : null}
       <p className="mt-2 text-xs text-ink-soft">
-        <span className="font-medium">Message from the pod: </span>
+        <span className="font-medium">
+          <Help text="The verbatim error text from the pod door or the edge bridge. Share it with the pod owner when you need help; it names the refusal code or the failing step.">
+            Message from the pod:{" "}
+          </Help>
+        </span>
         {error.message}
       </p>
       {permissionDenied ? <PermissionExplainer testId="refusal-permission-explainer" /> : null}

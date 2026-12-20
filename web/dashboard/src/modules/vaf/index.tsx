@@ -3,6 +3,7 @@ import { ApiError, exec } from "../../api";
 import { Refusal } from "../../frame/Refusal";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery } from "../../frame/conn";
 import { PanelSkeleton } from "../../frame/ui";
+import { Help } from "../../frame/Tooltip";
 
 /**
  * Module: vaf. A read-only view of the pod's input-validation limits and live
@@ -13,6 +14,9 @@ const TOOL = "vant_vaf_status";
 
 const INTRO =
   "Input checks guard the pod from hostile or oversized values. This page shows the current limits and how many checks are live.";
+
+const HEADER_HELP =
+  "VAF checks every input before the pod acts on it: size caps, nesting depth, blocked file types, and per-address rate limits. This page reads the pod's current limits and counters and never changes them.";
 
 export interface VafConfig {
   maxRequestsPerMinute: number | null;
@@ -123,10 +127,12 @@ function asError(error: unknown): ApiError | { message: string } {
     : { message: error instanceof Error ? error.message : "The pod did not answer." };
 }
 
-function SummaryTile({ label, value }: { label: string; value: string }) {
+function SummaryTile({ label, value, help }: { label: string; value: string; help?: string }) {
   return (
     <div className="min-w-0 rounded-lg border border-line bg-surface p-3">
-      <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">{label}</p>
+      <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
+        {help ? <Help text={help}>{label}</Help> : label}
+      </p>
       <p className="mt-1 break-words text-lg font-semibold tabular-nums">{value}</p>
     </div>
   );
@@ -167,18 +173,22 @@ function VafBody() {
     <div>
       <div className="mt-4 flex flex-wrap items-start justify-between gap-3">
         <p className="min-w-0 flex-1 text-xs text-ink-soft">
-          Limits are read from the pod process. Counters show checks since the
-          process started.
+          <Help text="Limits come from the pod process configuration. Counters reset when the pod process restarts.">
+            Limits are read from the pod process. Counters show checks since the
+            process started.
+          </Help>
         </p>
-        <button
-          type="button"
-          data-testid="vaf-refresh"
-          onClick={refresh}
-          disabled={state.s === "loading"}
-          className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
-        >
-          {state.s === "loading" ? "Refreshing…" : "Refresh"}
-        </button>
+        <Help text="Reads the current input-check limits and counters from the pod again.">
+          <button
+            type="button"
+            data-testid="vaf-refresh"
+            onClick={refresh}
+            disabled={state.s === "loading"}
+            className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+          >
+            {state.s === "loading" ? "Refreshing…" : "Refresh"}
+          </button>
+        </Help>
       </div>
 
       {state.s === "loading" ? (
@@ -203,18 +213,43 @@ function VafBody() {
         <div className="mt-4 grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-3">
           <SummaryTile
             label="Requests per minute"
+            help="The most requests one caller may send to the pod each minute before the input check refuses more."
             value={formatCount(data.config.maxRequestsPerMinute)}
           />
-          <SummaryTile label="Max string length" value={formatCount(data.config.maxStringLength)} />
-          <SummaryTile label="Max depth" value={formatCount(data.config.maxDepth)} />
-          <SummaryTile label="Active addresses" value={formatCount(data.state.activeIPs)} />
-          <SummaryTile label="Blocked addresses" value={formatCount(data.state.blockedIPs)} />
-          <SummaryTile label="Failed attempts" value={formatCount(data.state.failedAttempts)} />
+          <SummaryTile
+            label="Max string length"
+            help="Strings longer than this many characters are refused by the input check."
+            value={formatCount(data.config.maxStringLength)}
+          />
+          <SummaryTile
+            label="Max depth"
+            help="Nested values deeper than this level are refused, which limits recursive payloads."
+            value={formatCount(data.config.maxDepth)}
+          />
+          <SummaryTile
+            label="Active addresses"
+            help="Caller addresses the pod has seen since this process started."
+            value={formatCount(data.state.activeIPs)}
+          />
+          <SummaryTile
+            label="Blocked addresses"
+            help="Caller addresses the pod currently refuses after repeated failed checks."
+            value={formatCount(data.state.blockedIPs)}
+          />
+          <SummaryTile
+            label="Failed attempts"
+            help="Input checks that failed since this process started, such as bad types, size, or depth."
+            value={formatCount(data.state.failedAttempts)}
+          />
         </div>
       ) : null}
 
       <section className="mt-6 min-w-0" data-testid="vaf-limits">
-        <h2 className="text-base font-semibold">Input limits</h2>
+        <h2 className="text-base font-semibold">
+          <Help text="These are the active input caps for this pod process. Change them in the pod host configuration.">
+            Input limits
+          </Help>
+        </h2>
         <p className="mt-0.5 text-xs text-ink-soft">
           The largest input the pod accepts and how often a caller may ask.
         </p>
@@ -222,7 +257,7 @@ function VafBody() {
           <dl className="mt-3 grid min-w-0 gap-2 sm:grid-cols-3">
             <div className="min-w-0 rounded-lg border border-line bg-surface p-3">
               <dt className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
-                Requests per minute
+                <Help text="The per-caller request rate allowed each minute.">Requests per minute</Help>
               </dt>
               <dd className="mt-1 break-words text-sm font-medium tabular-nums">
                 {formatCount(data.config.maxRequestsPerMinute)}
@@ -230,7 +265,7 @@ function VafBody() {
             </div>
             <div className="min-w-0 rounded-lg border border-line bg-surface p-3">
               <dt className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
-                Max string length
+                <Help text="The longest string value the input check accepts.">Max string length</Help>
               </dt>
               <dd className="mt-1 break-words text-sm font-medium tabular-nums">
                 {formatCount(data.config.maxStringLength)}
@@ -238,7 +273,7 @@ function VafBody() {
             </div>
             <div className="min-w-0 rounded-lg border border-line bg-surface p-3">
               <dt className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
-                Max depth
+                <Help text="The deepest nesting level accepted in an object or array.">Max depth</Help>
               </dt>
               <dd className="mt-1 break-words text-sm font-medium tabular-nums">
                 {formatCount(data.config.maxDepth)}
@@ -251,7 +286,11 @@ function VafBody() {
       </section>
 
       <section className="mt-6 min-w-0" data-testid="vaf-extensions">
-        <h2 className="text-base font-semibold">Blocked extensions</h2>
+        <h2 className="text-base font-semibold">
+          <Help text="Uploads or file arguments with these extensions are refused before the pod stores or opens them.">
+            Blocked extensions
+          </Help>
+        </h2>
         <p className="mt-0.5 text-xs text-ink-soft">
           File names ending with these types are refused by the input check.
         </p>
@@ -274,7 +313,11 @@ function VafBody() {
       </section>
 
       <section className="mt-6 min-w-0 rounded-lg border border-line bg-surface p-4 text-sm">
-        <h2 className="font-semibold">Changes stay on the pod host</h2>
+        <h2 className="font-semibold">
+          <Help text="This page is read-only on purpose. Edit the pod configuration file on the host, then refresh here.">
+            Changes stay on the pod host
+          </Help>
+        </h2>
         <p className="mt-1 text-ink-soft">
           This page only reads input-check limits and counters. Change them in the
           pod host configuration, then refresh this page.
@@ -292,7 +335,7 @@ export default function VafModule() {
   if (!open) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">VAF</h1>
+        <h1 className="text-lg font-semibold"><Help text={HEADER_HELP}>VAF</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         <div className="mt-4">
           <NotConnected why="No account is signed in yet. Sign in to see input-check status." />
@@ -304,7 +347,7 @@ export default function VafModule() {
   if (!operatorSeat) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">VAF</h1>
+        <h1 className="text-lg font-semibold"><Help text={HEADER_HELP}>VAF</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         <div className="mt-4 rounded-lg border border-line bg-surface p-4 text-sm">
           <p className="font-medium">Viewing VAF status needs admin access</p>
@@ -323,7 +366,7 @@ export default function VafModule() {
     if (error.kind === "network") {
       return (
         <div>
-          <h1 className="text-lg font-semibold">VAF</h1>
+          <h1 className="text-lg font-semibold"><Help text={HEADER_HELP}>VAF</Help></h1>
           <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
           <div className="mt-4">
             <NotConnected why="The pod is not reachable, so input-check status cannot be shown." />
@@ -333,7 +376,7 @@ export default function VafModule() {
     }
     return (
       <div>
-        <h1 className="text-lg font-semibold">VAF</h1>
+        <h1 className="text-lg font-semibold"><Help text={HEADER_HELP}>VAF</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         <div className="mt-4">
           <Refusal error={error} onRetry={() => toolsQ.refetch()} />
@@ -345,7 +388,7 @@ export default function VafModule() {
   if (toolsQ.isPending) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">VAF</h1>
+        <h1 className="text-lg font-semibold"><Help text={HEADER_HELP}>VAF</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         <div className="mt-4">
           <PanelSkeleton rows={3} />
@@ -360,7 +403,7 @@ export default function VafModule() {
   if (!names.includes(TOOL)) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">VAF</h1>
+        <h1 className="text-lg font-semibold"><Help text={HEADER_HELP}>VAF</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         <div className="mt-4">
           <NotConnected why="This pod does not offer input-check status for this seat. Use the pod host configuration instead." />
@@ -371,7 +414,7 @@ export default function VafModule() {
 
   return (
     <div>
-      <h1 className="text-lg font-semibold">VAF</h1>
+      <h1 className="text-lg font-semibold"><Help text={HEADER_HELP}>VAF</Help></h1>
       <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
       <VafBody />
     </div>

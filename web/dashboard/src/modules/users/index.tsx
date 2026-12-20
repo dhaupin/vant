@@ -77,7 +77,9 @@ export default function Users() {
   if (!isAdmin) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">Users</h1>
+        <Help text="Dashboard accounts are separate from pod guest tokens. Accounts sign in with an email code, and the roster shows only a short email hash.">
+          <h1 className="text-lg font-semibold">Users</h1>
+        </Help>
         <p className="mt-1 text-sm text-ink-soft">
           Manage accounts for this dashboard. These are separate from pod guests.
           People sign in with an email code. We show only a short hash of each
@@ -98,7 +100,9 @@ export default function Users() {
 
   return (
     <div>
-      <h1 className="text-lg font-semibold">Users</h1>
+      <Help text="Dashboard accounts are separate from pod guest tokens. Accounts sign in with an email code, and the roster shows only a short email hash. The first account to sign in becomes an admin.">
+        <h1 className="text-lg font-semibold">Users</h1>
+      </Help>
       <p className="mt-1 text-sm text-ink-soft">
         Manage accounts for this dashboard. These are separate from pod guests.
         People sign in with an email code. We show only a short hash of each
@@ -135,27 +139,35 @@ export default function Users() {
                 key={row.emailHash}
                 className="flex flex-wrap items-center gap-2 rounded-md border border-line px-3 py-1.5 text-xs"
               >
-                <span className="font-mono text-[11px]">{row.emailHash.slice(0, 12)}...</span>
+                <Help text="A one-way hash of the account email. The address itself is never sent to this page.">
+                  <span className="font-mono text-[11px]">{row.emailHash.slice(0, 12)}...</span>
+                </Help>
                 <RoleChip role={row.role} />
-                <span
-                  className={`rounded border px-1.5 py-0.5 ${
-                    row.status === "active"
-                      ? "border-line text-ink-soft"
-                      : "border-err/50 bg-err/5 text-err"
-                  }`}
-                >
-                  {row.status === "active" ? "Active" : "Disabled"}
-                </span>
-                <span className="ml-auto font-mono text-[10px] text-ink-soft">
-                  Created {formatCreated(row.created)}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setConfirm({ row, next: row.status === "active" ? "disabled" : "active" })}
-                  className="rounded border border-line px-2 py-0.5 hover:bg-ink/5"
-                >
-                  {row.status === "active" ? "Disable account" : "Enable account"}
-                </button>
+                <Help text={row.status === "active" ? "This account can sign in now." : "This account is blocked and its sessions have ended."}>
+                  <span
+                    className={`rounded border px-1.5 py-0.5 ${
+                      row.status === "active"
+                        ? "border-line text-ink-soft"
+                        : "border-err/50 bg-err/5 text-err"
+                    }`}
+                  >
+                    {row.status === "active" ? "Active" : "Disabled"}
+                  </span>
+                </Help>
+                <Help text="The date this account first signed in and was created in the dashboard store.">
+                  <span className="ml-auto font-mono text-[10px] text-ink-soft">
+                    Created {formatCreated(row.created)}
+                  </span>
+                </Help>
+                <Help text={row.status === "active" ? "Asks for confirmation, then blocks sign-in and ends this account's sessions until an admin enables it again." : "Asks for confirmation, then lets this account sign in again right away."}>
+                  <button
+                    type="button"
+                    onClick={() => setConfirm({ row, next: row.status === "active" ? "disabled" : "active" })}
+                    className="rounded border border-line px-2 py-0.5 hover:bg-ink/5"
+                  >
+                    {row.status === "active" ? "Disable account" : "Enable account"}
+                  </button>
+                </Help>
               </li>
             ))}
           </ul>
@@ -166,14 +178,16 @@ export default function Users() {
             Could not update this account: {notice}
           </p>
         ) : null}
-        <button
-          type="button"
-          onClick={load}
-          disabled={state.s === "loading"}
-          className="mt-3 rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
-        >
-          {state.s === "loading" ? "Refreshing…" : "Refresh list"}
-        </button>
+        <Help text="Reads the dashboard account store again. Disabled and enabled states update from the server.">
+          <button
+            type="button"
+            onClick={load}
+            disabled={state.s === "loading"}
+            className="mt-3 rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+          >
+            {state.s === "loading" ? "Refreshing…" : "Refresh list"}
+          </button>
+        </Help>
       </div>
 
       <Modal
@@ -191,23 +205,27 @@ export default function Users() {
           {confirm?.next === "disabled" ? "disabled" : "enabled"}.
         </p>
         <div className="mt-4 flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={() => setConfirm(null)}
-            className="rounded-md border border-line px-3 py-1.5 text-sm hover:bg-ink/5"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={() => void applyStatus()}
-            disabled={busy}
-            className={`rounded-md px-3 py-1.5 text-sm text-paper disabled:opacity-50 ${
-              confirm?.next === "disabled" ? "bg-err hover:opacity-90" : "bg-accent hover:bg-accent-deep"
-            }`}
-          >
-            {busy ? "Saving…" : confirm?.next === "disabled" ? "Disable account" : "Enable account"}
-          </button>
+          <Help text="Closes this dialog and leaves the account as it is.">
+            <button
+              type="button"
+              onClick={() => setConfirm(null)}
+              className="rounded-md border border-line px-3 py-1.5 text-sm hover:bg-ink/5"
+            >
+              Cancel
+            </button>
+          </Help>
+          <Help text={confirm?.next === "disabled" ? "Blocks this account's sign-in and ends its sessions now. An admin can enable it again later." : "Lets this account sign in again now."}>
+            <button
+              type="button"
+              onClick={() => void applyStatus()}
+              disabled={busy}
+              className={`rounded-md px-3 py-1.5 text-sm text-paper disabled:opacity-50 ${
+                confirm?.next === "disabled" ? "bg-err hover:opacity-90" : "bg-accent hover:bg-accent-deep"
+              }`}
+            >
+              {busy ? "Saving…" : confirm?.next === "disabled" ? "Disable account" : "Enable account"}
+            </button>
+          </Help>
         </div>
       </Modal>
     </div>
@@ -216,12 +234,14 @@ export default function Users() {
 
 function RoleChip({ role }: { role: "admin" | "viewer" }) {
   return (
-    <span
-      className={`rounded border px-1.5 py-0.5 font-medium ${
-        role === "admin" ? "border-accent/50 bg-accent/5 text-accent" : "border-line text-ink-soft"
-      }`}
-    >
-      {role === "admin" ? "Admin" : "Viewer"}
-    </span>
+    <Help text={role === "admin" ? "An admin can manage dashboard accounts, the signed-out page, and dashboard display settings." : "A viewer can sign in and use the dashboard, but cannot manage accounts or admin settings."}>
+      <span
+        className={`rounded border px-1.5 py-0.5 font-medium ${
+          role === "admin" ? "border-accent/50 bg-accent/5 text-accent" : "border-line text-ink-soft"
+        }`}
+      >
+        {role === "admin" ? "Admin" : "Viewer"}
+      </span>
+    </Help>
   );
 }

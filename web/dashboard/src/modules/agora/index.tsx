@@ -3,6 +3,7 @@ import { ApiError, exec } from "../../api";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery } from "../../frame/conn";
 import { Refusal } from "../../frame/Refusal";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
+import { Help } from "../../frame/Tooltip";
 import { actionErrorText, actionResult, type ActionResult } from "../../lib/action-result";
 import {
   failureOf,
@@ -254,13 +255,15 @@ function ErrorBlock({ error, onRetry }: { error: unknown; onRetry?: () => void }
       <p className="font-medium text-err">Could not read this section</p>
       <p className="mt-1 text-ink-soft">{message}</p>
       {onRetry ? (
-        <button
-          type="button"
-          onClick={onRetry}
-          className="mt-3 rounded border border-line px-2 py-1 hover:bg-ink/5"
-        >
-          Try again
-        </button>
+        <Help text="Read this section again from the pod.">
+          <button
+            type="button"
+            onClick={onRetry}
+            className="mt-3 rounded border border-line px-2 py-1 hover:bg-ink/5"
+          >
+            Try again
+          </button>
+        </Help>
       ) : null}
     </div>
   );
@@ -372,10 +375,10 @@ export function SyncPanel({ model }: { model: SyncStatusModel }) {
   return (
     <div data-testid="agora-sync-panel">
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <Fact label="Installed buses" value={model.installedBuses ?? "not reported"} />
-        <Fact label="Pending syncs" value={model.pending ?? "not reported"} />
-        <Fact label="Messages pending" value={model.msgPending ?? "not reported"} />
-        <Fact label="Buses reported" value={model.buses.length} />
+        <Fact label="Installed buses" help="Number of agora-sync buses installed on this pod." value={model.installedBuses ?? "not reported"} />
+        <Fact label="Pending syncs" help="Sync pulls still waiting to finish." value={model.pending ?? "not reported"} />
+        <Fact label="Messages pending" help="Crew-bus messages still waiting to be pushed." value={model.msgPending ?? "not reported"} />
+        <Fact label="Buses reported" help="Number of bus rows in this answer." value={model.buses.length} />
       </div>
       {model.buses.length === 0 ? (
         <div className="mt-3">
@@ -411,10 +414,12 @@ export function SyncPanel({ model }: { model: SyncStatusModel }) {
   );
 }
 
-function Fact({ label, value }: { label: string; value: string | number }) {
+function Fact({ label, value, help }: { label: string; value: string | number; help: string }) {
   return (
     <div className="rounded-lg border border-line bg-surface px-3 py-2">
-      <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">{label}</p>
+      <Help text={help}>
+        <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">{label}</p>
+      </Help>
       <p className="mt-1 text-sm font-medium tabular-nums">{value}</p>
     </div>
   );
@@ -474,11 +479,15 @@ function ActionForm({
       className="rounded-lg border border-line bg-surface p-4 text-sm"
       data-testid={`agora-action-${action}`}
     >
-      <h3 className="text-sm font-semibold">{title}</h3>
+      <Help text={description}>
+        <h3 className="text-sm font-semibold">{title}</h3>
+      </Help>
       <p className="mt-1 text-xs text-ink-soft">{description}</p>
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
         <label className="block text-xs font-medium text-ink-soft">
-          Peer node
+          <Help text="Name of the peer node to contact on the crew bus. Required.">
+            <span>Peer node</span>
+          </Help>
           <input
             value={node}
             onChange={(e) => {
@@ -491,7 +500,9 @@ function ActionForm({
           />
         </label>
         <label className="block text-xs font-medium text-ink-soft">
-          Topic
+          <Help text="Consensus topic to pull, push, or vote on. Required.">
+            <span>Topic</span>
+          </Help>
           <input
             value={topic}
             onChange={(e) => {
@@ -505,7 +516,9 @@ function ActionForm({
         </label>
         {showOutcome ? (
           <label className="block text-xs font-medium text-ink-soft">
-            Ballot outcome
+            <Help text="The ballot choice to cast, such as yes or no. Required.">
+              <span>Ballot outcome</span>
+            </Help>
             <input
               value={outcome}
               onChange={(e) => {
@@ -520,7 +533,9 @@ function ActionForm({
         ) : null}
         {showAgentId ? (
           <label className="block text-xs font-medium text-ink-soft">
-            Agent ID (optional)
+            <Help text="Agent that casts the ballot. Optional; leave empty to use this node's agent.">
+              <span>Agent ID (optional)</span>
+            </Help>
             <input
               value={agentId}
               onChange={(e) => {
@@ -537,14 +552,16 @@ function ActionForm({
       {!built.ok && (node.trim() || topic.trim() || (showOutcome && outcome.trim())) ? (
         <p className="mt-2 text-xs text-ink-soft">{built.error}</p>
       ) : null}
-      <button
-        type="button"
-        onClick={() => void submit()}
-        disabled={!canSubmit}
-        className="mt-3 rounded bg-accent px-3 py-1 text-xs text-paper hover:bg-accent-deep disabled:opacity-50"
-      >
-        {busy ? "Running…" : confirm ? `Confirm ${buttonLabel}` : `Review ${buttonLabel}`}
-      </button>
+      <Help text={confirm ? `Send agora_${action} now. The pod checks the request and shows its answer.` : `First click checks the fields and asks for confirmation. The next click runs the ${buttonLabel}.`}>
+        <button
+          type="button"
+          onClick={() => void submit()}
+          disabled={!canSubmit}
+          className="mt-3 rounded bg-accent px-3 py-1 text-xs text-paper hover:bg-accent-deep disabled:opacity-50"
+        >
+          {busy ? "Running…" : confirm ? `Confirm ${buttonLabel}` : `Review ${buttonLabel}`}
+        </button>
+      </Help>
       {out ? (
         <pre
           role={out.bad ? "alert" : "status"}
@@ -699,20 +716,24 @@ export default function Agora() {
   const header = (
     <div className="flex flex-wrap items-start justify-between gap-2">
       <div>
-        <h1 className="text-lg font-semibold">Agora</h1>
+        <Help text="The crew-bus mesh this pod sees: known nodes, reachability, sync state, and remote pull, push, and vote actions.">
+          <h1 className="text-lg font-semibold">Agora</h1>
+        </Help>
         <p className="mt-1 text-sm text-ink-soft">
           The crew-bus mesh this pod sees: known nodes, reachability, sync state,
           and remote pull, push, and vote actions.
         </p>
       </div>
-      <button
-        type="button"
-        onClick={refresh}
-        disabled={toolsQ.isPending || toolsQ.isFetching}
-        className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
-      >
-        {toolsQ.isFetching ? "Refreshing…" : "Refresh"}
-      </button>
+      <Help text="Read the mesh data and tool list again from the pod.">
+        <button
+          type="button"
+          onClick={refresh}
+          disabled={toolsQ.isPending || toolsQ.isFetching}
+          className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+        >
+          {toolsQ.isFetching ? "Refreshing…" : "Refresh"}
+        </button>
+      </Help>
     </div>
   );
 
@@ -752,7 +773,9 @@ export default function Agora() {
       {header}
 
       <section className="mt-6" data-testid="agora-map">
-        <h2 className="text-sm font-semibold">Node map</h2>
+        <Help text="Known nodes from the pod's crew-bus roster. Reachability and last seen stay as reported; missing fields say not reported.">
+          <h2 className="text-sm font-semibold">Node map</h2>
+        </Help>
         <p className="mt-1 text-xs text-ink-soft">
           Known nodes from the pod&apos;s crew-bus roster. Reachability and last
           seen stay as reported; missing fields say not reported.
@@ -804,7 +827,9 @@ export default function Agora() {
       </section>
 
       <section className="mt-6" data-testid="agora-sync">
-        <h2 className="text-sm font-semibold">Sync state</h2>
+        <Help text="Installed agora-sync buses and pending round-trips from the pod. Reading this may need an operator seat.">
+          <h2 className="text-sm font-semibold">Sync state</h2>
+        </Help>
         <p className="mt-1 text-xs text-ink-soft">
           Installed agora-sync buses and pending round-trips from the pod.
         </p>
@@ -855,25 +880,31 @@ export default function Agora() {
       </section>
 
       <section className="mt-6" data-testid="agora-analytics">
-        <h2 className="text-sm font-semibold">Analytics</h2>
+        <Help text="Counts and activity derived from the pod's answers. Missing fields stay not reported instead of zero.">
+          <h2 className="text-sm font-semibold">Analytics</h2>
+        </Help>
         <p className="mt-1 text-xs text-ink-soft">
           Counts and activity from the pod&apos;s answers. Missing fields stay not reported.
         </p>
         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
           <Fact
             label="Known nodes"
+            help="Number of nodes the mesh answer names, including this pod."
             value={analytics.knownNodes ?? "Not reported"}
           />
           <Fact
             label="Sync freshness"
+            help="How recent the sync status is, as reported by the pod."
             value={analytics.syncFreshness ?? "Not reported"}
           />
           <Fact
             label="Vote totals"
+            help="Vote count reported by the mesh, or not reported."
             value={analytics.voteTotals ?? "Not reported"}
           />
           <Fact
             label="Pull / push activity"
+            help="Remote pull and push activity reported by the pod."
             value={
               analytics.pullActivity || analytics.pushActivity
                 ? `Pull: ${analytics.pullActivity ?? "not reported"} · Push: ${
@@ -892,7 +923,9 @@ export default function Agora() {
       </section>
 
       <section className="mt-6" data-testid="agora-actions">
-        <h2 className="text-sm font-semibold">Agora actions</h2>
+        <Help text="Remote pull, push, and vote over the signed crew bus. These actions need an operator seat and each asks for review before it runs.">
+          <h2 className="text-sm font-semibold">Agora actions</h2>
+        </Help>
         <p className="mt-1 text-xs text-ink-soft">
           Remote pull, push, and vote over the signed crew bus. Each action asks
           for review before it runs.

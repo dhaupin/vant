@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { UserRound } from "lucide-react";
 import { useApp } from "../state";
 import { AppLink } from "./AppLink";
-import { Modal } from "./Tooltip";
+import { Help, Modal } from "./Tooltip";
 import { useFocusTrap } from "./focus";
 import { signOutSession } from "./sign-out";
 
@@ -119,7 +119,11 @@ export function AccountMenu() {
             <p className="mt-0.5 text-xs text-ink-soft">
               Pod <span className="font-mono text-ink">{property}</span>
             </p>
-            <p className="mt-1 text-xs text-ink-soft">{summary.detail}</p>
+            <p className="mt-1 text-xs text-ink-soft">
+              <Help text="Shows whether this browser has an active pod seat for the current property. An operator seat comes from an admin account; a guest seat comes from a pasted vguest_ token.">
+                {summary.detail}
+              </Help>
+            </p>
           </div>
           <div className="my-1 border-t border-line" />
           <div className="space-y-0.5">
@@ -176,18 +180,20 @@ export function AccountMenu() {
         }
       >
         <p className="text-sm text-ink-soft">
-          {account ? (
-            <>
-              End your account session? Any pod tokens saved on the server will be
-              removed too, and you will return to the sign-in screen.
-            </>
-          ) : (
-            <>
-              Forget the token for pod <span className="font-mono">{property}</span>? It
-              clears from this tab. Pages that need a seat will ask you to connect or
-              sign in again.
-            </>
-          )}
+          <Help text="This action takes effect for the current property or account session. It does not change anything on the pod; the pod keeps its own guest and operator records.">
+            {account ? (
+              <>
+                End your account session? Any pod tokens saved on the server will be
+                removed too, and you will return to the sign-in screen.
+              </>
+            ) : (
+              <>
+                Forget the token for pod <span className="font-mono">{property}</span>? It
+                clears from this tab. Pages that need a seat will ask you to connect or
+                sign in again.
+              </>
+            )}
+          </Help>
         </p>
         <div className="mt-4 flex justify-end gap-2">
           <button

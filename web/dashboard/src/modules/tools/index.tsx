@@ -9,6 +9,7 @@ import {
 } from "../../frame/conn";
 import { Refusal } from "../../frame/Refusal";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
+import { Help } from "../../frame/Tooltip";
 import { ToolCall, type ToolRisk } from "../../frame/ToolCall";
 
 /**
@@ -399,7 +400,9 @@ export function ToolsExplorer({
     <div data-testid="tools-explorer">
       <div className="mt-4 rounded-lg border border-line bg-surface p-4">
         <label htmlFor="tools-filter" className="text-xs font-medium text-ink-soft">
-          Find a tool
+          <Help text="Filter the pod's action list by tool name or description. The list stays the pod's full catalog; the filter only narrows what you see.">
+            Find a tool
+          </Help>
         </label>
         <input
           id="tools-filter"
@@ -411,9 +414,11 @@ export function ToolsExplorer({
         />
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs text-ink-soft" data-testid="tools-summary">
-            {searching
-              ? `${filtered.length} of ${tools.length} actions match`
-              : `${tools.length} actions in ${allGroups.length} families`}
+            <Help text="Counts of the actions the pod returned and the families they belong to. A search shows how many actions match the filter.">
+              {searching
+                ? `${filtered.length} of ${tools.length} actions match`
+                : `${tools.length} actions in ${allGroups.length} families`}
+            </Help>
           </p>
           {onRefresh ? (
             <button
@@ -426,13 +431,17 @@ export function ToolsExplorer({
           ) : null}
         </div>
         <p className="mt-2 text-xs text-ink-soft" data-testid="tools-seat-note">
-          Allowed means the operator seat allowlist permits the tool; the door can
-          still refuse a specific call. Refused actions return their code.
+          <Help text="Allowed is the operator seat's allowlist verdict. The pod door still checks every call and can refuse it with a typed code.">
+            Allowed means the operator seat allowlist permits the tool; the door can
+            still refuse a specific call. Refused actions return their code.
+          </Help>
         </p>
         <p className="mt-1 text-xs text-ink-soft" data-testid="tools-seat-counts">
-          {labeled
-            ? `Seat: ${counts.allowed} allowed · ${counts.refused} refused${counts.unlabeled ? ` · ${counts.unlabeled} not reported` : ""}.`
-            : "The pod did not report seat labels for these actions."}
+          <Help text="A summary of the seat labels the pod returned for these actions. Not reported means the pod omitted the allowlist verdict for those tools.">
+            {labeled
+              ? `Seat: ${counts.allowed} allowed · ${counts.refused} refused${counts.unlabeled ? ` · ${counts.unlabeled} not reported` : ""}.`
+              : "The pod did not report seat labels for these actions."}
+          </Help>
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-2" data-testid="tools-controls">
           <button
@@ -458,6 +467,9 @@ export function ToolsExplorer({
             data-testid="tools-family-jump"
             className="mt-3 flex flex-wrap gap-1.5"
           >
+            <Help text="Jump to a family of related tools. The number in brackets is how many actions that family has in the current view.">
+              <span className="self-center text-[11px] text-ink-soft">Jump to family</span>
+            </Help>
             {groups.map((group) => (
               <button
                 key={group.family}
@@ -474,7 +486,9 @@ export function ToolsExplorer({
         {visibleFavorites.length > 0 ? (
           <div className="mt-3" data-testid="tools-favorites">
             <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
-              Favorites
+              <Help text="Tools you marked as favorites. Favorites stay in this browser only and let you jump to a tool quickly.">
+                Favorites
+              </Help>
             </p>
             <div className="mt-1 flex flex-wrap gap-1.5">
               {visibleFavorites.map((name) => (
@@ -493,7 +507,9 @@ export function ToolsExplorer({
         {recentRuns.length > 0 ? (
           <div className="mt-3" data-testid="tools-recent">
             <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
-              Recent runs
+              <Help text="The last tools you ran from this browser, newest first, with whether the pod accepted the call. This list stays in this browser only.">
+                Recent runs
+              </Help>
             </p>
             <ul className="mt-1 space-y-1">
               {recentRuns.slice(0, 8).map((run) => (
@@ -519,7 +535,13 @@ export function ToolsExplorer({
         <div className="mt-4">
           <EmptyState
             title="No actions reported"
-            detail={<p className="mt-1 text-ink-soft">The pod returned an empty tool list.</p>}
+            detail={
+              <p className="mt-1 text-ink-soft">
+                <Help text="The pod answered with an empty tool list. Check that the door is configured and that your seat can list tools.">
+                  The pod returned an empty tool list.
+                </Help>
+              </p>
+            }
           />
         </div>
       ) : filtered.length === 0 ? (
@@ -527,7 +549,11 @@ export function ToolsExplorer({
           <EmptyState
             title="No matching actions"
             detail={
-              <p className="mt-1 text-ink-soft">Try a different name or clear the filter.</p>
+              <p className="mt-1 text-ink-soft">
+                <Help text="No tool name or description matches the current filter. Clear the filter or try a shorter word.">
+                  Try a different name or clear the filter.
+                </Help>
+              </p>
             }
           />
         </div>
@@ -595,7 +621,11 @@ export default function ToolsModule() {
   return (
     <div>
       <h1 className="text-lg font-semibold">Tools</h1>
-      <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
+      <p className="mt-1 text-sm text-ink-soft">
+        <Help text="Use the search box to find an action by name or description. Each tool panel shows its risk label, its arguments, and a review step before any write runs.">
+          {INTRO}
+        </Help>
+      </p>
 
       {!open ? (
         <div className="mt-4">

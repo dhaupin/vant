@@ -4,6 +4,7 @@ import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery, toolsByPrefi
 import { Refusal } from "../../frame/Refusal";
 import { AppLink } from "../../frame/AppLink";
 import { actionFailure, actionResult, type ActionResult } from "../../lib/action-result";
+import { Help } from "../../frame/Tooltip";
 
 interface StatusShape {
   publications?: number;
@@ -90,7 +91,9 @@ export default function Forum() {
 
   return (
     <div>
-      <h1 className="text-lg font-semibold">Forum</h1>
+      <Help text="Read recent forum posts and send forum actions through the pod door. You see only the actions your seat can use, and the pod shows its answer or refusal.">
+        <h1 className="text-lg font-semibold">Forum</h1>
+      </Help>
       <p className="mt-1 text-sm text-ink-soft">
         Read recent posts and share your own. The pod checks each post before it
         appears, then shows the result here.
@@ -181,17 +184,21 @@ function RecentPosts({
   return (
     <section className="mt-4" aria-labelledby="forum-recent-posts">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="forum-recent-posts" className="text-sm font-semibold">
-          Recent posts
-        </h2>
-        <button
-          type="button"
-          onClick={onRefresh}
-          disabled={state === "loading"}
-          className="rounded border border-line px-2 py-1 text-xs text-ink-soft hover:bg-ink/5 hover:text-ink disabled:opacity-50"
-        >
-          {state === "loading" ? "Loading…" : "Refresh posts"}
-        </button>
+        <Help text="The newest posts the pod returned from forum_list. Refresh asks the pod for the list again; it does not change any post.">
+          <h2 id="forum-recent-posts" className="text-sm font-semibold">
+            Recent posts
+          </h2>
+        </Help>
+        <Help text="Ask the pod for the latest forum post list again.">
+          <button
+            type="button"
+            onClick={onRefresh}
+            disabled={state === "loading"}
+            className="rounded border border-line px-2 py-1 text-xs text-ink-soft hover:bg-ink/5 hover:text-ink disabled:opacity-50"
+          >
+            {state === "loading" ? "Loading…" : "Refresh posts"}
+          </button>
+        </Help>
       </div>
       {state === "loading" && posts.length === 0 ? (
         <p className="mt-2 text-sm text-ink-soft">Loading posts…</p>
@@ -308,12 +315,16 @@ function PublishPanel({ onPosted }: { onPosted: () => void }) {
 
   return (
     <div className="mt-4 rounded-lg border border-line bg-surface p-4">
-      <h2 className="text-sm font-semibold">Share a post</h2>
+      <Help text="Publish a new post to this pod's forum. The pod checks the post before it appears, then returns the post id or a refusal.">
+        <h2 className="text-sm font-semibold">Share a post</h2>
+      </Help>
       <p className="mt-1 text-xs text-ink-soft">
         Add a title and a message. Tags help others find the post.
       </p>
       <label className={fieldLabel}>
-        Title
+        <Help text="A short headline for the post. Required.">
+          <span>Title</span>
+        </Help>
         <input
           value={title}
           onChange={(e) => setTitle(e.target.value)}
@@ -323,7 +334,9 @@ function PublishPanel({ onPosted }: { onPosted: () => void }) {
         />
       </label>
       <label className={fieldLabel}>
-        Message
+        <Help text="The body of the post. Required.">
+          <span>Message</span>
+        </Help>
         <textarea
           rows={3}
           value={content}
@@ -334,7 +347,9 @@ function PublishPanel({ onPosted }: { onPosted: () => void }) {
         />
       </label>
       <label className={fieldLabel}>
-        Tags (optional)
+        <Help text="Comma-separated tags such as news or release. Optional; tags help others find the post.">
+          <span>Tags (optional)</span>
+        </Help>
         <input
           value={tags}
           onChange={(e) => setTags(e.target.value)}
@@ -343,14 +358,16 @@ function PublishPanel({ onPosted }: { onPosted: () => void }) {
           className={fieldInput}
         />
       </label>
-      <button
-        type="button"
-        onClick={publish}
-        disabled={busy || !title.trim() || !content.trim()}
-        className="mt-3 w-full rounded-md bg-accent px-3 py-2 text-sm font-medium text-paper hover:bg-accent-deep disabled:opacity-50 sm:w-auto"
-      >
-        {busy ? "Posting…" : "Share post"}
-      </button>
+      <Help text="Send this post to the pod. The answer below shows the new post id, or the reason the pod refused it.">
+        <button
+          type="button"
+          onClick={publish}
+          disabled={busy || !title.trim() || !content.trim()}
+          className="mt-3 w-full rounded-md bg-accent px-3 py-2 text-sm font-medium text-paper hover:bg-accent-deep disabled:opacity-50 sm:w-auto"
+        >
+          {busy ? "Posting…" : "Share post"}
+        </button>
+      </Help>
       {out ? (
         <p
           role={out.bad ? "alert" : "status"}
@@ -518,12 +535,16 @@ export function ForumActionPanel({ caps, onChanged }: { caps: ToolCap[]; onChang
   };
   return (
     <section className="mt-4 rounded-lg border border-line bg-surface p-4" data-testid="forum-actions">
-      <h2 className="text-sm font-semibold">Forum actions</h2>
+      <Help text="Send one forum action through the pod door. The list shows only actions your seat can use, and the answer below shows the result or refusal.">
+        <h2 className="text-sm font-semibold">Forum actions</h2>
+      </Help>
       <p className="mt-1 text-xs text-ink-soft">
         Enter the space, create and cast votes, message agents, and read decision trails. The pod checks each action and shows its answer.
       </p>
       <label className={fieldLabel}>
-        Action
+        <Help text="Choose the forum action to send. The fields below change to match the action.">
+          <span>Action</span>
+        </Help>
         <select
           value={active.action}
           onChange={(event) => {
@@ -540,31 +561,45 @@ export function ForumActionPanel({ caps, onChanged }: { caps: ToolCap[]; onChang
       {active.action === "vote" ? (
         <>
           <label className={fieldLabel}>
-            Proposal
+            <Help text="The proposal or question to put to a vote. Required.">
+              <span>Proposal</span>
+            </Help>
             <input value={fields.proposal ?? ""} onChange={(e) => setField("proposal", e.target.value)} placeholder="What should we decide?" className={fieldInput} />
           </label>
           <label className={fieldLabel}>
-            Options (comma-separated, optional)
+            <Help text="Comma-separated choices such as yes, no. Optional; leave empty to use the pod default.">
+              <span>Options (comma-separated, optional)</span>
+            </Help>
             <input value={fields.options ?? ""} onChange={(e) => setField("options", e.target.value)} placeholder="yes, no" className={fieldInput} />
           </label>
           <label className={fieldLabel}>
-            Min quorum (optional)
+            <Help text="Whole number of votes needed before the vote counts. Optional.">
+              <span>Min quorum (optional)</span>
+            </Help>
             <input value={fields.minQuorum ?? ""} onChange={(e) => setField("minQuorum", e.target.value)} inputMode="numeric" placeholder="2" className={fieldInput} />
           </label>
           <label className={fieldLabel}>
-            Deadline in ms (optional)
+            <Help text="When the vote closes, as Unix time in milliseconds. Optional; must be a positive whole number.">
+              <span>Deadline in ms (optional)</span>
+            </Help>
             <input value={fields.deadline ?? ""} onChange={(e) => setField("deadline", e.target.value)} inputMode="numeric" placeholder="1735689600000" className={fieldInput} />
           </label>
           <label className={fieldLabel}>
-            Thread ID (optional)
+            <Help text="Thread this vote is linked to. Optional.">
+              <span>Thread ID (optional)</span>
+            </Help>
             <input value={fields.thread ?? ""} onChange={(e) => setField("thread", e.target.value)} placeholder="PUB-..." className={fieldInput} />
           </label>
           <label className={fieldLabel}>
-            Scope owner (optional)
+            <Help text="Owner for a scoped vote, such as org:acme. Optional.">
+              <span>Scope owner (optional)</span>
+            </Help>
             <input value={fields.scopeOwner ?? ""} onChange={(e) => setField("scopeOwner", e.target.value)} placeholder="org:acme" className={fieldInput} />
           </label>
           <label className={fieldLabel}>
-            Scope visibility (optional)
+            <Help text="Who can see the vote: scope only or public. Leave as Any to omit the scope visibility.">
+              <span>Scope visibility (optional)</span>
+            </Help>
             <select value={fields.scopeVisibility ?? ""} onChange={(e) => setField("scopeVisibility", e.target.value)} className={fieldInput}>
               <option value="">Any</option>
               <option value="scope">Scope only</option>
@@ -572,23 +607,31 @@ export function ForumActionPanel({ caps, onChanged }: { caps: ToolCap[]; onChang
             </select>
           </label>
           <label className="mt-3 flex items-center gap-2 text-xs text-ink-soft">
+            <Help text="When checked, the pod weights each vote by the voter's trust score.">
+              <span>Weight votes by trust</span>
+            </Help>
             <input type="checkbox" checked={!!fields.useTrustWeight} onChange={(e) => setField("useTrustWeight", e.target.checked)} />
-            Weight votes by trust
           </label>
         </>
       ) : null}
       {active.action === "cast" ? (
         <>
           <label className={fieldLabel}>
-            Vote ID
+            <Help text="The id returned when the vote was created. Required.">
+              <span>Vote ID</span>
+            </Help>
             <input value={fields.voteId ?? ""} onChange={(e) => setField("voteId", e.target.value)} placeholder="vote id returned by Create a vote" className={fieldInput} />
           </label>
           <label className={fieldLabel}>
-            Choice
+            <Help text="The option to choose, such as yes or no. Required.">
+              <span>Choice</span>
+            </Help>
             <input value={fields.choice ?? ""} onChange={(e) => setField("choice", e.target.value)} placeholder="yes" className={fieldInput} />
           </label>
           <label className={fieldLabel}>
-            Agent ID (optional)
+            <Help text="Agent that casts the vote. Optional; leave empty to vote as your own seat.">
+              <span>Agent ID (optional)</span>
+            </Help>
             <input value={fields.agentId ?? ""} onChange={(e) => setField("agentId", e.target.value)} placeholder="agent-id" className={fieldInput} />
           </label>
         </>
@@ -596,11 +639,15 @@ export function ForumActionPanel({ caps, onChanged }: { caps: ToolCap[]; onChang
       {active.action === "message" ? (
         <>
           <label className={fieldLabel}>
-            Agent name
+            <Help text="Name of the agent to message. Required. The agent must already share an intersection with this seat.">
+              <span>Agent name</span>
+            </Help>
             <input value={fields.agent ?? ""} onChange={(e) => setField("agent", e.target.value)} placeholder="agent name" className={fieldInput} />
           </label>
           <label className={fieldLabel}>
-            Message
+            <Help text="Message text to send to the agent. Required.">
+              <span>Message</span>
+            </Help>
             <textarea rows={3} value={fields.content ?? ""} onChange={(e) => setField("content", e.target.value)} placeholder="Write a message…" className={fieldInput} />
           </label>
           <p className="mt-2 text-xs text-ink-soft">
@@ -610,7 +657,9 @@ export function ForumActionPanel({ caps, onChanged }: { caps: ToolCap[]; onChang
       ) : null}
       {active.action === "decisions" ? (
         <label className={fieldLabel}>
-          Thread ID
+          <Help text="Thread id to read the decision trail for. Required.">
+            <span>Thread ID</span>
+          </Help>
           <input value={fields.thread ?? ""} onChange={(e) => setField("thread", e.target.value)} placeholder="PUB-..." className={fieldInput} />
         </label>
       ) : null}
@@ -619,14 +668,16 @@ export function ForumActionPanel({ caps, onChanged }: { caps: ToolCap[]; onChang
           {active.action === "enter" ? "Enter the geometric forum space." : "List forum threads with linked consensus votes."}
         </p>
       ) : null}
-      <button
-        type="button"
-        onClick={() => void run()}
-        disabled={busy}
-        className="mt-3 w-full rounded-md bg-accent px-3 py-2 text-sm font-medium text-paper hover:bg-accent-deep disabled:opacity-50 sm:w-auto"
-      >
-        {busy ? "Running…" : "Run forum action"}
-      </button>
+      <Help text="Send the selected action to the pod. The answer below shows the result or the pod's refusal.">
+        <button
+          type="button"
+          onClick={() => void run()}
+          disabled={busy}
+          className="mt-3 w-full rounded-md bg-accent px-3 py-2 text-sm font-medium text-paper hover:bg-accent-deep disabled:opacity-50 sm:w-auto"
+        >
+          {busy ? "Running…" : "Run forum action"}
+        </button>
+      </Help>
       {out ? (
         <pre
           role={out.bad ? "alert" : "status"}
@@ -674,12 +725,14 @@ function StatusCard({ refreshKey }: { refreshKey: number }) {
   }
   return (
     <div className="mt-4" aria-live="polite">
-      <h2 className="text-sm font-semibold">Forum status</h2>
+      <Help text="Live forum counters from the pod: published posts, connected listeners, whether this seat is in the shared space, and the forum id.">
+        <h2 className="text-sm font-semibold">Forum status</h2>
+      </Help>
       <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <Stat label="Posts" value={status.publications} />
-        <Stat label="Listeners" value={status.listeners} />
-        <Stat label="In shared space" value={status.inSpace ? "Yes" : "No"} />
-        <Stat label="Forum ID" value={status.forumId ?? "—"} />
+        <Stat label="Posts" value={status.publications} help="Number of posts the pod has published in this forum." />
+        <Stat label="Listeners" value={status.listeners} help="Number of listeners currently watching the forum." />
+        <Stat label="In shared space" value={status.inSpace ? "Yes" : "No"} help="Whether this seat is present in the shared geometric forum space." />
+        <Stat label="Forum ID" value={status.forumId ?? "—"} help="Identifier of this pod's forum. A dash means the pod did not report one." />
       </div>
     </div>
   );
@@ -690,10 +743,12 @@ const fieldLabel =
 const fieldInput =
   "mt-1 w-full rounded-md border border-line bg-paper px-2 py-1.5 text-sm outline-none focus:border-accent";
 
-function Stat({ label, value }: { label: string; value: unknown }) {
+function Stat({ label, value, help }: { label: string; value: unknown; help: string }) {
   return (
     <div className="rounded-lg border border-line bg-surface p-3">
-      <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">{label}</p>
+      <Help text={help}>
+        <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">{label}</p>
+      </Help>
       <p className="mt-1 text-sm font-medium flex items-center gap-1">
         {value === undefined ? "—" : String(value)}
       </p>

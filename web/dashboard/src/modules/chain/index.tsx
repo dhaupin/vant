@@ -12,6 +12,7 @@ import {
 import { actions, useApp } from "../../state";
 import { Refusal } from "../../frame/Refusal";
 import { AppLink } from "../../frame/AppLink";
+import { Help } from "../../frame/Tooltip";
 
 /**
  * Module: chain (#20, prd-carrier-share.md 3.2 P5b, from prd-relay.md 3.3
@@ -146,14 +147,16 @@ export function ProbeCard() {
 
   return (
     <div className="rounded-lg border border-line bg-surface p-3 text-sm">
-      <button
-        type="button"
-        onClick={probe}
-        disabled={stub || !seatReady}
-        className="rounded border border-line px-2 py-0.5 text-xs hover:bg-ink/5 disabled:opacity-40"
-      >
-        {stub ? "Testing…" : "Test the connection"}
-      </button>
+      <Help text="Sends one small relay.lost signal through the active pod seat and shows the pod's reply. A refusal keeps its typed code; nothing is hidden.">
+        <button
+          type="button"
+          onClick={probe}
+          disabled={stub || !seatReady}
+          className="rounded border border-line px-2 py-0.5 text-xs hover:bg-ink/5 disabled:opacity-40"
+        >
+          {stub ? "Testing…" : "Test the connection"}
+        </button>
+      </Help>
       <p className="mt-1 text-xs text-ink-soft">
         Sends a small test signal through the pod to check the connection.
       </p>
@@ -182,7 +185,9 @@ export function ProbeCard() {
             />
           )}
           <details className="mt-2 text-xs text-ink-soft">
-            <summary className="cursor-pointer">Show raw answer from the pod</summary>
+            <summary className="cursor-pointer">
+              <Help text="Shows the complete bridge reply as JSON, including fields this card does not summarize.">Show raw answer from the pod</Help>
+            </summary>
             <pre className="mt-1 overflow-x-auto rounded border border-line bg-ink/5 p-2 text-[11px]">
               {JSON.stringify(reply, null, 2)}
             </pre>
@@ -223,17 +228,19 @@ export function CruiseCard({ base }: { base: string }) {
     <div className="rounded-lg border border-line bg-surface p-3 text-sm">
       {!boundKey ? (
         <p className="text-xs text-ink-soft">
-          No encryption key is set. Pair once at <span className="font-mono">/pairing</span>; sealed calls need this key.
+          <Help text="Sealed calls use the channel key bound when you redeem a pairing voucher on the Pairing page. Without that key this lane stays off.">No encryption key is set.</Help> Pair once at <span className="font-mono">/pairing</span>; sealed calls need this key.
         </p>
       ) : (
-        <button
-          type="button"
-          onClick={cruise}
-          disabled={busy || !base}
-          className="rounded border border-line px-2 py-0.5 text-xs hover:bg-ink/5 disabled:opacity-40"
-        >
-          {busy ? "Sending…" : "Send sealed test call"}
-        </button>
+        <Help text="Sends one sealed context_heartbeat call straight to the pod webhook address. The channel key signs the envelope, so no gate key is needed.">
+          <button
+            type="button"
+            onClick={cruise}
+            disabled={busy || !base}
+            className="rounded border border-line px-2 py-0.5 text-xs hover:bg-ink/5 disabled:opacity-40"
+          >
+            {busy ? "Sending…" : "Send sealed test call"}
+          </button>
+        </Help>
       )}
       {busy ? <p className="mt-1 text-xs text-ink-soft">Sealing the call and sending it to the pod&apos;s webhook…</p> : null}
       {why ? <Refusal error={{ message: why }} /> : null}
@@ -241,7 +248,9 @@ export function CruiseCard({ base }: { base: string }) {
         <div className="mt-2">
           <p className="text-xs">The pod answered through its own webhook.</p>
           <details className="mt-1 text-xs text-ink-soft">
-            <summary className="cursor-pointer">Show raw answer from the pod</summary>
+            <summary className="cursor-pointer">
+              <Help text="Shows the opened door answer as JSON exactly as the pod returned it.">Show raw answer from the pod</Help>
+            </summary>
             <pre className="mt-1 overflow-x-auto rounded border border-line bg-ink/5 p-2 text-[11px]">
               {JSON.stringify(result, null, 2)}
             </pre>
@@ -298,7 +307,9 @@ export default function Chain() {
 
   return (
     <div>
-      <h1 className="text-lg font-semibold">Chain</h1>
+      <h1 className="text-lg font-semibold">
+        <Help text="Shows the route pod calls take from this dashboard, the active hop, and the public capabilities each hop reports. Change the route in Settings.">Chain</Help>
+      </h1>
       <p className="mt-1 text-sm text-ink-soft">
         See how calls travel from this dashboard to your pod: the route in use,
         which hop is active, and what each hop supports. Change the route in{" "}
@@ -307,7 +318,9 @@ export default function Chain() {
       </p>
 
       <section className="mt-6">
-        <h2 className="text-base font-semibold">Your route</h2>
+        <h2 className="text-base font-semibold">
+          <Help text="The route chosen in Settings and the result of the last pod call in this browser session.">Your route</Help>
+        </h2>
         <p className="mt-2 text-sm">
           How calls travel:{" "}
           <span className="text-ink">
@@ -331,7 +344,7 @@ export default function Chain() {
           )}
         </p>
         <p className="mt-1 text-xs text-ink-soft">
-          Encryption key: {boundKey ? (
+          <Help text="A bound channel key lets pod calls travel sealed through the relay. The key is delivered once at pairing and stays in this browser.">Encryption key:</Help> {boundKey ? (
             <span className="text-moss">a key is bound to this profile. Pod calls are sealed.</span>
           ) :(
             <span>
@@ -341,14 +354,18 @@ export default function Chain() {
         </p>
         <p className="mt-1 text-xs text-ink-soft">{E2E_LANE}</p>
         <div className="mt-2 rounded-lg border border-line bg-surface px-3 py-2">
-          <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">route record</p>
+          <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">
+            <Help text="Names the lane that answered the most recent pod call: edge bridge, sealed ride, direct door, or a failover story.">route record</Help>
+          </p>
           <p className="mt-1 text-xs text-ink-soft">Where the last pod call went in this session.</p>
           <p className="mt-1 break-all font-mono text-xs text-ink">{route ?? "no pod call yet in this session"}</p>
         </div>
       </section>
 
       <section className="mt-6">
-        <h2 className="text-base font-semibold">Saved hops ({chain.length})</h2>
+        <h2 className="text-base font-semibold">
+          <Help text="Relay origins you added to your route in Settings. Each saved hop keeps the capabilities reported when it was added.">Saved hops ({chain.length})</Help>
+        </h2>
         {chain.length === 0 ? (
           <p className="mt-1 text-xs text-ink-soft">
             No saved hops yet. Add an https address in{" "}
@@ -372,7 +389,7 @@ export default function Chain() {
 
       <section className="mt-6">
         <h2 className="text-base font-semibold">
-          Route hops{propCount !== null ? ` (${propCount} propert${propCount === 1 ? "y" : "ies"})` : ""}
+          <Help text="Lists the active route hops: your relay when set, then the direct pod link. The active badge marks the hop that currently carries calls.">Route hops{propCount !== null ? ` (${propCount} propert${propCount === 1 ? "y" : "ies"})` : ""}</Help>
         </h2>
         <div className="mt-2 space-y-2">
           {endpoint ? (
@@ -394,29 +411,35 @@ export default function Chain() {
       </section>
 
       <section className="mt-6">
-        <h2 className="text-base font-semibold">This site as a relay</h2>
+        <h2 className="text-base font-semibold">
+          <Help text="Reads this deployment's public relay capabilities so another chain can see whether this site can act as a relay hop.">This site as a relay</Help>
+        </h2>
         <p className="mt-0.5 text-xs text-ink-soft">For another chain that reaches this deployment.</p>
         <div className="mt-2 space-y-2">
           <HopRow label="This site's relay endpoint (/api/r)" state={self} />
         </div>
-        <button
-          type="button"
-          onClick={readSelf}
-          className="mt-2 rounded border border-line px-2 py-0.5 text-xs text-ink-soft hover:bg-ink/5"
-        >
-          Check again
-        </button>
+        <Help text="Reads the public capabilities page again. A 404 means this deployment does not run a relay endpoint.">
+          <button
+            type="button"
+            onClick={readSelf}
+            className="mt-2 rounded border border-line px-2 py-0.5 text-xs text-ink-soft hover:bg-ink/5"
+          >
+            Check again
+          </button>
+        </Help>
       </section>
 
       <section className="mt-6">
-        <h2 className="text-base font-semibold">Send a sealed test call</h2>
+        <h2 className="text-base font-semibold">
+          <Help text="Tests the sealed lane straight to the pod webhook. This is a diagnostic card; normal pod calls still follow your route.">Send a sealed test call</Help>
+        </h2>
         <p className="mt-0.5 text-xs text-ink-soft">
           Sends a sealed call straight to the pod&apos;s webhook address. Your
           encryption key from Pairing signs the request, so no gate key is
           needed. Errors are shown as the pod sent them.
         </p>
         <label className="mt-2 block max-w-md text-xs text-ink-soft" htmlFor="pod-webhook">
-          Pod webhook address
+          <Help text="The pod's webhook base address, for example http://127.0.0.1:3467. Plain http is allowed only for local network addresses; use https elsewhere.">Pod webhook address</Help>
           <input
             id="pod-webhook"
             value={podWebhook}
@@ -432,7 +455,9 @@ export default function Chain() {
       </section>
 
       <section className="mt-6">
-        <h2 className="text-base font-semibold">Connection check</h2>
+        <h2 className="text-base font-semibold">
+          <Help text="Runs one relay.lost test through the bridge to confirm the pod answers through your active seat.">Connection check</Help>
+        </h2>
         <p className="mt-0.5 text-xs text-ink-soft">
           Runs one test through the pod. This and the route checks above are the
           only requests this page makes from your browser.

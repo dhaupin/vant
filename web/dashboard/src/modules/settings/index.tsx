@@ -51,18 +51,20 @@ function RelayUsage() {
   const boundKey = useApp((s) => s.channelKeys[s.property] ?? null);
   return (
     <div className="text-sm">
-      <label className="flex items-start gap-2">
-        <input
-          type="checkbox"
-          checked={on}
-          onChange={(e) => actions.setRelayUsage(e.target.checked)}
-          className="mt-0.5"
-        />
-        <span>
-          Reach this pod <span className="font-medium text-ink">through the relay route</span> when
-          one is set up (off = connect directly)
-        </span>
-      </label>
+      <Help text="When on and an encryption key is bound, requests are sealed and sent through the relay route. If the relay fails, requests fall back to the direct pod bridge. Turn it off to always connect directly.">
+        <label className="flex items-start gap-2">
+          <input
+            type="checkbox"
+            checked={on}
+            onChange={(e) => actions.setRelayUsage(e.target.checked)}
+            className="mt-0.5"
+          />
+          <span>
+            Reach this pod <span className="font-medium text-ink">through the relay route</span> when
+            one is set up (off = connect directly)
+          </span>
+        </label>
+      </Help>
       <p className="mt-2 text-ink-soft">
         {on
           ? "Saved to your profile. " +
@@ -167,7 +169,9 @@ function PodEndpointCard() {
   return (
     <div className="text-sm">
       <label className="block">
-        <span className="text-ink-soft">Pod address:</span>
+        <Help text="Enter the pod door address, such as http://localhost:3457. Check and save reads /health and /mcp/tools first and saves the address only when both answers look like a Vant pod.">
+          <span className="text-ink-soft">Pod address:</span>
+        </Help>
         <div className="mt-1 flex gap-2">
           <input
             type="url"
@@ -177,13 +181,15 @@ function PodEndpointCard() {
             placeholder="http://localhost:3457"
             className="w-full rounded-md border border-line bg-surface px-2 py-1 font-mono text-xs"
           />
-          <button
-            onClick={verify}
-            disabled={state.kind === "checking"}
-            className="shrink-0 rounded-md border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
-          >
-            {state.kind === "checking" ? "Checking…" : "Check and save"}
-          </button>
+          <Help text="Reads the pod address for /health and /mcp/tools. A wrong scheme, an unhealthy answer, or an unreachable host is refused and nothing is saved.">
+            <button
+              onClick={verify}
+              disabled={state.kind === "checking"}
+              className="shrink-0 rounded-md border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+            >
+              {state.kind === "checking" ? "Checking…" : "Check and save"}
+            </button>
+          </Help>
         </div>
       </label>
       <p className="mt-2 text-ink-soft">
@@ -265,7 +271,9 @@ function RelayEndpoint() {
   return (
     <div className="text-sm">
       <label className="block">
-        <span className="text-ink-soft">Relay address:</span>
+        <Help text="Enter the HTTPS origin of the relay this dashboard should use. Check and save reads its public /api/r/capabilities page and requires relay r/2 with envelope encryption.">
+          <span className="text-ink-soft">Relay address:</span>
+        </Help>
         <div className="mt-1 flex gap-2">
           <input
             type="url"
@@ -274,12 +282,14 @@ function RelayEndpoint() {
             placeholder="https://relay.example.com"
             className="w-full rounded-md border border-line bg-surface px-2 py-1 font-mono text-xs"
           />
-          <button
-            onClick={verify}
-            className="shrink-0 rounded-md border border-line px-2 py-1 text-xs hover:bg-ink/5"
-          >
-            Check and save
-          </button>
+          <Help text="Checks the relay's public capabilities and saves the origin only when it speaks relay r/2 and requires encryption.">
+            <button
+              onClick={verify}
+              className="shrink-0 rounded-md border border-line px-2 py-1 text-xs hover:bg-ink/5"
+            >
+              Check and save
+            </button>
+          </Help>
         </div>
       </label>
       <p className="mt-2 text-ink-soft">
@@ -348,7 +358,9 @@ function ChainEditor() {
   return (
     <div className="text-sm">
       <label className="block">
-        <span className="text-ink-soft">Relay address (HTTPS; must support relay version r/2 with encryption):</span>
+        <Help text="Add one relay hop to your route list. The relay is checked first and is saved only when it speaks r/2 and requires encryption. Order matters for command-line and agent routes.">
+          <span className="text-ink-soft">Relay address (HTTPS; must support relay version r/2 with encryption):</span>
+        </Help>
         <div className="mt-1 flex gap-2">
           <input
             type="url"
@@ -358,13 +370,15 @@ function ChainEditor() {
             placeholder="https://relay.example.com"
             className="w-full rounded-md border border-line bg-surface px-2 py-1 font-mono text-xs"
           />
-          <button
-            onClick={() => void add()}
-            disabled={state.kind === "checking" || !draft.trim()}
-            className="shrink-0 rounded-md border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
-          >
-            {state.kind === "checking" ? "Checking…" : "Check and add"}
-          </button>
+          <Help text="Verifies the relay's public capabilities, then adds it to the route list. A failed check leaves the list unchanged.">
+            <button
+              onClick={() => void add()}
+              disabled={state.kind === "checking" || !draft.trim()}
+              className="shrink-0 rounded-md border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+            >
+              {state.kind === "checking" ? "Checking…" : "Check and add"}
+            </button>
+          </Help>
         </div>
       </label>
       <p className="mt-2 text-xs text-ink-soft">
@@ -399,28 +413,34 @@ function ChainEditor() {
               >
                 {hop.e2e === E2E_LAW ? "encryption required" : "encryption not required"}
               </span>
-              <button
-                onClick={() => actions.moveHop(hop.id, -1)}
-                disabled={i === 0}
-                className="rounded border border-line px-1.5 py-0.5 text-[10px] hover:bg-ink/5 disabled:opacity-30"
-                aria-label="move relay up"
-              >
-                ↑
-              </button>
-              <button
-                onClick={() => actions.moveHop(hop.id, 1)}
-                disabled={i === chain.length - 1}
-                className="rounded border border-line px-1.5 py-0.5 text-[10px] hover:bg-ink/5 disabled:opacity-30"
-                aria-label="move relay down"
-              >
-                ↓
-              </button>
-              <button
-                onClick={() => actions.removeHop(hop.id)}
-                className="rounded border border-err/30 px-1.5 py-0.5 text-[10px] text-err hover:bg-err/5"
-              >
-                Remove
-              </button>
+              <Help text="Move this hop earlier in the route order.">
+                <button
+                  onClick={() => actions.moveHop(hop.id, -1)}
+                  disabled={i === 0}
+                  className="rounded border border-line px-1.5 py-0.5 text-[10px] hover:bg-ink/5 disabled:opacity-30"
+                  aria-label="move relay up"
+                >
+                  ↑
+                </button>
+              </Help>
+              <Help text="Move this hop later in the route order.">
+                <button
+                  onClick={() => actions.moveHop(hop.id, 1)}
+                  disabled={i === chain.length - 1}
+                  className="rounded border border-line px-1.5 py-0.5 text-[10px] hover:bg-ink/5 disabled:opacity-30"
+                  aria-label="move relay down"
+                >
+                  ↓
+                </button>
+              </Help>
+              <Help text="Removes this relay from your saved route now. You can add it again with a fresh check.">
+                <button
+                  onClick={() => actions.removeHop(hop.id)}
+                  className="rounded border border-err/30 px-1.5 py-0.5 text-[10px] text-err hover:bg-err/5"
+                >
+                  Remove
+                </button>
+              </Help>
             </div>
           ))
         )}
@@ -511,7 +531,9 @@ function SovereignProfileCard() {
       </p>
       <div className="mt-2 flex flex-wrap items-end gap-2">
         <label className="block">
-          <span className="text-[10px] uppercase tracking-wider text-ink-soft">Export passphrase (8+ characters)</span>
+          <Help text="Choose a passphrase of at least 8 characters. The downloaded file is sealed with it; keep it safe because a wrong passphrase cannot open the file.">
+            <span className="text-[10px] uppercase tracking-wider text-ink-soft">Export passphrase (8+ characters)</span>
+          </Help>
           <input
             type="password"
             value={expPass}
@@ -519,17 +541,21 @@ function SovereignProfileCard() {
             className="block w-40 rounded-md border border-line bg-surface px-2 py-1 text-xs"
           />
         </label>
-        <button
-          onClick={() => void doExport()}
-          disabled={expPass.length < 8}
-          className="rounded-md border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
-        >
-          Export profile
-        </button>
+        <Help text="Downloads one encrypted file with your tokens, encryption keys, relay hops, relay choice, and pod address. Nothing readable leaves this tab.">
+          <button
+            onClick={() => void doExport()}
+            disabled={expPass.length < 8}
+            className="rounded-md border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+          >
+            Export profile
+          </button>
+        </Help>
       </div>
       <div className="mt-2 flex flex-wrap items-end gap-2">
         <label className="block">
-          <span className="text-[10px] uppercase tracking-wider text-ink-soft">Import passphrase</span>
+          <Help text="Enter the passphrase used when this profile file was exported. A wrong passphrase refuses to open the file.">
+            <span className="text-[10px] uppercase tracking-wider text-ink-soft">Import passphrase</span>
+          </Help>
           <input
             type="password"
             value={impPass}
@@ -537,17 +563,19 @@ function SovereignProfileCard() {
             className="block w-40 rounded-md border border-line bg-surface px-2 py-1 text-xs"
           />
         </label>
-        <input
-          type="file"
-          accept=".enc,.txt"
-          aria-label="Profile file to restore"
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (!f) return;
-            f.text().then((data) => void doImport(data));
-          }}
-          className="w-44 text-xs"
-        />
+        <Help text="Choose an exported profile file. Restore fills only empty slots and never overwrites entries this tab already holds.">
+          <input
+            type="file"
+            accept=".enc,.txt"
+            aria-label="Profile file to restore"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (!f) return;
+              f.text().then((data) => void doImport(data));
+            }}
+            className="w-44 text-xs"
+          />
+        </Help>
       </div>
       <p className="mt-1 text-[10px] text-ink-soft">
         To restore, enter the file&apos;s passphrase first, then pick the profile file.
@@ -572,7 +600,9 @@ function DeviceProfileLane({ onNote }: { onNote: (m: string) => void }) {
   const [confirmForget, setConfirmForget] = useState(false);
   return (
     <div className="mt-3 rounded-md border border-line bg-surface p-2">
-      <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">This device (encrypted copy)</p>
+      <Help text="This browser can keep an encrypted copy of your profile under a non-extractable device key. The copy survives tab resets on this device only.">
+        <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">This device (encrypted copy)</p>
+      </Help>
       <p className="mt-1 text-xs text-ink-soft">
         {device?.sealed ? (
           <span>
@@ -585,39 +615,45 @@ function DeviceProfileLane({ onNote }: { onNote: (m: string) => void }) {
         )}
       </p>
       <div className="mt-2 flex flex-wrap gap-2">
-        <button
-          onClick={async () => {
-            setBusy(true);
-            try {
-              await actions.storeDeviceProfile();
-              onNote("Saved on this device. Your profile now survives tab resets.");
-            } catch (e) {
-              onNote(e instanceof Error ? e.message : "Could not save to this device.");
-            } finally { setBusy(false); }
-          }}
-          disabled={busy}
-          className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
-                  >
-          Store on this device
-        </button>
-        <button
-          onClick={async () => {
-            setBusy(true);
-            try {
-              const landed = await actions.restoreDeviceProfile();
-              onNote(landed ? "Restored from this device. Empty slots were filled; existing ones stayed." : "Nothing new to restore. This tab already holds the saved copy.");
-            } catch (e) {
-              onNote(e instanceof Error ? e.message : "Could not read from this device.");
-            } finally { setBusy(false); }
-          }}
-          disabled={busy}
-          className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
-        >
-          Restore from this device
-        </button>
+        <Help text="Seals the current profile into IndexedDB under this device's non-extractable key. It can be restored on this device after a tab reset.">
+          <button
+            onClick={async () => {
+              setBusy(true);
+              try {
+                await actions.storeDeviceProfile();
+                onNote("Saved on this device. Your profile now survives tab resets.");
+              } catch (e) {
+                onNote(e instanceof Error ? e.message : "Could not save to this device.");
+              } finally { setBusy(false); }
+            }}
+            disabled={busy}
+            className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+                    >
+            Store on this device
+          </button>
+        </Help>
+        <Help text="Opens the copy stored on this device and fills empty profile slots. Existing entries stay as they are.">
+          <button
+            onClick={async () => {
+              setBusy(true);
+              try {
+                const landed = await actions.restoreDeviceProfile();
+                onNote(landed ? "Restored from this device. Empty slots were filled; existing ones stayed." : "Nothing new to restore. This tab already holds the saved copy.");
+              } catch (e) {
+                onNote(e instanceof Error ? e.message : "Could not read from this device.");
+              } finally { setBusy(false); }
+            }}
+            disabled={busy}
+            className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+          >
+            Restore from this device
+          </button>
+        </Help>
         {confirmForget ? (
           <span className="flex flex-wrap items-center gap-2 rounded border border-err/30 px-2 py-1 text-xs text-err">
-            <span>Remove the saved copy and its key from this device?</span>
+            <Help text="Confirming deletes the encrypted copy and its device key. This tab keeps its current profile.">
+              <span>Remove the saved copy and its key from this device?</span>
+            </Help>
             <button
               onClick={async () => {
                 setBusy(true);
@@ -645,46 +681,52 @@ function DeviceProfileLane({ onNote }: { onNote: (m: string) => void }) {
             </button>
           </span>
         ) : (
-          <button
-            onClick={() => setConfirmForget(true)}
-            disabled={busy}
-            className="rounded border border-err/30 px-2 py-1 text-xs text-err hover:bg-err/5 disabled:opacity-50"
-          >
-            Forget this device
-          </button>
+          <Help text="Removes the encrypted copy and its key from this device after you confirm. Your profile in this tab stays.">
+            <button
+              onClick={() => setConfirmForget(true)}
+              disabled={busy}
+              className="rounded border border-err/30 px-2 py-1 text-xs text-err hover:bg-err/5 disabled:opacity-50"
+            >
+              Forget this device
+            </button>
+          </Help>
         )}
-        <button
-          onClick={async () => {
-            setBusy(true);
-            try {
-              await actions.bindPrfKey();
-              onNote("Passkey created. Choose Unlock with passkey to open your profile.");
-            } catch (e) {
-              onNote(e instanceof Error ? e.message : "Could not bind the passkey.");
-            } finally { setBusy(false); }
-          }}
-          disabled={busy}
-          className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
-        >
-          Create a passkey
-        </button>
-        <button
-          onClick={async () => {
-            setBusy(true);
-            try {
-              const landed = await actions.restorePrfProfile();
-              onNote(landed
-                ? "Unlocked with your passkey. Empty slots were filled; existing ones stayed."
-                : "No passkey on this device yet. Create one first.");
-            } catch (e) {
-              onNote(e instanceof Error ? e.message : "Passkey unlock failed.");
-            } finally { setBusy(false); }
-          }}
-          disabled={busy}
-          className="rounded border border-line px-2 py-1 text-xs text-ink-soft hover:bg-ink/5 disabled:opacity-50"
-        >
-          Unlock with passkey
-        </button>
+        <Help text="Creates a passkey on this device and seals the current profile with it. The passkey secret stays on this device.">
+          <button
+            onClick={async () => {
+              setBusy(true);
+              try {
+                await actions.bindPrfKey();
+                onNote("Passkey created. Choose Unlock with passkey to open your profile.");
+              } catch (e) {
+                onNote(e instanceof Error ? e.message : "Could not bind the passkey.");
+              } finally { setBusy(false); }
+            }}
+            disabled={busy}
+            className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+          >
+            Create a passkey
+          </button>
+        </Help>
+        <Help text="Opens the saved profile with the passkey on this device. Empty slots are filled; existing entries stay. Refuses when no passkey is bound yet.">
+          <button
+            onClick={async () => {
+              setBusy(true);
+              try {
+                const landed = await actions.restorePrfProfile();
+                onNote(landed
+                  ? "Unlocked with your passkey. Empty slots were filled; existing ones stayed."
+                  : "No passkey on this device yet. Create one first.");
+              } catch (e) {
+                onNote(e instanceof Error ? e.message : "Passkey unlock failed.");
+              } finally { setBusy(false); }
+            }}
+            disabled={busy}
+            className="rounded border border-line px-2 py-1 text-xs text-ink-soft hover:bg-ink/5 disabled:opacity-50"
+          >
+            Unlock with passkey
+          </button>
+        </Help>
       </div>
       <p className="mt-1 text-[10px] text-ink-soft">
         Unlock with the profile file and passphrase above, or with a passkey
@@ -720,10 +762,12 @@ function E2eKeyCard() {
   }
   return (
     <div className="text-sm">
-      <p>
-        Linked: <span className="font-mono text-ink">{bound.slice(0, 4)}…{bound.slice(-2)}</span>{" "}
-        <span className="text-ink-soft">(held in this tab only; never shown again or handed out)</span>
-      </p>
+      <Help text="This is the encryption key bound at pairing. Only a short fingerprint is shown. The full key stays in this tab and is never displayed again.">
+        <p>
+          Linked: <span className="font-mono text-ink">{bound.slice(0, 4)}…{bound.slice(-2)}</span>{" "}
+          <span className="text-ink-soft">(held in this tab only; never shown again or handed out)</span>
+        </p>
+      </Help>
       <p className="mt-2 text-xs text-ink-soft">
         Removes the linked key from this tab and saved profile. It does{" "}
         <span className="font-medium text-ink">not</span> change the pod&apos;s
@@ -748,12 +792,14 @@ function E2eKeyCard() {
             </button>
           </>
         ) : (
-          <button
-            onClick={() => setConfirming(true)}
-            className="rounded border border-line px-2 py-1 text-xs text-ink-soft hover:bg-ink/5"
-          >
-            unbind this key
-          </button>
+          <Help text="Asks to remove this encryption key from this tab and saved profile. It does not rotate or change the pod's key.">
+            <button
+              onClick={() => setConfirming(true)}
+              className="rounded border border-line px-2 py-1 text-xs text-ink-soft hover:bg-ink/5"
+            >
+              unbind this key
+            </button>
+          </Help>
         )}
       </div>
     </div>
@@ -790,30 +836,34 @@ function RelayPosture() {
   if (state.kind === "off") {
     return (
       <div className="text-sm text-ink-soft">
-        <p>
-          This site does <span className="font-medium text-ink">not act as a relay</span>. To turn
+        <Help text="Relay posture comes from the site's public capabilities route. The site owner controls it, not this page.">
+          <p>
+            This site does <span className="font-medium text-ink">not act as a relay</span>. To turn
           it on, the site owner sets two variables in the hosting panel:
         </p>
         <ul className="mt-2 list-disc pl-5">
           <li><span className="font-mono">VANT_RELAY_ENABLED=1</span> - turn on the protected relay route</li>
           <li><span className="font-mono">VANT_RELAY_GATE_KEY=&lt;256-bit hex&gt;</span> - the shared secret for relays (create one with <span className="font-mono">vant relay gate</span>)</li>
         </ul>
-        <p className="mt-2">
-          Without the secret, every relay request is refused. Relays carry
-          encrypted data only and refuse plaintext.
-        </p>
+          <p className="mt-2">
+            Without the secret, every relay request is refused. Relays carry
+            encrypted data only and refuse plaintext.
+          </p>
+        </Help>
       </div>
     );
   }
   const c = state.caps;
   return (
     <div className="text-sm">
-      <button
-        onClick={read}
-        className="mb-2 rounded-md border border-line px-2 py-0.5 text-xs text-ink-soft hover:bg-ink/5"
-      >
-        Check again
-      </button>
+      <Help text="Reads this site's public relay capabilities again. The site owner controls whether the relay is on.">
+        <button
+          onClick={read}
+          className="mb-2 rounded-md border border-line px-2 py-0.5 text-xs text-ink-soft hover:bg-ink/5"
+        >
+          Check again
+        </button>
+      </Help>
       <p>
         This site <span className="font-medium text-accent">acts as a relay</span> ({c.flavor},
         relay version <span className="font-mono">{c.relay}</span>). The site owner sets this
@@ -840,7 +890,9 @@ export default function Settings() {
 
   return (
     <div>
-      <h1 className="text-lg font-semibold">Settings</h1>
+      <Help text="Settings holds your pod seat, connection route, display choices, and encrypted profile tools. Each card explains what it reads or changes and what a refusal means.">
+        <h1 className="text-lg font-semibold">Settings</h1>
+      </Help>
       <p className="mt-1 text-sm text-ink-soft">
         Choose how this dashboard connects, saves your profile, and looks.
       </p>
@@ -848,7 +900,9 @@ export default function Settings() {
       {/* One clear Pod seat card: active seat kind, property, release and
           the admin-only short-lived operator seat live in ONE place. */}
       <Section title="Pod access (who you are)">
-        <PodSeatCard />
+        <Help text="Shows the active pod seat for this property: a server-bound guest seat, a short-lived operator seat, or a tab-only guest token.">
+          <PodSeatCard />
+        </Help>
       </Section>
 
       <Section title="Pod address (direct connection)">
@@ -891,7 +945,8 @@ export default function Settings() {
       </Section>
 
       <Section title="Help and tours">
-        <div className="space-y-2 text-sm" data-testid="help-tours">
+        <Help text="Use these controls to replay the live board tour or forget the last page this browser remembered for the active pod.">
+          <div className="space-y-2 text-sm" data-testid="help-tours">
           <p className="text-ink-soft">
             Open the live board tour again, or clear the last category and page
             this browser remembers for this pod. Theme, seats, and profile stay
@@ -921,11 +976,14 @@ export default function Settings() {
               Remembered view cleared for this pod.
             </p>
           ) : null}
-        </div>
+          </div>
+        </Help>
       </Section>
 
       <Section title="Relay use (how you reach the pod)">
-        <RelayUsage />
+        <Help text="Choose whether this browser sends requests through your saved relay route or connects directly to the pod. This choice is saved only in your profile.">
+          <RelayUsage />
+        </Help>
       </Section>
 
       <Section title="Encryption key (this profile)">
@@ -947,11 +1005,15 @@ export default function Settings() {
       </Section>
 
       <Section title="Connect through a relay">
-        <RelayEndpoint />
+        <Help text="Save one relay origin for this dashboard. The origin is checked live against its public capabilities before it is saved.">
+          <RelayEndpoint />
+        </Help>
       </Section>
 
       <Section title="Let this site act as a relay">
-        <RelayPosture />
+        <Help text="Read-only view of this site's relay posture. The site owner turns the relay on or off in the hosting settings.">
+          <RelayPosture />
+        </Help>
       </Section>
 
       {app.account?.role === "admin" ? (
@@ -975,11 +1037,13 @@ export default function Settings() {
       ) : null}
 
       <Section title="Session and saved pods">
-        <p className="text-sm text-ink-soft">
+        <Help text="Shows the active site and signs you out. Signing out ends an account session on the server or forgets the tab-only token.">
+          <p className="text-sm text-ink-soft">
           Current site: <span className="font-mono text-ink">{app.property}</span>.
           Add more sites with <span className="font-mono">VANT_PROPERTY_&lt;ID&gt;_*</span> in
           the hosting settings.
-        </p>
+          </p>
+        </Help>
         <ConfirmationModal />
       </Section>
     </div>
@@ -1131,7 +1195,8 @@ function PodSeatCard() {
 
   return (
     <div className="text-sm" data-testid="pod-seat-card">
-      <p className="text-ink-soft" data-testid="pod-seat-status">
+      <Help text="The active seat decides what the pod door allows. A guest seat follows guest rules, an operator seat adds admin actions, and a tab-only token clears when the tab closes.">
+        <p className="text-ink-soft" data-testid="pod-seat-status">
         {operatorActive ? (
           <>
             <span className="font-medium text-ink">Active seat: operator</span> for pod{" "}
@@ -1157,7 +1222,8 @@ function PodSeatCard() {
             <span className="font-mono text-ink">{property}</span>.
           </>
         )}
-      </p>
+        </p>
+      </Help>
 
       {carried && (bound || operatorActive) ? (
         <div className="mt-3 rounded-md border border-line bg-paper p-3 text-xs text-ink-soft">
@@ -1165,46 +1231,54 @@ function PodSeatCard() {
             This tab also has a saved guest token. Clear it so this session uses the
             seat on the server instead of the old tab token.
           </p>
-          <button
-            type="button"
-            data-testid="clear-tab-token-button"
-            onClick={clearCarried}
-            className="mt-2 rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
-          >
-            Clear saved tab token
-          </button>
+          <Help text="Removes the old tab-only token from this tab. Any seat saved on the server stays active.">
+            <button
+              type="button"
+              data-testid="clear-tab-token-button"
+              onClick={clearCarried}
+              className="mt-2 rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
+            >
+              Clear saved tab token
+            </button>
+          </Help>
         </div>
       ) : carried ? (
         <div className="mt-3">
-          <button
-            type="button"
-            data-testid="clear-tab-token-button"
-            onClick={clearCarried}
-            className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
-          >
-            Clear saved tab token
-          </button>
+          <Help text="Removes the tab-only guest token from this tab. It cannot be shown again after it is cleared.">
+            <button
+              type="button"
+              data-testid="clear-tab-token-button"
+              onClick={clearCarried}
+              className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
+            >
+              Clear saved tab token
+            </button>
+          </Help>
         </div>
       ) : null}
 
       {bound || carried ? (
         <div className="mt-3">
-          <button
-            type="button"
-            data-testid="seat-release-button"
-            disabled={busy !== null}
-            onClick={() => void releaseSeat()}
-            className="rounded-md border border-line px-3 py-1.5 text-xs text-ink-soft hover:bg-ink/5 disabled:opacity-50"
-          >
-            {busy === "release" ? "Releasing…" : "Release seat"}
-          </button>
+          <Help text="Releases this pod seat on the server and in this tab. The page drops back to the sign-in or token setup state.">
+            <button
+              type="button"
+              data-testid="seat-release-button"
+              disabled={busy !== null}
+              onClick={() => void releaseSeat()}
+              className="rounded-md border border-line px-3 py-1.5 text-xs text-ink-soft hover:bg-ink/5 disabled:opacity-50"
+            >
+              {busy === "release" ? "Releasing…" : "Release seat"}
+            </button>
+          </Help>
         </div>
       ) : null}
 
       <form onSubmit={bindGuest} className="mt-4 flex flex-wrap items-end gap-2">
         <div className="min-w-0 flex-1">
           <label htmlFor="pod-seat-guest-token" className="text-xs font-medium text-ink-soft">
-            Guest token
+            <Help text="Paste a guest token that starts with vguest_. The pod decides what the guest role can read or write. With an account session, the server stores it; without one, it stays in this tab.">
+              <span>Guest token</span>
+            </Help>
           </label>
           <input
             id="pod-seat-guest-token"
@@ -1218,14 +1292,16 @@ function PodSeatCard() {
             className="mt-1 block w-64 max-w-full rounded-md border border-line bg-paper px-2 py-1 font-mono text-xs outline-none focus:border-accent"
           />
         </div>
-        <button
-          type="submit"
-          data-testid="guest-bind-button"
-          disabled={busy !== null}
-          className="rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep disabled:opacity-50"
-        >
-          {busy === "guest" ? "Binding…" : "Bind guest seat"}
-        </button>
+        <Help text="Saves the guest token for this property. A server session stores it on the server; otherwise it stays in this tab until it closes.">
+          <button
+            type="submit"
+            data-testid="guest-bind-button"
+            disabled={busy !== null}
+            className="rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep disabled:opacity-50"
+          >
+            {busy === "guest" ? "Binding…" : "Bind guest seat"}
+          </button>
+        </Help>
       </form>
       <p className="mt-2 text-xs text-ink-soft">
         Create a guest token on the pod with <span className="font-mono">vant guest issue --name &lt;seat&gt;</span>.
@@ -1249,7 +1325,9 @@ function PodSeatCard() {
           <form onSubmit={bindOperator} className="mt-3 flex flex-wrap items-end gap-2">
             <div className="min-w-0 flex-1">
               <label htmlFor="pod-seat-operator-token" className="text-xs font-medium text-ink-soft">
-                Operator token
+                <Help text="Paste a short-lived operator seat token that starts with vopcap_. Mint one on the pod host with vant guest seat --name dashboard. Only an admin account can bind it.">
+                  <span>Operator token</span>
+                </Help>
               </label>
               <input
                 id="pod-seat-operator-token"
@@ -1263,14 +1341,16 @@ function PodSeatCard() {
                 className="mt-1 block w-64 max-w-full rounded-md border border-line bg-paper px-2 py-1 font-mono text-xs outline-none focus:border-accent"
               />
             </div>
-            <button
-              type="submit"
-              data-testid="operator-bind-button"
-              disabled={busy !== null}
-              className="rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep disabled:opacity-50"
-            >
-              {busy === "operator" ? "Binding…" : "Bind operator seat"}
-            </button>
+            <Help text="Verifies the operator token against the pod and saves the seat on the server for this admin session. A refused token, viewer account, or stale seat is not saved.">
+              <button
+                type="submit"
+                data-testid="operator-bind-button"
+                disabled={busy !== null}
+                className="rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep disabled:opacity-50"
+              >
+                {busy === "operator" ? "Binding…" : "Bind operator seat"}
+              </button>
+            </Help>
           </form>
         </div>
       ) : null}
@@ -1365,48 +1445,56 @@ function LanderCard() {
   const pristine = html === null && md === null;
   return (
     <div className="space-y-2" data-testid="lander-card">
-      <textarea
-        aria-label="Lander HTML"
+      <Help text="HTML for the signed-out page. It appears above the markdown block and is cleaned when you save. Scripts, frames, and event attributes are removed.">
+        <textarea
+          aria-label="Lander HTML"
         className="h-24 w-full rounded-md border border-line bg-paper px-2 py-1.5 font-mono text-xs outline-none focus:border-accent"
-        placeholder="<p>Your own opening line</p>"
-        value={html ?? ""}
-        onChange={(e) => {
-          setHtml(e.target.value);
-          setConfirmReset(false);
-        }}
-      />
-      <textarea
-        aria-label="Lander markdown"
-        className="h-24 w-full rounded-md border border-line bg-paper px-2 py-1.5 font-mono text-xs outline-none focus:border-accent"
-        placeholder={"## Your own heading\n\nYour own words in markdown - **bold**, `code`, [links](https://...), lists"}
-        value={md ?? ""}
-        onChange={(e) => {
-          setMd(e.target.value);
-          setConfirmReset(false);
-        }}
-      />
+          placeholder="<p>Your own opening line</p>"
+          value={html ?? ""}
+          onChange={(e) => {
+            setHtml(e.target.value);
+            setConfirmReset(false);
+          }}
+        />
+      </Help>
+      <Help text="Markdown for the signed-out page. It appears below the HTML block. Each block holds up to 12,000 characters.">
+        <textarea
+          aria-label="Lander markdown"
+          className="h-24 w-full rounded-md border border-line bg-paper px-2 py-1.5 font-mono text-xs outline-none focus:border-accent"
+          placeholder={"## Your own heading\n\nYour own words in markdown - **bold**, `code`, [links](https://...), lists"}
+          value={md ?? ""}
+          onChange={(e) => {
+            setMd(e.target.value);
+            setConfirmReset(false);
+          }}
+        />
+      </Help>
       <p className="text-xs text-ink-soft">
         The HTML block appears first, then the Markdown block below it. Each
         block can hold up to 12,000 characters. HTML is cleaned when you save.
       </p>
       <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void save()}
-          className="whitespace-nowrap rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-paper hover:bg-accent-deep disabled:opacity-50"
-        >
-          Save page content
-        </button>
-        {confirmReset ? null : (
+        <Help text="Saves both blocks as the signed-out page content. The server cleans the HTML and refuses content over the block limit.">
           <button
             type="button"
-            disabled={busy || pristine}
-            onClick={() => setConfirmReset(true)}
-            className="whitespace-nowrap rounded-md border border-line px-3 py-1.5 text-sm text-ink-soft hover:bg-ink/5 disabled:opacity-50"
+            disabled={busy}
+            onClick={() => void save()}
+            className="whitespace-nowrap rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-paper hover:bg-accent-deep disabled:opacity-50"
           >
-            Use built-in page
+            Save page content
           </button>
+        </Help>
+        {confirmReset ? null : (
+          <Help text="Opens a confirmation before removing your custom page content. The built-in page returns after you confirm.">
+            <button
+              type="button"
+              disabled={busy || pristine}
+              onClick={() => setConfirmReset(true)}
+              className="whitespace-nowrap rounded-md border border-line px-3 py-1.5 text-sm text-ink-soft hover:bg-ink/5 disabled:opacity-50"
+            >
+              Use built-in page
+            </button>
+          </Help>
         )}
       </div>
       {confirmReset ? (
@@ -1415,19 +1503,22 @@ function LanderCard() {
           data-testid="lander-reset-confirm"
         >
           <p role="alert">
-            This removes your custom page content and restores the built-in page. This cannot
-            be undone.
+            <Help text="Confirming deletes the saved custom HTML and markdown and restores the built-in signed-out page. This cannot be undone.">
+              <span>This removes your custom page content and restores the built-in page. This cannot be undone.</span>
+            </Help>
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void reset()}
-              data-testid="lander-reset-confirm-button"
-              className="rounded border border-err/50 bg-err/10 px-2 py-1 text-xs text-err hover:bg-err/20 disabled:opacity-50"
-            >
-              Confirm built-in page
-            </button>
+            <Help text="Removes the saved custom page content now and restores the built-in page.">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void reset()}
+                data-testid="lander-reset-confirm-button"
+                className="rounded border border-err/50 bg-err/10 px-2 py-1 text-xs text-err hover:bg-err/20 disabled:opacity-50"
+              >
+                Confirm built-in page
+              </button>
+            </Help>
             <button
               type="button"
               disabled={busy}
@@ -1494,20 +1585,22 @@ function DashboardDisplayCard() {
 
   return (
     <div className="text-sm" data-testid="dashboard-display-card">
-      <label className="flex items-start gap-2">
-        <input
-          type="checkbox"
-          data-testid="show-private-models-toggle"
-          checked={showPrivateModels}
-          disabled={!operatorSeat || busy}
-          onChange={(event) => void change(event.target.checked)}
-          className="mt-0.5"
-        />
-        <span>
-          <span className="font-medium text-ink">Show private models</span> on the dashboard
-          Files page
-        </span>
-      </label>
+      <Help text="Controls whether the Files page lists private model paths. The pod door still requires an operator seat for every storage and tmp call.">
+        <label className="flex items-start gap-2">
+          <input
+            type="checkbox"
+            data-testid="show-private-models-toggle"
+            checked={showPrivateModels}
+            disabled={!operatorSeat || busy}
+            onChange={(event) => void change(event.target.checked)}
+            className="mt-0.5"
+          />
+          <span>
+            <span className="font-medium text-ink">Show private models</span> on the dashboard
+            Files page
+          </span>
+        </label>
+      </Help>
       <p className="mt-2 text-xs text-ink-soft">
         Off hides private model paths and entries on the Files page. On lets an operator-seat
         user browse models/private. The pod door still requires an operator seat for every

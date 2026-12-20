@@ -271,36 +271,47 @@ Reading and writing the brain, multibrain stack hops, geometry memory, brain evo
 
 ```bash
 # Read/write one note file
-brain_read(name="python")
-brain_write(name="learnings/python", content="# new text", format="md")
+brain_read(name="python")                     # read a brain file by name (no full brain load)
+brain_write(name="learnings/python", content="# new text", format="md")  # write a brain file
 brain_save(name="python", content="# text")   # markdown save variant (one segment)
-brain_load(brains="learnings/python")           # load note content by name
+brain_load(brains="learnings/python")         # load note content by name
 brain_remove(name="old")                      # remove a brain from the active stack
 
 # The corpus and the multibrain stack
-brain_corpus()
-brain_list(); brain_state(); brain_stack(wait=true)
-brain_push(name="axolotl", type="private")   # hop the stack
-brain_current(); brain_switch(name="vant")  # unwind is EXPLICIT: no pop tool exists in the registry
+brain_corpus()                                # load all brains as one corpus
+brain_list()                                  # list all available brains
+brain_state()                                 # get neuron state: synapses and attention
+brain_stack(wait=true)                        # get the current brain stack
+brain_push(name="axolotl", type="private")    # hop the stack
+brain_current()                               # get the current brain name
+brain_switch(name="vant")                     # unwind is EXPLICIT: no pop tool exists in the registry
 
 # Files
 # (shared handoff files use the unified vant_tmp_put/get/list/delete/clear
 #  tools with space="shared"; only brain_read / brain_write exist unprefixed)
 
 # Geometry-coded memory (NSC9 addresses)
-brain_geo_store(key="k", data=<json>); brain_geo_load(barcode="bc"); brain_geo_list()
+brain_geo_store(key="k", data=<json>)         # store data in brain geometry (NSC9)
+brain_geo_load(barcode="bc")                  # load data from brain geometry by barcode
+brain_geo_list()                              # list geometry storage for a brain
 
 # Attends/links (agent graph)
-brain_attend(name="aria", score=5); brain_link(from="a", to="b", type="relates")
-brain_synapses(); brain_connections(brain="vant", depth=2); brain_discover(query="rust")
+brain_attend(name="aria", score=5)            # set an attention score for a brain
+brain_link(from="a", to="b", type="relates")  # link two brains or concepts for smarter retrieval
+brain_synapses()                              # get synapse connections
+brain_connections(brain="vant", depth=2)      # walk the knowledge graph for connected concepts
+brain_discover(query="rust")                  # find agents or skills with relevant expertise
 brain_migration_status()   # layout version + legacy import guidance
 ```
 
 ### Vant-brain backup and handler family
 
 ```bash
-vant_brain_backup(path="backups/x.tar.gz"); vant_brain_backups(); vant_brain_restore(path=...)
-vant_brain_handlers(); vant_brain_clear_handlers()
+vant_brain_backup(path="backups/x.tar.gz")   # backup the brain to an image
+vant_brain_backups()                         # list brain backups
+vant_brain_restore(path=...)                 # restore the brain from an image
+vant_brain_handlers()                        # get registered handlers
+vant_brain_clear_handlers()                  # clear registered handlers
 ```
 
 Shared file handoff uses the unified tmp tools (`vant_tmp_put/get/list/delete/clear`) with `space="shared"`; the old `vant_brain_*` dropbox, stash, and personal-file tools were removed in Round 177.
@@ -310,8 +321,8 @@ Shared file handoff uses the unified tmp tools (`vant_tmp_put/get/list/delete/cl
 ```bash
 vant_boot_status()          # layer status
 vant_boot_layers()          # available layers
-vant_boot_init(taskId="t", scopes=["read"])
-vant_boot_reset()
+vant_boot_init(taskId="t", scopes=["read"])  # initialize runtime with security layers
+vant_boot_reset()                            # reset runtime state
 ```
 
 ### Branches
@@ -322,13 +333,15 @@ vant_commit(message="Update learnings")
 # vant_switch_branch switches the ACTIVE BRAIN, not a branch:
 vant_switch_branch(name="nova")
 brain_push(name="feature-1"); brain_switch(name="<previous>")   # no pop tool in the registry - unwind explicitly
-vant_branch_auto(prefix="agent/"); vant_branch_is_dirty(); vant_branch_changed_brains()
+vant_branch_auto(prefix="agent/")            # auto-create a branch from changes
+vant_branch_is_dirty()                       # check whether the working directory is dirty
+vant_branch_changed_brains()                 # get changed brain files
 ```
 
 ### Citations (git-backed grounding)
 
 ```bash
-vant_citations_add(commit="abc1234", context="why the claim is trusted")
+vant_citations_add(commit="abc1234", context="why the claim is trusted")   # add a citation source
 vant_citations_list()      # {count, sources} - the ledger's real rows
 vant_citations_format(commit="abc1234")    # {cited, citation} - miss reports cited:false
 ```
@@ -336,8 +349,11 @@ vant_citations_format(commit="abc1234")    # {cited, citation} - miss reports ci
 ### Compute (multi-language eval)
 
 ```bash
-compute_eval(code="2+2", language="node"); compute_invoke(fn="julia.eval", args=[...]); compute_list(); compute_status()
-vant_compute_eval(code="println(2+2)", lang="julia")
+compute_eval(code="2+2", language="node")     # evaluate code in a restricted language (needs sudo)
+compute_invoke(fn="julia.eval", args=[...])  # invoke a compute function
+compute_list()                               # list available compute functions
+compute_status()                             # get compute status
+vant_compute_eval(code="println(2+2)", lang="julia")  # evaluate code in another language
 ```
 
 ### Config (real persistence, pass 95 fixed)
@@ -359,8 +375,12 @@ The shipped vector/storage connectors are `pinecone` and `s3`. The `qdrant` and 
 ### Context (prompt cache engine)
 
 ```bash
-context_build(brain="vant"); context_refresh(); context_layers()
-context_inspect(); context_cache(model="claude-3"); context_heartbeat(action="start")
+context_build(brain="vant")                   # build prompt context with caching
+context_refresh()                             # force refresh the context cache
+context_layers()                              # list available context layers
+context_inspect()                             # inspect context state and cache status
+context_cache(model="claude-3")               # get cache control settings for a model
+context_heartbeat(action="start")             # start or stop the cache heartbeat
 ```
 
 ### Cron
@@ -368,7 +388,9 @@ context_inspect(); context_cache(model="claude-3"); context_heartbeat(action="st
 ```bash
 cron_schedule(id="nightly", interval=3600000)              # ms interval: 1s..1d
 cron_schedule(id="nightly", interval=3600000, enabled=false)  # created paused; no timer until cron enable
-cron_list(); cron_run(id="nightly"); cron_cancel(id="nightly")
+cron_list()                        # list scheduled tasks
+cron_run(id="nightly")             # run a scheduled task now
+cron_cancel(id="nightly")          # cancel a scheduled task
 ```
 
 `cron_schedule` is a log-only timer: it writes one log line and does not run a command or task. Use `vant cron add` for a real job.
@@ -376,7 +398,7 @@ cron_list(); cron_run(id="nightly"); cron_cancel(id="nightly")
 ### Embeddings
 
 ```bash
-vant_embed(text="The thing I want vectors for")
+vant_embed(text="The thing I want vectors for")   # embed text to a vector (512 dims)
 vant_embed_similarity(textA="a", textB="b")    # cosine similarity
 ```
 
@@ -385,24 +407,25 @@ vant_embed_similarity(textA="a", textB="b")    # cosine similarity
 ### Events (the shared bus)
 
 ```bash
-vant_help(query="events")      # discover
+vant_help(query="events")      # search tool help by keyword or list all
 # the event_tail family: see event_tail/_sink_enable/_sink_stats in the table below
 ```
 
-| Tool | Params |
-|------|--------|
-| event_tail | max, nameFilter, module (all optional) |
-| event_sink_enable | - |
-| event_sink_stats | - |
+| Tool | Params | What it does |
+|------|--------|--------------|
+| event_tail | max, nameFilter, module (all optional) | Tail recent events from the shared bus session sink (266 emitted / 8 heard before pass 179 - this makes the rest observable) |
+| event_sink_enable | - | Enable the shared bus event sink (per-process JSONL session recording) |
+| event_sink_stats | - | Shared-bus sink status (enabled/file/events/bytes) |
 
 ### Forum and Consensus - see the [Agora section](#agora-and-mesh-tools-13).
 
 ### Geometry
 
 ```bash
-vant_geometry_init()
-vant_geometry_remember(category="lessons", key="rust", content="...")
-vant_geometry_recall(brainPath="lessons/rust"); vant_geometry_knows(key="rust")
+vant_geometry_init()                          # initialize the brain-geometry bridge
+vant_geometry_remember(category="lessons", key="rust", content="...")  # store memory in NSC9 geometry
+vant_geometry_recall(brainPath="lessons/rust")  # recall memory from NSC9 geometry
+vant_geometry_knows(key="rust")               # check whether geometry knows a key
 ```
 
 ### Habitat - see the [dedicated section](#habitat-tools-14-and-door-helpers) below.
@@ -410,8 +433,9 @@ vant_geometry_recall(brainPath="lessons/rust"); vant_geometry_knows(key="rust")
 ### Lineage
 
 ```bash
-lineage_record(event="code", data={...}, parent=...)
-lineage_trace(id="x", depth=5); lineage_stats()
+lineage_record(event="code", data={...}, parent=...)  # record a lineage event
+lineage_trace(id="x", depth=5)                        # get a lineage trace
+lineage_stats()                                       # get lineage statistics
 ```
 
 ### Lock
@@ -427,16 +451,21 @@ Returns `{action, acquired, token}` / `{action, status, stack, held}` / `{action
 ### Memory (state + learn docs)
 
 ```bash
-vant_memory_state(key="k", value="v", ttl=3600)
-vant_memory_recall(key="k"); vant_memory_learn(key="k", content="doc text")
-vant_memory_query(key="k"); vant_memory_clear()
-vant_memory_stats(); vant_memory_address(data="..."); vant_memory_locate(barcode="bc")
+vant_memory_state(key="k", value="v", ttl=3600)      # store key-value state with a TTL
+vant_memory_recall(key="k")                          # recall state by key
+vant_memory_learn(key="k", content="doc text")       # learn a document (stored as markdown)
+vant_memory_query(key="k")                           # query a learned document by key
+vant_memory_clear()                                  # clear all memory
+vant_memory_stats()                                  # get memory statistics
+vant_memory_address(data="...")                      # store at an NSC9 geometric address
+vant_memory_locate(barcode="bc")                     # retrieve from an NSC9 geometric address
 ```
 
 ### Network (fetch/whitelist layer)
 
 ```bash
-vant_network_fetch(url="https://api.github.com"); vant_network_fetchJson(url=...)
+vant_network_fetch(url="https://api.github.com")   # HTTP fetch through the network layer
+vant_network_fetchJson(url=...)                    # HTTP fetch and parse JSON
 vant_network_online()      # {online: bool}
 ```
 
@@ -445,15 +474,19 @@ vant_network_online()      # {online: bool}
 ### Recursion
 
 ```bash
-recursion_lookup(operation=..., start=...); recursion_traverse(operation=..., root=...)
-recursion_batch(operation=..., items=[...]); recursion_retry(operation=...)
+recursion_lookup(operation=..., start=...)    # follow a chain of lookups with depth safety
+recursion_traverse(operation=..., root=...)  # traverse a tree or graph with depth safety
+recursion_batch(operation=..., items=[...])  # batch process items recursively with depth safety
+recursion_retry(operation=...)               # retry an operation with exponential backoff
 ```
 
 ### Remote (provider registry)
 
 ```bash
-vant_remote_listProviders(); vant_remote_addProvider(type="git", config=...)
-vant_remote_removeProvider(id="p"); vant_remote_call(host="acme", tool="brain_read", args=...)
+vant_remote_listProviders()                              # list all remote providers
+vant_remote_addProvider(type="git", config=...)          # add a new remote provider
+vant_remote_removeProvider(id="p")                       # remove a remote provider
+vant_remote_call(host="acme", tool="brain_read", args=...)  # call a remote Vant MCP server
 ```
 
 ### Resolution - see the table section above ([Track decision](#vant_resolution_track)).
@@ -519,7 +552,11 @@ Record a decision delta in the resolution ledger (persisted - rides `lib/resolut
 vant_resolution_track(file="lessons.md", change="Use uv over pip for installs")
 ```
 
-Read history back with `vant_resolution_list(file="lessons.md")`.
+Read history back with the ledger list tool:
+
+```bash
+vant_resolution_list(file="lessons.md")   # list decision deltas from the resolution ledger
+```
 
 ---
 
@@ -750,7 +787,7 @@ vant_stego_decode(image="out.png")
 Citation grounding over the git-backed citation ledger ([Citations](/vant/memory/citations) for the brain-CLI view).
 
 ```bash
-vant_citations_add(commit="abc1234", context="why you cited it")
+vant_citations_add(commit="abc1234", context="why you cited it")   # add a citation source
 vant_citations_list()        # every recorded source
 vant_citations_format(commit="abc1234")   # {cited, citation} - miss reports cited:false
 ```
@@ -1054,308 +1091,308 @@ Every published tool (except those documented fully in the sections above) as a 
 
 **agora**:
 
-| Tool | Params (required first) |
-|------|-------------------------|
-| agora_nodes | - |
-| agora_pull | node, topic - required: node, topic |
-| agora_push | node, topic - required: node, topic |
-| agora_sync_status | - |
-| agora_vote | node, topic, outcome, agentId - required: node, topic, outcome |
+| Tool | Params (required first) | What it does |
+|------|-------------------------|--------------|
+| agora_nodes | - | List this node's crew-bus peers (the mesh roster as this node sees it) |
+| agora_pull | node, topic - required: node, topic | Pull a topic's ledger from a peer node over the bus and merge it LOCALLY (merge re-derives status - the wire can never declare a topic passed) |
+| agora_push | node, topic - required: node, topic | Push a LOCAL topic's ledger to a peer node (the return leg after voting on a synced topic; the peer re-derives everything locally) |
+| agora_sync_status | - | Agora-sync surface status: which buses have the sync dispatchers installed, node identity, pending round-trips |
+| agora_vote | node, topic, outcome, agentId - required: node, topic, outcome | Cast a ballot on a PEER node's consensus topic over the signed crew-bus (the topic OWNER runs its local gate stack - scope, registry vetting, one vote - and acks the verdict) |
 
 **audit**:
 
-| Tool | Params (required first) |
-|------|-------------------------|
-| vant_audit_list | limit |
-| vant_audit_log | event, data - required: event |
+| Tool | Params (required first) | What it does |
+|------|-------------------------|--------------|
+| vant_audit_list | limit | Read the audit ledger |
+| vant_audit_log | event, data - required: event | Append an entry to the audit ledger |
 
 **auth**:
 
-| Tool | Params (required first) |
-|------|-------------------------|
-| auth_create | userId, roles - required: userId |
-| auth_require | token, permission - required: token (permission is enforced for `vguest_` tokens; a shared key answers `permissionEnforced:false`) |
-| auth_verify | token - required: token |
+| Tool | Params (required first) | What it does |
+|------|-------------------------|--------------|
+| auth_create | userId, roles - required: userId | Create auth token |
+| auth_require | token, permission - required: token (permission is enforced for `vguest_` tokens; a shared key answers `permissionEnforced:false`) | Require auth for operation |
+| auth_verify | token - required: token | Verify auth token |
 
 **bulk**:
 
-| Tool | Params (required first) |
-|------|-------------------------|
-| vant_bulk_create_islands | islands - required: islands |
+| Tool | Params (required first) | What it does |
+|------|-------------------------|--------------|
+| vant_bulk_create_islands | islands - required: islands | Bulk create islands |
 
 **call**:
 
-| Tool | Params (required first) |
-|------|-------------------------|
-| vant_call | name, args - required: name |
+| Tool | Params (required first) | What it does |
+|------|-------------------------|--------------|
+| vant_call | name, args - required: name | Call a registered Vant MCP tool by name |
 
 **commit**:
 
-| Tool | Params (required first) |
-|------|-------------------------|
-| vant_commit | message, agentId - required: message |
+| Tool | Params (required first) | What it does |
+|------|-------------------------|--------------|
+| vant_commit | message, agentId - required: message | Commit brain changes |
 
 **create**:
 
-| Tool | Params (required first) |
-|------|-------------------------|
-| vant_create_branch | name - required: name |
-| vant_create_island | name, type, triggers - required: name |
+| Tool | Params (required first) | What it does |
+|------|-------------------------|--------------|
+| vant_create_branch | name - required: name | Create new brain branch |
+| vant_create_island | name, type, triggers - required: name | Create new island |
 
 **delete**:
 
-| Tool | Params (required first) |
-|------|-------------------------|
-| vant_delete_island | name - required: name |
+| Tool | Params (required first) | What it does |
+|------|-------------------------|--------------|
+| vant_delete_island | name - required: name | Delete island |
 
 **disable**:
 
-| Tool | Params (required first) |
-|------|-------------------------|
-| vant_disable_island | name - required: name |
+| Tool | Params (required first) | What it does |
+|------|-------------------------|--------------|
+| vant_disable_island | name - required: name | Disable island |
 
 **enable**:
 
-| Tool | Params (required first) |
-|------|-------------------------|
-| vant_enable_island | name - required: name |
+| Tool | Params (required first) | What it does |
+|------|-------------------------|--------------|
+| vant_enable_island | name - required: name | Enable island |
 
 **export**:
 
-| Tool | Params (required first) |
-|------|-------------------------|
-| vant_export_islands | - |
+| Tool | Params (required first) | What it does |
+|------|-------------------------|--------------|
+| vant_export_islands | - | Export all islands as JSON |
 
 **find**:
 
-| Tool | Params (required first) |
-|------|-------------------------|
-| vant_find_islands_by_trigger | trigger - required: trigger |
+| Tool | Params (required first) | What it does |
+|------|-------------------------|--------------|
+| vant_find_islands_by_trigger | trigger - required: trigger | Find islands by trigger |
 
 **framework**:
 
-| Tool | Params (required first) |
-|------|-------------------------|
-| vant_framework_status | - |
+| Tool | Params (required first) | What it does |
+|------|-------------------------|--------------|
+| vant_framework_status | - | Framework status |
 
 **get**:
 
-| Tool | Params (required first) |
-|------|-------------------------|
-| vant_get_island | name - required: name |
-| vant_get_islands | - |
-| vant_get_memory | category, filename - required: category, filename |
+| Tool | Params (required first) | What it does |
+|------|-------------------------|--------------|
+| vant_get_island | name - required: name | Get island definition |
+| vant_get_islands | - | List islands |
+| vant_get_memory | category, filename - required: category, filename | Read a brain file (category/filename) |
 
 **governance**:
 
-| Tool | Params (required first) |
-|------|-------------------------|
-| governance_decide | topic, context - required: topic |
-| governance_history | limit |
-| governance_isAllowed | action, entity - required: action |
-| governance_stats | - |
+| Tool | Params (required first) | What it does |
+|------|-------------------------|--------------|
+| governance_decide | topic, context - required: topic | Make a governance decision |
+| governance_history | limit | Get governance history |
+| governance_isAllowed | action, entity - required: action | Check if action is allowed |
+| governance_stats | - | Get governance statistics |
 
 **health**:
 
-| Tool | Params (required first) |
-|------|-------------------------|
-| vant_health | - |
+| Tool | Params (required first) | What it does |
+|------|-------------------------|--------------|
+| vant_health | - | System health check |
 
 **list**:
 
-| Tool | Params (required first) |
-|------|-------------------------|
-| vant_list_branches | - |
+| Tool | Params (required first) | What it does |
+|------|-------------------------|--------------|
+| vant_list_branches | - | List brain branches |
 
 **load**:
 
-| Tool | Params (required first) |
-|------|-------------------------|
-| vant_load_island | name - required: name |
+| Tool | Params (required first) | What it does |
+|------|-------------------------|--------------|
+| vant_load_island | name - required: name | Load island |
 
 **nodes**:
 
-| Tool | Params (required first) |
-|------|-------------------------|
-| nodes_list | - |
+| Tool | Params (required first) | What it does |
+|------|-------------------------|--------------|
+| nodes_list | - | List known peer nodes (node-registry) |
 
 **qos**:
 
-| Tool | Params (required first) |
-|------|-------------------------|
-| qos_canProceed | key, limit - required: key |
-| qos_checkQuota | input, maxSize - required: input |
-| qos_recordFailure | key, count - required: key |
-| qos_withTimeout | task, ms - required: task |
+| Tool | Params (required first) | What it does |
+|------|-------------------------|--------------|
+| qos_canProceed | key, limit - required: key | Check rate limit |
+| qos_checkQuota | input, maxSize - required: input | Check input quota |
+| qos_recordFailure | key, count - required: key | Record failure for circuit breaker |
+| qos_withTimeout | task, ms - required: task | QoS timeout info (the lib races PROMISES - an MCP call cannot ship one; use qos_canProceed for the real gate) |
 
 **rerank**:
 
-| Tool | Params (required first) |
-|------|-------------------------|
-| vant_rerank | query, docs - required: query, docs |
+| Tool | Params (required first) | What it does |
+|------|-------------------------|--------------|
+| vant_rerank | query, docs - required: query, docs | RAG rerank + compress |
 
 **sandbox**:
 
-| Tool | Params (required first) |
-|------|-------------------------|
-| vant_sandbox_status | - |
+| Tool | Params (required first) | What it does |
+|------|-------------------------|--------------|
+| vant_sandbox_status | - | Sandbox status (mode, request counters, uptime) |
 
 **search**:
 
-| Tool | Params (required first) |
-|------|-------------------------|
-| vant_search | query, limit - required: query |
-| vant_search_hybrid | query, topK |
-| vant_search_hyde | query, topK |
-| vant_search_multiquery | query, topK |
-| vant_search_semantic | query, limit, withProjection - required: query. withProjection (opt-in, boolean) adds a REAL embedding-space 2D projection alongside the hits: `projection.points` where point 0 is the query anchor and `points[i + 1]` pairs BY INDEX with `results[i]` (dims 2, fixed seed 9, deterministic); scoring embeds each corpus doc's first 20000 chars. |
+| Tool | Params (required first) | What it does |
+|------|-------------------------|--------------|
+| vant_search | query, limit - required: query | Search brain using queryBrain |
+| vant_search_hybrid | query, topK | Hybrid search |
+| vant_search_hyde | query, topK | HyDE search |
+| vant_search_multiquery | query, topK | Multi-query search |
+| vant_search_semantic | query, limit, withProjection - required: query. withProjection (opt-in, boolean) adds a REAL embedding-space 2D projection alongside the hits: `projection.points` where point 0 is the query anchor and `points[i + 1]` pairs BY INDEX with `results[i]` (dims 2, fixed seed 9, deterministic); scoring embeds each corpus doc's first 20000 chars. | Semantic search using embeddings (opt-in withProjection returns the real 2D embedding projection) |
 
 **set**:
 
-| Tool | Params (required first) |
-|------|-------------------------|
-| vant_set_memory | category, filename, content - required: category, filename, content |
+| Tool | Params (required first) | What it does |
+|------|-------------------------|--------------|
+| vant_set_memory | category, filename, content - required: category, filename, content | Write a brain file (category/filename) |
 
 **shell**:
 
-| Tool | Params (required first) |
-|------|-------------------------|
-| vant_shell_capture | cmd |
-| vant_shell_exec | cmd, timeout |
-| vant_shell_spawn | cmd |
+| Tool | Params (required first) | What it does |
+|------|-------------------------|--------------|
+| vant_shell_capture | cmd | Capture shell output |
+| vant_shell_exec | cmd, timeout | Execute shell command with security chain |
+| vant_shell_spawn | cmd | Background spawn |
 
 **skill**:
 
-| Tool | Params (required first) |
-|------|-------------------------|
-| skill_proto_list | - |
-| skill_proto_load | name - required: name |
+| Tool | Params (required first) | What it does |
+|------|-------------------------|--------------|
+| skill_proto_list | - | List available skill protos |
+| skill_proto_load | name - required: name | Load a skill proto definition |
 
 **stego**:
 
-| Tool | Params (required first) |
-|------|-------------------------|
-| vant_stego_decode | image, password - required: image |
-| vant_stego_encode | image, message, output, password - required: image, message, output |
+| Tool | Params (required first) | What it does |
+|------|-------------------------|--------------|
+| vant_stego_decode | image, password - required: image | Decode a hidden message from a PNG via the real stego engine |
+| vant_stego_encode | image, message, output, password - required: image, message, output | Encode a message into a PNG via the real stego engine (LSB wire) |
 
 **storage**:
 
-| Tool | Params (required first) |
-|------|-------------------------|
-| vant_storage_cp | src, dest |
-| vant_storage_exists | path - required: path |
-| vant_storage_list | dir - required: dir |
-| vant_storage_listRecursive | dir |
-| vant_storage_mkdir | dir |
-| vant_storage_read | path - required: path |
-| vant_storage_rm | path, recursive |
-| vant_storage_write | path, content - required: path, content |
+| Tool | Params (required first) | What it does |
+|------|-------------------------|--------------|
+| vant_storage_cp | src, dest | Copy file/directory (contained to models root, sudo write-gated) |
+| vant_storage_exists | path - required: path | Check file exists |
+| vant_storage_list | dir - required: dir | List directory |
+| vant_storage_listRecursive | dir | List directory recursively (contained to models root) |
+| vant_storage_mkdir | dir | Create directory (contained to models root, sudo write-gated) |
+| vant_storage_read | path - required: path | Read file |
+| vant_storage_rm | path, recursive | Remove file/directory (contained to models root, sudo write-gated) |
+| vant_storage_write | path, content - required: path, content | Write file |
 
 **stream**:
 
-| Tool | Params (required first) |
-|------|-------------------------|
-| stream_complete | id, result - required: id, result |
-| stream_create | stream, options - required: stream |
-| stream_delete | stream - required: stream |
-| stream_enqueue | stream, task - required: stream, task |
-| stream_fail | id, error - required: id, error |
-| stream_info | stream - required: stream |
-| stream_lease | workId, agentId, ttl - required: workId, agentId |
-| stream_list | stream, status |
-| stream_peek | stream - required: stream |
-| stream_poll | stream - required: stream |
-| stream_release | workId - required: workId |
-| stream_stats | - |
-| stream_watch | event |
+| Tool | Params (required first) | What it does |
+|------|-------------------------|--------------|
+| stream_complete | id, result - required: id, result | Complete work item |
+| stream_create | stream, options - required: stream | Create a new stream |
+| stream_delete | stream - required: stream | Delete a stream |
+| stream_enqueue | stream, task - required: stream, task | Enqueue work to stream |
+| stream_fail | id, error - required: id, error | Fail work item |
+| stream_info | stream - required: stream | Get stream info |
+| stream_lease | workId, agentId, ttl - required: workId, agentId | Check/set lease on work item |
+| stream_list | stream, status | List stream work items |
+| stream_peek | stream - required: stream | Peek at work without claiming |
+| stream_poll | stream - required: stream | Poll stream for work |
+| stream_release | workId - required: workId | Release lease on work item |
+| stream_stats | - | Get stream statistics |
+| stream_watch | event | Stream watcher info (one-shot MCP cannot hold a callback - use event_tail for event streams) |
 
 **succession**:
 
-| Tool | Params (required first) |
-|------|-------------------------|
-| vant_succession_info | - |
+| Tool | Params (required first) | What it does |
+|------|-------------------------|--------------|
+| vant_succession_info | - | Trust/succession config for the active brain |
 
 **sudo**:
 
-| Tool | Params (required first) |
-|------|-------------------------|
-| sudo_can | agentId, action - required: agentId, action |
-| sudo_escalate | task, level - required: task |
-| sudo_grant | agentId, capability - required: agentId, capability |
-| sudo_listTasks | - |
-| sudo_revoke | agentId, capability - required: agentId, capability |
-| vant_sudo_can | taskId, scope |
-| vant_sudo_createTask | taskId, scopes |
-| vant_sudo_escalate | taskId, scope, reason |
-| vant_sudo_getLayerStatus | - |
-| vant_sudo_getScopes | - |
-| vant_sudo_getTask | taskId |
-| vant_sudo_grant | taskId, scope |
-| vant_sudo_listTasks | - |
-| vant_sudo_revoke | taskId, scope |
-| vant_sudo_suggest | taskId |
+| Tool | Params (required first) | What it does |
+|------|-------------------------|--------------|
+| sudo_can | agentId, action - required: agentId, action | Check if agent can do action |
+| sudo_escalate | task, level - required: task | Escalate privilege |
+| sudo_grant | agentId, capability - required: agentId, capability | Grant sudo capability |
+| sudo_listTasks | - | List sudo tasks |
+| sudo_revoke | agentId, capability - required: agentId, capability | Revoke sudo capability |
+| vant_sudo_can | taskId, scope | Check if task can do action |
+| vant_sudo_createTask | taskId, scopes | Create task context with scopes |
+| vant_sudo_escalate | taskId, scope, reason | Request permission escalation |
+| vant_sudo_getLayerStatus | - | Get sudo layer status |
+| vant_sudo_getScopes | - | Get available permission scopes |
+| vant_sudo_getTask | taskId | Get task state |
+| vant_sudo_grant | taskId, scope | Grant scope to task (auto-scale) |
+| vant_sudo_listTasks | - | List all tasks |
+| vant_sudo_revoke | taskId, scope | Revoke scope from task |
+| vant_sudo_suggest | taskId | Suggest scopes based on task history |
 
 **switch**:
 
-| Tool | Params (required first) |
-|------|-------------------------|
-| vant_switch_branch | name - required: name |
+| Tool | Params (required first) | What it does |
+|------|-------------------------|--------------|
+| vant_switch_branch | name - required: name | Switch the active brain |
 
 **sync**:
 
-| Tool | Params (required first) |
-|------|-------------------------|
-| vant_sync | - |
-| vant_sync_pullAny | - |
-| vant_sync_pushAll | message |
-| vant_sync_rebase | provider |
-| vant_sync_status | - |
+| Tool | Params (required first) | What it does |
+|------|-------------------------|--------------|
+| vant_sync | - | Read sync provider status (same result as vant_sync_status; does not push or pull) |
+| vant_sync_pullAny | - | Pull from any available provider (refuses a remote history rewrite unless force) |
+| vant_sync_pushAll | message | Push to all sync providers (fast-forward only; force accepts an unseen/rewritten remote tip) |
+| vant_sync_rebase | provider | Rebase stale provider |
+| vant_sync_status | - | Get sync status across providers |
 
 **teams**:
 
-| Tool | Params (required first) |
-|------|-------------------------|
-| teams_assign | agentId, org, dept, team, role, reportsTo - required: agentId |
-| teams_createDept | name, org, desc - required: name |
-| teams_createOrg | name, plan, desc - required: name |
-| teams_createRole | name, org, team, permissions - required: name |
-| teams_createTeam | name, dept, desc - required: name |
-| teams_getOrg | id - required: id |
-| teams_hasPermission | agentId, permission - required: agentId, permission |
-| teams_listAssignments | org, dept, team, brain |
-| teams_listDepts | org |
-| teams_listOrgs | - |
-| teams_listRoles | team |
-| teams_listTeams | dept |
+| Tool | Params (required first) | What it does |
+|------|-------------------------|--------------|
+| teams_assign | agentId, org, dept, team, role, reportsTo - required: agentId | Assign agent to org/dept/team |
+| teams_createDept | name, org, desc - required: name | Create a department |
+| teams_createOrg | name, plan, desc - required: name | Create an organization |
+| teams_createRole | name, org, team, permissions - required: name | Create a role |
+| teams_createTeam | name, dept, desc - required: name | Create a team |
+| teams_getOrg | id - required: id | Get organization by ID |
+| teams_hasPermission | agentId, permission - required: agentId, permission | Check if agent has permission |
+| teams_listAssignments | org, dept, team, brain | List agent assignments (optionally by org, dept, team or brain) |
+| teams_listDepts | org | List departments |
+| teams_listOrgs | - | List all organizations |
+| teams_listRoles | team | List roles (optionally by team) |
+| teams_listTeams | dept | List teams |
 
 **tmp**:
 
-| Tool | Params (required first) |
-|------|-------------------------|
-| vant_tmp_cacheClear | - |
-| vant_tmp_cacheGet | key |
-| vant_tmp_cacheSet | key, value, ttl |
-| vant_tmp_clear | space |
-| vant_tmp_delete | space, name |
-| vant_tmp_get | space, name |
-| vant_tmp_list | space |
-| vant_tmp_put | space, name, content |
+| Tool | Params (required first) | What it does |
+|------|-------------------------|--------------|
+| vant_tmp_cacheClear | - | Clear cache |
+| vant_tmp_cacheGet | key | Get cached data |
+| vant_tmp_cacheSet | key, value, ttl | Cache data with TTL |
+| vant_tmp_clear | space | Clear a tmp space (workspace or shared handoff) |
+| vant_tmp_delete | space, name | Delete one file from tmp space (workspace or shared handoff) |
+| vant_tmp_get | space, name | Get file from tmp space (workspace or shared handoff) |
+| vant_tmp_list | space | List tmp space (workspace or shared handoff) |
+| vant_tmp_put | space, name, content | Put file to tmp space (workspace or shared handoff) |
 
 **trust**:
 
-| Tool | Params (required first) |
-|------|-------------------------|
-| trust_can | entityId, action - required: entityId, action |
-| trust_getScore | entityId - required: entityId |
-| trust_leaderboard | limit |
-| trust_record | entityId, type, positive, value, note - required: entityId, type |
-| trust_setRequired | permission, minTrust - required: permission, minTrust |
+| Tool | Params (required first) | What it does |
+|------|-------------------------|--------------|
+| trust_can | entityId, action - required: entityId, action | Check if entity can perform action |
+| trust_getScore | entityId - required: entityId | Get trust score for an entity |
+| trust_leaderboard | limit | Get trust leaderboard |
+| trust_record | entityId, type, positive, value, note - required: entityId, type | Record a trust interaction |
+| trust_setRequired | permission, minTrust - required: permission, minTrust | Set minimum trust threshold for a permission |
 
 **update**:
 
-| Tool | Params (required first) |
-|------|-------------------------|
-| vant_update_island_triggers | name, triggers - required: name, triggers |
+| Tool | Params (required first) | What it does |
+|------|-------------------------|--------------|
+| vant_update_island_triggers | name, triggers - required: name, triggers | Update island triggers |
 
 ---
 
@@ -1363,47 +1400,47 @@ Every published tool (except those documented fully in the sections above) as a 
 
 Caught by the coverage crosscheck - no prose for these (yet); params are exact from the registry.
 
-| Tool | Params (required first) |
-|------|-------------------------|
-| brain_load | brains - required: brains (note file names in the active brain; type is accepted for compatibility and ignored) |
-| brain_current | - |
-| brain_geo_brains | - |
-| forum_enter | - |
-| forum_message | agent, content - required: agent, content |
-| forum_vote | proposal, options, minQuorum, useTrustWeight, deadline, scope, thread - required: proposal |
-| forum_castVote | voteId, choice, agentId - required: voteId, choice |
-| forum_decisions | thread - required: thread |
-| forum_thread_links | - |
-| forum_status | - |
-| msg_subscribe | channel, handler - required: channel |
-| recursion_register | name, type - required: name, type |
-| brain_share | insight, source, tags - required: insight |
-| agent_spawn | name, role, parent, brain, team, roleId, reportsTo, capabilities (a capability set needs a named parent; it is attenuated to parent ∩ request) |
-| work_assign | task, agentId, name, role, budget - required: task (composition verb: spawn-or-reuse + escrow hold + delegate + era fold; typed refusals fire before side effects) |
-| agent_list | - |
-| agent_kill | id |
-| agent_proto_list | - |
-| agent_proto_load | name - required: name |
-| vant_island_status | name - required: name |
-| brain_evolution_start | sessionId |
-| brain_evolution_end | - |
-| brain_evolution_insight | insight - required: insight |
-| brain_evolution_history | - |
-| brain_evolution_status | - |
-| vant_agents_delegate_mcp | id, task - required: id, task |
-| vant_agents_broadcast | message - required: message |
-| vant_compute_invoke | func, args, lang - required: func |
-| vant_compute_status | - |
-| market_getTrade | tradeId - required: tradeId |
-| market_getBids | - |
-| market_cancelTrade | tradeId, agentId - required: tradeId, agentId |
-| market_skill_list | title, description, payloadKind, price, capabilityTag, context - required: title (gated: market.skillsEnabled; launch-payload listings refused) |
-| market_skill_buy | listingId, buyerId, workspace - required: listingId, buyerId (escrow HOLD only; debit on confirm) |
-| market_skill_deliver | tradeId, payload (≤64KB), agentId - required: tradeId, payload (agentId = seller; buyer delivery refused E_SKILL_NOT_SELLER) |
-| market_skill_settle | tradeId, decision (confirm\|refute), agentId - required: tradeId, decision (agentId = buyer; confirm DEBITS once, refute releases the hold; double settlement E_SKILL_ALREADY_SETTLED) |
-| market_skill_status | listingId - required: listingId (pre-trade snapshot incl. legacy + shill-resistant reputation with concentration flag) |
-| market_skill_sweep | (none) - run the TTL evidence sweep: stale pending_delivery trades release their hold (no debit, no trust penalty, supply restored; TTL via market.skillsTradeTtlMs / VANT_MARKET_SKILLS_TRADE_TTL_MS, default 72h) |
-| market_skill_gate | value (omit to read) - shows/toggles market.skillsEnabled (OFF by default; env alias VANT_MARKET_SKILLS_ENABLED) |
+| Tool | Params (required first) | What it does |
+|------|-------------------------|--------------|
+| brain_load | brains - required: brains (note file names in the active brain; type is accepted for compatibility and ignored) | Load note file content by name from the active brain - accepts single name or array |
+| brain_current | - | Get current brain |
+| brain_geo_brains | - | List all brains with geometry storage |
+| forum_enter | - | Enter the geometric forum space (agora) |
+| forum_message | agent, content - required: agent, content | Post a message to an agent in the forum |
+| forum_vote | proposal, options, minQuorum, useTrustWeight, deadline, scope, thread - required: proposal | Create a vote/proposal in the forum (rides consensus; scope-aware - pass scope {owner, visibility} to restrict to org/dept/team/agent members) |
+| forum_castVote | voteId, choice, agentId - required: voteId, choice | Cast a vote on a forum-created consensus topic (agentId defaults to the local identity; with a verified bearer token the ballot is cast AS the token subject) |
+| forum_decisions | thread - required: thread | Decision trail of a forum thread (Wave U4): linked consensus vote (ballot, per-voter outcomes), escrow holds touched, and the voted decision record. Read-only. |
+| forum_thread_links | - | List forum threads with linked consensus votes (Wave U4 roster; decided/open per thread). Read-only. |
+| forum_status | - | Get forum status |
+| msg_subscribe | channel, handler - required: channel | Subscribe to channel |
+| recursion_register | name, type - required: name, type | Register a function for use in recursion primitives (sandboxed) |
+| brain_share | insight, source, tags - required: insight | Share a lesson/insight with other agents - propagates to relevant agents based on topic |
+| agent_spawn | name, role, parent, brain, team, roleId, reportsTo, capabilities (a capability set needs a named parent; it is attenuated to parent ∩ request) | Spawn agent (quota: agents.maxAgents, default 10) - supports brain, team, roleId, reportsTo, capabilities (attenuated against the named parent) |
+| work_assign | task, agentId, name, role, budget - required: task (composition verb: spawn-or-reuse + escrow hold + delegate + era fold; typed refusals fire before side effects) | Assign a work order to a crew agent: optional escrow budget hold, spawn-or-reuse agent, delegate the task, fold into the open era. Composition verb (task + escrow + spawn + era). |
+| agent_list | - | List active agents |
+| agent_kill | id | Kill agent by ID |
+| agent_proto_list | - | List available agent protos |
+| agent_proto_load | name - required: name | Load an agent proto definition |
+| vant_island_status | name - required: name | Get honest island status (exists/type/source/populated) - distinguishes unknown island from wired-but-empty |
+| brain_evolution_start | sessionId | Start a new evolution session for tracking changes and insights |
+| brain_evolution_end | - | End current evolution session and return summary |
+| brain_evolution_insight | insight - required: insight | Record an insight during evolution session |
+| brain_evolution_history | - | Get evolution history (last session, recent insights) |
+| brain_evolution_status | - | Get current evolution session status |
+| vant_agents_delegate_mcp | id, task - required: id, task | Delegate WITH MCP to agent |
+| vant_agents_broadcast | message - required: message | Broadcast to all agents |
+| vant_compute_invoke | func, args, lang - required: func | Invoke a function in another language |
+| vant_compute_status | - | Get compute status (available languages) |
+| market_getTrade | tradeId - required: tradeId | Get a trade by ID |
+| market_getBids | - | Get all bids |
+| market_cancelTrade | tradeId, agentId - required: tradeId, agentId | Cancel a trade and release escrow hold |
+| market_skill_list | title, description, payloadKind, price, capabilityTag, context - required: title (gated: market.skillsEnabled; launch-payload listings refused) | Skills marketplace: list a paid skill (payload validated at delivery - launch-payload listings refused). Gated: market.skillsEnabled. |
+| market_skill_buy | listingId, buyerId, workspace - required: listingId, buyerId (escrow HOLD only; debit on confirm) | Skills marketplace: buy a skill - escrow HOLD only (no debit until the buyer confirms settlement). Gated: market.skillsEnabled. |
+| market_skill_deliver | tradeId, payload (≤64KB), agentId - required: tradeId, payload (agentId = seller; buyer delivery refused E_SKILL_NOT_SELLER) | Skills marketplace: SELLER delivers the payload ( <= 64KB, kind-validated, sha256-hashed; delivery verifies nothing - the buyer settles). Gated. |
+| market_skill_settle | tradeId, decision (confirm\|refute), agentId - required: tradeId, decision (agentId = buyer; confirm DEBITS once, refute releases the hold; double settlement E_SKILL_ALREADY_SETTLED) | Skills marketplace: BUYER settles - confirm DEBITS escrow + writes a positive trust record for the seller; refute releases the hold (no debit) + negative record. Seller cannot settle their own sale; double settlement... |
+| market_skill_status | listingId - required: listingId (pre-trade snapshot incl. legacy + shill-resistant reputation with concentration flag) | Skills marketplace: pre-trade snapshot for a listing - price, payloadKind, revocation, seller reputation (visible BEFORE paying). Gated. |
+| market_skill_sweep | (none) - run the TTL evidence sweep: stale pending_delivery trades release their hold (no debit, no trust penalty, supply restored; TTL via market.skillsTradeTtlMs / VANT_MARKET_SKILLS_TRADE_TTL_MS, default 72h) | Skills marketplace: run the TTL evidence sweep - stale pending_delivery trades get their escrow hold released (NO debit, supply restored, NO trust penalty - only the typed evidence stage qualifies). Gated... |
+| market_skill_gate | value (omit to read) - shows/toggles market.skillsEnabled (OFF by default; env alias VANT_MARKET_SKILLS_ENABLED) | Skills marketplace gate: read (no args) or set (value true/false) market.skillsEnabled for the current brain. OFF by default. |
 
 The dashboard `/market` page guides all seven skill tools in its `Skill market` panel: reads stay available, writes are operator-only with review/confirm, listing sends `context.consentGiven: true`, and refusals stay typed.
 

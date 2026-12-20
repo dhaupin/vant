@@ -11,7 +11,9 @@ description: The Bolete dashboard - top-bar navigation, connected-client rules, 
 
 Bolete is the Vant dashboard at `web/dashboard`. It is a guest identity with a browser: the browser holds a saved seat or an account session, and the pod's MCP door remains the authority for every read and write. This page lists every module route and the frame behavior that surrounds it.
 
-For connection setup, see [Setup](/vant/getting-started/setup). For guest tokens, roles, and the operator seat, see [Multi-Guest Auth](/vant/security/multi-guest-auth). The dashboard's own layout and commands live in `web/dashboard/README.md`.
+For the full guides by audience, see the [Dashboard section](/vant/dashboard/): the [Hobbyist guide](/vant/dashboard/hobbyist), [Agent guide](/vant/dashboard/agent), [Enterprise guide](/vant/dashboard/enterprise), [Modules](/vant/dashboard/modules), and the runbooks for [connection](/vant/dashboard/runbook-connect), [sign-in and seats](/vant/dashboard/runbook-auth), [relay](/vant/dashboard/runbook-relay), and [audit and incident](/vant/dashboard/runbook-incident).
+
+For connection setup, see [Setup](/vant/getting-started/setup). For guest tokens, roles, and the operator seat, see [Multi-Guest Auth](/vant/security/multi-guest-auth). The [tool coverage map](/vant/dashboard/tool-map) lists every pod tool by dashboard page, explorer-only, and CLI-only. The dashboard's own layout and commands live in `web/dashboard/README.md`.
 
 ## Top bar and frame
 
@@ -126,6 +128,19 @@ Pages render what the door answers. A guest sees write-class controls gated or r
 
 ## Help and accessibility
 
-The help marker toggle in Settings shows small `?` hints beside controls that need explanation. Help markers can be turned off without changing anything else. Turning them off does not remove the page copy or refusal messages.
+Bolete has one help primitive: the `Help` component in `web/dashboard/src/frame/Tooltip.tsx`. It wraps a label, heading, filter, field, card, or action and adds a small `?` marker beside it. On hover, or on tap on touch screens, it shows plain text from the same code that implements the feature. Every module page carries markers on its headings, fields, filters, summary cards, action panels, review steps, and confirmation dialogs, including the shared modal details for sign-out and account status changes.
 
-Public pages include Terms, Privacy, and the 404 and error pages. They use the same skip link and footer as the main frame.
+The **Help markers** toggle in Settings shows or hides the markers. Turning it off changes nothing else and does not remove page copy or refusal messages. The preference is saved in browser storage as `bolete-help`. The **Help and tours** card in Settings can replay the live board tour or reset the remembered view for the active pod. The live board tour opens on the first connected visit; its completion is stored under `bolete-tour-live-board-v1`.
+
+A skip link jumps to the main content. On narrow screens, Escape closes the module drawer. Overlays keep Tab inside the panel and return focus to the opener. Public pages include Terms, Privacy, and the 404 and error pages. They use the same skip link and footer as the main frame.
+
+## Operations and deployment
+
+Bolete deploys as a Cloudflare Pages project with Pages Functions under `web/dashboard/functions`. The browser talks to same-origin `/api/*`, the Functions resolve the active property from `VANT_PROPERTY_<ID>_ORIGIN` and attach the seat token, and the pod door remains the authority. The shell and the bridge compare a deploy stamp and show an out-of-date page when the two halves differ.
+
+- [Enterprise guide](/vant/dashboard/enterprise) covers the Pages build settings, every environment variable and binding, accounts and seats, audit retention, headers, and rollback.
+- [Connection runbook](/vant/dashboard/runbook-connect) covers property attachment, breakers, direct pod addresses, stale deploys, and the event stream.
+- [Auth and seats runbook](/vant/dashboard/runbook-auth) covers OTP sign-in, sessions, disabled accounts, guest tokens, and operator seats.
+- [Relay runbook](/vant/dashboard/runbook-relay) covers the optional relay mount, pairing, channel keys, and sealed rides.
+- [Audit and incident runbook](/vant/dashboard/runbook-incident) covers audit export, disabling accounts, token rotation, and incident response.
+- [Web Frontend Headers](/vant/operations/web-headers) covers the header and CSP gate. [Streams and Upgrades](/vant/security/streams) covers the pod event tap.

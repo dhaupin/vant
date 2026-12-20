@@ -3,6 +3,7 @@ import { ApiError, exec } from "../../api";
 import { Refusal } from "../../frame/Refusal";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery } from "../../frame/conn";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
+import { Help } from "../../frame/Tooltip";
 
 /**
  * Module: era (eras and succession).
@@ -366,7 +367,7 @@ export function EraIntegrityBadge({ integrity }: { integrity: boolean | null }) 
       data-testid="era-integrity"
       className={`shrink-0 rounded-full border px-2 py-0.5 text-xs ${cls}`}
     >
-      {text}
+      <Help text="Shows whether the pod's stored checksum for this era matches its record. Differ means the record changed after it was written.">{text}</Help>
     </span>
   );
 }
@@ -391,7 +392,9 @@ export function EraCurrentSection({
       data-testid="era-current"
       className="mt-6 rounded-lg border border-line bg-surface p-4"
     >
-      <h2 className="text-sm font-semibold">Current era</h2>
+      <h2 className="text-sm font-semibold">
+        <Help text="The era that is open now: its one-line intent, start time, and counts of work, spending, social, milestone, and memory items.">Current era</Help>
+      </h2>
       {!canRead ? (
         <MissingNote tool="era_current" />
       ) : current.kind === "refused" ? (
@@ -473,7 +476,9 @@ export function EraHistorySection({
       className="mt-6 rounded-lg border border-line bg-surface p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold">Past eras</h2>
+        <h2 className="text-sm font-semibold">
+          <Help text="Closed eras, newest first. Each row keeps its intent, integrity badge, start and close times, and the note left for the next wake.">Past eras</Help>
+        </h2>
         {canRead && !failure ? (
           <span className="text-[10px] text-ink-soft">
             {eras.length} archived {eras.length === 1 ? "era" : "eras"}
@@ -543,7 +548,9 @@ export function EraTraceSection({
       className="mt-6 rounded-lg border border-line bg-surface p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold">Activity trace</h2>
+        <h2 className="text-sm font-semibold">
+          <Help text="Execution spans recorded for this wake, with the failed steps and the slowest call. Recent steps list the newest spans first.">Activity trace</Help>
+        </h2>
         {canRead && !failure && trace ? (
           <span className="text-[10px] text-ink-soft">This wake</span>
         ) : null}
@@ -565,15 +572,21 @@ export function EraTraceSection({
         <>
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
             <div className="rounded border border-line bg-paper px-2 py-1.5">
-              <p className="text-[10px] uppercase tracking-wide text-ink-soft">Steps</p>
+              <p className="text-[10px] uppercase tracking-wide text-ink-soft">
+                <Help text="Total execution spans the pod recorded for this wake.">Steps</Help>
+              </p>
               <p className="mt-0.5 text-sm font-semibold tabular-nums">{trace.count}</p>
             </div>
             <div className="rounded border border-line bg-paper px-2 py-1.5">
-              <p className="text-[10px] uppercase tracking-wide text-ink-soft">Failed steps</p>
+              <p className="text-[10px] uppercase tracking-wide text-ink-soft">
+                <Help text="Spans the pod marked as failed or that carry an error code.">Failed steps</Help>
+              </p>
               <p className="mt-0.5 text-sm font-semibold tabular-nums">{trace.failures.length}</p>
             </div>
             <div className="rounded border border-line bg-paper px-2 py-1.5">
-              <p className="text-[10px] uppercase tracking-wide text-ink-soft">Slowest step</p>
+              <p className="text-[10px] uppercase tracking-wide text-ink-soft">
+                <Help text="The span with the largest duration the pod reported for this wake.">Slowest step</Help>
+              </p>
               <p className="mt-0.5 text-sm font-semibold">
                 {trace.slowest
                   ? `${trace.slowest.verb}${
@@ -659,7 +672,9 @@ export function EraSuccessionSection({
       data-testid="era-succession"
       className="mt-6 rounded-lg border border-line bg-surface p-4"
     >
-      <h2 className="text-sm font-semibold">Succession</h2>
+      <h2 className="text-sm font-semibold">
+        <Help text="Succession passes trust level, brain version, and the previous brain name from one wake to the next.">Succession</Help>
+      </h2>
       <p className="mt-1 text-xs text-ink-soft">
         How trust and brain history pass from one wake to the next.
       </p>
@@ -770,7 +785,9 @@ export function EraActions({
       className="mt-6 rounded-lg border border-line bg-surface p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold">Start or close an era</h2>
+        <h2 className="text-sm font-semibold">
+          <Help text="Starts a new era when none is open, or closes and archives the open era with an optional note for the next wake.">Start or close an era</Help>
+        </h2>
         <span className="text-[10px] text-ink-soft">
           Changes go to the pod. If the pod says no, its message appears here.
         </span>
@@ -800,7 +817,7 @@ export function EraActions({
           >
             <h3 className="text-sm font-medium">Start a new era</h3>
             <label className="mt-2 block text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
-              Reason for this wake
+              <Help text="One sentence that becomes the title of the open era. Required; up to 280 characters.">Reason for this wake</Help>
               <input
                 value={intent}
                 onChange={(e) => setIntent(e.target.value)}
@@ -812,13 +829,15 @@ export function EraActions({
             <p className="mt-1 text-xs text-ink-soft">
               Use one sentence. It becomes the title shown for the open era.
             </p>
-            <button
-              type="submit"
-              disabled={busy !== null || !intent.trim()}
-              className="mt-3 rounded bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
-            >
-              {busy === "start" ? "Starting…" : "Start era"}
-            </button>
+            <Help text="Opens the new era on the pod with the reason you entered. Only one era can be open at a time.">
+              <button
+                type="submit"
+                disabled={busy !== null || !intent.trim()}
+                className="mt-3 rounded bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
+              >
+                {busy === "start" ? "Starting…" : "Start era"}
+              </button>
+            </Help>
             {!intent.trim() && busy === null ? (
               <p className="mt-1 text-xs text-ink-soft">Enter a reason to start the era.</p>
             ) : null}
@@ -841,7 +860,7 @@ export function EraActions({
               to tell the next wake where to start.
             </p>
             <label className="mt-2 block text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
-              Note for the next wake (optional)
+              <Help text="Optional sentence saved with the closed era to tell the next wake where to start. Up to 400 characters.">Note for the next wake (optional)</Help>
               <input
                 value={nextText}
                 onChange={(e) => setNextText(e.target.value)}
@@ -857,15 +876,19 @@ export function EraActions({
                 onChange={(e) => setConfirmClose(e.target.checked)}
                 className="mt-0.5"
               />
-              <span>I understand this closes the open era and saves it to Past eras.</span>
+              <span>
+                <Help text="Closing archives the current era and opens the floor for a new one. Tick this to enable the Close era button.">I understand this closes the open era and saves it to Past eras.</Help>
+              </span>
             </label>
-            <button
-              type="submit"
-              disabled={busy !== null || !confirmClose}
-              className="mt-3 rounded bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
-            >
-              {busy === "close" ? "Closing…" : "Close era"}
-            </button>
+            <Help text="Closes the open era and saves it to Past eras with your optional note. This change goes to the pod.">
+              <button
+                type="submit"
+                disabled={busy !== null || !confirmClose}
+                className="mt-3 rounded bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
+              >
+                {busy === "close" ? "Closing…" : "Close era"}
+              </button>
+            </Help>
             {!confirmClose && busy === null ? (
               <p className="mt-1 text-xs text-ink-soft">Tick the box to enable Close era.</p>
             ) : null}
@@ -895,10 +918,12 @@ export function EraActions({
 
 /* ------------------------------------------------------------- module */
 
-function SummaryCard({ label, value }: { label: string; value: string }) {
+function SummaryCard({ label, value, help }: { label: string; value: string; help: string }) {
   return (
     <div className="rounded-lg border border-line bg-surface p-3">
-      <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">{label}</p>
+      <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
+        <Help text={help}>{label}</Help>
+      </p>
       <p className="mt-1 text-xl font-semibold tabular-nums">{value}</p>
     </div>
   );
@@ -1007,20 +1032,22 @@ function EraBody({ caps }: { caps: string[] }) {
     <div>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-lg font-semibold">Eras</h1>
+          <h1 className="text-lg font-semibold"><Help text="Follows each wake through eras: the intent, recorded activity, archived history, and succession details.">Eras</Help></h1>
           <p className="mt-1 text-sm text-ink-soft">
             Follow each wake: what it set out to do, what it carried, and the note
             left for the next wake.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={reload}
-          disabled={loading}
-          className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
-        >
-          {loading ? "Refreshing…" : "Refresh"}
-        </button>
+        <Help text="Reads the current era, past eras, activity trace, and succession details again from the pod.">
+          <button
+            type="button"
+            onClick={reload}
+            disabled={loading}
+            className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+          >
+            {loading ? "Refreshing…" : "Refresh"}
+          </button>
+        </Help>
       </div>
 
       {firstLoad ? (
@@ -1036,10 +1063,10 @@ function EraBody({ caps }: { caps: string[] }) {
       ) : (
         <>
           <div className="mt-4 grid gap-3 sm:grid-cols-4">
-            <SummaryCard label="Current era" value={currentLabel} />
-            <SummaryCard label="Past eras" value={archivesCount} />
-            <SummaryCard label="Recorded steps" value={traceCount} />
-            <SummaryCard label="Trust level" value={trust} />
+            <SummaryCard label="Current era" value={currentLabel} help="Open, None, or a dash when the pod has not answered yet." />
+            <SummaryCard label="Past eras" value={archivesCount} help="Number of closed eras the pod returned for this brain." />
+            <SummaryCard label="Recorded steps" value={traceCount} help="Number of execution spans reported for this wake." />
+            <SummaryCard label="Trust level" value={trust} help="Current trust level recorded by succession for this brain." />
           </div>
 
           <EraCurrentSection current={current} canRead={canCurrent} />
@@ -1065,7 +1092,7 @@ export default function Era() {
   if (!open) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">Eras</h1>
+        <h1 className="text-lg font-semibold"><Help text="Follows each wake through eras: the intent, recorded activity, archived history, and succession details.">Eras</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">
           Follow each wake: what it set out to do, what it carried, and the note
           left for the next wake.
@@ -1077,7 +1104,7 @@ export default function Era() {
   if (!operatorSeat) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">Eras</h1>
+        <h1 className="text-lg font-semibold"><Help text="Follows each wake through eras: the intent, recorded activity, archived history, and succession details.">Eras</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">
           Follow each wake: what it set out to do, what it carried, and the note
           left for the next wake.
@@ -1097,7 +1124,7 @@ export default function Era() {
     if (e.kind === "network") {
       return (
         <div>
-          <h1 className="text-lg font-semibold">Eras</h1>
+          <h1 className="text-lg font-semibold"><Help text="Follows each wake through eras: the intent, recorded activity, archived history, and succession details.">Eras</Help></h1>
           <p className="mt-1 text-sm text-ink-soft">
             Follow each wake: what it set out to do, what it carried, and the note
             left for the next wake.
@@ -1111,7 +1138,7 @@ export default function Era() {
   if (toolsQ.isPending) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">Eras</h1>
+        <h1 className="text-lg font-semibold"><Help text="Follows each wake through eras: the intent, recorded activity, archived history, and succession details.">Eras</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">
           Follow each wake: what it set out to do, what it carried, and the note
           left for the next wake.
@@ -1133,7 +1160,7 @@ export default function Era() {
   if (caps.length === 0) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">Eras</h1>
+        <h1 className="text-lg font-semibold"><Help text="Follows each wake through eras: the intent, recorded activity, archived history, and succession details.">Eras</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">
           Follow each wake: what it set out to do, what it carried, and the note
           left for the next wake.

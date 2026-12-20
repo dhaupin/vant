@@ -3,6 +3,7 @@ import { ApiError, exec } from "../../api";
 import { Refusal } from "../../frame/Refusal";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery } from "../../frame/conn";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
+import { Help } from "../../frame/Tooltip";
 
 /**
  * Module: rules. Read-only view of the pod's rule settings plus a test form
@@ -240,7 +241,11 @@ function EvaluateForm({ enabled }: { enabled: boolean }) {
 
   return (
     <section className="mt-6 min-w-0" data-testid="rules-evaluate">
-      <h2 className="text-base font-semibold">Test an operation</h2>
+      <h2 className="text-base font-semibold">
+        <Help text="Ask the pod how it judges one operation name and optional context. This check does not change any rule; the pod returns its allow or deny verdict with the matched rule.">
+          Test an operation
+        </Help>
+      </h2>
       <p className="mt-0.5 text-xs text-ink-soft">
         Ask the pod how it judges one operation. This check does not change any rule.
       </p>
@@ -250,7 +255,9 @@ function EvaluateForm({ enabled }: { enabled: boolean }) {
         <>
           <div className="mt-3 grid gap-2">
             <label className="text-xs text-ink-soft">
-              Operation
+              <Help text="The operation name to test, for example read or exec. Enter the same name the pod would see for a real call.">
+                Operation
+              </Help>
               <input
                 value={operation}
                 onChange={(e) => setOperation(e.target.value)}
@@ -260,7 +267,9 @@ function EvaluateForm({ enabled }: { enabled: boolean }) {
               />
             </label>
             <label className="text-xs text-ink-soft">
-              Context (optional JSON object)
+              <Help text="Optional JSON object with extra context for the rule check, such as a scope. Leave it blank when the operation has no context.">
+                Context (optional JSON object)
+              </Help>
               <textarea
                 value={context}
                 onChange={(e) => setContext(e.target.value)}
@@ -276,14 +285,16 @@ function EvaluateForm({ enabled }: { enabled: boolean }) {
               {formError}
             </p>
           ) : null}
-          <button
-            type="button"
-            onClick={() => void check()}
-            disabled={busy || !operation.trim()}
-            className="mt-3 rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
-          >
-            {busy ? "Checking…" : "Check operation"}
-          </button>
+          <Help text="Send the test to the pod's rule check. No rule changes and nothing is saved. The result names the matched rule and reason.">
+            <button
+              type="button"
+              onClick={() => void check()}
+              disabled={busy || !operation.trim()}
+              className="mt-3 rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+            >
+              {busy ? "Checking…" : "Check operation"}
+            </button>
+          </Help>
           {requestError ? (
             <div className="mt-3">
               <Refusal error={requestError} />
@@ -364,21 +375,27 @@ function RulesBody({ caps }: { caps: string[] }) {
     <div className="min-w-0">
       <div className="mt-4 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-lg font-semibold">Rules</h1>
+          <h1 className="text-lg font-semibold"><Help text="Rules decide whether the pod allows an operation. This page reads the rules and lets you test one operation; it never changes a rule.">Rules</Help></h1>
           <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         </div>
-        <button
-          type="button"
-          onClick={refresh}
-          disabled={load.s === "loading"}
-          className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
-        >
-          {load.s === "loading" ? "Refreshing…" : "Refresh"}
-        </button>
+        <Help text="Read the rule list again from the pod. It changes no rule.">
+          <button
+            type="button"
+            onClick={refresh}
+            disabled={load.s === "loading"}
+            className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+          >
+            {load.s === "loading" ? "Refreshing…" : "Refresh"}
+          </button>
+        </Help>
       </div>
 
       <section className="mt-6 min-w-0" data-testid="rules-list">
-        <h2 className="text-base font-semibold">Rules on this pod</h2>
+        <h2 className="text-base font-semibold">
+          <Help text="The rules the pod reports, with each rule's settings when the pod sends them. An empty list means the pod uses its built-in check.">
+            Rules on this pod
+          </Help>
+        </h2>
         <p className="mt-0.5 text-xs text-ink-soft">
           Rule names and settings as the pod reports them.
         </p>
@@ -423,7 +440,11 @@ function RulesBody({ caps }: { caps: string[] }) {
       <EvaluateForm enabled={has(TOOLS.evaluate)} />
 
       <section className="mt-6 rounded-lg border border-line bg-surface p-4 text-sm">
-        <h2 className="font-semibold">Changes stay on the pod host</h2>
+        <h2 className="font-semibold">
+          <Help text="Adding or removing rules stays on the pod host. This page only reads and tests rules.">
+            Changes stay on the pod host
+          </Help>
+        </h2>
         <p className="mt-1 text-ink-soft">
           This page only reads and tests rules. Adding or removing rules stays with
           the pod host tools.
@@ -441,7 +462,7 @@ export default function Rules() {
   if (!open) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">Rules</h1>
+        <h1 className="text-lg font-semibold"><Help text="Rules decide whether the pod allows an operation. This page reads the rules and lets you test one operation; it never changes a rule.">Rules</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         <div className="mt-4">
           <NotConnected why="No account is signed in yet. Sign in to see rules." />
@@ -452,7 +473,7 @@ export default function Rules() {
   if (!operatorSeat) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">Rules</h1>
+        <h1 className="text-lg font-semibold"><Help text="Rules decide whether the pod allows an operation. This page reads the rules and lets you test one operation; it never changes a rule.">Rules</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         <div className="mt-4 rounded-lg border border-line bg-surface p-4 text-sm">
           <p className="font-medium">Viewing rules needs admin access</p>
@@ -469,7 +490,7 @@ export default function Rules() {
     if (error.kind === "network") {
       return (
         <div>
-          <h1 className="text-lg font-semibold">Rules</h1>
+          <h1 className="text-lg font-semibold"><Help text="Rules decide whether the pod allows an operation. This page reads the rules and lets you test one operation; it never changes a rule.">Rules</Help></h1>
           <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
           <div className="mt-4">
             <NotConnected why="The pod is not reachable, so rules cannot be shown." />
@@ -488,7 +509,7 @@ export default function Rules() {
   if (toolsQ.isPending) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">Rules</h1>
+        <h1 className="text-lg font-semibold"><Help text="Rules decide whether the pod allows an operation. This page reads the rules and lets you test one operation; it never changes a rule.">Rules</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         <div className="mt-4">
           <PanelSkeleton rows={4} />
@@ -508,7 +529,7 @@ export default function Rules() {
   if (caps.length === 0) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">Rules</h1>
+        <h1 className="text-lg font-semibold"><Help text="Rules decide whether the pod allows an operation. This page reads the rules and lets you test one operation; it never changes a rule.">Rules</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         <div className="mt-4">
           <NotConnected why="This account cannot use the pod's rules tools. Use the pod host tools instead." />

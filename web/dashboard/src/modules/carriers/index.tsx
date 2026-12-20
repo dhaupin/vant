@@ -12,6 +12,7 @@ import { Refusal } from "../../frame/Refusal";
 import CarrierShare from "../../frame/CarrierShare";
 import { AppLink } from "../../frame/AppLink";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery } from "../../frame/conn";
+import { Help } from "../../frame/Tooltip";
 
 /**
  * Module: carriers (prd-carrier-share.md 3.2, phase P5a). Four surfaces:
@@ -79,7 +80,9 @@ function Section({
 }) {
   return (
     <section className="mt-6">
-      <h2 className="text-base font-semibold">{title}</h2>
+      <h2 className="text-base font-semibold">
+        <Help text={hint ?? title}>{title}</Help>
+      </h2>
       {hint ? <p className="mt-0.5 text-xs text-ink-soft">{hint}</p> : null}
       <div className="mt-2 space-y-2">{children}</div>
     </section>
@@ -126,8 +129,8 @@ export function LaneRow({ lane }: { lane: RosterRow }) {
     <div className="rounded-lg border border-line bg-surface px-3 py-2 text-sm">
       <span className="font-mono">{lane.id}</span>
       <span className="ml-2 text-xs text-ink-soft">
-        {lane.kind === "builtin" ? "built in" : lane.kind} · carries {lane.carries}
-        {lane.family ? ` · ${lane.family}` : ""}
+        <Help text="The lane type and what one artifact can carry. Family names the carrier family when the pod reports one.">{lane.kind === "builtin" ? "built in" : lane.kind} · carries {lane.carries}
+        {lane.family ? ` · ${lane.family}` : ""}</Help>
       </span>
       {note ? <p className="mt-1 text-xs text-ink-soft">{note}</p> : null}
     </div>
@@ -174,18 +177,20 @@ function StampCard({ id }: { id: string }) {
     <div className="rounded-lg border border-line bg-surface px-3 py-2 text-sm">
       <div className="flex items-center justify-between gap-2">
         <code className="text-[11px]">{id.slice(0, 12)}…</code>
-        <button
-          type="button"
-          onClick={() => {
-            setSt({ s: "stub" });
-            travelerStamp(id)
-              .then((raw) => setSt({ s: "stamp", r: raw as StampOut }))
-              .catch((e: ApiError) => setSt({ s: "refused", why: e.message }));
-          }}
-          className="rounded border border-line px-2 py-0.5 text-xs hover:bg-ink/5"
-        >
-          Show stamp
-        </button>
+        <Help text="Calls traveler_stamp for this packet. A stamp is a small pointer raster; if this node does not hold the packet it says so instead of drawing one.">
+          <button
+            type="button"
+            onClick={() => {
+              setSt({ s: "stub" });
+              travelerStamp(id)
+                .then((raw) => setSt({ s: "stamp", r: raw as StampOut }))
+                .catch((e: ApiError) => setSt({ s: "refused", why: e.message }));
+            }}
+            className="rounded border border-line px-2 py-0.5 text-xs hover:bg-ink/5"
+          >
+            Show stamp
+          </button>
+        </Help>
       </div>
       {st.s === "stub" ? <p className="mt-1 text-xs text-ink-soft">Loading stamp…</p> : null}
       {st.s === "refused" ? <Refusal error={{ message: podReply(st.why) }} /> : null}
@@ -225,24 +230,28 @@ function Letter({ id, canStatus, canAudit }: { id: string; canStatus: boolean; c
         <span className="flex gap-2">
           {st.s === "closed" ? (
             canStatus ? (
-              <button
-                type="button"
-                onClick={open}
-                className="rounded border border-line px-2 py-0.5 text-xs hover:bg-ink/5"
-              >
-                Where has this been?
-              </button>
+              <Help text="Calls traveler_status to list the stops and history entries recorded for this packet.">
+                <button
+                  type="button"
+                  onClick={open}
+                  className="rounded border border-line px-2 py-0.5 text-xs hover:bg-ink/5"
+                >
+                  Where has this been?
+                </button>
+              </Help>
             ) : (
               <span className="text-xs text-ink-soft">Packet status needs read access</span>
             )
           ) : canAudit ? (
-            <button
-              type="button"
-              onClick={audit}
-              className="rounded border border-line px-2 py-0.5 text-xs hover:bg-ink/5"
-            >
-              View audit record
-            </button>
+            <Help text="Calls traveler_audit to load the packet's audit report. This needs an operator seat.">
+              <button
+                type="button"
+                onClick={audit}
+                className="rounded border border-line px-2 py-0.5 text-xs hover:bg-ink/5"
+              >
+                View audit record
+              </button>
+            </Help>
           ) : (
             <span className="text-xs text-ink-soft">Audit record needs an operator seat</span>
           )}
@@ -334,7 +343,7 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
     <div className="rounded-lg border border-line bg-surface p-3 text-sm">
       <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
         <label className="block text-xs text-ink-soft" htmlFor="share-lane">
-          Lane
+          <Help text="Pick the carrier lane for the preview. Lanes marked not built yet are disabled.">Lane</Help>
           <select
             id="share-lane"
             value={lane}
@@ -354,7 +363,7 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
           </select>
         </label>
         <label className="block text-xs text-ink-soft" htmlFor="share-address">
-          Packet address
+          <Help text="The 64-character lowercase hex address of the packet in this pod's history.">Packet address</Help>
           <input
             id="share-address"
             value={addr}
@@ -371,7 +380,7 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
       </div>
       {payloadNeed === "code" ? (
         <label className="mt-2 block text-xs text-ink-soft" htmlFor="share-code">
-          GDScript source
+          <Help text="GDScript source text to carry in the frame on the gdscript lane. The lane carries the text and does not run it.">GDScript source</Help>
           <textarea
             id="share-code"
             value={code}
@@ -391,7 +400,7 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
       ) : null}
       {payloadNeed === "base64" ? (
         <label className="mt-2 block text-xs text-ink-soft" htmlFor="share-base64">
-          Binary payload (base64)
+          <Help text="Base64 bytes to seal inside the frame on the binary lane. The lane carries the bytes and does not run them.">Binary payload (base64)</Help>
           <textarea
             id="share-base64"
             value={base64}
@@ -414,14 +423,16 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
           </span>
         </label>
       ) : null}
-      <button
-        type="button"
-        onClick={enc}
-        disabled={!canBuild}
-        className="mt-2 w-full rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-40 sm:w-auto"
-      >
-        Build share preview
-      </button>
+      <Help text="Calls carrier_encode for the chosen lane and packet address. Refusals from the pod keep their typed code and message.">
+        <button
+          type="button"
+          onClick={enc}
+          disabled={!canBuild}
+          className="mt-2 w-full rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-40 sm:w-auto"
+        >
+          Build share preview
+        </button>
+      </Help>
       {ids.length === 0 ? (
         <p className="mt-1 text-ink-soft">
           No packets in the history yet. You can still paste a packet address.
@@ -578,7 +589,7 @@ export default function Carriers() {
   if (!open) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">Carriers</h1>
+        <h1 className="text-lg font-semibold"><Help text="Shows the carrier lanes and custom plates this pod offers, the packet history, stamps, and a share preview builder.">Carriers</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">
           Share a packet on a lane you choose. The lanes, custom plates, packet
           history, stamps, and share preview all come from this pod.
@@ -594,7 +605,7 @@ export default function Carriers() {
     const e = toolsQ.error as ApiError;
     return (
       <div>
-        <h1 className="text-lg font-semibold">Carriers</h1>
+        <h1 className="text-lg font-semibold"><Help text="Shows the carrier lanes and custom plates this pod offers, the packet history, stamps, and a share preview builder.">Carriers</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">
           Share a packet on a lane you choose. The lanes, custom plates, packet
           history, stamps, and share preview all come from this pod.
@@ -612,7 +623,7 @@ export default function Carriers() {
 
   return (
     <div>
-      <h1 className="text-lg font-semibold">Carriers</h1>
+      <h1 className="text-lg font-semibold"><Help text="Shows the carrier lanes and custom plates this pod offers, the packet history, stamps, and a share preview builder.">Carriers</Help></h1>
       <p className="mt-1 text-sm text-ink-soft">
         Share a packet on a lane you choose. The lanes, custom plates, packet
         history, stamps, and share preview all come from this pod.

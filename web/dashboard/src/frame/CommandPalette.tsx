@@ -5,6 +5,7 @@ import { useToolsQuery } from "./conn";
 import { propertyHref } from "./AppLink";
 import { useApp } from "../state";
 import type { Tier } from "../state";
+import { Help } from "./Tooltip";
 
 /**
  * Command palette (prd-web.md §13): search pages, tool names, and common
@@ -160,7 +161,9 @@ export function PaletteResults({
   if (results.length === 0) {
     return (
       <p className="px-3 py-4 text-sm text-ink-soft" data-testid="command-palette-empty">
-        No pages, actions, or tools match. Try a shorter search.
+        <Help text="No page, common action, or pod tool matches the current search. Try a shorter word or part of a tool name.">
+          No pages, actions, or tools match. Try a shorter search.
+        </Help>
       </p>
     );
   }
@@ -303,7 +306,9 @@ export function CommandPalette({
               onPick={close}
             />
             <p className="border-t border-line px-3 py-1.5 text-[10px] text-ink-soft">
-              Arrow keys move · Enter opens · Esc closes
+              <Help text="Search covers every dashboard page, common actions, and the pod's door tools. Each result shows its route and the seat it needs before you open it.">
+                Arrow keys move · Enter opens · Esc closes
+              </Help>
             </p>
           </div>
         </div>

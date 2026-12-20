@@ -2,6 +2,7 @@ import { useState } from "react";
 import { exec } from "../../api";
 import { useOperatorSeat } from "../../frame/conn";
 import { actionErrorText, actionResult, type ActionResult } from "../../lib/action-result";
+import { Help } from "../../frame/Tooltip";
 
 /**
  * Shared operator-only escrow controls for /budgets and /settlements.
@@ -334,6 +335,32 @@ const FIELD_DEFS: Record<
 };
 
 const FIELD_LABEL = "mt-3 block text-xs font-medium text-ink-soft";
+
+/** Plain help copy for each escrow action field. */
+function fieldHelp(key: keyof EscrowActionFields, label: string): string {
+  switch (key) {
+    case "org":
+      return "The org or agent identity whose budget you are reading or changing. Leave it blank only for a general status read.";
+    case "budget":
+      return "Optional budget limit for the new org budget. Leave it blank to use the pod default.";
+    case "amount":
+      return "Optional amount to check or change, in the pod's budget units. It must be zero or greater for checks and greater than zero for changes.";
+    case "holdId":
+      return "The hold ID this action targets. Enter the ID from the Holds table or the pod where the hold was created.";
+    case "conditionText":
+      return "Optional JSON object describing the hold condition, such as the agent and amount. Leave it blank when you only need a basic hold.";
+    case "workspaceId":
+      return "The workspace ID for this pool or member action. It must match an existing workspace on the pod.";
+    case "agentId":
+      return "The agent ID whose limit or spend you are reading or changing in this workspace.";
+    case "limit":
+      return "The spending limit to set for this agent in the workspace. Enter a number greater than zero.";
+    case "adminId":
+      return "Optional admin identity recorded with this change. Leave it blank to let the pod use the caller.";
+    default:
+      return label;
+  }
+}
 const FIELD_INPUT =
   "mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink outline-none focus:border-accent";
 
@@ -394,13 +421,19 @@ export function EscrowActions({
       className="mt-6 rounded-lg border border-line bg-surface p-4"
       data-testid="escrow-actions"
     >
-      <h2 className="text-sm font-semibold">Escrow actions</h2>
+      <h2 className="text-sm font-semibold">
+        <Help text="Read or change escrow budgets, holds, and workspace pools. The pod checks each call and returns its answer. Changing actions ask for review and confirm first.">
+          Escrow actions
+        </Help>
+      </h2>
       <p className="mt-1 text-xs text-ink-soft">
         Read or change escrow budgets, holds, and workspace pools. The pod checks
         each call and returns its answer.
       </p>
       <label className={FIELD_LABEL}>
-        Action
+        <Help text="Choose which escrow action to run. Read actions run at once; actions that change budgets or holds ask you to review and confirm first. Only tools the pod lists for this seat appear here.">
+          Action
+        </Help>
         <select
           value={active.action}
           onChange={(event) => {
@@ -420,7 +453,9 @@ export function EscrowActions({
       </label>
       {FIELD_DEFS[active.action].map((field) => (
         <label key={field.key} className={FIELD_LABEL}>
-          {field.label}
+          <Help text={fieldHelp(field.key, field.label)}>
+            {field.label}
+          </Help>
           <input
             value={fields[field.key] ?? ""}
             onChange={(event) => setField(field.key, event.target.value)}
@@ -431,23 +466,25 @@ export function EscrowActions({
       ))}
       {active.confirm ? (
         <p className="mt-3 rounded border border-err/40 bg-err/10 p-2 text-xs text-err">
-          This changes escrow budgets or holds. Review it, then confirm.
+          This changes escrow budgets or holds. Review it, then confirm. A second click sends the action; the pod still checks it.
         </p>
       ) : null}
-      <button
-        type="button"
-        onClick={() => void run()}
-        disabled={busy}
-        className="mt-3 rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep disabled:opacity-50"
-      >
-        {busy
-          ? "Running…"
-          : active.confirm && !confirm
-            ? "Review action"
-            : active.confirm
-              ? "Confirm action"
-              : "Run escrow action"}
-      </button>
+      <Help text="Read actions run at once. Actions that change escrow state ask you to review first, then confirm the same button before the pod is called.">
+        <button
+          type="button"
+          onClick={() => void run()}
+          disabled={busy}
+          className="mt-3 rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep disabled:opacity-50"
+        >
+          {busy
+            ? "Running…"
+            : active.confirm && !confirm
+              ? "Review action"
+              : active.confirm
+                ? "Confirm action"
+                : "Run escrow action"}
+        </button>
+      </Help>
       {out ? (
         <pre
           role={out.bad ? "alert" : "status"}

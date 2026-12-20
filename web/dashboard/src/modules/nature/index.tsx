@@ -4,6 +4,7 @@ import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery } from "../..
 import { useEvents, type BoardEvent } from "../../frame/events";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
 import { actionErrorText, actionFailure, actionResult, type ActionResult } from "../../lib/action-result";
+import { Help } from "../../frame/Tooltip";
 
 /**
  * Module: nature (flywheel console).
@@ -384,7 +385,9 @@ async function readTool<T>(
 function Intro() {
   return (
     <>
-      <h1 className="text-lg font-semibold">Nature</h1>
+      <h1 className="text-lg font-semibold">
+        <Help text="Shows the pod's flywheel, leisure wants, tempo budgets, and consciousness state, with operator actions for flicking or requesting auto-pursuit.">Nature</Help>
+      </h1>
       <p className="mt-1 text-sm text-ink-soft">
         See the pod&apos;s flywheel, free-time wants, tempo windows, and
         consciousness state. The manual flick and auto-pursuit card send typed
@@ -413,16 +416,20 @@ function NatureCard({
     <section className="rounded-lg border border-line bg-surface p-4 text-sm" data-testid="nature-flywheel">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 className="text-sm font-semibold">Flywheel</h2>
+          <h2 className="text-sm font-semibold">
+            <Help text="The pod's entropy flywheel: momentum builds toward the threshold and a spark fires when it is ready.">Flywheel</Help>
+          </h2>
           <p className="mt-1 text-xs text-ink-soft">Momentum, threshold, clock, and last spark.</p>
         </div>
-        <button
-          type="button"
-          onClick={onRefresh}
-          className="rounded border border-line px-2 py-1 text-xs text-ink-soft hover:bg-ink/5 hover:text-ink"
-        >
-          Refresh
-        </button>
+        <Help text="Reads the nature, leisure, tempo, and consciousness status cards again from the pod.">
+          <button
+            type="button"
+            onClick={onRefresh}
+            className="rounded border border-line px-2 py-1 text-xs text-ink-soft hover:bg-ink/5 hover:text-ink"
+          >
+            Refresh
+          </button>
+        </Help>
       </div>
       {state.s === "loading" ? <PanelSkeleton rows={2} /> : null}
       {state.s === "absent" ? (
@@ -432,43 +439,59 @@ function NatureCard({
       {state.s === "ok" ? (
         <dl className="mt-3 grid gap-x-4 gap-y-2 text-xs sm:grid-cols-2 lg:grid-cols-3">
           <div>
-            <dt className="text-[10px] uppercase tracking-wider text-ink-soft">Momentum</dt>
+            <dt className="text-[10px] uppercase tracking-wider text-ink-soft">
+              <Help text="Current momentum compared with the threshold that triggers a spark. Charged means the flywheel has enough to fire.">Momentum</Help>
+            </dt>
             <dd className="mt-0.5 font-mono">
               {state.data.momentum} / {state.data.threshold ?? "?"}
               {state.data.charged ? " (charged)" : ""}
             </dd>
           </div>
           <div>
-            <dt className="text-[10px] uppercase tracking-wider text-ink-soft">Clock</dt>
+            <dt className="text-[10px] uppercase tracking-wider text-ink-soft">
+              <Help text="Whether the flywheel tick timer is running, and how often it ticks.">Clock</Help>
+            </dt>
             <dd className="mt-0.5 font-mono">
               {state.data.running ? "running" : "idle"}
               {state.data.tickInterval !== null ? ` · ${formatDuration(state.data.tickInterval)}` : ""}
             </dd>
           </div>
           <div>
-            <dt className="text-[10px] uppercase tracking-wider text-ink-soft">Decay</dt>
+            <dt className="text-[10px] uppercase tracking-wider text-ink-soft">
+              <Help text="How much momentum the flywheel loses on each tick when it does not fire.">Decay</Help>
+            </dt>
             <dd className="mt-0.5 font-mono">{state.data.decay ?? "not reported"}</dd>
           </div>
           <div>
-            <dt className="text-[10px] uppercase tracking-wider text-ink-soft">Ready</dt>
+            <dt className="text-[10px] uppercase tracking-wider text-ink-soft">
+              <Help text="Yes when the pod reports the flywheel is ready to fire now.">Ready</Help>
+            </dt>
             <dd className="mt-0.5">{state.data.ready ? "Yes" : "No"}</dd>
           </div>
           <div>
-            <dt className="text-[10px] uppercase tracking-wider text-ink-soft">Last spark</dt>
+            <dt className="text-[10px] uppercase tracking-wider text-ink-soft">
+              <Help text="The time the pod last fired a spark from the flywheel.">Last spark</Help>
+            </dt>
             <dd className="mt-0.5 font-mono">{formatTime(state.data.lastSpark)}</dd>
           </div>
           <div>
-            <dt className="text-[10px] uppercase tracking-wider text-ink-soft">Sessions / chaos</dt>
+            <dt className="text-[10px] uppercase tracking-wider text-ink-soft">
+              <Help text="Number of flywheel sessions followed by the total chaos counted across them.">Sessions / chaos</Help>
+            </dt>
             <dd className="mt-0.5 font-mono">
               {state.data.sessions ?? 0} / {state.data.totalChaos ?? 0}
             </dd>
           </div>
           <div>
-            <dt className="text-[10px] uppercase tracking-wider text-ink-soft">Cosmic entropy</dt>
+            <dt className="text-[10px] uppercase tracking-wider text-ink-soft">
+              <Help text="Whether the cosmic entropy source is turned on for this pod.">Cosmic entropy</Help>
+            </dt>
             <dd className="mt-0.5">{state.data.cosmic ? "On" : "Off"}</dd>
           </div>
           <div>
-            <dt className="text-[10px] uppercase tracking-wider text-ink-soft">Source</dt>
+            <dt className="text-[10px] uppercase tracking-wider text-ink-soft">
+              <Help text="Live process means the running pod answered. Persisted brain state means the value came from stored state.">Source</Help>
+            </dt>
             <dd className="mt-0.5">{state.data.live ? "Live process" : "Persisted brain state"}</dd>
           </div>
         </dl>
@@ -480,7 +503,9 @@ function NatureCard({
 function LeisureCard({ state }: { state: ReadState<LeisureStatus> }) {
   return (
     <section className="rounded-lg border border-line bg-surface p-4 text-sm" data-testid="nature-leisure">
-      <h2 className="text-sm font-semibold">Leisure wants</h2>
+      <h2 className="text-sm font-semibold">
+        <Help text="The persistent free-time want list. Each item shows how often it was pursued and when it was last pursued.">Leisure wants</Help>
+      </h2>
       <p className="mt-1 text-xs text-ink-soft">The persistent want-list and recent pursuits.</p>
       {state.s === "loading" ? <PanelSkeleton rows={2} /> : null}
       {state.s === "absent" ? (
@@ -495,7 +520,8 @@ function LeisureCard({ state }: { state: ReadState<LeisureStatus> }) {
           </p>
           {state.data.suggestion ? (
             <p className="mt-2 text-xs">
-              Suggestion: <span className="font-medium">{state.data.suggestion}</span>
+              <Help text="The pod's own suggestion for what to pursue next from the want list.">Suggestion:</Help>{" "}
+              <span className="font-medium">{state.data.suggestion}</span>
             </p>
           ) : null}
           {state.data.wants.length > 0 ? (
@@ -528,7 +554,9 @@ function TempoCard({
 }) {
   return (
     <section className="rounded-lg border border-line bg-surface p-4 text-sm" data-testid="nature-tempo">
-      <h2 className="text-sm font-semibold">Tempo windows</h2>
+      <h2 className="text-sm font-semibold">
+        <Help text="Wall-clock budgets that spread attention across slices of time, with the active budget and each budget's slice and receipt counts.">Tempo windows</Help>
+      </h2>
       <p className="mt-1 text-xs text-ink-soft">Wall-clock budgets and their slice receipts.</p>
       {state.s === "loading" ? <PanelSkeleton rows={2} /> : null}
       {state.s === "absent" ? (
@@ -567,7 +595,9 @@ function TempoCard({
         </>
       ) : null}
 
-      <h3 className="mt-4 text-xs font-semibold">Tempo receipts</h3>
+      <h3 className="mt-4 text-xs font-semibold">
+        <Help text="Newest tempo slice results first. Each receipt names the budget and whether the slice learned something or misfired.">Tempo receipts</Help>
+      </h3>
       {receipts.s === "loading" ? <p className="mt-1 text-xs text-ink-soft">Loading receipts…</p> : null}
       {receipts.s === "absent" ? (
         <p className="mt-1 text-xs text-ink-soft">This pod does not offer tempo_receipts.</p>
@@ -597,7 +627,9 @@ function TempoCard({
 function ConsciousnessCard({ state }: { state: ReadState<ConsciousnessStatus> }) {
   return (
     <section className="rounded-lg border border-line bg-surface p-4 text-sm" data-testid="nature-consciousness">
-      <h2 className="text-sm font-semibold">Consciousness</h2>
+      <h2 className="text-sm font-semibold">
+        <Help text="The pod's identity, awareness state, current focus, active intentions, and values.">Consciousness</Help>
+      </h2>
       <p className="mt-1 text-xs text-ink-soft">Identity, awareness, focus, and values.</p>
       {state.s === "loading" ? <PanelSkeleton rows={2} /> : null}
       {state.s === "absent" ? (
@@ -607,25 +639,33 @@ function ConsciousnessCard({ state }: { state: ReadState<ConsciousnessStatus> })
       {state.s === "ok" ? (
         <dl className="mt-3 grid gap-x-4 gap-y-2 text-xs sm:grid-cols-2">
           <div>
-            <dt className="text-[10px] uppercase tracking-wider text-ink-soft">Identity</dt>
+            <dt className="text-[10px] uppercase tracking-wider text-ink-soft">
+              <Help text="The name and type the pod reports for its own identity.">Identity</Help>
+            </dt>
             <dd className="mt-0.5">
               {state.data.name ?? "not reported"}
               {state.data.type ? ` · ${state.data.type}` : ""}
             </dd>
           </div>
           <div>
-            <dt className="text-[10px] uppercase tracking-wider text-ink-soft">Awareness</dt>
+            <dt className="text-[10px] uppercase tracking-wider text-ink-soft">
+              <Help text="The reported awareness state and what the pod is focused on now.">Awareness</Help>
+            </dt>
             <dd className="mt-0.5">
               {state.data.state ?? "not reported"}
               {state.data.focus ? ` · focus: ${state.data.focus}` : " · no focus"}
             </dd>
           </div>
           <div>
-            <dt className="text-[10px] uppercase tracking-wider text-ink-soft">Active intentions</dt>
+            <dt className="text-[10px] uppercase tracking-wider text-ink-soft">
+              <Help text="How many intentions the pod currently holds as active.">Active intentions</Help>
+            </dt>
             <dd className="mt-0.5 font-mono">{state.data.activeIntentions}</dd>
           </div>
           <div>
-            <dt className="text-[10px] uppercase tracking-wider text-ink-soft">Values</dt>
+            <dt className="text-[10px] uppercase tracking-wider text-ink-soft">
+              <Help text="The values list the pod reports for its identity, or not reported when it sends none.">Values</Help>
+            </dt>
             <dd className="mt-0.5">{state.data.values.length ? state.data.values.join(", ") : "not reported"}</dd>
           </div>
         </dl>
@@ -718,7 +758,9 @@ function NatureActions({
       className="rounded-lg border border-line bg-surface p-4 text-sm"
       data-testid="nature-actions"
     >
-      <h2 className="text-sm font-semibold">Nature actions</h2>
+      <h2 className="text-sm font-semibold">
+        <Help text="Operator-only actions sent to the pod: flick the flywheel or request auto-pursuit. Each asks for review before sending.">Nature actions</Help>
+      </h2>
       <p className="mt-1 text-xs text-ink-soft">
         Each action is a typed request to the pod. Nothing flips an environment
         value or config key from this page.
@@ -726,13 +768,15 @@ function NatureActions({
 
       {canFlick ? (
         <div className="mt-4 rounded-md border border-line bg-paper p-3" data-testid="nature-flick">
-          <h3 className="text-xs font-semibold">Manual flywheel flick</h3>
+          <h3 className="text-xs font-semibold">
+            <Help text="Sends nature_flick with a chaos amount. Valid amounts are 0.1 to 1000 and change the real flywheel momentum.">Manual flywheel flick</Help>
+          </h3>
           <p className="mt-1 text-xs text-ink-soft">
             Add chaos to the real flywheel. This changes momentum and may charge
             the engine.
           </p>
           <label className="mt-2 block text-xs text-ink-soft">
-            Chaos amount
+            <Help text="How much chaos to add to the flywheel, from 0.1 to 1000. The pod validates the value again.">Chaos amount</Help>
             <input
               type="number"
               min={0.1}
@@ -746,14 +790,16 @@ function NatureActions({
               className="mt-1 w-32 rounded border border-line bg-surface px-2 py-1.5 font-mono text-xs"
             />
           </label>
-          <button
-            type="button"
-            onClick={() => void runFlick()}
-            disabled={busy !== null}
-            className="mt-3 rounded bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep disabled:opacity-50"
-          >
-            {busy === "flick" ? "Flicking…" : flickConfirm ? "Confirm flick" : "Review flick"}
-          </button>
+          <Help text="First click reviews the flick. Second click sends it to the pod. Changing the amount resets the review.">
+            <button
+              type="button"
+              onClick={() => void runFlick()}
+              disabled={busy !== null}
+              className="mt-3 rounded bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep disabled:opacity-50"
+            >
+              {busy === "flick" ? "Flicking…" : flickConfirm ? "Confirm flick" : "Review flick"}
+            </button>
+          </Help>
           {flickOut ? (
             <pre
               role={flickOut.bad ? "alert" : "status"}
@@ -768,7 +814,9 @@ function NatureActions({
 
       {canAuto ? (
         <div className="mt-4 rounded-md border border-line bg-paper p-3" data-testid="nature-auto-pursue">
-          <h3 className="text-xs font-semibold">Request auto-pursuit</h3>
+          <h3 className="text-xs font-semibold">
+            <Help text="Calls leisure_autoPursue to ask whether the pod's leisure autonomy gate will run. The gate must already be enabled on the pod host.">Request auto-pursuit</Help>
+          </h3>
           <p className="mt-1 text-xs text-ink-soft">
             Ask the leisure kernel to run its auto-pursuit gate. The gate is OFF
             by default and needs explicit config on the pod host:
@@ -780,14 +828,16 @@ function NatureActions({
             This request reports the gate&apos;s answer. It never turns the gate
             on by itself.
           </p>
-          <button
-            type="button"
-            onClick={() => void runAuto()}
-            disabled={busy !== null}
-            className="mt-3 rounded border border-line px-3 py-1.5 text-xs font-medium hover:bg-ink/5 disabled:opacity-50"
-          >
-            {busy === "auto" ? "Requesting…" : autoConfirm ? "Confirm request" : "Review request"}
-          </button>
+          <Help text="First click reviews the request. Second click sends it to the pod. It reports the gate's answer and never turns the gate on.">
+            <button
+              type="button"
+              onClick={() => void runAuto()}
+              disabled={busy !== null}
+              className="mt-3 rounded border border-line px-3 py-1.5 text-xs font-medium hover:bg-ink/5 disabled:opacity-50"
+            >
+              {busy === "auto" ? "Requesting…" : autoConfirm ? "Confirm request" : "Review request"}
+            </button>
+          </Help>
           {autoOut ? (
             <pre
               role={autoOut.bad ? "alert" : "status"}
@@ -924,7 +974,9 @@ export default function Nature() {
       ) : null}
 
       <section className="mt-6" data-testid="nature-activity">
-        <h2 className="text-sm font-semibold">Recent nature activity</h2>
+        <h2 className="text-sm font-semibold">
+          <Help text="Live events from leisure, tempo, consciousness, dreams, and nature families, newest first. Each row opens the raw event data.">Recent nature activity</Help>
+        </h2>
         <p className="mt-1 text-xs text-ink-soft">
           Live events from leisure, tempo, consciousness, dreams, and nature.
           Newest first.
@@ -986,7 +1038,9 @@ export default function Nature() {
                   </span>
                 </div>
                 <details className="mt-1 text-[10px] text-ink-soft">
-                  <summary className="cursor-pointer">Details</summary>
+                  <summary className="cursor-pointer">
+                    <Help text="Shows the full event payload as JSON.">Details</Help>
+                  </summary>
                   <pre className="mt-1 overflow-x-auto whitespace-pre-wrap break-words rounded bg-paper p-2 font-mono text-[10px]">
                     {natureEventDetails(event.raw)}
                   </pre>
@@ -998,7 +1052,9 @@ export default function Nature() {
       </section>
 
       <section className="mt-6" data-testid="nature-controls">
-        <h2 className="text-sm font-semibold">Pod host commands</h2>
+        <h2 className="text-sm font-semibold">
+          <Help text="Copy-ready CLI commands for changing these settings on the pod host. This page does not run them.">Pod host commands</Help>
+        </h2>
         <p className="mt-1 text-xs text-ink-soft">
           These settings stay on the pod host. This page does not run them.
         </p>

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Modal } from "../../frame/Tooltip";
+import { Help, Modal } from "../../frame/Tooltip";
 import { signOutSession } from "../../frame/sign-out";
 import { useApp } from "../../state";
 
@@ -24,12 +24,14 @@ export function ConfirmationModal() {
 
   return (
     <>
-      <button
-        onClick={() => setOpen(true)}
-        className="rounded-md border border-err/40 px-3 py-1.5 text-sm text-err hover:bg-err/5"
-      >
-        {account ? "Sign out (end session)" : "Sign out (forget token)"}
-      </button>
+      <Help text="With an account session, sign-out ends the session on the server and removes pod tokens saved with it. Without an account, it forgets the tab-only token. You return to the sign-in screen.">
+        <button
+          onClick={() => setOpen(true)}
+          className="rounded-md border border-err/40 px-3 py-1.5 text-sm text-err hover:bg-err/5"
+        >
+          {account ? "Sign out (end session)" : "Sign out (forget token)"}
+        </button>
+      </Help>
       <Modal
         title="Sign out?"
         open={open}
@@ -55,18 +57,22 @@ export function ConfirmationModal() {
           )}
         </p>
         <div className="mt-4 flex justify-end gap-2">
-          <button
-            onClick={() => setOpen(false)}
-            className="rounded-md border border-line px-3 py-1.5 text-sm hover:bg-ink/5"
-          >
-            Stay signed in
-          </button>
-          <button
-            onClick={() => void signOut()}
-            className="rounded-md bg-err px-3 py-1.5 text-sm text-paper hover:opacity-90"
-          >
-            Sign out
-          </button>
+          <Help text="Closes this dialog and keeps your current session and tokens.">
+            <button
+              onClick={() => setOpen(false)}
+              className="rounded-md border border-line px-3 py-1.5 text-sm hover:bg-ink/5"
+            >
+              Stay signed in
+            </button>
+          </Help>
+          <Help text="Ends the account session or forgets the tab-only token now, then returns you to the sign-in screen.">
+            <button
+              onClick={() => void signOut()}
+              className="rounded-md bg-err px-3 py-1.5 text-sm text-paper hover:opacity-90"
+            >
+              Sign out
+            </button>
+          </Help>
         </div>
       </Modal>
     </>

@@ -3,6 +3,7 @@ import { ApiError, exec } from "../../api";
 import { Refusal, isPermissionError } from "../../frame/Refusal";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery } from "../../frame/conn";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
+import { Help } from "../../frame/Tooltip";
 import { actionErrorText, actionResult, type ActionResult } from "../../lib/action-result";
 import { newestFirst, readAuditLedger, type PodAuditEntry } from "../audit";
 
@@ -855,12 +856,14 @@ function CardShell({
   title,
   description,
   source,
+  help,
   children,
 }: {
   testId: string;
   title: string;
   description: string;
   source: string;
+  help?: string;
   children: ReactNode;
 }) {
   return (
@@ -868,7 +871,9 @@ function CardShell({
       className="min-w-0 rounded-lg border border-line bg-surface p-4"
       data-testid={testId}
     >
-      <h2 className="text-sm font-semibold">{title}</h2>
+      <Help text={help ?? `${description} Source: ${source}.`}>
+        <h2 className="text-sm font-semibold">{title}</h2>
+      </Help>
       <p className="mt-1 text-xs text-ink-soft">{description}</p>
       <div className="mt-3">{children}</div>
       <details className="mt-3 text-[10px] text-ink-soft">
@@ -933,10 +938,12 @@ function ProblemView({
   );
 }
 
-function CountTile({ label, value }: { label: string; value: number | string }) {
+function CountTile({ label, value, help }: { label: string; value: number | string; help?: string }) {
   return (
     <div className="rounded-md border border-line bg-paper px-3 py-2">
-      <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">{label}</p>
+      <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
+        {help ? <Help text={help}><span>{label}</span></Help> : label}
+      </p>
       <p className="mt-0.5 text-lg font-semibold tabular-nums">{value}</p>
     </div>
   );
@@ -978,14 +985,24 @@ export function PipelineCard({
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <CountTile
               label="Entry points checked"
+              help="Outward-facing actions with a safety-check import or gate call, out of all entry points scanned."
               value={`${state.data.entryPoints.gated}/${state.data.entryPoints.scanned}`}
             />
             <CountTile
               label="Helpers checked"
+              help="Shared modules behind the pod's doors with a safety-check import or gate call, out of all helpers scanned."
               value={`${state.data.helpers.gated}/${state.data.helpers.scanned}`}
             />
-            <CountTile label="Without checks" value={state.data.unwired.length} />
-            <CountTile label="Exempt by choice" value={state.data.exempt.length} />
+            <CountTile
+              label="Without checks"
+              help="Modules the scan found without a safety-check import or gate call."
+              value={state.data.unwired.length}
+            />
+            <CountTile
+              label="Exempt by choice"
+              help="Modules the operator exempted on purpose through the security.pipelineAllow config key."
+              value={state.data.exempt.length}
+            />
           </div>
           {state.data.scanned === 0 && state.data.modules.length === 0 ? (
             <p className="mt-2 text-xs text-ink-soft">The pod found no modules to check.</p>
@@ -1064,14 +1081,18 @@ export function GuestsCard({
       ) : null}
       {!adminOnly && state.s === "ok" && summary ? (
         <div data-testid="security-guest-summary">
-          <p className="text-xs text-ink-soft">
-            Total: {summary.total} · Active: {summary.active} · Revoked: {summary.revoked} ·
-            Expired: {summary.expired}
-          </p>
-          {summary.byRole.length > 0 ? (
-            <p className="mt-1 text-xs text-ink-soft">
-              Roles: {summary.byRole.map((r) => `${r.role} ${r.count}`).join(" · ")}
+          <Help text="Counts cover every guest the pod returned: active, revoked, expired, plus a count by guest role.">
+            <p className="text-xs text-ink-soft">
+              Total: {summary.total} · Active: {summary.active} · Revoked: {summary.revoked} ·
+              Expired: {summary.expired}
             </p>
+          </Help>
+          {summary.byRole.length > 0 ? (
+            <Help text="Guest counts grouped by role: observer, human, or agent. Unknown means the pod did not report a role.">
+              <p className="mt-1 text-xs text-ink-soft">
+                Roles: {summary.byRole.map((r) => `${r.role} ${r.count}`).join(" · ")}
+              </p>
+            </Help>
           ) : null}
           {state.data.length === 0 ? (
             <div className="mt-3">
@@ -1171,10 +1192,12 @@ export function EventsCard({
       ) : null}
       {state.s === "ok" ? (
         <div data-testid="security-events-counts">
-          <p className="text-xs text-ink-soft">
-            Audit log total: {state.data.total} · Security events: {state.data.matched} ·
-            Shown: {state.data.entries.length}
-          </p>
+          <Help text="Total is the pod ledger count. Security events is how many entries match the security keywords. Shown is the newest 15 of those events.">
+            <p className="text-xs text-ink-soft">
+              Audit log total: {state.data.total} · Security events: {state.data.matched} ·
+              Shown: {state.data.entries.length}
+            </p>
+          </Help>
           {state.data.entries.length === 0 ? (
             <div className="mt-3">
               <EmptyState
@@ -1253,10 +1276,12 @@ export function NodesCard({
       ) : null}
       {state.s === "ok" && counts ? (
         <div data-testid="security-nodes-summary">
-          <p className="text-xs text-ink-soft">
-            {counts.total} {counts.total === 1 ? "node" : "nodes"}: {counts.alive} alive,{" "}
-            {counts.joining} joining, {counts.dead} dead
-          </p>
+          <Help text="Nodes registered with this pod, counted by reported state: alive, joining, or dead. Unknown states stay unlabeled in the total.">
+            <p className="text-xs text-ink-soft">
+              {counts.total} {counts.total === 1 ? "node" : "nodes"}: {counts.alive} alive,{" "}
+              {counts.joining} joining, {counts.dead} dead
+            </p>
+          </Help>
           {state.data.length === 0 ? (
             <div className="mt-3">
               <EmptyState
@@ -1346,10 +1371,12 @@ export function PeersCard({
       {!adminOnly && state.s === "ok" ? (
         <div data-testid="security-peers-summary">
           {self ? (
-            <p className="text-xs text-ink-soft">
-              This node: {self.name ?? "unnamed"}
-              {self.agentId ? ` (${self.agentId})` : ""} · {selfState}
-            </p>
+            <Help text="Shows this node's name and mesh listener state. Not configured means no mesh identity is set. Configured, not listening means the identity exists but the listener is off.">
+              <p className="text-xs text-ink-soft">
+                This node: {self.name ?? "unnamed"}
+                {self.agentId ? ` (${self.agentId})` : ""} · {selfState}
+              </p>
+            </Help>
           ) : null}
           {peers.length === 0 ? (
             <div className="mt-3">
@@ -1399,10 +1426,12 @@ export function PeersCard({
   );
 }
 
-function PostureFact({ label, value }: { label: string; value: ReactNode }) {
+function PostureFact({ label, value, help }: { label: string; value: ReactNode; help?: string }) {
   return (
     <div>
-      <dt className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">{label}</dt>
+      <dt className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
+        {help ? <Help text={help}><span>{label}</span></Help> : label}
+      </dt>
       <dd className="mt-0.5 break-words text-xs">{value}</dd>
     </div>
   );
@@ -1433,7 +1462,9 @@ export function AccessPosture({
   if (!operatorSeat) {
     return (
       <section className="mt-6" data-testid="security-posture">
-        <h2 className="text-sm font-semibold">Access posture</h2>
+        <Help text="Sandbox, sudo, framework, and habitat status are admin reads. Bind an operator seat in Settings to view them.">
+          <h2 className="text-sm font-semibold">Access posture</h2>
+        </Help>
         <p className="mt-1 text-xs text-ink-soft">
           Admin access is needed to read sandbox, sudo, and habitat status. Sign in
           with an admin account and bind an operator seat in Settings.
@@ -1452,21 +1483,25 @@ export function AccessPosture({
     <section className="mt-6" data-testid="security-posture">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold">Access posture</h2>
+          <Help text="Live reads of the pod's sandbox counters, framework status, sudo layer, and habitat boundaries. These reads need an operator seat.">
+            <h2 className="text-sm font-semibold">Access posture</h2>
+          </Help>
           <p className="mt-1 text-xs text-ink-soft">
             Sandbox, framework, sudo, and habitat status. These reads need an
             operator seat.
           </p>
         </div>
-        <button
-          type="button"
-          data-testid="security-posture-refresh"
-          onClick={retry}
-          disabled={loading}
-          className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
-        >
-          {loading ? "Refreshing…" : "Refresh"}
-        </button>
+        <Help text="Reads all access posture cards from the pod again.">
+          <button
+            type="button"
+            data-testid="security-posture-refresh"
+            onClick={retry}
+            disabled={loading}
+            className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+          >
+            {loading ? "Refreshing…" : "Refresh"}
+          </button>
+        </Help>
       </div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
@@ -1480,10 +1515,10 @@ export function AccessPosture({
             {(data) => (
               <>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  <CountTile label="Active operations" value={data.active ?? "not reported"} />
-                  <CountTile label="Reads" value={data.reads ?? "not reported"} />
-                  <CountTile label="Writes" value={data.writes ?? "not reported"} />
-                  <CountTile label="Uptime" value={formatUptime(data.uptimeMs)} />
+                  <CountTile label="Active operations" help="Operations the sandbox is enforcing right now." value={data.active ?? "not reported"} />
+                  <CountTile label="Reads" help="Read operations checked by the sandbox." value={data.reads ?? "not reported"} />
+                  <CountTile label="Writes" help="Write operations checked by the sandbox." value={data.writes ?? "not reported"} />
+                  <CountTile label="Uptime" help="How long the sandbox status has been running." value={formatUptime(data.uptimeMs)} />
                 </div>
                 <RawDetails value={data.raw} />
               </>
@@ -1501,18 +1536,20 @@ export function AccessPosture({
             {(data) => (
               <>
                 <dl className="grid gap-2 text-xs sm:grid-cols-2">
-                  <PostureFact label="Agent" value={data.agent ?? "not reported"} />
-                  <PostureFact label="Version" value={data.version ?? "not reported"} />
-                  <PostureFact label="Brain" value={data.brain ?? "not reported"} />
+                  <PostureFact label="Agent" help="The framework agent name reported by the pod." value={data.agent ?? "not reported"} />
+                  <PostureFact label="Version" help="The framework version the pod is running." value={data.version ?? "not reported"} />
+                  <PostureFact label="Brain" help="The active brain this framework is attached to." value={data.brain ?? "not reported"} />
                   <PostureFact
                     label="Enabled"
+                    help="Whether the framework reports itself as enabled."
                     value={data.enabled === null ? "not reported" : data.enabled ? "Yes" : "No"}
                   />
                   <PostureFact
                     label="Actions"
+                    help="How many MCP tools the framework sees as actions."
                     value={data.mcpTools === null ? "not reported" : String(data.mcpTools)}
                   />
-                  <PostureFact label="Config" value={data.configMode ?? "not reported"} />
+                  <PostureFact label="Config" help="The configuration mode the pod reports." value={data.configMode ?? "not reported"} />
                 </dl>
                 <RawDetails value={data.raw} />
               </>
@@ -1583,10 +1620,10 @@ export function AccessPosture({
             {(data) => (
               <>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  <CountTile label="Workspaces" value={data.workspaceCount} />
-                  <CountTile label="Boundaries" value={data.boundaryCount ?? "not reported"} />
-                  <CountTile label="Contexts" value={data.contextCount ?? "not reported"} />
-                  <CountTile label="Inputs" value={data.inputCount ?? "not reported"} />
+                  <CountTile label="Workspaces" help="Workspaces the pod reports for habitat isolation." value={data.workspaceCount} />
+                  <CountTile label="Boundaries" help="Row-level boundaries the pod reports." value={data.boundaryCount ?? "not reported"} />
+                  <CountTile label="Contexts" help="Habitat contexts the pod reports." value={data.contextCount ?? "not reported"} />
+                  <CountTile label="Inputs" help="Habitat inputs the pod reports." value={data.inputCount ?? "not reported"} />
                 </div>
                 <p className="mt-2 break-words text-xs text-ink-soft">
                   Current workspace: {data.currentWorkspace ?? "not reported"}
@@ -1730,12 +1767,16 @@ export function SudoActions({ caps }: { caps: string[] }) {
   const needsScope = active.action === "grant" || active.action === "revoke" || active.action === "escalate" || active.action === "can";
   return (
     <section className="mt-6 rounded-lg border border-line bg-surface p-4" data-testid="security-sudo-actions">
-      <h2 className="text-sm font-semibold">Sudo actions</h2>
+      <Help text="Check sudo tasks and scopes, or change them with the canonical vant_sudo_* tools. Changing actions ask for review first.">
+        <h2 className="text-sm font-semibold">Sudo actions</h2>
+      </Help>
       <p className="mt-1 text-xs text-ink-soft">
         Use the canonical <span className="font-mono">vant_sudo_*</span> tools to check tasks, grant or revoke scopes, and request escalation. Legacy <span className="font-mono">sudo_*</span> aliases stay CLI-only. The pod checks each call and returns its answer.
       </p>
       <label className={sudoFieldLabel}>
-        Action
+        <Help text="Choose the sudo read or change to run. Change actions ask for review before they reach the pod.">
+          <span>Action</span>
+        </Help>
         <select
           value={active.action}
           onChange={(event) => {
@@ -1751,40 +1792,52 @@ export function SudoActions({ caps }: { caps: string[] }) {
         </select>
       </label>
       <label className={sudoFieldLabel}>
-        Task id (optional)
+        <Help text="The sudo task to act on. Leave empty to use the default task when the pod allows it.">
+          <span>Task id (optional)</span>
+        </Help>
         <input value={fields.taskId ?? ""} onChange={(e) => setField("taskId", e.target.value)} placeholder="default" className={sudoFieldInput} />
       </label>
       {active.action === "createTask" ? (
         <label className={sudoFieldLabel}>
-          Scopes (optional, comma separated)
+          <Help text="Comma-separated scopes for the new task, such as read, write. Leave empty to create a task with no extra scopes.">
+            <span>Scopes (optional, comma separated)</span>
+          </Help>
           <input value={fields.scopes ?? ""} onChange={(e) => setField("scopes", e.target.value)} placeholder="read, write" className={sudoFieldInput} />
         </label>
       ) : null}
       {needsScope ? (
         <label className={sudoFieldLabel}>
-          Scope
+          <Help text="One permission scope to check, grant, revoke, or escalate, such as read, write, exec, network, spawn, or admin.">
+            <span>Scope</span>
+          </Help>
           <input value={fields.scope ?? ""} onChange={(e) => setField("scope", e.target.value)} placeholder="read, write, exec, network, spawn, admin" className={sudoFieldInput} />
         </label>
       ) : null}
       {active.action === "escalate" ? (
         <label className={sudoFieldLabel}>
-          Reason (optional)
+          <Help text="Optional plain reason for the escalation request. It is sent to the pod with the request.">
+            <span>Reason (optional)</span>
+          </Help>
           <input value={fields.reason ?? ""} onChange={(e) => setField("reason", e.target.value)} placeholder="Why is this needed?" className={sudoFieldInput} />
         </label>
       ) : null}
       {active.confirm ? (
         <p className="mt-3 rounded border border-err/40 bg-err/10 p-2 text-xs text-err">
-          This changes sudo permissions. Review it, then confirm.
+          <Help text="This action changes sudo permissions or requests escalation. Review the fields, then confirm to send it to the pod.">
+            <span>This changes sudo permissions. Review it, then confirm.</span>
+          </Help>
         </p>
       ) : null}
-      <button
-        type="button"
-        onClick={() => void run()}
-        disabled={busy}
-        className="mt-3 rounded border border-line px-3 py-1.5 text-xs hover:bg-ink/5 disabled:opacity-50"
-      >
-        {busy ? "Running…" : active.confirm && !confirm ? "Review action" : active.confirm ? "Confirm action" : "Run action"}
-      </button>
+      <Help text={active.confirm ? "First click reviews the action. The second click sends it to the pod. A refusal is shown below." : "Sends the selected read action to the pod and shows the pod's answer or refusal below."}>
+        <button
+          type="button"
+          onClick={() => void run()}
+          disabled={busy}
+          className="mt-3 rounded border border-line px-3 py-1.5 text-xs hover:bg-ink/5 disabled:opacity-50"
+        >
+          {busy ? "Running…" : active.confirm && !confirm ? "Review action" : active.confirm ? "Confirm action" : "Run action"}
+        </button>
+      </Help>
       {out ? (
         <pre
           role={out.bad ? "alert" : "status"}
@@ -1984,7 +2037,9 @@ export default function Security() {
   if (!open) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">Security</h1>
+        <Help text={INTRO}>
+          <h1 className="text-lg font-semibold">Security</h1>
+        </Help>
         <p className="mt-1 mb-4 text-sm text-ink-soft">{INTRO}</p>
         <NotConnected why="No account is signed in yet. Sign in to see security details." />
       </div>
@@ -1995,7 +2050,9 @@ export default function Security() {
     if (e.kind === "network") {
       return (
         <div>
-          <h1 className="text-lg font-semibold">Security</h1>
+          <Help text={INTRO}>
+            <h1 className="text-lg font-semibold">Security</h1>
+          </Help>
           <p className="mt-1 mb-4 text-sm text-ink-soft">{INTRO}</p>
           <NotConnected why="The pod is not reachable, so security details cannot be shown." />
         </div>
@@ -2006,7 +2063,9 @@ export default function Security() {
   if (toolsQ.isPending) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">Security</h1>
+        <Help text={INTRO}>
+          <h1 className="text-lg font-semibold">Security</h1>
+        </Help>
         <p className="mt-1 mb-4 text-sm text-ink-soft">{INTRO}</p>
         <PanelSkeleton rows={4} />
       </div>
@@ -2026,17 +2085,21 @@ export default function Security() {
     <div>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-lg font-semibold">Security</h1>
+          <Help text={INTRO}>
+            <h1 className="text-lg font-semibold">Security</h1>
+          </Help>
           <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         </div>
-        <button
-          type="button"
-          data-testid="security-refresh"
-          onClick={() => setRefreshKey((key) => key + 1)}
-          className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
-        >
-          Refresh
-        </button>
+        <Help text="Reads every security card and access posture read from the pod again.">
+          <button
+            type="button"
+            data-testid="security-refresh"
+            onClick={() => setRefreshKey((key) => key + 1)}
+            className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
+          >
+            Refresh
+          </button>
+        </Help>
       </div>
       <SecurityBody caps={caps} guestReadCaps={guestReadCaps} refreshKey={refreshKey} operatorSeat={operatorSeat} />
     </div>

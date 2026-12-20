@@ -10,6 +10,7 @@ import {
   toolsByPrefix,
 } from "../../frame/conn";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
+import { Help } from "../../frame/Tooltip";
 import { EscrowActions } from "./escrow-actions";
 
 /**
@@ -337,10 +338,11 @@ export function settleAnswer<T>(
   return { s: "ok", data, raw: result.value };
 }
 
-function SummaryCard({ label, value, detail }: { label: string; value: string; detail: string }) {
+function SummaryCard({ label, value, detail, help }: { label: string; value: string; detail: string; help?: string }) {
+  const title = help ? <Help text={help}>{label}</Help> : label;
   return (
     <div className="rounded-lg border border-line bg-paper p-3">
-      <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">{label}</p>
+      <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">{title}</p>
       <p className="mt-1 text-lg font-semibold tabular-nums">{value}</p>
       <p className="mt-1 text-xs text-ink-soft">{detail}</p>
     </div>
@@ -358,21 +360,25 @@ export function SettlementSummary({ status }: { status: SettlementStatus | null 
         label="Total records"
         value={countValue(status?.count ?? null)}
         detail="Settlement records this pod holds."
+        help="Count of local settlement records the pod reports, or not reported when the pod omits it."
       />
       <SummaryCard
         label="Owner claims"
         value={countValue(status?.ownerClaims ?? null)}
         detail="Records where this node is the listing owner."
+        help="Count of settlement records where this node is the listing owner. Not reported means the pod did not send a count."
       />
       <SummaryCard
         label="Partner paid"
         value={countValue(status?.partnerPaid ?? null)}
         detail="Records where this node was the settling buyer."
+        help="Count of settlement records where this node was the settling buyer. Not reported means the pod did not send a count."
       />
       <SummaryCard
         label="Pending"
         value={countValue(status?.pending ?? null)}
         detail="Invoices still waiting for a reply."
+        help="Count of settlement invoices still waiting for a reply. Not reported means the pod did not send a count."
       />
     </div>
   );
@@ -483,26 +489,39 @@ export function EscrowLedgerView({ data }: { data: EscrowLedger }) {
   return (
     <div data-testid="escrow-ledger">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <SummaryCard
+                <SummaryCard
           label="Budgets"
           value={String(budgetRows.length)}
           detail="Escrow budget rows the pod reports."
+          help="Number of escrow budget rows the pod returned. Open the Escrow budgets table for spent, limit, and available amounts."
         />
         <SummaryCard
           label="Holds"
           value={String(holdRows.length)}
           detail="Reservations that have not been released."
+          help="Number of escrow holds the pod returned. Holds reserve budget until they are released or expire."
         />
         <SummaryCard
           label="Workspace pools"
           value={String(poolRows.length)}
           detail="Shared pools for workspaces."
+          help="Number of shared workspace budget pools the pod returned."
         />
-        <SummaryCard label="Daily spend" value={daily.value} detail={daily.detail} />
+
+        <SummaryCard
+          label="Daily spend"
+          value={daily.value}
+          detail={daily.detail}
+          help="Today's spend and daily cap as reported by the pod. Not measured means the pod could not read the daily window; not reported means no window was sent."
+        />
       </div>
 
       <section className="mt-5" data-testid="escrow-budgets">
-        <h3 className="text-sm font-semibold">Escrow budgets</h3>
+        <h3 className="text-sm font-semibold">
+          <Help text="Each row is an escrow budget with the spent amount, its limit, and the remaining available amount as the pod reports them.">
+            Escrow budgets
+          </Help>
+        </h3>
         {budgetRows.length === 0 ? (
           <p className="mt-1 text-xs text-ink-soft">No escrow budgets yet.</p>
         ) : (
@@ -530,7 +549,11 @@ export function EscrowLedgerView({ data }: { data: EscrowLedger }) {
       </section>
 
       <section className="mt-5" data-testid="escrow-holds">
-        <h3 className="text-sm font-semibold">Holds</h3>
+        <h3 className="text-sm font-semibold">
+          <Help text="Each hold reserves budget for an owner until it is released or its timeout passes. Expires shows the timeout time or not reported when the hold has none.">
+            Holds
+          </Help>
+        </h3>
         {holdRows.length === 0 ? (
           <p className="mt-1 text-xs text-ink-soft">No holds are open.</p>
         ) : (
@@ -560,7 +583,11 @@ export function EscrowLedgerView({ data }: { data: EscrowLedger }) {
       </section>
 
       <section className="mt-5" data-testid="escrow-workspace-pools">
-        <h3 className="text-sm font-semibold">Workspace pools</h3>
+        <h3 className="text-sm font-semibold">
+          <Help text="Each row is a shared budget pool for one workspace, with spent, limit, and available amounts as the pod reports them.">
+            Workspace pools
+          </Help>
+        </h3>
         {poolRows.length === 0 ? (
           <p className="mt-1 text-xs text-ink-soft">No workspace pools are set.</p>
         ) : (
@@ -589,7 +616,11 @@ export function EscrowLedgerView({ data }: { data: EscrowLedger }) {
 
       {approvalRows.length > 0 ? (
         <section className="mt-5" data-testid="escrow-approvals">
-          <h3 className="text-sm font-semibold">Approvals</h3>
+          <h3 className="text-sm font-semibold">
+            <Help text="Approvals are escrow requests waiting for a decision or already approved. Waiting means the pod has not approved the request yet.">
+              Approvals
+            </Help>
+          </h3>
           <Table>
             <thead>
               <tr>
@@ -615,7 +646,11 @@ export function EscrowLedgerView({ data }: { data: EscrowLedger }) {
 
       {quotaRows.length > 0 ? (
         <section className="mt-5" data-testid="escrow-quotas">
-          <h3 className="text-sm font-semibold">Quotas</h3>
+          <h3 className="text-sm font-semibold">
+            <Help text="Quotas show how much of a limit has been used in the current window, with the window start time when the pod reports it.">
+              Quotas
+            </Help>
+          </h3>
           <Table>
             <thead>
               <tr>
@@ -645,6 +680,7 @@ export function EscrowLedgerView({ data }: { data: EscrowLedger }) {
 function Panel({
   title,
   description,
+  help,
   available,
   absentText,
   state,
@@ -653,6 +689,7 @@ function Panel({
 }: {
   title: string;
   description: string;
+  help?: string;
   available: boolean;
   absentText: string;
   state: LoadState<unknown>;
@@ -661,7 +698,7 @@ function Panel({
 }) {
   return (
     <section className="min-w-0 rounded-lg border border-line bg-surface p-4">
-      <h2 className="text-sm font-semibold">{title}</h2>
+      <h2 className="text-sm font-semibold">{help ? <Help text={help}>{title}</Help> : title}</h2>
       <p className="mt-1 text-xs text-ink-soft">{description}</p>
       <div className="mt-3">
         {!available ? (
@@ -708,6 +745,7 @@ export function SettlementsResults({
       <Panel
         title="Settlement summary"
         description="Counts the pod reports for its local settlement claims."
+        help="Headline counts from the pod's settlement status. Each card explains its count; not reported means the pod omitted that value."
         available={hasSettlements}
         absentText="This pod does not offer settlement records."
         state={settlements}
@@ -722,6 +760,7 @@ export function SettlementsResults({
       <Panel
         title="Settlement history"
         description="Local settlement claims, newest first. Anchors appear only when the record carries one."
+        help="Each card is one local settlement claim the pod holds, with its role, status, price, parties, and any citation anchor the record carries."
         available={hasSettlements}
         absentText="This pod does not offer settlement records."
         state={settlements}
@@ -736,6 +775,7 @@ export function SettlementsResults({
       <Panel
         title="Escrow ledger"
         description="Budgets, holds, approvals, quotas, workspace pools, and the daily spend window from the pod."
+        help="The escrow_status answer from the pod: budgets, holds, approvals, quotas, workspace pools, and today's spend window."
         available={hasEscrow}
         absentText="This pod does not offer escrow status."
         state={escrow}
@@ -790,14 +830,16 @@ function SettlementsBody({
           <AppLink to="/market">Market</AppLink> · <AppLink to="/nodes">Nodes</AppLink>
         </p>
         {hasEscrow || hasSettlements ? (
-          <button
-            type="button"
-            onClick={() => setAttempt((n) => n + 1)}
-            disabled={loading}
-            className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
-          >
-            {loading ? "Refreshing…" : "Refresh"}
-          </button>
+          <Help text="Read settlement records and the escrow ledger again from the pod. It changes nothing.">
+            <button
+              type="button"
+              onClick={() => setAttempt((n) => n + 1)}
+              disabled={loading}
+              className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+            >
+              {loading ? "Refreshing…" : "Refresh"}
+            </button>
+          </Help>
         ) : null}
       </div>
 
@@ -827,7 +869,7 @@ export default function SettlementsModule() {
   if (!open) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">Settlements</h1>
+        <h1 className="text-lg font-semibold"><Help text="Settlements shows the pod's local settlement claims and escrow ledger. The read panels never invent rows; an operator seat can use the shared escrow actions below to change budgets, holds, or workspace pools.">Settlements</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         <div className="mt-4">
           <NotConnected why="No account is signed in yet. Sign in to see settlements." />
@@ -839,7 +881,7 @@ export default function SettlementsModule() {
   if (!operatorSeat) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">Settlements</h1>
+        <h1 className="text-lg font-semibold"><Help text="Settlements shows the pod's local settlement claims and escrow ledger. The read panels never invent rows; an operator seat can use the shared escrow actions below to change budgets, holds, or workspace pools.">Settlements</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         <div className="mt-4 rounded-lg border border-line bg-surface p-4 text-sm">
           <p className="font-medium">Settlements need admin access</p>
@@ -857,7 +899,7 @@ export default function SettlementsModule() {
     const error = toolsQ.error as ApiError;
     return (
       <div>
-        <h1 className="text-lg font-semibold">Settlements</h1>
+        <h1 className="text-lg font-semibold"><Help text="Settlements shows the pod's local settlement claims and escrow ledger. The read panels never invent rows; an operator seat can use the shared escrow actions below to change budgets, holds, or workspace pools.">Settlements</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         <div className="mt-4">
           {error.kind === "network" ? (
@@ -873,7 +915,7 @@ export default function SettlementsModule() {
   if (toolsQ.isPending) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">Settlements</h1>
+        <h1 className="text-lg font-semibold"><Help text="Settlements shows the pod's local settlement claims and escrow ledger. The read panels never invent rows; an operator seat can use the shared escrow actions below to change budgets, holds, or workspace pools.">Settlements</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         <div className="mt-4">
           <PanelSkeleton rows={3} />
@@ -890,7 +932,7 @@ export default function SettlementsModule() {
 
   return (
     <div>
-      <h1 className="text-lg font-semibold">Settlements</h1>
+      <h1 className="text-lg font-semibold"><Help text="Settlements shows the pod's local settlement claims and escrow ledger. The read panels never invent rows; an operator seat can use the shared escrow actions below to change budgets, holds, or workspace pools.">Settlements</Help></h1>
       <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
       <div className="mt-4 text-[10px] text-ink-soft">
         <details>

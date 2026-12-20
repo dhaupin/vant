@@ -1,6 +1,7 @@
 import { useEffect, useReducer, useState } from "react";
 import { exec, ApiError, travelerCall, travelerLine } from "../../api";
 import type { Traveler } from "../../lib/travel";
+import { Help } from "../../frame/Tooltip";
 
 /**
  * The work_assign form (P2, prd-web.md 4 module #7): bound to the door's
@@ -208,14 +209,18 @@ export function AssignForm() {
 
   return (
     <div className="rounded-lg border border-line bg-surface p-4">
-      <h2 className="text-sm font-semibold">Assign work</h2>
+      <h2 className="text-sm font-semibold">
+        <Help text="Send one task to an agent. The form shows a review step before the pod receives the assignment, and the answer names the work ID and any budget hold.">Assign work</Help>
+      </h2>
       <p className="mt-1 text-xs text-ink-soft">
         Send one task to an agent. Reuse an existing agent, or leave that field
         empty to start a new one. A budget is optional and is held while the
         work runs. If the pod says no, its code and message appear below.
       </p>
       <label className="mt-3 block">
-        <span className="text-xs font-medium">Task</span>
+        <span className="text-xs font-medium">
+          <Help text="Required. Describe what the agent should do. The task text is sent as the work_assign task field.">Task</Help>
+        </span>
         <textarea
           rows={3}
           value={task}
@@ -226,7 +231,9 @@ export function AssignForm() {
       </label>
       <div className="mt-2 grid gap-2 sm:grid-cols-2">
         <label className="block">
-          <span className="text-xs text-ink-soft">Existing agent (optional)</span>
+          <span className="text-xs text-ink-soft">
+            <Help text="Reuse an agent already on this pod by ID. The list comes from agent_list. Leave this empty to spawn a new agent instead.">Existing agent (optional)</Help>
+          </span>
           <input
             list="work-roster"
             value={agentId}
@@ -247,7 +254,9 @@ export function AssignForm() {
           </span>
         </label>
         <label className="block">
-          <span className="text-xs text-ink-soft">New agent name (optional)</span>
+          <span className="text-xs text-ink-soft">
+            <Help text="Names a new agent when no existing agent ID is set. It is ignored when an existing agent is chosen.">New agent name (optional)</Help>
+          </span>
           <input
             value={spawnName}
             onChange={(e) => dispatch({ type: "edit", field: "spawnName", value: e.target.value })}
@@ -260,7 +269,9 @@ export function AssignForm() {
           </span>
         </label>
         <label className="block">
-          <span className="text-xs text-ink-soft">Budget (optional)</span>
+          <span className="text-xs text-ink-soft">
+            <Help text="Optional numeric budget, for example 100. The pod may hold this amount in escrow while the work runs and release it on refusal.">Budget (optional)</Help>
+          </span>
           <input
             value={budget}
             onChange={(e) => dispatch({ type: "edit", field: "budget", value: e.target.value })}
@@ -281,39 +292,47 @@ export function AssignForm() {
       ) : null}
       {rosterNote ? <p className="mt-2 text-xs text-ink-soft">{rosterNote}</p> : null}
       {!confirming ? (
-        <button
-          type="button"
-          onClick={() => dispatch({ type: "review" })}
-          disabled={!canSend}
-          className="mt-3 w-full rounded-md bg-accent px-3 py-2 text-sm font-medium text-paper hover:bg-accent-deep disabled:opacity-50 sm:w-auto"
-        >
-          Review work order
-        </button>
+        <Help text="Opens a review card with the task, chosen agent, and budget. Nothing is sent until you confirm.">
+          <button
+            type="button"
+            onClick={() => dispatch({ type: "review" })}
+            disabled={!canSend}
+            className="mt-3 w-full rounded-md bg-accent px-3 py-2 text-sm font-medium text-paper hover:bg-accent-deep disabled:opacity-50 sm:w-auto"
+          >
+            Review work order
+          </button>
+        </Help>
       ) : (
         <div className="mt-3 rounded-md border border-line bg-paper p-3" data-testid="work-assign-review">
-          <p className="text-sm font-medium">Review before assigning</p>
+          <p className="text-sm font-medium">
+            <Help text="Check the task, agent, and budget below. Choose Confirm and assign work to send it, or Back to edit the form.">Review before assigning</Help>
+          </p>
           <p className="mt-1 break-words text-xs text-ink-soft">Task: {summary.task}</p>
           <p className="mt-1 break-words text-xs text-ink-soft">
             Agent: {summary.agent}
             {summary.budget ? ` · Budget: ${summary.budget} units` : ""}
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => dispatch({ type: "back" })}
-              disabled={busy}
-              className="rounded border border-line px-3 py-1.5 text-xs hover:bg-ink/5 disabled:opacity-50"
-            >
-              Back
-            </button>
-            <button
-              type="button"
-              onClick={assign}
-              disabled={!canSend}
-              className="rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep disabled:opacity-50"
-            >
-              {busy ? "Sending…" : "Confirm and assign work"}
-            </button>
+            <Help text="Returns to the form without sending anything. Your draft stays in place.">
+              <button
+                type="button"
+                onClick={() => dispatch({ type: "back" })}
+                disabled={busy}
+                className="rounded border border-line px-3 py-1.5 text-xs hover:bg-ink/5 disabled:opacity-50"
+              >
+                Back
+              </button>
+            </Help>
+            <Help text="Sends the reviewed work_assign request through the traveler carrier. The pod creates the work order or returns a typed refusal.">
+              <button
+                type="button"
+                onClick={assign}
+                disabled={!canSend}
+                className="rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep disabled:opacity-50"
+              >
+                {busy ? "Sending…" : "Confirm and assign work"}
+              </button>
+            </Help>
           </div>
         </div>
       )}
@@ -335,7 +354,9 @@ export function AssignForm() {
           </p>
           {out.detail ? (
             <details className="mt-2">
-              <summary className="cursor-pointer text-xs text-ink-soft">Show the pod&apos;s full answer</summary>
+              <summary className="cursor-pointer text-xs text-ink-soft">
+                <Help text="Shows the raw JSON answer from the pod, including any refusal code or hold record.">Show the pod&apos;s full answer</Help>
+              </summary>
               <pre className="mt-2 overflow-auto rounded border border-line bg-paper p-3 font-mono text-xs whitespace-pre-wrap">
                 {out.detail}
               </pre>

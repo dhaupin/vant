@@ -3,6 +3,7 @@ import { ApiError, exec } from "../../api";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery, toolsByPrefix } from "../../frame/conn";
 import { Refusal } from "../../frame/Refusal";
 import { EmptyState, PanelSkeleton, Progress } from "../../frame/ui";
+import { Help } from "../../frame/Tooltip";
 
 /**
  * Module: consensus (plural decisions / voting).
@@ -545,7 +546,7 @@ function Fact({
   title,
   testId,
 }: {
-  label: string;
+  label: React.ReactNode;
   value: string | number;
   title?: string;
   testId?: string;
@@ -722,7 +723,7 @@ function VoteForm({
       className="mt-4 rounded-md border border-line bg-paper/50 p-3"
     >
       <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-soft">
-        Vote on this topic
+        <Help text="Casts one vote with consensus_vote. Each agent gets one vote; the pod checks access, the deadline, and whether the agent id matches the sign-in.">Vote on this topic</Help>
       </h3>
       <p className="mt-1 text-xs text-ink-soft">
         Each agent gets one vote. The pod checks access, the deadline, and who
@@ -730,7 +731,7 @@ function VoteForm({
       </p>
       <div className="mt-2 flex flex-wrap items-end gap-2">
         <label className="text-xs text-ink-soft">
-          Choice
+          <Help text="Pick one of the ballot choices defined for this topic.">Choice</Help>
           <select
             aria-label="Vote choice"
             value={outcome}
@@ -745,7 +746,7 @@ function VoteForm({
           </select>
         </label>
         <label className="text-xs text-ink-soft">
-          Agent ID
+          <Help text="Required. Agent id casting this vote. If you are signed in as an agent, the pod refuses any other id.">Agent ID</Help>
           <input
             aria-label="Voting agent ID"
             value={agentId}
@@ -755,13 +756,15 @@ function VoteForm({
             className="mt-1 block rounded border border-line bg-paper px-2 py-1 font-mono text-sm outline-none focus:border-accent"
           />
         </label>
-        <button
-          type="submit"
-          disabled={busy || !outcome}
-          className="rounded bg-accent px-3 py-1 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
-        >
-          {busy ? "Saving…" : "Cast vote"}
-        </button>
+        <Help text="Sends consensus_vote for the chosen option and agent. Success reloads the topic; a refusal appears below.">
+          <button
+            type="submit"
+            disabled={busy || !outcome}
+            className="rounded bg-accent px-3 py-1 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
+          >
+            {busy ? "Saving…" : "Cast vote"}
+          </button>
+        </Help>
       </div>
       <p className="mt-1 text-[11px] text-ink-soft">
         If you are signed in as an agent, the pod checks that this agent ID matches
@@ -1005,19 +1008,19 @@ function DetailPanel({
 
       <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
         <Fact
-          label="Closes"
+          label={<Help text="Time left before the topic closes. Expired topics no longer accept votes.">Closes</Help>}
           value={formatDeadlineRelative(deadline)}
           title={formatConsensusTime(deadline)}
         />
         <Fact
-          label="Quorum"
+          label={<Help text="Votes cast so far against the minimum quorum the topic needs.">Quorum</Help>}
           value={minQuorum !== null ? `${totalVotes} / ${minQuorum}` : `${totalVotes} cast`}
         />
         <Fact
-          label="Pass mark"
+          label={<Help text="The share of counted votes an option needs to pass.">Pass mark</Help>}
           value={typeof ledger.threshold === "number" ? formatPct(ledger.threshold) : "—"}
         />
-        <Fact label="Trust-weighted votes" value={trustWeight ? "on" : "off"} />
+        <Fact label={<Help text="On means a vote from an agent with higher trust counts more. Off means every agent vote counts once.">Trust-weighted votes</Help>} value={trustWeight ? "on" : "off"} />
       </div>
 
       {minQuorum !== null ? (
@@ -1051,7 +1054,7 @@ function DetailPanel({
 
       <div className="mt-4">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-soft">
-          Vote count
+          <Help text="The current count from consensus_tally, with per-option totals, any unverified ballots, and the outcome or rule decision.">Vote count</Help>
         </h3>
         <p className="mt-1 text-sm font-medium">{outcomeLine}</p>
         {tally ? (
@@ -1118,7 +1121,7 @@ function DetailPanel({
 
       <div className="mt-4">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-soft">
-          Who voted ({voterRows.length})
+          <Help text="Each vote the pod recorded for this topic, with the agent id, choice, verification state, time, and signature when present.">Who voted ({voterRows.length})</Help>
         </h3>
         {voterRows.length === 0 ? (
           <p className="mt-1 text-xs text-ink-soft">
@@ -1196,7 +1199,9 @@ function DetailPanel({
       )}
 
       <details className="mt-4 rounded-md border border-line bg-paper p-3">
-        <summary className="cursor-pointer text-xs font-medium">Full records from the pod</summary>
+        <summary className="cursor-pointer text-xs font-medium">
+          <Help text="The raw consensus_get topic history and consensus_tally count answers from the pod.">Full records from the pod</Help>
+        </summary>
         <div className="mt-2 grid gap-2 lg:grid-cols-2">
           <div>
             <p className="text-[10px] uppercase tracking-wider text-ink-soft">topic history</p>
@@ -1284,7 +1289,9 @@ function CreateTopicForm({ onCreated }: { onCreated: (topic: string) => void }) 
       data-testid="consensus-create-form"
       className="mt-6 rounded-lg border border-line bg-surface p-4"
     >
-      <h2 className="text-sm font-semibold">Create topic</h2>
+      <h2 className="text-sm font-semibold">
+        <Help text="Calls consensus_create. The topic opens immediately; choices and deadline cannot be changed later. Each verified agent gets one vote.">Create topic</Help>
+      </h2>
       <p className="mt-1 text-xs text-ink-soft">
         A new topic opens right away. You cannot change the choices or deadline
         later. Each verified agent gets one vote.
@@ -1298,7 +1305,7 @@ function CreateTopicForm({ onCreated }: { onCreated: (topic: string) => void }) 
       >
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <label className="block text-xs font-medium text-ink-soft">
-            Topic
+            <Help text="Required. Topic name using 1 to 100 letters, numbers, underscores, or dashes. It must be unique on the pod.">Topic</Help>
             <input
               name="topic"
               value={topic}
@@ -1309,7 +1316,7 @@ function CreateTopicForm({ onCreated }: { onCreated: (topic: string) => void }) 
             />
           </label>
           <label className="block text-xs font-medium text-ink-soft sm:col-span-2 lg:col-span-2">
-            Choices (separate with commas)
+            <Help text="Required. At least two choices, separated by commas. Each choice becomes an option on the ballot.">Choices (separate with commas)</Help>
             <input
               name="ballot"
               value={ballot}
@@ -1320,7 +1327,7 @@ function CreateTopicForm({ onCreated }: { onCreated: (topic: string) => void }) 
             />
           </label>
           <label className="block text-xs font-medium text-ink-soft">
-            Quorum (minimum votes)
+            <Help text="Minimum number of counted votes needed for the topic to reach quorum. Defaults to 2; allowed range is 1 to 100.">Quorum (minimum votes)</Help>
             <input
               name="minQuorum"
               type="number"
@@ -1332,7 +1339,7 @@ function CreateTopicForm({ onCreated }: { onCreated: (topic: string) => void }) 
             />
           </label>
           <label className="block text-xs font-medium text-ink-soft">
-            Closes in hours (optional)
+            <Help text="Optional deadline in hours from now. Leave blank to use the pod default of 1 hour.">Closes in hours (optional)</Help>
             <input
               name="deadlineHours"
               type="number"
@@ -1345,7 +1352,7 @@ function CreateTopicForm({ onCreated }: { onCreated: (topic: string) => void }) 
             />
           </label>
           <label className="block text-xs font-medium text-ink-soft sm:col-span-2">
-            Scope owner (optional)
+            <Help text="Optional scope as a prefix and id, for example team:core. Leave blank to make the topic public. Visibility only applies when a scope owner is set.">Scope owner (optional)</Help>
             <input
               name="scopeOwner"
               value={scopeOwner}
@@ -1356,7 +1363,7 @@ function CreateTopicForm({ onCreated }: { onCreated: (topic: string) => void }) 
             />
           </label>
           <label className="block text-xs font-medium text-ink-soft">
-            Visibility
+            <Help text="Members only hides the topic from non-members of the scoped owner. Public shows it to everyone. Without a scope owner the topic is public.">Visibility</Help>
             <select
               name="scopeVisibility"
               value={hasScopeOwner ? visibility : "public"}
@@ -1383,7 +1390,7 @@ function CreateTopicForm({ onCreated }: { onCreated: (topic: string) => void }) 
             onChange={(e) => setTrust(e.target.checked)}
             className="accent-accent"
           />
-          Trust-weighted votes
+          <Help text="On: a vote from an agent with higher trust counts more. Off: every agent vote counts equally.">Trust-weighted votes</Help>
         </label>
         <p className="text-[11px] text-ink-soft">
           On: a vote from an agent with higher trust counts more. Off: every
@@ -1404,13 +1411,15 @@ function CreateTopicForm({ onCreated }: { onCreated: (topic: string) => void }) 
 
         {error ? <ErrorBanner error={error} /> : null}
 
-        <button
-          type="submit"
-          disabled={!canSubmit}
-          className="rounded bg-accent px-3 py-1 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
-        >
-          {busy ? "Creating…" : "Create topic"}
-        </button>
+        <Help text="Sends consensus_create to the pod. On success the new topic is selected and its history loads below.">
+          <button
+            type="submit"
+            disabled={!canSubmit}
+            className="rounded bg-accent px-3 py-1 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
+          >
+            {busy ? "Creating…" : "Create topic"}
+          </button>
+        </Help>
       </form>
     </section>
   );
@@ -1572,7 +1581,9 @@ export default function Consensus() {
   if (!open) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">Consensus</h1>
+        <h1 className="text-lg font-semibold">
+          <Help text="Consensus shows topics and votes from the pod. The pod checks visibility, quorum, deadline, and voter identity.">Consensus</Help>
+        </h1>
         <p className="mt-1 text-sm text-ink-soft">
           Start a vote, follow the count, and let each agent cast one vote. The
           pod checks who can see a topic, the quorum, the deadline, and who is
@@ -1589,7 +1600,9 @@ export default function Consensus() {
     const e = toolsQ.error as ApiError;
     return (
       <div>
-        <h1 className="text-lg font-semibold">Consensus</h1>
+        <h1 className="text-lg font-semibold">
+          <Help text="Consensus shows topics and votes from the pod. The pod checks visibility, quorum, deadline, and voter identity.">Consensus</Help>
+        </h1>
         <p className="mt-1 text-sm text-ink-soft">
           Start a vote, follow the count, and let each agent cast one vote. The
           pod checks who can see a topic, the quorum, the deadline, and who is
@@ -1678,22 +1691,26 @@ export default function Consensus() {
     <div>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h1 className="text-lg font-semibold">Consensus</h1>
+          <h1 className="text-lg font-semibold">
+            <Help text="Consensus shows topics and votes from the pod. Operators can create topics, vote, and tally; guests see the reads their seat allows.">Consensus</Help>
+          </h1>
           <p className="mt-1 text-sm text-ink-soft">
             Start a vote, follow the count, and let each agent cast one vote. The
             pod checks who can see a topic, the quorum, the deadline, and who is
             voting.
           </p>
         </div>
-        <button
-          type="button"
-          data-testid="consensus-refresh"
-          onClick={refreshAll}
-          disabled={list.s === "loading"}
-          className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
-        >
-          {list.s === "loading" ? "Refreshing…" : "Refresh"}
-        </button>
+        <Help text="Reloads the topic list, the selected topic's detail, and its count from the pod.">
+          <button
+            type="button"
+            data-testid="consensus-refresh"
+            onClick={refreshAll}
+            disabled={list.s === "loading"}
+            className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+          >
+            {list.s === "loading" ? "Refreshing…" : "Refresh"}
+          </button>
+        </Help>
       </div>
 
       <section className="mt-4 rounded-lg border border-line bg-surface p-3">
@@ -1705,7 +1722,7 @@ export default function Consensus() {
           className="flex flex-wrap items-end gap-2"
         >
           <label className="min-w-48 flex-1 text-xs font-medium text-ink-soft">
-            Preview topics as an agent (optional)
+            <Help text="Optional. Read the topics as a member agent id to preview what that agent can see. It does not change permissions or cast votes.">Preview topics as an agent (optional)</Help>
             <input
               data-testid="consensus-viewer-input"
               value={viewerInput}
@@ -1715,20 +1732,24 @@ export default function Consensus() {
               className="mt-1 w-full rounded border border-line bg-paper px-2 py-1 font-mono text-sm font-normal outline-none focus:border-accent"
             />
           </label>
-          <button
-            type="submit"
-            className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
-          >
-            Use this agent's view
-          </button>
-          {viewer ? (
+          <Help text="Reloads the topic list with viewerId set to this agent, so members-only topics visible to that agent appear.">
             <button
-              type="button"
-              onClick={clearViewer}
+              type="submit"
               className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
             >
-              Public view
+              Use this agent's view
             </button>
+          </Help>
+          {viewer ? (
+            <Help text="Clears the preview agent and reloads the public view, which shows only public topics.">
+              <button
+                type="button"
+                onClick={clearViewer}
+                className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
+              >
+                Public view
+              </button>
+            </Help>
           ) : null}
         </form>
         <p className="mt-2 text-xs text-ink-soft">
@@ -1739,17 +1760,17 @@ export default function Consensus() {
 
       {list.s === "ok" ? (
         <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <Fact label="Topics" value={topics.length} />
+          <Fact label={<Help text="All topics visible in the current view.">Topics</Help>} value={topics.length} />
           <Fact
-            label="Open"
+            label={<Help text="Topics still accepting votes, including topics that have reached quorum.">Open</Help>}
             value={topics.filter((s) => ["open", "quorum"].includes(displayStatusOf(s))).length}
           />
           <Fact
-            label="Passed"
+            label={<Help text="Topics that reached a passing result.">Passed</Help>}
             value={topics.filter((s) => displayStatusOf(s) === "passed").length}
           />
           <Fact
-            label="Rejected / expired"
+            label={<Help text="Topics that were rejected or passed their deadline without enough votes.">Rejected / expired</Help>}
             value={topics.filter((s) => ["rejected", "expired"].includes(displayStatusOf(s))).length}
           />
         </div>
@@ -1768,7 +1789,7 @@ export default function Consensus() {
         <section className="rounded-lg border border-line bg-surface p-3 lg:col-span-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-soft">
-              Topics
+              <Help text="Topics from consensus_list. A status badge shows open, quorum, passed, rejected, or expired; each card names the vote count, quorum, pass mark, deadline, and choices.">Topics</Help>
             </h2>
             {list.s === "ok" ? (
               <span className="text-[11px] text-ink-soft">
@@ -1778,26 +1799,30 @@ export default function Consensus() {
           </div>
 
           <div className="mt-2 flex flex-wrap gap-2">
-            <input
-              aria-label="Search topics"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search topics"
-              spellCheck={false}
-              className="min-w-36 flex-1 rounded border border-line bg-paper px-2 py-1 text-sm outline-none focus:border-accent"
-            />
-            <select
-              aria-label="Filter by status"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="rounded border border-line bg-paper px-2 py-1 text-sm"
-            >
-              {statusOptions.map((status) => (
-                <option key={status} value={status}>
-                  {status === "all" ? "All statuses" : statusLabel(status)}
-                </option>
-              ))}
-            </select>
+            <Help text="Narrows the visible topic list by topic name. This only filters rows already loaded from the pod.">
+              <input
+                aria-label="Search topics"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search topics"
+                spellCheck={false}
+                className="min-w-36 flex-1 rounded border border-line bg-paper px-2 py-1 text-sm outline-none focus:border-accent"
+              />
+            </Help>
+            <Help text="Narrows the visible topic list by its displayed status: open, quorum, passed, rejected, or expired.">
+              <select
+                aria-label="Filter by status"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="rounded border border-line bg-paper px-2 py-1 text-sm"
+              >
+                {statusOptions.map((status) => (
+                  <option key={status} value={status}>
+                    {status === "all" ? "All statuses" : statusLabel(status)}
+                  </option>
+                ))}
+              </select>
+            </Help>
           </div>
 
           <div className="mt-3">

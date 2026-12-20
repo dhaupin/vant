@@ -1,5 +1,6 @@
 import { useApp } from "../state";
 import { AppLink } from "./AppLink";
+import { Help } from "./Tooltip";
 
 /**
  * Plain permission explainer (prd-web.md §13): when a page or tool says no,
@@ -76,13 +77,28 @@ export function PermissionExplainer({
       data-testid={testId}
     >
       <p>
-        <span className="font-medium text-ink">Current seat:</span> {info.current}
+        <span className="font-medium text-ink">
+          <Help text="The dashboard account role and pod seat this browser currently has for the active property.">
+            Current seat:
+          </Help>
+        </span>{" "}
+        {info.current}
       </p>
       <p>
-        <span className="font-medium text-ink">Needed:</span> {info.needed}
+        <span className="font-medium text-ink">
+          <Help text="The seat or capability the refused action needs on the pod door.">
+            Needed:
+          </Help>
+        </span>{" "}
+        {info.needed}
       </p>
       <p>
-        <span className="font-medium text-ink">Next step:</span> {info.next}{" "}
+        <span className="font-medium text-ink">
+          <Help text="The smallest change that can grant this action, usually binding an operator seat in Settings.">
+            Next step:
+          </Help>
+        </span>{" "}
+        {info.next}{" "}
         <AppLink to="/settings">Open Settings</AppLink>
       </p>
     </div>

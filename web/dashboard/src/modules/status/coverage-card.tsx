@@ -1,4 +1,5 @@
 import { AppLink } from "../../frame/AppLink";
+import { Help } from "../../frame/Tooltip";
 import coverage from "../../generated/dashboard-coverage-status.json";
 
 /**
@@ -23,17 +24,25 @@ export function CoverageStatusCard({ summary = coverage }: { summary?: CoverageS
       data-testid="status-coverage-card"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-medium">Tool coverage</span>
-        <span className="rounded-full border border-line bg-paper px-2 py-0.5 text-xs text-ink-soft">
-          {summary.total} pod tools
-        </span>
+        <Help text="How the dashboard covers the pod's tool catalog: guided pages, explorer-only tools, and CLI-only tools.">
+          <span className="font-medium">Tool coverage</span>
+        </Help>
+        <Help text="The number of tools in the live pod catalog covered by this dashboard's map.">
+          <span className="rounded-full border border-line bg-paper px-2 py-0.5 text-xs text-ink-soft">
+            {summary.total} pod tools
+          </span>
+        </Help>
       </div>
-      <p className="mt-1 text-xs text-ink-soft">
-        {summary.guided} guided · {summary.explorerOnly} explorer-only · {summary.cliOnly} CLI-only
-      </p>
-      <p className="mt-1 text-xs text-ink-soft">
-        Last preview walk: {summary.lastPreviewWalk ?? "not recorded"}
-      </p>
+      <Help text="Guided tools have a dedicated page here. Explorer-only tools are available through the Tools page. CLI-only tools stay on the pod host.">
+        <p className="mt-1 text-xs text-ink-soft">
+          {summary.guided} guided · {summary.explorerOnly} explorer-only · {summary.cliOnly} CLI-only
+        </p>
+      </Help>
+      <Help text="The date of the last recorded dashboard preview walk. Not recorded means no walk is logged yet.">
+        <p className="mt-1 text-xs text-ink-soft">
+          Last preview walk: {summary.lastPreviewWalk ?? "not recorded"}
+        </p>
+      </Help>
       <p className="mt-2 text-xs text-ink-soft">
         <AppLink to="/tools">Open Tools explorer</AppLink> ·{" "}
         <AppLink to="/workbench">Open Workbench</AppLink>

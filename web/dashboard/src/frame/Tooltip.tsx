@@ -22,7 +22,10 @@ export function Help({ text, children }: { text: string; children: React.ReactNo
   if (!help) {
     return children;
   }
-  const touch = typeof window !== "undefined" && window.matchMedia("(hover: none)").matches;
+  const touch =
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(hover: none)").matches;
   return (
     <Tooltip.Root
       open={touch ? tapOpen : undefined}

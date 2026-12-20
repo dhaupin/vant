@@ -4,6 +4,7 @@ import { Refusal } from "../../frame/Refusal";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery, toolsByPrefix } from "../../frame/conn";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
 import { actionErrorText, actionFailure, actionResult, type ActionResult } from "../../lib/action-result";
+import { Help } from "../../frame/Tooltip";
 
 /**
  * Module: trust. Trust and lineage views, plus operator-only actions:
@@ -184,7 +185,9 @@ function CountRows({ label, rows }: { label: string; rows: Array<[string, number
   if (rows.length === 0) return null;
   return (
     <div className="mt-2">
-      <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">{label}</p>
+      <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
+        <Help text="Counts grouped by the field named in the label. Each chip shows the value and how many records carry it.">{label}</Help>
+      </p>
       <div className="mt-1 flex flex-wrap gap-1.5">
         {rows.map(([name, count]) => (
           <span key={name} className="rounded-full border border-line px-2 py-0.5 text-xs text-ink-soft">
@@ -355,12 +358,14 @@ export function TrustActions({ caps }: { caps: string[] }) {
 
   return (
     <section className="mt-4 rounded-lg border border-line bg-surface p-4" data-testid="trust-actions">
-      <h2 className="text-sm font-semibold">Trust and lineage actions</h2>
+      <h2 className="text-sm font-semibold">
+        <Help text="Writes a trust interaction, sets the minimum trust for a permission, or records a lineage event. Each action is reviewed before it lands on the pod.">Trust and lineage actions</Help>
+      </h2>
       <p className="mt-1 text-xs text-ink-soft">
         Record a trust interaction, set a required trust level, or record a lineage event. The pod checks each call and returns its answer.
       </p>
       <label className={fieldLabel}>
-        Action
+        <Help text="Pick which pod write to prepare: trust_record, trust_setRequired, or lineage_record. Switching clears any pending review.">Action</Help>
         <select
           value={active.action}
           onChange={(event) => {
@@ -378,35 +383,37 @@ export function TrustActions({ caps }: { caps: string[] }) {
       {active.action === "record" ? (
         <>
           <label className={fieldLabel}>
-            Entity id
+            <Help text="The agent, team, or organization id whose trust score this interaction changes.">Entity id</Help>
             <input value={fields.entityId ?? ""} onChange={(e) => setField("entityId", e.target.value)} placeholder="agent, team, or organization id" className={fieldInput} />
           </label>
           <label className={fieldLabel}>
-            Interaction type
+            <Help text="A short interaction name the pod records, such as task_completed or policy_followed.">Interaction type</Help>
             <input value={fields.type ?? ""} onChange={(e) => setField("type", e.target.value)} placeholder="for example task_completed" className={fieldInput} />
           </label>
           <label className={fieldLabel}>
-            Value (optional)
+            <Help text="Optional number that scales how much this interaction moves the score. Leave empty to use the pod default.">Value (optional)</Help>
             <input value={fields.value ?? ""} onChange={(e) => setField("value", e.target.value)} inputMode="decimal" placeholder="0.5" className={fieldInput} />
           </label>
           <label className={fieldLabel}>
-            Note (optional)
+            <Help text="Optional short reason or context saved with this trust record.">Note (optional)</Help>
             <input value={fields.note ?? ""} onChange={(e) => setField("note", e.target.value)} placeholder="short note" className={fieldInput} />
           </label>
           <label className="mt-3 flex items-center gap-2 text-xs text-ink-soft">
             <input type="checkbox" checked={fields.positive !== false} onChange={(e) => setField("positive", e.target.checked)} />
-            Positive interaction
+            <span>
+              <Help text="Leave checked to raise trust for a good interaction. Uncheck it to record a negative interaction that lowers trust.">Positive interaction</Help>
+            </span>
           </label>
         </>
       ) : null}
       {active.action === "setRequired" ? (
         <>
           <label className={fieldLabel}>
-            Permission
+            <Help text="The permission name whose minimum trust score you are setting, such as write_brain or spawn_agent.">Permission</Help>
             <input value={fields.permission ?? ""} onChange={(e) => setField("permission", e.target.value)} placeholder="for example write_brain" className={fieldInput} />
           </label>
           <label className={fieldLabel}>
-            Minimum trust (0 to 1)
+            <Help text="Required trust score from 0 to 1. An entity must meet or exceed this score to use the permission.">Minimum trust (0 to 1)</Help>
             <input value={fields.minTrust ?? ""} onChange={(e) => setField("minTrust", e.target.value)} inputMode="decimal" placeholder="0.5" className={fieldInput} />
           </label>
         </>
@@ -414,32 +421,34 @@ export function TrustActions({ caps }: { caps: string[] }) {
       {active.action === "lineage" ? (
         <>
           <label className={fieldLabel}>
-            Event
+            <Help text="A short event name for the lineage record, such as note_saved or brain_write.">Event</Help>
             <input value={fields.event ?? ""} onChange={(e) => setField("event", e.target.value)} placeholder="for example note_saved" className={fieldInput} />
           </label>
           <label className={fieldLabel}>
-            Parent record id (optional)
+            <Help text="Optional id of the record this event descends from. Leave empty for a root record.">Parent record id (optional)</Help>
             <input value={fields.parent ?? ""} onChange={(e) => setField("parent", e.target.value)} placeholder="record id" className={fieldInput} />
           </label>
           <label className={fieldLabel}>
-            Data (optional JSON object)
+            <Help text="Optional JSON object with extra fields for the event. It must parse as an object, not an array.">Data (optional JSON object)</Help>
             <textarea value={fields.data ?? ""} onChange={(e) => setField("data", e.target.value)} rows={3} placeholder='{"key":"value"}' className={fieldInput} />
           </label>
         </>
       ) : null}
       {active.confirm ? (
         <p className="mt-3 rounded border border-err/40 bg-err/10 p-2 text-xs text-err">
-          This writes a trust or lineage record. Review it, then confirm.
+          <Help text="This is a two-step confirm: the first click reviews the action and the second sends it to the pod. Changing a field resets the review.">This writes a trust or lineage record. Review it, then confirm.</Help>
         </p>
       ) : null}
-      <button
-        type="button"
-        onClick={() => void run()}
-        disabled={busy}
-        className="mt-3 rounded bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep disabled:opacity-50"
-      >
-        {busy ? "Running…" : active.confirm && !confirm ? "Review action" : active.confirm ? "Confirm action" : "Run action"}
-      </button>
+      <Help text="Pods accept the write only after the review step. A refusal keeps its typed code and explanation below.">
+        <button
+          type="button"
+          onClick={() => void run()}
+          disabled={busy}
+          className="mt-3 rounded bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep disabled:opacity-50"
+        >
+          {busy ? "Running…" : active.confirm && !confirm ? "Review action" : active.confirm ? "Confirm action" : "Run action"}
+        </button>
+      </Help>
       {out ? (
         <pre
           role={out.bad ? "alert" : "status"}
@@ -531,7 +540,7 @@ export default function Trust() {
   if (!open) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">Trust</h1>
+        <h1 className="text-lg font-semibold"><Help text="Shows trust scores, permission checks, lineage records, and the operator actions that write them.">Trust</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         <NotConnected why="No account is signed in yet. Sign in to see trust and lineage." />
       </div>
@@ -541,7 +550,7 @@ export default function Trust() {
   if (!operatorSeat) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">Trust</h1>
+        <h1 className="text-lg font-semibold"><Help text="Shows trust scores, permission checks, lineage records, and the operator actions that write them.">Trust</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         <div className="mt-4 rounded-lg border border-line bg-surface p-4 text-sm">
           <p className="font-medium">Trust needs admin access</p>
@@ -559,7 +568,7 @@ export default function Trust() {
     if (error.kind === "network") {
       return (
         <div>
-          <h1 className="text-lg font-semibold">Trust</h1>
+          <h1 className="text-lg font-semibold"><Help text="Shows trust scores, permission checks, lineage records, and the operator actions that write them.">Trust</Help></h1>
           <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
           <NotConnected why="The pod is not reachable, so trust and lineage cannot be shown." />
         </div>
@@ -571,7 +580,7 @@ export default function Trust() {
   if (toolsQ.isPending) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">Trust</h1>
+        <h1 className="text-lg font-semibold"><Help text="Shows trust scores, permission checks, lineage records, and the operator actions that write them.">Trust</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         <PanelSkeleton rows={4} />
       </div>
@@ -582,7 +591,7 @@ export default function Trust() {
   if (caps.length === 0) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">Trust</h1>
+        <h1 className="text-lg font-semibold"><Help text="Shows trust scores, permission checks, lineage records, and the operator actions that write them.">Trust</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         <NotConnected why="This account cannot use trust or lineage actions on this pod." />
       </div>
@@ -667,21 +676,25 @@ export default function Trust() {
     <div>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-lg font-semibold">Trust</h1>
+          <h1 className="text-lg font-semibold"><Help text="Shows trust scores, permission checks, lineage records, and the operator actions that write them.">Trust</Help></h1>
           <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         </div>
-        <button
-          type="button"
-          onClick={() => setAttempt((n) => n + 1)}
-          disabled={refreshing}
-          className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
-        >
-          {refreshing ? "Refreshing…" : "Refresh"}
-        </button>
+        <Help text="Reads the leaderboard and lineage summary again from the pod.">
+          <button
+            type="button"
+            onClick={() => setAttempt((n) => n + 1)}
+            disabled={refreshing}
+            className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+          >
+            {refreshing ? "Refreshing…" : "Refresh"}
+          </button>
+        </Help>
       </div>
 
       <section className="mt-4 rounded-lg border border-line bg-surface p-4" data-testid="trust-leaderboard">
-        <h2 className="text-sm font-semibold">Trust leaderboard</h2>
+        <h2 className="text-sm font-semibold">
+          <Help text="The highest trust scores on this pod, up to 20 entities. Score is the trust value and karma is the pod's karma counter.">Trust leaderboard</Help>
+        </h2>
         <p className="mt-1 text-xs text-ink-soft">
           The entities with the highest trust scores on this pod.
         </p>
@@ -718,7 +731,9 @@ export default function Trust() {
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <section className="rounded-lg border border-line bg-surface p-4" data-testid="trust-score">
-          <h2 className="text-sm font-semibold">Check a trust score</h2>
+          <h2 className="text-sm font-semibold">
+            <Help text="Reads one entity's current trust score and karma with trust_getScore.">Check a trust score</Help>
+          </h2>
           <p className="mt-1 text-xs text-ink-soft">Enter an entity id to read its score and karma.</p>
           {canScore ? (
             <form
@@ -729,7 +744,7 @@ export default function Trust() {
               }}
             >
               <label className="min-w-0 flex-1 text-xs text-ink-soft">
-                Entity id
+                <Help text="The agent, team, or organization id to look up in the trust registry.">Entity id</Help>
                 <input
                   value={entityId}
                   onChange={(event) => setEntityId(event.target.value)}
@@ -737,13 +752,15 @@ export default function Trust() {
                   className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink"
                 />
               </label>
-              <button
-                type="submit"
-                disabled={scoreBusy || !entityId.trim()}
-                className="rounded border border-line px-2 py-1.5 text-xs hover:bg-ink/5 disabled:opacity-50"
-              >
-                {scoreBusy ? "Checking…" : "Check score"}
-              </button>
+              <Help text="Calls trust_getScore for the entity and shows its score and karma. A refusal appears below.">
+                <button
+                  type="submit"
+                  disabled={scoreBusy || !entityId.trim()}
+                  className="rounded border border-line px-2 py-1.5 text-xs hover:bg-ink/5 disabled:opacity-50"
+                >
+                  {scoreBusy ? "Checking…" : "Check score"}
+                </button>
+              </Help>
             </form>
           ) : (
             <p className="mt-3 text-sm text-ink-soft">This pod does not offer a trust score lookup.</p>
@@ -762,7 +779,9 @@ export default function Trust() {
         </section>
 
         <section className="rounded-lg border border-line bg-surface p-4" data-testid="trust-permission">
-          <h2 className="text-sm font-semibold">Check a permission</h2>
+          <h2 className="text-sm font-semibold">
+          <Help text="Asks the pod whether an entity meets the trust level required for one action.">Check a permission</Help>
+        </h2>
           <p className="mt-1 text-xs text-ink-soft">
             See whether an entity meets the trust level for an action.
           </p>
@@ -775,7 +794,7 @@ export default function Trust() {
               }}
             >
               <label className="block text-xs text-ink-soft">
-                Entity id
+                <Help text="The agent, team, or organization id whose permission is being checked.">Entity id</Help>
                 <input
                   value={checkEntity}
                   onChange={(event) => setCheckEntity(event.target.value)}
@@ -784,7 +803,7 @@ export default function Trust() {
                 />
               </label>
               <label className="block text-xs text-ink-soft">
-                Action
+                <Help text="The permission or action name to check, for example write_brain.">Action</Help>
                 <input
                   value={checkAction}
                   onChange={(event) => setCheckAction(event.target.value)}
@@ -792,13 +811,15 @@ export default function Trust() {
                   className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink"
                 />
               </label>
-              <button
-                type="submit"
-                disabled={checkBusy || !checkEntity.trim() || !checkAction.trim()}
-                className="rounded border border-line px-2 py-1.5 text-xs hover:bg-ink/5 disabled:opacity-50"
-              >
-                {checkBusy ? "Checking…" : "Check permission"}
-              </button>
+              <Help text="Calls trust_can and answers Allowed or Not allowed. A refusal or bad id appears below.">
+                <button
+                  type="submit"
+                  disabled={checkBusy || !checkEntity.trim() || !checkAction.trim()}
+                  className="rounded border border-line px-2 py-1.5 text-xs hover:bg-ink/5 disabled:opacity-50"
+                >
+                  {checkBusy ? "Checking…" : "Check permission"}
+                </button>
+              </Help>
             </form>
           ) : (
             <p className="mt-3 text-sm text-ink-soft">This pod does not offer a permission check.</p>
@@ -821,7 +842,9 @@ export default function Trust() {
       </div>
 
       <section className="mt-4 rounded-lg border border-line bg-surface p-4" data-testid="trust-lineage">
-        <h2 className="text-sm font-semibold">Lineage summary</h2>
+        <h2 className="text-sm font-semibold">
+          <Help text="Counts lineage records on this pod by type, source, and workspace, plus how many trace chains they form.">Lineage summary</Help>
+        </h2>
         <p className="mt-1 text-xs text-ink-soft">
           Where records on this pod came from and how many links they have.
         </p>
@@ -855,7 +878,9 @@ export default function Trust() {
       </section>
 
       <section className="mt-4 rounded-lg border border-line bg-surface p-4" data-testid="trust-trace">
-        <h2 className="text-sm font-semibold">Trace lineage</h2>
+        <h2 className="text-sm font-semibold">
+          <Help text="Traces one lineage record back through its parents, up to five levels deep.">Trace lineage</Help>
+        </h2>
         <p className="mt-1 text-xs text-ink-soft">Enter a record id to see its entry and ancestors.</p>
         {canTrace ? (
           <form
@@ -866,7 +891,7 @@ export default function Trust() {
             }}
           >
             <label className="min-w-0 flex-1 text-xs text-ink-soft">
-              Record id
+              <Help text="The lineage record id to trace. The pod walks its parent links and returns the chain.">Record id</Help>
               <input
                 value={traceId}
                 onChange={(event) => setTraceId(event.target.value)}
@@ -874,13 +899,15 @@ export default function Trust() {
                 className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink"
               />
             </label>
-            <button
-              type="submit"
-              disabled={traceBusy || !traceId.trim()}
-              className="rounded border border-line px-2 py-1.5 text-xs hover:bg-ink/5 disabled:opacity-50"
-            >
-              {traceBusy ? "Tracing…" : "Trace lineage"}
-            </button>
+            <Help text="Calls lineage_trace with depth 5 and shows the entry and each ancestor it finds.">
+              <button
+                type="submit"
+                disabled={traceBusy || !traceId.trim()}
+                className="rounded border border-line px-2 py-1.5 text-xs hover:bg-ink/5 disabled:opacity-50"
+              >
+                {traceBusy ? "Tracing…" : "Trace lineage"}
+              </button>
+            </Help>
           </form>
         ) : (
           <p className="mt-3 text-sm text-ink-soft">This pod does not offer lineage tracing.</p>
@@ -908,7 +935,9 @@ export default function Trust() {
               <p className="mt-2 text-xs text-ink-soft">This record has no recorded ancestors.</p>
             )}
             <details className="mt-3 text-[10px] text-ink-soft">
-              <summary className="cursor-pointer">Details</summary>
+              <summary className="cursor-pointer">
+                <Help text="Shows the complete lineage_trace answer as JSON.">Details</Help>
+              </summary>
               <pre className="mt-1 overflow-x-auto whitespace-pre-wrap break-words rounded bg-paper p-2 font-mono text-[10px]">
                 {JSON.stringify(trace, null, 2)}
               </pre>

@@ -4,6 +4,7 @@ import { NotConnected, useDoorOpen, useToolsQuery } from "./conn";
 import { Refusal } from "./Refusal";
 import { PanelSkeleton } from "./ui";
 import type { AccessTool } from "../lib/tool-read";
+import { Help } from "./Tooltip";
 
 /**
  * Shared shell for guided tool pages: heading, door check, tools query
@@ -26,7 +27,9 @@ export function ToolPage({
   const toolsQ = useToolsQuery();
   return (
     <div>
-      <h1 className="text-lg font-semibold">{title}</h1>
+      <Help text={`This page uses the pod door's live tool list and the shared client. The pod stays the authority for every read, write, and refusal on ${title}.`}>
+        <h1 className="text-lg font-semibold">{title}</h1>
+      </Help>
       <p className="mt-1 text-sm text-ink-soft">{blurb}</p>
       {!open ? (
         <div className="mt-4">

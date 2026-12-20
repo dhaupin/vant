@@ -470,47 +470,79 @@ export function AgentDetailPanel({
       data-testid="agent-detail"
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <h3 className="text-sm font-semibold">Agent details</h3>
+        <Help text="The agent's record as the pod reports it. Missing fields show as not reported instead of a guess.">
+          <h3 className="text-sm font-semibold">Agent details</h3>
+        </Help>
         {onClose ? (
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
-          >
-            Close
-          </button>
+          <Help text="Close this detail panel and return to the roster.">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
+            >
+              Close
+            </button>
+          </Help>
         ) : null}
       </div>
       <dl className="mt-3 grid gap-x-4 gap-y-2 text-xs sm:grid-cols-2">
         <div className="min-w-0">
-          <dt className="text-[10px] uppercase tracking-wider text-ink-soft">Name</dt>
+          <dt className="text-[10px] uppercase tracking-wider text-ink-soft">
+            <Help text="The agent's display name, if the pod reports one.">
+              <span>Name</span>
+            </Help>
+          </dt>
           <dd className="break-words">{show.name ?? "not reported"}</dd>
         </div>
         <div className="min-w-0">
-          <dt className="text-[10px] uppercase tracking-wider text-ink-soft">Agent ID</dt>
+          <dt className="text-[10px] uppercase tracking-wider text-ink-soft">
+            <Help text="The pod's stable id for this agent. Actions that name an agent use this id.">
+              <span>Agent ID</span>
+            </Help>
+          </dt>
           <dd className="break-all font-mono">{agent.agentId}</dd>
         </div>
         <div className="min-w-0">
-          <dt className="text-[10px] uppercase tracking-wider text-ink-soft">Role</dt>
+          <dt className="text-[10px] uppercase tracking-wider text-ink-soft">
+            <Help text="The agent's role on this pod, such as builder or reviewer.">
+              <span>Role</span>
+            </Help>
+          </dt>
           <dd className="break-words">{show.role ?? "not reported"}</dd>
         </div>
         <div className="min-w-0">
-          <dt className="text-[10px] uppercase tracking-wider text-ink-soft">State</dt>
+          <dt className="text-[10px] uppercase tracking-wider text-ink-soft">
+            <Help text="The agent's current state as reported by the pod, such as running, idle, or failed.">
+              <span>State</span>
+            </Help>
+          </dt>
           <dd className="break-words">{show.state ?? "not reported"}</dd>
         </div>
         <div className="min-w-0">
-          <dt className="text-[10px] uppercase tracking-wider text-ink-soft">MCP access</dt>
+          <dt className="text-[10px] uppercase tracking-wider text-ink-soft">
+            <Help text="Ready means this agent is set up to use MCP pod actions. Not enabled means it is not.">
+              <span>MCP access</span>
+            </Help>
+          </dt>
           <dd>{agent.mcp ? "Ready" : "Not enabled"}</dd>
         </div>
         {detail?.brain ? (
           <div className="min-w-0">
-            <dt className="text-[10px] uppercase tracking-wider text-ink-soft">Brain</dt>
+            <dt className="text-[10px] uppercase tracking-wider text-ink-soft">
+              <Help text="The brain this agent reads and writes.">
+                <span>Brain</span>
+              </Help>
+            </dt>
             <dd className="break-words font-mono">{detail.brain}</dd>
           </div>
         ) : null}
         {detail?.workspace ? (
           <div className="min-w-0">
-            <dt className="text-[10px] uppercase tracking-wider text-ink-soft">Workspace</dt>
+            <dt className="text-[10px] uppercase tracking-wider text-ink-soft">
+              <Help text="The workspace this agent is assigned to, if any.">
+                <span>Workspace</span>
+              </Help>
+            </dt>
             <dd className="break-words font-mono">{detail.workspace}</dd>
           </div>
         ) : null}
@@ -536,7 +568,9 @@ export function AgentDetailPanel({
       {detailState === "ok" && detail ? (
         <div className="mt-3 space-y-3" data-testid="agent-detail-extra">
           <div className="rounded border border-line bg-paper p-3 text-xs">
-            <p className="font-medium">Capabilities</p>
+            <Help text="Capabilities the agent may use. An explicit list limits delegation. No list means the agent inherits the process posture. An empty list denies capability-gated delegation.">
+              <p className="font-medium">Capabilities</p>
+            </Help>
             {capabilities === null ? (
               <p className="mt-1 text-ink-soft">
                 No explicit list: this agent inherits the process posture (root delegation).
@@ -554,7 +588,9 @@ export function AgentDetailPanel({
             )}
           </div>
           <div className="rounded border border-line bg-paper p-3 text-xs">
-            <p className="font-medium">Runtime budget</p>
+            <Help text="Steps, elapsed time, calls per minute, and remaining limits for this agent. A ceiling shows as no step or time ceiling when the pod sets none.">
+              <p className="font-medium">Runtime budget</p>
+            </Help>
             {budget ? (
               <dl className="mt-1.5 grid gap-x-4 gap-y-1 sm:grid-cols-2">
                 <div>
@@ -592,7 +628,9 @@ export function AgentDetailPanel({
             )}
           </div>
           <div className="rounded border border-line bg-paper p-3 text-xs">
-            <p className="font-medium">Last seen</p>
+            <Help text="When the pod last reported activity from this agent, and when the agent record was created.">
+              <p className="font-medium">Last seen</p>
+            </Help>
             <p className="mt-1 font-mono">{formatAgentTime(detail.lastSeen)}</p>
             {detail.created ? (
               <p className="mt-1 text-ink-soft">Created {formatAgentTime(detail.created)}</p>
@@ -629,9 +667,9 @@ export function RosterView({
   return (
     <div data-testid="roster-view">
       <div data-testid="roster-stats" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <StatCard label="Total" value={stats.total} />
-        <StatCard label="Active" value={stats.active} />
-        <StatCard label="Idle" value={stats.idle} />
+        <StatCard label={<Help text="Number of agents in the roster the pod returned."><span>Total</span></Help>} value={stats.total} />
+        <StatCard label={<Help text="Agents in an active state such as running, ready, busy, or working."><span>Active</span></Help>} value={stats.active} />
+        <StatCard label={<Help text="Agents in the idle state."><span>Idle</span></Help>} value={stats.idle} />
         <StatCard
           label={
             <Help text="MCP is the standard way agents call pod actions. This counts agents set up to use it.">
@@ -644,7 +682,9 @@ export function RosterView({
 
       {stats.states.length > 0 ? (
         <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[11px] text-ink-soft">
-          <span className="font-semibold uppercase tracking-wider">By state</span>
+          <Help text="Count of agents in each state the pod reported. Unknown states stay named as the pod sent them.">
+            <span className="font-semibold uppercase tracking-wider">By state</span>
+          </Help>
           {stats.states.map((entry) => (
             <span
               key={entry.state.toLowerCase()}
@@ -659,35 +699,41 @@ export function RosterView({
       {items.length > 0 ? (
         <>
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <input
-              type="search"
-              aria-label="Search agents"
-              value={query}
-              onChange={(e) => onQueryChange?.(e.target.value)}
-              placeholder="Search by name, ID, role, or state"
-              className="min-w-[12rem] flex-1 rounded-md border border-line bg-paper px-2.5 py-1.5 text-sm outline-none focus:border-accent"
-            />
-            <select
-              aria-label="Filter by state"
-              value={stateFilter}
-              onChange={(e) => onStateFilterChange?.(e.target.value)}
-              className="rounded-md border border-line bg-paper px-2 py-1.5 text-sm outline-none focus:border-accent"
-            >
-              <option value="all">All states</option>
-              {stateOptions.map((st) => (
-                <option key={st} value={st}>
-                  {st}
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              onClick={() => onClearFilters?.()}
-              disabled={!hasFilters}
-              className="rounded border border-line px-2 py-1.5 text-xs hover:bg-ink/5 disabled:opacity-50"
-            >
-              Clear filters
-            </button>
+            <Help text="Narrow the visible roster by name, id, role, or state. This only filters the list the pod returned.">
+              <input
+                type="search"
+                aria-label="Search agents"
+                value={query}
+                onChange={(e) => onQueryChange?.(e.target.value)}
+                placeholder="Search by name, ID, role, or state"
+                className="min-w-[12rem] flex-1 rounded-md border border-line bg-paper px-2.5 py-1.5 text-sm outline-none focus:border-accent"
+              />
+            </Help>
+            <Help text="Show only agents in one state, or show all states.">
+              <select
+                aria-label="Filter by state"
+                value={stateFilter}
+                onChange={(e) => onStateFilterChange?.(e.target.value)}
+                className="rounded-md border border-line bg-paper px-2 py-1.5 text-sm outline-none focus:border-accent"
+              >
+                <option value="all">All states</option>
+                {stateOptions.map((st) => (
+                  <option key={st} value={st}>
+                    {st}
+                  </option>
+                ))}
+              </select>
+            </Help>
+            <Help text="Remove the search text and state filter to show every agent in the roster.">
+              <button
+                type="button"
+                onClick={() => onClearFilters?.()}
+                disabled={!hasFilters}
+                className="rounded border border-line px-2 py-1.5 text-xs hover:bg-ink/5 disabled:opacity-50"
+              >
+                Clear filters
+              </button>
+            </Help>
           </div>
           <p
             data-testid="roster-count"
@@ -762,14 +808,16 @@ export function RosterView({
                       MCP
                     </span>
                   ) : null}
-                  <button
-                    type="button"
-                    onClick={() => setSelectedId(a.agentId)}
-                    aria-label={`Details for ${a.name ?? a.agentId}`}
-                    className="rounded border border-line px-2 py-0.5 text-[11px] hover:bg-ink/5"
-                  >
-                    Details
-                  </button>
+                  <Help text="Open this agent's detail panel. Some fields need an operator seat and say so.">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedId(a.agentId)}
+                      aria-label={`Details for ${a.name ?? a.agentId}`}
+                      className="rounded border border-line px-2 py-0.5 text-[11px] hover:bg-ink/5"
+                    >
+                      Details
+                    </button>
+                  </Help>
                 </span>
               </li>
             ))}
@@ -824,6 +872,16 @@ const SPAWN_FIELDS: Array<{ key: keyof SpawnFields; label: string; placeholder: 
   { key: "reportsTo", label: "Reports to", placeholder: "agent-id" },
 ];
 
+const SPAWN_HELP: Record<string, string> = {
+  name: "Display name for the new agent. Optional.",
+  role: "Role for the agent, such as builder or reviewer. Optional.",
+  parent: "Id of the parent agent. Needed when you set capabilities or want the new agent to inherit from a parent.",
+  brain: "Brain the agent should use. Optional; leave empty for the default brain.",
+  team: "Team the agent joins. Optional.",
+  roleId: "Role id to bind the agent to. Optional.",
+  reportsTo: "Agent id this agent reports to. Optional.",
+};
+
 function SpawnPanel({ onChanged }: { onChanged: () => void }) {
   const [fields, setFields] = useState<SpawnFields>({
     name: "",
@@ -861,7 +919,9 @@ function SpawnPanel({ onChanged }: { onChanged: () => void }) {
 
   return (
     <section className="mt-4 rounded-lg border border-line bg-surface p-4" data-testid="agent-spawn">
-      <h3 className="text-sm font-semibold">Spawn an agent</h3>
+      <Help text="Create a new agent on this pod through agent_spawn. The pod checks the request and returns the new agent or a typed refusal.">
+        <h3 className="text-sm font-semibold">Spawn an agent</h3>
+      </Help>
       <p className="mt-1 text-xs text-ink-soft">
         The pod checks the request and returns the new agent or a typed refusal.
         Capabilities need a parent agent; leave them empty to inherit the parent set.
@@ -869,7 +929,9 @@ function SpawnPanel({ onChanged }: { onChanged: () => void }) {
       <form onSubmit={submit} className="mt-3 grid gap-2 sm:grid-cols-2">
         {SPAWN_FIELDS.map((field) => (
           <label key={field.key} htmlFor={`agent-spawn-${field.key}`} className="text-xs text-ink-soft">
-            {field.label}
+            <Help text={SPAWN_HELP[field.key] ?? field.label}>
+              <span>{field.label}</span>
+            </Help>
             <input
               id={`agent-spawn-${field.key}`}
               value={fields[field.key]}
@@ -880,7 +942,9 @@ function SpawnPanel({ onChanged }: { onChanged: () => void }) {
           </label>
         ))}
         <label htmlFor="agent-spawn-capabilities" className="text-xs text-ink-soft sm:col-span-2">
-          Capabilities (comma-separated, optional)
+          <Help text="Comma-separated capabilities for the new agent. Optional. Capabilities need a parent agent; leave empty to inherit the parent set.">
+            <span>Capabilities (comma-separated, optional)</span>
+          </Help>
           <input
             id="agent-spawn-capabilities"
             value={fields.capabilities}
@@ -889,13 +953,15 @@ function SpawnPanel({ onChanged }: { onChanged: () => void }) {
             className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm"
           />
         </label>
-        <button
-          type="submit"
-          disabled={busy}
-          className="mt-1 w-full rounded bg-accent px-3 py-2 text-sm font-medium text-paper hover:bg-accent-deep disabled:opacity-50 sm:w-auto"
-        >
-          {busy ? "Spawning…" : "Spawn agent"}
-        </button>
+        <Help text="Send the spawn request to the pod. This changes the pod and needs an operator seat.">
+          <button
+            type="submit"
+            disabled={busy}
+            className="mt-1 w-full rounded bg-accent px-3 py-2 text-sm font-medium text-paper hover:bg-accent-deep disabled:opacity-50 sm:w-auto"
+          >
+            {busy ? "Spawning…" : "Spawn agent"}
+          </button>
+        </Help>
       </form>
       <ActionOutView out={out} />
     </section>
@@ -935,12 +1001,16 @@ function KillPanel({ onChanged }: { onChanged: () => void }) {
 
   return (
     <section className="mt-4 rounded-lg border border-line bg-surface p-4" data-testid="agent-kill">
-      <h3 className="text-sm font-semibold">Kill an agent</h3>
+      <Help text="Stop an agent on this pod through agent_kill. The first click asks for confirmation; the second sends the request. This ends the agent and cannot be undone.">
+        <h3 className="text-sm font-semibold">Kill an agent</h3>
+      </Help>
       <p className="mt-1 text-xs text-ink-soft">
         This stops the agent. The first click asks for confirmation; the second sends the request.
       </p>
       <label htmlFor="agent-kill-id" className="mt-3 block text-xs text-ink-soft">
-        Agent ID
+        <Help text="The id of the agent to stop. Required. Changing it cancels a pending confirmation.">
+          <span>Agent ID</span>
+        </Help>
         <input
           id="agent-kill-id"
           value={id}
@@ -953,22 +1023,26 @@ function KillPanel({ onChanged }: { onChanged: () => void }) {
         />
       </label>
       <div className="mt-2 flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={() => void kill()}
-          disabled={busy}
-          className="rounded border border-err/40 px-3 py-1.5 text-xs font-medium text-err hover:bg-err/5 disabled:opacity-50"
-        >
-          {busy ? "Killing…" : confirming ? "Confirm kill" : "Kill agent"}
-        </button>
-        {confirming ? (
+        <Help text={confirming ? "Send agent_kill for this id now. The agent stops and cannot be restored from this page." : "First click asks for confirmation. The next click stops the agent."}>
           <button
             type="button"
-            onClick={() => setConfirming(false)}
-            className="rounded border border-line px-3 py-1.5 text-xs hover:bg-ink/5"
+            onClick={() => void kill()}
+            disabled={busy}
+            className="rounded border border-err/40 px-3 py-1.5 text-xs font-medium text-err hover:bg-err/5 disabled:opacity-50"
           >
-            Cancel
+            {busy ? "Killing…" : confirming ? "Confirm kill" : "Kill agent"}
           </button>
+        </Help>
+        {confirming ? (
+          <Help text="Keep the agent running and clear the pending confirmation.">
+            <button
+              type="button"
+              onClick={() => setConfirming(false)}
+              className="rounded border border-line px-3 py-1.5 text-xs hover:bg-ink/5"
+            >
+              Cancel
+            </button>
+          </Help>
         ) : null}
       </div>
       <ActionOutView out={out} />
@@ -1012,25 +1086,31 @@ function ProtoPanel({ canList, canLoad }: { canList: boolean; canLoad: boolean }
 
   return (
     <section className="mt-4 rounded-lg border border-line bg-surface p-4" data-testid="agent-protos">
-      <h3 className="text-sm font-semibold">Agent protos</h3>
+      <Help text="Agent proto templates offered by this pod. List the names, then load one to read its definition. Proto tools are read-only.">
+        <h3 className="text-sm font-semibold">Agent protos</h3>
+      </Help>
       <p className="mt-1 text-xs text-ink-soft">
         List the protos this pod offers, then load one to read its definition.
       </p>
       <div className="mt-3 flex flex-wrap items-end gap-2">
         {canList ? (
-          <button
-            type="button"
-            onClick={() => void list()}
-            disabled={busy}
-            className="rounded border border-line px-3 py-1.5 text-xs hover:bg-ink/5 disabled:opacity-50"
-          >
-            {busy ? "Working…" : "List protos"}
-          </button>
+          <Help text="Ask the pod for its agent proto list.">
+            <button
+              type="button"
+              onClick={() => void list()}
+              disabled={busy}
+              className="rounded border border-line px-3 py-1.5 text-xs hover:bg-ink/5 disabled:opacity-50"
+            >
+              {busy ? "Working…" : "List protos"}
+            </button>
+          </Help>
         ) : null}
         {canLoad ? (
           <>
             <label htmlFor="agent-proto-name" className="min-w-0 flex-1 text-xs text-ink-soft">
-              Proto name
+              <Help text="Name of the agent proto to load. Pick one from the list or type its name.">
+                <span>Proto name</span>
+              </Help>
               <input
                 id="agent-proto-name"
                 value={name}
@@ -1039,31 +1119,35 @@ function ProtoPanel({ canList, canLoad }: { canList: boolean; canLoad: boolean }
                 className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm"
               />
             </label>
-            <button
-              type="button"
-              onClick={() => void load()}
-              disabled={busy}
-              className="rounded bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep disabled:opacity-50"
-            >
-              {busy ? "Loading…" : "Load proto"}
-            </button>
+            <Help text="Read the selected proto definition from the pod. This does not change any agent.">
+              <button
+                type="button"
+                onClick={() => void load()}
+                disabled={busy}
+                className="rounded bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep disabled:opacity-50"
+              >
+                {busy ? "Loading…" : "Load proto"}
+              </button>
+            </Help>
           </>
         ) : null}
       </div>
       {names && names.length > 0 ? (
-        <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Agent protos">
-          {names.map((proto) => (
-            <li key={proto}>
-              <button
-                type="button"
-                onClick={() => setName(proto)}
-                className="rounded-full border border-line bg-paper px-2 py-0.5 font-mono text-[11px] hover:bg-ink/5"
-              >
-                {proto}
-              </button>
-            </li>
-          ))}
-        </ul>
+        <Help text="Proto names the pod returned. Select one to fill the Proto name field, then load it to read its definition.">
+          <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Agent protos">
+            {names.map((proto) => (
+              <li key={proto}>
+                <button
+                  type="button"
+                  onClick={() => setName(proto)}
+                  className="rounded-full border border-line bg-paper px-2 py-0.5 font-mono text-[11px] hover:bg-ink/5"
+                >
+                  {proto}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Help>
       ) : null}
       {content ? (
         <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded border border-line bg-paper p-2 font-mono text-[11px]">
@@ -1092,7 +1176,9 @@ export function AgentActions({
   const hasWrites = canSpawn || canKill;
   return (
     <section className="mt-6" data-testid="agent-actions">
-      <h2 className="text-sm font-semibold">Manage agents</h2>
+      <Help text="Actions that change agents on this pod. The door checks each action and shows its answer.">
+        <h2 className="text-sm font-semibold">Manage agents</h2>
+      </Help>
       <p className="mt-1 text-xs text-ink-soft">
         {hasWrites
           ? "These actions change the pod. The door checks each one and shows its answer."
@@ -1245,16 +1331,20 @@ export default function Agents() {
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-lg font-semibold">Agents</h1>
+        <Help text="See which agents are on this pod, their state, and recent activity. Roster reads and agent actions are gated by your seat.">
+          <h1 className="text-lg font-semibold">Agents</h1>
+        </Help>
         {open ? (
-          <button
-            type="button"
-            onClick={refresh}
-            disabled={probe.kind === "loading"}
-            className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
-          >
-            Refresh
-          </button>
+          <Help text="Ask the pod for the agent roster and agent tools again.">
+            <button
+              type="button"
+              onClick={refresh}
+              disabled={probe.kind === "loading"}
+              className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+            >
+              Refresh
+            </button>
+          </Help>
         ) : null}
       </div>
       <p className="mt-1 text-sm text-ink-soft">

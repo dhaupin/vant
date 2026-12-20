@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { exec } from "../../api";
 import { useOperatorSeat } from "../../frame/conn";
+import { Help } from "../../frame/Tooltip";
 import { actionErrorText, actionResult, type ActionResult } from "../../lib/action-result";
 
 /**
@@ -226,7 +227,9 @@ export function BrainAdminPanel({
       className="mt-2 rounded-lg border border-line bg-surface p-4"
       data-testid="brain-admin-panel"
     >
-      <h2 className="text-sm font-semibold">Brain files and backups</h2>
+      <Help text="Backup, restore, and handler actions for brain files. Writes need an operator seat and review.">
+        <h2 className="text-sm font-semibold">Brain files and backups</h2>
+      </Help>
       <p className="mt-1 text-xs text-ink-soft">
         Backup, restore, and handler actions need an operator seat and review. Shared handoff
         files use the unified tmp tools on the Files page and Tools explorer.
@@ -248,7 +251,9 @@ export function BrainAdminPanel({
       {active ? (
         <>
           <label className={FIELD_LABEL}>
-            Action
+            <Help text="Choose the brain admin action. The fields below change to match it.">
+              <span>Action</span>
+            </Help>
             <select
               value={active.action}
               onChange={(event) => {
@@ -270,7 +275,9 @@ export function BrainAdminPanel({
           {needsFilePath ? (
             <>
               <label className={FIELD_LABEL}>
-                {active.action === "backup" ? "Backup image path (repo-relative)" : "Backup image path"}
+                <Help text={active.action === "backup" ? "Repo-relative path for the backup image file. Required." : "Path to the backup image to restore from. Required."}>
+                  <span>{active.action === "backup" ? "Backup image path (repo-relative)" : "Backup image path"}</span>
+                </Help>
                 <input
                   value={fields.path ?? ""}
                   onChange={(event) => setField("path", event.target.value)}
@@ -279,7 +286,9 @@ export function BrainAdminPanel({
                 />
               </label>
               <label className={FIELD_LABEL}>
-                Password (optional; defaults to VANT_BRAIN_PASSWORD)
+                <Help text="Optional password for the backup image. Leave blank to use VANT_BRAIN_PASSWORD from the pod environment.">
+                  <span>Password (optional; defaults to VANT_BRAIN_PASSWORD)</span>
+                </Help>
                 <input
                   type="password"
                   value={fields.password ?? ""}
@@ -293,19 +302,23 @@ export function BrainAdminPanel({
           ) : null}
 
           {warning ? (
-            <p className="mt-3 rounded border border-err/40 bg-err/10 p-2 text-xs text-err">
-              {warning}
-            </p>
+            <Help text={warning}>
+              <p className="mt-3 rounded border border-err/40 bg-err/10 p-2 text-xs text-err">
+                {warning}
+              </p>
+            </Help>
           ) : null}
 
-          <button
-            type="button"
-            onClick={() => void run()}
-            disabled={busy}
-            className="mt-3 rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep disabled:opacity-50"
-          >
-            {buttonText}
-          </button>
+          <Help text={needsConfirm ? "Write actions ask for review first. The confirm click sends the action to the pod." : "Send this read action to the pod and show its answer below."}>
+            <button
+              type="button"
+              onClick={() => void run()}
+              disabled={busy}
+              className="mt-3 rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep disabled:opacity-50"
+            >
+              {buttonText}
+            </button>
+          </Help>
           {out ? (
             <pre
               role={out.bad ? "alert" : "status"}

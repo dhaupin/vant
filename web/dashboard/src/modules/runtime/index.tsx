@@ -3,6 +3,7 @@ import { ApiError, exec } from "../../api";
 import { Refusal } from "../../frame/Refusal";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery } from "../../frame/conn";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
+import { Help } from "../../frame/Tooltip";
 
 /**
  * Module: runtime. Read-only view of the pod's compute runtimes: status,
@@ -17,6 +18,9 @@ const TOOLS = {
 
 const INTRO =
   "See which code runtimes this pod can use. This page only reads status; running code needs sudo authority and stays on the pod host.";
+
+const HEADER_HELP =
+  "The compute layer reports which language runtimes and connectors are available. This page is read-only; it never runs code.";
 
 export interface ComputeConnector {
   language: string;
@@ -139,11 +143,11 @@ export function normalizeComputeList(raw: unknown): string[] | null {
   return out;
 }
 
-function SummaryTile({ label, value }: { label: string; value: string | number }) {
+function SummaryTile({ label, value, help }: { label: string; value: string | number; help?: string }) {
   return (
     <div className="min-w-0 rounded-lg border border-line bg-surface p-3">
       <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
-        {label}
+        {help ? <Help text={help}>{label}</Help> : label}
       </p>
       <p className="mt-1 break-words text-lg font-semibold tabular-nums">{value}</p>
     </div>
@@ -167,13 +171,17 @@ function ConnectorRow({ connector }: { connector: ComputeConnector }) {
               : "rounded-full border border-err/40 bg-err/10 px-2 py-0.5 text-[10px] text-err"
           }
         >
-          {connector.loaded ? "Loaded" : "Not loaded"}
+          <Help text={connector.loaded ? "This connector loaded and can receive work." : "This connector is installed but did not load, so its runtimes cannot run."}>
+            {connector.loaded ? "Loaded" : "Not loaded"}
+          </Help>
         </span>
         {connector.version ? (
           <span className="text-[10px] text-ink-soft">Version {connector.version}</span>
         ) : null}
         <span className="text-[10px] text-ink-soft">
-          {connector.methods.length} method{connector.methods.length === 1 ? "" : "s"}
+          <Help text="The number of callable methods this connector reports for its language.">
+            {connector.methods.length} method{connector.methods.length === 1 ? "" : "s"}
+          </Help>
         </span>
       </div>
       {connector.error ? (
@@ -260,21 +268,27 @@ function RuntimeBody({ caps }: { caps: string[] }) {
     <div className="min-w-0">
       <div className="mt-4 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-lg font-semibold">Runtime</h1>
+          <h1 className="text-lg font-semibold"><Help text={HEADER_HELP}>Runtime</Help></h1>
           <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         </div>
-        <button
-          type="button"
-          onClick={refresh}
-          disabled={loading}
-          className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
-        >
-          {loading ? "Refreshing…" : "Refresh"}
-        </button>
+        <Help text="Reads the runtime status and function list from the pod again.">
+          <button
+            type="button"
+            onClick={refresh}
+            disabled={loading}
+            className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+          >
+            {loading ? "Refreshing…" : "Refresh"}
+          </button>
+        </Help>
       </div>
 
       <section className="mt-6 min-w-0" data-testid="runtime-status">
-        <h2 className="text-base font-semibold">Runtime status</h2>
+        <h2 className="text-base font-semibold">
+          <Help text="What the pod's compute layer reports about itself: name, version, available runtimes, and loaded connectors.">
+            Runtime status
+          </Help>
+        </h2>
         <p className="mt-0.5 text-xs text-ink-soft">
           What the pod&apos;s compute layer reports about itself.
         </p>
@@ -301,10 +315,19 @@ function RuntimeBody({ caps }: { caps: string[] }) {
               {status.data.version ? ` · version ${status.data.version}` : ""}
             </p>
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-              <SummaryTile label="Available runtimes" value={status.data.available.length} />
-              <SummaryTile label="Connectors loaded" value={loadedCount} />
+              <SummaryTile
+                label="Available runtimes"
+                help="Languages or runtimes the compute layer says it can run."
+                value={status.data.available.length}
+              />
+              <SummaryTile
+                label="Connectors loaded"
+                help="Connectors that loaded successfully out of all connectors the pod reports."
+                value={loadedCount}
+              />
               <SummaryTile
                 label="Functions"
+                help="How many compute functions the pod reports in its function list. A dash means that list did not load."
                 value={functionCount === null ? "—" : functionCount}
               />
             </div>
@@ -346,7 +369,11 @@ function RuntimeBody({ caps }: { caps: string[] }) {
       </section>
 
       <section className="mt-6 min-w-0" data-testid="runtime-functions">
-        <h2 className="text-base font-semibold">Functions available</h2>
+        <h2 className="text-base font-semibold">
+          <Help text="Names of the compute functions the pod reports. Running one needs sudo authority on the pod host.">
+            Functions available
+          </Help>
+        </h2>
         <p className="mt-0.5 text-xs text-ink-soft">
           What the pod reports for its compute list.
         </p>
@@ -392,7 +419,11 @@ function RuntimeBody({ caps }: { caps: string[] }) {
       </section>
 
       <section className="mt-6 rounded-lg border border-line bg-surface p-4 text-sm">
-        <h2 className="font-semibold">Running code stays on the pod host</h2>
+        <h2 className="font-semibold">
+          <Help text="This page only reads status. The compute eval and invoke tools live on the pod host and require sudo authority.">
+            Running code stays on the pod host
+          </Help>
+        </h2>
         <p className="mt-1 text-ink-soft">
           This page only reads runtime status and the function list. The pod&apos;s
           compute tools that run code need sudo authority and are not called here.
@@ -410,7 +441,7 @@ export default function Runtime() {
   if (!open) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">Runtime</h1>
+        <h1 className="text-lg font-semibold"><Help text={HEADER_HELP}>Runtime</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         <div className="mt-4">
           <NotConnected why="No account is signed in yet. Sign in to see runtimes." />
@@ -421,7 +452,7 @@ export default function Runtime() {
   if (!operatorSeat) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">Runtime</h1>
+        <h1 className="text-lg font-semibold"><Help text={HEADER_HELP}>Runtime</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         <div className="mt-4 rounded-lg border border-line bg-surface p-4 text-sm">
           <p className="font-medium">Viewing runtimes needs admin access</p>
@@ -438,7 +469,7 @@ export default function Runtime() {
     if (error.kind === "network") {
       return (
         <div>
-          <h1 className="text-lg font-semibold">Runtime</h1>
+          <h1 className="text-lg font-semibold"><Help text={HEADER_HELP}>Runtime</Help></h1>
           <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
           <div className="mt-4">
             <NotConnected why="The pod is not reachable, so runtime status cannot be shown." />
@@ -448,7 +479,7 @@ export default function Runtime() {
     }
     return (
       <div>
-        <h1 className="text-lg font-semibold">Runtime</h1>
+        <h1 className="text-lg font-semibold"><Help text={HEADER_HELP}>Runtime</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         <div className="mt-4">
           <Refusal error={error} onRetry={() => toolsQ.refetch()} />
@@ -459,7 +490,7 @@ export default function Runtime() {
   if (toolsQ.isPending) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">Runtime</h1>
+        <h1 className="text-lg font-semibold"><Help text={HEADER_HELP}>Runtime</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         <div className="mt-4">
           <PanelSkeleton rows={4} />
@@ -479,7 +510,7 @@ export default function Runtime() {
   if (caps.length === 0) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">Runtime</h1>
+        <h1 className="text-lg font-semibold"><Help text={HEADER_HELP}>Runtime</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         <div className="mt-4">
           <NotConnected why="This account cannot read runtime status on this pod. Use the pod host CLI instead." />

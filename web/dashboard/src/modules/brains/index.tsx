@@ -153,10 +153,21 @@ export default function Brains({ initialTab = "corpus" }: { initialTab?: Tab } =
     { id: "stack", label: "Stack and evolution", ok: hasAllowed(BRAIN_STACK_ACTIONS) },
     { id: "memory", label: "Memory", ok: hasAllowed(MEMORY_ACTIONS) },
   ];
+  const tabHelp: Record<Tab, string> = {
+    corpus: "List the notes in this pod's brain. Open a note row to read its text. JSON state files are left out.",
+    search: "Search notes and see results on a map. The Search depth panel below runs the pod's other search tools.",
+    ids: "Address actions and NSC9 keys. An NSC9 key names a saved note by its content.",
+    files: "Read, list, and load notes, and save or remove them with an operator seat.",
+    admin: "Backup, restore, and handler actions for brain files. Most need an operator seat.",
+    stack: "Read the brain stack and run stack, geometry, link, share, and evolution actions.",
+    memory: "Recall and store memory, locate geometric addresses, and clear the memory store. Most need an operator seat.",
+  };
 
   return (
     <div>
-      <h1 className="text-lg font-semibold">Brains</h1>
+      <Help text="Read and search the notes on this pod. Every result comes from the pod; saving notes, reading the full corpus, or changing the brain stack needs an operator seat.">
+        <h1 className="text-lg font-semibold">Brains</h1>
+      </Help>
       <p className="mt-1 text-sm text-ink-soft">
         Read and search the notes on this pod. Every result comes from the pod;
         saving notes, reading the full corpus, or changing the brain stack needs an
@@ -164,18 +175,19 @@ export default function Brains({ initialTab = "corpus" }: { initialTab?: Tab } =
       </p>
       <div className="mt-4 flex flex-wrap gap-2">
         {tabs.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => setTab(t.id)}
-            aria-pressed={tab === t.id}
-            className={`rounded-md border px-3 py-1 text-xs ${
-              tab === t.id ? "border-accent bg-accent/10 font-medium" : "border-line hover:bg-ink/5"
-            }`}
-          >
-            {t.label}
-            {!t.ok ? <span className="text-ink-soft">{" "}(not available)</span> : null}
-          </button>
+          <Help key={t.id} text={tabHelp[t.id]}>
+            <button
+              type="button"
+              onClick={() => setTab(t.id)}
+              aria-pressed={tab === t.id}
+              className={`rounded-md border px-3 py-1 text-xs ${
+                tab === t.id ? "border-accent bg-accent/10 font-medium" : "border-line hover:bg-ink/5"
+              }`}
+            >
+              {t.label}
+              {!t.ok ? <span className="text-ink-soft">{" "}(not available)</span> : null}
+            </button>
+          </Help>
         ))}
       </div>
       <div className="mt-6">
@@ -373,14 +385,16 @@ function Corpus({ caps }: { caps: ToolCap[] }) {
       {type === "refused" ? (
         <p role="alert" className="break-words rounded border border-err/40 bg-err/5 p-3 text-xs text-err">{opaque}</p>
       ) : null}
-      <button
-        type="button"
-        onClick={() => setAttempt((a) => a + 1)}
-        className="mt-3 rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
-        disabled={type === "loading"}
-      >
-        Refresh notes
-      </button>
+      <Help text="Ask the pod for the note list again.">
+        <button
+          type="button"
+          onClick={() => setAttempt((a) => a + 1)}
+          className="mt-3 rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+          disabled={type === "loading"}
+        >
+          Refresh notes
+        </button>
+      </Help>
     </div>
   );
 }
@@ -436,19 +450,23 @@ function Search({ caps }: { caps: ToolCap[] }) {
   return (
     <div>
       <div className="flex gap-2">
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") void run();
-          }}
-          placeholder="Search your notes"
-          aria-label="Search your notes"
-          className="flex-1 rounded border border-line bg-surface px-3 py-1.5 text-sm outline-none focus:border-accent"
-        />
-        <button type="button" onClick={() => void run()} disabled={type === "loading" || !query.trim()} className="rounded bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep disabled:opacity-50">
-          {type === "loading" ? "Searching…" : "Search"}
-        </button>
+        <Help text="Words or a phrase to search for in this pod's notes. Press Enter or choose Search.">
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") void run();
+            }}
+            placeholder="Search your notes"
+            aria-label="Search your notes"
+            className="flex-1 rounded border border-line bg-surface px-3 py-1.5 text-sm outline-none focus:border-accent"
+          />
+        </Help>
+        <Help text="Send the search to the pod and show the matching notes and map below.">
+          <button type="button" onClick={() => void run()} disabled={type === "loading" || !query.trim()} className="rounded bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep disabled:opacity-50">
+            {type === "loading" ? "Searching…" : "Search"}
+          </button>
+        </Help>
       </div>
       {!query.trim() ? (
         <p className="mt-1 text-xs text-ink-soft">Enter a word or phrase to search your notes.</p>
