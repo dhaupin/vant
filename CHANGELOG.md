@@ -30,6 +30,16 @@ Re-vendored at `2584986` (2026-12-20) with every `[vant-vendor]` patch re-applie
 
 Pins: `mycelium-pin` 15/15 (it grades `VENDOR.json` - a half-finished re-vendor now fails by hash), `git-vector` 11/11, `vector-mode-parity` 6/6, and the eight other vector suites green. The writer still emits `MYCS3` with the same manifest serialization, so committed fixtures stay readable.
 
+### Round 294: The lock wait was the window pass 293 could not see
+
+**A save superseded while WAITING for a contended lock still wrote.** Pass 293 cancels a save at queue entry, but the lock is the one window that check cannot cover: a save that has already asked for the lock sits in `withLock`'s wait while a newer mutation queues behind it, then acquires and writes a snapshot the newer save is about to write again. Measured with a held lock: a two-save burst on a contended lock took the lock twice and wrote the roster **twice**.
+
+The body now re-checks the generation at entry and returns `'superseded'` without writing, so the burst is one write whether or not the lock is contended. The check is at body entry because the body is synchronous: once `_mergeRosterNewcomers` runs, no other JS can run before the write, so this is the last instant a save can be cancelled rather than the first convenient one.
+
+Two properties make the skip safe, both pinned. A contended save with **no** newer save still writes (the skip is not spurious - the check is a generation compare, not "someone else has the lock"). And a skip **never clears `_dirty`**: the mutation has not landed, and if the save that owns it is then refused, `flushAgents()`/`beforeExit` must still retry. The trade-off is stated plainly: a refused newest save now leaves the mutation to the retry path instead of landing it from the superseded save's write, which is the durability contract pass 116 established.
+
+Pins: `tests/agents-save-coalesce.test.js` 8/8 - pins 4 and 5 (the skip, and the skip that must not clear `_dirty`) fail against pass 293 alone with 2 writes and 1 write respectively.
+
 ### Round 293: A roster save nobody was waiting for is a cancellation, not a write
 
 **A burst of mutations took the lock once per mutation, for a snapshot only the last one could make true.** `_saveAgents()` writes the whole roster (`_agents`, read under the lock, pass 95), so of N queued saves the first N-1 wrote a snapshot the last one was about to replace - measured: `Promise.all` of six saves took the lock six times, and each acquisition is a chance to lose a race it never needed to run.

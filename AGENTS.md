@@ -3310,3 +3310,19 @@ the feed against the tree - but CI's `lint:home` (stat truth) and `sweep (3)`'s
 `gen-stats-check.test.js` both failed on the pushed head (`libModules` 263 vs 265, `testSuites` 836
 vs 839). Resolve a generated-feed conflict by running the generator (`node
 web/home/scripts/gen-stats.mjs`) and committing its output; the generator is the resolution.
+
+## Discovery: 2026-12-17 - Round 294: the lock wait is a cancellation window too
+
+Pass 293 cancelled a roster save at **queue entry** and stopped there. The lock is the window that check cannot see: a save already inside `withLock`'s *wait* acquires the lock after a newer save has queued, and then writes a snapshot the newer save writes again. Measured with a held lock: a two-save burst took the lock twice and wrote **twice**.
+
+`_saveAgents` now re-checks `_saveGeneration` at **body entry** and returns `'superseded'` without writing. Body entry is the right place because the body is synchronous - `_mergeRosterNewcomers`, the write and `_dirty = false` run with no yield - so body entry is the last instant a save can be cancelled, not merely a convenient one.
+
+Two things keep the skip honest:
+
+- **A contended save with no newer save still writes.** The check is a generation compare, never "the lock was busy" - otherwise a contended save would skip a write nobody else was going to make.
+- **A skip never clears `_dirty`.** The mutation has not landed; if the save that owns it is then refused, `flushAgents()`/`beforeExit` must still retry. The trade-off, stated rather than hidden: a refused newest save now leaves the mutation to the retry path instead of landing it from the superseded save's write.
+
+### Testing laws learned this round
+- **A "waiting" window needs the wait modelled, not a slow body.** Holding *inside* the lock body (`holdMs` before `realWithLock`) simulates a lock wait; holding after acquisition would model a different window that cannot exist here, because the body never yields.
+- **A patched refusal must outlive the call that installs it.** The save that will be refused runs *later* (chained behind the held one), so restoring `lock.withLock` right after `_saveAgents()` returned let it use the real lock and write. Install, await both, then restore.
+- **`FileStorage.write` is synchronous**, so a counting wrapper must be too - an async wrapper would release the lock before the write finished and quietly change the thing under test.
