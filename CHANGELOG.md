@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 298: Three things a stone has to be able to say (T1013/T1014/T1015, vant#792)
+
+**vant#792's remaining requirements were all the same shape: a stone that cannot state something is a file, not a proof.** Three of them landed together.
+
+**A stone is a memory, not a keyring (req 5).** The plaintext is now scanned before it is encrypted. A brain carrying a live credential refuses to mint, and the refusal names the record and the shape (`github-token at brainStorage.brains.vant.files[3].content`) without echoing the secret. `--allow-secrets` is the deliberate override for a private stone. Calibration is the other half of the feature: a PEM header held as a source constant is not a key and prose about tokens is not a leak, so neither refuses a mint - a scanner that cries on those trains everyone to pass the override. `refresh` runs the same scan, so a token that landed in the brain since the last seal is caught at the next re-seal.
+
+**A stone records the state it describes, and drift is a verdict (req 3).** Every stone now carries `state: { repo, commit, branch, version }`, with any credential stripped out of the remote URL. `vant horcrux drift <stone>` compares that to the tree reading it and answers `current` (0), `drifted` (1: commits behind, a version bump without a re-seal, or both), `foreign` (2: a different repo), `unclaimed` (2: minted before the state existed - never a pass) or `unreadable` (2). `--max-behind N` is the operator's tolerance; the default is 0. A host repo can gate on the exit code directly, which is the whole point: the receipt and the tree cannot disagree.
+
+**The resume contract is in the runtime, not in each repo (req 4).** `vant resume` prints the ordered reads a resuming agent needs (identity, start, goals, lessons, preferences, errors, then the proof), resolved against this install in dual mode - the brain's own copy wins, the public template answers when the brain has none. The proof step finds the newest real stone in the brain and verifies it, so the briefing says whether the artifact you would restore from still matches its claim. It also prints what to re-derive rather than trust (git since the stone, the wall, the ledger rows) and what never to trust without a check. `vant resume --check` is the gate: exit 1 unless every canonical read exists and the stone verifies. `vant resume --json` answers the same contract as data.
+
+**The crashtest pack caught the gate failing open.** Run outside a checkout, `gitState` finds no repo, so a stone describing another repo compared against nothing and answered `current`. Nothing to compare is never a pass, so there is now an `unknown` verdict (exit 2, code `HORCRUX_DRIFT_UNKNOWN`) for a tree with no readable git state, pinned in `tests/stone-drift.test.js` D11/D12 and attacked from the outside by the `stone-drift-and-resume-refuse` pack row, which is REFUSED (it was EXPLOITED before the fix).
+
+**`refresh` carried the scope footgun `create` had.** Round 297 fixed `create` and left `refresh` sweeping every brain in a multi-brain tree, which is the same artifact by a different verb. It now resolves through `transform.resolveStoneScope()` too: unscoped refuses, `--brains <names>` scopes, `--brains all` re-seals the install.
+
+- New: `lib/stone-secrets.js` (the seal-time scan), `lib/stone-drift.js` (state + verdict), `lib/resume.js` (the contract), `bin/resume.js` (the verb).
+- Codes: `HORCRUX_SECRET_DETECTED` (400), `HORCRUX_DRIFT` / `HORCRUX_FOREIGN_STONE` (409).
+- Pins: `tests/stone-secrets.test.js` 11/11 (P1-P11), `tests/stone-drift.test.js` 10/10 (D1-D10), `tests/resume-contract.test.js` 11/11 (R1-R11). The end-to-end pins matter most: a brain holding a token cannot be sealed, a patched commit reads `drifted` at exit 1, and a contract with a missing read or an unverified stone is not `ok`.
+- Docs: [Horcrux](/vant/memory/horcrux) gains the keyring rule and the drift table; [Resume Contract](/vant/memory/resume-contract) is a new page.
+
 ### Round 297: A stone names its scope (T1011-VANT-0F67H cont., vant#792)
 
 **`vant horcrux create` in a tree with more than one brain swept EVERY brain into the stone.** A stone is a brain backup; a multi-brain stone is a full-install archive wearing that name, and a restore then wrote every unrelated project back into the tree. The default was the footgun: silence meant "all of them".

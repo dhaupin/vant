@@ -798,3 +798,6 @@ This is the working pass ledger through pass 354 (2026-10-25). Newer work is rec
 | T1010-VANT-SVAQR | the 403 deferral had no consumer: a retryable deferral was one attempt, and the ladder ignored the server wait | landed |
 | T1011-VANT-0F67H | a stone carried a carrier digest and no content claim, and no verb graded a stone or restored it | landed |
 | T1012-VANT-Q3WSD | an unscoped stone swept every brain in the tree, so a restore wrote unrelated projects back | landed |
+| T1013-VANT-8HZQD | a stone recorded no state, so nothing could tell it had fallen behind the tree | landed |
+| T1014-VANT-LK4RM | a stone would seal a live credential and publish it beside a public password | landed |
+| T1015-VANT-V7NPX | the resume order lived in one agent's head, not in the runtime | landed |

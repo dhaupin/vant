@@ -67,6 +67,10 @@ Usage:
                                          (fresh brain snapshot, same path —
                                          without this, point-in-time boot
                                          backups go stale forever)
+  vant horcrux drift <stone>             Compare the state a stone records
+                                         (repo, commit, branch, version) to
+                                         this tree. Exit 0 current, 1 drifted,
+                                         2 unclaimed/foreign/unreadable.
   vant horcrux verify [stone]             Verify a STONE (#792): recompute the
                                          carrier digest, the plaintext brain
                                          digest and the brain count, and compare
@@ -476,7 +480,23 @@ terminal and no password is given, create refuses instead of waiting.`);
             console.log('Payload scope: ' + scope.brains.join(', ')
                 + ' (the only brain here; --brains all captures every brain)');
         }
-        const result = await transform.toHorcrux(outputPath, { password, templateStyle, brains: brainsFilter, trustedOutputPath: true });
+        // (#792 req 5) a stone is a memory, not a keyring: the plaintext is
+        // scanned before sealing and a live credential refuses the mint.
+        const allowSecrets = args.includes('--allow-secrets');
+        if (allowSecrets) {
+            console.error('⚠️  --allow-secrets: a credential will be sealed into this stone.');
+            console.error('    Only do this for a PRIVATE stone. A stone in a repo is published.');
+        }
+        let result;
+        try {
+            result = await transform.toHorcrux(outputPath, { password, templateStyle, brains: brainsFilter, allowSecrets, trustedOutputPath: true });
+        } catch (e) {
+            if (e && e.code === 'HORCRUX_SECRET_DETECTED') {
+                console.error('❌ ' + e.message);
+                process.exit(1);
+            }
+            throw e;
+        }
         
         console.log('\n✅ Created!');
         console.log('Path:', result.path);
@@ -599,18 +619,35 @@ terminal and no password is given, create refuses instead of waiting.`);
         }
 
         const transform = require('../lib/transform');
-        // (issue #219) optional payload scope for refresh: refresh normally
-        // re-gathers ALL brains (same contract as create); a --brains filter
-        // scopes this stone the same way create does.
-        let brainsFilter = null;
+        // (#792) refresh RE-GATHERS the live brain, so it carries the same
+        // payload-scope law as create: an unscoped refresh in a multi-brain
+        // tree is a refusal, and --brains all is the explicit full sweep.
         const _brainsIdx2 = args.indexOf('--brains');
-        if (_brainsIdx2 >= 0) {
-            brainsFilter = String(args[_brainsIdx2 + 1] || '').split(',').map((s) => s.trim()).filter(Boolean);
-            if (brainsFilter.length === 0) {
-                console.error('❌ --brains resolved to zero names');
-                process.exit(1);
-            }
-            console.log('Payload scope: only ' + brainsFilter.join(', '));
+        const _scopeArg2 = _brainsIdx2 >= 0 ? args[_brainsIdx2 + 1] : null;
+        if (_brainsIdx2 >= 0 && (!_scopeArg2 || _scopeArg2.startsWith('-'))) {
+            console.error('❌ --brains needs a value: <names> or all');
+            process.exit(1);
+        }
+        let scope2;
+        try {
+            scope2 = transform.resolveStoneScope(_scopeArg2);
+        } catch (e) {
+            console.error('❌ ' + e.message);
+            process.exit(1);
+        }
+        const brainsFilter = scope2.brains;
+        if (scope2.scope === 'all') {
+            console.log('Payload scope: every brain (' + scope2.available.length + ')');
+        } else if (scope2.scope === 'list') {
+            console.log('Payload scope: only ' + scope2.brains.join(', '));
+        } else {
+            console.log('Payload scope: ' + scope2.brains.join(', ')
+                + ' (the only brain here; --brains all captures every brain)');
+        }
+        const allowSecrets2 = args.includes('--allow-secrets');
+        if (allowSecrets2) {
+            console.error('⚠️  --allow-secrets: a credential will be sealed into this stone.');
+            console.error('    Only do this for a PRIVATE stone. A stone in a repo is published.');
         }
         // (pass 23) Shared safe-write flow via lib/horcrux-safe.js:
         // tmp → round-trip validate → rename. Also cwd-safe: the helper
@@ -631,7 +668,8 @@ terminal and no password is given, create refuses instead of waiting.`);
             templateStyle: _artPack,
             brains: brainsFilter,
             // (#195) Optional art pack carried through for the encode step.
-            encode: (rel, o) => transform.toHorcrux(rel, { password: o.password, templateStyle: o.templateStyle || null, brains: o.brains }),
+            allowSecrets: allowSecrets2,
+            encode: (rel, o) => transform.toHorcrux(rel, { password: o.password, templateStyle: o.templateStyle || null, brains: o.brains, allowSecrets: o.allowSecrets === true }),
             decode: (rel, o) => transform.validateHorcruxFile(rel, { password: o.password }),
             validate: (check) => (check && check.valid !== false)
                 ? true
@@ -640,6 +678,58 @@ terminal and no password is given, create refuses instead of waiting.`);
         console.log('\n✅ Refreshed!');
         console.log('Path:', target);
         console.log('Timestamp:', new Date(Date.now()).toISOString());
+    } else if (subcmd === 'drift') {
+        // (#792 req 3) The stone records the state it describes (repo, commit,
+        // branch, version) and this gate compares it to the tree reading it. A
+        // stone is point-in-time; without this check nothing tells you the tree
+        // moved 40 commits or a version bump shipped without a re-seal.
+        // Exit codes: 0 current, 1 drifted, 2 unclaimed/foreign/unreadable.
+        if (!args[1] || args[1] === '-h' || args[1] === '--help') {
+            console.log(`vant horcrux drift <stone> [--max-behind N] [--json]
+
+  Compares the state a stone records (repo, commit, branch, version) to this tree.
+  Exit 0 current, 1 drifted, 2 unclaimed/foreign/unreadable.
+
+  --max-behind N   how many commits behind HEAD is tolerated (default 0)
+  --json           machine-readable verdict, for a host repo's CI`);
+            process.exit(args[1] === '-h' || args[1] === '--help' ? 0 : 2);
+        }
+        const stonePath = args[1];
+        let password = process.env.VANT_BRAIN_PASSWORD || null;
+        if (!password) {
+            const secret = require('../lib/secret');
+            password = secret.resolveFilenamePassword ? secret.resolveFilenamePassword(stonePath) : null;
+        }
+        const mbIdx = args.indexOf('--max-behind');
+        const maxBehind = mbIdx >= 0 ? parseInt(args[mbIdx + 1], 10) : 0;
+        const drift = require('../lib/stone-drift');
+        const d = drift.driftStone(stonePath, {
+            password,
+            maxBehind: Number.isFinite(maxBehind) ? maxBehind : 0
+        });
+
+        if (args.includes('--json')) {
+            console.log(JSON.stringify(d, null, 2));
+        } else {
+            console.log('Stone drift: ' + d.status.toUpperCase());
+            if (d.recorded) {
+                console.log('   recorded: ' + [d.recorded.repo, d.recorded.branch, d.recorded.commit ? d.recorded.commit.slice(0, 12) : null, d.recorded.version].filter(Boolean).join(' '));
+            }
+            console.log('   live:     ' + [d.live.repo, d.live.branch, d.live.commit ? d.live.commit.slice(0, 12) : null, d.live.version].filter(Boolean).join(' '));
+            if (d.behind !== null) console.log('   behind:   ' + d.behind + ' commit(s)');
+            for (const reason of d.reasons) console.log('   - ' + reason);
+            if (d.status === 'current') console.log('   The stone describes this tree.');
+            if (d.status === 'drifted') console.log('   Re-seal it: vant horcrux refresh --brains <names>');
+            if (d.status === 'unclaimed') console.log('   Re-seal it to record the state it describes.');
+            if (d.status === 'foreign') console.log('   This stone belongs to another repo.');
+            if (d.status === 'unknown') console.log('   Run this from a checkout (or a clone of it): with no git state the stone cannot be compared.');
+            if (d.error) console.error('   ' + d.error);
+        }
+
+        if (d.status === 'current') process.exit(0);
+        if (d.status === 'drifted') process.exit(1);
+        process.exit(2);
+
     } else if (subcmd === 'verify') {
         // (#792) `verify <stone>` grades a STONE: the carrier digest, the
         // plaintext brain digest and the brain count, against the claim the

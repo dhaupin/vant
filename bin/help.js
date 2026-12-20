@@ -473,8 +473,13 @@ See: vant geometry --help`,
     },
     horcrux: {
         desc: 'Backup/restore brain to images',
-        usage: 'vant horcrux inspect|restore|create|refresh',
+        usage: 'vant horcrux inspect|restore|create|refresh|verify|drift',
         detail: 'Encrypted brain-in-an-image backup and restore.\nSee: docs/reference/cli'
+    },
+    resume: {
+        desc: 'The resume contract',
+        usage: 'vant resume [--check] [--json] [--brain <name>]',
+        detail: 'What a resuming agent reads first, in order, and what it must\nre-derive rather than trust. --check gates on a verified stone.\nSee: docs/memory/resume-contract'
     },
     msg: {
         desc: 'Message handling',

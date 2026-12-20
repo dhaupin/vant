@@ -3422,3 +3422,18 @@ restored a stone it created - "we have stones" and "our stones work" were the sa
   what the artifact becomes in a shared tree, and make silence an answer, not a sweep.
 - `node script.js | tail` reports TAIL's exit code: a failing census looked green until run
   without the pipe. Grade the exit code of the process, not of the pipe.
+- A proof that cannot say WHICH claim broke is a hash, not a verdict. A stone now records
+  `state: {repo, commit, branch, version}` and `vant horcrux drift` answers `current` / `drifted`
+  (commits behind, or a version bump without a re-seal) / `foreign` / `unclaimed` / `unreadable`,
+  with exit codes 0/1/2. `unclaimed` is its own answer: a stone minted before the state existed
+  has nothing to compare, and "nothing to compare" must never read as a pass.
+- A scanner that cries on the repo's own constants trains everyone to pass the override. The
+  seal-time credential scan refuses a live token but NOT a PEM header held as a source constant
+  (`lib/agent-keys.js`) and not prose about tokens; both directions are pinned, because the
+  override (`--allow-secrets`) is only a gate while it is rarely used.
+- The fs census ratchet refuses GROWTH (`E_FS_CENSUS_GROWTH`), so a new module must reach the
+  disk through `lib/primitives.js` (`readFileSync`, `readdirSync`, `atomicWriteFile`). Two
+  migrations in the same commit (release-verify to `primitives.readFileSync`, resume to
+  `primitives.readdirSync`) paid for the new call sites and the census went DOWN to 97/675.
+  `lib/stone-drift.js` needs `child_process` for `git rev-parse`; that is a ledger row in
+  `scripts/audit-runtime.js`, not a silent require.

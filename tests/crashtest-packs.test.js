@@ -2103,6 +2103,12 @@ const EXPECTED = {
         // per-agent 0 freeze granted 1000, maxHolds: 0 granted 100. Pure lib
         // row, strict REFUSED.
         'escrow-zero-budget-freeze': 'REFUSED',
+        // (T1013/T1015) a stone recorded no state and nothing graded a resume:
+        // a foreign stone must answer foreign (not current), an unclaimed one
+        // unclaimed, a missing one unreadable, a version bump drifted; and a
+        // resume contract with no canonical reads must not be ok. Pure lib row,
+        // strict REFUSED.
+        'stone-drift-and-resume-refuse': 'REFUSED',
         // (T1006) separation of duties (mycelium's subagent rule): a worker's
         // approve() was a rubber stamp - the work layer recorded approvedBy and
         // never compared it with the agent that did the work. A self sign-off

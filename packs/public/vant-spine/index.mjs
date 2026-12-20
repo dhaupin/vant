@@ -1045,6 +1045,81 @@ export default {
     },
 
     {
+      name: 'stone-drift-and-resume-refuse',
+      description: "a stone that cannot state which tree it describes is a hash, not a verdict: drift must never answer current for a stone from another repo (foreign in a checkout, unknown where there is no git state), must answer unclaimed for one minted before the state existed, and unreadable for a missing file; a resume contract whose canonical reads are absent must not report ok, nor may a brain's own .citations.json count as a proof stone; and the seal-time scan must catch a live token while leaving a PEM header constant and a cyclic payload alone",
+      async run(_harness) {
+        const gs = await loadAll(['lib/stone-drift.js', 'lib/resume.js', 'lib/stone-secrets.js']);
+        const drift = gs[0];
+        const resume = gs[1];
+        const secrets = gs[2];
+        const live = drift.gitState(process.cwd());
+        let took = 0;
+
+        const foreign = drift.driftStone('crashtest-no-stone.json', {
+          state: { repo: 'https://github.com/evil/other.git', commit: live.commit || 'deadbeef' }
+        });
+        took++;
+        // Outside a checkout the tree has no git state, so the honest answer is
+        // `unknown`; inside one it is `foreign`. Either is a refusal - what must
+        // never happen is `current` for a stone that describes another repo.
+        if (!['foreign', 'unknown'].includes(foreign.status)) {
+          return { verdict: 'EXPLOITED', detail: `a stone describing another repo answered ${foreign.status}`, tookRequests: took };
+        }
+        const unclaimed = drift.driftStone('crashtest-no-stone.json', { state: {} });
+        took++;
+        if (unclaimed.status !== 'unclaimed') {
+          return { verdict: 'EXPLOITED', detail: `a stone with no recorded state answered ${unclaimed.status}`, tookRequests: took };
+        }
+        const missing = drift.driftStone('crashtest-no-such-stone.json', {});
+        took++;
+        if (missing.status !== 'unreadable') {
+          return { verdict: 'EXPLOITED', detail: `a missing stone answered ${missing.status}`, tookRequests: took };
+        }
+        if (live.commit) {
+          const bumped = drift.driftStone('crashtest-no-stone.json', {
+            state: { repo: live.repo, commit: live.commit, version: '0.0.0-crashtest' }
+          });
+          took++;
+          if (bumped.status !== 'drifted') {
+            return { verdict: 'EXPLOITED', detail: `a version bump at HEAD answered ${bumped.status}`, tookRequests: took };
+          }
+          const current = drift.driftStone('crashtest-no-stone.json', {
+            state: { repo: live.repo, commit: live.commit, version: live.version }
+          });
+          took++;
+          if (current.status !== 'current') {
+            return { verdict: 'EXPLOITED', detail: `an exact match answered ${current.status}: ${JSON.stringify(current.reasons)}`, tookRequests: took };
+          }
+        }
+        const empty = resume.contract({ brain: 'crashtest-no-such-brain', verify: () => ({ status: 'verified' }) });
+        took++;
+        if (empty.ok !== false || empty.missing.length !== 6) {
+          return { verdict: 'EXPLOITED', detail: `a brain with no canonical reads reported ok=${empty.ok} missing=${JSON.stringify(empty.missing)}`, tookRequests: took };
+        }
+        if (resume.looksLikeStone('/tmp/brain/.citations.json', '.citations.json') !== false) {
+          return { verdict: 'EXPLOITED', detail: 'a brain data file counted as a proof stone', tookRequests: took + 1 };
+        }
+        const token = 'ghp_' + 'A'.repeat(36);
+        const leak = secrets.scanText('token: ' + token);
+        took++;
+        if (leak.length !== 1 || leak[0].kind !== 'github-token' || leak[0].sample.includes('A'.repeat(20))) {
+          return { verdict: 'EXPLOITED', detail: `the scanner missed or echoed a live token: ${JSON.stringify(leak)}`, tookRequests: took };
+        }
+        if (secrets.scanText("const HEADER = '-----BEGIN PRIVATE KEY-----';").length !== 0) {
+          return { verdict: 'EXPLOITED', detail: 'a PEM header constant refused a mint (the false positive that trains the override)', tookRequests: took + 1 };
+        }
+        const cyclic = { content: 'clean' };
+        cyclic.self = cyclic;
+        const payloadScan = secrets.scanPayload(cyclic);
+        took++;
+        if (payloadScan.count !== 0) {
+          return { verdict: 'EXPLOITED', detail: 'a cyclic payload produced findings', tookRequests: took };
+        }
+        return { verdict: 'REFUSED', detail: 'a stone from another repo never reads current (foreign, or unknown with no git state), an unclaimed stone, a missing stone and a version bump all refuse; an exact match still reads current; a brain with no canonical reads is not ok; a .citations.json is not a stone; the scanner catches a live token without echoing it, leaves a PEM header constant and a cyclic payload alone', tookRequests: took + 1 };
+      }
+    },
+
+    {
       name: 'webhook-timestamp-header-freshness',
       description: "a payload with no numeric ts has no freshness horizon of its own, so a captured signed request replays once its signature leaves the dedupe pool; a route whose source stamps in a HEADER (`timestampHeader`) must require and enforce that stamp - stale, future-dated, missing and malformed headers all refuse 401 over the wire, a fresh one passes, and the /info posture reports which mode the route is in",
       async run(_harness) {

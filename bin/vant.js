@@ -160,6 +160,9 @@ const COMMANDS = {
     
     // Brain horcrux (backup/restore)
     horcrux: 'horcrux.js',
+
+    // The resume contract (vant#792 req 4): what a resuming agent reads first
+    resume: 'resume.js',
     
     // Era — the resumable incarnation ledger (issues #177-#179)
     era: 'era.js',
@@ -672,6 +675,7 @@ Brain:
   vant resolution Thought resolution
   vant lock       Brain write lock (acquire/release/status)
   vant horcrux    Backup/restore brain to images
+  vant resume     The resume contract: what to read first, what to re-derive
   vant stego      Stego brain recovery
   vant migrate    Brain layout versioning (--status | --dry-run | --apply)
   vant wal        Storage crash-recovery journal (--status | --drill | --reset <basePath>)

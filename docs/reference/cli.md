@@ -85,12 +85,7 @@ vant lock install --force   # Take a live lock and record the takeover
 vant lock install --release # Remove this process's own install lock
 ```
 
-`vant lock install` reports the lock the write entry points take: an MCP write
-tool, `vant migrate --apply`, `vant migrate --rollback` and `vant erase --apply`
-hold it for the length of their write. A second process is refused with the
-holder's pid and the other install root; a read tool, a migration preview and an
-erase plan are never refused. A refusal names the holder, and `--force` is the
-override that records the takeover in the audit ledger.
+`vant lock install` reports the lock the write entry points take: an MCP write tool, `vant migrate --apply`, `vant migrate --rollback` and `vant erase --apply` hold it for the length of their write. A second process is refused with the holder's pid and the other install root; a read tool, a migration preview and an erase plan are never refused. A refusal names the holder, and `--force` is the override that records the takeover in the audit ledger.
 
 `vant migrate` notes:
 
@@ -312,6 +307,7 @@ Clients authenticate with `X-API-Key: <key>` or `Authorization: Bearer <key>`.
 | `vant s3` | S3-compatible remote storage (S3, R2, MinIO, B2) |
 | `vant backup` | Brain backup and restore (`create`, `restore`, `list`, `validate`, `info`, `schedule`) |
 | `vant horcrux` | Backup/restore brain to images |
+| `vant resume` | The resume contract: what to read first, what to re-derive |
 | `vant transform` | Data gather and horcrux packaging |
 | `vant compress` | Entropy encoder for brain files (.vpatch) |
 | `vant stego` | Image steganography CLI: brain `snapshot`/`recover`, `capacity`, `upload` (`bin/stego.js`) |
@@ -369,12 +365,32 @@ vant backup schedule [start|stop|status]  # in-process backup scheduler
 
 vant horcrux inspect [path] [password]
 vant horcrux restore [path] [password]
-vant horcrux create [path] [password] [--brains <a,b>|all]
+vant horcrux create [path] [password] [--brains <a,b>|all] [--allow-secrets]
                                          # payload scope is REQUIRED in a tree
                                          # with more than one brain (#792):
                                          # <a,b> seals those, all seals the
                                          # install, and silence refuses
-vant horcrux refresh [password] [--brains <a,b>]         # regenerate boot horcrux in place
+                                         # a live credential refuses the seal;
+                                         # --allow-secrets is the private-stone
+                                         # override
+vant horcrux refresh [password] [--brains <a,b>|all] [--allow-secrets]
+                                         # regenerate boot horcrux in place;
+                                         # same scope law and same scan as create
+vant horcrux verify <stone>              # carrier digest + plaintext brain
+                                         # digest + brain count, against the
+                                         # claim recorded at create (#792)
+                                         # exit 0 verified, 1 mismatch, 2 unclaimed
+vant horcrux drift <stone> [--max-behind N] [--json]
+                                         # the state the stone records (repo,
+                                         # commit, branch, version) vs this tree
+                                         # exit 0 current, 1 drifted, 2 foreign/
+                                         # unclaimed/unreadable
+
+vant resume [--check] [--json] [--brain <name>]
+                                         # the ordered reads for a resuming
+                                         # agent, plus what to re-derive rather
+                                         # than trust; --check exits 1 unless
+                                         # every read exists and the stone verifies
 
 vant transform gather [--brains <a,b>]   # issue #219 payload scope: captures ONLY those brains
 vant transform full [--brains <a,b>]     # everything, same filter

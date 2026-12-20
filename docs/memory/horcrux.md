@@ -40,6 +40,48 @@ With no `--brains` in a multi-brain tree the command refuses and names the brain
 
 `vant snapshot` and `vant transform gather|full|backup` keep their documented full sweep: those verbs are install-wide by design, and `--brains` narrows them when you want that. `vant transform horcrux` mints a stone, so it takes the same explicit scope as `create`.
 
+## A stone is a memory, not a keyring
+
+The `p_` convention makes a stone's password public metadata, which is right for a stone that lives in a public repo, and only stays right while the boundary is explicit. So the plaintext is scanned before it is sealed. A brain that carries a live credential refuses to mint:
+
+```bash
+vant horcrux create brain.svg pw --brains vant
+# refusing to seal a credential: 1 record(s) match a live token shape
+# (first: github-token at brainStorage.brains.vant.files[3].content)
+```
+
+The refusal names the record and the shape and never echoes the secret. `--allow-secrets` is the deliberate override, for a private stone where you mean it. The scan covers private key blocks, AWS access keys, GitHub, Slack, Google, npm and provider keys, and bearer tokens. A PEM header held as a source constant is not a key, and prose about tokens is not a leak, so neither refuses a mint.
+
+The same rule for anyone publishing a stone: the README states the password, the rule states that no credential is inside, and the seal-time scan is what makes that claim checkable rather than aspirational.
+
+## Drift (is this stone describing this tree?)
+
+A stone is point-in-time, so it records the state it describes: `repo`, `commit`, `branch` and `version`. `vant horcrux drift` compares that to the tree reading it:
+
+```bash
+vant horcrux drift brain.svg
+vant horcrux drift brain.svg --max-behind 5 --json
+```
+
+| Verdict | Meaning | Exit |
+|---|---|---|
+| `current` | same repo, same commit, same version | 0 |
+| `drifted` | commits behind, a version bump without a re-seal, or both | 1 |
+| `foreign` | the stone describes a different repo | 2 |
+| `unclaimed` | minted before the state was recorded, nothing to compare | 2 |
+| `unreadable` | not a stone, wrong password, or absent | 2 |
+| `unknown` | this tree has no readable git state, so the stone cannot be compared | 2 |
+
+`--max-behind N` is the operator's tolerance; the default is 0, so a stone must be at HEAD. A version bump always fails, because that is the case where a release shipped without a re-seal. A stone with no recorded state never reads as a pass: `unclaimed` is its own answer. Neither is `unknown`, which is what the gate says when it is run outside a checkout: nothing to compare is not the same as a match, and the crashtest pack found the difference by running the gate where git had nothing to say.
+
+A host repo can gate on it directly. The receipt and the tree cannot disagree:
+
+```yaml
+- run: npx vant horcrux drift horcrux/stone-p_pw.svg
+```
+
+The remote URL is recorded with any credential stripped, so a token in `origin` never enters a stone.
+
 ## Refresh (keep it current)
 
 A horcrux is a point-in-time snapshot; the live brain drifts from it every session. Regenerate the discovered boot horcrux IN PLACE with fresh state:
@@ -49,6 +91,8 @@ vant horcrux refresh
 ```
 
 `refresh` tries the positional argument (deprecated on the CLI), then `VANT_BRAIN_PASSWORD`, then `lib/secret.js`, then the boot-convention `p_<password>` filename. Run this after meaningful brain changes if you rely on horcrux restore for disaster recovery.
+
+`refresh` re-gathers the live brain, so it carries the same payload-scope law as `create`: an unscoped refresh in a multi-brain tree refuses, `--brains <names>` scopes it, and `--brains all` re-seals the whole install. It runs the seal-time credential scan too, so a token that landed in the brain since the last seal is caught at the next refresh.
 
 ## Restore
 
@@ -83,15 +127,13 @@ Reports whether the file holds a valid horcrux payload and which formats it cont
 
 ## Verify a stone
 
-`inspect` proves the carrier decodes. `verify <stone>` proves the brain inside is
-the brain that was captured:
+`inspect` proves the carrier decodes. `verify <stone>` proves the brain inside is the brain that was captured:
 
 ```bash
 vant horcrux verify models/public/vant/boot/axolotl-p_axolotl2026.svg
 ```
 
-It prints two digests and a count, then grades them against the claim the stone
-recorded at create:
+It prints two digests and a count, then grades them against the claim the stone recorded at create:
 
 ```text
 carrier:  sha256:<the file's bytes>          what a README pins
@@ -99,17 +141,11 @@ content:  sha256:<the plaintext brain>       one line per file: <brain>|<path>|<
 brains:   1                                  how many brains the stone holds
 ```
 
-Exit codes: `0` verified, `1` mismatch or unreadable, `2` no claim recorded (a
-stone minted before the claim existed - the digests are reported, but there is
-nothing to compare them with, which is not a pass). Re-seal such a stone with
-`vant horcrux refresh` to attach the claim.
+Exit codes: `0` verified, `1` mismatch or unreadable, `2` no claim recorded (a stone minted before the claim existed - the digests are reported, but there is nothing to compare them with, which is not a pass). Re-seal such a stone with `vant horcrux refresh` to attach the claim.
 
-A carrier digest alone cannot tell you *which* claim broke: a re-encoded carrier
-with a different payload and a single flipped pixel both hash differently. The
-content digest is the one that says the memory moved.
+A carrier digest alone cannot tell you *which* claim broke: a re-encoded carrier with a different payload and a single flipped pixel both hash differently. The content digest is the one that says the memory moved.
 
-`vant horcrux verify` with no argument is a different check - it compares the
-*current* brain to its last anchor, not a stone to its claim.
+`vant horcrux verify` with no argument is a different check - it compares the *current* brain to its last anchor, not a stone to its claim.
 
 ## Programmatic use
 

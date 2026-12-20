@@ -1016,6 +1016,15 @@
     "HORCRUX_CREATE_OVERWRITE": {
       "status": 409
     },
+    "HORCRUX_DRIFT": {
+      "status": 409
+    },
+    "HORCRUX_DRIFT_UNKNOWN": {
+      "status": 409
+    },
+    "HORCRUX_FOREIGN_STONE": {
+      "status": 409
+    },
     "HORCRUX_MISMATCH": {
       "status": 409
     },
@@ -1023,6 +1032,9 @@
       "status": 400
     },
     "HORCRUX_NO_PAYLOAD": {
+      "status": 400
+    },
+    "HORCRUX_SECRET_DETECTED": {
       "status": 400
     },
     "HORCRUX_UNCLAIMED": {

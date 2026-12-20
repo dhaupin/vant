@@ -179,7 +179,7 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canWrite` | module.gate | `lib/teams.js:1049` | `if (!_checkCapability('canWrite')) {` |
 | `canWrite` | module.gate | `lib/teams.js:1192` | `if (!_checkCapability('canWrite')) {` |
 | `canWrite` | module.gate | `lib/teams.js:1317` | `if (!_checkCapability('canWrite')) {` |
-| `canRead` | gate.check | `lib/transform.js:219` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'transform' });` |
+| `canRead` | gate.check | `lib/transform.js:221` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'transform' });` |
 | `canWrite` | traveler._can | `lib/traveler.js:1184` | `if (!_can('write')) {` |
 | `canWrite` | traveler._can | `lib/traveler.js:1302` | `if (!_can('write')) throw coded(CODES.STEP, 'sandbox write capability required to resolve a fork.');` |
 | `canRead` | traveler._can | `lib/traveler.js:1496` | `if (!_can('read')) throw coded(CODES.STEP, 'sandbox read capability required to check the traveler ledger.');` |

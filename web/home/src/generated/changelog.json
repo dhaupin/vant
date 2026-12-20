@@ -10,6 +10,15 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
+          "name": "Round 298: Three things a stone has to be able to say (T1013/T1014/T1015, vant#792)",
+          "items": [
+            "New: `lib/stone-secrets.js` (the seal-time scan), `lib/stone-drift.js` (state + verdict), `lib/resume.js` (the contract), `bin/resume.js` (the verb).",
+            "Codes: `HORCRUX_SECRET_DETECTED` (400), `HORCRUX_DRIFT` / `HORCRUX_FOREIGN_STONE` (409).",
+            "Pins: `tests/stone-secrets.test.js` 11/11 (P1-P11), `tests/stone-drift.test.js` 10/10 (D1-D10), `tests/resume-contract.test.js` 11/11 (R1-R11). The end-to-end pins matter most: a brain holding a token cannot be sealed, a patched commit reads `drifted` at exit 1, and a contract with a missing read or an unverified stone is not `ok`.",
+            "Docs: [Horcrux](/vant/memory/horcrux) gains the keyring rule and the drift table; [Resume Contract](/vant/memory/resume-contract) is a new page."
+          ]
+        },
+        {
           "name": "Round 297: A stone names its scope (T1011-VANT-0F67H cont., vant#792)",
           "items": [
             "`create` now refuses when the tree holds more than one brain and no `--brains` was given. The refusal counts the brains, names them, and gives both ways forward: `--brains <names>` for a brain backup, `--brains all` for a full-install archive. It fires before the gather, so nothing is written.",
