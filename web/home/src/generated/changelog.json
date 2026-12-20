@@ -10,6 +10,13 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
+          "name": "Round 295: A deferral is a wait, not a refusal (T1010-VANT-SVAQR)",
+          "items": [
+            "`GitProvider._requestJson` made **exactly one attempt**, so a retryable deferral was a hard failure at the exact moment the correct action is \"wait, then repeat the same write\".",
+            "`classifyError` (the shared retry ceremony `_run` uses) slept its **local ladder** and ignored the number the server named: a 60-second wait became a 1-second sleep, so every attempt burned before the server would have accepted a retry."
+          ]
+        },
+        {
           "name": "Round 200d: Four mycelium lanes adopted, and one of them refused our own packs (T1005-VANT-5AWHA, T1006-VANT-3GZ7V, T1007-VANT-SNHZA, T1008-VANT-7XM88)",
           "items": []
         },

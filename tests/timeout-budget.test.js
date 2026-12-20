@@ -275,7 +275,11 @@ test('T14 this tree: the measured counts, and the one real gap by name', () => {
     // bounds in lib/ (mesh status, traveler reconcile, connectors worker and
     // the record-algorithm path). None nests under an envelope, so the scan
     // still finds one nested site and the one named gap is unchanged.
-    assert.strictEqual(seen, 109, 'numeric timeout sites in lib/ (a new one changes this number)');
+    // 110, up from 109 (T1010, vant#789): `_fetchText`'s deferral sleep
+    // (`setTimeout(resolve, waitMs)`), bounded by DEFERRAL_CEILING_MS and never
+    // longer than the server-named wait. It does not nest under an envelope, so
+    // the one named gap is unchanged.
+    assert.strictEqual(seen, 110, 'numeric timeout sites in lib/ (a new one changes this number)');
     assert.strictEqual(rows.length, 1, 'sites nested under an envelope (was 1: lib/remote.js:183)');
     assert.strictEqual(byVerdict('bounded').length, 0, JSON.stringify(byVerdict('bounded')));
     assert.strictEqual(byVerdict('violation').length, 0, 'every violation must carry a decision row');

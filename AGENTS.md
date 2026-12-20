@@ -3326,3 +3326,46 @@ Two things keep the skip honest:
 - **A "waiting" window needs the wait modelled, not a slow body.** Holding *inside* the lock body (`holdMs` before `realWithLock`) simulates a lock wait; holding after acquisition would model a different window that cannot exist here, because the body never yields.
 - **A patched refusal must outlive the call that installs it.** The save that will be refused runs *later* (chained behind the held one), so restoring `lock.withLock` right after `_saveAgents()` returned let it use the real lock and write. Install, await both, then restore.
 - **`FileStorage.write` is synchronous**, so a counting wrapper must be too - an async wrapper would release the lock before the write finished and quietly change the thing under test.
+
+## Discovery: 2026-12-02 - Round 295: a deferral is a wait, not a refusal (vant#789)
+
+vant#789 (from the pipestruct author) asked five questions about the GitHub write path. Three
+were answerable from the code, and answering them found two defects. Both are pinned in
+`tests/provider-deferral-retry.test.js` (17 pins; 7 fail against the pre-fix tree).
+
+### The defect class: a classification with no consumer
+
+Round 200 taught `lib/network.js` that a 403 naming a rate limit is a **deferral** - it carries
+`retryable: true` and `retryAfterSeconds`, while a permission 403 stays permanent. Measured
+afterwards: `GitProvider._requestJson` made **one attempt** (a retryable deferral was a hard
+failure), and `classifyError` slept its local ladder (**1000ms for a server-named 60s wait**, so
+every attempt burned before the server would have accepted a retry). The reader existed; nothing
+consumed it. Same family as the round-4 `--persist` reader with no writer: when a pass lands a
+classifier, grep for the consumer in the SAME pass.
+
+### Why only a deferral may be repeated
+
+A deferral means the server refused to **execute** the request, so nothing was created and a
+repeat cannot duplicate a comment, an issue or a merge. A 5xx is the opposite: the write may have
+landed, so repeating it inside the door can duplicate an artifact - worse than failing. A
+permission 403 is permanent. The retry therefore keys on `details.deferral`, never on
+`retryable` alone, and the pins hold the 5xx and permission-403 halves so an over-broad retry
+cannot land.
+
+### A server-named wait wins over the local ladder, and a ceiling is not a sleep
+
+Retrying at 1s when the server asked for 60s is a guaranteed second refusal. `classifyError` now
+returns the named wait as `delayMs` (plus `deferralMs`). A wait past the policy ceiling is
+answered `retryable: false` **with `deferralMs` set** - the error still carries
+`retryAfterSeconds`, so the caller reports "wait N seconds" instead of sleeping an hour or
+retrying early. `_requestJson`'s own ceiling is 65s and one extra attempt.
+
+### Testing laws learned this round
+
+- A pin file that imports a NEW export crashes at require time on a pre-fix tree, which hides
+  every other pin. Guard it (`typeof rt.serverWaitMs === 'function' ? ... : () => null`) so the
+  pre-fix run grades all of them: 7 failed individually instead of 1 crash.
+- Grade BOTH directions for a retry: the deferral repeats, AND the 5xx / permission 403 do not.
+  A retry that keys on `retryable` alone passes the first pin and fails the safety half.
+- The door's deadline must survive the refactor: splitting the race timer out of `_requestJson`
+  into `_fetchOnce` kept `NETWORK_TIMEOUT` (with `details.timeoutMs`) byte-identical, pinned.

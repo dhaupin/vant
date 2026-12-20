@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 295: A deferral is a wait, not a refusal (T1010-VANT-SVAQR)
+
+**vant#789 asked five questions about the GitHub write path. Answering three of them from the code found two defects.** Round 200 taught `lib/network.js` to classify a GitHub secondary limit correctly: a 403 that names a rate limit is a *deferral* (retryable, with `retryAfterSeconds`), while a permission 403 stays permanent. Nothing consumed the classification. Measured on `axolotl`:
+
+- `GitProvider._requestJson` made **exactly one attempt**, so a retryable deferral was a hard failure at the exact moment the correct action is "wait, then repeat the same write".
+- `classifyError` (the shared retry ceremony `_run` uses) slept its **local ladder** and ignored the number the server named: a 60-second wait became a 1-second sleep, so every attempt burned before the server would have accepted a retry.
+
+Both are fixed at the doors that already exist. `_requestJson` is now `_fetchOnce` (one attempt under a wall-clock deadline) plus `_fetchText` (repeat a **deferral** once, on the server's own clock), and `classifyError` lets a server-named wait win over the ladder, reporting it as `deferralMs`.
+
+**The direction that keeps it safe is the point.** A deferral is repeated because the server refused to *execute* the request - nothing was created, so a repeat cannot duplicate a comment or a merge. A **5xx is deliberately not repeated** inside the door: that write may have landed, and a duplicate is worse than a failure. A permission 403 is not repeated either. A wait longer than the 65-second ceiling is **not slept through**: the error propagates carrying `retryAfterSeconds`, so a caller reports "wait N seconds" instead of retrying early and failing twice.
+
+Pins: `tests/provider-deferral-retry.test.js` 17/17, **7 fail against the pre-fix tree**; the controls (5xx not repeated, permission 403 not repeated, exponential ladder unchanged, `NETWORK_TIMEOUT` shape unchanged) hold in both directions, which is what stops an over-broad retry from landing.
+
+The other two questions are answers rather than code: nothing coalesces provider writes today (each `addComment`/`createIssue`/`createPR` is one request, and the roster-save coalescing of rounds 293/294 is local, not a forge gate), and there is no single-flight across processes - one install writes with one token.
+
 ### Round 200d: Four mycelium lanes adopted, and one of them refused our own packs (T1005-VANT-5AWHA, T1006-VANT-3GZ7V, T1007-VANT-SNHZA, T1008-VANT-7XM88)
 
 **The batch the mycelium re-vendor made possible.** Round 200c brought the reader up to `2584986`; this pass adopted what that reader was built to support, and each adoption exposed a defect on our side rather than theirs.

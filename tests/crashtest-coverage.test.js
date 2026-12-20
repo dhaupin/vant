@@ -104,7 +104,9 @@ async function main() {
     // 83, up from 81 (T1006/T1007, 2026-12-02): lib/agents/separation.js and
     // lib/lane-receipt.js each landed with a vant-spine attack row in the same
     // pass, so both left the unreviewed set.
-    ok('D5b real tree reports the attacked count', /83 attacked/.test(real.stdout), real.stdout);
+    // 85, up from 83 (T1010, vant#789): the provider-deferral row attacks
+    // lib/remote.js and lib/remote-transport.js, and both left the baseline.
+    ok('D5b real tree reports the attacked count', /85 attacked/.test(real.stdout), real.stdout);
 
     // D6 - a clean fixture passes: everything it has is named by a row.
     const clean = fixture({ modules: ['lib/one.js', 'lib/two.js'], named: ['lib/one.js', 'lib/two.js'], withBaseline: true });

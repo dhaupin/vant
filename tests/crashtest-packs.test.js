@@ -2109,6 +2109,7 @@ const EXPECTED = {
         // now refuses E_SELF_SIGNOFF, a roster descriptor that proposes AND
         // blesses refuses E_SELF_BLESSING_AGENT. Pure lib row, strict REFUSED.
         'separation-self-signoff-refused': 'REFUSED',
+        'provider-deferral-retry-only': 'REFUSED',
         // (T1007) a lane receipt binds a measurement to its artifact. Nothing
         // recorded what was ever measured, so a rebuild silently invalidated a
         // claim. Changed bytes / a different space / a different reader / a

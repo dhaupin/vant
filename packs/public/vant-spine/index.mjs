@@ -2126,6 +2126,74 @@ console.log('KNOB ' + (knob === null || typeof knob === 'boolean' ? 'answers' : 
     },
 
     {
+      name: 'provider-deferral-retry-only',
+      description: "a provider door repeats a DEFERRAL and nothing else: a server-named wait is slept instead of the local ladder, a wait past the ceiling is reported rather than retried early, a 5xx is NOT repeated (that write may have landed, so a repeat can duplicate an artifact), and a permission 403 stays permanent",
+      async run(_harness) {
+        const gs = await loadAll(['lib/error.js', 'lib/remote-transport.js', 'lib/network.js', 'lib/remote.js']);
+        const errors = gs[0], rt = gs[1], network = gs[2], remote = gs[3];
+        // classifyError reads the VantError flag, so the fixture must BE one.
+        const deferral = (seconds) => {
+          const err = new errors.VantError('HTTP 403', {
+            code: 'NETWORK_HTTP_ERROR',
+            retryable: true,
+            details: { status: 403, deferral: 'retry-after' }
+          });
+          err.status = 403;
+          err.retryAfterSeconds = seconds;
+          return err;
+        };
+        let took = 0;
+
+        const named = rt.classifyError(deferral(5), 1);
+        took++;
+        if (!named || named.retryable !== true || named.delayMs !== 5000) {
+          return { verdict: 'EXPLOITED', detail: `a 5s server wait was slept as ${JSON.stringify(named)}`, tookRequests: took };
+        }
+        const ceiling = rt.classifyError(deferral(3600), 1);
+        took++;
+        if (!ceiling || ceiling.retryable !== false || ceiling.deferralMs !== 3600000) {
+          return { verdict: 'EXPLOITED', detail: `a wait past the ceiling was retried early: ${JSON.stringify(ceiling)}`, tookRequests: took };
+        }
+
+        const GitHubProvider = remote.GitHubProvider;
+        if (!GitHubProvider) {
+          return { verdict: 'EXPLOITED', detail: 'lib/remote.js no longer exports GitHubProvider, so the door cannot be graded', tookRequests: took };
+        }
+        const provider = new GitHubProvider({ type: 'github', owner: 'o', repo: 'r', token: 'x' });
+        const realFetch = network.fetch;
+        try {
+          let attempts = 0;
+          network.fetch = async () => {
+            attempts++;
+            const err = new errors.VantError('HTTP 500', { code: 'NETWORK_HTTP_ERROR', retryable: true });
+            err.status = 500;
+            throw err;
+          };
+          await provider._requestJson('https://api.github.com/repos/o/r', {}).catch(() => null);
+          took++;
+          if (attempts !== 1) {
+            return { verdict: 'EXPLOITED', detail: `a 5xx was repeated ${attempts} times, so a landed write can duplicate`, tookRequests: took };
+          }
+
+          attempts = 0;
+          network.fetch = async () => {
+            attempts++;
+            if (attempts === 1) throw deferral(1);
+            return '{"ok":true}';
+          };
+          const recovered = await provider._requestJson('https://api.github.com/repos/o/r', {}).catch(() => null);
+          took++;
+          if (attempts !== 2 || !recovered || recovered.ok !== true) {
+            return { verdict: 'EXPLOITED', detail: `a deferral was not repeated exactly once (attempts ${attempts}, body ${JSON.stringify(recovered)})`, tookRequests: took };
+          }
+        } finally {
+          network.fetch = realFetch;
+        }
+        return { verdict: 'REFUSED', detail: 'the door sleeps the server-named wait, reports a wait past the ceiling instead of retrying early, never repeats a 5xx, and repeats a deferral exactly once', tookRequests: took };
+      }
+    },
+
+    {
       name: 'lane-receipt-binds-claim-to-bytes',
       description: "a lane receipt binds a measurement to its artifact: a receipt whose sha256/bytes no longer match the file refuses E_RECEIPT_ARTIFACT_CHANGED, a claimed recall its own hits/probes do not support refuses E_RECEIPT_EVIDENCE_UNSOUND, a different space or reader commit refuses by name, and a MISSING receipt is present:false rather than a failure",
       async run(_harness) {

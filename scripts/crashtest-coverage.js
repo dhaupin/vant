@@ -213,8 +213,6 @@ const BASELINE_TRANSITIVE = [
     'lib/redact.js',
     'lib/regex-safety.js',
     'lib/registry.js',
-    'lib/remote-transport.js',
-    'lib/remote.js',
     'lib/resolution.js',
     'lib/rules.js',
     'lib/scenario.js',

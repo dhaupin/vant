@@ -795,3 +795,4 @@ This is the working pass ledger through pass 354 (2026-10-25). Newer work is rec
 | T1006-VANT-3GZ7V | no agent proposes and blesses the same work (mycelium's subagent rule) | landed |
 | T1007-VANT-SNHZA | a measurement travels with its artifact (lane-receipt@1) | landed |
 | T1008-VANT-7XM88 | a foreign pack is accepted on its own terms (mycelium-content) | landed |
+| T1010-VANT-SVAQR | the 403 deferral had no consumer: a retryable deferral was one attempt, and the ladder ignored the server wait | landed |
