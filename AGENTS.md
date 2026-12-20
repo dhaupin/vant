@@ -3194,3 +3194,35 @@ first version silently graded zero commits, and the pre-existing pins all passed
 "nothing to grade" looks exactly like "nothing wrong". The new pin caught it because it
 asserts a specific commit IS still graded.
 
+## Discovery: 2026-12-02 - Promotion round (axolotl -> staging -> main, rounds 196-200)
+
+All four lanes now sit on **`88871a72`**: `axolotl` = `staging` = `main` = `security`.
+
+### How it went, in order
+1. **Open PRs: zero.** Everything was already batched on `axolotl` (the standing "one PR per issue
+   is a CI tax" rule), so "merge all PRs into axolotl" was a no-op.
+2. **A promotion PR into `staging` needs the `promotion` label AT RUN START.** The cadence gate
+   reads labels from `GITHUB_EVENT_PATH`, and a *re-run* replays the original payload - so a
+   label added after the first run is invisible to attempt 2. Close/reopen (or push a commit)
+   to fire a fresh event.
+3. **`refs/pull/<n>/merge` broke the promotion grade.** See T1002-VANT-NH7A1: a non-merge commit
+   that landed on `staging` (a horcrux stone) was inside the tip range and reported as something
+   the promotion introduced. Fixed in `scripts/cadence.js`; pin 5 models it.
+4. **`staging -> main` is a fast-forward push, not a PR** (`git push origin origin/staging:main`);
+   the cadence gate refuses `main` as a PR base. Then `git push origin origin/main:axolotl` and
+   `git push --force origin origin/main:security` (the red-team lane is reset, never promoted).
+   `staging-ff-sync` keeps `staging` a FF mirror of main automatically.
+
+### The measurement that mattered
+Before: `main`'s scheduled runs were red on `H2.1 E_BASELINE_STALE` (49 paths) and `L1 fix commit
+c6d89942 does not resolve` - the pre-round-199 copies of `scripts/history-paths.js` and
+`docs/security/red-team-log.md`. After the promotion, **VANT CI, Build and Push, Deploy Docs and
+Sync staging to main are all green on main.** The red was never a code defect on main; it was a
+promotion that had not happened.
+
+### Operational note
+The `ci` job's "Smoke doors" step flaked once on the PR (`tests/ci.js` + `tests/runner.js` both
+pass standalone and pass on the re-run). A single red step is worth one re-run before it is worth
+an investigation - but a *re-run* cannot clear a label-driven finding, so read WHICH step failed
+before re-running.
+
