@@ -13,6 +13,29 @@
 
 ---
 
+## TASK KEYS (the ledger's machine-readable half, vant#790)
+
+Every new unit of work is allocated a key BEFORE its branch starts:
+
+```text
+T<number>-<LANE>-<nonce>          T1000-VANT-2DD6A
+```
+
+- The allocator is the only writer of this table: `npm run task-ids -- next --lane VANT`. An agent never chooses its own key.
+- The key goes in the branch slug, the PR title, the commit subject, the report filename and the row below.
+- The vant namespace starts at **T1000**, so a vant key can never be mistaken for a mycelium key (T1-T999). Lane and nonce are required from T1000.
+- The nonce is five Crockford Base32 characters (no I, L, O, U) and exists so two allocators can never mint the same key. A duplicate BASE is a near-collision: renumber one task, never keep two.
+- Passes stay the narrative unit. A pass may carry several keys; a key is never renumbered after merge.
+- The gate is `npm run lint:task-ids` (duplicate key, duplicate base, missing lane or nonce, artifact with no ledger mention). `--github` additionally grades open PR declarations.
+
+| Key | What it is | Status |
+| --- | --- | --- |
+| T1000-VANT-2DD6A | the 403 deferral classification (a rate-limited 403 is a wait, a permission 403 is not) | landed |
+| T1001-VANT-RX1AM | the task-key gate itself (allocator + check, ported from mycelium's `task_ids.py`) | landed |
+| T1002-VANT-NH7A1 | the promotion cadence gate graded base-side commits (found on #793) | landed |
+
+---
+
 ## ARCHIVE POINTER (owner ruling, 2026-10-16): the OLDER half of this ledger
 (sessions 2026-09-21 through 2026-10-08, pass-170 era and back) lives verbatim in [TASKS-ARCHIVE.md](TASKS-ARCHIVE.md). That file is the long-history half; this file is the working half. When this file grows past ~2k lines again, split at session boundary INTO the archive (newest-first append there) - never delete history.
 

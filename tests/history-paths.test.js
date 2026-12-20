@@ -7,13 +7,13 @@
  * grader: the baseline must describe the real tree, and every way the class
  * could grow or the list could rot must fail.
  *
- *   H1  the baseline is 49 sorted, unique, private paths (not gutted)
- *   H2  the real tree matches it exactly: 49 private, 0 added, 0 stale
+ *   H1  the baseline is empty by design (the 49 paths were rewritten out)
+ *   H2  the real tree carries no private paths: 0 private, 0 added, 0 stale
  *   H3  a fixture with one new models/private path FAILS, and names it
  *   H4  a fixture with secrets/, state/ and .env paths FAILS for each class
  *   H5  public paths (models/public, src/, docs/) are not private
  *   H6  a baseline entry missing from history FAILS (E_BASELINE_STALE)
- *   H7  an empty allow-list FAILS (E_EMPTY_BASELINE)
+ *   H7  an empty baseline still catches a leak (E_HISTORY_GROWTH)
  *   H8  the CLI exits 1 on growth, 0 on the real list, 2 on usage or a non-repo
  *   H9  a path deleted from HEAD is still seen (the scan does not filter by HEAD)
  *
@@ -61,8 +61,8 @@ function cliCode(argv) {
 }
 
 async function main() {
-    console.log('H1: the baseline describes a real, non-empty list');
-    ok('H1.1 49 entries', BASELINE.length === 49, String(BASELINE.length));
+    console.log('H1: the baseline is empty by design');
+    ok('H1.1 0 entries (history was rewritten, so anything found is new)', BASELINE.length === 0, String(BASELINE.length));
     ok('H1.2 sorted', BASELINE.every((p, i) => i === 0 || BASELINE[i - 1] <= p));
     ok('H1.3 unique', new Set(BASELINE).size === BASELINE.length);
     ok('H1.4 every entry is a private path', BASELINE.every((p) => classify(p) !== null),
@@ -71,17 +71,18 @@ async function main() {
     console.log('H2: the real tree carries exactly the baseline');
     const real = scan();
     ok('H2.1 ok', real.ok, real.failures.join('; '));
-    ok('H2.2 49 private paths', real.stats.privatePaths === 49, String(real.stats.privatePaths));
+    ok('H2.2 0 private paths', real.stats.privatePaths === 0, String(real.stats.privatePaths));
     ok('H2.3 0 added', real.added.length === 0, real.added.join(', '));
     ok('H2.4 0 stale', real.stale.length === 0, real.stale.join(', '));
-    ok('H2.5 only the brain class appears today', real.stats.byClass.brain === 49, JSON.stringify(real.stats.byClass));
+    ok('H2.5 no class appears today', Object.keys(real.stats.byClass).length === 0, JSON.stringify(real.stats.byClass));
 
     console.log('H3: a new private path fails and is named');
     const h3 = scan({ from: fixture('growth.txt', ['lib/state.js', 'models/private/identity.md', 'models/private/leak-2026.md']) });
     ok('H3.1 not ok', h3.ok === false);
     ok('H3.2 E_HISTORY_GROWTH', hasFailure(h3, 'E_HISTORY_GROWTH'), h3.failures.join('; '));
     ok('H3.3 the new path is named', h3.added.includes('models/private/leak-2026.md'), h3.added.join(', '));
-    ok('H3.4 the known path is not reported', !h3.added.includes('models/private/identity.md'));
+    ok('H3.4 a formerly-baselined path is reported too (the list is empty now)',
+        h3.added.includes('models/private/identity.md'), h3.added.join(', '));
 
     console.log('H4: the other gated classes are caught');
     const h4 = scan({ from: fixture('classes.txt', ['secrets/ring.txt', 'state/graph.json', '.env', 'build/out.js']) });
@@ -108,15 +109,18 @@ async function main() {
     ok('H6.2 E_BASELINE_STALE', hasFailure(h6, 'E_BASELINE_STALE'), h6.failures.join('; '));
     ok('H6.3 the stale entry is named', h6.stale.includes('models/private/never-committed.md'), h6.stale.join(', '));
 
-    console.log('H7: an empty baseline is refused, not passed');
-    const h7 = scan({ from: fixture('any.txt', ['lib/app.js']), allow: [] });
-    ok('H7.1 not ok', h7.ok === false);
-    ok('H7.2 E_EMPTY_BASELINE', hasFailure(h7, 'E_EMPTY_BASELINE'), h7.failures.join('; '));
+    console.log('H7: an empty baseline is strict, not toothless');
+    const h7clean = scan({ from: fixture('any-clean.txt', ['lib/app.js']), allow: [] });
+    ok('H7.1 a clean source passes with an empty baseline', h7clean.ok === true, h7clean.failures.join('; '));
+    const h7 = scan({ from: fixture('any-leak.txt', ['models/private/leak.md']), allow: [] });
+    ok('H7.2 a leak fails against an empty baseline', h7.ok === false);
+    ok('H7.3 E_HISTORY_GROWTH (not a "gutted list" excuse)',
+        hasFailure(h7, 'E_HISTORY_GROWTH'), h7.failures.join('; '));
 
     console.log('H8: the CLI exits on the verdict');
     ok('H8.1 growth exits 1', await cliCode(['--check', '--from', fixture('cli-growth.txt', ['models/private/cli-leak.md'])]) === 1);
     ok('H8.2 the real list exits 0', await cliCode(['--check']) === 0);
-    ok('H8.3 the matching fixture exits 0',
+    ok('H8.3 an empty captured list exits 0',
         await cliCode(['--check', '--from', fixture('cli-known.txt', BASELINE)]) === 0);
     ok('H8.4 unknown argument exits 2', await cliCode(['--nope']) === 2);
     ok('H8.5 a non-repo exits 2', await cliCode(['--repo', TMP]) === 2);

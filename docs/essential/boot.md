@@ -45,7 +45,9 @@ vant boot --image=./brain.svg --decrypt=secret123
 The stone gathers its own config; there is no separate embed API. Non-sensitive configuration lives in the brain (write it with `vant config set`), and a stego-SVG horcrux packs the brain tree plus shared state and the gathered config, so a restored stone comes back up configured:
 
 ```bash
-vant config set <key> <value>
+# Non-sensitive brain config (for example)
+vant config set agents.maxAgents 6
+# For sync, keep GITHUB_REPO=owner/repo in config.ini on the restored host.
 vant snapshot --password mypass
 ```
 

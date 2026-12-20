@@ -68,15 +68,19 @@ function commit(message) {
     git(['commit', '-qm', message]);
 }
 
-function cadence(args) {
+function cadenceIn(cwd, args) {
     try {
         const out = execFileSync(process.execPath, [CADENCE, ...args], {
-            cwd: dir, encoding: 'utf8', timeout: 60000, env: { ...process.env, GITHUB_EVENT_NAME: 'pull_request', GITHUB_EVENT_PATH: '' }
+            cwd, encoding: 'utf8', timeout: 60000, env: { ...process.env, GITHUB_EVENT_NAME: 'pull_request', GITHUB_EVENT_PATH: '' }
         });
         return { code: 0, out };
     } catch (e) {
         return { code: e.status === undefined ? 2 : e.status, out: (e.stdout || '') + (e.stderr || '') };
     }
+}
+
+function cadence(args) {
+    return cadenceIn(dir, args);
 }
 
 console.log('\n\ud83e\udd9e  PROMOTION CADENCE (round 186)\n');
@@ -126,6 +130,40 @@ test('control: a work PR into axolotl still grades every commit it carries', () 
     if (!/Add an unprefixed thing after the tip/.test(r.out)) {
         return { success: false, error: 'the work-PR range did not include the commit: ' + r.out.slice(0, 300) };
     }
+    return { success: true };
+});
+
+// The #793 topology: `staging` received a commit AFTER `axolotl` branched, so
+// GitHub's merge ref (a merge of the head into the base) contains a commit the
+// head never carried. Grading the reviewed tip alone reports that base-side
+// commit as something the promotion introduces.
+test('a promotion is not graded on a commit the BASE introduced (vant#793)', () => {
+    const d2 = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-promo-base-'));
+    process.once('exit', () => { try { fs.rmSync(d2, { recursive: true, force: true }); } catch (e) { /* best effort */ } });
+    const g = (args) => execFileSync('git', args, {
+        cwd: d2, encoding: 'utf8', timeout: 30000,
+        env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' }
+    }).trim();
+    const w = (rel, body) => {
+        const p = path.join(d2, rel);
+        fs.mkdirSync(path.dirname(p), { recursive: true });
+        fs.writeFileSync(p, body);
+    };
+    const c = (m) => { g(['add', '-A']); g(['commit', '-qm', m]); };
+
+    g(['init', '-q', '-b', 'staging']);
+    w('docs/start.md', 'start\n'); c('Initial docs');
+    g(['checkout', '-q', '-b', 'axolotl']);
+    w('docs/a.md', 'a\n'); c('agent-x: one reviewed commit');
+    g(['checkout', '-q', 'staging']);
+    w('horcrux/README.md', 'stone\n'); c('horcrux: Cinder, the coreforge OSS engineer stone');
+    g(['checkout', '-q', '-b', 'pull-merge', 'axolotl']);
+    g(['merge', '-q', '--no-ff', '-m', 'Merge axolotl into staging', 'staging']);
+
+    const r = cadenceIn(d2, ['--base=staging', '--head=axolotl', '--git-base=staging',
+        '--prefix-base=axolotl', '--labels=promotion']);
+    if (r.code !== 0) return { success: false, error: 'the promotion failed on a base-side commit: ' + r.out.split('\n').slice(0, 4).join(' | ') };
+    if (/horcrux/.test(r.out)) return { success: false, error: 'the base-side commit was graded: ' + r.out.slice(0, 300) };
     return { success: true };
 });
 

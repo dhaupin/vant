@@ -10,6 +10,42 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
+          "name": "Round 200b: A promotion is not graded on the commits its base introduced (T1002-VANT-NH7A1)",
+          "items": []
+        },
+        {
+          "name": "Round 200: A rate-limited 403 is a wait, and task keys become real (T1000-VANT-2DD6A, T1001-VANT-RX1AM)",
+          "items": []
+        },
+        {
+          "name": "Round 199: The 49 private brain paths are out of git history, and the ratchet that guarded them is now strict",
+          "items": []
+        },
+        {
+          "name": "Docs follow-up fixes: learn audit, think hydrate wait, and stego CLI round-trip",
+          "items": []
+        },
+        {
+          "name": "Docs follow-up fixes: CLI help, bump order, cache zeros, comments, and Docker sync config",
+          "items": []
+        },
+        {
+          "name": "Round 198: Two frontend keys that were not what they said they were (vant#463)",
+          "items": []
+        },
+        {
+          "name": "Round 197: The frontends' deploy lanes are declared, not assumed (vant#783)",
+          "items": []
+        },
+        {
+          "name": "Round 196: The tarball ships the pod, not the frontends (vant#782)",
+          "items": []
+        },
+        {
+          "name": "Round 195: The guessed-brain policy becomes one door, and the snapshot sink stops ignoring the pin",
+          "items": []
+        },
+        {
           "name": "Round 194: The floor lane's other two suites, and one loader instead of three",
           "items": []
         },

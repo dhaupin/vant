@@ -250,6 +250,22 @@ Not measured, and named here rather than implied: "one logical round per PR" is 
 
 ---
 
+## Task Keys (vant#790)
+
+Every new unit of work gets a key before a branch starts:
+
+```text
+T<number>-<LANE>-<nonce>          T1000-VANT-2DD6A
+```
+
+- **Allocate, never guess:** `npm run task-ids -- next --lane VANT`. The main thread allocates; the agent doing the work uses the key it was given.
+- **The vant namespace starts at T1000.** Lane and nonce are required from there. The nonce is five Crockford Base32 characters (no `I`, `L`, `O`, `U`).
+- **Put the key everywhere:** branch slug, PR title, commit subject, report filename, and the `labs/TASKS.md` TASK KEYS table. A pass may carry several keys; passes stay the narrative unit.
+- **The gate:** `npm run lint:task-ids` (duplicate key, duplicate base, missing lane or nonce, malformed `Task key:` line, artifact with no ledger mention). `npm run task-ids -- check --github` additionally grades open PR declarations; a batch PR may declare several keys.
+- **Never renumber a merged key.** An unmerged one may be renumbered before merge. A duplicate base is renumber-one-task, never keep-two.
+
+Full grammar and the four vant-specific deviations from the reference: `docs/reference/task-ids.md`.
+
 ## Trust Levels
 
 `models/private/<brain>/_succession.json` controls your autonomy (one per brain; `lib/succession.js` reads the private copy first and keeps the shipped public template only as a read-only fallback - the private file wins, so the template is not where the grant lives):
@@ -2821,6 +2837,15 @@ Fix: in `--json` mode, capture `process.stdout.write` for the duration of the bu
 ### Credentials in this sandbox (worth remembering)
 `GITHUB_TOKEN` in the environment is dead (401). The live path is the OpenHands credential helper: `~/.openhands/git-credentials/github-2.token` holds a secret-lookup JWT, exchanged at `https://app.all-hands.dev/api/v1/webhooks/secrets` with header `X-Access-Token`. `git credential fill` runs the helper for you and returns `username=x-access-token` + a `ghu_` token; do the exchange in-process (python subprocess + urllib) so the secret never lands in a command line.
 
+## Discovery: 2026-12-18 - Docs follow-up fixes (learn audit, think hydrate, stego CLI)
+
+The docs accuracy pass reported code drift that was cheap to fix:
+
+- `lib/vant.js` `learn()` passed an object to `audit.log(action, data)`, so the row was refused with `E_AUDIT_ACTION_INVALID` after the brain write and `learn:saved` never fired. Use `audit.log('learn', ...)`; keep the audit call in try/catch like `act()`.
+- `lib/vant.js` `think()` returned `getIslands().autoHydrate(query)` without `await`; the result was a Promise, not hydrated island names.
+- `bin/stego.js` used the wrong arity and option names for `encodeBrain`/`decodeBrain`, called missing `brain.compress()`, and double-encoded recovered JSON. Snapshot now gathers `transform.gather({})`, checks `getCapacity`, and encodes with `{ password }`; recover decodes with `{ password }` and writes the payload text directly.
+
+Pins: `tests/vant-learn-think.test.js` and `tests/stego-cli-snapshot.test.js`.
 ## Discovery: 2026-12-02 - Round 186j (a registry object answers inherited keys)
 
 ### The defect (vant#773)
@@ -2851,6 +2876,26 @@ then, per file, ask whether every lookup is `TABLE[id]` (bare) or `Object.protot
 `Map` is immune; a plain object is not. `Object.create(null)` is the other one-line fix when the table is internal.
 
 ### Loose ends this round
+- `statusOf` and `algorithm` now answer `unknown` / `null` for inherited keys,
+  but `describe()` still lists only own keys - correct by construction.
+- Pre-existing eslint warning in `tests/alg-agility.test.js` line 36
+  (`scratch` unused) is not mine; left alone (0 errors).
+
+## Discovery: 2026-12-18 - Docs follow-up accuracy fixes (part 2)
+
+Closed the remaining docs accuracy follow-ups on the same branch:
+
+- `lib/cache.js` `configure()` ignored explicit 0 values; it now uses `!== undefined` for `maxSize`, `maxBytes`, `maxPools`, `defaultTTL`.
+- `bin/rerank.js` help used dotted verbs and a `compress <file>` argument the CLI never read; help/docs now list `compress` and `refine` without a file.
+- `bin/bump.js` created the tag before committing the version change (and had no commit at all); it now commits `package.json` as `release: v<version>` (path-scoped) and only then tags. Release docs updated.
+- `bin/help.js` and `bin/vant.js` described `vant rate` as GitHub quota; it is the local QoS limiter.
+- `bin/sync.js` accepts `--force` as a `--reset` alias; help/docs now list it.
+- `lib/brain-checksums.js` comment, tests and docs said six answers while verifying five; changed to five.
+- `lib/relay.js` does not exist in this repo (no lib relay module by ruling); the false "channel key never held" claim lived in `lib/api.js`, `bin/relay.js`, and `docs/operations/relay.md`; now it describes the blind hop face and the ride endpoint's channel key.
+- `lib/chain-witness.js` header and `docs/operations/chain-witness.md` omitted sandbox; added.
+- `docker-compose.yml` set `GITHUB_REPO` in the environment while `bin/sync.js` reads `config.ini`; removed from compose, fixed the Dockerfile comment, and corrected Docker, GitHub, Telegram, boot, best-practices and provider/sync docs.
+
+Pins: `tests/docs-code-followups-2.test.js` (9 pins: C1, R1, B1, H1, S1, K1, W1, Y1, D1).
 - `statusOf` and `algorithm` now answer `unknown` / `null` for inherited keys, but `describe()` still lists only own keys - correct by construction.
 - Pre-existing eslint warning in `tests/alg-agility.test.js` line 36 (`scratch` unused) is not mine; left alone (0 errors).
 
@@ -2910,6 +2955,150 @@ The REST logs endpoint 401s with this token. What works: list the job's STEPS (`
 
 ### The permanent lane
 `security` is a red-team lane, not a promotion lane: preserve whatever it carries on a named branch (`redteam/...`) and then reset it to the promoted tip. Resetting first loses work; preserving first costs one push.
+## Discovery: 2026-12-02 - Round 199 (the history scrub: 0 private paths across every ref)
+
+`models/private` was tracked in 2026-05..07 and deleted from HEAD later, but the blobs stayed fetchable. The scanner has reported it since round 9+; this round removed it from history.
+
+**Receipt first.** 36 of the 42 historical private paths still had a retrievable blob: 31.4 KB total, and a pattern sweep found **zero** credentials - no AWS/GitHub/Slack/OpenAI keys, no private-key blocks, no JWTs, no email addresses, no home paths. The content is development agent memory prose (identity/lessons/goals, audit rows). A privacy surface, not a credential leak - and still worth removing, because anyone who clones could fetch it.
+
+**The rewrite.** `git filter-repo --path models/private --path secrets --invert-paths`, run over a bare mirror holding **every** remote ref (99 branches + tags), not just the four long-lived ones:
+
+- **0** private paths reachable from any remote ref (verified by a fresh bare fetch and a `git log --all --name-only` sweep)
+- **every branch keeps its exact tree** - all 99 branch trees and both tag trees compare identical before and after, so only SHAs move
+- final tips: `staging`/`main`/`security` = `cb46ad04`; `axolotl` = `0843a0a0` at the rewrite, then `7af43ac4` once the two history-reading gates were fixed (a tip is a moving target - the SHAs that matter are the ones recorded in a receipt)
+- both tags (`v0.8.2`, `v0.8.4`) rewritten and pushed
+
+**Two lessons that cost time.** (1) `filter-repo` is **not idempotent**: a second pass over already-rewritten commits re-derives parents and moves every SHA again, so rewrite ONCE from a mirror that already has every ref, then push that one graph. Rewriting the four long-lived branches first and the other 95 second leaves two parallel rewritten graphs. (2) A branch-level purge is not a repository-level purge: `refs/pull/*` keeps every PR's old head, so the old blobs stay fetchable through `refs/pull/<n>/head` until GitHub garbage-collects them - measured: 49 private paths still reachable from `refs/pull/788/head` after the branches were clean. The definitive purge is a **GitHub Support request** to remove unreachable objects and the PR refs.
+
+**Backups (local only, deliberately not pushed** - a backup branch on the remote would keep the blobs reachable):
+
+- `/workspace/vant-backup-pre-rewrite.bundle` (137 MB): `backup/pre-rewrite-{axolotl,staging,main,security}` + two stale tracking tips
+- `/workspace/vant-history-pre-scrub.bundle` (137 MB): `--all` as of before the first pass
+- `/workspace/vant-backup-RESTORE.txt`: restore recipes
+- `/workspace/verify-remote`: the untouched bare mirror of the pre-push remote
+
+**Operational notes.** The ruleset `29381938` (`deletion` + `non_fast_forward` over `main`, `staging`, `axolotl`, `cerebellum`, `security`) blocks a rewrite push, and an installation token cannot disable it (`PUT /repos/{o}/{r}/rulesets/{id}` -> 403 `Resource not accessible by integration`; the API ref update answers `422 Cannot force-push to this branch`). The owner disables it in Settings -> Rules, the push runs, the ruleset goes back on. Also: `git fetch origin '+refs/heads/*:refs/remotes/origin/*'` needs the `+` after a rewrite - without it the fetch silently refuses the non-fast-forward update and `origin/*` keeps the old SHAs.
+
+Law: **a history rewrite is a whole-repository operation.** Every ref that can reach the old commits (branches, tags, PR refs) is part of the blast radius, the rewrite must run once over all of them, and the tool is not idempotent.
+
+**The rewrite's two dependents (both went red in CI and had to be fixed).** A history rewrite does not just move SHAs; it invalidates everything that described the old history. (1) `scripts/history-paths.js` held the 49 paths as a frozen `BASELINE`, and its own `E_BASELINE_STALE` fired - correctly. Post-scrub the baseline is **empty** (any private path is growth), and the old `E_EMPTY_BASELINE` refusal had to go: emptying the list now makes the gate stricter, not weaker, so the pin that refused an empty list was pinning the old posture. (2) `docs/security/red-team-log.md` records a fix commit per finding, and `scripts/red-team-log` resolves each one in git - every SHA died with the rewrite. They were remapped through `filter-repo/commit-map` (old -> new), which is the receipt the tool leaves for exactly this.
+
+Law: **after a rewrite, grep for the SHAs and for the baselines.** Anything that names a commit or measures the old history is now a lie, and the gates that check them are the first place it shows.
+
+## Discovery: 2026-12-02 - Round 198 (frontend keys: a dropped key and a lying hex check)
+
+A red-team walk over the dashboard's own `src/lib` (the newest, least-covered
+code in the tree) found two validators that disagreed with their own text.
+
+- **`stableKey` dropped a `__proto__` key.** The single-flight key is a sorted
+  copy built with `out[k] = ...` on `{}`; for `k === "__proto__"` that
+  re-parents the copy and the key never reaches the serialized form, so two
+  payloads differing only under `__proto__` produced ONE key and the guard
+  answered the second request with the first one's promise. Fix: null-prototype
+  copy (`Object.create(null)`), which makes the key an own property again.
+  Pin: the collision, the surviving key, and that the copy never inherits.
+- **`fromHex` truncated trailing garbage.** `Number.parseInt("1g", 16) === 1`,
+  so a per-byte NaN check accepted `1g` as a byte while the adjacent error text
+  claimed non-hex is refused. Fix: test the whole field (`^[0-9a-fA-F]*$`).
+  GCM bounded the impact; the defect is the lie, and the honest refusal now
+  arrives. Pins: strict refusal, odd-length refusal, and a real
+  seal/open round-trip as the over-rejection control.
+
+Laws:
+- `x[key] = v` is not a map write when `key` can be `__proto__`. Any "copy this
+  object with sorted keys" helper is a `__proto__` surface: use
+  `Object.create(null)`, and pin that the copy's prototype is `Object.prototype`.
+- A per-byte `parseInt` check is not a hex check. Test the whole string.
+- **Check before you build.** `vant#463` asked for the dashboard traveler
+  emit + ledger frame; both already existed (`src/lib/travel.ts` + `api.ts`,
+  `modules/traveler/lineage.tsx`) with 36 pins. Reading the tree first turned a
+  build into a closure.
+- The dashboard suite is now 1014 pins across 115 files (was 1010), and the
+  `stableKey`/`seal` fixes are the only changes: no pod code moved.
+## Discovery: 2026-12-02 - Round 197 (a declared lane vs a missing file)
+
+`vant#783` reported "`web/relay` has no Dockerfile" and asked for one of two
+things: write the image, or ship it npm-only and document the decision. The
+first measurement changed the question: **no app under `web/` ships a
+Dockerfile**, not just relay. `docker.yml` builds the pod's root image only.
+
+So the finding is not a missing file, it is a wrong lane. Each app is a
+Cloudflare Pages project whose runtime is the Pages Functions under
+`functions/` (workerd), and `web/relay/README.md` says outright "The repo ships
+no Wrangler config". A Dockerfile would have to re-implement workerd via
+`wrangler pages dev` and would drop any function it did not wire - an image
+that builds green and serves a dead relay.
+
+Laws:
+- **"X is missing" is often "X should not exist".** Before writing the missing
+  artifact, check whether its siblings exist. A family-wide absence is a
+  design statement, not an oversight.
+- **A declaration that no gate reads is a comment.** The READMEs now state the
+  lane, and `tests/check-web-headers.test.js` grades it: the app set is pinned,
+  every app must declare Pages-only, and a `Dockerfile` appearing under `web/`
+  fails the pin. The doc and the artifact move together or CI says so.
+- The decision for the external matrix is `docker: false` for every app; that
+  edit lives in coreforge, and the README statement is the receipt it has to
+  match.
+## Discovery: 2026-12-02 - Round 196 (the tarball is a published surface; a decision becomes a gate)
+
+### #782: `vant-os` shipped every frontend's source
+`files: ['index.js','NOTICE.md','bin/','lib/','web/']` with negations for `node_modules`/`dist`/`test`/build residue - but not for the SOURCES. 285 files / 3.24 MB, ~31% of the unpacked tarball, including the private `vant-home` app shipping publicly with the server.
+
+The issue named the thing to confirm first: does the pod read `web/<app>` at runtime? Answer: no. The one consumer is Mode B (`config.mcpServeWeb()` -> `lib/mcp.js`), which serves `<app>/dist/index.html` and, when it is missing, warns and leaves serving OFF - it never falls back to source. And `dist` was ALREADY excluded, so the package could never have served a frontend anyway; the sources were pure surface.
+
+Measured after: **717 -> 432 files, 10.46 -> 7.22 MB unpacked, 3.21 -> 2.07 MB packed.**
+
+### Laws learned
+- **A `files` allowlist with negations is a promise you have to read twice.** `!web/*/dist` excluded the build output, which reads like "we ship sources but not builds" - the opposite of what a server package wants. Negations document what you thought of, not what you want.
+- **Turn the decision into a gate in the same pass.** `PACK_SHIP_WEB` was a warning; a warning is a decision nobody re-reads. It is now a finding, and the release lane's `--forbidden` list carries `web/` so the SERVED tarball is scanned by name. The battery grew a doctored-tar case (`web/home/src/App.jsx` -> exit 1, file named) - the `models/` doctor pattern, reused.
+- **The release lane's `--allowed`/`--forbidden` pair is asserted by a test** (`tests/release-verify.test.js` `LADDER_ARGS` + a workflow-binding case). Changing a rider means changing three places: `package.json` files, `release.yml`'s verify args, and that constant. The binding case now also refuses an `--allowed` that covers `web/`, so the exemption cannot quietly come back.
+- A "ship fewer files" change has a runtime question hiding in it. Answer it with a grep for the path in `lib/`+`bin/`+`index.js`, and by reading the one consumer's fallback behavior, before editing `files`.
+## Discovery: 2026-12-02 - Round 195 (the guessed-brain trickle: one door, and the pin that a sink ignored)
+
+`#765` fixed `vant horcrux create`'s guess. The user's instinct that "this seemingly little fix might trickle" was right twice over: the same guess was live on `vant snapshot`, and a *split-brain* sat under it.
+
+### F1 (HIGH): the snapshot sink read the module-load pointer, not the resolver
+`bin/snapshot.js` `_currentBrainName()` called `brain.getCurrentBrain()`. That is the pointer `brain.js` sets when it LOADS, so it never sees `VANT_BRAIN` set later in the process - and `bin/vant.js` turns `--brain=alpha` into exactly that env var. Receipt: `vant snapshot --brain=alpha --password pw1` printed `[brain] alpha (models/private/alpha) via --brain` and then sealed the stone **and its `.sha256` sidecar** into `models/public/vant/boot/`. Two answers to one question in one process, both printed, nothing erroring. `lib/brain-path-cli.js` was written for this ("Read from the RESOLVER's answer, never `brain.getCurrentBrain()`") and this bin had never adopted it. Fix: `resolveBrainName()` first.
+
+### F2 (MEDIUM): the default sink had no ambiguity guard
+With `models/state.json` absent and two brains present, `vant snapshot` minted under the default brain and exited 0. The payload is unscoped, so nothing inside was wrong - but the artifact was FILED under a brain nobody named (`horcrux list`, boot scans), which is the #765 shape. Fix: `lib/brain-path-cli.js` now owns the decision table (`brainAmbiguityVerdict` moved there, re-exported from `lib/horcrux-safe.js` so every existing pin and the `vant-brain` crashtest pack keep working), plus `activeBrainContext()` / `activeBrainVerdict()` so a surface reads the runtime through the resolver instead of hand-assembling five inputs. `snapshot` runs it before deriving a path; `--force` is the deliberate escape, `--output` needs no guess.
+
+### The census (do this before claiming a class is closed)
+| Surface | Artifact names a brain? | Verdict |
+|---|---|---|
+| `horcrux create` | yes (stone path + payload) | guarded (#776) |
+| `snapshot` | yes (default sink) | guarded (round 195) |
+| `backup create` | no - `models/backup/backup-<type>-<stamp>.<ext>`, whole-tree payload | not the class |
+| `export bundle` | no - unscoped horcrux + registry manifest | not the class |
+| `carriers.define` `definedBy` | provenance label only; the plate store resolves identically | self-consistent, not the class |
+| `qc` / `summary` / `config` reports | a printed name, no write | documented, not guarded |
+
+### Laws learned
+- **A "fix the class" round must grep the SHAPE, and the shape here is `getCurrentBrain()`.** Every bin that derives a path or a name from the active brain is a candidate: `resolveBrainName()` is the only correct source (it honors `VANT_BRAIN`, `--brain`, legacy escapes and state.json). `bin/brain-registry.js`, `bin/org.js`, `bin/init.js`, `bin/qc.js`, `bin/summary.js` still call the pointer - all report-only today, but a future write behind them inherits the bug.
+- **A guard is only as good as the value it guards.** The snapshot guard said `pinned: true` (correct) and then the sink ignored the pin (F1) - two independent reads of one question. When you add a guard, make sure the value the guarded code uses comes from the SAME resolver the guard consulted.
+- **Reuse the code when the artifact is the same kind**: a snapshot IS a horcrux, so `HORCRUX_BRAIN_AMBIGUOUS` (409) is honest and needs no new errors.json row.
+- Pins: `tests/brain-guess-guard.test.js` (19). The CLI pins build a fixture install the way `horcrux-create-guard` G11 does (copy `bin`+`lib`, symlink `node_modules`, two brain dirs, no `models/state.json`). Reverting `bin/snapshot.js` alone fails three: G6a (the ambiguous mint), G7 (the pinned mint lands in the named brain), G7b (the default brain's boot dir stays empty). G1 fails only if someone re-copies the decision table out of the resolver.
+- `vant snapshot`'s stone name is `<agent>-p_<pw>.svg` where the agent comes from config, NOT the brain - glob the boot dir in pins instead of hardcoding an agent name.
+
+### Round 195 addendum - two CI lanes a new lib module trips
+Adding `lib/brain-path-cli.js` failed two lanes that no local suite mentions:
+
+- **the adversarial row gate (vant#693)**: every CHANGED `lib/*.js` must be
+  classified in `scripts/adversarial-row-map.json` (class + a pack row, an
+  audited `noRow`, or a named `gap`). An unclassified module is a hard finding.
+  A row only credits a module it NAMES, so `lib/horcrux-safe.js`'s existing row
+  did not cover the new resolver - the row now loads `lib/brain-path-cli.js`
+  directly and asserts the re-export is the same function object (a copied
+  table would be a second decision, silently).
+- **capability-matrix M1/M1b/M2**: a new CLI flag (`snapshot --force`) moves
+  line numbers in `lib/brain.js`, so `labs/capability-matrix.md` goes stale and
+  the committed file must be regenerated (`node scripts/capability-matrix.js`).
+
+Run both before pushing a new lib module or a new CLI flag:
+`node scripts/adversarial-row-gate.js --files-from <(git diff --name-only origin/axolotl...HEAD -- 'lib/*.js')`
+and `node tests/capability-matrix.test.js`.
+
 ## Discovery: 2026-12-02 - Round 194 (the floor lane's other two suites, and the loader as the one door)
 
 Round 193 fixed the shallow clone and `status-result.test.js`'s `.ts` import. Main's push of the promoted tip (`7a18216e`) then ran the floor wall for the first time in weeks: `floor (2)` and `floor (5)` were the ONLY red jobs, and both were the same class round 193 had just named, in files it never opened.
@@ -2945,3 +3134,63 @@ Main's `floor` lane had been red since 2026-12-13 and nobody could see it: the l
 ### Two habits worth keeping
 - **A lane that runs only on `main` is invisible until you read main's own runs.** `gh`-less check: `GET /actions/runs?branch=main&event=push`, then `GET /actions/jobs/<id>` for the failed job's step names, then `GET /check-runs/<id>/annotations` for the `::error` text. Three calls name a week-old red lane.
 - **A timing pin can be red under load and green alone.** `sweep (4)` L1b ("the contended wait took 404ms for a 50ms body") failed in the same run as four floor shards; it passes standalone. Do not chase it as a regression.
+
+## Discovery: 2026-12-02 - Round 200 (a rate-limited 403 is a wait; task keys land)
+
+### T1000-VANT-2DD6A: the 403 that should have been a pause
+`lib/network.js` classified a non-2xx by STATUS: `retryable` on `>=500`, `429`, `408`,
+`425`, and `Retry-After` parsed only for 429/503. GitHub answers a secondary rate limit
+with **403 + Retry-After**, a primary limit with **403 + `x-ratelimit-remaining: 0`**, and
+a permission refusal with 403 and neither. Every one of them was permanent, so a brain
+writing too fast failed hard at the exact moment waiting was the whole answer - and there
+is no outbox in this tree, so the write was lost with the process.
+
+Fixed by classifying the RESPONSE: `_deferralFor()` reads `Retry-After`, then
+`x-ratelimit-remaining`/`x-ratelimit-reset`, then the body, and a permission 403 keeps
+`retryable: false`. The reason rides `details.deferral` so a caller can tell which signal
+fired. `network.retry()` already honoured `retryAfterSeconds`, so the same write lands on
+the next attempt.
+
+**Lesson:** a status code is a category, not a verdict. When two very different meanings
+share one code, the discriminator lives in the headers and the body - and the safe default
+is the one that costs a wait, not the one that loses the write.
+
+### T1001-VANT-RX1AM: task keys, ported to node
+`scripts/task-ids.js` ports mycelium's `scripts/task_ids.py` with the grammar, the Crockford
+nonce alphabet and the check rules kept identical (keys interoperate across repos). Four
+deliberate deviations: the namespace starts at **T1000** (no collision with mycelium's
+T1-T999), the ledger dialect accepts `Task key:` lines as well as table rows (this ledger is
+prose), the GitHub scan rides `lib/network.fetch` instead of `gh`, and a batch PR may declare
+several keys.
+
+**Lesson (the honest-scanner one):** the first version silently DROPPED a `Task key:` line
+whose nonce contained an `L`. A ledger that looks keyless is worse than one that looks
+wrong - a malformed `Task key:` line is now a finding, never silence. Any parser that
+"skips what it does not understand" needs a companion rule that says what it refused.
+
+### Allocation without races
+`next` scans the ledger, `labs/reports/`, `labs/data/`, and open PR titles+bodies, and fails
+closed (exit 2) without GitHub unless `--offline`. Two allocators running in separate clones
+at the same instant can still pick the same number; the nonce keeps the full key unique, and
+`check` flags the duplicate BASE as a near-collision to renumber. That is the reference's
+design, kept as-is rather than inventing a lock file that a fresh clone would not share.
+
+### T1002-VANT-NH7A1: the promotion gate graded the base's own commits
+
+`scripts/cadence.js` grades a promotion's subjects against the reviewed tip
+(`origin/axolotl..HEAD`) so already-reviewed history is not re-graded. GitHub grades
+`refs/pull/<n>/merge` - a merge of the head into the base - so a non-merge commit on
+`staging` that `axolotl` lacks sits inside that range and was reported as something the
+promotion introduces (#793 failed on `horcrux: Cinder ...`, which `staging` had received
+directly). The range is now `HEAD --not <tip> <base>`.
+
+**Lesson:** a promotion's "what does this introduce" set is neither side's history, not the
+head's history. Any gate that diffs against one parent of a merge ref will eventually grade
+the other parent.
+
+**A second lesson, from writing the pin:** `git log --not A B HEAD` negates HEAD too - `--not`
+applies to every revision after it, so the commit comes FIRST (`git log HEAD --not A B`). My
+first version silently graded zero commits, and the pre-existing pins all passed because
+"nothing to grade" looks exactly like "nothing wrong". The new pin caught it because it
+asserts a specific commit IS still graded.
+

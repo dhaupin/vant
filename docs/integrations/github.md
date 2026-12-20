@@ -41,7 +41,8 @@ Then export the token:
 export GITHUB_TOKEN=ghp_xxxxxxxxxxxx
 ```
 
-The GitHub provider connector also accepts `GITHUB_REPO` in the environment; `vant sync` reads only `config.ini`.
+
+`vant sync` reads `GITHUB_REPO` from `config.ini`, not from the environment. The GitHub provider connector also accepts `GITHUB_REPO` in the environment; `vant sync` does not.
 
 Set the repository remote too:
 
@@ -103,7 +104,7 @@ Branch behavior:
 
 - Sync works on the current branch. It never switches to a hard-coded branch.
 - `main` and `master` are protected. A pull that targets one of them is refused unless you pass `--branch <name>` explicitly, even when you are already on that branch.
-- `--reset` is the explicit destructive option that hard-resets the current branch to `origin/<branch>` and discards local changes. `--force` is accepted as an alias for `--reset`; neither is the default.
+- `--reset` (alias `--force`) is the explicit destructive option that hard-resets the current branch to `origin/<branch>` and discards local changes; neither form is the default.
 - Multi-provider push and pull are library calls in `lib/sync.js`. See [Sync](/vant/operations/sync).
 
 ## Branching strategy

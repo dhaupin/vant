@@ -222,6 +222,29 @@ test('W12 header names are matched case-insensitively', () => {
     assert.deepStrictEqual(codes(report), []);
 });
 
+// (vant#783) Deploy lanes are DECLARED, not assumed. The family publish
+// matrix listed a container lane for these apps, but no app under web/ has
+// ever shipped a Dockerfile: their runtime is Cloudflare Pages Functions
+// (workerd), the repo ships no Wrangler config, and the pod's own image at the
+// repo root is the only container. So the declaration is Pages-only, and this
+// pin is what keeps it honest: add a container and the pin fails, which forces
+// the README + the matrix to move with the artifact instead of drifting.
+test('deploy lanes: every app declares Pages-only, and no app ships a Dockerfile', () => {
+    const apps = fs.readdirSync(path.join(ROOT, 'web'), { withFileTypes: true })
+        .filter((d) => d.isDirectory() && fs.existsSync(path.join(ROOT, 'web', d.name, 'package.json')))
+        .map((d) => d.name)
+        .sort();
+    assert.deepStrictEqual(apps, ['dashboard', 'home', 'relay'], 'the app set moved: ' + apps.join(', '));
+    for (const app of apps) {
+        const readme = fs.readFileSync(path.join(ROOT, 'web', app, 'README.md'), 'utf8');
+        assert.ok(/Deploy lanes/.test(readme), `web/${app}/README.md does not declare its deploy lanes`);
+        assert.ok(/Cloudflare Pages/.test(readme) && /no container image/.test(readme),
+            `web/${app}/README.md no longer says Pages-only / no container image`);
+        assert.ok(!fs.existsSync(path.join(ROOT, 'web', app, 'Dockerfile')),
+            `web/${app}/Dockerfile appeared - the deploy-lane decision must move with it (README + publish matrix)`);
+    }
+});
+
 const tmpRoots = [];
 for (const dir of fs.readdirSync(os.tmpdir())) {
     if (dir.startsWith('webhdr-')) tmpRoots.push(path.join(os.tmpdir(), dir));

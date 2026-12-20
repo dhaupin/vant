@@ -58,6 +58,15 @@
         "why": "piggyback push and staleness ledger have no adversarial row"
       }
     },
+    "lib/brain-path-cli.js": {
+      "class": "storage",
+      "rows": [
+        {
+          "pack": "vant-brain",
+          "attack": "horcrux-create-refuses-a-guessed-brain"
+        }
+      ]
+    },
     "lib/brain-quota.js": {
       "class": "storage",
       "gap": {

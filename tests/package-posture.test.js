@@ -15,7 +15,9 @@
  *   P3  private residue in `files` is refused: models/, .env, *.map,
  *       node_modules/, key material
  *   P4  no `files` whitelist at all is refused (npm would ship the tree)
- *   P5  `web/` is a WARNING, not a refusal (a release decision, not hygiene)
+ *   P5  `web/` is REFUSED (vant#782): the frontends deploy separately and the
+ *       pod reads only their dist/ builds, so shipping their source is a
+ *       surface decision that must not regress; a negated-only list still passes
  *   P6  the CLI exit code carries the verdict (0 clean, 1 finding)
  *
  * Run: node tests/package-posture.test.js
@@ -50,8 +52,8 @@ test('P1: the real package.json passes the gate (CONTROL)', () => {
     const pkg = require(path.join(ROOT, 'package.json'));
     const res = checkPkg(pkg);
     assert.strictEqual(res.ok, true, 'the shipped package fails its own gate: ' + JSON.stringify(res.findings));
-    assert.ok(res.warnings.some((w) => w.code === 'PACK_SHIP_WEB'),
-        'the web/ warning disappeared - the warning is the honest half of this gate');
+    assert.ok(!res.warnings.some((w) => w.code === 'PACK_SHIP_WEB'),
+        'the real package still ships web/ - the tarball regression is live');
 });
 
 test('P2: consumer-side install hooks are refused, publisher-side hooks are not', () => {
@@ -85,10 +87,25 @@ test('P4: a package with no `files` whitelist is refused', () => {
     assert.ok(codes(res).includes('PACK_NO_FILES'), 'a missing whitelist passed: ' + JSON.stringify(codes(res)));
 });
 
-test('P5: web/ is a warning, not a refusal (CONTROL: no over-reach)', () => {
-    const res = checkPkg({ files: ['index.js', 'lib/', 'web/'] });
-    assert.strictEqual(res.ok, true, 'web/ was refused outright: ' + JSON.stringify(codes(res)));
-    assert.strictEqual(res.warnings.filter((w) => w.code === 'PACK_SHIP_WEB').length, 1, 'the web/ warning is missing');
+test('P5: web/ is refused (vant#782), and a negation-only list still passes', () => {
+    for (const files of [['index.js', 'lib/', 'web/'], ['index.js', 'lib/', 'web/dashboard'], ['web']]) {
+        const res = checkPkg({ files });
+        assert.ok(codes(res).includes('PACK_SHIP_WEB'), JSON.stringify(files) + ' shipped frontend source: ' + JSON.stringify(codes(res)));
+        assert.strictEqual(res.ok, false, JSON.stringify(files) + ' passed the gate');
+    }
+    // CONTROL: a negation only ever subtracts - it is not an entry.
+    const control = checkPkg({ files: ['index.js', 'lib/', '!web/*/dist'] });
+    assert.strictEqual(control.ok, true, 'a negated web/ entry was refused: ' + JSON.stringify(codes(control)));
+});
+
+test('P7: the REAL tarball ships no web/ path (vant#782)', () => {
+    const out = execFileSync('npm', ['pack', '--dry-run', '--json'], { cwd: ROOT, encoding: 'utf8', timeout: 120000, maxBuffer: 64 * 1024 * 1024 });
+    const parsed = JSON.parse(out);
+    // npm <=11 answers an array; npm 12 (Node 24) answers an object keyed by name.
+    const row = Array.isArray(parsed) ? parsed[0] : (parsed && parsed.entryCount ? parsed : Object.values(parsed || {})[0]);
+    assert.ok(row && Array.isArray(row.files), 'npm pack --dry-run answered no file inventory');
+    const webFiles = row.files.map((f) => f.path).filter((p) => /^web\//.test(p));
+    assert.deepStrictEqual(webFiles.slice(0, 5), [], 'the tarball still ships ' + webFiles.length + ' web/ file(s)');
 });
 
 test('P6: the CLI exit code carries the verdict', () => {

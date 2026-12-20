@@ -21,33 +21,33 @@ The engineering memory in `AGENTS.md` records what each round learned. This page
 
 ## Round 86 - 2026-12-12
 
-Scope: the four named gaps from round 85, closed in the same files, plus five more security-0.9 issues (`c6d89942` and `4aa02c19`). The round's own law was that a gap you named must be closed by name: the health row and the file writers for a newer layout, the pod's response headers, the model-provenance surface, and the daily cap's whole-day window all moved from "named" to "pinned".
+Scope: the four named gaps from round 85, closed in the same files, plus five more security-0.9 issues (`69373cb1` and `460db416`). The round's own law was that a gap you named must be closed by name: the health row and the file writers for a newer layout, the pod's response headers, the model-provenance surface, and the daily cap's whole-day window all moved from "named" to "pinned".
 
 | ID | Finding | Issue | Status | Fix commit | Pin |
 |---|---|---|---|---|---|
-| R86-1 | A tree written by a newer binary is read-only in the store too, and the health row fails instead of answering "no pending migrations" | #656 | fixed | c6d89942 | `tests/layout-write-refusal.test.js` W6, W7 |
-| R86-2 | The pod's own response headers are graded before the response is committed; an uncaught one answers 400 with `E_HEADER_INVALID` | #664 | fixed | c6d89942 | `tests/header-splitting.test.js` H8, H11 |
-| R86-3 | Model provenance has an operator surface (the model pin, list and verify commands) and the export bundle carries `provenance.json` inside the hash chain | #631 | fixed | c6d89942 | `tests/model-provenance.test.js` M9, M14 |
-| R86-4 | The install-wide daily cap counts the whole day, rolls at a stated UTC offset, and refuses an unusable boundary | #635 | fixed | c6d89942 | `tests/escrow-daily-cap.test.js` D7, D8 |
-| R86-5 | TLS verification is on and cannot be turned off; a private CA bundle is graded before Node sees it | #663 | fixed | c6d89942 | `tests/tls-policy.test.js` T1 |
-| R86-6 | PR text cannot reach a `run:` block; the gate extracts every expression with a real file and line | #673 | fixed | 4aa02c19 | `tests/workflow-injection.test.js` W1 |
-| R86-7 | No release lane restores a cache a pull request can write | #675 | fixed | 4aa02c19 | `tests/release-cache.test.js` C1 |
-| R86-8 | The security defaults are an inventory with a file and line per row, and the pin fails when a row no longer matches the code | #687 | fixed | 4aa02c19 | `tests/security-defaults.test.js` D1 |
-| R86-9 | The data-flow map names every outbound call site, its destination, its data class and its opt-out | #688 | fixed | 4aa02c19 | `tests/data-flow-map.test.js` |
+| R86-1 | A tree written by a newer binary is read-only in the store too, and the health row fails instead of answering "no pending migrations" | #656 | fixed | 69373cb1 | `tests/layout-write-refusal.test.js` W6, W7 |
+| R86-2 | The pod's own response headers are graded before the response is committed; an uncaught one answers 400 with `E_HEADER_INVALID` | #664 | fixed | 69373cb1 | `tests/header-splitting.test.js` H8, H11 |
+| R86-3 | Model provenance has an operator surface (the model pin, list and verify commands) and the export bundle carries `provenance.json` inside the hash chain | #631 | fixed | 69373cb1 | `tests/model-provenance.test.js` M9, M14 |
+| R86-4 | The install-wide daily cap counts the whole day, rolls at a stated UTC offset, and refuses an unusable boundary | #635 | fixed | 69373cb1 | `tests/escrow-daily-cap.test.js` D7, D8 |
+| R86-5 | TLS verification is on and cannot be turned off; a private CA bundle is graded before Node sees it | #663 | fixed | 69373cb1 | `tests/tls-policy.test.js` T1 |
+| R86-6 | PR text cannot reach a `run:` block; the gate extracts every expression with a real file and line | #673 | fixed | 460db416 | `tests/workflow-injection.test.js` W1 |
+| R86-7 | No release lane restores a cache a pull request can write | #675 | fixed | 460db416 | `tests/release-cache.test.js` C1 |
+| R86-8 | The security defaults are an inventory with a file and line per row, and the pin fails when a row no longer matches the code | #687 | fixed | 460db416 | `tests/security-defaults.test.js` D1 |
+| R86-9 | The data-flow map names every outbound call site, its destination, its data class and its opt-out | #688 | fixed | 460db416 | `tests/data-flow-map.test.js` |
 
 Accepted gap this round did not close: model provenance is self-attestation. Vant has no language-model call site, so the ledger proves who claimed which model and when, not what the provider served. The limit is stated in [Known Gaps](/vant/security/known-gaps) and in `docs/security/egress.md`; a field named `provenance` must not be read as proof of service.
 
 ## Round 85 - 2026-12-12
 
-Scope: four issues in parallel (`9a0fbadc`), and the four gates the wave itself tripped. Each finding was measured on the tree before it was changed; the counts below are the changelog's measured pins, not estimates.
+Scope: four issues in parallel (`83a629de`), and the four gates the wave itself tripped. Each finding was measured on the tree before it was changed; the counts below are the changelog's measured pins, not estimates.
 
 | ID | Finding | Issue | Status | Fix commit | Pin |
 |---|---|---|---|---|---|
-| R85-1 | An older binary refuses a newer brain layout at the write seam, and `vant doctor` prints both versions with READ-ONLY and exits 1 | #656 | fixed | 9a0fbadc | `tests/brain-layout-downgrade.test.js` D1, D3 |
-| R85-2 | One header grammar where the wire is built: name and value are graded before DNS, and the refusal is typed instead of a raw `ERR_INVALID_CHAR` | #664 | fixed | 9a0fbadc | `tests/header-splitting.test.js` |
-| R85-3 | A decision row can name its model; a changed version appends a drift row before the row that revealed it | #631 | fixed | 9a0fbadc | `tests/model-provenance.test.js` |
-| R85-4 | An install-wide daily cap that a per-task budget cannot lift; the debit past the cap is refused with the day and the headroom | #635 | fixed | 9a0fbadc | `tests/escrow-daily-cap.test.js` |
-| R85-5 | The four gates the wave tripped: a shorthand return key the bin-truthfulness gate could not see, a registered knob missing from `config.example.ini`, a raw throw in a store reader, and a catch census that re-baselined to its measurement | - | fixed | 9a0fbadc | `tests/catch-census.test.js` |
+| R85-1 | An older binary refuses a newer brain layout at the write seam, and `vant doctor` prints both versions with READ-ONLY and exits 1 | #656 | fixed | 83a629de | `tests/brain-layout-downgrade.test.js` D1, D3 |
+| R85-2 | One header grammar where the wire is built: name and value are graded before DNS, and the refusal is typed instead of a raw `ERR_INVALID_CHAR` | #664 | fixed | 83a629de | `tests/header-splitting.test.js` |
+| R85-3 | A decision row can name its model; a changed version appends a drift row before the row that revealed it | #631 | fixed | 83a629de | `tests/model-provenance.test.js` |
+| R85-4 | An install-wide daily cap that a per-task budget cannot lift; the debit past the cap is refused with the day and the headroom | #635 | fixed | 83a629de | `tests/escrow-daily-cap.test.js` |
+| R85-5 | The four gates the wave tripped: a shorthand return key the bin-truthfulness gate could not see, a registered knob missing from `config.example.ini`, a raw throw in a store reader, and a catch census that re-baselined to its measurement | - | fixed | 83a629de | `tests/catch-census.test.js` |
 
 The named gaps round 85 left - the health `migration` row, the file-level brain writers, and the pod's response headers - are rows R86-1 and R86-2 above. Closing them by name is what round 86 was for.
 

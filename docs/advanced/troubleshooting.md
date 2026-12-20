@@ -129,7 +129,7 @@ Available commands.
 ```bash
 vant health          # Diagnose issues
 vant health --quiet # Minimal output
-vant rate          # Show local QoS rate limiter
+vant rate          # Check Vant's local QoS rate limiter
 vant update        # Check for updates
 ```
 

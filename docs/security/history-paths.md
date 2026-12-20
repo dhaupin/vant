@@ -4,58 +4,63 @@ permalink: /security/history-paths
 layout: default
 title: History Paths
 nav_order: 137
-description: 49 private brain paths are still in git history. This page states what a clone can fetch, why the history was not rewritten, and the ratchet that stops the class from growing.
+description: 49 private brain paths were once fetchable from git history. The history was rewritten on 2026-12-02, no branch or tag reaches them now, and a ratchet keeps the class from returning.
 ---
 
 # Private paths in git history
 
-A clone of this repository can fetch 49 paths under `models/private/`. They are not in the working tree. They are in the objects that older commits reference, and `git log` still walks them.
+49 paths under `models/private/` were committed in July 2026 and earlier, then deleted from HEAD. The blobs stayed in history, where any clone could fetch them. On 2026-12-02 the history was rewritten and every remote ref was force-pushed, so **no branch or tag reaches them now**.
 
-This page states the position plainly: the paths are still there, the history was not rewritten, and the forward-looking gate is what keeps the list from growing. A reader who wants the removal done should know it is a separate decision with a real cost, not a forgotten task.
+This page states what was measured before the rewrite, what the rewrite did, what it cannot reach, and the gate that stops the class from coming back.
 
-## What is measurable
+## What was measurable before the rewrite
 
 `node scripts/history-paths.js` reads `git log --all --name-only` and measures:
 
-| Measurement | Value |
-|---|---|
-| Paths scanned | every path in `git log --all` (the total grows with the repo) |
-| Private paths | 49 |
-| Commits that touch them | 71 |
-| Classes found | `brain` (49) |
-| New since the baseline | 0 |
+| Measurement | Before | After the rewrite |
+|---|---|---|
+| Private paths | 49 | 0 |
+| Commits that touch them | 71 | 0 |
+| Classes found | `brain` (49) | none |
+| New since the baseline | 0 | 0 |
 
-All 49 are `models/private/…`. They were added in July 2026 and earlier, and removed from HEAD by a commit titled "Remove tracked private files". The blobs stayed.
+All 49 were `models/private/...`, added in July 2026 and earlier, removed from HEAD by a commit titled "Remove tracked private files". The content sampled in those blobs was brain prose and state: `identity.md`, `lessons.md`, `goals.md`, `.audit.json`, test fixtures such as `bulk1.md` and `stream/test`. No credentials were found in the sample: a privacy leak, not a credential leak, so no rotation was needed.
 
-The content sampled in those blobs is brain prose and state: `identity.md`, `lessons.md`, `goals.md`, `.audit.json`, test fixtures such as `bulk1.md` and `stream/test`. No credentials were found in the sample. So this is a privacy leak, not a credential leak, and the response differs: a credential would force rotation, this does not.
+## The rewrite
 
-## What a clone can fetch
+```bash
+git filter-repo --path models/private --path secrets --invert-paths
+```
 
-`git clone` gives every object reachable from any ref, which includes every commit that ever held these paths, on every branch still present on the remote. A path that was deleted in commit N is still in commit N-1.
+It was run **once** over a bare mirror holding every remote ref (99 branches, 2 tags), not just the long-lived branches, because a commit reachable from any ref keeps its blobs fetchable. Measured after the push:
 
-A path is reachable today when it appears in `git log --all`. That is exactly the set the ratchet grades. It is not "removed" because HEAD does not list it.
+- 0 private paths reachable from any remote ref, verified by a fresh bare fetch
+- every branch keeps its exact tree: all 99 branch trees and both tag trees compare identical before and after, so only SHAs moved
+- the commit count fell by the 52 commits that touched nothing but private paths
 
-## Why the history was not rewritten
+The cost the previous version of this page described was real and was paid:
 
-Removal means `git filter-repo --path models/private --path secrets --invert-paths` and a force-push. That has a cost the code cannot pay on its own:
+- Every existing collaborator clone still holds the old objects until it is re-cloned or reset.
+- Every branch was rewritten in the same pass, so no branch re-introduces the old ancestors.
+- Every commit hash changed. Recorded hashes that pointed at history had to be remapped: the published red-team log's fix commits now name the rewritten commits.
+- The operation was destructive and needed an operator decision: branch protection was disabled for the push and restored after.
 
-- Every collaborator clone keeps the old objects until it is re-cloned. A rewrite does not reach a clone that already exists.
-- Every open branch and pull request must be rebased onto the rewritten history, or it re-introduces the objects.
-- Every commit hash changes, so any recorded hash in a changelog, a receipt, or a review comment stops resolving.
-- The operation is destructive and cannot be undone from the remote. It needs an operator decision and a coordination window.
+## What a clone can still fetch
 
-None of that is a reason to keep the paths. It is a reason to make the decision explicit instead of letting an agent force-push a shared branch.
+`refs/pull/*` is not rewritten by a branch force-push. Every pull request keeps the head commit it was opened with, and those heads descend from the old history, so the old blobs stay reachable through `refs/pull/<n>/head` until GitHub garbage-collects them. Measured after the branch purge: 49 private paths still reachable from `refs/pull/788/head`.
+
+The definitive removal is a **GitHub Support request** to purge unreachable objects and the pull-request refs for this repository. Nothing in the tree can do it.
 
 ## The ratchet
 
-`scripts/history-paths.js` freezes the 49 paths in a `BASELINE` list and fails on two conditions, both of which are real defects:
+`scripts/history-paths.js` now holds an **empty** `BASELINE`, which is the strongest form of the check: any private path in history is growth.
 
 | Condition | Code | What it means |
 |---|---|---|
-| A private path in history is not in the baseline | `E_HISTORY_GROWTH` | A new commit leaked. Remove it before it is pushed. |
-| A baseline path is no longer in history | `E_BASELINE_STALE` | History was rewritten (shrink the list) or the scan missed refs (fix the scan). |
+| A private path in history is not in the baseline | `E_HISTORY_GROWTH` | A new commit leaked, or a rewrite was undone. Remove it before it is pushed. |
+| A baseline path is no longer in history | `E_BASELINE_STALE` | The baseline rotted, or the scan missed refs. |
 
-An empty allow-list is refused too (`E_EMPTY_BASELINE`): a gate that grades nothing must not report green.
+The old `E_EMPTY_BASELINE` refusal is gone. It existed so nobody could gut the list to pass while 49 paths sat in history; with the history clean an empty list is the correct state, and emptying it now makes the gate stricter rather than weaker.
 
 ```bash
 node scripts/history-paths.js            # report, exit 0
@@ -65,15 +70,15 @@ node scripts/history-paths.js --repo ../other-checkout
 node scripts/history-paths.js --from /tmp/name-only.txt   # grade a captured list
 ```
 
-The classes gated are `models/private/`, `secrets/`, `state/` and `.env`, anchored at the repository root, so a docs fixture such as `docs/security/history-paths.md` is not a false positive. Only `brain` appears in history today; the other three are gated before they do.
+The classes gated are `models/private/`, `secrets/`, `state/` and `.env`, anchored at the repository root, so a docs fixture such as `docs/security/history-paths.md` is not a false positive.
 
 ## How this relates to the leak scan
 
-`scripts/scan-leaks.js` already has a `history-private` check. It reports a WARN, not a FAIL, and that is deliberate: a fail would stay red on every run until the rewrite happens, and a gate that is always red gets switched off. This page's script is the other half. It does not ask "is the old history clean" (it is not, and that is recorded here). It asks "did the class grow since the last measurement", which is answerable yes or no on every run.
+`scripts/scan-leaks.js` carries the `history-private` check. It reported a WARN while the paths were in history, because a fail would have stayed red on every run until the rewrite happened. That warning is now quiet: the measurement is zero.
 
 ## What is not covered
 
-- The old 49 paths are still fetchable. This page and the ratchet do not change that.
-- The script is not wired into a workflow yet. It runs by hand and in its test suite (`tests/history-paths.test.js`, 33 checks). A CI step is the natural next move.
-- The baseline is a path list, not a content audit. It proves which files are in history, not what a stranger can learn from them.
-- A rewrite would need a follow-up measurement: after `filter-repo`, the honest move is to shrink `BASELINE` to what remains, which is what `E_BASELINE_STALE` will demand.
+- `refs/pull/*` still reaches the old blobs until GitHub Support purges them.
+- The script is not wired into a workflow yet. It runs by hand and in its test suite (`tests/history-paths.test.js`).
+- The baseline is a path list, not a content audit.
+- A future rewrite must repeat the whole-repository step: one `filter-repo` pass over a mirror of every ref, then one push of that graph. `filter-repo` is not idempotent, so a second pass moves every SHA again.

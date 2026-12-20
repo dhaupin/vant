@@ -308,20 +308,38 @@ function main() {
 
     // A PROMOTION is a merge of already-reviewed history (round 186). The
     // PREFIX rule grades what a PR INTRODUCES, and for a promotion that is what
-    // the reviewed tip does not already carry - the 302 commits behind an
-    // axolotl -> staging promotion were subject-graded when their own PRs
-    // landed on axolotl, and re-grading them made every promotion fail (70
-    // findings on a clean tree). The FILE list stays on the PR base: a
-    // promotion's own diff is the whole delta, which is what the changelog and
-    // code-touch rules should see.
+    // NEITHER side already carries - the 302 commits behind an axolotl ->
+    // staging promotion were subject-graded when their own PRs landed on
+    // axolotl, and re-grading them made every promotion fail (70 findings on a
+    // clean tree). The FILE list stays on the PR base: a promotion's own diff
+    // is the whole delta, which is what the changelog and code-touch rules
+    // should see.
+    //
+    // The base side is excluded too, not just the reviewed tip. GitHub grades
+    // `refs/pull/<n>/merge`, a merge of the head into the base, so a commit
+    // that landed on the BASE (a horcrux/state stone, a squash-merged
+    // dependabot bump) is inside the merge ref while the head does not carry
+    // it - and the tip range then reports it as something this promotion
+    // introduces. Measured on #793: staging carried `horcrux: Cinder ...`,
+    // axolotl did not, and the promotion failed on a commit it never wrote.
     if ((baseRef === 'staging' || baseRef === 'main') && String(measured.source).startsWith('git ')) {
         const tip = opts.prefixBase || 'origin/axolotl';
+        const baseSide = opts.gitBase || ('origin/' + baseRef);
         try {
             git(['rev-parse', '--verify', '--quiet', tip + '^{commit}'], process.cwd());
             git(['merge-base', '--is-ancestor', tip, 'HEAD'], process.cwd());
-            measured.subjects = git(['log', '--no-merges', '--format=%s', tip + '..HEAD'], process.cwd())
+            const excludes = [tip];
+            try {
+                git(['rev-parse', '--verify', '--quiet', baseSide + '^{commit}'], process.cwd());
+                excludes.push(baseSide);
+            } catch (e) {
+                // No base ref in this checkout: the reviewed tip alone is the
+                // narrower, already-reviewed set.
+            }
+            // `--not` negates every revision after it, so HEAD comes FIRST.
+            measured.subjects = git(['log', '--no-merges', '--format=%s', 'HEAD', '--not', ...excludes], process.cwd())
                 .split('\n').map((s) => s.trim()).filter(Boolean);
-            measured.source = measured.source + ' (subjects from ' + tip + ')';
+            measured.source = measured.source + ' (subjects from ' + excludes.join(' + ') + ')';
             promotionTip = true;
         } catch (e) {
             // No reviewed tip here (a hotfix promotion): grade the whole range,

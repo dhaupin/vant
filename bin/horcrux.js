@@ -335,25 +335,10 @@ terminal and no password is given, create refuses instead of waiting.`);
         // wrong. Runs before the password prompt and before the overwrite guard:
         // an operator should not authenticate to learn the target is ambiguous.
         try {
-            const resolved = resolveBrainPath();
-            let candidates = [];
-            try {
-                const dir = path.join(REPO_ROOT, 'models', 'private');
-                candidates = fs.readdirSync(dir, { withFileTypes: true })
-                    .filter((d) => d.isDirectory() && !d.name.startsWith('.'))
-                    .map((d) => d.name);
-            } catch (e) { candidates = []; }
-            const { brainAmbiguityVerdict } = require('../lib/horcrux-safe');
-            const brainVerdict = brainAmbiguityVerdict({
-                // The resolver's `source` reports `models/state.json` even for
-                // its fallback, so the FILE's existence is the honest signal.
-                stackPresent: fs.existsSync(path.join(REPO_ROOT, 'models', 'state.json')),
-                // `--brain=<name>` is the dispatcher's global channel: bin/vant.js
-                // validates it and sets VANT_BRAIN, which is the pin read here.
-                pinned: !!(process.env.VANT_BRAIN || resolved.pinned),
-                candidates,
-                force
-            });
+            // `--brain=<name>` is the dispatcher's global channel: bin/vant.js
+            // validates it and sets VANT_BRAIN, which the guard reads as a pin.
+            const { activeBrainVerdict } = require('../lib/brain-path-cli');
+            const brainVerdict = activeBrainVerdict({ force, op: 'horcrux create' });
             if (!brainVerdict.allowed) {
                 console.error('\u274c ' + brainVerdict.message);
                 console.error('   [' + brainVerdict.code + ']');
