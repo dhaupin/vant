@@ -3437,3 +3437,41 @@ restored a stone it created - "we have stones" and "our stones work" were the sa
   `primitives.readdirSync`) paid for the new call sites and the census went DOWN to 97/675.
   `lib/stone-drift.js` needs `child_process` for `git rev-parse`; that is a ledger row in
   `scripts/audit-runtime.js`, not a silent require.
+
+## Discovery: 2026-12-02 - Round 298 (a stone states its state, its secrets, its resume order)
+
+Three of vant#792's eight requirements landed as one pass (T1013/T1014/T1015), and the
+crashtest pack immediately earned its keep by attacking the new gate from the outside.
+
+### The gate the pack caught: nothing to compare is not a match
+`driftStone` compared `recorded` against `live` and fell through to `current` when the tree
+had no git state at all (not a repo, no git binary, a sandbox copy). The pack runs outside a
+checkout, so a stone describing ANOTHER repo answered `current` - the exact fail-open the
+gate exists to prevent, invisible to pins that run inside a checkout. Fix: a `comparable`
+guard (commit, version, or repo on both sides) that answers `unknown`
+(`HORCRUX_DRIFT_UNKNOWN`, exit 2). Pins D11/D12; the pack row is REFUSED (was EXPLOITED).
+
+### Two silent drops the pass fixed in passing
+- `primitives.readdirSync` answers `[]` for a missing dir, so resume can ask about a fresh
+  brain; `lib/release-verify.js` reads through the primitive too (the fs census is the gate).
+- `_sealGuard` is called BEFORE the encrypt in both `toHorcrux` branches, so a token cannot
+  reach the ciphertext at all.
+
+### The CHANGELOG reflow trap (cost a whole wall)
+Running `scripts/unwrap-prose.cjs` over `CHANGELOG.md` rewrote 3,569 historical lines and
+pushed the generated release body from 54KB to 94KB, which tripped
+`release-notes-budget` B2 ("the body still names an `[Unreleased]` section" - the literal was
+in an OLD pass entry that the bigger body now included). The house rule is that dated history
+keeps its era wording: unwrap NEW prose only, and edit the CHANGELOG with a surgical
+insertion, never a whole-file pass.
+
+### Census knock-ons a new lib file always triggers
+`tests/timeout-budget.test.js` T14 (numeric timeout sites in lib/, 110 -> 111 for the drift
+gate's bounded git call), `scripts/runtime-fs-baseline.json`, `labs/capability-matrix.md`,
+and `docs/reference/errors.*` + `web/dashboard/src/lib/error-status.ts` (every new
+`HORCRUX_*` literal). Regenerate them in the same commit or the next wall reports them.
+
+### Operational law
+`GITHUB_TOKEN`, `GITHUB_PAT` and the git credential token all answer 401 to the REST API in
+this sandbox while `git push` still works (the push rides git's credential helper, not the
+URL token). A public comment cannot be posted from here; draft it and say so.
