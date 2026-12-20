@@ -1,4 +1,5 @@
 import { AppLink } from "../../frame/AppLink";
+import { Help } from "../../frame/Tooltip";
 
 export const LIVE_BOARD_TOUR_KEY = "bolete-tour-live-board-v1";
 
@@ -114,32 +115,38 @@ export function LiveBoardTour({
         </div>
       ) : null}
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={onSkip}
-          data-testid="live-board-tour-skip"
-          className="text-xs text-ink-soft underline decoration-line hover:text-ink"
-        >
-          Skip tour
-        </button>
+        <Help text="Close the tour. You can reopen it from Tour in the board header, Settings, or /?tour=1.">
+          <button
+            type="button"
+            onClick={onSkip}
+            data-testid="live-board-tour-skip"
+            className="text-xs text-ink-soft underline decoration-line hover:text-ink"
+          >
+            Skip tour
+          </button>
+        </Help>
         <div className="ml-auto flex gap-2">
-          <button
-            type="button"
-            onClick={onBack}
-            disabled={step === 0}
-            data-testid="live-board-tour-back"
-            className="rounded-md border border-line px-2.5 py-1 text-xs hover:bg-ink/5 disabled:opacity-40"
-          >
-            Back
-          </button>
-          <button
-            type="button"
-            onClick={onNext}
-            data-testid="live-board-tour-next"
-            className="rounded-md bg-accent px-2.5 py-1 text-xs font-medium text-paper hover:bg-accent-deep"
-          >
-            {last ? "Finish" : "Next"}
-          </button>
+          <Help text="Go back to the previous tour step.">
+            <button
+              type="button"
+              onClick={onBack}
+              disabled={step === 0}
+              data-testid="live-board-tour-back"
+              className="rounded-md border border-line px-2.5 py-1 text-xs hover:bg-ink/5 disabled:opacity-40"
+            >
+              Back
+            </button>
+          </Help>
+          <Help text={last ? "Close the tour and mark it complete." : "Go to the next tour step."}>
+            <button
+              type="button"
+              onClick={onNext}
+              data-testid="live-board-tour-next"
+              className="rounded-md bg-accent px-2.5 py-1 text-xs font-medium text-paper hover:bg-accent-deep"
+            >
+              {last ? "Finish" : "Next"}
+            </button>
+          </Help>
         </div>
       </div>
     </section>

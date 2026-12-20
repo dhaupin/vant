@@ -10,6 +10,7 @@ import {
 } from "../../frame/conn";
 import { useEvents } from "../../frame/events";
 import { toolLabel } from "../../frame/ToolCall";
+import { Help } from "../../frame/Tooltip";
 import {
   actionErrorText,
   actionFailure,
@@ -275,7 +276,9 @@ export default function Market() {
 
   return (
     <div>
-      <h1 className="text-lg font-semibold">Market</h1>
+      <Help text="Browse market listings and send market actions through the pod door. You see only the actions your seat can use, and every write asks for review and confirmation.">
+        <h1 className="text-lg font-semibold">Market</h1>
+      </Help>
       <p className="mt-1 text-sm text-ink-soft">
         Browse listings and offer your own. The pod checks each trade and shows
         the result here.
@@ -291,7 +294,9 @@ export default function Market() {
 
       {canStats || canGetTrade || canGetBids ? (
         <section className="mt-4 rounded-lg border border-line bg-surface p-4" data-testid="market-reads">
-          <h2 className="text-sm font-semibold">Market lookups</h2>
+          <Help text="Read-only market calls: totals, one trade, or the bid list. They do not change the market.">
+            <h2 className="text-sm font-semibold">Market lookups</h2>
+          </Help>
           <p className="mt-1 text-xs text-ink-soft">
             Read market totals, one trade, or the bid list. These calls do not
             change the market.
@@ -326,7 +331,9 @@ export default function Market() {
 
       {moreCaps.length > 0 ? (
         <section className="mt-6" data-testid="market-more-actions">
-          <h2 className="text-sm font-semibold">More market actions</h2>
+          <Help text="Advanced market actions the pod offers. Open one, enter its values as JSON, and run it. Write actions ask for confirmation first.">
+            <h2 className="text-sm font-semibold">More market actions</h2>
+          </Help>
           <p className="mt-1 text-xs text-ink-soft">
             These extra market actions are for advanced use. Open one to see
             what it needs, enter the values, and choose Run action. The pod
@@ -358,7 +365,9 @@ export default function Market() {
       ) : null}
 
       <section className="mt-6" data-testid="market-activity">
-        <h2 className="text-sm font-semibold">Recent market activity</h2>
+        <Help text="Live market events the pod has sent to this board. An empty list stays empty until the pod sends an event.">
+          <h2 className="text-sm font-semibold">Recent market activity</h2>
+        </Help>
         {events.length === 0 && fan.status === "live" ? (
           <p className="mt-1 text-xs text-ink-soft">
             No market activity yet. New events will show here.
@@ -482,36 +491,44 @@ function BrowsePanel({ canGet }: { canGet: boolean }) {
 
   return (
     <div className="mt-4 rounded-lg border border-line bg-surface p-4" data-testid="market-browse">
-      <h2 className="text-sm font-semibold">Browse listings</h2>
+      <Help text="Search market listings by text and type through market_search. Results are read-only; only listings your seat can see come back.">
+        <h2 className="text-sm font-semibold">Browse listings</h2>
+      </Help>
       <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter") void search(); }}
-          placeholder="Search by word or topic (optional)"
-          aria-label="Search listings"
-          className="w-full rounded-md border border-line bg-paper px-2 py-1.5 text-sm outline-none focus:border-accent"
-        />
-        <select
-          value={type}
-          onChange={(e) => setType(e.target.value)}
-          aria-label="Listing type"
-          className="shrink-0 rounded-md border border-line bg-paper px-2 py-1.5 text-sm"
-        >
-          <option value="">Any type</option>
-          <option value="knowledge">Knowledge</option>
-          <option value="insight">Insight</option>
-          <option value="memory">Memory</option>
-          <option value="favor">Favor</option>
-        </select>
-        <button
-          type="button"
-          onClick={search}
-          disabled={state === "loading"}
-          className="shrink-0 rounded-md bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
-        >
-          {state === "loading" ? "Searching…" : "Find listings"}
-        </button>
+        <Help text="Words or a topic to match in listing titles and summaries. Optional.">
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") void search(); }}
+            placeholder="Search by word or topic (optional)"
+            aria-label="Search listings"
+            className="w-full rounded-md border border-line bg-paper px-2 py-1.5 text-sm outline-none focus:border-accent"
+          />
+        </Help>
+        <Help text="Show only listings of one type, or any type.">
+          <select
+            value={type}
+            onChange={(e) => setType(e.target.value)}
+            aria-label="Listing type"
+            className="shrink-0 rounded-md border border-line bg-paper px-2 py-1.5 text-sm"
+          >
+            <option value="">Any type</option>
+            <option value="knowledge">Knowledge</option>
+            <option value="insight">Insight</option>
+            <option value="memory">Memory</option>
+            <option value="favor">Favor</option>
+          </select>
+        </Help>
+        <Help text="Ask the pod for listings that match the search text and type.">
+          <button
+            type="button"
+            onClick={search}
+            disabled={state === "loading"}
+            className="shrink-0 rounded-md bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
+          >
+            {state === "loading" ? "Searching…" : "Find listings"}
+          </button>
+        </Help>
       </div>
 
       {state === "err" ? (
@@ -541,15 +558,19 @@ function BrowsePanel({ canGet }: { canGet: boolean }) {
                   </div>
                   {row.summary ? <p className="mt-0.5 text-xs text-ink-soft">{String(row.summary).slice(0, 160)}</p> : null}
                   {canGet ? (
-                    <button type="button" onClick={() => void open(String(id))} className="mt-1 text-xs text-accent underline">
-                      {detail && detail.id === String(id) && !detail.bad ? "Hide details" : "View details"}
-                    </button>
+                    <Help text="Read this listing's full record with market_get. Open it again to hide the details.">
+                      <button type="button" onClick={() => void open(String(id))} className="mt-1 text-xs text-accent underline">
+                        {detail && detail.id === String(id) && !detail.bad ? "Hide details" : "View details"}
+                      </button>
+                    </Help>
                   ) : null}
                   {detail && detail.id === String(id) ? (
                     <div className="mt-2">
-                      <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
-                        Listing details
-                      </p>
+                      <Help text="The listing record the pod returned with market_get. Only fields the pod reports are shown.">
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
+                          Listing details
+                        </p>
+                      </Help>
                       {detail.bad ? (
                         <pre
                           role="alert"
@@ -562,7 +583,9 @@ function BrowsePanel({ canGet }: { canGet: boolean }) {
                         <>
                           <ListingFields raw={detail.raw} />
                           <details className="mt-2 text-xs text-ink-soft">
-                            <summary className="cursor-pointer">Show raw listing data</summary>
+                            <Help text="The complete listing payload the pod sent, shown as received.">
+                              <summary className="cursor-pointer">Show raw listing data</summary>
+                            </Help>
                             <pre className="mt-1 overflow-auto rounded border border-line bg-surface p-2 font-mono text-xs">
                               {detail.text}
                             </pre>
@@ -607,11 +630,15 @@ function GetListingPanel() {
 
   return (
     <section className="mt-4 rounded-lg border border-line bg-surface p-4" data-testid="market-get">
-      <h2 className="text-sm font-semibold">Open a listing</h2>
+      <Help text="Read one market listing by its id with market_get. This does not change the listing.">
+        <h2 className="text-sm font-semibold">Open a listing</h2>
+      </Help>
       <p className="mt-1 text-xs text-ink-soft">Read one listing by its ID.</p>
       <div className="mt-3 flex flex-wrap items-end gap-2">
         <label className="min-w-0 flex-1 text-xs text-ink-soft">
-          Listing ID
+          <Help text="The listing id, usually starting with listing_. Required.">
+            <span>Listing ID</span>
+          </Help>
           <input
             value={id}
             onChange={(event) => setId(event.target.value)}
@@ -619,14 +646,16 @@ function GetListingPanel() {
             className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink"
           />
         </label>
-        <button
-          type="button"
-          onClick={() => void load()}
-          disabled={busy || !id.trim()}
-          className="rounded border border-line px-2 py-1.5 text-xs hover:bg-ink/5 disabled:opacity-50"
-        >
-          {busy ? "Loading…" : "Open listing"}
-        </button>
+        <Help text="Ask the pod for the listing record with this id.">
+          <button
+            type="button"
+            onClick={() => void load()}
+            disabled={busy || !id.trim()}
+            className="rounded border border-line px-2 py-1.5 text-xs hover:bg-ink/5 disabled:opacity-50"
+          >
+            {busy ? "Loading…" : "Open listing"}
+          </button>
+        </Help>
       </div>
       <ResultView result={out} />
     </section>
@@ -649,15 +678,19 @@ function StatsPanel() {
 
   return (
     <div className="mt-3" data-testid="market-stats">
-      <h3 className="text-xs font-semibold">Market totals</h3>
-      <button
-        type="button"
-        onClick={() => void load()}
-        disabled={busy}
-        className="mt-1 rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
-      >
-        {busy ? "Loading…" : "Load market stats"}
-      </button>
+      <Help text="Market totals reported by market_stats, such as listing and trade counts. Read-only.">
+        <h3 className="text-xs font-semibold">Market totals</h3>
+      </Help>
+      <Help text="Read the current market totals from the pod.">
+        <button
+          type="button"
+          onClick={() => void load()}
+          disabled={busy}
+          className="mt-1 rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+        >
+          {busy ? "Loading…" : "Load market stats"}
+        </button>
+      </Help>
       <ResultView result={out} />
     </div>
   );
@@ -685,10 +718,14 @@ function TradeLookupPanel() {
 
   return (
     <div className="mt-4" data-testid="market-get-trade">
-      <h3 className="text-xs font-semibold">Look up a trade</h3>
+      <Help text="Read one trade by its id with market_getTrade. This does not change the trade.">
+        <h3 className="text-xs font-semibold">Look up a trade</h3>
+      </Help>
       <div className="mt-1 flex flex-wrap items-end gap-2">
         <label className="min-w-0 flex-1 text-xs text-ink-soft">
-          Trade ID
+          <Help text="The trade id, usually starting with trade_. Required.">
+            <span>Trade ID</span>
+          </Help>
           <input
             value={tradeId}
             onChange={(event) => setTradeId(event.target.value)}
@@ -696,14 +733,16 @@ function TradeLookupPanel() {
             className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink"
           />
         </label>
-        <button
-          type="button"
-          onClick={() => void load()}
-          disabled={busy || !tradeId.trim()}
-          className="rounded border border-line px-2 py-1.5 text-xs hover:bg-ink/5 disabled:opacity-50"
-        >
-          {busy ? "Loading…" : "Open trade"}
-        </button>
+        <Help text="Ask the pod for the trade record with this id.">
+          <button
+            type="button"
+            onClick={() => void load()}
+            disabled={busy || !tradeId.trim()}
+            className="rounded border border-line px-2 py-1.5 text-xs hover:bg-ink/5 disabled:opacity-50"
+          >
+            {busy ? "Loading…" : "Open trade"}
+          </button>
+        </Help>
       </div>
       <ResultView result={out} />
     </div>
@@ -726,15 +765,19 @@ function BidsPanel() {
 
   return (
     <div className="mt-4" data-testid="market-bids">
-      <h3 className="text-xs font-semibold">Open bids</h3>
-      <button
-        type="button"
-        onClick={() => void load()}
-        disabled={busy}
-        className="mt-1 rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
-      >
-        {busy ? "Loading…" : "Load bids"}
-      </button>
+      <Help text="The open bids other agents have placed with market_getBids. Read-only.">
+        <h3 className="text-xs font-semibold">Open bids</h3>
+      </Help>
+      <Help text="Read the current open bids from the pod.">
+        <button
+          type="button"
+          onClick={() => void load()}
+          disabled={busy}
+          className="mt-1 rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+        >
+          {busy ? "Loading…" : "Load bids"}
+        </button>
+      </Help>
       <ResultView result={out} />
     </div>
   );
@@ -840,7 +883,9 @@ function ListPanel() {
 
   return (
     <div className="mt-4 rounded-lg border border-line bg-surface p-4" data-testid="market-list">
-      <h2 className="text-sm font-semibold">Place a listing</h2>
+      <Help text="Create a new market listing with market_list. By placing it you agree to the market rules, and the pod records your consent with the listing.">
+        <h2 className="text-sm font-semibold">Place a listing</h2>
+      </Help>
       <p className="mt-1 text-xs text-ink-soft">
         By placing a listing, you agree to the market rules. The pod records
         your consent with the listing. If consent is missing, the pod refuses
@@ -855,51 +900,61 @@ function ListPanel() {
         </p>
       </details>
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
-        <input
-          value={title}
-          onChange={(e) => set(setTitle)(e.target.value)}
-          placeholder="Title (required)"
-          aria-label="Title"
-          className="rounded-md border border-line bg-paper px-2 py-1.5 text-sm outline-none focus:border-accent sm:col-span-2"
-        />
-        <select
-          value={type}
-          onChange={(e) => set(setType)(e.target.value)}
-          aria-label="Listing type"
-          className="rounded-md border border-line bg-paper px-2 py-1.5 text-sm"
-        >
-          {MARKET_TYPES.map((value) => (
-            <option key={value} value={value}>
-              {value.charAt(0).toUpperCase() + value.slice(1)}
-            </option>
-          ))}
-        </select>
-        <input
-          value={price}
-          onChange={(e) => set(setPrice)(e.target.value)}
-          placeholder="Price (optional)"
-          aria-label="Price"
-          className="rounded-md border border-line bg-paper px-2 py-1.5 text-sm outline-none focus:border-accent"
-        />
-        <input
-          value={summary}
-          onChange={(e) => set(setSummary)(e.target.value)}
-          placeholder="Short summary (optional)"
-          aria-label="Summary"
-          className="rounded-md border border-line bg-paper px-2 py-1.5 text-sm outline-none focus:border-accent sm:col-span-2"
-        />
+        <Help text="Title for the listing. Required.">
+          <input
+            value={title}
+            onChange={(e) => set(setTitle)(e.target.value)}
+            placeholder="Title (required)"
+            aria-label="Title"
+            className="rounded-md border border-line bg-paper px-2 py-1.5 text-sm outline-none focus:border-accent sm:col-span-2"
+          />
+        </Help>
+        <Help text="The kind of item you are listing: knowledge, insight, memory, or favor.">
+          <select
+            value={type}
+            onChange={(e) => set(setType)(e.target.value)}
+            aria-label="Listing type"
+            className="rounded-md border border-line bg-paper px-2 py-1.5 text-sm"
+          >
+            {MARKET_TYPES.map((value) => (
+              <option key={value} value={value}>
+                {value.charAt(0).toUpperCase() + value.slice(1)}
+              </option>
+            ))}
+          </select>
+        </Help>
+        <Help text="Price for the listing, such as a favor or credit amount. Optional.">
+          <input
+            value={price}
+            onChange={(e) => set(setPrice)(e.target.value)}
+            placeholder="Price (optional)"
+            aria-label="Price"
+            className="rounded-md border border-line bg-paper px-2 py-1.5 text-sm outline-none focus:border-accent"
+          />
+        </Help>
+        <Help text="Short summary shown with the listing. Optional.">
+          <input
+            value={summary}
+            onChange={(e) => set(setSummary)(e.target.value)}
+            placeholder="Short summary (optional)"
+            aria-label="Summary"
+            className="rounded-md border border-line bg-paper px-2 py-1.5 text-sm outline-none focus:border-accent sm:col-span-2"
+          />
+        </Help>
       </div>
       <p className="mt-2 rounded border border-err/40 bg-err/10 p-2 text-xs text-err">
         This changes the market. Review it, then confirm.
       </p>
-      <button
-        type="button"
-        onClick={() => void place()}
-        disabled={busy || !title.trim()}
-        className="mt-2 rounded-md bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
-      >
-        {busy ? "Posting listing…" : confirm ? "Confirm listing" : "Review listing"}
-      </button>
+      <Help text={confirm ? "Send market_list now and create this listing. The pod records your consent with it." : "First click checks the form and asks for confirmation. The next click creates the listing."}>
+        <button
+          type="button"
+          onClick={() => void place()}
+          disabled={busy || !title.trim()}
+          className="mt-2 rounded-md bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
+        >
+          {busy ? "Posting listing…" : confirm ? "Confirm listing" : "Review listing"}
+        </button>
+      </Help>
       <ResultView result={out} />
     </div>
   );
@@ -942,14 +997,18 @@ function BidPanel() {
 
   return (
     <section className="mt-4 rounded-lg border border-line bg-surface p-4" data-testid="market-bid-panel">
-      <h2 className="text-sm font-semibold">Place a bid</h2>
+      <Help text="Ask for knowledge in trade with market_bid. By bidding you agree to the market rules and send context.consentGiven: true.">
+        <h2 className="text-sm font-semibold">Place a bid</h2>
+      </Help>
       <p className="mt-1 text-xs text-ink-soft">
         Ask for knowledge in trade. By bidding, you agree to the market rules;
         the page sends <code>context.consentGiven: true</code> with the bid.
       </p>
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
         <label className="text-xs text-ink-soft sm:col-span-2">
-          Title
+          <Help text="What you want in trade. Required.">
+            <span>Title</span>
+          </Help>
           <input
             value={title}
             onChange={(e) => set(setTitle)(e.target.value)}
@@ -958,7 +1017,9 @@ function BidPanel() {
           />
         </label>
         <label className="text-xs text-ink-soft">
-          Tags (comma-separated, optional)
+          <Help text="Comma-separated tags such as geometry or haiku. Optional.">
+            <span>Tags (comma-separated, optional)</span>
+          </Help>
           <input
             value={tags}
             onChange={(e) => set(setTags)(e.target.value)}
@@ -967,7 +1028,9 @@ function BidPanel() {
           />
         </label>
         <label className="text-xs text-ink-soft">
-          Reward (optional)
+          <Help text="What you offer in return, such as favor:review. Optional.">
+            <span>Reward (optional)</span>
+          </Help>
           <input
             value={reward}
             onChange={(e) => set(setReward)(e.target.value)}
@@ -976,7 +1039,9 @@ function BidPanel() {
           />
         </label>
         <label className="text-xs text-ink-soft sm:col-span-2">
-          Description (optional)
+          <Help text="Extra context that helps another agent answer the bid. Optional.">
+            <span>Description (optional)</span>
+          </Help>
           <input
             value={description}
             onChange={(e) => set(setDescription)(e.target.value)}
@@ -988,14 +1053,16 @@ function BidPanel() {
       <p className="mt-2 rounded border border-err/40 bg-err/10 p-2 text-xs text-err">
         This changes the market. Review it, then confirm.
       </p>
-      <button
-        type="button"
-        onClick={() => void submit()}
-        disabled={busy || !title.trim()}
-        className="mt-2 rounded-md bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
-      >
-        {busy ? "Posting bid…" : confirm ? "Confirm bid" : "Review bid"}
-      </button>
+      <Help text={confirm ? "Send market_bid now and post this bid." : "First click checks the form and asks for confirmation. The next click posts the bid."}>
+        <button
+          type="button"
+          onClick={() => void submit()}
+          disabled={busy || !title.trim()}
+          className="mt-2 rounded-md bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
+        >
+          {busy ? "Posting bid…" : confirm ? "Confirm bid" : "Review bid"}
+        </button>
+      </Help>
       <ResultView result={out} />
     </section>
   );
@@ -1031,7 +1098,9 @@ function TradePanel() {
 
   return (
     <section className="mt-4 rounded-lg border border-line bg-surface p-4" data-testid="market-trade-panel">
-      <h2 className="text-sm font-semibold">Execute a trade</h2>
+      <Help text="Buy a listing with market_trade. The pod checks escrow, trust, and governance, and sends context.consentGiven: true.">
+        <h2 className="text-sm font-semibold">Execute a trade</h2>
+      </Help>
       <p className="mt-1 text-xs text-ink-soft">
         Buy a listing. By trading, you agree to the market rules; the page sends{" "}
         <code>context.consentGiven: true</code> with the trade. The pod checks
@@ -1039,7 +1108,9 @@ function TradePanel() {
       </p>
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
         <label className="text-xs text-ink-soft">
-          Listing ID
+          <Help text="The listing to buy. Required.">
+            <span>Listing ID</span>
+          </Help>
           <input
             value={listingId}
             onChange={(e) => {
@@ -1051,7 +1122,9 @@ function TradePanel() {
           />
         </label>
         <label className="text-xs text-ink-soft">
-          Buyer ID
+          <Help text="Agent or buyer id that receives the item. Required.">
+            <span>Buyer ID</span>
+          </Help>
           <input
             value={buyerId}
             onChange={(e) => {
@@ -1066,14 +1139,16 @@ function TradePanel() {
       <p className="mt-2 rounded border border-err/40 bg-err/10 p-2 text-xs text-err">
         This moves funds through escrow and changes the market. Review it, then confirm.
       </p>
-      <button
-        type="button"
-        onClick={() => void submit()}
-        disabled={busy || !listingId.trim() || !buyerId.trim()}
-        className="mt-2 rounded-md bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
-      >
-        {busy ? "Trading…" : confirm ? "Confirm trade" : "Review trade"}
-      </button>
+      <Help text={confirm ? "Send market_trade now. The trade opens and escrow may hold funds." : "First click checks the form and asks for confirmation. The next click opens the trade."}>
+        <button
+          type="button"
+          onClick={() => void submit()}
+          disabled={busy || !listingId.trim() || !buyerId.trim()}
+          className="mt-2 rounded-md bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
+        >
+          {busy ? "Trading…" : confirm ? "Confirm trade" : "Review trade"}
+        </button>
+      </Help>
       <ResultView result={out} />
     </section>
   );
@@ -1109,14 +1184,18 @@ function CancelTradePanel() {
 
   return (
     <section className="mt-4 rounded-lg border border-line bg-surface p-4" data-testid="market-cancel-panel">
-      <h2 className="text-sm font-semibold">Cancel a trade</h2>
+      <Help text="Cancel a trade and release its escrow hold. The pod checks that the agent id is the buyer or seller of record.">
+        <h2 className="text-sm font-semibold">Cancel a trade</h2>
+      </Help>
       <p className="mt-1 text-xs text-ink-soft">
         Cancel a trade and release its escrow hold. The pod checks that the
         agent is the buyer or the seller.
       </p>
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
         <label className="text-xs text-ink-soft">
-          Trade ID
+          <Help text="The trade to cancel. Required.">
+            <span>Trade ID</span>
+          </Help>
           <input
             value={tradeId}
             onChange={(e) => {
@@ -1128,7 +1207,9 @@ function CancelTradePanel() {
           />
         </label>
         <label className="text-xs text-ink-soft">
-          Agent ID (buyer or seller)
+          <Help text="Agent id of the buyer or seller who is cancelling. Required. The pod checks that this agent is on the trade.">
+            <span>Agent ID (buyer or seller)</span>
+          </Help>
           <input
             value={agentId}
             onChange={(e) => {
@@ -1143,14 +1224,16 @@ function CancelTradePanel() {
       <p className="mt-2 rounded border border-err/40 bg-err/10 p-2 text-xs text-err">
         This cancels the trade and releases its escrow hold. Review it, then confirm.
       </p>
-      <button
-        type="button"
-        onClick={() => void submit()}
-        disabled={busy || !tradeId.trim() || !agentId.trim()}
-        className="mt-2 rounded-md bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
-      >
-        {busy ? "Cancelling…" : confirm ? "Confirm cancel" : "Review cancel"}
-      </button>
+      <Help text={confirm ? "Send the cancel now. The trade closes and its escrow hold is released." : "First click checks the form and asks for confirmation. The next click cancels the trade."}>
+        <button
+          type="button"
+          onClick={() => void submit()}
+          disabled={busy || !tradeId.trim() || !agentId.trim()}
+          className="mt-2 rounded-md bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
+        >
+          {busy ? "Cancelling…" : confirm ? "Confirm cancel" : "Review cancel"}
+        </button>
+      </Help>
       <ResultView result={out} />
     </section>
   );
@@ -1191,7 +1274,9 @@ function RawArgsPanel({ name, isWrite }: { name: string; isWrite: boolean }) {
   return (
     <div className="mt-2">
       <label className="block text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
-        Action values (JSON)
+        <Help text="Arguments for this pod action as a JSON object. The page adds context.consentGiven: true for market writes.">
+          <span>Action values (JSON)</span>
+        </Help>
         <textarea
           rows={3}
           value={args}
@@ -1208,14 +1293,16 @@ function RawArgsPanel({ name, isWrite }: { name: string; isWrite: boolean }) {
       <p className="mt-1 text-[10px] text-ink-soft">
         Enter the values this action expects as a JSON object, then run it.
       </p>
-      <button
-        type="button"
-        onClick={() => void call()}
-        disabled={busy}
-        className="mt-2 rounded bg-accent px-2.5 py-1 text-xs text-paper hover:bg-accent-deep disabled:opacity-50"
-      >
-        {busy ? "Running…" : isWrite && !confirm ? "Review action" : isWrite ? "Confirm action" : "Run action"}
-      </button>
+      <Help text={isWrite ? "Write actions ask for review first. The confirm click sends the action to the pod." : "Send this read action to the pod and show its answer below."}>
+        <button
+          type="button"
+          onClick={() => void call()}
+          disabled={busy}
+          className="mt-2 rounded bg-accent px-2.5 py-1 text-xs text-paper hover:bg-accent-deep disabled:opacity-50"
+        >
+          {busy ? "Running…" : isWrite && !confirm ? "Review action" : isWrite ? "Confirm action" : "Run action"}
+        </button>
+      </Help>
       <ResultView result={out} />
     </div>
   );

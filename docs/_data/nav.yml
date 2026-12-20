@@ -33,6 +33,29 @@
   - title: Contributing
     url: /vant/getting-started/contributing
 
+- title: Dashboard
+  items:
+  - title: Overview
+    url: /vant/dashboard/
+  - title: Hobbyist Guide
+    url: /vant/dashboard/hobbyist
+  - title: Agent Guide
+    url: /vant/dashboard/agent
+  - title: Enterprise Guide
+    url: /vant/dashboard/enterprise
+  - title: Modules
+    url: /vant/dashboard/modules
+  - title: Tool Coverage Map
+    url: /vant/dashboard/tool-map
+  - title: "Runbook: Connection"
+    url: /vant/dashboard/runbook-connect
+  - title: "Runbook: Auth and Seats"
+    url: /vant/dashboard/runbook-auth
+  - title: "Runbook: Relay"
+    url: /vant/dashboard/runbook-relay
+  - title: "Runbook: Audit and Incident"
+    url: /vant/dashboard/runbook-incident
+
 - title: Memory
   items:
   - title: Overview

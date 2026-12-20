@@ -4,6 +4,7 @@ import { exec, ApiError } from "../../api";
 import { Refusal } from "../../frame/Refusal";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery, toolsByPrefix } from "../../frame/conn";
 import { useApp, actions as stateActions } from "../../state";
+import { Help } from "../../frame/Tooltip";
 
 /**
  * Module: pairing (catalog #14, Tier S) — P3 rung two (H6 un-holds here).
@@ -99,7 +100,11 @@ export default function Pairing() {
 
   return (
     <div>
-      <h1 className="text-lg font-semibold">Pairing</h1>
+      <h1 className="text-lg font-semibold">
+        <Help text="Pairing adds a guest and links this profile's encryption key. A voucher works once and expires after 24 hours; the pod stores only a hash of its code.">
+          Pairing
+        </Help>
+      </h1>
       <p className="mt-1 text-sm text-ink-soft">
         Use pairing to add a guest and link this profile&apos;s encryption key.
         Create a voucher to start; it works once and expires after 24 hours.
@@ -182,19 +187,25 @@ function IssuePanel() {
 
   return (
     <section className="mt-6 rounded-lg border border-line bg-surface p-4">
-      <h2 className="text-base font-semibold">Create a voucher</h2>
+      <h2 className="text-base font-semibold">
+        <Help text="Create a one-time voucher you can share with someone you want to add as a guest. The code is shown once and cannot be recovered from the pod.">
+          Create a voucher
+        </Help>
+      </h2>
       <p className="mt-1 text-xs text-ink-soft">
         Make a one-time voucher for someone you want to add as a guest. Share
         it in person or through a trusted channel.
       </p>
-      <button
-        type="button"
-        onClick={mint}
-        disabled={busy}
-        className="mt-3 w-full rounded bg-accent px-3 py-1 text-sm text-paper hover:bg-accent-deep disabled:opacity-50 sm:w-auto"
-      >
-        {busy ? "Creating…" : "Create pairing voucher"}
-      </button>
+      <Help text="Ask the pod to mint a new pairing voucher. The pod returns the code once; copy it now because it cannot be read again.">
+        <button
+          type="button"
+          onClick={mint}
+          disabled={busy}
+          className="mt-3 w-full rounded bg-accent px-3 py-1 text-sm text-paper hover:bg-accent-deep disabled:opacity-50 sm:w-auto"
+        >
+          {busy ? "Creating…" : "Create pairing voucher"}
+        </button>
+      </Help>
       {refusal ? (
         <p role="alert" className="mt-2 break-words rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err">
           {refusal}
@@ -210,30 +221,36 @@ function IssuePanel() {
             {code}
           </pre>
           <div className="mt-2 flex flex-wrap items-start gap-3">
-            <button
-              type="button"
-              onClick={() => void copyCode()}
-              className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
-            >
-              {copyState === "ok" ? "Copied" : "Copy code"}
-            </button>
-            <a
-              href={deepLink(code)}
-              className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
-            >
-              Open redeem page
-            </a>
+            <Help text="Copy the voucher code to the clipboard. Paste it only into a trusted channel; anyone with the code can redeem it once.">
+              <button
+                type="button"
+                onClick={() => void copyCode()}
+                className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
+              >
+                {copyState === "ok" ? "Copied" : "Copy code"}
+              </button>
+            </Help>
+            <Help text="Open the redeem page for this voucher on this device with the code filled in. Use it to test the voucher or to redeem it yourself.">
+              <a
+                href={deepLink(code)}
+                className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
+              >
+                Open redeem page
+              </a>
+            </Help>
             <PairingQR link={deepLink(code)} />
-            <button
-              type="button"
-              onClick={() => {
-                setCode(null);
-                setCopyState("idle");
-              }}
-              className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
-            >
-              Hide code
-            </button>
+            <Help text="Hide the voucher code on this page. It will not be shown again, so copy it first if you still need it.">
+              <button
+                type="button"
+                onClick={() => {
+                  setCode(null);
+                  setCopyState("idle");
+                }}
+                className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
+              >
+                Hide code
+              </button>
+            </Help>
             <span role="status" aria-live="polite" className="text-xs text-ink-soft">
               {copyState === "fail"
                 ? "Could not copy. Select the code and copy it yourself."
@@ -288,29 +305,37 @@ function RedeemPanel({ prefill }: { prefill: string }) {
 
   return (
     <section className="mt-6 rounded-lg border border-line bg-surface p-4">
-      <h2 className="text-base font-semibold">Redeem a voucher</h2>
+      <h2 className="text-base font-semibold">
+        <Help text="Redeem a pairing voucher for a guest token and, when enabled, an encryption key. The voucher is single-use; the token is shown only once.">
+          Redeem a voucher
+        </Help>
+      </h2>
       <p className="mt-1 text-xs text-ink-soft">
         Paste the voucher code here, or open the pairing link on your phone.
         Keep it private: anyone who has it can add a guest.
       </p>
       <div className="mt-2 flex flex-col gap-2 sm:flex-row">
-        <input
-          value={code}
-          onChange={(e) => setCode(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter") void redeem(); }}
-          placeholder="vhpair-…"
-          aria-label="Voucher code"
+        <Help text="Paste the voucher code from the other device or from the create panel. A label is not shown; use the field placeholder as your guide.">
+          <input
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") void redeem(); }}
+            placeholder="vhpair-…"
+            aria-label="Voucher code"
           spellCheck={false}
           className="min-w-0 w-full rounded border border-line bg-paper px-2 py-1 font-mono text-xs outline-none focus:border-accent sm:flex-1"
-        />
-        <button
-          type="button"
-          onClick={redeem}
-          disabled={busy || !code.trim()}
-          className="w-full shrink-0 rounded bg-accent px-3 py-1 text-sm text-paper hover:bg-accent-deep disabled:opacity-50 sm:w-auto"
-        >
-          {busy ? "Redeeming…" : "Redeem voucher"}
-        </button>
+          />
+        </Help>
+        <Help text="Send the voucher code to the pod. On success the pod returns a guest token once; a used, expired, or wrong code returns a refusal.">
+          <button
+            type="button"
+            onClick={redeem}
+            disabled={busy || !code.trim()}
+            className="w-full shrink-0 rounded bg-accent px-3 py-1 text-sm text-paper hover:bg-accent-deep disabled:opacity-50 sm:w-auto"
+          >
+            {busy ? "Redeeming…" : "Redeem voucher"}
+          </button>
+        </Help>
       </div>
       {refusal ? (
         <p role="alert" className="mt-2 break-words rounded-md border border-err/40 bg-err/5 px-3 py-2 text-xs text-err">
@@ -340,14 +365,16 @@ function RedeemPanel({ prefill }: { prefill: string }) {
             ) : null}
             {result.token ? (
               <div className="mt-2 rounded-md border border-line bg-surface px-2 py-1.5">
-                <button
-                  type="button"
-                  onClick={() => stateActions.setToken(property, result.token as string)}
-                  disabled={!result.token}
-                  className="rounded border border-accent/50 px-2 py-1 text-xs text-accent hover:bg-accent/10 disabled:opacity-50"
-                >
-                  Use this guest on this pod
-                </button>
+                <Help text="Use the new guest token for this property in this tab. It stays in this tab until you sign out or close the tab, and replaces any token already set here.">
+                  <button
+                    type="button"
+                    onClick={() => stateActions.setToken(property, result.token as string)}
+                    disabled={!result.token}
+                    className="rounded border border-accent/50 px-2 py-1 text-xs text-accent hover:bg-accent/10 disabled:opacity-50"
+                  >
+                    Use this guest on this pod
+                  </button>
+                </Help>
                 <p className="mt-1 text-[10px] text-ink-soft">
                   {stateTokens[property]
                     ? "This tab already has a guest for this pod. Using this one replaces it."

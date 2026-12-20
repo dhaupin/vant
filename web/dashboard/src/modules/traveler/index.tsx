@@ -6,6 +6,7 @@ import { Spinner } from "../../frame/ui";
 import { LineageView, idRefusal, readLineage, type TravelerStatusOut } from "./lineage";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery, toolsByPrefix } from "../../frame/conn";
 import { AdvanceTravelerGate } from "./advance";
+import { Help } from "../../frame/Tooltip";
 
 /**
  * Module: traveler (the enterprise router object's front end, prd-web.md
@@ -91,7 +92,9 @@ function SendCard({ onSent }: { onSent: (t: Traveler) => void }) {
 
   return (
     <section className="rounded-lg border border-line bg-surface p-4">
-      <h2 className="font-semibold">Create and send a packet</h2>
+      <h2 className="font-semibold">
+        <Help text="Build a tr/1 packet in this browser, then send it through the bridge. The packet gets a content address from its fields; the pod stores it and keeps the history.">Create and send a packet</Help>
+      </h2>
       <p className="mt-1 text-xs text-ink-soft">
         This page builds the packet in your browser and gives it a content ID
         from its fields. When you send it, the pod stores it and keeps its
@@ -99,7 +102,7 @@ function SendCard({ onSent }: { onSent: (t: Traveler) => void }) {
       </p>
       <div className="mt-3 grid gap-2">
         <label className="text-sm">
-          From
+          <Help text="Optional sender name stored in the packet. Leave blank to use bolete-browser.">From</Help>
           <input
             className="mt-1 w-full rounded border px-2 py-1 text-sm"
             value={from}
@@ -111,7 +114,7 @@ function SendCard({ onSent }: { onSent: (t: Traveler) => void }) {
           </span>
         </label>
         <label className="text-sm">
-          Title
+          <Help text="Short title stored in the packet slots. It becomes part of the content address.">Title</Help>
           <input
             className="mt-1 w-full rounded border px-2 py-1 text-sm"
             value={title}
@@ -120,7 +123,7 @@ function SendCard({ onSent }: { onSent: (t: Traveler) => void }) {
           />
         </label>
         <label className="text-sm">
-          Note (optional)
+          <Help text="Optional short note stored in the packet slots. Leave blank to omit it.">Note (optional)</Help>
           <input
             className="mt-1 w-full rounded border px-2 py-1 text-sm"
             value={note}
@@ -129,17 +132,21 @@ function SendCard({ onSent }: { onSent: (t: Traveler) => void }) {
           />
         </label>
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={mint} className="rounded border border-line px-3 py-1 text-sm hover:bg-ink/5">
-            Create packet
-          </button>
-          <button
-            type="button"
-            onClick={send}
-            disabled={verdict.s === "busy" || minted === null}
-            className="rounded border border-line px-3 py-1 text-sm disabled:opacity-40"
-          >
-            {verdict.s === "busy" ? "Sending…" : "Send packet"}
-          </button>
+          <Help text="Builds the packet locally and shows its content address. Nothing is sent to the pod yet.">
+            <button type="button" onClick={mint} className="rounded border border-line px-3 py-1 text-sm hover:bg-ink/5">
+              Create packet
+            </button>
+          </Help>
+          <Help text="Sends the created packet through the relay travel bridge. The pod stores it and the sender card pre-fills its ID in the history section. A refusal keeps its code.">
+            <button
+              type="button"
+              onClick={send}
+              disabled={verdict.s === "busy" || minted === null}
+              className="rounded border border-line px-3 py-1 text-sm disabled:opacity-40"
+            >
+              {verdict.s === "busy" ? "Sending…" : "Send packet"}
+            </button>
+          </Help>
           {!minted ? (
             <span className="text-xs text-ink-soft">Create a packet first, then send it.</span>
           ) : null}
@@ -155,7 +162,9 @@ function SendCard({ onSent }: { onSent: (t: Traveler) => void }) {
       )}
       {minted && (
         <details className="mt-2 text-xs text-ink-soft">
-          <summary className="cursor-pointer">Packet check before you send</summary>
+          <summary className="cursor-pointer">
+            <Help text="Local format check result and the traveler error codes this page can show. The pod runs its own checks when you send.">Packet check before you send</Help>
+          </summary>
           <p className="mt-1">
             Checked in this tab: {lawBadge()}. Error codes:{" "}
             {Object.values(TRAVEL_CODES).join(", ")}.
@@ -172,7 +181,9 @@ function SendGate() {
       className="rounded-lg border border-line bg-surface p-4"
       data-testid="traveler-send-gate"
     >
-      <h2 className="font-semibold">Create and send a packet</h2>
+      <h2 className="font-semibold">
+        <Help text="Only an operator seat can send a packet from this page, because the send writes a record to the pod.">Create and send a packet</Help>
+      </h2>
       <p className="mt-1 text-sm font-medium">Sending a packet needs an operator seat</p>
       <p className="mt-1 text-xs text-ink-soft">
         A sent packet lands in the pod&apos;s record, so only an operator seat may
@@ -294,7 +305,9 @@ function LedgerCard({
 
   return (
     <section className="rounded-lg border border-line bg-surface p-4">
-      <h2 className="font-semibold">Packet history</h2>
+      <h2 className="font-semibold">
+        <Help text="Reads traveler_status with lineage, traveler_list, and traveler_audit from the pod. The page shows only what the pod returned, including any missing steps.">Packet history</Help>
+      </h2>
       <p className="mt-1 text-xs text-ink-soft">
         Read a packet&apos;s history on the pod: every stop it verified, in
         order, with missing steps shown where they belong. Only data from the
@@ -302,7 +315,7 @@ function LedgerCard({
       </p>
       <div className="mt-3 grid gap-2">
         <label className="text-sm">
-          Packet ID (64-character hex address)
+          <Help text="Required. Paste the exact 64-character hex content address. A prefix, name, or blank field is refused before any door call.">Packet ID (64-character hex address)</Help>
           <input
             className="mt-1 w-full rounded border border-line px-2 py-1 font-mono text-xs"
             value={id}
@@ -312,34 +325,40 @@ function LedgerCard({
         </label>
         <div className="flex flex-wrap gap-2">
           {canStatus ? (
-            <button
-              type="button"
-              onClick={ledger}
-              disabled={verdict.s === "busy"}
-              className="rounded border border-line px-3 py-1 text-sm hover:bg-ink/5 disabled:opacity-40"
-            >
-              Read history
-            </button>
+            <Help text="Reads this packet's recorded lineage from the pod, with gaps shown in place.">
+              <button
+                type="button"
+                onClick={ledger}
+                disabled={verdict.s === "busy"}
+                className="rounded border border-line px-3 py-1 text-sm hover:bg-ink/5 disabled:opacity-40"
+              >
+                Read history
+              </button>
+            </Help>
           ) : null}
           {canList ? (
-            <button
-              type="button"
-              onClick={names}
-              disabled={verdict.s === "busy"}
-              className="rounded border border-line px-3 py-1 text-sm hover:bg-ink/5 disabled:opacity-40"
-            >
-              {roster ? "Refresh packet list" : "List packets"}
-            </button>
+            <Help text="Lists packet IDs the pod's pin ledger holds so you can pick one. This list can differ from packets sent through the browser card.">
+              <button
+                type="button"
+                onClick={names}
+                disabled={verdict.s === "busy"}
+                className="rounded border border-line px-3 py-1 text-sm hover:bg-ink/5 disabled:opacity-40"
+              >
+                {roster ? "Refresh packet list" : "List packets"}
+              </button>
+            </Help>
           ) : null}
           {canAudit ? (
-            <button
-              type="button"
-              onClick={copy}
-              disabled={verdict.s === "busy"}
-              className="rounded border border-line px-3 py-1 text-sm hover:bg-ink/5 disabled:opacity-40"
-            >
-              View audit record
-            </button>
+            <Help text="Reads traveler_audit for this packet ID and shows the pod's audit record as written. Needs an operator seat.">
+              <button
+                type="button"
+                onClick={copy}
+                disabled={verdict.s === "busy"}
+                className="rounded border border-line px-3 py-1 text-sm hover:bg-ink/5 disabled:opacity-40"
+              >
+                View audit record
+              </button>
+            </Help>
           ) : null}
         </div>
         {!canStatus ? (
@@ -391,8 +410,10 @@ function LedgerCard({
       {roster && (
         <div className="mt-3 rounded-lg border border-line p-2">
           <p className="text-xs text-ink-soft">
-            {roster.length} packet ID{roster.length === 1 ? "" : "s"} on this pod (newest first).
-            Pick one to read its history.
+            <Help text="Packet IDs from traveler_list, newest first. Pick one to fill the Packet ID field above.">
+              {roster.length} packet ID{roster.length === 1 ? "" : "s"} on this pod (newest first).
+              Pick one to read its history.
+            </Help>
           </p>
           {roster.length === 0 ? (
             <p className="mt-1 text-sm text-ink-soft">
@@ -428,7 +449,7 @@ function LedgerCard({
       {audit && (
         <div className="mt-3">
           <p className="text-xs text-ink-soft">
-            Audit record from the pod. Shown as the pod wrote it.
+            <Help text="The traveler_audit answer from the pod, unedited and unformatted beyond this scroll box.">Audit record from the pod. Shown as the pod wrote it.</Help>
           </p>
           <pre className="mt-1 max-h-80 overflow-auto whitespace-pre-wrap rounded bg-surface p-2 font-mono text-[11px]">
             {audit}
@@ -438,7 +459,7 @@ function LedgerCard({
 
       {verdict.s === "idle" && !status && !audit && !roster && (
         <p className="mt-2 text-xs text-ink-soft">
-          Packet format: {TRAVEL_VERSION}.
+          <Help text="The traveler wire format this page builds and reads. The format is tr/1.">Packet format: {TRAVEL_VERSION}.</Help>
         </p>
       )}
     </section>
@@ -475,7 +496,9 @@ export default function TravelerModule() {
   if (!open) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">Traveler</h1>
+        <h1 className="text-lg font-semibold">
+        <Help text="Traveler mints and sends tr/1 packets from this tab, moves packets the pod holds, and reads their recorded history and audit.">Traveler</Help>
+      </h1>
         <p className="mt-1 text-sm text-ink-soft">
           Create and send a trackable packet from this tab. Then move a packet
           the pod holds, and read its history and audit record.
@@ -489,7 +512,9 @@ export default function TravelerModule() {
 
   return (
     <div>
-      <h1 className="text-lg font-semibold">Traveler</h1>
+      <h1 className="text-lg font-semibold">
+        <Help text="Traveler mints and sends tr/1 packets from this tab, moves packets the pod holds, and reads their recorded history and audit.">Traveler</Help>
+      </h1>
       <p className="mt-1 text-sm text-ink-soft">
         Create and send a trackable packet from this tab. Then move a packet
         the pod holds, and read its history and audit record.

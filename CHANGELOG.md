@@ -23,6 +23,14 @@ The transport now classifies the *response*, not the status: a 403 carrying `Ret
 
 Docs: `docs/reference/task-ids.md` (grammar, allocation, naming, the four deviations), the ledger's TASK KEYS table (`labs/TASKS.md`), and a CI step in the gate job.
 
+### Dashboard (Bolete) help layer and documentation
+
+Every dashboard module now carries the shared `Help` marker on its headings, fields, filters, summary cards, action panels, review steps, and confirmation dialogs, and the shared sign-out and account-status modals explain their effect through `detail` copy. A new Vitest pin (`web/dashboard/test/help-coverage.test.ts`) refuses a module without a help marker, a missing `Help` import, a shared `Modal` confirmation without detail copy, or an em or en dash in help text.
+
+A new docs Dashboard section covers the whole surface for three audiences: the [overview](/vant/dashboard/), [Hobbyist guide](/vant/dashboard/hobbyist), [Agent guide](/vant/dashboard/agent), [Enterprise guide](/vant/dashboard/enterprise), [Modules](/vant/dashboard/modules), and runbooks for [connection](/vant/dashboard/runbook-connect), [sign-in and seats](/vant/dashboard/runbook-auth), [relay](/vant/dashboard/runbook-relay), and [audit and incident](/vant/dashboard/runbook-incident). The reference page links every guide and the nav lists the section.
+
+A generated [Tool coverage map](/vant/dashboard/tool-map) lists every pod door tool and where the dashboard exposes it, including the reasons for tools that stay explorer-only or CLI-only; `lint:coverage` checks the page against `labs/dashboard-coverage.json` and the registry. The MCP and CLI coverage gates now require a real description instead of a name mention, accepting a table description cell, heading prose, or an explanatory code comment. The MCP Tools Reference gains a "What it does" column on every param table and descriptions for the remaining code examples, and the CLI reference gains a `vant events` row.
+
 ### Round 199: The 49 private brain paths are out of git history, and the ratchet that guarded them is now strict
 
 **#543/#768 closed by a whole-repository rewrite, not by a baseline.** 49 `models/private` paths were committed in July 2026 and deleted from HEAD later; the blobs stayed fetchable by anyone who cloned. The measurement said what it was: 36 of them still had a blob, 31.4 KB total, and a pattern sweep found no credentials - dev brain prose, a privacy surface rather than a leak.

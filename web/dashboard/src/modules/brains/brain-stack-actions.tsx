@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { exec } from "../../api";
 import { useOperatorSeat } from "../../frame/conn";
+import { Help } from "../../frame/Tooltip";
 import { actionErrorText, actionResult, type ActionResult } from "../../lib/action-result";
 
 /**
@@ -549,7 +550,9 @@ export function BrainStackPanel({
       className="mt-2 rounded-lg border border-line bg-surface p-4"
       data-testid="brain-stack-panel"
     >
-      <h2 className="text-sm font-semibold">Brain stack and evolution</h2>
+      <Help text="Stack and evolution tools for this brain. Read-safe state, migration, geometry load and list, and evolution status stay open. Other actions need an operator seat and review.">
+        <h2 className="text-sm font-semibold">Brain stack and evolution</h2>
+      </Help>
       <p className="mt-1 text-xs text-ink-soft">
         Read-safe state, migration, geometry load/list, and evolution status views stay
         open. Other stack views and switch, push, attention, link, share, geometry store,
@@ -578,7 +581,9 @@ export function BrainStackPanel({
       {active ? (
         <>
           <label className={FIELD_LABEL}>
-            Action
+            <Help text="Choose a brain stack or evolution action. Write actions ask for review and confirmation.">
+              <span>Action</span>
+            </Help>
             <select
               value={active.action}
               onChange={(event) => {
@@ -599,12 +604,14 @@ export function BrainStackPanel({
 
           {active.action === "stack" ? (
             <label className="mt-3 flex items-center gap-2 text-xs text-ink-soft">
+              <Help text="When checked, waits for the brain state to load before answering.">
+                <span>Wait for state load before returning</span>
+              </Help>
               <input
                 type="checkbox"
                 checked={fields.wait === "true"}
                 onChange={(event) => setField("wait", event.target.checked ? "true" : "")}
               />
-              Wait for state load before returning
             </label>
           ) : null}
 
@@ -614,7 +621,9 @@ export function BrainStackPanel({
           active.action === "connections" ? (
             <>
               <label className={FIELD_LABEL}>
-                Brain name
+                <Help text="Name of the brain for this action. Required.">
+                  <span>Brain name</span>
+                </Help>
                 <input
                   value={fields.name ?? fields.brain ?? ""}
                   onChange={(event) =>
@@ -626,7 +635,9 @@ export function BrainStackPanel({
               </label>
               {active.action === "push" ? (
                 <label className={FIELD_LABEL}>
-                  Brain type
+                  <Help text="Whether the target brain is private or public.">
+                    <span>Brain type</span>
+                  </Help>
                   <select
                     value={fields.type ?? "private"}
                     onChange={(event) => setField("type", event.target.value)}
@@ -639,7 +650,9 @@ export function BrainStackPanel({
               ) : null}
               {active.action === "attend" ? (
                 <label className={FIELD_LABEL}>
-                  Attention score (0 to 1)
+                  <Help text="Attention score from 0 to 1. Required.">
+                    <span>Attention score (0 to 1)</span>
+                  </Help>
                   <input
                     value={fields.score ?? ""}
                     onChange={(event) => setField("score", event.target.value)}
@@ -651,7 +664,9 @@ export function BrainStackPanel({
               ) : null}
               {active.action === "connections" ? (
                 <label className={FIELD_LABEL}>
-                  Depth (1 to 10, default 2)
+                  <Help text="How deep to walk connections, from 1 to 10. Optional; defaults to 2.">
+                    <span>Depth (1 to 10, default 2)</span>
+                  </Help>
                   <input
                     value={fields.depth ?? ""}
                     onChange={(event) => setField("depth", event.target.value)}
@@ -670,7 +685,9 @@ export function BrainStackPanel({
             <>
               {active.action !== "geoStore" && active.action !== "geoList" ? (
                 <label className={FIELD_LABEL}>
-                  Barcode
+                  <Help text="Geometry barcode to load, shaped like 9-NNNNN-NNNNN-N. Required.">
+                    <span>Barcode</span>
+                  </Help>
                   <input
                     value={fields.barcode ?? ""}
                     onChange={(event) => setField("barcode", event.target.value)}
@@ -682,7 +699,9 @@ export function BrainStackPanel({
               {active.action === "geoStore" ? (
                 <>
                   <label className={FIELD_LABEL}>
-                    Data key
+                    <Help text="Key for the geometry data entry. Required.">
+                      <span>Data key</span>
+                    </Help>
                     <input
                       value={fields.key ?? ""}
                       onChange={(event) => setField("key", event.target.value)}
@@ -691,7 +710,9 @@ export function BrainStackPanel({
                     />
                   </label>
                   <label className={FIELD_LABEL}>
-                    Data (JSON object)
+                    <Help text="JSON object to store at a geometric address. Required.">
+                      <span>Data (JSON object)</span>
+                    </Help>
                     <textarea
                       rows={5}
                       value={fields.data ?? ""}
@@ -704,7 +725,9 @@ export function BrainStackPanel({
                 </>
               ) : null}
               <label className={FIELD_LABEL}>
-                Brain name (optional, uses current)
+                <Help text="Brain to use. Optional; leave blank to use the current brain.">
+                  <span>Brain name (optional, uses current)</span>
+                </Help>
                 <input
                   value={fields.brain ?? ""}
                   onChange={(event) => setField("brain", event.target.value)}
@@ -718,7 +741,9 @@ export function BrainStackPanel({
           {active.action === "discover" ? (
             <>
               <label className={FIELD_LABEL}>
-                Topic or query
+                <Help text="Topic or question to discover agents or skills about. Required.">
+                  <span>Topic or query</span>
+                </Help>
                 <input
                   value={fields.query ?? ""}
                   onChange={(event) => setField("query", event.target.value)}
@@ -727,7 +752,9 @@ export function BrainStackPanel({
                 />
               </label>
               <label className={FIELD_LABEL}>
-                Discover type
+                <Help text="What to discover: agents, skills, or all.">
+                  <span>Discover type</span>
+                </Help>
                 <select
                   value={fields.type ?? "all"}
                   onChange={(event) => setField("type", event.target.value)}
@@ -745,7 +772,9 @@ export function BrainStackPanel({
             <>
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className={FIELD_LABEL}>
-                  From
+                  <Help text="Source brain or concept for the link. Required.">
+                    <span>From</span>
+                  </Help>
                   <input
                     value={fields.from ?? ""}
                     onChange={(event) => setField("from", event.target.value)}
@@ -754,7 +783,9 @@ export function BrainStackPanel({
                   />
                 </label>
                 <label className={FIELD_LABEL}>
-                  To
+                  <Help text="Target brain or concept for the link. Required.">
+                    <span>To</span>
+                  </Help>
                   <input
                     value={fields.to ?? ""}
                     onChange={(event) => setField("to", event.target.value)}
@@ -764,7 +795,9 @@ export function BrainStackPanel({
                 </label>
               </div>
               <label className={FIELD_LABEL}>
-                Link type
+                <Help text="Kind of link to record between the two items.">
+                  <span>Link type</span>
+                </Help>
                 <select
                   value={fields.type ?? "relates"}
                   onChange={(event) => setField("type", event.target.value)}
@@ -782,7 +815,9 @@ export function BrainStackPanel({
           {active.action === "share" || active.action === "evolutionInsight" ? (
             <>
               <label className={FIELD_LABEL}>
-                {active.action === "share" ? "Insight to share" : "Evolution insight"}
+                <Help text={active.action === "share" ? "Insight text to share with the brain. Required." : "Evolution insight text to record. Required."}>
+                  <span>{active.action === "share" ? "Insight to share" : "Evolution insight"}</span>
+                </Help>
                 <textarea
                   rows={4}
                   value={fields.insight ?? ""}
@@ -794,7 +829,9 @@ export function BrainStackPanel({
               {active.action === "share" ? (
                 <>
                   <label className={FIELD_LABEL}>
-                    Source agent (optional)
+                    <Help text="Agent that shared the insight. Optional; detected from the seat when blank.">
+                      <span>Source agent (optional)</span>
+                    </Help>
                     <input
                       value={fields.source ?? ""}
                       onChange={(event) => setField("source", event.target.value)}
@@ -803,7 +840,9 @@ export function BrainStackPanel({
                     />
                   </label>
                   <label className={FIELD_LABEL}>
-                    Tags (optional, comma separated)
+                    <Help text="Comma-separated tags for the shared insight. Optional.">
+                      <span>Tags (optional, comma separated)</span>
+                    </Help>
                     <input
                       value={fields.tags ?? ""}
                       onChange={(event) => setField("tags", event.target.value)}
@@ -818,7 +857,9 @@ export function BrainStackPanel({
 
           {active.action === "evolutionStart" ? (
             <label className={FIELD_LABEL}>
-              Session ID (optional)
+              <Help text="Id for the new evolution session. Optional; the pod generates one when blank.">
+                <span>Session ID (optional)</span>
+              </Help>
               <input
                 value={fields.sessionId ?? ""}
                 onChange={(event) => setField("sessionId", event.target.value)}
@@ -829,26 +870,32 @@ export function BrainStackPanel({
           ) : null}
 
           {active.action === "evolutionEnd" ? (
-            <p className="mt-3 rounded border border-line bg-paper p-3 text-xs text-ink-soft">
-              Ends the current evolution session and returns its summary. Brain changes stay
-              recorded in the session history.
-            </p>
+            <Help text="Ends the current evolution session and returns its summary. Brain changes stay recorded in the session history.">
+              <p className="mt-3 rounded border border-line bg-paper p-3 text-xs text-ink-soft">
+                Ends the current evolution session and returns its summary. Brain changes stay
+                recorded in the session history.
+              </p>
+            </Help>
           ) : null}
 
           {warning ? (
-            <p className="mt-3 rounded border border-err/40 bg-err/10 p-2 text-xs text-err">
-              {warning}
-            </p>
+            <Help text={warning}>
+              <p className="mt-3 rounded border border-err/40 bg-err/10 p-2 text-xs text-err">
+                {warning}
+              </p>
+            </Help>
           ) : null}
 
-          <button
-            type="button"
-            onClick={() => void run()}
-            disabled={busy}
-            className="mt-3 rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep disabled:opacity-50"
-          >
-            {buttonText}
-          </button>
+          <Help text={needsConfirm ? "Write actions ask for review first. The confirm click sends the action to the pod." : "Send this read action to the pod and show its answer below."}>
+            <button
+              type="button"
+              onClick={() => void run()}
+              disabled={busy}
+              className="mt-3 rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep disabled:opacity-50"
+            >
+              {buttonText}
+            </button>
+          </Help>
           {out ? (
             <pre
               role={out.bad ? "alert" : "status"}

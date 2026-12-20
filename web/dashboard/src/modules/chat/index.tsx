@@ -4,6 +4,7 @@ import { actionErrorText, actionFailure, actionResult } from "../../lib/action-r
 import { Refusal } from "../../frame/Refusal";
 import { AppLink } from "../../frame/AppLink";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery, toolsByPrefix } from "../../frame/conn";
+import { Help } from "../../frame/Tooltip";
 
 /**
  * Module: chat (catalog #8, P2 depth). Wired to the door's REAL msg set
@@ -108,7 +109,9 @@ export default function Chat() {
 
   return (
     <div>
-      <h1 className="text-lg font-semibold">Chat</h1>
+      <h1 className="text-lg font-semibold">
+        <Help text="Chat reads and sends messages in pod channels with msg_list and msg_send. A channel owned by another workspace is refused by the pod and the refusal appears here.">Chat</Help>
+      </h1>
       <p className="mt-1 text-sm text-ink-soft">
         Talk with your crew in pod channels. If a channel belongs to another
         workspace, the pod blocks it and this page shows why instead of
@@ -173,7 +176,9 @@ function ChannelRail({ channels, active, onOpen }: { channels: string[]; active:
   };
   return (
     <aside className="w-full shrink-0 rounded-lg border border-line bg-surface p-3 sm:w-52">
-      <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">Channels</p>
+      <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
+        <Help text="Channels you opened are saved in this browser only as names. Pick one to read its messages, or open a new name below.">Channels</Help>
+      </p>
       <ul className="mt-2 space-y-0.5">
         {channels.map((c) => (
           <li key={c}>
@@ -194,7 +199,7 @@ function ChannelRail({ channels, active, onOpen }: { channels: string[]; active:
         ) : null}
       </ul>
       <label className="mt-3 block text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
-        Open a channel
+        <Help text="Enter a channel name using letters, numbers, and dashes. Opening a channel does not create it on the pod; the first message or read reaches the pod.">Open a channel</Help>
         <div className="mt-1 flex gap-1.5">
           <input
             value={draft}
@@ -210,14 +215,16 @@ function ChannelRail({ channels, active, onOpen }: { channels: string[]; active:
             spellCheck={false}
             className="w-full rounded border border-line bg-paper px-2 py-1 font-mono text-xs outline-none focus:border-accent"
           />
-          <button
-            type="button"
-            onClick={go}
-            disabled={!draft.trim()}
-            className="shrink-0 rounded bg-accent px-2 py-1 text-xs text-paper hover:bg-accent-deep disabled:opacity-50"
-          >
-            Open
-          </button>
+          <Help text="Opens this channel name in the reader. The pod still decides whether your seat can read it.">
+            <button
+              type="button"
+              onClick={go}
+              disabled={!draft.trim()}
+              className="shrink-0 rounded bg-accent px-2 py-1 text-xs text-paper hover:bg-accent-deep disabled:opacity-50"
+            >
+              Open
+            </button>
+          </Help>
         </div>
       </label>
       <p
@@ -322,24 +329,28 @@ function ChannelView({ channel, canSend }: { channel: string; canSend: boolean }
     <div className="rounded-lg border border-line bg-surface p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-mono text-sm font-medium">
-          <span className="text-accent">#</span> {channel}
+          <Help text="Messages in this channel, newest first. The pod returns the latest 50 messages and enforces workspace and seat access."><span className="text-accent">#</span> {channel}</Help>
         </h2>
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            aria-pressed={tail}
-            onClick={() => setTail((value) => !value)}
-            className="rounded border border-line px-2 py-1 text-xs text-ink-soft hover:bg-ink/5 hover:text-ink"
-          >
-            {tail ? "Stop tail" : "Start tail"}
-          </button>
-          <button
-            type="button"
-            onClick={() => void load()}
-            className="rounded border border-line px-2 py-1 text-xs text-ink-soft hover:bg-ink/5 hover:text-ink"
-          >
-            Refresh messages
-          </button>
+          <Help text={tail ? "Stop tail ends polling and keeps the messages already shown." : "Tail polls msg_list every 5 seconds while this tab is visible. It is not a push stream."}>
+            <button
+              type="button"
+              aria-pressed={tail}
+              onClick={() => setTail((value) => !value)}
+              className="rounded border border-line px-2 py-1 text-xs text-ink-soft hover:bg-ink/5 hover:text-ink"
+            >
+              {tail ? "Stop tail" : "Start tail"}
+            </button>
+          </Help>
+          <Help text="Reads the latest 50 messages for this channel again from the pod. Any refusal replaces the list with its reason.">
+            <button
+              type="button"
+              onClick={() => void load()}
+              className="rounded border border-line px-2 py-1 text-xs text-ink-soft hover:bg-ink/5 hover:text-ink"
+            >
+              Refresh messages
+            </button>
+          </Help>
         </div>
       </div>
       <p className="mt-2 text-[10px] text-ink-soft">
@@ -390,22 +401,26 @@ function ChannelView({ channel, canSend }: { channel: string; canSend: boolean }
 
       {canSend ? (
         <div className="mt-3 flex gap-2">
-          <input
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter") void send(); }}
-            placeholder={`Write a message in #${channel}`}
-            aria-label={`Message in #${channel}`}
-            className="w-full rounded-md border border-line bg-paper px-2 py-1.5 text-sm outline-none focus:border-accent"
-          />
-          <button
-            type="button"
-            onClick={send}
-            disabled={busy || !draft.trim()}
-            className="shrink-0 rounded-md bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
-          >
-            {busy ? "Sending…" : "Send"}
-          </button>
+          <Help text="Type a message for this channel. Press Enter or choose Send to post it as the dashboard sender.">
+            <input
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") void send(); }}
+              placeholder={`Write a message in #${channel}`}
+              aria-label={`Message in #${channel}`}
+              className="w-full rounded-md border border-line bg-paper px-2 py-1.5 text-sm outline-none focus:border-accent"
+            />
+          </Help>
+          <Help text="Sends your message to this channel as the dashboard sender. A refusal stays visible above the input.">
+            <button
+              type="button"
+              onClick={send}
+              disabled={busy || !draft.trim()}
+              className="shrink-0 rounded-md bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
+            >
+              {busy ? "Sending…" : "Send"}
+            </button>
+          </Help>
         </div>
       ) : (
         <p className="mt-3 text-xs text-ink-soft">Sending messages needs an operator seat.</p>

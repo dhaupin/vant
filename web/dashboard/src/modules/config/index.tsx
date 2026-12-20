@@ -4,6 +4,7 @@ import { Refusal } from "../../frame/Refusal";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery } from "../../frame/conn";
 import { actionErrorText } from "../../lib/action-result";
 import { EmptyState } from "../../frame/ui";
+import { Help } from "../../frame/Tooltip";
 
 /**
  * Module: config (catalog #16, Tier S). The dashboard reads a fixed small
@@ -17,16 +18,16 @@ import { EmptyState } from "../../frame/ui";
  */
 
 export const SAFE_SETTINGS = [
-  { key: "server.port", label: "Server port" },
-  { key: "mcp.port", label: "MCP port" },
-  { key: "mcp.requireKey", label: "MCP key required" },
-  { key: "log.level", label: "Log level" },
-  { key: "storage.type", label: "Storage type" },
-  { key: "agents.maxAgents", label: "Max agents" },
-  { key: "market.skillsEnabled", label: "Skills market" },
-  { key: "msg.encrypted", label: "Message encryption" },
-  { key: "escrow.dailyCap", label: "Daily spend cap" },
-  { key: "escrow.defaultBudget", label: "Default task budget" },
+  { key: "server.port", label: "Server port", help: "The port the pod's REST server listens on." },
+  { key: "mcp.port", label: "MCP port", help: "The port the pod's MCP door listens on for tools, health, and events." },
+  { key: "mcp.requireKey", label: "MCP key required", help: "When on, calls to the MCP door must carry the pod's key. When off, the door accepts calls without one under its configured posture." },
+  { key: "log.level", label: "Log level", help: "How much detail the pod writes to its logs. Lower levels include more detail." },
+  { key: "storage.type", label: "Storage type", help: "Which storage backend the pod uses for state." },
+  { key: "agents.maxAgents", label: "Max agents", help: "The most agents the pod allows in its crew roster at one time." },
+  { key: "market.skillsEnabled", label: "Skills market", help: "Whether the skills market is available on this pod." },
+  { key: "msg.encrypted", label: "Message encryption", help: "Whether messages between agents are encrypted at rest." },
+  { key: "escrow.dailyCap", label: "Daily spend cap", help: "The spending limit the escrow layer applies each day." },
+  { key: "escrow.defaultBudget", label: "Default task budget", help: "The budget a new task starts with before any explicit budget is set." },
 ] as const;
 
 export function formatConfigValue(value: unknown): string {
@@ -45,7 +46,7 @@ export function formatConfigValue(value: unknown): string {
   }
 }
 
-type SafeRow = { key: string; label: string; value: string };
+type SafeRow = { key: string; label: string; help: string; value: string };
 
 function readValue(raw: unknown): unknown {
   if (!raw || typeof raw !== "object") return undefined;
@@ -74,6 +75,7 @@ function SafeConfigPanel() {
         return {
           key: item.key,
           label: item.label,
+          help: item.help,
           value: formatConfigValue(readValue(raw)),
         };
       }),
@@ -100,21 +102,25 @@ function SafeConfigPanel() {
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 className="text-sm font-semibold">Safe settings to read</h2>
+          <Help text="Reads a fixed allowlist of non-secret settings with vant_config_get. Secret values and relay keys are never included.">
+            <h2 className="text-sm font-semibold">Safe settings to read</h2>
+          </Help>
           <p className="mt-1 text-xs text-ink-soft">
             A fixed list of non-secret settings. Secret values and relay keys are
             not included.
           </p>
         </div>
-        <button
-          type="button"
-          data-testid="config-refresh"
-          onClick={() => setAttempt((n) => n + 1)}
-          disabled={loading}
-          className="rounded border border-line px-2 py-1 text-xs text-ink-soft hover:bg-ink/5 hover:text-ink disabled:opacity-50"
-        >
-          {loading ? "Loading…" : "Refresh"}
-        </button>
+        <Help text="Reads all safe settings from the pod again. The pod's current values replace the rows shown.">
+          <button
+            type="button"
+            data-testid="config-refresh"
+            onClick={() => setAttempt((n) => n + 1)}
+            disabled={loading}
+            className="rounded border border-line px-2 py-1 text-xs text-ink-soft hover:bg-ink/5 hover:text-ink disabled:opacity-50"
+          >
+            {loading ? "Loading…" : "Refresh"}
+          </button>
+        </Help>
       </div>
       {err ? (
         <p
@@ -141,7 +147,9 @@ function SafeConfigPanel() {
               data-testid="config-safe-row"
             >
               <dt className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
-                {row.label}
+                <Help text={row.help}>
+                  <span>{row.label}</span>
+                </Help>
               </dt>
               <dd className="mt-0.5 break-words font-mono text-xs">{row.value}</dd>
               <dd className="mt-0.5 break-all font-mono text-[10px] text-ink-soft">
@@ -185,7 +193,9 @@ export default function Config() {
 
   return (
     <div>
-      <h1 className="text-lg font-semibold">Config</h1>
+      <Help text="This page reads a small fixed list of pod settings. It never writes settings; changes happen with the CLI on the pod host.">
+        <h1 className="text-lg font-semibold">Config</h1>
+      </Help>
       <p className="mt-1 text-sm text-ink-soft">
         Read a few safe settings for this pod. Changes stay on the pod host.
       </p>
@@ -194,7 +204,9 @@ export default function Config() {
           className="rounded-lg border border-line bg-surface p-4"
           data-testid="config-host-only"
         >
-          <h2 className="text-sm font-semibold">Changes stay on the pod host</h2>
+          <Help text="The dashboard exposes no config write form, even with an operator seat. Use vant config set on the pod host instead.">
+            <h2 className="text-sm font-semibold">Changes stay on the pod host</h2>
+          </Help>
           <p className="mt-1 text-sm text-ink-soft">
             This dashboard does not change pod settings, even under an operator
             seat. Run{" "}

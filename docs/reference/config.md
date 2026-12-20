@@ -48,7 +48,7 @@ Persist runtime settings with `vant config set <key> <value>` or an environment 
 `lib/config.js` registers two inventories:
 
 - `ENV_REGISTRY`: 96 general runtime env vars, with key mapping, type, fallback, and secret flag. This powers `vant config list env`, `vant config get`, and typo detection.
-- `PER_DOMAIN_ENV`: 77 module-owned vars (for example `VANT_SUDO_*`, `VANT_REMOTE_*`, `VANT_STORAGE_*`, and `VANT_MESH_*`). The owning module is the reader of record.
+- `PER_DOMAIN_ENV`: 80 module-owned vars (for example `VANT_SUDO_*`, `VANT_REMOTE_*`, `VANT_STORAGE_*`, and `VANT_MESH_*`). The owning module is the reader of record.
 
 `vant config list env` prints the live resolved values (secrets masked by default). The counts above describe this release; the command output is the source of truth for an installed tree.
 

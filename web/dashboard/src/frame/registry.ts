@@ -279,7 +279,7 @@ export const MODULES = [
   {
     id: "config",
     title: "Config",
-    blurb: "Read and change pod settings.",
+    blurb: "Read a safe list of pod settings.",
     route: "/config",
     tiers: ["S"],
     section: "ops",

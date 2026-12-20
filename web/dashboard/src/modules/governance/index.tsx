@@ -4,6 +4,7 @@ import { Refusal, isPermissionError } from "../../frame/Refusal";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery, toolsByPrefix } from "../../frame/conn";
 import { AppLink } from "../../frame/AppLink";
 import { actionErrorText, actionFailure, actionResult, type ActionResult } from "../../lib/action-result";
+import { Help } from "../../frame/Tooltip";
 
 /**
  * Module: governance. The pod's real governance_* read tools: totals and the
@@ -135,7 +136,9 @@ export default function Governance() {
 
   return (
     <div>
-      <h1 className="text-lg font-semibold">Governance</h1>
+      <h1 className="text-lg font-semibold">
+        <Help text="Governance shows the pod's recorded decisions and lets an operator record or check one. Every decision is logged by the pod.">Governance</Help>
+      </h1>
       <p className="mt-1 text-sm text-ink-soft">
         See how this pod applies its governance rules: decision totals and the
         latest decisions it recorded. Every decision is logged. Operators can
@@ -210,16 +213,20 @@ function GovernanceData({ canStats, canHistory }: { canStats: boolean; canHistor
   return (
     <div className="mt-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold">Recent decisions</h2>
+        <h2 className="text-sm font-semibold">
+          <Help text="Latest governance decisions from the pod, newest first. The summary totals and each decision come from governance_stats and governance_history.">Recent decisions</Help>
+        </h2>
         {!permissionDenied ? (
-          <button
-            type="button"
-            onClick={() => setAttempt((a) => a + 1)}
-            disabled={loading}
-            className="rounded border border-line px-2 py-1 text-xs text-ink-soft hover:bg-ink/5 hover:text-ink disabled:opacity-50"
-          >
-            {loading ? "Loading…" : "Refresh decisions"}
-          </button>
+          <Help text="Reads governance_stats and governance_history again from the pod.">
+            <button
+              type="button"
+              onClick={() => setAttempt((a) => a + 1)}
+              disabled={loading}
+              className="rounded border border-line px-2 py-1 text-xs text-ink-soft hover:bg-ink/5 hover:text-ink disabled:opacity-50"
+            >
+              {loading ? "Loading…" : "Refresh decisions"}
+            </button>
+          </Help>
         ) : null}
       </div>
 
@@ -231,10 +238,10 @@ function GovernanceData({ canStats, canHistory }: { canStats: boolean; canHistor
 
       {canStats && stats ? (
         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <Stat label="Decisions" value={stats.total} />
-          <Stat label="Allowed" value={stats.allowed} />
-          <Stat label="Denied" value={stats.denied} />
-          <Stat label="Allowed share" value={allowShareText(stats)} />
+          <Stat label={<Help text="Total decisions the pod has recorded.">Decisions</Help>} value={stats.total} />
+          <Stat label={<Help text="Decisions the pod allowed.">Allowed</Help>} value={stats.allowed} />
+          <Stat label={<Help text="Decisions the pod denied.">Denied</Help>} value={stats.denied} />
+          <Stat label={<Help text="Allowed decisions divided by all decisions. A dash means no decisions yet.">Allowed share</Help>} value={allowShareText(stats)} />
         </div>
       ) : null}
       {canStats && stats && stats.reasons.length > 0 ? (
@@ -269,7 +276,9 @@ function GovernanceData({ canStats, canHistory }: { canStats: boolean; canHistor
               {d.reason ? <p className="mt-1 break-words text-xs text-err">Reason: {d.reason}</p> : null}
               {d.checks.length > 0 ? (
                 <details className="mt-1">
-                  <summary className="cursor-pointer text-[11px] text-ink-soft">Checks ({d.checks.length})</summary>
+                  <summary className="cursor-pointer text-[11px] text-ink-soft">
+                    <Help text="The individual checks the pod ran for this decision, with pass, fail, or checked and any note.">Checks ({d.checks.length})</Help>
+                  </summary>
                   <ul className="mt-1 space-y-0.5 text-[11px] text-ink-soft">
                     {d.checks.map((c) => (
                       <li key={c.name} className="break-words">
@@ -410,12 +419,14 @@ export function GovernanceActions({ caps }: { caps: string[] }) {
 
   return (
     <section className="mt-6 rounded-lg border border-line bg-surface p-4" data-testid="governance-actions">
-      <h2 className="text-sm font-semibold">Governance actions</h2>
+      <h2 className="text-sm font-semibold">
+        <Help text="Operator actions on the governance ledger. Record a decision with governance_decide, or check whether an action is allowed with governance_isAllowed.">Governance actions</Help>
+      </h2>
       <p className="mt-1 text-xs text-ink-soft">
         Record a governance decision or check whether an action is allowed. The pod checks every call and returns its answer.
       </p>
       <label className={fieldLabel}>
-        Action
+        <Help text="Choose which governance action to run. Record a decision writes to the ledger; Check if an action is allowed only reads the rules.">Action</Help>
         <select
           value={active.action}
           onChange={(event) => {
@@ -433,48 +444,58 @@ export function GovernanceActions({ caps }: { caps: string[] }) {
       {active.action === "decide" ? (
         <>
           <label className={fieldLabel}>
-            Topic
+            <Help text="Required. Name the decision topic the pod will record.">Topic</Help>
             <input value={fields.topic ?? ""} onChange={(e) => setField("topic", e.target.value)} placeholder="decision topic" className={fieldInput} />
           </label>
           <label className={fieldLabel}>
-            Benefit score (optional)
+            <Help text="Optional numeric benefit score placed in the decision context. Leave blank to omit it.">Benefit score (optional)</Help>
             <input value={fields.benefitScore ?? ""} onChange={(e) => setField("benefitScore", e.target.value)} inputMode="decimal" placeholder="10" className={fieldInput} />
           </label>
           <label className={fieldLabel}>
-            Proposal (optional)
+            <Help text="Optional short text describing what is proposed. It is stored in the decision context.">Proposal (optional)</Help>
             <input value={fields.proposal ?? ""} onChange={(e) => setField("proposal", e.target.value)} placeholder="What is proposed?" className={fieldInput} />
           </label>
           <label className="mt-3 flex items-center gap-2 text-xs text-ink-soft">
             <input type="checkbox" checked={fields.consentGiven !== false} onChange={(e) => setField("consentGiven", e.target.checked)} />
-            Consent given
+            <Help text="Records whether consent was given in the decision context. Leave checked when consent is present; uncheck to record false.">Consent given</Help>
           </label>
         </>
       ) : null}
       {active.action === "isAllowed" ? (
         <>
           <label className={fieldLabel}>
-            Action
+            <Help text="Required. Name the action to check, for example forum_publish.">Action</Help>
             <input value={fields.action ?? ""} onChange={(e) => setField("action", e.target.value)} placeholder="for example forum_publish" className={fieldInput} />
           </label>
           <label className={fieldLabel}>
-            Entity (optional)
+            <Help text="Optional. Limit the check to one agent, team, or organization id. Leave blank to check the action without a specific entity.">Entity (optional)</Help>
             <input value={fields.entity ?? ""} onChange={(e) => setField("entity", e.target.value)} placeholder="agent, team, or organization id" className={fieldInput} />
           </label>
         </>
       ) : null}
       {active.confirm ? (
         <p className="mt-3 rounded border border-err/40 bg-err/10 p-2 text-xs text-err">
-          This records a governance decision. Review it, then confirm.
+          <Help text="The first click opens this confirmation step; the second click sends governance_decide and writes the decision to the pod ledger.">This records a governance decision. Review it, then confirm.</Help>
         </p>
       ) : null}
-      <button
-        type="button"
-        onClick={() => void run()}
-        disabled={busy}
-        className="mt-3 rounded bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep disabled:opacity-50"
+      <Help
+        text={
+          active.confirm && !confirm
+            ? "Validates the fields and opens the confirmation step without contacting the pod."
+            : active.confirm
+              ? "Sends the decision to the pod. This cannot be undone; the pod records it in its ledger."
+              : "Asks the pod whether this action is allowed. This check does not write a decision."
+        }
       >
-        {busy ? "Running…" : active.confirm && !confirm ? "Review decision" : active.confirm ? "Confirm decision" : "Run check"}
-      </button>
+        <button
+          type="button"
+          onClick={() => void run()}
+          disabled={busy}
+          className="mt-3 rounded bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep disabled:opacity-50"
+        >
+          {busy ? "Running…" : active.confirm && !confirm ? "Review decision" : active.confirm ? "Confirm decision" : "Run check"}
+        </button>
+      </Help>
       {out ? (
         <pre
           role={out.bad ? "alert" : "status"}
@@ -488,7 +509,7 @@ export function GovernanceActions({ caps }: { caps: string[] }) {
   );
 }
 
-function Stat({ label, value }: { label: string; value: unknown }) {
+function Stat({ label, value }: { label: React.ReactNode; value: unknown }) {
   return (
     <div className="rounded-lg border border-line bg-surface p-3">
       <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">{label}</p>

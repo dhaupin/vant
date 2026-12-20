@@ -4,6 +4,7 @@ import { ApiError, health, timeoutSignal, tools } from "../../api";
 import { AppLink } from "../../frame/AppLink";
 import { useDoorOpen, useOperatorSeat } from "../../frame/conn";
 import { EmptyState, Progress } from "../../frame/ui";
+import { Help } from "../../frame/Tooltip";
 
 /**
  * Module: onboarding. The first-run connect walk: three typed steps, live
@@ -128,11 +129,13 @@ export function setupProgress(input: {
 function Step({
   n,
   title,
+  help,
   ready,
   children,
 }: {
   n: number;
   title: string;
+  help: string;
   ready?: boolean;
   children: React.ReactNode;
 }) {
@@ -145,7 +148,9 @@ function Step({
         <span className="rounded-full border border-line px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
           Step {n}
         </span>
-        <h2 className="text-base font-semibold">{title}</h2>
+        <h2 className="text-base font-semibold">
+          <Help text={help}>{title}</Help>
+        </h2>
         {ready ? (
           <span className="ml-auto rounded-full border border-moss/40 bg-moss/10 px-2 py-0.5 text-[10px] font-medium text-moss">
             Ready
@@ -176,13 +181,15 @@ function CommandBlock({ command }: { command: string }) {
         <pre className="min-w-0 flex-1 overflow-x-auto rounded-md border border-line bg-paper px-3 py-2 font-mono text-xs text-ink">
           {command}
         </pre>
-        <button
-          type="button"
-          onClick={() => void copy()}
-          className="rounded-md border border-line px-2 py-1 text-xs hover:bg-ink/5"
-        >
-          {copyState === "ok" ? "Copied" : "Copy"}
-        </button>
+        <Help text="Copies this command to your clipboard. If the browser blocks the clipboard, select the text and copy it yourself.">
+          <button
+            type="button"
+            onClick={() => void copy()}
+            className="rounded-md border border-line px-2 py-1 text-xs hover:bg-ink/5"
+          >
+            {copyState === "ok" ? "Copied" : "Copy"}
+          </button>
+        </Help>
       </div>
       {copyState === "fail" ? (
         <p role="status" className="mt-1 text-[10px] text-ink-soft">
@@ -213,14 +220,16 @@ function SiteConnectionPanel({
         built-in connection. No address is needed.
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={onCheck}
-          disabled={state.kind === "checking"}
-          className="rounded-md border border-line px-2.5 py-1.5 text-xs hover:bg-ink/5 disabled:opacity-50"
-        >
-          {state.kind === "checking" ? "Checking…" : "Check this site's connection"}
-        </button>
+        <Help text="Asks this site's bridge for pod health and the tool list. Both must answer before the site connection counts as ready.">
+          <button
+            type="button"
+            onClick={onCheck}
+            disabled={state.kind === "checking"}
+            className="rounded-md border border-line px-2.5 py-1.5 text-xs hover:bg-ink/5 disabled:opacity-50"
+          >
+            {state.kind === "checking" ? "Checking…" : "Check this site's connection"}
+          </button>
+        </Help>
         <AppLink to="/status" className="text-xs">
           Open Status
         </AppLink>
@@ -313,7 +322,9 @@ function DirectDoorStep() {
 
   return (
     <div data-testid="direct-connection">
-      <h3 className="text-sm font-semibold">Start the MCP door and enter its address</h3>
+      <h3 className="text-sm font-semibold">
+        <Help text="Connects this browser straight to a pod you run. The address is checked against the pod's health and tool list before it is saved.">Start the MCP door and enter its address</Help>
+      </h3>
       <p className="mt-1 text-sm text-ink-soft">
         Run the MCP door on the computer that hosts your pod, then enter its
         address below. The default local address is{" "}
@@ -324,7 +335,7 @@ function DirectDoorStep() {
       <CommandBlock command="vant mcp" />
       <div className="mt-3">
         <label htmlFor="onboarding-pod-address" className="block text-xs text-ink-soft">
-          Pod address
+          <Help text="The HTTP or HTTPS origin of your pod's MCP door, for example http://localhost:3457. Leave it empty and check to clear a saved address.">Pod address</Help>
         </label>
         <div className="mt-1 flex flex-col gap-2 sm:flex-row">
           <input
@@ -338,14 +349,16 @@ function DirectDoorStep() {
             placeholder="http://localhost:3457"
             className="min-w-0 w-full rounded-md border border-line bg-surface px-2 py-1 font-mono text-xs sm:flex-1"
           />
-          <button
-            type="button"
-            onClick={verify}
-            disabled={state.kind === "checking"}
-            className="w-full shrink-0 rounded-md border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50 sm:w-auto"
-          >
-            {state.kind === "checking" ? "Checking…" : "Check connection"}
-          </button>
+          <Help text="Verifies the address from this browser against the pod's health and action list. The address is saved only after both pass.">
+            <button
+              type="button"
+              onClick={verify}
+              disabled={state.kind === "checking"}
+              className="w-full shrink-0 rounded-md border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50 sm:w-auto"
+            >
+              {state.kind === "checking" ? "Checking…" : "Check connection"}
+            </button>
+          </Help>
         </div>
       </div>
       <p className="mt-2 text-xs text-ink-soft">
@@ -431,7 +444,7 @@ function TokenStep() {
   return (
     <>
       <p className="text-sm text-ink-soft">
-        Create a guest token on the pod, then paste it below:
+        <Help text="Guest tokens start with vguest_ and decide what this seat can read or write. The pod checks the token on every call.">Create a guest token</Help> on the pod, then paste it below:
       </p>
       <CommandBlock command="vant guest issue --name dashboard" />
       <form onSubmit={submit} className="mt-3 flex flex-col items-stretch gap-2 sm:flex-row sm:items-end">
@@ -446,14 +459,17 @@ function TokenStep() {
           }}
           placeholder="vguest_..."
           aria-label="Guest token"
+          title="Paste a vguest_ token issued on the pod. It is never logged."
           className="block min-w-0 w-full rounded-md border border-line bg-paper px-2 py-1 font-mono text-xs outline-none focus:border-accent sm:w-56"
         />
-        <button
-          type="submit"
-          className="w-full rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep sm:w-auto"
-        >
-          Add guest token
-        </button>
+        <Help text="Saves the pasted token on the server when you are signed in, or in this tab's session storage when you are not.">
+          <button
+            type="submit"
+            className="w-full rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep sm:w-auto"
+          >
+            Add guest token
+          </button>
+        </Help>
       </form>
       <p className="mt-2 text-xs text-ink-soft">
         {operatorActive
@@ -595,7 +611,9 @@ export default function Onboarding() {
 
   return (
     <div>
-      <h1 className="text-lg font-semibold">Connect your Vant</h1>
+      <h1 className="text-lg font-semibold">
+        <Help text="Connects this dashboard to a pod in three steps: choose a connection, add a guest token, then open the live board.">Connect your Vant</Help>
+      </h1>
       <p className="mt-1 text-sm text-ink-soft">
         Set up this dashboard in three steps: connect to a pod, add a guest seat,
         and open your board. Each step shows a real answer from the pod.
@@ -612,7 +630,9 @@ export default function Onboarding() {
         data-testid="setup-progress"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold">Setup progress</h2>
+          <h2 className="text-sm font-semibold">
+            <Help text="Counts the three setup steps as ready: a saved connection, an active seat, and the live board.">Setup progress</Help>
+          </h2>
           <span className="text-xs text-ink-soft">
             {progress.done} of {progress.total} ready
           </span>
@@ -634,34 +654,43 @@ export default function Onboarding() {
         ) : null}
       </section>
 
-      <Step n={1} title="Connect to your pod" ready={connectionReady}>
+      <Step
+        n={1}
+        title="Connect to your pod"
+        help="Choose this site's attached pod link or enter a direct pod address. The page checks real answers before it saves the address."
+        ready={connectionReady}
+      >
         <div
           role="tablist"
           aria-label="Connection method"
           className="mb-3 flex flex-wrap gap-1 rounded-md border border-line bg-paper p-1"
         >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === "site"}
-            onClick={() => setMode("site")}
-            className={`rounded px-2.5 py-1 text-xs ${
-              mode === "site" ? "bg-surface font-medium text-ink shadow-sm" : "text-ink-soft hover:bg-ink/5"
-            }`}
-          >
-            This site&apos;s connection
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mode === "direct"}
-            onClick={() => setMode("direct")}
-            className={`rounded px-2.5 py-1 text-xs ${
-              mode === "direct" ? "bg-surface font-medium text-ink shadow-sm" : "text-ink-soft hover:bg-ink/5"
-            }`}
-          >
-            Direct pod address
-          </button>
+          <Help text="Use the pod origin the site owner attached as VANT_PROPERTY_<ID>_ORIGIN. No address is needed from you.">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === "site"}
+              onClick={() => setMode("site")}
+              className={`rounded px-2.5 py-1 text-xs ${
+                mode === "site" ? "bg-surface font-medium text-ink shadow-sm" : "text-ink-soft hover:bg-ink/5"
+              }`}
+            >
+              This site&apos;s connection
+            </button>
+          </Help>
+          <Help text="Connect this browser straight to a pod you run or can reach on your network. The address is verified live before it is saved.">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === "direct"}
+              onClick={() => setMode("direct")}
+              className={`rounded px-2.5 py-1 text-xs ${
+                mode === "direct" ? "bg-surface font-medium text-ink shadow-sm" : "text-ink-soft hover:bg-ink/5"
+              }`}
+            >
+              Direct pod address
+            </button>
+          </Help>
         </div>
         {mode === "site" ? (
           <SiteConnectionPanel state={site} onCheck={checkSite} />
@@ -670,11 +699,21 @@ export default function Onboarding() {
         )}
       </Step>
 
-      <Step n={2} title="Add a guest token" ready={open}>
+      <Step
+        n={2}
+        title="Add a guest token"
+        help="Issue a vguest_ token on the pod and paste it here. A saved account keeps the seat on the server; a signed-out tab keeps it only until close."
+        ready={open}
+      >
         <TokenStep />
       </Step>
 
-      <Step n={3} title="Open your board" ready={progress.steps[2].done}>
+      <Step
+        n={3}
+        title="Open your board"
+        help="Once a connection and seat are ready, jump to the live board, inspect the route, or open agent and work pages."
+        ready={progress.steps[2].done}
+      >
         <BoardStep ready={progress.steps[2].done} operatorSeat={operatorSeat} />
       </Step>
     </div>

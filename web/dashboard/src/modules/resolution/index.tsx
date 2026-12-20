@@ -3,6 +3,7 @@ import { ApiError, exec } from "../../api";
 import { Refusal } from "../../frame/Refusal";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery } from "../../frame/conn";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
+import { Help } from "../../frame/Tooltip";
 import { actionFailure } from "../../lib/action-result";
 import { SourceActions } from "../sources";
 
@@ -316,15 +317,17 @@ export function ResolutionView({
           the commits the pod records as sources. The ledgers are read here;
           operator writes are below.
         </p>
-        <button
-          type="button"
-          data-testid="resolution-refresh"
-          onClick={onRefresh}
-          disabled={refreshing}
-          className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
-        >
-          {refreshing ? "Refreshing…" : "Refresh"}
-        </button>
+        <Help text="Read the resolution ledger and citation sources again from the pod. It changes nothing.">
+          <button
+            type="button"
+            data-testid="resolution-refresh"
+            onClick={onRefresh}
+            disabled={refreshing}
+            className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+          >
+            {refreshing ? "Refreshing…" : "Refresh"}
+          </button>
+        </Help>
       </div>
 
       {ledger.s === "loading" ? (
@@ -342,7 +345,11 @@ export function ResolutionView({
       {ledger.s === "ok" ? (
         <>
           <section className="mt-6 min-w-0" data-testid="resolution-layer">
-            <h2 className="text-base font-semibold">Layer status</h2>
+            <h2 className="text-base font-semibold">
+              <Help text="The resolution layer the pod reports, with its name, type, and whether it is enabled. These values come from the pod's resolution_status answer.">
+                Layer status
+              </Help>
+            </h2>
             <p className="mt-0.5 text-xs text-ink-soft">
               The resolution layer as the pod reports it.
             </p>
@@ -350,7 +357,7 @@ export function ResolutionView({
               <div className="mt-3 grid min-w-0 gap-2 sm:grid-cols-3">
                 <div className="min-w-0 rounded-lg border border-line bg-surface p-3">
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
-                    Name
+                    <Help text="The layer name reported by the pod, or not reported when the pod omits it.">Name</Help>
                   </p>
                   <p className="mt-1 break-words text-sm font-medium">
                     {ledger.data.layer.name ?? "not reported"}
@@ -358,7 +365,7 @@ export function ResolutionView({
                 </div>
                 <div className="min-w-0 rounded-lg border border-line bg-surface p-3">
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
-                    Type
+                    <Help text="The layer type reported by the pod, or not reported when the pod omits it.">Type</Help>
                   </p>
                   <p className="mt-1 break-words text-sm font-medium">
                     {ledger.data.layer.type ?? "not reported"}
@@ -366,7 +373,7 @@ export function ResolutionView({
                 </div>
                 <div className="min-w-0 rounded-lg border border-line bg-surface p-3">
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
-                    Enabled
+                    <Help text="Whether the pod says this resolution layer is enabled. Not reported means the pod did not send a value.">Enabled</Help>
                   </p>
                   <p className="mt-1 break-words text-sm font-medium">
                     {ledger.data.layer.enabled === null
@@ -386,7 +393,9 @@ export function ResolutionView({
 
           <section className="mt-6 min-w-0" data-testid="resolution-resolutions">
             <h2 className="text-base font-semibold">
-              Resolutions ({ledger.data.resolutions.length})
+              <Help text="Each row is a resolution record from the pod's ledger: its entry, status, file, reason, and any expiry the pod reports. An empty list means the ledger has no records yet.">
+                Resolutions ({ledger.data.resolutions.length})
+              </Help>
             </h2>
             <p className="mt-0.5 text-xs text-ink-soft">
               Recorded decisions with their status, file, and expiry when the pod
@@ -452,7 +461,11 @@ export function ResolutionView({
       ) : null}
 
       <section className="mt-6 min-w-0" data-testid="resolution-citations">
-        <h2 className="text-base font-semibold">Citation sources</h2>
+        <h2 className="text-base font-semibold">
+          <Help text="Commits the pod records as sources for its answers. This list is read-only; the pod returns the count and each recorded source.">
+            Citation sources
+          </Help>
+        </h2>
         <p className="mt-0.5 text-xs text-ink-soft">
           Commits this pod records as sources for its answers.
         </p>
@@ -515,7 +528,9 @@ export function ResolutionView({
         {canVerify ? (
           <form onSubmit={submit} className="mt-4 rounded-lg border border-line bg-surface p-3">
             <label className="block text-sm">
-              Check a citation
+              <Help text="Enter one commit hash to ask the pod whether it is recorded as a citation source. This check adds nothing and changes no ledger.">
+                Check a citation
+              </Help>
               <input
                 value={commit}
                 onChange={(event) => onCommitChange(event.target.value)}
@@ -524,14 +539,16 @@ export function ResolutionView({
               />
             </label>
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              <button
-                type="submit"
-                data-testid="resolution-verify"
-                disabled={verifyState.s === "busy"}
-                className="rounded border border-line px-3 py-1 text-sm hover:bg-ink/5 disabled:opacity-50"
-              >
-                {verifyState.s === "busy" ? "Checking…" : "Check citation"}
-              </button>
+              <Help text="Ask the pod to verify this commit hash against its citation ledger. The pod returns whether it is cited and the citation text, or a refusal.">
+                <button
+                  type="submit"
+                  data-testid="resolution-verify"
+                  disabled={verifyState.s === "busy"}
+                  className="rounded border border-line px-3 py-1 text-sm hover:bg-ink/5 disabled:opacity-50"
+                >
+                  {verifyState.s === "busy" ? "Checking…" : "Check citation"}
+                </button>
+              </Help>
               <span className="text-xs text-ink-soft">
                 This asks the pod whether the commit is recorded; it adds nothing.
               </span>
@@ -563,7 +580,11 @@ export function ResolutionView({
       </section>
 
       <section className="mt-6 min-w-0 rounded-lg border border-line bg-surface p-4 text-sm">
-        <h2 className="font-semibold">Pod host CLI remains available</h2>
+        <h2 className="font-semibold">
+          <Help text="Citation and resolution writes are available in the operator forms above. The pod host command line remains an alternative when a control is not offered here.">
+            Pod host CLI remains available
+          </Help>
+        </h2>
         <p className="mt-1 text-ink-soft">
           Citation and resolution writes are available above to an operator
           seat. The pod host command line remains an alternative.
@@ -685,7 +706,7 @@ export default function ResolutionModule() {
 
   const head = (
     <>
-      <h1 className="text-lg font-semibold">Resolution</h1>
+      <h1 className="text-lg font-semibold"><Help text="Resolution shows the pod's decision ledger and the commits it cites as sources. An operator seat can add citations and track decision changes with the shared SourceActions form below.">Resolution</Help></h1>
       <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
     </>
   );

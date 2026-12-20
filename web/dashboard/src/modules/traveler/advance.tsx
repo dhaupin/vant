@@ -3,6 +3,7 @@ import { ApiError, exec } from "../../api";
 import { Refusal } from "../../frame/Refusal";
 import { Spinner } from "../../frame/ui";
 import { idRefusal } from "./lineage";
+import { Help } from "../../frame/Tooltip";
 
 /**
  * THE WRITE HALF (prd-web.md T3): move a traveler that the pod's pin ledger
@@ -257,16 +258,20 @@ export function AdvanceVerdictView({
         {verdict.message}
       </p>
       {verdict.newId && onReadHistory ? (
-        <button
-          type="button"
-          onClick={() => onReadHistory(verdict.newId!)}
-          className="mt-2 rounded border border-line px-3 py-1 text-xs hover:bg-ink/5"
-        >
-          Read history
-        </button>
+        <Help text="Opens the packet history below for the new address the pod returned.">
+          <button
+            type="button"
+            onClick={() => onReadHistory(verdict.newId!)}
+            className="mt-2 rounded border border-line px-3 py-1 text-xs hover:bg-ink/5"
+          >
+            Read history
+          </button>
+        </Help>
       ) : null}
       <details className="mt-2 text-xs text-ink-soft">
-        <summary className="cursor-pointer">Raw answer from the pod</summary>
+        <summary className="cursor-pointer">
+          <Help text="The complete traveler_hop or traveler_carry answer as the pod returned it.">Raw answer from the pod</Help>
+        </summary>
         <pre className="mt-1 max-h-60 overflow-auto whitespace-pre-wrap rounded bg-surface p-2 font-mono text-[11px]">
           {JSON.stringify(verdict.result, null, 2)}
         </pre>
@@ -295,7 +300,9 @@ export function AdvanceTravelerGate({
       className="rounded-lg border border-line bg-surface p-4"
       data-testid="traveler-move-gate"
     >
-      <h2 className="font-semibold">Move a traveler</h2>
+      <h2 className="font-semibold">
+        <Help text="Hop and carry write to the pod's traceability ledger, so only an operator seat may use them.">Move a traveler</Help>
+      </h2>
       <p className="mt-1 text-sm font-medium">Moving a traveler needs an operator seat</p>
       <p className="mt-1 text-xs text-ink-soft">
         Your current seat cannot hop or carry a packet on this pod. Hop and
@@ -372,7 +379,9 @@ export function AdvanceTravelerCard({
 
   return (
     <section className="rounded-lg border border-line bg-surface p-4">
-      <h2 className="font-semibold">Move a traveler</h2>
+      <h2 className="font-semibold">
+        <Help text="Record a landing with traveler_hop or route one station with traveler_carry. Both need an operator seat and write to the pod's ledger.">Move a traveler</Help>
+      </h2>
       <p className="mt-1 text-xs text-ink-soft">
         Record a station landing (hop) or route one station (carry) on a packet
         that this pod&apos;s pin ledger holds. Both actions need an operator
@@ -384,7 +393,7 @@ export function AdvanceTravelerCard({
 
       <div className="mt-3 grid gap-2">
         <label className="text-sm">
-          Packet ID (64-character hex address)
+          <Help text="Required. Exact 64-character hex content address of the packet to move. Blank, prefix, or name is refused before any wire call.">Packet ID (64-character hex address)</Help>
           <input
             className="mt-1 w-full rounded border border-line px-2 py-1 font-mono text-xs"
             value={id}
@@ -393,14 +402,16 @@ export function AdvanceTravelerCard({
           />
         </label>
         <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={listPackets}
-            disabled={busy}
-            className="rounded border border-line px-3 py-1 text-sm hover:bg-ink/5 disabled:opacity-40"
-          >
-            {roster ? "Refresh packet list" : "List packets"}
-          </button>
+          <Help text="Reads traveler_list from the pod to show packet IDs in its pin ledger. Pick one to fill the Packet ID field.">
+            <button
+              type="button"
+              onClick={listPackets}
+              disabled={busy}
+              className="rounded border border-line px-3 py-1 text-sm hover:bg-ink/5 disabled:opacity-40"
+            >
+              {roster ? "Refresh packet list" : "List packets"}
+            </button>
+          </Help>
         </div>
       </div>
 
@@ -441,10 +452,12 @@ export function AdvanceTravelerCard({
       )}
 
       <fieldset className="mt-4 rounded-lg border border-line p-3">
-        <legend className="px-1 text-sm font-medium">Hop (add one landing)</legend>
+        <legend className="px-1 text-sm font-medium">
+          <Help text="Hop appends one station landing to the packet with traveler_hop. Any edit changes the content address, and the answer names the new address.">Hop (add one landing)</Help>
+        </legend>
         <div className="grid gap-2 sm:grid-cols-2">
           <label className="text-sm">
-            Operation
+            <Help text="Required. Operation name for this landing, for example station:press.">Operation</Help>
             <input
               className="mt-1 w-full rounded border border-line px-2 py-1 text-sm"
               value={hopOp}
@@ -453,7 +466,7 @@ export function AdvanceTravelerCard({
             />
           </label>
           <label className="text-sm">
-            By (optional)
+            <Help text="Optional actor name recorded with this landing.">By (optional)</Help>
             <input
               className="mt-1 w-full rounded border border-line px-2 py-1 text-sm"
               value={hopBy}
@@ -463,7 +476,7 @@ export function AdvanceTravelerCard({
           </label>
         </div>
         <label className="mt-2 block text-sm">
-          Detail (optional JSON object)
+          <Help text="Optional JSON object stored as the landing detail. Bad JSON is refused locally before any door call.">Detail (optional JSON object)</Help>
           <input
             className="mt-1 w-full rounded border border-line px-2 py-1 font-mono text-xs"
             value={hopDetail}
@@ -471,25 +484,28 @@ export function AdvanceTravelerCard({
             placeholder='{"lot":"A-12"}'
           />
         </label>
-        <button
-          type="button"
-          onClick={hop}
-          disabled={busy}
-          className="mt-2 rounded border border-line px-3 py-1 text-sm hover:bg-ink/5 disabled:opacity-40"
-        >
-          Hop packet
-        </button>
+        <Help text="Sends traveler_hop to the pod. The pod confirms the hop and returns the new address, or a typed refusal.">
+          <button
+            type="button"
+            onClick={hop}
+            disabled={busy}
+            className="mt-2 rounded border border-line px-3 py-1 text-sm hover:bg-ink/5 disabled:opacity-40"
+          >
+            Hop packet
+          </button>
+        </Help>
       </fieldset>
 
       <fieldset className="mt-3 rounded-lg border border-line p-3">
-        <legend className="px-1 text-sm font-medium">Carry (one station)</legend>
+        <legend className="px-1 text-sm font-medium">
+          <Help text="Carry routes one station through the pod's certified letter walk with traveler_carry. A refused stage is shown as a refusal, never a success.">Carry (one station)</Help>
+        </legend>
         <p className="text-xs text-ink-soft">
-          The pod checks, signs off, and audits the station. A refused stage
-          drops the packet and is shown as a refusal, never as a success.
+          <Help text="The pod checks, assimilates, signs off, and audits each station. A refused starting stage returns a refused carry and names the failure.">The pod checks, signs off, and audits the station. A refused stage drops the packet and is shown as a refusal, never as a success.</Help>
         </p>
         <div className="mt-2 grid gap-2 sm:grid-cols-3">
           <label className="text-sm">
-            Operation
+            <Help text="Required. Operation name for this station, for example station:bind.">Operation</Help>
             <input
               className="mt-1 w-full rounded border border-line px-2 py-1 text-sm"
               value={carryOp}
@@ -498,7 +514,7 @@ export function AdvanceTravelerCard({
             />
           </label>
           <label className="text-sm">
-            By (optional)
+            <Help text="Optional actor name recorded for this station.">By (optional)</Help>
             <input
               className="mt-1 w-full rounded border border-line px-2 py-1 text-sm"
               value={carryBy}
@@ -507,7 +523,7 @@ export function AdvanceTravelerCard({
             />
           </label>
           <label className="text-sm">
-            Carrier (optional)
+            <Help text="Optional carrier name for this station, for example stone. Leave blank to let the pod choose.">Carrier (optional)</Help>
             <input
               className="mt-1 w-full rounded border border-line px-2 py-1 text-sm"
               value={carryCarrier}
@@ -516,14 +532,16 @@ export function AdvanceTravelerCard({
             />
           </label>
         </div>
-        <button
-          type="button"
-          onClick={carry}
-          disabled={busy}
-          className="mt-2 rounded border border-line px-3 py-1 text-sm hover:bg-ink/5 disabled:opacity-40"
-        >
-          Carry one station
-        </button>
+        <Help text="Sends traveler_carry for this one station. The pod returns the carry record and any new packet address, or a typed refusal.">
+          <button
+            type="button"
+            onClick={carry}
+            disabled={busy}
+            className="mt-2 rounded border border-line px-3 py-1 text-sm hover:bg-ink/5 disabled:opacity-40"
+          >
+            Carry one station
+          </button>
+        </Help>
       </fieldset>
 
       <AdvanceVerdictView

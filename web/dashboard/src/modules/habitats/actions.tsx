@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { exec } from "../../api";
 import { actionErrorText, actionResult, type ActionResult } from "../../lib/action-result";
+import { Help } from "../../frame/Tooltip";
 
 /**
  * Shared C1 controls for /habitats and /rls. Every call goes through the
@@ -296,13 +297,19 @@ export function HabitatActionPanel({
       className="mt-6 rounded-lg border border-line bg-surface p-4"
       data-testid="habitat-actions"
     >
-      <h2 className="text-base font-semibold">Habitat actions</h2>
+      <h2 className="text-base font-semibold">
+        <Help text="Run one habitat action against the pod: workspaces, roles, policies, or tokens. The pod checks the call and returns its answer here. Actions that change state ask for a second confirmation.">
+          Habitat actions
+        </Help>
+      </h2>
       <p className="mt-1 text-xs text-ink-soft">
         Change workspaces, roles, policies, and tokens. The pod checks every call
         and returns its answer here. CLI commands remain available on the pod host.
       </p>
       <label className={fieldLabel}>
-        Action
+        <Help text="Choose which habitat action to run. The fields below change to match the action. Only actions the pod lists for this seat appear here.">
+          Action
+        </Help>
         <select
           value={activeAction}
           onChange={(event) => {
@@ -322,7 +329,9 @@ export function HabitatActionPanel({
 
       {activeAction === "createWorkspace" || activeAction === "setWorkspace" ? (
         <label className={fieldLabel}>
-          Workspace ID
+          <Help text="The workspace to create or switch to. Use a short lowercase ID; the pod refuses an invalid or duplicate ID.">
+            Workspace ID
+          </Help>
           <input
             value={fields.workspaceId ?? ""}
             onChange={(event) => setField("workspaceId", event.target.value)}
@@ -334,7 +343,9 @@ export function HabitatActionPanel({
 
       {activeAction === "createWorkspace" ? (
         <label className={fieldLabel}>
-          Options (optional JSON object)
+          <Help text="Optional JSON object with extra workspace settings, such as a display name. Leave it blank to use the pod defaults.">
+            Options (optional JSON object)
+          </Help>
           <textarea
             value={fields.optionsText ?? ""}
             onChange={(event) => setField("optionsText", event.target.value)}
@@ -347,7 +358,9 @@ export function HabitatActionPanel({
 
       {activeAction === "addRole" || activeAction === "getUserRoles" ? (
         <label className={fieldLabel}>
-          Workspace ID
+          <Help text="The workspace whose roles you want to change or read. The ID must match an existing workspace on this pod.">
+            Workspace ID
+          </Help>
           <input
             value={fields.workspaceId ?? ""}
             onChange={(event) => setField("workspaceId", event.target.value)}
@@ -359,7 +372,9 @@ export function HabitatActionPanel({
 
       {activeAction === "addRole" ? (
         <label className={fieldLabel}>
-          Role
+          <Help text="The role to give this user or agent, for example editor or viewer. The pod decides whether the role name is valid.">
+            Role
+          </Help>
           <input
             value={fields.role ?? ""}
             onChange={(event) => setField("role", event.target.value)}
@@ -371,7 +386,9 @@ export function HabitatActionPanel({
 
       {activeAction === "addRole" || activeAction === "getUserRoles" ? (
         <label className={fieldLabel}>
-          User or agent ID
+          <Help text="The user or agent identity to add a role to or read roles for.">
+            User or agent ID
+          </Help>
           <input
             value={fields.userId ?? ""}
             onChange={(event) => setField("userId", event.target.value)}
@@ -383,7 +400,9 @@ export function HabitatActionPanel({
 
       {activeAction === "setPolicy" ? (
         <label className={fieldLabel}>
-          Resource
+          <Help text="The resource whose access rule you want to set, for example _brain:identity.">
+            Resource
+          </Help>
           <input
             value={fields.resource ?? ""}
             onChange={(event) => setField("resource", event.target.value)}
@@ -395,7 +414,9 @@ export function HabitatActionPanel({
 
       {activeAction === "setPolicy" ? (
         <label className={fieldLabel}>
-          Policy (JSON object)
+          <Help text="A JSON object with the read and write rules, such as readableBy and writableBy. The pod replaces the rule for this resource with the JSON you send.">
+            Policy (JSON object)
+          </Help>
           <textarea
             value={fields.policyText ?? ""}
             onChange={(event) => setField("policyText", event.target.value)}
@@ -409,7 +430,9 @@ export function HabitatActionPanel({
       {activeAction === "mintToken" ? (
         <>
           <label className={fieldLabel}>
-            Agent ID
+            <Help text="The agent identity that will hold this habitat token.">
+              Agent ID
+            </Help>
             <input
               value={fields.agentId ?? ""}
               onChange={(event) => setField("agentId", event.target.value)}
@@ -418,7 +441,9 @@ export function HabitatActionPanel({
             />
           </label>
           <label className={fieldLabel}>
-            Lifetime in ms (optional)
+            <Help text="Optional token lifetime in milliseconds. Leave it blank to let the pod choose its default.">
+              Lifetime in ms (optional)
+            </Help>
             <input
               value={fields.ttlMs ?? ""}
               onChange={(event) => setField("ttlMs", event.target.value)}
@@ -436,7 +461,9 @@ export function HabitatActionPanel({
 
       {activeAction === "revokeToken" ? (
         <label className={fieldLabel}>
-          Token or token hash
+          <Help text="Paste the raw habitat token or its hash prefix. The pod revokes the matching token; this field is masked and is not saved.">
+            Token or token hash
+          </Help>
           <input
             type="password"
             autoComplete="off"
@@ -450,7 +477,9 @@ export function HabitatActionPanel({
 
       {activeAction === "verifyToken" ? (
         <label className={fieldLabel}>
-          Token
+          <Help text="Paste a habitat token to ask the pod whether it is valid and what identity it resolves to. The field is masked and the token is not saved.">
+            Token
+          </Help>
           <input
             type="password"
             autoComplete="off"
@@ -465,7 +494,9 @@ export function HabitatActionPanel({
       {activeAction === "check" ? (
         <>
           <label className={fieldLabel}>
-            Resource
+            <Help text="The resource to test against the access rules, for example _brain:identity.">
+              Resource
+            </Help>
             <input
               value={fields.resource ?? ""}
               onChange={(event) => setField("resource", event.target.value)}
@@ -474,7 +505,9 @@ export function HabitatActionPanel({
             />
           </label>
           <label className={fieldLabel}>
-            Mode
+            <Help text="Choose read or write. The pod checks the matching access rule for this resource.">
+              Mode
+            </Help>
             <select
               value={fields.mode ?? "read"}
               onChange={(event) => setField("mode", event.target.value)}
@@ -485,7 +518,9 @@ export function HabitatActionPanel({
             </select>
           </label>
           <label className={fieldLabel}>
-            User context (optional JSON object)
+            <Help text="Optional JSON object with the user identity, roles, and workspace to test, such as userId, roles, and workspace. Leave it blank to test with no user context.">
+              User context (optional JSON object)
+            </Help>
             <textarea
               value={fields.userCtxText ?? ""}
               onChange={(event) => setField("userCtxText", event.target.value)}
@@ -499,23 +534,25 @@ export function HabitatActionPanel({
 
       {MUTATING.has(activeAction) ? (
         <p className="mt-3 rounded border border-err/40 bg-err/10 p-2 text-xs text-err">
-          This changes habitat state. Review it, then confirm.
+          This changes habitat state. Review it, then confirm. A second click sends the action; the pod still checks it.
         </p>
       ) : null}
-      <button
-        type="button"
-        onClick={() => void run()}
-        disabled={busy}
-        className="mt-3 rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep disabled:opacity-50"
-      >
-        {busy
-          ? "Running…"
-          : MUTATING.has(activeAction) && !confirm
-            ? "Review action"
-            : MUTATING.has(activeAction)
-              ? "Confirm action"
-              : "Run habitat action"}
-      </button>
+      <Help text="Read actions run at once. Actions that change state ask you to review first, then confirm the same button before the pod is called.">
+        <button
+          type="button"
+          onClick={() => void run()}
+          disabled={busy}
+          className="mt-3 rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep disabled:opacity-50"
+        >
+          {busy
+            ? "Running…"
+            : MUTATING.has(activeAction) && !confirm
+              ? "Review action"
+              : MUTATING.has(activeAction)
+                ? "Confirm action"
+                : "Run habitat action"}
+        </button>
+      </Help>
 
       {out ? (
         <pre

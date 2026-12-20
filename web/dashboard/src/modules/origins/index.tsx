@@ -3,6 +3,7 @@ import { ApiError, exec } from "../../api";
 import { AppLink } from "../../frame/AppLink";
 import { NotConnected, useDoorOpen, useOperatorSeat } from "../../frame/conn";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
+import { Help } from "../../frame/Tooltip";
 
 /**
  * Module: origins. Read-only views of where this pod came from:
@@ -201,7 +202,9 @@ function Card({
 }) {
   return (
     <section className="min-w-0 rounded-lg border border-line bg-surface p-4">
-      <h2 className="text-sm font-semibold">{title}</h2>
+      <h2 className="text-sm font-semibold">
+        <Help text={description}>{title}</Help>
+      </h2>
       <p className="mt-1 text-xs text-ink-soft">{description}</p>
       <div className="mt-3">
         {state.s === "loading" ? <PanelSkeleton rows={2} /> : null}
@@ -214,7 +217,9 @@ function Card({
       </div>
       {state.s === "ok" ? (
         <details className="mt-3 text-[10px] text-ink-soft">
-          <summary className="cursor-pointer">Raw answer</summary>
+          <summary className="cursor-pointer">
+            <Help text="Shows the complete pod answer as JSON.">Raw answer</Help>
+          </summary>
           <pre className="mt-1 overflow-x-auto whitespace-pre-wrap break-words rounded bg-paper p-2 font-mono text-[10px]">
             {pretty(state.raw)}
           </pre>
@@ -234,19 +239,19 @@ function BootCard({ state }: { state: LoadState<BootStatus> }) {
       {state.s === "ok" ? (
         <div className="space-y-2 text-sm">
           <p>
-            <span className="text-ink-soft">State: </span>
+            <span className="text-ink-soft"><Help text="Whether the pod's boot sequence reported completion.">State:</Help> </span>
             {state.data.initialized ? "Initialized" : "Not initialized"}
           </p>
           <p className="break-all">
-            <span className="text-ink-soft">Task: </span>
+            <span className="text-ink-soft"><Help text="The task id tied to this boot, when the pod reports one.">Task:</Help> </span>
             {state.data.taskId ?? "not reported"}
           </p>
           <p>
-            <span className="text-ink-soft">Uptime: </span>
+            <span className="text-ink-soft"><Help text="How long the booted pod process has been up, as reported by the pod.">Uptime:</Help> </span>
             {formatUptime(state.data.uptime)}
           </p>
           <p>
-            <span className="text-ink-soft">Layers started: </span>
+            <span className="text-ink-soft"><Help text="How many boot layers started for this process. The names are listed below when present.">Layers started:</Help> </span>
             {state.data.layers.length}
           </p>
           {state.data.layers.length > 0 ? (
@@ -275,11 +280,11 @@ function UniverseCard({ state }: { state: LoadState<UniverseStatus> }) {
       {state.s === "ok" ? (
         <div className="space-y-2 text-sm">
           <p>
-            <span className="text-ink-soft">Source: </span>
+            <span className="text-ink-soft"><Help text="The universe source the pod uses for its default world.">Source:</Help> </span>
             {state.data.source}
           </p>
           <p>
-            <span className="text-ink-soft">Default world: </span>
+            <span className="text-ink-soft"><Help text="The name of the default world this pod boots into.">Default world:</Help> </span>
             {state.data.world}
           </p>
           <p className="break-all font-mono text-[10px] text-ink-soft">
@@ -311,25 +316,25 @@ function WorldCard({ state }: { state: LoadState<WorldStatus> }) {
       {state.s === "ok" && state.data.open ? (
         <div className="space-y-2 text-sm">
           <p>
-            <span className="text-ink-soft">Door: </span>
+            <span className="text-ink-soft"><Help text="The door or entry point recorded for the open world session.">Door:</Help> </span>
             <span className="break-all">{state.data.door ?? "not reported"}</span>
           </p>
           <p>
-            <span className="text-ink-soft">Principal: </span>
+            <span className="text-ink-soft"><Help text="The identity the pod reports as the principal of this world session.">Principal:</Help> </span>
             {state.data.principal ?? "not reported"}
           </p>
           <p>
-            <span className="text-ink-soft">Cursor: </span>
+            <span className="text-ink-soft"><Help text="The current step cursor of the world session, when one is reported.">Cursor:</Help> </span>
             {state.data.cursor ?? "not reported"}
           </p>
           <p>
-            <span className="text-ink-soft">Turns: </span>
+            <span className="text-ink-soft"><Help text="Turns taken, acts performed, and refusals recorded in this world session.">Turns:</Help> </span>
             {state.data.turns} · <span className="text-ink-soft">Acts: </span>
             {state.data.acts} · <span className="text-ink-soft">Refusals: </span>
             {state.data.refusals}
           </p>
           <p>
-            <span className="text-ink-soft">Connected: </span>
+            <span className="text-ink-soft"><Help text="Whether the world session still reports a live connection.">Connected:</Help> </span>
             {state.data.connected ? "Yes" : "No"}
           </p>
         </div>
@@ -348,15 +353,15 @@ function SuccessionCard({ state }: { state: LoadState<SuccessionInfo> }) {
       {state.s === "ok" ? (
         <div className="space-y-2 text-sm">
           <p>
-            <span className="text-ink-soft">Trust level: </span>
+            <span className="text-ink-soft"><Help text="The trust level succession recorded for this brain.">Trust level:</Help> </span>
             {state.data.trustLevel}
           </p>
           <p>
-            <span className="text-ink-soft">Version: </span>
+            <span className="text-ink-soft"><Help text="The brain version reported by succession.">Version:</Help> </span>
             {state.data.currentVersion ?? "not reported"}
           </p>
           <p>
-            <span className="text-ink-soft">Previous brain: </span>
+            <span className="text-ink-soft"><Help text="The name of the brain this one inherited from, when recorded.">Previous brain:</Help> </span>
             {state.data.previousBrain ?? "not reported"}
           </p>
         </div>
@@ -401,7 +406,7 @@ export default function Origins() {
   if (!open) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">Origins</h1>
+        <h1 className="text-lg font-semibold"><Help text="Shows where this pod came from: boot state, universe source, world session, and succession record. Read-only.">Origins</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         <NotConnected why="No account is signed in yet. Sign in to see this pod's origins." />
       </div>
@@ -411,7 +416,7 @@ export default function Origins() {
   if (!operatorSeat) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">Origins</h1>
+        <h1 className="text-lg font-semibold"><Help text="Shows where this pod came from: boot state, universe source, world session, and succession record. Read-only.">Origins</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         <div className="mt-4 rounded-lg border border-line bg-surface p-4 text-sm">
           <p className="font-medium">Origins need admin access</p>
@@ -434,17 +439,19 @@ export default function Origins() {
     <div>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-lg font-semibold">Origins</h1>
+          <h1 className="text-lg font-semibold"><Help text="Shows where this pod came from: boot state, universe source, world session, and succession record. Read-only.">Origins</Help></h1>
           <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         </div>
-        <button
-          type="button"
-          onClick={() => setAttempt((n) => n + 1)}
-          disabled={loading}
-          className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
-        >
-          {loading ? "Refreshing…" : "Refresh"}
-        </button>
+        <Help text="Reads boot, universe, world, and succession status again from the pod.">
+          <button
+            type="button"
+            onClick={() => setAttempt((n) => n + 1)}
+            disabled={loading}
+            className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+          >
+            {loading ? "Refreshing…" : "Refresh"}
+          </button>
+        </Help>
       </div>
 
       <p className="mt-3 text-xs text-ink-soft">

@@ -5,6 +5,7 @@ import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery, toolsByPrefi
 import { AppLink } from "../../frame/AppLink";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
 import { actionResult, type ActionResult, type ActionResultOptions } from "../../lib/action-result";
+import { Help } from "../../frame/Tooltip";
 
 /**
  * Module: streams (read views + operator queue actions).
@@ -380,7 +381,7 @@ function statusClass(status: string | null): string {
   return "border-line text-ink-soft";
 }
 
-function CountTile({ label, value }: { label: string; value: number }) {
+function CountTile({ label, value }: { label: React.ReactNode; value: number }) {
   return (
     <div className="rounded-md border border-line bg-paper px-3 py-2">
       <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">{label}</p>
@@ -406,21 +407,25 @@ function StreamCard({
       data-testid="stream-card"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="min-w-0 break-words font-mono text-sm font-semibold">{name}</h3>
-        <button
-          type="button"
-          onClick={() => onSelect(name)}
-          className="rounded border border-line px-2 py-0.5 text-xs hover:bg-ink/5"
-        >
-          Inspect
-        </button>
+        <h3 className="min-w-0 break-words font-mono text-sm font-semibold">
+          <Help text="A stream is a named work queue on this pod. Counts come from stream_stats.">{name}</Help>
+        </h3>
+        <Help text="Opens this queue in the lookup below to show its counts, work items, and next waiting item.">
+          <button
+            type="button"
+            onClick={() => onSelect(name)}
+            className="rounded border border-line px-2 py-0.5 text-xs hover:bg-ink/5"
+          >
+            Inspect
+          </button>
+        </Help>
       </div>
       <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-5">
-        <CountTile label="Total" value={counts.total} />
-        <CountTile label="Waiting" value={counts.pending} />
-        <CountTile label="Working" value={counts.working} />
-        <CountTile label="Done" value={counts.completed} />
-        <CountTile label="Failed" value={counts.failed} />
+        <CountTile label={<Help text="All work items recorded in this queue.">Total</Help>} value={counts.total} />
+        <CountTile label={<Help text="Work items waiting for an agent to pick them up.">Waiting</Help>} value={counts.pending} />
+        <CountTile label={<Help text="Work items currently leased or being worked on.">Working</Help>} value={counts.working} />
+        <CountTile label={<Help text="Work items the pod marked completed.">Done</Help>} value={counts.completed} />
+        <CountTile label={<Help text="Work items the pod marked failed.">Failed</Help>} value={counts.failed} />
       </div>
     </div>
   );
@@ -471,19 +476,23 @@ function StatsPanel({
     <section className="mt-6" data-testid="streams-stats">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold">Queues</h2>
+          <h2 className="text-sm font-semibold">
+            <Help text="Live stream_stats summary for this pod. Each queue shows waiting, working, done, and failed counts.">Queues</Help>
+          </h2>
           <p className="mt-1 text-xs text-ink-soft">
             Each queue shows how much work is waiting, running, done, or failed.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setAttempt((n) => n + 1)}
-          disabled={state.s === "loading"}
-          className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
-        >
-          {state.s === "loading" ? "Refreshing…" : "Refresh"}
-        </button>
+        <Help text="Reads stream_stats again from the pod.">
+          <button
+            type="button"
+            onClick={() => setAttempt((n) => n + 1)}
+            disabled={state.s === "loading"}
+            className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+          >
+            {state.s === "loading" ? "Refreshing…" : "Refresh"}
+          </button>
+        </Help>
       </div>
 
       {state.s === "loading" ? (
@@ -499,9 +508,11 @@ function StatsPanel({
       {state.s === "ok" ? (
         <>
           <p className="mt-3 text-xs text-ink-soft">
-            {entries.length} queue{entries.length === 1 ? "" : "s"} ·{" "}
-            {state.stats.leases ?? 0} active lease{state.stats.leases === 1 ? "" : "s"} ·{" "}
-            {state.stats.watchers ?? 0} watcher{state.stats.watchers === 1 ? "" : "s"}
+            <Help text="Queues on this pod, active work leases, and connected watchers as reported by stream_stats.">
+              {entries.length} queue{entries.length === 1 ? "" : "s"} ·{" "}
+              {state.stats.leases ?? 0} active lease{state.stats.leases === 1 ? "" : "s"} ·{" "}
+              {state.stats.watchers ?? 0} watcher{state.stats.watchers === 1 ? "" : "s"}
+            </Help>
           </p>
           {entries.length === 0 ? (
             <div className="mt-3">
@@ -601,7 +612,9 @@ function StreamLookup({
 
   return (
     <section className="mt-8" data-testid="streams-lookup">
-      <h2 className="text-sm font-semibold">Inspect a queue</h2>
+      <h2 className="text-sm font-semibold">
+        <Help text="Reads stream_info, stream_list, and stream_peek for one queue name. The pod decides which of these reads your seat can use.">Inspect a queue</Help>
+      </h2>
       <p className="mt-1 text-xs text-ink-soft">
         Enter a queue name to see its counts, its work items, and the next item
         waiting for an agent.
@@ -614,7 +627,7 @@ function StreamLookup({
         }}
       >
         <label className="min-w-0 flex-1 text-xs font-medium">
-          Stream name
+          <Help text="Exact queue name to inspect, for example forumpub. An unknown name answers zero counts.">Stream name</Help>
           <input
             value={name}
             onChange={(event) => setName(event.target.value)}
@@ -622,13 +635,15 @@ function StreamLookup({
             className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 font-mono text-xs"
           />
         </label>
-        <button
-          type="submit"
-          disabled={!name.trim() || state.s === "loading"}
-          className="rounded border border-line px-2 py-1.5 text-xs hover:bg-ink/5 disabled:opacity-50"
-        >
-          {state.s === "loading" ? "Reading…" : "Inspect stream"}
-        </button>
+        <Help text="Reads this queue from the pod and shows its counts and work items.">
+          <button
+            type="submit"
+            disabled={!name.trim() || state.s === "loading"}
+            className="rounded border border-line px-2 py-1.5 text-xs hover:bg-ink/5 disabled:opacity-50"
+          >
+            {state.s === "loading" ? "Reading…" : "Inspect stream"}
+          </button>
+        </Help>
       </form>
 
       {state.s === "idle" ? (
@@ -657,18 +672,20 @@ function StreamLookup({
                 </span>
               </div>
               <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-5">
-                <CountTile label="Total" value={state.info.total} />
-                <CountTile label="Waiting" value={state.info.pending} />
-                <CountTile label="Working" value={state.info.working} />
-                <CountTile label="Done" value={state.info.completed} />
-                <CountTile label="Failed" value={state.info.failed} />
+                <CountTile label={<Help text="All work items recorded in this queue.">Total</Help>} value={state.info.total} />
+                <CountTile label={<Help text="Work items waiting for an agent to pick them up.">Waiting</Help>} value={state.info.pending} />
+                <CountTile label={<Help text="Work items currently leased or being worked on.">Working</Help>} value={state.info.working} />
+                <CountTile label={<Help text="Work items the pod marked completed.">Done</Help>} value={state.info.completed} />
+                <CountTile label={<Help text="Work items the pod marked failed.">Failed</Help>} value={state.info.failed} />
               </div>
             </div>
           ) : null}
 
           {canPeek ? (
             <div className="rounded-lg border border-line bg-surface p-3" data-testid="streams-peek">
-              <h3 className="text-sm font-semibold">Next waiting item</h3>
+              <h3 className="text-sm font-semibold">
+                <Help text="The first pending item stream_peek returns for this queue, or a plain no item message. The full record stays under Details.">Next waiting item</Help>
+              </h3>
               {state.peek ? (
                 <div className="mt-2 text-xs">
                   <p className="break-words text-ink-soft">{taskSummary(state.peek.task)}</p>
@@ -676,7 +693,9 @@ function StreamLookup({
                     {state.peek.id} · {state.peek.status ?? "unknown"} · created {formatWhen(state.peek.created)}
                   </p>
                   <details className="mt-2 text-[10px] text-ink-soft">
-                    <summary className="cursor-pointer">Details</summary>
+                    <summary className="cursor-pointer">
+                      <Help text="The complete stream_peek record from the pod, shown as returned.">Details</Help>
+                    </summary>
                     <pre className="mt-1 overflow-x-auto whitespace-pre-wrap break-words rounded bg-paper p-2 font-mono text-[10px]">
                       {pretty(state.peek)}
                     </pre>
@@ -692,7 +711,9 @@ function StreamLookup({
 
           {canList ? (
             <div>
-              <h3 className="text-sm font-semibold">Work items</h3>
+              <h3 className="text-sm font-semibold">
+                <Help text="Work items stream_list returned for this queue, with status, task summary, time, and any error.">Work items</Help>
+              </h3>
               {state.items.length === 0 ? (
                 <div className="mt-2">
                   <EmptyState
@@ -725,7 +746,9 @@ function StreamLookup({
                         <p className="mt-1 break-words text-err">{item.error}</p>
                       ) : null}
                       <details className="mt-1 text-[10px] text-ink-soft">
-                        <summary className="cursor-pointer">Details</summary>
+                        <summary className="cursor-pointer">
+                          <Help text="The complete work item record from the pod, shown as returned.">Details</Help>
+                        </summary>
                         <pre className="mt-1 overflow-x-auto whitespace-pre-wrap break-words rounded bg-paper p-2 font-mono text-[10px]">
                           {pretty(item)}
                         </pre>
@@ -811,14 +834,16 @@ export function StreamActionPanel({
       className="mt-8 rounded-lg border border-line bg-surface p-4"
       data-testid="stream-actions"
     >
-      <h2 className="text-sm font-semibold">Queue actions</h2>
+      <h2 className="text-sm font-semibold">
+        <Help text="Operator actions that change queues through the stream_ tools. Each call is checked by the pod and returns its answer or a typed refusal.">Queue actions</Help>
+      </h2>
       <p className="mt-1 text-xs text-ink-soft">
         These actions change queues. The pod checks each one and shows its answer.
       </p>
 
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         <label className="text-xs font-medium">
-          Action
+          <Help text="Choose the queue action to build. Only stream_ tools this pod offers to your seat appear here.">Action</Help>
           <select
             value={activeAction}
             onChange={(event) => {
@@ -838,7 +863,7 @@ export function StreamActionPanel({
 
         {needsStream ? (
           <label className="text-xs font-medium">
-            Stream name
+            <Help text="Required. Exact name of the queue. Create makes it; delete removes it with its work.">Stream name</Help>
             <input
               value={fields.stream ?? ""}
               onChange={(event) => setField("stream", event.target.value)}
@@ -850,7 +875,7 @@ export function StreamActionPanel({
 
         {needsWork ? (
           <label className="text-xs font-medium">
-            Work item ID
+            <Help text="Required. ID of the work item to lease, complete, fail, or release.">Work item ID</Help>
             <input
               value={fields.workId ?? ""}
               onChange={(event) => setField("workId", event.target.value)}
@@ -862,7 +887,7 @@ export function StreamActionPanel({
 
         {activeAction === "lease" ? (
           <label className="text-xs font-medium">
-            Agent ID
+            <Help text="Required for lease. The agent that will hold the lease on this work item.">Agent ID</Help>
             <input
               value={fields.agentId ?? ""}
               onChange={(event) => setField("agentId", event.target.value)}
@@ -874,7 +899,7 @@ export function StreamActionPanel({
 
         {activeAction === "lease" ? (
           <label className="text-xs font-medium">
-            Lease time (ms, optional)
+            <Help text="Optional lease lifetime in milliseconds, from 1000 to 86400000. Leave blank to use the pod default.">Lease time (ms, optional)</Help>
             <input
               value={fields.ttlText ?? ""}
               onChange={(event) => setField("ttlText", event.target.value)}
@@ -887,7 +912,7 @@ export function StreamActionPanel({
 
         {activeAction === "enqueue" ? (
           <label className="text-xs font-medium sm:col-span-2">
-            Task (JSON object)
+            <Help text={'Required for enqueue. The work payload as a JSON object, for example {"title":"Check the queue"}.'}>Task (JSON object)</Help>
             <textarea
               value={fields.taskText ?? ""}
               onChange={(event) => setField("taskText", event.target.value)}
@@ -900,7 +925,7 @@ export function StreamActionPanel({
 
         {activeAction === "complete" ? (
           <label className="text-xs font-medium sm:col-span-2">
-            Result (JSON object)
+            <Help text={'Required for complete. The result payload as a JSON object, for example {"ok":true}.'}>Result (JSON object)</Help>
             <textarea
               value={fields.resultText ?? ""}
               onChange={(event) => setField("resultText", event.target.value)}
@@ -913,7 +938,7 @@ export function StreamActionPanel({
 
         {activeAction === "fail" ? (
           <label className="text-xs font-medium sm:col-span-2">
-            Failure message
+            <Help text="Required for fail. Plain text the pod stores as the reason the work failed.">Failure message</Help>
             <input
               value={fields.error ?? ""}
               onChange={(event) => setField("error", event.target.value)}
@@ -925,7 +950,7 @@ export function StreamActionPanel({
 
         {activeAction === "watch" ? (
           <label className="text-xs font-medium">
-            Event name (optional)
+            <Help text="Optional event name for stream_watch, for example work:assigned. The pod still answers one-shot only.">Event name (optional)</Help>
             <input
               value={fields.event ?? ""}
               onChange={(event) => setField("event", event.target.value)}
@@ -938,31 +963,40 @@ export function StreamActionPanel({
 
       {activeAction === "watch" ? (
         <p className="mt-3 rounded border border-line bg-paper p-2 text-xs text-ink-soft">
-          One-shot only: this call reports watchers or explains that a callback
-          cannot be held. Use event_tail for live events.
+          <Help text="stream_watch is one-shot over MCP. It reports watchers or says a callback cannot be held. Use event_tail or the live board for live events.">One-shot only: this call reports watchers or explains that a callback cannot be held. Use event_tail for live events.</Help>
         </p>
       ) : null}
 
       {activeAction === "delete" ? (
         <p className="mt-3 rounded border border-err/40 bg-err/10 p-2 text-xs text-err">
-          This deletes the queue. You will confirm before it runs.
+          <Help text="Delete removes the named queue and its work on the pod. The first click asks for confirmation; the second click sends stream_delete. This cannot be undone.">This deletes the queue. You will confirm before it runs.</Help>
         </p>
       ) : null}
 
-      <button
-        type="button"
-        onClick={() => void run()}
-        disabled={busy}
-        className="mt-3 rounded bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep disabled:opacity-50"
-      >
-        {busy
-          ? "Running…"
-          : activeAction === "delete" && !confirmDelete
-            ? "Review delete"
+      <Help
+        text={
+          activeAction === "delete" && !confirmDelete
+            ? "Validates the queue name and opens the confirmation step without contacting the pod."
             : activeAction === "delete"
-              ? "Delete queue"
-              : "Run action"}
-      </button>
+              ? "Sends stream_delete for this queue. This removes the queue and its work and cannot be undone."
+              : "Builds the selected stream_ action and sends it to the pod. The answer or refusal appears below."
+        }
+      >
+        <button
+          type="button"
+          onClick={() => void run()}
+          disabled={busy}
+          className="mt-3 rounded bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep disabled:opacity-50"
+        >
+          {busy
+            ? "Running…"
+            : activeAction === "delete" && !confirmDelete
+              ? "Review delete"
+              : activeAction === "delete"
+                ? "Delete queue"
+                : "Run action"}
+        </button>
+      </Help>
 
       {out ? (
         out.error ? (
@@ -993,7 +1027,9 @@ export default function Streams() {
   if (!open) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">Streams</h1>
+        <h1 className="text-lg font-semibold">
+          <Help text="Streams shows the pod's work queues. Reading needs admin access with an operator seat; the pod still gates every read.">Streams</Help>
+        </h1>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         <div className="mt-4">
           <NotConnected why="No account is signed in yet. Sign in to read work queues." />
@@ -1004,7 +1040,9 @@ export default function Streams() {
   if (!operatorSeat) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">Streams</h1>
+        <h1 className="text-lg font-semibold">
+          <Help text="Streams shows the pod's work queues. Reading needs admin access with an operator seat; the pod still gates every read.">Streams</Help>
+        </h1>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         <div className="mt-4 rounded-lg border border-line bg-surface p-4 text-sm">
           <p className="font-medium">Reading work queues needs admin access</p>
@@ -1029,7 +1067,9 @@ export default function Streams() {
 
   return (
     <div>
-      <h1 className="text-lg font-semibold">Streams</h1>
+      <h1 className="text-lg font-semibold">
+        <Help text="Streams shows the pod's work queues. Operators can inspect queues and use stream_ actions; guests see only what their seat allows.">Streams</Help>
+      </h1>
       <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
 
       {toolsQ.isPending ? (

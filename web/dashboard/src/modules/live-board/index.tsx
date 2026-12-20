@@ -385,6 +385,14 @@ const SUMMARY_CARDS: SummaryCard[] = [
   },
 ];
 
+const SUMMARY_HELP: Record<string, string> = {
+  era: "The pod's current era and stage. Select the card to open Era.",
+  agents: "Agents registered on this pod. Select the card to open Agents.",
+  consensus: "Consensus topics with votes still open. Select the card to open Consensus.",
+  budgets: "Current escrow budgets. Select the card to open Budgets.",
+  audit: "The five most recent pod audit entries. Select the card to open Audit.",
+};
+
 function loadingSummary(): SummaryMap {
   return {
     era: { s: "loading" },
@@ -899,59 +907,69 @@ export default function LiveBoard() {
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-lg font-semibold">Live board</h1>
+        <Help text="Watch live events from this pod in one place. New events appear at the top; filters and saved views narrow the list.">
+          <h1 className="text-lg font-semibold">Live board</h1>
+        </Help>
         <div className="flex flex-wrap items-center gap-2">
           {open ? (
             <>
-              <button
-                type="button"
-                onClick={() => setPausedRing(paused ? null : fan.ring)}
-                data-testid="live-board-pause-toggle"
-                aria-pressed={paused}
-                aria-label={
-                  paused
-                    ? `Resume the live event list${newEventCount > 0 ? ` (${newEventCount} new)` : ""}`
-                    : "Pause the live event list"
-                }
-                className={`rounded-md border px-2.5 py-1 text-xs ${
-                  paused
-                    ? "border-accent/50 bg-accent/10 text-accent hover:bg-accent/15"
-                    : "border-line text-ink-soft hover:bg-ink/5"
-                }`}
-              >
-                {paused ? `Resume${newEventCount > 0 ? ` (${newEventCount} new)` : ""}` : "Pause"}
-              </button>
-              <button
-                type="button"
-                onClick={() => void copyBoardLink()}
-                data-testid="live-board-copy-link"
-                aria-label={
-                  copyNote === "copied" ? "Link copied" : "Copy a link to this live board view"
-                }
-                className="rounded-md border border-line px-2.5 py-1 text-xs text-ink-soft hover:bg-ink/5"
-              >
-                {copyNote === "copied"
-                  ? "Copied"
-                  : copyNote === "failed"
-                    ? "Copy failed"
-                    : copyNote === "unavailable"
-                      ? "Copy unavailable"
-                      : "Copy link"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setTourStep(0)}
-                data-testid="live-board-tour-open"
-                aria-label="Open the live board tour"
-                className="rounded-md border border-line px-2.5 py-1 text-xs text-ink-soft hover:bg-ink/5"
-              >
-                Tour
-              </button>
+              <Help text="Pause holds the visible list while the pod keeps sending events. Resume returns to live and reveals events that arrived while paused.">
+                <button
+                  type="button"
+                  onClick={() => setPausedRing(paused ? null : fan.ring)}
+                  data-testid="live-board-pause-toggle"
+                  aria-pressed={paused}
+                  aria-label={
+                    paused
+                      ? `Resume the live event list${newEventCount > 0 ? ` (${newEventCount} new)` : ""}`
+                      : "Pause the live event list"
+                  }
+                  className={`rounded-md border px-2.5 py-1 text-xs ${
+                    paused
+                      ? "border-accent/50 bg-accent/10 text-accent hover:bg-accent/15"
+                      : "border-line text-ink-soft hover:bg-ink/5"
+                  }`}
+                >
+                  {paused ? `Resume${newEventCount > 0 ? ` (${newEventCount} new)` : ""}` : "Pause"}
+                </button>
+              </Help>
+              <Help text="Copy a link to this page with the current property, event group, status, and search text.">
+                <button
+                  type="button"
+                  onClick={() => void copyBoardLink()}
+                  data-testid="live-board-copy-link"
+                  aria-label={
+                    copyNote === "copied" ? "Link copied" : "Copy a link to this live board view"
+                  }
+                  className="rounded-md border border-line px-2.5 py-1 text-xs text-ink-soft hover:bg-ink/5"
+                >
+                  {copyNote === "copied"
+                    ? "Copied"
+                    : copyNote === "failed"
+                      ? "Copy failed"
+                      : copyNote === "unavailable"
+                        ? "Copy unavailable"
+                        : "Copy link"}
+                </button>
+              </Help>
+              <Help text="Open the live board tour again. The tour covers stream status, Pod today, filters, and event rows.">
+                <button
+                  type="button"
+                  onClick={() => setTourStep(0)}
+                  data-testid="live-board-tour-open"
+                  aria-label="Open the live board tour"
+                  className="rounded-md border border-line px-2.5 py-1 text-xs text-ink-soft hover:bg-ink/5"
+                >
+                  Tour
+                </button>
+              </Help>
             </>
           ) : null}
-          <span role="status" className={`rounded-full border px-2 py-0.5 text-xs ${statusChip.cls}`}>
-            {fan.status === "connecting" ? <Spinner size={10} /> : null} {statusChip.txt}
-          </span>
+          <Help text="Stream state. Live means events are arriving. Connecting means the stream is opening. Stream stopped means use Reconnect. Not connected means no seat is ready.">
+            <span role="status" className={`rounded-full border px-2 py-0.5 text-xs ${statusChip.cls}`}>
+              {fan.status === "connecting" ? <Spinner size={10} /> : null} {statusChip.txt}
+            </span>
+          </Help>
         </div>
       </div>
       <p className="mt-1 text-sm text-ink-soft">
@@ -990,14 +1008,16 @@ export default function LiveBoard() {
                 </p>
               ) : null}
             </div>
-            <button
-              type="button"
-              onClick={() => setSummaryAttempt((n) => n + 1)}
-              disabled={summaryBusy}
-              className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
-            >
-              {summaryWaitingForTools ? "Checking seat…" : summaryBusy ? "Refreshing…" : "Refresh"}
-            </button>
+            <Help text="Ask the pod again for the quick reads. Cards your seat cannot read stay gated.">
+              <button
+                type="button"
+                onClick={() => setSummaryAttempt((n) => n + 1)}
+                disabled={summaryBusy}
+                className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+              >
+                {summaryWaitingForTools ? "Checking seat…" : summaryBusy ? "Refreshing…" : "Refresh"}
+              </button>
+            </Help>
           </div>
           <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
             {SUMMARY_CARDS.map((card) => {
@@ -1009,9 +1029,11 @@ export default function LiveBoard() {
                     data-testid={`pod-card-${card.key}`}
                     className="rounded-lg border border-dashed border-line bg-surface/60 p-3 text-sm"
                   >
-                    <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
-                      {card.label}
-                    </p>
+                    <Help text={SUMMARY_HELP[card.key] ?? card.label}>
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
+                        {card.label}
+                      </p>
+                    </Help>
                     <p className="mt-1 text-xs text-ink-soft">
                       {readable === null ? "Checking this seat…" : "Operator seat needed"}
                     </p>
@@ -1030,9 +1052,11 @@ export default function LiveBoard() {
                   to={card.href}
                   className="block rounded-lg border border-line bg-surface p-3 text-sm hover:bg-ink/5"
                 >
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
-                    {card.label}
-                  </p>
+                  <Help text={SUMMARY_HELP[card.key] ?? card.label}>
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
+                      {card.label}
+                    </p>
+                  </Help>
                   {state.s === "loading" ? (
                     <p className="mt-1 text-xs text-ink-soft">Reading…</p>
                   ) : state.s === "down" ? (
@@ -1084,17 +1108,21 @@ export default function LiveBoard() {
           ))}
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          <input
-            type="search"
-            aria-label="Search live board events"
-            data-testid="live-board-search"
-            placeholder="Search events..."
-            value={search}
-            onChange={(e) => chooseSearch(e.target.value)}
-            className="min-w-[12rem] flex-1 rounded border border-line bg-paper px-2 py-1 text-xs"
-          />
+          <Help text="Filter the visible events by text. The search applies only to the events shown on this board.">
+            <input
+              type="search"
+              aria-label="Search live board events"
+              data-testid="live-board-search"
+              placeholder="Search events..."
+              value={search}
+              onChange={(e) => chooseSearch(e.target.value)}
+              className="min-w-[12rem] flex-1 rounded border border-line bg-paper px-2 py-1 text-xs"
+            />
+          </Help>
           <label className="flex items-center gap-1 text-xs text-ink-soft">
-            Status
+            <Help text="Show events with one status, or all statuses.">
+              <span>Status</span>
+            </Help>
             <select
               aria-label="Filter live board events by status"
               data-testid="live-board-status"
@@ -1111,14 +1139,16 @@ export default function LiveBoard() {
             </select>
           </label>
           {hasFilters ? (
-            <button
-              type="button"
-              onClick={clearFilters}
-              data-testid="live-board-clear-filters"
-              className="rounded border border-line px-2 py-1 text-xs text-ink-soft hover:bg-ink/5"
-            >
-              Clear filters
-            </button>
+            <Help text="Remove the event group, status, and search filters.">
+              <button
+                type="button"
+                onClick={clearFilters}
+                data-testid="live-board-clear-filters"
+                className="rounded border border-line px-2 py-1 text-xs text-ink-soft hover:bg-ink/5"
+              >
+                Clear filters
+              </button>
+            </Help>
           ) : null}
         </div>
         {open ? (
@@ -1128,48 +1158,56 @@ export default function LiveBoard() {
                 Saved views
               </span>
             </Help>
-            <select
-              aria-label="Saved live board views"
-              data-testid="live-board-view-select"
-              value={activeViewId}
-              onChange={(e) =>
-                applySavedView(findSavedLiveBoardView(savedViews, e.target.value))
-              }
-              className="rounded border border-line bg-paper px-1.5 py-1 text-xs"
-            >
-              <option value="">Choose a saved view</option>
-              {savedViews.map((view) => (
-                <option key={view.id} value={view.id}>
-                  {view.name}
-                </option>
-              ))}
-            </select>
-            <input
-              aria-label="Name for saved live board view"
-              data-testid="live-board-view-name"
-              placeholder="View name"
-              maxLength={40}
-              value={viewName}
-              onChange={(e) => setViewName(e.target.value)}
-              className="min-w-[8rem] rounded border border-line bg-paper px-2 py-1 text-xs"
-            />
-            <button
-              type="button"
-              onClick={saveCurrentView}
-              data-testid="live-board-save-view"
-              className="rounded border border-line px-2 py-1 text-xs text-ink-soft hover:bg-ink/5"
-            >
-              Save view
-            </button>
-            {activeViewId ? (
+            <Help text="Apply a saved view for this property and seat. A saved view stores the event group, status, and search text.">
+              <select
+                aria-label="Saved live board views"
+                data-testid="live-board-view-select"
+                value={activeViewId}
+                onChange={(e) =>
+                  applySavedView(findSavedLiveBoardView(savedViews, e.target.value))
+                }
+                className="rounded border border-line bg-paper px-1.5 py-1 text-xs"
+              >
+                <option value="">Choose a saved view</option>
+                {savedViews.map((view) => (
+                  <option key={view.id} value={view.id}>
+                    {view.name}
+                  </option>
+                ))}
+              </select>
+            </Help>
+            <Help text="Name for a new saved view. Up to 40 characters.">
+              <input
+                aria-label="Name for saved live board view"
+                data-testid="live-board-view-name"
+                placeholder="View name"
+                maxLength={40}
+                value={viewName}
+                onChange={(e) => setViewName(e.target.value)}
+                className="min-w-[8rem] rounded border border-line bg-paper px-2 py-1 text-xs"
+              />
+            </Help>
+            <Help text="Save the current event group, status, and search text under this name for this property and seat.">
               <button
                 type="button"
-                onClick={deleteCurrentView}
-                data-testid="live-board-delete-view"
+                onClick={saveCurrentView}
+                data-testid="live-board-save-view"
                 className="rounded border border-line px-2 py-1 text-xs text-ink-soft hover:bg-ink/5"
               >
-                Delete saved view
+                Save view
               </button>
+            </Help>
+            {activeViewId ? (
+              <Help text="Delete the selected saved view from this browser. Events are not affected.">
+                <button
+                  type="button"
+                  onClick={deleteCurrentView}
+                  data-testid="live-board-delete-view"
+                  className="rounded border border-line px-2 py-1 text-xs text-ink-soft hover:bg-ink/5"
+                >
+                  Delete saved view
+                </button>
+              </Help>
             ) : null}
             {viewNote ? (
               <span
@@ -1243,14 +1281,16 @@ export default function LiveBoard() {
                 </p>
                 {fan.status === "down" && open ? (
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => reconnectBoard()}
-                      data-testid="live-board-reconnect"
-                      className="rounded-md bg-accent px-2.5 py-1 text-xs font-medium text-paper hover:bg-accent-deep"
-                    >
-                      Reconnect
-                    </button>
+                    <Help text="Open the pod event stream again after it stops.">
+                      <button
+                        type="button"
+                        onClick={() => reconnectBoard()}
+                        data-testid="live-board-reconnect"
+                        className="rounded-md bg-accent px-2.5 py-1 text-xs font-medium text-paper hover:bg-accent-deep"
+                      >
+                        Reconnect
+                      </button>
+                    </Help>
                     <AppLink
                       to="/status"
                       className="rounded-md border border-line px-2.5 py-1 text-xs hover:bg-ink/5"
@@ -1327,23 +1367,27 @@ export default function LiveBoard() {
                           Pinned
                         </span>
                       ) : null}
-                      <button
-                        type="button"
-                        onClick={() => openEvent(e)}
-                        data-testid={`live-board-details-${i}`}
-                        className="underline decoration-line hover:text-ink"
-                      >
-                        Details
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => togglePin(e)}
-                        aria-pressed={pinnedRow}
-                        data-testid={`live-board-pin-${i}`}
-                        className="rounded border border-line px-1.5 py-0.5 hover:bg-ink/5"
-                      >
-                        {pinnedRow ? "Unpin" : "Pin"}
-                      </button>
+                      <Help text="Open this event in a side drawer with its full data, status, and family link.">
+                        <button
+                          type="button"
+                          onClick={() => openEvent(e)}
+                          data-testid={`live-board-details-${i}`}
+                          className="underline decoration-line hover:text-ink"
+                        >
+                          Details
+                        </button>
+                      </Help>
+                      <Help text="Pin keeps this event at the top of the list, even when filters change. Pinned events stay in this browser view.">
+                        <button
+                          type="button"
+                          onClick={() => togglePin(e)}
+                          aria-pressed={pinnedRow}
+                          data-testid={`live-board-pin-${i}`}
+                          className="rounded border border-line px-1.5 py-0.5 hover:bg-ink/5"
+                        >
+                          {pinnedRow ? "Unpin" : "Pin"}
+                        </button>
+                      </Help>
                     </div>
                   </li>
                 );

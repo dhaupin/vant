@@ -4,6 +4,7 @@ import { Refusal, isPermissionError } from "../../frame/Refusal";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery } from "../../frame/conn";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
 import { actionErrorText, actionResult, type ActionResult } from "../../lib/action-result";
+import { Help } from "../../frame/Tooltip";
 
 /**
  * Module: organizations (orgs -> departments -> teams -> roles -> assignments).
@@ -242,7 +243,9 @@ export function OrgDetailPanel({
       className="mt-6 rounded-lg border border-line bg-surface p-4"
       data-testid="org-detail"
     >
-      <h2 className="text-sm font-semibold">Organization detail</h2>
+      <h2 className="text-sm font-semibold">
+        <Help text="Reads one organization record with teams_getOrg. This is a read-only lookup; nothing changes on the pod.">Organization detail</Help>
+      </h2>
       <p className="mt-1 text-xs text-ink-soft">
         Load one organization by ID from the pod. This is a read-only lookup.
       </p>
@@ -253,7 +256,7 @@ export function OrgDetailPanel({
       ) : (
         <>
           <label className={labelClass}>
-            Organization
+            <Help text="Choose which organization record to load. The list comes from teams_listOrgs.">Organization</Help>
             <select
               value={selectedId}
               onChange={(event) => {
@@ -276,14 +279,16 @@ export function OrgDetailPanel({
               Create an organization first, then load its detail here.
             </p>
           ) : null}
-          <button
-            type="button"
-            onClick={() => void load()}
-            disabled={busy || !selectedId}
-            className="mt-3 rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
-          >
-            {busy ? "Loading…" : "Load organization"}
-          </button>
+          <Help text="Calls teams_getOrg for the chosen organization and shows the pod's answer below.">
+            <button
+              type="button"
+              onClick={() => void load()}
+              disabled={busy || !selectedId}
+              className="mt-3 rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+            >
+              {busy ? "Loading…" : "Load organization"}
+            </button>
+          </Help>
           {out ? (
             <pre
               role={out.bad ? "alert" : "status"}
@@ -470,7 +475,9 @@ export function HierarchyCards({ hierarchy }: { hierarchy: Hierarchy }) {
           data-testid="org-card"
         >
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-sm font-semibold">{group.org.name}</h3>
+            <h3 className="text-sm font-semibold">
+              <Help text="An organization record from teams_listOrgs. The plan badge is the value the pod stored for this organization.">{group.org.name}</Help>
+            </h3>
             {group.org.plan ? (
               <span className="rounded-full border border-line px-2 py-0.5 text-[10px] uppercase tracking-wide text-ink-soft">
                 {group.org.plan}
@@ -490,7 +497,9 @@ export function HierarchyCards({ hierarchy }: { hierarchy: Hierarchy }) {
                   data-testid="dept-card"
                 >
                   <div className="flex flex-wrap items-center gap-2">
-                    <h4 className="text-sm font-medium">{deptGroup.dept.name}</h4>
+                    <h4 className="text-sm font-medium">
+                      <Help text="A department that belongs to this organization. Its teams appear below it.">{deptGroup.dept.name}</Help>
+                    </h4>
                     <span className="font-mono text-[10px] text-ink-soft">· {deptGroup.dept.id}</span>
                   </div>
                   {deptGroup.dept.desc ? (
@@ -523,7 +532,9 @@ export function HierarchyCards({ hierarchy }: { hierarchy: Hierarchy }) {
 
       {hierarchy.orphanDepts.length > 0 || hierarchy.orphanTeams.length > 0 ? (
         <section className="rounded-lg border border-line bg-surface p-4" data-testid="unlinked-records">
-          <h3 className="text-sm font-semibold">Items without a visible parent</h3>
+          <h3 className="text-sm font-semibold">
+            <Help text="Departments or teams whose parent id did not appear in the list. They stay visible here so no record is hidden.">Items without a visible parent</Help>
+          </h3>
           <p className="mt-1 text-xs text-ink-soft">
             These items belong to a parent that did not come back with the list.
             They stay here so nothing is hidden.
@@ -600,7 +611,9 @@ export function RolesSection({
   return (
     <section className="mt-6 rounded-lg border border-line bg-surface p-4" data-testid="org-roles">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold">Roles</h2>
+        <h2 className="text-sm font-semibold">
+          <Help text="Roles recorded on this pod from teams_listRoles, with their team and permissions. A role with no permissions grants none.">Roles</Help>
+        </h2>
         {!loading && canList && !failure ? (
           <span className="text-[10px] text-ink-soft">
             {roles.length} {roles.length === 1 ? "role" : "roles"}
@@ -698,7 +711,9 @@ export function AssignmentsSection({
       data-testid="org-assignments"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold">Assignments</h2>
+        <h2 className="text-sm font-semibold">
+          <Help text="Saved assignments from teams_listAssignments. Each row maps one agent to its organization, department, team, role, and manager.">Assignments</Help>
+        </h2>
         {!loading && canList && !failure ? (
           <span className="text-[10px] text-ink-soft">
             {assignments.length} {assignments.length === 1 ? "assignment" : "assignments"}
@@ -747,14 +762,16 @@ export function AssignmentsSection({
                     </span>
                   ) : null}
                   {canEdit && onEdit ? (
-                    <button
-                      type="button"
-                      onClick={() => onEdit(a)}
-                      aria-label={`Edit assignment for ${a.agentId}`}
-                      className="ml-auto rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
-                    >
-                      Edit
-                    </button>
+                    <Help text="Loads this agent's assignment into the Assignment form below so you can change or clear its fields.">
+                      <button
+                        type="button"
+                        onClick={() => onEdit(a)}
+                        aria-label={`Edit assignment for ${a.agentId}`}
+                        className="ml-auto rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
+                      >
+                        Edit
+                      </button>
+                    </Help>
                   ) : null}
                 </div>
                 {parts.length === 0 ? (
@@ -822,7 +839,7 @@ function SummaryCard({
   value,
   className = "",
 }: {
-  label: string;
+  label: React.ReactNode;
   value: string;
   className?: string;
 }) {
@@ -848,7 +865,9 @@ export default function Organizations() {
   if (!open) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">Organizations</h1>
+        <h1 className="text-lg font-semibold">
+          <Help text="Your pod's organizations, departments, teams, roles, and assignments. Reading and writes use the pod's teams_* tools and need an operator seat.">Organizations</Help>
+        </h1>
         <p className="mt-1 mb-4 text-sm text-ink-soft">
           Your pod's organizations, teams, roles and assignments.
         </p>
@@ -861,7 +880,9 @@ export default function Organizations() {
     if (e.kind === "network") {
       return (
         <div>
-          <h1 className="text-lg font-semibold">Organizations</h1>
+          <h1 className="text-lg font-semibold">
+          <Help text="Your pod's organizations, departments, teams, roles, and assignments. Reading and writes use the pod's teams_* tools and need an operator seat.">Organizations</Help>
+        </h1>
           <p className="mt-1 mb-4 text-sm text-ink-soft">
             Your pod's organizations, teams, roles and assignments.
           </p>
@@ -874,7 +895,9 @@ export default function Organizations() {
   if (toolsQ.isPending) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">Organizations</h1>
+        <h1 className="text-lg font-semibold">
+          <Help text="Your pod's organizations, departments, teams, roles, and assignments. Reading and writes use the pod's teams_* tools and need an operator seat.">Organizations</Help>
+        </h1>
         <p className="mt-1 mb-4 text-sm text-ink-soft">
           Your pod's organizations, teams, roles and assignments.
         </p>
@@ -897,7 +920,9 @@ export default function Organizations() {
   if (caps.length === 0 && locked.length > 0) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">Organizations</h1>
+        <h1 className="text-lg font-semibold">
+          <Help text="Your pod's organizations, departments, teams, roles, and assignments. Reading and writes use the pod's teams_* tools and need an operator seat.">Organizations</Help>
+        </h1>
         <p className="mt-1 mb-4 text-sm text-ink-soft">
           Your pod's organizations, teams, roles and assignments.
         </p>
@@ -918,7 +943,9 @@ export default function Organizations() {
   if (caps.length === 0) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">Organizations</h1>
+        <h1 className="text-lg font-semibold">
+          <Help text="Your pod's organizations, departments, teams, roles, and assignments. Reading and writes use the pod's teams_* tools and need an operator seat.">Organizations</Help>
+        </h1>
         <p className="mt-1 mb-4 text-sm text-ink-soft">
           Your pod's organizations, teams, roles and assignments.
         </p>
@@ -1040,7 +1067,9 @@ function OrganizationsBody({ caps }: { caps: string[] }) {
   if (!loading && failure && isPermissionError(failure)) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">Organizations</h1>
+        <h1 className="text-lg font-semibold">
+          <Help text="Your pod's organizations, departments, teams, roles, and assignments. Reading and writes use the pod's teams_* tools and need an operator seat.">Organizations</Help>
+        </h1>
         <p className="mt-1 text-sm text-ink-soft">
           Organizations, teams, roles, and assignments on your pod. Changes go
           straight to the pod, and any error shows its message here.
@@ -1078,32 +1107,36 @@ function OrganizationsBody({ caps }: { caps: string[] }) {
     <div>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-lg font-semibold">Organizations</h1>
+          <h1 className="text-lg font-semibold">
+          <Help text="Your pod's organizations, departments, teams, roles, and assignments. Reading and writes use the pod's teams_* tools and need an operator seat.">Organizations</Help>
+        </h1>
           <p className="mt-1 text-sm text-ink-soft">
             Organizations, teams, roles, and assignments on your pod. Changes go
             straight to the pod, and any error shows its message here.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => void loadHierarchy()}
-          disabled={loading}
-          className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
-        >
-          {loading ? "Refreshing…" : "Refresh"}
-        </button>
+        <Help text="Reads organizations, departments, teams, roles, and assignments again from the pod.">
+          <button
+            type="button"
+            onClick={() => void loadHierarchy()}
+            disabled={loading}
+            className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+          >
+            {loading ? "Refreshing…" : "Refresh"}
+          </button>
+        </Help>
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5 sm:gap-3">
-        <SummaryCard label="Organizations" value={countText(orgs.length)} />
-        <SummaryCard label="Departments" value={countText(depts.length)} />
-        <SummaryCard label="Teams" value={countText(teams.length)} />
+        <SummaryCard label={<Help text="Organizations the pod returned.">Organizations</Help>} value={countText(orgs.length)} />
+        <SummaryCard label={<Help text="Departments across all organizations.">Departments</Help>} value={countText(depts.length)} />
+        <SummaryCard label={<Help text="Teams across all departments.">Teams</Help>} value={countText(teams.length)} />
         <SummaryCard
-          label="Roles"
+          label={<Help text="Roles the pod returned. A dash means this seat cannot list roles.">Roles</Help>}
           value={canListRoles && !rolesFailure ? countText(roles.length) : "—"}
         />
         <SummaryCard
-          label="Assignments"
+          label={<Help text="Saved agent assignments. A dash means this seat cannot list assignments.">Assignments</Help>}
           value={canListAssignments && !assignmentsFailure ? countText(assignments.length) : "—"}
           className="col-span-2 sm:col-span-1"
         />
@@ -1111,7 +1144,9 @@ function OrganizationsBody({ caps }: { caps: string[] }) {
 
       <section className="mt-6">
         <div className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2">
-          <h2 className="text-sm font-semibold">Organization structure</h2>
+          <h2 className="text-sm font-semibold">
+            <Help text="Organizations, departments, and teams built from the pod's list answers. Records with a missing parent stay visible under Items without a visible parent.">Organization structure</Help>
+          </h2>
           {loaded ? (
             <span className="text-[10px] text-ink-soft">
               Showing {visible.groups.length} of {orgs.length}{" "}
@@ -1122,7 +1157,7 @@ function OrganizationsBody({ caps }: { caps: string[] }) {
 
         <div className="mt-2 grid gap-2 sm:grid-cols-3">
           <label className={labelClass}>
-            Search
+            <Help text="Narrows the visible structure by organization, department, or team name, id, or description. It does not change pod data.">Search</Help>
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -1132,7 +1167,7 @@ function OrganizationsBody({ caps }: { caps: string[] }) {
             />
           </label>
           <label className={labelClass}>
-            Organization
+            <Help text="Show only one organization's branch. Choosing an organization resets the department filter.">Organization</Help>
             <select
               value={orgFilter}
               onChange={(e) => {
@@ -1150,7 +1185,7 @@ function OrganizationsBody({ caps }: { caps: string[] }) {
             </select>
           </label>
           <label className={labelClass}>
-            Department
+            <Help text="Show only departments under the chosen organization, or all departments when no organization is chosen.">Department</Help>
             <select
               value={deptFilter}
               onChange={(e) => setDeptFilter(e.target.value)}
@@ -1166,18 +1201,20 @@ function OrganizationsBody({ caps }: { caps: string[] }) {
           </label>
         </div>
         {query || orgFilter || deptFilter ? (
-          <button
-            type="button"
-            data-testid="org-clear-filters"
-            onClick={() => {
-              setQuery("");
-              setOrgFilter("");
-              setDeptFilter("");
-            }}
-            className="mt-2 rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
-          >
-            Clear filters
-          </button>
+          <Help text="Clears the search text and both filters so the full structure shows again.">
+            <button
+              type="button"
+              data-testid="org-clear-filters"
+              onClick={() => {
+                setQuery("");
+                setOrgFilter("");
+                setDeptFilter("");
+              }}
+              className="mt-2 rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
+            >
+              Clear filters
+            </button>
+          </Help>
         ) : null}
 
         <div className="mt-3">
@@ -1529,7 +1566,9 @@ function ActionPanel({
       data-testid="org-actions"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold">Create or change</h2>
+        <h2 className="text-sm font-semibold">
+          <Help text="Write actions for the organization chart. Pick a tab for organizations, departments, teams, roles, assignments, or a read-only permission check. Every write goes to the pod and shows its refusal if refused.">Create or change</Help>
+        </h2>
         <span className="text-[10px] text-ink-soft">
           Changes go to the pod. If the pod says no, its message appears below.
         </span>
@@ -1578,10 +1617,12 @@ function ActionPanel({
               submitOrg();
             }}
           >
-            <h3 className="text-sm font-medium">Create organization</h3>
+            <h3 className="text-sm font-medium">
+              <Help text="Calls teams_createOrg. A new organization is the top level that departments can belong to.">Create organization</Help>
+            </h3>
             <div className="mt-2 grid gap-3 sm:grid-cols-3">
               <label className={labelClass}>
-                Name
+                <Help text="Required. Display name for the new organization.">Name</Help>
                 <input
                   value={orgName}
                   onChange={(e) => setOrgName(e.target.value)}
@@ -1590,7 +1631,7 @@ function ActionPanel({
                 />
               </label>
               <label className={labelClass}>
-                Plan (optional)
+                <Help text="Optional plan label stored with the organization. Defaults to free.">Plan (optional)</Help>
                 <input
                   value={orgPlan}
                   onChange={(e) => setOrgPlan(e.target.value)}
@@ -1599,7 +1640,7 @@ function ActionPanel({
                 />
               </label>
               <label className={labelClass}>
-                Description (optional)
+                <Help text="Optional short description of what this organization covers.">Description (optional)</Help>
                 <input
                   value={orgDesc}
                   onChange={(e) => setOrgDesc(e.target.value)}
@@ -1609,13 +1650,15 @@ function ActionPanel({
               </label>
             </div>
             {missingNote("teams_createOrg")}
-            <button
-              type="submit"
-              disabled={busy !== null || !orgName.trim() || !can("teams_createOrg")}
-              className="mt-3 rounded bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
-            >
-              {busy === "org" ? "Creating…" : "Create organization"}
-            </button>
+            <Help text="Sends teams_createOrg to the pod. On success the organization list refreshes and the new id is named in the banner above.">
+              <button
+                type="submit"
+                disabled={busy !== null || !orgName.trim() || !can("teams_createOrg")}
+                className="mt-3 rounded bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
+              >
+                {busy === "org" ? "Creating…" : "Create organization"}
+              </button>
+            </Help>
           </form>
         ) : null}
 
@@ -1626,10 +1669,12 @@ function ActionPanel({
               submitDept();
             }}
           >
-            <h3 className="text-sm font-medium">Create department</h3>
+            <h3 className="text-sm font-medium">
+              <Help text="Calls teams_createDept. A department belongs to one organization and groups teams.">Create department</Help>
+            </h3>
             <div className="mt-2 grid gap-3 sm:grid-cols-3">
               <label className={labelClass}>
-                Name
+                <Help text="Required. Display name for the new department.">Name</Help>
                 <input
                   value={deptName}
                   onChange={(e) => setDeptName(e.target.value)}
@@ -1638,7 +1683,7 @@ function ActionPanel({
                 />
               </label>
               <label className={labelClass}>
-                Organization
+                <Help text="Required. Parent organization that will own this department. The first organization is chosen by default.">Organization</Help>
                 <select
                   value={selectedDeptOrg}
                   onChange={(e) => setDeptOrg(e.target.value)}
@@ -1654,7 +1699,7 @@ function ActionPanel({
                 </select>
               </label>
               <label className={labelClass}>
-                Description (optional)
+                <Help text="Optional short description of what this department owns.">Description (optional)</Help>
                 <input
                   value={deptDesc}
                   onChange={(e) => setDeptDesc(e.target.value)}
@@ -1669,18 +1714,20 @@ function ActionPanel({
               </p>
             ) : null}
             {missingNote("teams_createDept")}
-            <button
-              type="submit"
-              disabled={
-                busy !== null ||
-                !deptName.trim() ||
-                !selectedDeptOrg ||
-                !can("teams_createDept")
-              }
-              className="mt-3 rounded bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
-            >
-              {busy === "dept" ? "Creating…" : "Create department"}
-            </button>
+            <Help text="Sends teams_createDept to the pod. The department must have a parent organization.">
+              <button
+                type="submit"
+                disabled={
+                  busy !== null ||
+                  !deptName.trim() ||
+                  !selectedDeptOrg ||
+                  !can("teams_createDept")
+                }
+                className="mt-3 rounded bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
+              >
+                {busy === "dept" ? "Creating…" : "Create department"}
+              </button>
+            </Help>
           </form>
         ) : null}
 
@@ -1691,10 +1738,12 @@ function ActionPanel({
               submitTeam();
             }}
           >
-            <h3 className="text-sm font-medium">Create team</h3>
+            <h3 className="text-sm font-medium">
+              <Help text="Calls teams_createTeam. A team belongs to one department and can be referenced by roles and assignments.">Create team</Help>
+            </h3>
             <div className="mt-2 grid gap-3 sm:grid-cols-3">
               <label className={labelClass}>
-                Name
+                <Help text="Required. Display name for the new team.">Name</Help>
                 <input
                   value={teamName}
                   onChange={(e) => setTeamName(e.target.value)}
@@ -1703,7 +1752,7 @@ function ActionPanel({
                 />
               </label>
               <label className={labelClass}>
-                Department
+                <Help text="Required. Parent department that will own this team. The first department is chosen by default.">Department</Help>
                 <select
                   value={selectedTeamDept}
                   onChange={(e) => setTeamDept(e.target.value)}
@@ -1719,7 +1768,7 @@ function ActionPanel({
                 </select>
               </label>
               <label className={labelClass}>
-                Description (optional)
+                <Help text="Optional short description of what this team delivers.">Description (optional)</Help>
                 <input
                   value={teamDesc}
                   onChange={(e) => setTeamDesc(e.target.value)}
@@ -1734,18 +1783,20 @@ function ActionPanel({
               </p>
             ) : null}
             {missingNote("teams_createTeam")}
-            <button
-              type="submit"
-              disabled={
-                busy !== null ||
-                !teamName.trim() ||
-                !selectedTeamDept ||
-                !can("teams_createTeam")
-              }
-              className="mt-3 rounded bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
-            >
-              {busy === "team" ? "Creating…" : "Create team"}
-            </button>
+            <Help text="Sends teams_createTeam to the pod. The team needs a parent department.">
+              <button
+                type="submit"
+                disabled={
+                  busy !== null ||
+                  !teamName.trim() ||
+                  !selectedTeamDept ||
+                  !can("teams_createTeam")
+                }
+                className="mt-3 rounded bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
+              >
+                {busy === "team" ? "Creating…" : "Create team"}
+              </button>
+            </Help>
           </form>
         ) : null}
 
@@ -1756,10 +1807,12 @@ function ActionPanel({
               submitRole();
             }}
           >
-            <h3 className="text-sm font-medium">Create role</h3>
-            <div className="mt-2 grid gap-3 sm:grid-cols-4">
+            <h3 className="text-sm font-medium">
+              <Help text="Calls teams_createRole. A role can belong to an organization or team and carries a permission list.">Create role</Help>
+            </h3>
+            <div className="mt-2 grid gap-2 sm:grid-cols-4">
               <label className={labelClass}>
-                Name
+                <Help text="Required. Display name for the new role.">Name</Help>
                 <input
                   value={roleName}
                   onChange={(e) => setRoleName(e.target.value)}
@@ -1768,7 +1821,7 @@ function ActionPanel({
                 />
               </label>
               <label className={labelClass}>
-                Organization (optional)
+                <Help text="Optional organization scope for this role. Choose None to leave it without an organization.">Organization (optional)</Help>
                 <select
                   value={roleOrg}
                   onChange={(e) => setRoleOrg(e.target.value)}
@@ -1783,7 +1836,7 @@ function ActionPanel({
                 </select>
               </label>
               <label className={labelClass}>
-                Team (optional)
+                <Help text="Optional team scope for this role. Choose None to leave it without a team.">Team (optional)</Help>
                 <select
                   value={roleTeam}
                   onChange={(e) => setRoleTeam(e.target.value)}
@@ -1798,7 +1851,7 @@ function ActionPanel({
                 </select>
               </label>
               <label className={labelClass}>
-                Permissions (separate with commas)
+                <Help text="Optional comma-separated permission names, for example canRead, canWrite. Spaces around each name are trimmed.">Permissions (separate with commas)</Help>
                 <input
                   value={rolePermissions}
                   onChange={(e) => setRolePermissions(e.target.value)}
@@ -1812,13 +1865,15 @@ function ActionPanel({
               Separate permissions with commas. Spaces around them are trimmed.
             </p>
             {missingNote("teams_createRole")}
-            <button
-              type="submit"
-              disabled={busy !== null || !roleName.trim() || !can("teams_createRole")}
-              className="mt-3 rounded bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
-            >
-              {busy === "role" ? "Creating…" : "Create role"}
-            </button>
+            <Help text="Sends teams_createRole to the pod with the permissions split into a list.">
+              <button
+                type="submit"
+                disabled={busy !== null || !roleName.trim() || !can("teams_createRole")}
+                className="mt-3 rounded bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
+              >
+                {busy === "role" ? "Creating…" : "Create role"}
+              </button>
+            </Help>
           </form>
         ) : null}
 
@@ -1831,25 +1886,29 @@ function ActionPanel({
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-medium">
-                {editing ? `Edit assignment for ${editing.agentId}` : "Assign an agent"}
+                <Help text="Calls teams_assign for one agent. In edit mode every optional field is sent, so clearing a field removes it from the assignment.">
+                  {editing ? `Edit assignment for ${editing.agentId}` : "Assign an agent"}
+                </Help>
               </h3>
               {editing ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setBanner(null);
-                    clearAssignForm();
-                    onCancelEdit();
-                  }}
-                  className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
-                >
-                  Cancel edit
-                </button>
+                <Help text="Leaves edit mode without saving. The form clears and no teams_assign call is sent.">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBanner(null);
+                      clearAssignForm();
+                      onCancelEdit();
+                    }}
+                    className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
+                  >
+                    Cancel edit
+                  </button>
+                </Help>
               ) : null}
             </div>
             <div className="mt-2 grid gap-3 sm:grid-cols-3">
               <label className={labelClass}>
-                Agent ID
+                <Help text="Required. The agent this assignment applies to. In edit mode the ID is read-only so the row stays fixed.">Agent ID</Help>
                 <input
                   value={assignAgent}
                   onChange={(e) => setAssignAgent(e.target.value)}
@@ -1864,7 +1923,7 @@ function ActionPanel({
                 />
               </label>
               <label className={labelClass}>
-                Organization (optional)
+                <Help text="Optional organization this agent belongs to.">Organization (optional)</Help>
                 <select
                   value={assignOrg}
                   onChange={(e) => setAssignOrg(e.target.value)}
@@ -1879,7 +1938,7 @@ function ActionPanel({
                 </select>
               </label>
               <label className={labelClass}>
-                Department (optional)
+                <Help text="Optional department this agent belongs to.">Department (optional)</Help>
                 <select
                   value={assignDept}
                   onChange={(e) => setAssignDept(e.target.value)}
@@ -1894,7 +1953,7 @@ function ActionPanel({
                 </select>
               </label>
               <label className={labelClass}>
-                Team (optional)
+                <Help text="Optional team this agent belongs to.">Team (optional)</Help>
                 <select
                   value={assignTeam}
                   onChange={(e) => setAssignTeam(e.target.value)}
@@ -1909,7 +1968,7 @@ function ActionPanel({
                 </select>
               </label>
               <label className={labelClass}>
-                Role ID (optional)
+                <Help text="Optional role id from the known roles list. The role supplies this agent's permissions.">Role ID (optional)</Help>
                 <input
                   value={assignRole}
                   onChange={(e) => setAssignRole(e.target.value)}
@@ -1925,7 +1984,7 @@ function ActionPanel({
                 </datalist>
               </label>
               <label className={labelClass}>
-                Reports to (optional)
+                <Help text="Optional agent id of this agent's manager.">Reports to (optional)</Help>
                 <input
                   value={assignReportsTo}
                   onChange={(e) => setAssignReportsTo(e.target.value)}
@@ -1941,17 +2000,25 @@ function ActionPanel({
                 : "Leave an optional field blank to keep the current value."}
             </p>
             {missingNote("teams_assign")}
-            <button
-              type="submit"
-              disabled={busy !== null || !assignAgent.trim() || !can("teams_assign")}
-              className="mt-3 rounded bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
+            <Help
+              text={
+                editing
+                  ? "Sends teams_assign for this agent with all optional fields. Empty fields are cleared from the assignment."
+                  : "Sends teams_assign for this agent. Empty optional fields are omitted from the request."
+              }
             >
-              {busy === "assign"
-                ? "Saving…"
-                : editing
-                  ? "Save changes"
-                  : "Save assignment"}
-            </button>
+              <button
+                type="submit"
+                disabled={busy !== null || !assignAgent.trim() || !can("teams_assign")}
+                className="mt-3 rounded bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
+              >
+                {busy === "assign"
+                  ? "Saving…"
+                  : editing
+                    ? "Save changes"
+                    : "Save assignment"}
+              </button>
+            </Help>
           </form>
         ) : null}
 
@@ -1962,10 +2029,12 @@ function ActionPanel({
               void submitCheck();
             }}
           >
-            <h3 className="text-sm font-medium">Check a permission</h3>
-            <div className="mt-2 grid gap-3 sm:grid-cols-2">
+            <h3 className="text-sm font-medium">
+              <Help text="Calls teams_hasPermission to ask whether an agent has a named permission. This is a read-only check and changes nothing.">Check a permission</Help>
+            </h3>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">
               <label className={labelClass}>
-                Agent ID
+                <Help text="Required. Agent id whose permission you want to check.">Agent ID</Help>
                 <input
                   value={permAgent}
                   onChange={(e) => setPermAgent(e.target.value)}
@@ -1975,7 +2044,7 @@ function ActionPanel({
                 />
               </label>
               <label className={labelClass}>
-                Permission
+                <Help text="Required. Permission name to check, for example canWrite.">Permission</Help>
                 <input
                   value={permName}
                   onChange={(e) => setPermName(e.target.value)}
@@ -1986,15 +2055,17 @@ function ActionPanel({
               </label>
             </div>
             {missingNote("teams_hasPermission")}
-            <button
-              type="submit"
-              disabled={
-                permBusy || !permAgent.trim() || !permName.trim() || !can("teams_hasPermission")
-              }
-              className="mt-3 rounded bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
-            >
-              {permBusy ? "Checking…" : "Check permission"}
-            </button>
+            <Help text="Asks the pod whether this agent has the named permission. The answer is allowed, not allowed with a reason, or not checked when the pod refuses.">
+              <button
+                type="submit"
+                disabled={
+                  permBusy || !permAgent.trim() || !permName.trim() || !can("teams_hasPermission")
+                }
+                className="mt-3 rounded bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep disabled:opacity-50"
+              >
+                {permBusy ? "Checking…" : "Check permission"}
+              </button>
+            </Help>
             {permResult ? (
               <p
                 role="status"

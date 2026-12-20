@@ -30,6 +30,12 @@ functions/   Cloudflare Pages Functions (/api/* bridge and account routes,
 - The live board keeps filters, search, status, and copy link in the page URL, stores saved views per property and seat in browser storage, opens event details in a focus-trapped drawer with pins, and shows an unread count in the tab title while paused. A property switch clears old events. The Audit page filters the app inbox and exports shown pod ledger rows as CSV or JSON.
 - The SSE stream, per-property circuit breaker, and deploy stamp are served by `functions/`. When the functions are not deployed, the app shows honest offline states instead of fake data.
 
+## Help and docs
+
+- Help markers use the shared `Help` component from `src/frame/Tooltip.tsx`. Every module entry file and module folder carries at least one marker, and the Settings toggle shows or hides them. Copy stays plain, short, and free of en and em dashes.
+- Shared confirmation dialogs use `Modal` from the same file and pass explanatory `detail` copy. `test/help-coverage.test.ts` pins both rules.
+- User docs live in `docs/dashboard/` with the compact route reference in `docs/reference/dashboard.md`. `docs/dashboard/tool-map.md` is generated from `labs/dashboard-coverage.json` by `node scripts/gen-dashboard-tool-map.js`.
+
 ## Functions and settings
 
 `web/dashboard/functions/README.md` lists every route and environment variable. The minimum setup is one `VANT_PROPERTY_<ID>_ORIGIN` per pod. Add `VANT_PROPERTY_<ID>_NAME` to label a property in the switcher.

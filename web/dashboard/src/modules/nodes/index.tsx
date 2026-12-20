@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ApiError, exec, health, properties } from "../../api";
 import { Refusal } from "../../frame/Refusal";
 import { ToolCall } from "../../frame/ToolCall";
+import { Help } from "../../frame/Tooltip";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery } from "../../frame/conn";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
 import { useApp } from "../../state";
@@ -310,13 +311,15 @@ function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }
       </p>
       <p className="mt-1 text-ink-soft">{message}</p>
       {onRetry ? (
-        <button
-          type="button"
-          onClick={onRetry}
-          className="mt-3 rounded border border-line px-2 py-1 hover:bg-ink/5"
-        >
-          Try again
-        </button>
+        <Help text="Read this section again from the pod.">
+          <button
+            type="button"
+            onClick={onRetry}
+            className="mt-3 rounded border border-line px-2 py-1 hover:bg-ink/5"
+          >
+            Try again
+          </button>
+        </Help>
       ) : null}
     </div>
   );
@@ -333,11 +336,13 @@ function SectionLoading({ rows = 2 }: { rows?: number }) {
 function StatTile({
   label,
   value,
+  help,
   tone = "default",
   className = "",
 }: {
   label: string;
   value: number | string;
+  help: string;
   tone?: "default" | "ok" | "warn";
   className?: string;
 }) {
@@ -345,7 +350,9 @@ function StatTile({
     tone === "ok" ? "text-moss" : tone === "warn" ? "text-err" : "text-ink";
   return (
     <div className={`rounded-lg border border-line bg-surface px-3 py-2 ${className}`}>
-      <p className="text-[11px] uppercase tracking-wider text-ink-soft">{label}</p>
+      <Help text={help}>
+        <p className="text-[11px] uppercase tracking-wider text-ink-soft">{label}</p>
+      </Help>
       <p className={`mt-0.5 text-lg font-semibold ${valueClass}`}>{value}</p>
     </div>
   );
@@ -356,30 +363,36 @@ function SearchInput({
   onChange,
   label,
   placeholder,
+  help,
 }: {
   value: string;
   onChange: (value: string) => void;
   label: string;
   placeholder: string;
+  help: string;
 }) {
   return (
     <div className="flex items-center gap-2">
-      <input
-        type="search"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        aria-label={label}
-        placeholder={placeholder}
-        className="min-w-0 flex-1 rounded border border-line bg-paper px-2.5 py-1.5 text-sm placeholder:text-ink-soft/70 focus:border-accent focus:outline-none"
-      />
+      <Help text={help}>
+        <input
+          type="search"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          aria-label={label}
+          placeholder={placeholder}
+          className="min-w-0 flex-1 rounded border border-line bg-paper px-2.5 py-1.5 text-sm placeholder:text-ink-soft/70 focus:border-accent focus:outline-none"
+        />
+      </Help>
       {value.trim() ? (
-        <button
-          type="button"
-          onClick={() => onChange("")}
-          className="shrink-0 rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
-        >
-          Clear
-        </button>
+        <Help text="Clear the search text and show the full list again.">
+          <button
+            type="button"
+            onClick={() => onChange("")}
+            className="shrink-0 rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
+          >
+            Clear
+          </button>
+        </Help>
       ) : null}
     </div>
   );
@@ -402,7 +415,9 @@ export function InstanceSection({
 
   return (
     <section data-testid="instance-card" className="mt-6">
-      <h2 className="text-sm font-semibold">Dashboards</h2>
+      <Help text="This dashboard, the other dashboards attached to the site, and the active pod's health. Server addresses stay private; only names and IDs appear here.">
+        <h2 className="text-sm font-semibold">Dashboards</h2>
+      </Help>
       <p className="mt-1 text-xs text-ink-soft">
         This dashboard, the others attached to it, and the active pod's health.
         Server addresses stay private; only names and IDs appear here.
@@ -410,9 +425,11 @@ export function InstanceSection({
       <div className="mt-3 grid gap-3 md:grid-cols-3">
         <div className="rounded-lg border border-line bg-surface p-3 text-sm">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">
-              Active instance
-            </p>
+            <Help text="The property this browser is viewing now. It matches the ?p= value in the page link.">
+              <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">
+                Active instance
+              </p>
+            </Help>
             <span className="rounded-full border border-moss/40 bg-moss/10 px-2 py-0.5 text-xs text-moss">
               active
             </span>
@@ -428,9 +445,11 @@ export function InstanceSection({
 
         <div className="rounded-lg border border-line bg-surface p-3 text-sm">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">
-              Attached instances
-            </p>
+            <Help text="Every property this site has attached. Switch between them with the property switcher in the top bar.">
+              <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">
+                Attached instances
+              </p>
+            </Help>
             {propsState.s === "ok" ? (
               <span className="rounded-full border border-line px-2 py-0.5 text-xs text-ink-soft">
                 {attached.length}
@@ -482,7 +501,9 @@ export function InstanceSection({
         </div>
 
         <div className="rounded-lg border border-line bg-surface p-3 text-sm">
-          <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">Pod health</p>
+          <Help text="The active pod's health answer from this site's health check. An error means the check could not be read, not that the pod is healthy.">
+            <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">Pod health</p>
+          </Help>
           <div className="mt-2">
             {healthState.s === "loading" ? (
               <PanelSkeleton rows={2} />
@@ -524,7 +545,9 @@ function HealthView({ payload }: { payload: unknown }) {
         Read from this site's health check.
       </p>
       <details className="mt-2 rounded border border-line bg-paper p-2 text-xs">
-        <summary className="cursor-pointer text-ink-soft">Full health answer</summary>
+        <Help text="The complete health payload the site returned, shown as received.">
+          <summary className="cursor-pointer text-ink-soft">Full health answer</summary>
+        </Help>
         <pre className="mt-2 whitespace-pre-wrap break-words font-mono text-[11px] [overflow-wrap:anywhere]">
           {JSON.stringify(payload, null, 2)}
         </pre>
@@ -552,7 +575,9 @@ export function NodeRegistrySection({
     <section data-testid="node-registry" className="mt-8">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h2 className="text-sm font-semibold">Node registry</h2>
+          <Help text="The pods and peers this registry knows about. Search and counts only narrow the returned list.">
+            <h2 className="text-sm font-semibold">Node registry</h2>
+          </Help>
           <p className="mt-1 text-xs text-ink-soft">
             The pods this registry knows about.
           </p>
@@ -581,10 +606,10 @@ export function NodeRegistrySection({
         ) : (
           <>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <StatTile label="Total" value={stats.total} />
-              <StatTile label="Alive" value={stats.alive} tone={stats.alive > 0 ? "ok" : "default"} />
-              <StatTile label="Joining" value={stats.joining} />
-              <StatTile label="Dead" value={stats.dead} tone={stats.dead > 0 ? "warn" : "default"} />
+              <StatTile label="Total" value={stats.total} help="Total nodes in the registry list the pod returned." />
+              <StatTile label="Alive" value={stats.alive} help="Nodes the pod reports as alive." tone={stats.alive > 0 ? "ok" : "default"} />
+              <StatTile label="Joining" value={stats.joining} help="Nodes the pod reports as joining the mesh." />
+              <StatTile label="Dead" value={stats.dead} help="Nodes the pod reports as dead. A non-zero count is a warning sign." tone={stats.dead > 0 ? "warn" : "default"} />
             </div>
             {nodes.length === 0 ? (
               <div className="mt-3">
@@ -606,6 +631,7 @@ export function NodeRegistrySection({
                     onChange={setQuery}
                     label="Search nodes"
                     placeholder="Search nodes by name or ID"
+                    help="Narrow the visible node list by name, id, address, status, or port. This only filters the list the pod returned."
                   />
                 </div>
                 {shown.length === 0 ? (
@@ -613,13 +639,15 @@ export function NodeRegistrySection({
                     <EmptyState
                       title={searching ? "No nodes match the search" : "No nodes reported"}
                       detail={
-                        <button
-                          type="button"
-                          onClick={() => setQuery("")}
-                          className="mt-2 rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
-                        >
-                          Clear search
-                        </button>
+                        <Help text="Clear the search text and show every node again.">
+                          <button
+                            type="button"
+                            onClick={() => setQuery("")}
+                            className="mt-2 rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
+                          >
+                            Clear search
+                          </button>
+                        </Help>
                       }
                     />
                   </div>
@@ -676,7 +704,9 @@ export function MeshSection({
 
   return (
     <section data-testid="crew-bus-mesh" className="mt-8">
-      <h2 className="text-sm font-semibold">Crew bus</h2>
+      <Help text="This pod's crew bus name and agent id, plus the peers it knows. Reading peers may need an operator seat.">
+        <h2 className="text-sm font-semibold">Crew bus</h2>
+      </Help>
       <p className="mt-1 text-xs text-ink-soft">
         This pod's crew bus name and agent ID, plus the peers it knows.
       </p>
@@ -727,11 +757,19 @@ export function MeshSection({
               </div>
               <dl className="mt-2 grid gap-2 sm:grid-cols-2">
                 <div>
-                  <dt className="text-[11px] uppercase tracking-wider text-ink-soft">Name</dt>
+                  <dt className="text-[11px] uppercase tracking-wider text-ink-soft">
+                    <Help text="The crew bus name this pod reports for itself.">
+                      <span>Name</span>
+                    </Help>
+                  </dt>
                   <dd className="mt-0.5 font-mono text-xs">{self.name ?? "not reported"}</dd>
                 </div>
                 <div>
-                  <dt className="text-[11px] uppercase tracking-wider text-ink-soft">Agent ID</dt>
+                  <dt className="text-[11px] uppercase tracking-wider text-ink-soft">
+                    <Help text="The agent id this pod uses on the crew bus.">
+                      <span>Agent ID</span>
+                    </Help>
+                  </dt>
                   <dd className="mt-0.5 font-mono text-xs">{self.agentId ?? "not reported"}</dd>
                 </div>
               </dl>
@@ -751,9 +789,11 @@ export function MeshSection({
 
             <div className="mt-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-soft">
-                  Peers
-                </h3>
+                <Help text="Other crew-bus nodes this pod knows about. Pinned peers and live status come from the pod's own answer.">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-soft">
+                    Peers
+                  </h3>
+                </Help>
                 <span className="rounded-full border border-line px-2 py-0.5 text-xs text-ink-soft">
                   {`${peers.length} peer${peers.length === 1 ? "" : "s"}`}
                 </span>
@@ -785,6 +825,7 @@ export function MeshSection({
                       onChange={setQuery}
                       label="Search peers"
                       placeholder="Search peers by name or ID"
+                      help="Narrow the visible peer list by name, id, address, or status. This only filters the list the pod returned."
                     />
                   </div>
                   {shown.length === 0 ? (
@@ -792,13 +833,15 @@ export function MeshSection({
                       <EmptyState
                         title="No peers match the search"
                         detail={
-                          <button
-                            type="button"
-                            onClick={() => setQuery("")}
-                            className="mt-2 rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
-                          >
-                            Clear search
-                          </button>
+                          <Help text="Clear the search text and show every peer again.">
+                            <button
+                              type="button"
+                              onClick={() => setQuery("")}
+                              className="mt-2 rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
+                            >
+                              Clear search
+                            </button>
+                          </Help>
                         }
                       />
                     </div>
@@ -865,7 +908,9 @@ export function SyncSection({
 }) {
   return (
     <section data-testid="sync-status" className="mt-8">
-      <h2 className="text-sm font-semibold">Agora sync</h2>
+      <Help text="What this pod's crew buses are syncing and how much work is waiting. Missing fields show not reported.">
+        <h2 className="text-sm font-semibold">Agora sync</h2>
+      </Help>
       <p className="mt-1 text-xs text-ink-soft">
         What this pod's crew buses are syncing, and how much work is waiting.
       </p>
@@ -889,12 +934,14 @@ export function SyncSection({
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               <StatTile
                 label="Installed buses"
+                help="Number of agora-sync buses installed on this pod."
                 value={state.data.installedBuses ?? "not reported"}
               />
-              <StatTile label="Pending pulls" value={state.data.pending ?? "not reported"} />
+              <StatTile label="Pending pulls" help="Sync pulls still waiting to finish." value={state.data.pending ?? "not reported"} />
               <StatTile
                 className="col-span-2 sm:col-span-1"
                 label="Pending message pushes"
+                help="Crew-bus messages still waiting to be pushed."
                 value={state.data.msgPending ?? "not reported"}
               />
             </div>
@@ -936,11 +983,19 @@ export function SyncSection({
                     </div>
                     <dl className="mt-2 grid grid-cols-2 gap-2 text-xs text-ink-soft">
                       <div>
-                        <dt>Agent ID</dt>
+                        <dt>
+                          <Help text="Agent id this crew bus reports.">
+                            <span>Agent ID</span>
+                          </Help>
+                        </dt>
                         <dd className="mt-0.5 truncate font-mono" title={bus.agentId ?? "not reported"}>{bus.agentId ?? "not reported"}</dd>
                       </div>
                       <div>
-                        <dt>Peers</dt>
+                        <dt>
+                          <Help text="Number of peers this crew bus knows.">
+                            <span>Peers</span>
+                          </Help>
+                        </dt>
                         <dd className="mt-0.5 font-mono">{bus.peers ?? "not reported"}</dd>
                       </div>
                     </dl>
@@ -1150,7 +1205,9 @@ function NodesBody({
       ) : null}
       {remaining.length > 0 ? (
         <section data-testid="other-mesh-tools" className="mt-8">
-          <h2 className="text-sm font-semibold">More mesh actions</h2>
+          <Help text="Other node and mesh actions this pod offers. Open one to see what it needs, then run it.">
+            <h2 className="text-sm font-semibold">More mesh actions</h2>
+          </Help>
           <p className="mt-1 text-xs text-ink-soft">
             Other node and mesh actions this pod offers. Open one to see what
             it needs, then run it.
@@ -1185,15 +1242,19 @@ export default function Nodes() {
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-lg font-semibold">Nodes &amp; mesh</h1>
-        <button
-          type="button"
-          onClick={refresh}
-          disabled={toolsQ.isPending || toolsQ.isFetching}
-          className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
-        >
-            {toolsQ.isFetching ? "Refreshing…" : "Refresh"}
-        </button>
+        <Help text="See the pods this deployment knows, the peers they share, and the dashboards attached to this site. Each section shows the pod's answer and says when data is missing.">
+          <h1 className="text-lg font-semibold">Nodes &amp; mesh</h1>
+        </Help>
+        <Help text="Read the attached dashboards, node registry, crew bus, sync status, and pod health again.">
+          <button
+            type="button"
+            onClick={refresh}
+            disabled={toolsQ.isPending || toolsQ.isFetching}
+            className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+          >
+              {toolsQ.isFetching ? "Refreshing…" : "Refresh"}
+          </button>
+        </Help>
       </div>
       <p className="mt-1 text-sm text-ink-soft">
         See the pods this deployment knows, the peers they share, and the

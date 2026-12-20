@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { exec } from "../../api";
 import { useOperatorSeat } from "../../frame/conn";
+import { Help } from "../../frame/Tooltip";
 import { actionErrorText, actionResult, type ActionResult } from "../../lib/action-result";
 
 /**
@@ -327,7 +328,9 @@ export function NoteFilesPanel({
       className="mt-2 rounded-lg border border-line bg-surface p-4"
       data-testid="note-files-panel"
     >
-      <h2 className="text-sm font-semibold">Note files</h2>
+      <Help text="Read, list, and load notes from this pod's brain. Saving notes, reading the full corpus, and removing a brain from the stack need an operator seat.">
+        <h2 className="text-sm font-semibold">Note files</h2>
+      </Help>
       <p className="mt-1 text-xs text-ink-soft">
         Read, list, and load notes from this pod&apos;s brain. Saved notes are markdown
         files; JSON files can be read here, and the pod redacts secrets when it returns
@@ -352,7 +355,9 @@ export function NoteFilesPanel({
       {active ? (
         <>
           <label className={FIELD_LABEL}>
-            Action
+            <Help text="Choose the note action. Some actions need an operator seat and ask for review.">
+              <span>Action</span>
+            </Help>
             <select
               value={active.action}
               onChange={(event) => {
@@ -373,7 +378,9 @@ export function NoteFilesPanel({
 
           {active.action === "read" || active.action === "save" ? (
             <label className={FIELD_LABEL}>
-              {active.action === "save" ? "Note name (markdown)" : "Note name"}
+              <Help text={active.action === "save" ? "Name of the markdown note to save. Required. An existing note with this name is replaced." : "Name of the note to read. Required; the extension is optional."}>
+                <span>{active.action === "save" ? "Note name (markdown)" : "Note name"}</span>
+              </Help>
               <input
                 value={fields.name ?? ""}
                 onChange={(event) => setField("name", event.target.value)}
@@ -393,7 +400,9 @@ export function NoteFilesPanel({
           {active.action === "save" ? (
             <>
               <label className={FIELD_LABEL}>
-                Content (markdown)
+                <Help text="Markdown body for the note. Required. Save writes markdown only.">
+                  <span>Content (markdown)</span>
+                </Help>
                 <textarea
                   rows={8}
                   value={fields.content ?? ""}
@@ -413,7 +422,9 @@ export function NoteFilesPanel({
           {active.action === "load" ? (
             <>
               <label className={FIELD_LABEL}>
-                Note names (comma or newline separated)
+                <Help text="One or more note names, separated by commas or new lines. Required.">
+                  <span>Note names (comma or newline separated)</span>
+                </Help>
                 <textarea
                   rows={2}
                   value={fields.brains ?? ""}
@@ -433,7 +444,9 @@ export function NoteFilesPanel({
           {active.action === "remove" ? (
             <>
               <label className={FIELD_LABEL}>
-                Brain name
+                <Help text="Name of the brain to remove from the active stack. Required. Brain files stay on disk.">
+                  <span>Brain name</span>
+                </Help>
                 <input
                   value={fields.name ?? ""}
                   onChange={(event) => setField("name", event.target.value)}
@@ -462,19 +475,23 @@ export function NoteFilesPanel({
           ) : null}
 
           {warning ? (
-            <p className="mt-3 rounded border border-err/40 bg-err/10 p-2 text-xs text-err">
-              {warning}
-            </p>
+            <Help text={warning}>
+              <p className="mt-3 rounded border border-err/40 bg-err/10 p-2 text-xs text-err">
+                {warning}
+              </p>
+            </Help>
           ) : null}
 
-          <button
-            type="button"
-            onClick={() => void run()}
-            disabled={busy}
-            className="mt-3 rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep disabled:opacity-50"
-          >
-            {buttonText}
-          </button>
+          <Help text={needsConfirm ? "Write actions ask for review first. The confirm click sends the action to the pod." : "Send this read action to the pod and show its answer below."}>
+            <button
+              type="button"
+              onClick={() => void run()}
+              disabled={busy}
+              className="mt-3 rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep disabled:opacity-50"
+            >
+              {buttonText}
+            </button>
+          </Help>
           {out ? (
             <pre
               role={out.bad ? "alert" : "status"}

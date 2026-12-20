@@ -3,6 +3,7 @@ import { Refusal } from "../../frame/Refusal";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery, toolsByPrefix } from "../../frame/conn";
 import { AppLink } from "../../frame/AppLink";
 import { ToolCall } from "../../frame/ToolCall";
+import { Help } from "../../frame/Tooltip";
 import { AssignForm } from "./assign-form";
 
 /**
@@ -33,7 +34,9 @@ export default function Work() {
   if (caps.length === 0 && locked.length > 0) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">Work</h1>
+        <h1 className="text-lg font-semibold">
+          <Help text="Work sends one task to an agent through the pod door. You need an operator seat for write actions; the pod checks every request.">Work</Help>
+        </h1>
         <p className="mt-1 text-sm text-ink-soft">
           Give a task to an agent. Pick an agent to reuse, or start a new one.
           The pod checks each request and shows its answer.
@@ -42,7 +45,9 @@ export default function Work() {
           className="mt-4 rounded-lg border border-line bg-surface p-4 text-sm"
           data-testid="work-operator-gate"
         >
-          <p className="font-medium">Assigning work needs an operator seat</p>
+          <p className="font-medium">
+            <Help text="Assigning work is write-class. An admin account with a bound operator seat can assign and spawn agents; a guest token cannot.">Assigning work needs an operator seat</Help>
+          </p>
           <p className="mt-1 text-ink-soft">
             Work actions are write-class actions. Sign in with an admin account
             and bind an operator seat in Settings to assign work.
@@ -62,7 +67,9 @@ export default function Work() {
 
   return (
     <div>
-      <h1 className="text-lg font-semibold">Work</h1>
+      <h1 className="text-lg font-semibold">
+        <Help text="Work sends one task to an agent through the pod door. Pick an existing agent or start a new one. The pod checks each request and returns its answer or refusal.">Work</Help>
+      </h1>
       <p className="mt-1 text-sm text-ink-soft">
         Give a task to an agent. Pick an agent to reuse, or start a new one.
         The pod checks each request and shows its answer.
@@ -81,7 +88,9 @@ export default function Work() {
       </p>
       {otherCaps.length > 0 ? (
         <section className="mt-8" data-testid="work-other-actions">
-          <h2 className="text-sm font-semibold">Other work actions</h2>
+          <h2 className="text-sm font-semibold">
+            <Help text="These are the other work_ actions this pod exposes to your seat. Open one to see its fields and run it; the pod returns the result or a typed refusal.">Other work actions</Help>
+          </h2>
           <p className="mt-1 text-xs text-ink-soft">
             Open an action to see what it needs, then run it. The pod returns
             the result, or its reason for saying no.

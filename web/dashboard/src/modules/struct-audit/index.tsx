@@ -42,7 +42,9 @@ const FEEDS: StructFeed[] = MOCK_STRUCT_FEEDS.map((f) => LIVE[f.source] ?? f);
 export default function StructAudit() {
   return (
     <div>
-      <h1 className="text-lg font-semibold">Struct audit</h1>
+      <Help text="Five saved checks show build and structure results: packstruct, crashtest, eyestruct, poststruct, and depstruct. This page reads saved reports and never runs a check.">
+        <h1 className="text-lg font-semibold">Struct audit</h1>
+      </Help>
       <p className="mt-1 text-sm text-ink-soft">
         Saved reports from five checks: packstruct, crashtest, eyestruct,
         poststruct, and depstruct. Each card shows what its check found. This
@@ -67,7 +69,9 @@ export default function StructAudit() {
       </div>
 
       <div className="mt-6 rounded-lg border border-line bg-surface p-4 text-sm text-ink-soft">
-        <p className="font-medium text-ink">How to read these reports</p>
+        <Help text="Each card names its check, the report date, and one result: PASS, FINDINGS, or ABSENT. An invalid or missing report shows an error instead of a pass.">
+          <p className="font-medium text-ink">How to read these reports</p>
+        </Help>
         <p className="mt-1">
           Each card shows the date and source of its saved report. All five
           checks have live reports.

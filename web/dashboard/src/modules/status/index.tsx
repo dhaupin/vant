@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { health, tools, breakers, exec, ApiError } from "../../api";
 import { useOperatorSeat } from "../../frame/conn";
 import { CoverageStatusCard } from "./coverage-card";
+import { Help } from "../../frame/Tooltip";
 import {
   normalizePipelineReport,
   pipelineGroups,
@@ -63,15 +64,19 @@ function useEdgeBreakers(): CardKind {
 function Card({
   name,
   kind,
+  help,
   offlineText = "Cannot reach the pod right now",
 }: {
   name: string;
   kind: CardKind;
+  help: string;
   offlineText?: string;
 }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-line bg-surface px-3 py-2 text-sm">
-      <span className="font-medium">{name}</span>
+      <Help text={help}>
+        <span className="font-medium">{name}</span>
+      </Help>
       {kind.s === "checking" ? (
         <span className="text-xs text-ink-soft">Checking…</span>
       ) : kind.s === "up" ? (
@@ -133,23 +138,33 @@ function PipelineScanCard() {
   return (
     <div className="rounded-lg border border-line bg-surface px-3 py-3 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
+        <Help text="Reads the pod's own module scan for safety-check wiring. Entry points are outward actions; helpers are shared modules that run inside the pod.">
         <span className="font-medium">Safety check</span>
+      </Help>
         {state.s === "up" && groups ? (
           <div className="flex flex-wrap gap-1.5 text-xs">
             {groups.entryPoints.scanned > 0 ? (
-              <span className="rounded-full border border-moss/40 bg-moss/10 px-2 py-0.5 text-moss">
-                Entry points {groups.entryPoints.gated}/{groups.entryPoints.scanned} checked
-              </span>
+              <Help text="Outward-facing actions that import a safety layer or call the shared gate helper, out of all entry points scanned.">
+                <span className="rounded-full border border-moss/40 bg-moss/10 px-2 py-0.5 text-moss">
+                  Entry points {groups.entryPoints.gated}/{groups.entryPoints.scanned} checked
+                </span>
+              </Help>
             ) : null}
-            <span className="rounded-full border border-moss/40 bg-moss/10 px-2 py-0.5 text-moss">
-              Helpers {groups.helpers.gated}/{groups.helpers.scanned} checked
-            </span>
-            <span className="rounded-full border border-line bg-paper px-2 py-0.5 text-ink-soft">
-              {groups.helpers.unwired.length + groups.entryPoints.unwired.length} without
-            </span>
-            <span className="rounded-full border border-line bg-paper px-2 py-0.5 text-ink-soft">
-              {state.r.exempt.length} exempt
-            </span>
+            <Help text="Shared modules behind the pod's doors that import a safety layer or call the shared gate helper, out of all helpers scanned.">
+              <span className="rounded-full border border-moss/40 bg-moss/10 px-2 py-0.5 text-moss">
+                Helpers {groups.helpers.gated}/{groups.helpers.scanned} checked
+              </span>
+            </Help>
+            <Help text="Modules the scan found without a safety-check import or gate call. Expand the lists above to see their names.">
+              <span className="rounded-full border border-line bg-paper px-2 py-0.5 text-ink-soft">
+                {groups.helpers.unwired.length + groups.entryPoints.unwired.length} without
+              </span>
+            </Help>
+            <Help text="Modules the operator exempted on purpose through the security.pipelineAllow config key. An exemption is a stated choice, not a failure.">
+              <span className="rounded-full border border-line bg-paper px-2 py-0.5 text-ink-soft">
+                {state.r.exempt.length} exempt
+              </span>
+            </Help>
           </div>
         ) : state.s === "offline" ? (
           <span className="max-w-full break-words rounded-full border border-err/40 bg-err/10 px-2 py-0.5 text-xs text-err">Cannot reach the pod</span>
@@ -198,7 +213,9 @@ export default function Status() {
 
   return (
     <div>
-      <h1 className="text-lg font-semibold">Status</h1>
+      <Help text="Each row runs one live check and shows the pod's real answer. A green row means that check passed; a red row names the failure or refusal.">
+        <h1 className="text-lg font-semibold">Status</h1>
+      </Help>
       <p className="mt-1 text-sm text-ink-soft">
         See what works right now: this page, the site's connection, and the
         selected pod. A card turns green only when its check passes.
@@ -206,15 +223,25 @@ export default function Status() {
       <div className="mt-6 space-y-2">
         <Card
           name="This app"
+          help="The dashboard page itself loaded. This check does not call the pod."
           kind={{ s: "up", detail: "page loaded" }}
         />
         <Card
           name="Site connection"
+          help="Reads this site's edge breaker view for the attached properties. It reports recent failures and whether a breaker paused calls."
           kind={edgeProbe}
           offlineText="Cannot reach this site's server right now"
         />
-        <Card name="Pod health" kind={healthProbe} />
-        <Card name="Pod actions" kind={toolsProbe} />
+        <Card
+          name="Pod health"
+          help="Calls the pod's health read through the active route. It passes only when the pod answers with a healthy status."
+          kind={healthProbe}
+        />
+        <Card
+          name="Pod actions"
+          help="Reads the pod's tool list through the active route. It passes only when the door returns a usable actions list for this seat."
+          kind={toolsProbe}
+        />
       </div>
       <div className="mt-2 space-y-2">
         {operatorSeat ? (
@@ -227,7 +254,9 @@ export default function Status() {
             className="rounded-lg border border-line bg-surface px-3 py-3 text-sm"
             data-testid="status-pipeline-gate"
           >
-            <p className="font-medium">Safety check needs an operator seat</p>
+            <Help text="The safety report is an admin-only read. Bind an operator seat in Settings to view it.">
+              <p className="font-medium">Safety check needs an operator seat</p>
+            </Help>
             <p className="mt-1 text-xs text-ink-soft">
               Reading the pod safety report is an admin action. Sign in with an
               admin account and bind an operator seat in Settings to view it.

@@ -24,6 +24,7 @@ Vant is the memory-first agent OS: the soul is a persistent brain of markdown me
 | **New to Vant**            | [Quick start](/vant/getting-started/quick-start) | The 5 minute path: clone, start, meet the brain |
 | **Wiring up an agent**     | [Agent onboarding](/vant/getting-started/agent-onboarding) | The wake/work/sleep loop and MCP connection |
 | **Running a crew**         | [Multi-agent agents](/vant/multi-agent/agents) | One install, many agents, merge reviews |
+| **Using the dashboard**    | [Dashboard](/vant/dashboard/) | Bolete setup paths, seats, modules, and runbooks |
 | **Running installs across machines** | [Federation playbooks](/vant/operations/federation-playbooks) | Relays, encrypted carriers, the multi-install org |
 | **Auditing the machinery** | [Security](/vant/security/) | Sandbox, gates, escrow, sudo |
 | **Curious about the idea** | [The whitepaper](/vant/whitepaper/agent-first) - Evolution Without Drift | Memory as a portable spec, written by the agents, every claim test-linked |
@@ -66,6 +67,7 @@ Core sections, in the order most people need them:
 | [Runtime](/vant/runtime/) | The programmatic API, MCP server, headless REST | [Open](/vant/runtime/) |
 | [Essential](/vant/essential/) | Architecture, boot, islands, extensibility | [Open](/vant/essential/) |
 | [Multi-agent](/vant/multi-agent/) | Brains, branches, crews, succession, federation | [Open](/vant/multi-agent/) |
+| [Dashboard](/vant/dashboard/) | Bolete browser dashboard: setup, modules, tool map, runbooks | [Open](/vant/dashboard/) |
 | [Operations](/vant/operations/) | Storage, locks, sync, events, CI, relays | [Open](/vant/operations/) |
 | [Security](/vant/security/) | The fail-closed chain: sandbox, VAF, escrow, sudo | [Open](/vant/security/) |
 | [Integrations](/vant/integrations/) | Git providers, Docker, Telegram, agent skills | [Open](/vant/integrations/) |

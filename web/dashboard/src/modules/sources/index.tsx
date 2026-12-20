@@ -5,6 +5,7 @@ import { Refusal, isPermissionError } from "../../frame/Refusal";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery } from "../../frame/conn";
 import { AppLink } from "../../frame/AppLink";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
+import { Help } from "../../frame/Tooltip";
 
 /**
  * Module: sources. Views of the pod's citation ledger and the decision deltas
@@ -294,13 +295,15 @@ export function SourceActions({
       className="mt-6 rounded-lg border border-line bg-surface p-4"
       data-testid="source-actions"
     >
-      <h2 className="text-sm font-semibold">Source actions</h2>
+      <h2 className="text-sm font-semibold">
+        <Help text="Operator writes for the citation and resolution ledgers. Add citation calls vant_citations_add; Track decision change calls vant_resolution_track. Each write asks for review before it runs.">Source actions</Help>
+      </h2>
       <p className="mt-1 text-xs text-ink-soft">
         Add a citation or track a decision change. The pod checks each call and
         returns its answer. The pod host CLI remains available.
       </p>
       <label className={sourceFieldLabel}>
-        Action
+        <Help text="Choose which ledger write to prepare. Add citation records a commit as a source; Track decision change records a file change.">Action</Help>
         <select
           value={active.action}
           onChange={(event) => {
@@ -320,7 +323,7 @@ export function SourceActions({
       {active.action === "citationAdd" ? (
         <>
           <label className={sourceFieldLabel}>
-            Commit hash
+            <Help text="Required. Commands hash of the commit to record as a citation source.">Commit hash</Help>
             <input
               value={fields.commit ?? ""}
               onChange={(event) => setField("commit", event.target.value)}
@@ -329,7 +332,7 @@ export function SourceActions({
             />
           </label>
           <label className={sourceFieldLabel}>
-            Context (optional)
+            <Help text="Optional short reason this commit matters. It is stored beside the citation.">Context (optional)</Help>
             <input
               value={fields.context ?? ""}
               onChange={(event) => setField("context", event.target.value)}
@@ -342,7 +345,7 @@ export function SourceActions({
       {active.action === "resolutionTrack" ? (
         <>
           <label className={sourceFieldLabel}>
-            File name
+            <Help text="Required. File name the decision change applies to, for example identity.md.">File name</Help>
             <input
               value={fields.file ?? ""}
               onChange={(event) => setField("file", event.target.value)}
@@ -351,7 +354,7 @@ export function SourceActions({
             />
           </label>
           <label className={sourceFieldLabel}>
-            Decision change
+            <Help text="Required. Plain text describing what changed and why. The pod records it as the decision delta.">Decision change</Help>
             <textarea
               value={fields.change ?? ""}
               onChange={(event) => setField("change", event.target.value)}
@@ -361,7 +364,7 @@ export function SourceActions({
             />
           </label>
           <label className={sourceFieldLabel}>
-            Changed by (optional)
+            <Help text="Optional agent or user id credited with this change.">Changed by (optional)</Help>
             <input
               value={fields.changedBy ?? ""}
               onChange={(event) => setField("changedBy", event.target.value)}
@@ -370,7 +373,7 @@ export function SourceActions({
             />
           </label>
           <label className={sourceFieldLabel}>
-            Branch (optional)
+            <Help text="Optional branch name where this change happened.">Branch (optional)</Help>
             <input
               value={fields.branch ?? ""}
               onChange={(event) => setField("branch", event.target.value)}
@@ -381,16 +384,24 @@ export function SourceActions({
         </>
       ) : null}
       <p className="mt-3 rounded border border-err/40 bg-err/10 p-2 text-xs text-err">
-        This writes to the citation or resolution ledger. Review it, then confirm.
+        <Help text="This action writes to the pod's citation or resolution ledger. The first click opens a confirmation step; the second click sends the write. This cannot be undone.">This writes to the citation or resolution ledger. Review it, then confirm.</Help>
       </p>
-      <button
-        type="button"
-        onClick={() => void run()}
-        disabled={busy}
-        className="mt-3 rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep disabled:opacity-50"
+      <Help
+        text={
+          confirm
+            ? "Sends the reviewed write to the pod. The pod records it in its ledger or returns a typed refusal."
+            : "Validates the fields and opens the confirmation step without contacting the pod."
+        }
       >
-        {busy ? "Running…" : confirm ? "Confirm action" : "Review action"}
-      </button>
+        <button
+          type="button"
+          onClick={() => void run()}
+          disabled={busy}
+          className="mt-3 rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep disabled:opacity-50"
+        >
+          {busy ? "Running…" : confirm ? "Confirm action" : "Review action"}
+        </button>
+      </Help>
       {out ? (
         <pre
           role={out.bad ? "alert" : "status"}
@@ -476,7 +487,9 @@ export default function Sources() {
 
   return (
     <div>
-      <h1 className="text-lg font-semibold">Sources</h1>
+      <h1 className="text-lg font-semibold">
+        <Help text="Sources shows the pod's citation ledger and recorded decision changes. Reading needs an admin account with an operator seat.">Sources</Help>
+      </h1>
       <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
       <div className="mt-4">{body}</div>
       <p className="mt-6 text-xs text-ink-soft">
@@ -578,16 +591,20 @@ function SourcesBody({
       {canCitations ? (
         <section data-testid="sources-citations">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold">Citation sources</h2>
+            <h2 className="text-sm font-semibold">
+              <Help text="Commits the pod recorded as citation sources through vant_citations_list. Newest records appear first.">Citation sources</Help>
+            </h2>
             {!citationDenied ? (
-              <button
-                type="button"
-                onClick={onRefresh}
-                disabled={citations.s === "loading"}
-                className="rounded border border-line px-2 py-1 text-xs text-ink-soft hover:bg-ink/5 hover:text-ink disabled:opacity-50"
-              >
-                {citations.s === "loading" ? "Loading…" : "Refresh sources"}
-              </button>
+              <Help text="Reads the citation list again from the pod.">
+                <button
+                  type="button"
+                  onClick={onRefresh}
+                  disabled={citations.s === "loading"}
+                  className="rounded border border-line px-2 py-1 text-xs text-ink-soft hover:bg-ink/5 hover:text-ink disabled:opacity-50"
+                >
+                  {citations.s === "loading" ? "Loading…" : "Refresh sources"}
+                </button>
+              </Help>
             ) : null}
           </div>
           <p className="mt-1 text-xs text-ink-soft">
@@ -637,7 +654,9 @@ function SourcesBody({
                       <p className="mt-1 break-words text-ink-soft">{source.context}</p>
                     ) : null}
                     <details className="mt-1 text-[10px] text-ink-soft">
-                      <summary className="cursor-pointer">Details</summary>
+                      <summary className="cursor-pointer">
+                        <Help text="The full citation source record from the pod, shown as returned.">Details</Help>
+                      </summary>
                       <pre className="mt-1 overflow-x-auto whitespace-pre-wrap break-words rounded bg-paper p-2 font-mono text-[10px]">
                         {rawText(source.raw)}
                       </pre>
@@ -652,14 +671,16 @@ function SourcesBody({
 
       {canFormat ? (
         <section data-testid="sources-verify">
-          <h2 className="text-sm font-semibold">Verify a citation</h2>
+          <h2 className="text-sm font-semibold">
+            <Help text="Checks whether a commit is already in the citation ledger. This read only; it adds or changes nothing.">Verify a citation</Help>
+          </h2>
           <p className="mt-1 text-xs text-ink-soft">
             Check whether a commit is already recorded as a source. This only
             reads the citation ledger.
           </p>
           <div className="mt-2 flex flex-wrap items-end gap-2">
             <label className="min-w-0 flex-1 text-xs font-medium">
-              Commit hash
+              <Help text="Required. Commit hash to look up in the citation ledger.">Commit hash</Help>
               <input
                 value={commit}
                 onChange={(event) => setCommit(event.target.value)}
@@ -667,14 +688,16 @@ function SourcesBody({
                 className="mt-1 w-full rounded border border-line bg-paper px-2 py-1 font-mono text-xs"
               />
             </label>
-            <button
-              type="button"
-              onClick={() => void verify()}
-              disabled={checking || !commit.trim()}
-              className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
-            >
-              {checking ? "Checking…" : "Check citation"}
-            </button>
+            <Help text="Asks the pod whether this commit is cited. The answer shows the citation or says it is not in the ledger.">
+              <button
+                type="button"
+                onClick={() => void verify()}
+                disabled={checking || !commit.trim()}
+                className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+              >
+                {checking ? "Checking…" : "Check citation"}
+              </button>
+            </Help>
           </div>
           {checkProblem ? (
             <div className="mt-3">
@@ -710,14 +733,16 @@ function SourcesBody({
 
       {canDeltas ? (
         <section data-testid="sources-resolution">
-          <h2 className="text-sm font-semibold">Decision changes</h2>
+          <h2 className="text-sm font-semibold">
+            <Help text="Decision deltas the pod recorded for one file through vant_resolution_list. Newest changes appear first.">Decision changes</Help>
+          </h2>
           <p className="mt-1 text-xs text-ink-soft">
             The pod records changes for one file at a time. Enter a file name to
             read its changes, or track a new change below as an operator.
           </p>
           <div className="mt-2 flex flex-wrap items-end gap-2">
             <label className="min-w-0 flex-1 text-xs font-medium">
-              File name
+              <Help text="Required. File name whose recorded decision changes you want to read.">File name</Help>
               <input
                 value={file}
                 onChange={(event) => setFile(event.target.value)}
@@ -725,14 +750,16 @@ function SourcesBody({
                 className="mt-1 w-full rounded border border-line bg-paper px-2 py-1 font-mono text-xs"
               />
             </label>
-            <button
-              type="button"
-              onClick={() => void loadDeltas()}
-              disabled={deltas.s === "loading" || !file.trim()}
-              className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
-            >
-              {deltas.s === "loading" ? "Loading…" : "Show changes"}
-            </button>
+            <Help text="Reads the pod's recorded decision changes for this file.">
+              <button
+                type="button"
+                onClick={() => void loadDeltas()}
+                disabled={deltas.s === "loading" || !file.trim()}
+                className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+              >
+                {deltas.s === "loading" ? "Loading…" : "Show changes"}
+              </button>
+            </Help>
           </div>
 
           {deltas.s === "idle" ? (
@@ -779,7 +806,9 @@ function SourcesBody({
                     {delta.branch ? ` · ${delta.branch}` : ""}
                   </p>
                   <details className="mt-1 text-[10px] text-ink-soft">
-                    <summary className="cursor-pointer">Details</summary>
+                    <summary className="cursor-pointer">
+                      <Help text="The full decision delta record from the pod, shown as returned.">Details</Help>
+                    </summary>
                     <pre className="mt-1 overflow-x-auto whitespace-pre-wrap break-words rounded bg-paper p-2 font-mono text-[10px]">
                       {rawText(delta.raw)}
                     </pre>

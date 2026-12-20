@@ -683,6 +683,7 @@ Experimental social, governance, and meta surfaces. Each is a real module with i
 | `vant theme` | The CLI/MCP rendering surface (show, status, set) - not a theme picker |
 | `vant branch` | Branch management (routes bin/branch-manager.js) |
 | `vant event` | Event bus (emit, listen, list, history, clear) |
+| `vant events` | Event-bus observability: tail the session sink, enable or disable recording, and show stats |
 | `vant qos` | Quality of service (status, limits, stats, reset) |
 | `vant rate` | Local QoS rate limiter (status, reset clientId) |
 | `vant nature` | The flywheel: `status` (momentum, threshold, last spark, cosmic posture), `config` (nature.* + entropy.cosmic), `info` |

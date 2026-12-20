@@ -9,6 +9,7 @@ import {
   toolsByPrefix,
 } from "../../frame/conn";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
+import { Help } from "../../frame/Tooltip";
 
 /**
  * Module: objects (catalog #34, route /objects; prd-web.md 4.4 B).
@@ -249,15 +250,17 @@ function hasListShape(raw: unknown): boolean {
 function Section({
   title,
   hint,
+  help,
   children,
 }: {
   title: string;
   hint?: string;
+  help?: string;
   children: ReactNode;
 }) {
   return (
     <section className="mt-6 min-w-0">
-      <h2 className="text-base font-semibold">{title}</h2>
+      <h2 className="text-base font-semibold">{help ? <Help text={help}>{title}</Help> : title}</h2>
       {hint ? <p className="mt-0.5 text-xs text-ink-soft">{hint}</p> : null}
       <div className="mt-3 min-w-0">{children}</div>
     </section>
@@ -292,17 +295,21 @@ function PortRow({
         {port.target}
       </span>
       {port.type === "object" ? (
-        <span className="shrink-0 text-[10px] text-ink-soft">Nested object</span>
+        <Help text="This port points at another object. Detaching it removes only this reference; the other object stays on the pod.">
+          <span className="shrink-0 text-[10px] text-ink-soft">Nested object</span>
+        </Help>
       ) : null}
       {canDetach ? (
-        <button
-          type="button"
-          onClick={() => onDetach(port.raw)}
-          disabled={busy}
-          className="shrink-0 rounded border border-line px-2 py-0.5 text-[11px] hover:bg-ink/5 disabled:opacity-50"
-        >
-          {busy ? "Removing…" : "Detach"}
-        </button>
+        <Help text="Remove this port reference from the object. The object and the target it points to are not deleted.">
+          <button
+            type="button"
+            onClick={() => onDetach(port.raw)}
+            disabled={busy}
+            className="shrink-0 rounded border border-line px-2 py-0.5 text-[11px] hover:bg-ink/5 disabled:opacity-50"
+          >
+            {busy ? "Removing…" : "Detach"}
+          </button>
+        </Help>
       ) : null}
     </li>
   );
@@ -397,14 +404,16 @@ export function ObjectChassis({
           <div className="flex shrink-0 flex-wrap items-center gap-1.5">
             {confirmDelete ? (
               <>
-                <button
-                  type="button"
-                  onClick={() => void remove()}
-                  disabled={actionBusy !== null}
-                  className="rounded border border-err/40 px-2 py-0.5 text-xs text-err hover:bg-err/5 disabled:opacity-50"
-                >
-                  {actionBusy === "delete" ? "Deleting…" : "Confirm delete"}
-                </button>
+                <Help text="Confirming deletes this object definition from the pod. Ports are removed with it; other objects stay. This cannot be undone.">
+                  <button
+                    type="button"
+                    onClick={() => void remove()}
+                    disabled={actionBusy !== null}
+                    className="rounded border border-err/40 px-2 py-0.5 text-xs text-err hover:bg-err/5 disabled:opacity-50"
+                  >
+                    {actionBusy === "delete" ? "Deleting…" : "Confirm delete"}
+                  </button>
+                </Help>
                 <button
                   type="button"
                   onClick={() => setConfirmDelete(false)}
@@ -415,14 +424,16 @@ export function ObjectChassis({
                 </button>
               </>
             ) : (
-              <button
-                type="button"
-                onClick={() => setConfirmDelete(true)}
-                disabled={actionBusy !== null}
-                className="rounded border border-line px-2 py-0.5 text-xs text-err hover:bg-err/5 disabled:opacity-50"
-              >
-                Delete object
-              </button>
+              <Help text="Ask the pod to delete this object definition. The first click asks for confirmation; the second sends the delete.">
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(true)}
+                  disabled={actionBusy !== null}
+                  className="rounded border border-line px-2 py-0.5 text-xs text-err hover:bg-err/5 disabled:opacity-50"
+                >
+                  Delete object
+                </button>
+              </Help>
             )}
           </div>
         ) : null}
@@ -430,7 +441,11 @@ export function ObjectChassis({
 
       {schema ? (
         <details className="mt-2 text-[10px] text-ink-soft">
-          <summary className="cursor-pointer">Display hint</summary>
+          <summary className="cursor-pointer">
+            <Help text="Optional display hint stored for this object. It can help a UI render the object and does not grant access.">
+              Display hint
+            </Help>
+          </summary>
           <pre className="mt-1 overflow-x-auto whitespace-pre-wrap break-words rounded bg-paper p-2 font-mono text-[10px]">
             {schema}
           </pre>
@@ -461,7 +476,9 @@ export function ObjectChassis({
       {canAttach ? (
         <div className="mt-3 flex min-w-0 flex-wrap items-end gap-2">
           <label className="text-xs text-ink-soft">
-            Port type
+            <Help text="Choose the kind of target this port points to, such as agent, tool, or file. The target field takes the matching ID or address.">
+              Port type
+            </Help>
             <select
               value={portType}
               onChange={(e) => setPortType(e.target.value)}
@@ -475,7 +492,9 @@ export function ObjectChassis({
             </select>
           </label>
           <label className="min-w-0 flex-1 text-xs text-ink-soft">
-            Target
+            <Help text="The target this port points to, such as an agent ID, a notes path, or a URL. The pod checks the target when you attach it.">
+              Target
+            </Help>
             <input
               value={portTarget}
               onChange={(e) => setPortTarget(e.target.value)}
@@ -487,14 +506,16 @@ export function ObjectChassis({
               className="mt-1 w-full min-w-0 rounded border border-line bg-paper px-2 py-1 font-mono text-xs text-ink"
             />
           </label>
-          <button
-            type="button"
-            onClick={() => void attach()}
-            disabled={actionBusy !== null || !portTarget.trim()}
-            className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
-          >
-            {actionBusy === "attach" ? "Attaching…" : "Attach port"}
-          </button>
+          <Help text="Add this type:target reference as a port on the object. The pod stores it or returns its refusal.">
+            <button
+              type="button"
+              onClick={() => void attach()}
+              disabled={actionBusy !== null || !portTarget.trim()}
+              className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+            >
+              {actionBusy === "attach" ? "Attaching…" : "Attach port"}
+            </button>
+          </Help>
         </div>
       ) : null}
 
@@ -580,14 +601,20 @@ function DefineFormPanel({ onDefined }: { onDefined: (notice: string) => void })
 
   return (
     <section className="mt-6 min-w-0 rounded-lg border border-line bg-surface p-4">
-      <h2 className="text-base font-semibold">Define object</h2>
+      <h2 className="text-base font-semibold">
+        <Help text="Create a named object on the pod with a kind, title, and optional ports. The ID is permanent; ports can be added or removed later.">
+          Define object
+        </Help>
+      </h2>
       <p className="mt-1 text-xs text-ink-soft">
         Create a named container on the pod. The ID is permanent; ports can be
         added or removed later.
       </p>
       <div className="mt-3 grid min-w-0 gap-2 sm:grid-cols-3">
         <label className="min-w-0 text-xs text-ink-soft" htmlFor="object-id">
-          Object ID
+          <Help text="Permanent object ID. Use 2 to 48 lowercase letters, numbers, or dashes, starting with a letter.">
+            Object ID
+          </Help>
           <input
             id="object-id"
             value={id}
@@ -598,7 +625,9 @@ function DefineFormPanel({ onDefined }: { onDefined: (notice: string) => void })
           />
         </label>
         <label className="min-w-0 text-xs text-ink-soft" htmlFor="object-kind">
-          Kind
+          <Help text="A short category for this object, such as service or team. Kind is shown as a badge and is stored by the pod.">
+            Kind
+          </Help>
           <input
             id="object-kind"
             value={kind}
@@ -609,7 +638,9 @@ function DefineFormPanel({ onDefined }: { onDefined: (notice: string) => void })
           />
         </label>
         <label className="min-w-0 text-xs text-ink-soft" htmlFor="object-title">
-          Title
+          <Help text="The display name for this object. Use a short human-readable title.">
+            Title
+          </Help>
           <input
             id="object-title"
             value={title}
@@ -620,7 +651,9 @@ function DefineFormPanel({ onDefined }: { onDefined: (notice: string) => void })
         </label>
       </div>
       <label className="mt-2 block min-w-0 text-xs text-ink-soft" htmlFor="object-attaches">
-        Ports (optional, one type:target per line)
+        <Help text="Optional list of ports, one type:target reference per line, for example agent:agent-1. Each line must include a type and a target; duplicates are ignored.">
+          Ports (optional, one type:target per line)
+        </Help>
         <textarea
           id="object-attaches"
           value={attaches}
@@ -631,14 +664,16 @@ function DefineFormPanel({ onDefined }: { onDefined: (notice: string) => void })
           className="mt-1 w-full min-w-0 rounded border border-line bg-paper px-2 py-1 font-mono text-xs text-ink"
         />
       </label>
-      <button
-        type="button"
-        onClick={() => void submit()}
-        disabled={busy}
-        className="mt-3 rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
-      >
-        {busy ? "Saving…" : "Define object"}
-      </button>
+      <Help text="Send the new object definition to the pod. The pod checks the ID and ports and returns its answer or a typed refusal.">
+        <button
+          type="button"
+          onClick={() => void submit()}
+          disabled={busy}
+          className="mt-3 rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+        >
+          {busy ? "Saving…" : "Define object"}
+        </button>
+      </Help>
       {error ? (
         <div className="mt-2">
           <Refusal error={error} />
@@ -699,15 +734,17 @@ function ObjectsBody({ caps }: { caps: string[] }) {
           </p>
         </div>
         {has(TOOLS.list) ? (
-          <button
-            type="button"
-            data-testid="objects-refresh"
-            onClick={() => setAttempt((n) => n + 1)}
-            disabled={loading}
-            className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
-          >
-            {loading ? "Refreshing…" : "Refresh list"}
-          </button>
+          <Help text="Read the object list again from the pod. It changes nothing.">
+            <button
+              type="button"
+              data-testid="objects-refresh"
+              onClick={() => setAttempt((n) => n + 1)}
+              disabled={loading}
+              className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+            >
+              {loading ? "Refreshing…" : "Refresh list"}
+            </button>
+          </Help>
         ) : null}
       </div>
 
@@ -724,6 +761,7 @@ function ObjectsBody({ caps }: { caps: string[] }) {
       <Section
         title="Objects"
         hint="Each object is a chassis row. Its ports are the typed references attached to it."
+        help="Each card is one object definition on the pod. Ports are typed references to an agent, tool, file, service, connector, relay, node, other object, link, or note."
       >
         {!has(TOOLS.list) ? (
           <p className="text-sm text-ink-soft">
@@ -768,7 +806,7 @@ export default function ObjectsModule() {
   if (!open) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">Objects</h1>
+        <h1 className="text-lg font-semibold"><Help text="Objects group the parts of a pod. Each object has a kind, a title, and typed ports that point to other pod parts. The pod stores the definitions; this page reads and manages them with an operator seat.">Objects</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         <div className="mt-4">
           <NotConnected why="No account is signed in yet. Sign in to see objects." />
@@ -780,7 +818,7 @@ export default function ObjectsModule() {
   if (!operatorSeat) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">Objects</h1>
+        <h1 className="text-lg font-semibold"><Help text="Objects group the parts of a pod. Each object has a kind, a title, and typed ports that point to other pod parts. The pod stores the definitions; this page reads and manages them with an operator seat.">Objects</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         <div className="mt-4 rounded-lg border border-line bg-surface p-4 text-sm">
           <p className="font-medium">Viewing objects needs admin access</p>
@@ -797,7 +835,7 @@ export default function ObjectsModule() {
     const error = toolsQ.error as ApiError;
     return (
       <div>
-        <h1 className="text-lg font-semibold">Objects</h1>
+        <h1 className="text-lg font-semibold"><Help text="Objects group the parts of a pod. Each object has a kind, a title, and typed ports that point to other pod parts. The pod stores the definitions; this page reads and manages them with an operator seat.">Objects</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         <div className="mt-4">
           {error.kind === "network" ? (
@@ -813,7 +851,7 @@ export default function ObjectsModule() {
   if (toolsQ.isPending) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">Objects</h1>
+        <h1 className="text-lg font-semibold"><Help text="Objects group the parts of a pod. Each object has a kind, a title, and typed ports that point to other pod parts. The pod stores the definitions; this page reads and manages them with an operator seat.">Objects</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         <div className="mt-4">
           <PanelSkeleton rows={3} />
@@ -828,7 +866,7 @@ export default function ObjectsModule() {
   if (caps.length === 0) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">Objects</h1>
+        <h1 className="text-lg font-semibold"><Help text="Objects group the parts of a pod. Each object has a kind, a title, and typed ports that point to other pod parts. The pod stores the definitions; this page reads and manages them with an operator seat.">Objects</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         <div className="mt-4">
           <NotConnected why="This account cannot use object actions on this pod. The pod may not offer them yet." />
@@ -839,7 +877,7 @@ export default function ObjectsModule() {
 
   return (
     <div>
-      <h1 className="text-lg font-semibold">Objects</h1>
+      <h1 className="text-lg font-semibold"><Help text="Objects group the parts of a pod. Each object has a kind, a title, and typed ports that point to other pod parts. The pod stores the definitions; this page reads and manages them with an operator seat.">Objects</Help></h1>
       <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
       <ObjectsBody caps={caps} />
     </div>

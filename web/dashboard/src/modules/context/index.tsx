@@ -6,6 +6,7 @@ import { ToolPage } from "../../frame/ToolPage";
 import { listFrom, ToolReadCard, useToolRead } from "../../frame/ToolRead";
 import { unwrapResult } from "../../lib/action-result";
 import { plainIslandLabel } from "../../lib/plain-display";
+import { Help } from "../../frame/Tooltip";
 import type { AccessTool, PodReadState } from "../../lib/tool-read";
 import { toolAccess } from "../workbench/model";
 
@@ -82,7 +83,13 @@ export function ContextCards({
   onRetry: () => void;
 }) {
   return (
-    <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    <>
+    <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-soft">
+      <Help text="context_inspect: whether a prompt context is cached, its token count, the brain it uses, and its layers.">Context state</Help>
+      <Help text="context_layers: the context layer names the pod reports for this brain.">Context layers</Help>
+      <Help text="vant_get_islands: the islands registered on this pod, which load as brain modules.">Islands</Help>
+    </p>
+    <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       <ToolReadCard
         tool="context_inspect"
         title="Context state"
@@ -127,6 +134,7 @@ export function ContextCards({
         )}
       </ToolReadCard>
     </div>
+    </>
   );
 }
 
@@ -156,20 +164,24 @@ export function ContextBody({ tools }: { tools: AccessTool[] }) {
   return (
     <div>
       <p className="mt-2 text-xs text-ink-soft">
-        <button
-          type="button"
-          onClick={refresh}
-          className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
-        >
-          Refresh
-        </button>
+        <Help text="Reads context_inspect, context_layers, and the island roster again from the pod.">
+          <button
+            type="button"
+            onClick={refresh}
+            className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
+          >
+            Refresh
+          </button>
+        </Help>
       </p>
       {!operatorSeat ? (
         <div
           className="mt-3 rounded-lg border border-line bg-surface p-4 text-sm"
           data-testid="context-guest-note"
         >
-          <p className="font-medium">Guest seat</p>
+          <p className="font-medium">
+            <Help text="A guest token that is not an operator seat can still read context_inspect. Layers and islands need an admin account with an active operator seat.">Guest seat</Help>
+          </p>
           <p className="mt-1 text-xs text-ink-soft">
             Non-operator guests see only context_inspect. Context layers and the island roster
             need an operator seat.

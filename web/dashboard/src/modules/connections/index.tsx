@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useOperatorSeat } from "../../frame/conn";
 import { AppLink } from "../../frame/AppLink";
 import { PermissionExplainer } from "../../frame/PermissionExplainer";
+import { Help } from "../../frame/Tooltip";
 import { ToolPage } from "../../frame/ToolPage";
 import { listFrom, ToolReadCard, useToolRead } from "../../frame/ToolRead";
 import { unwrapResult } from "../../lib/action-result";
@@ -155,20 +156,26 @@ export function ConnectionsBody({ tools }: { tools: AccessTool[] }) {
   return (
     <div>
       <p className="mt-2 text-xs text-ink-soft">
-        <button
-          type="button"
-          onClick={refresh}
-          className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
-        >
-          Refresh
-        </button>
+        <Help text="Reads providers, connectors, and sync status from the pod again.">
+          <button
+            type="button"
+            onClick={refresh}
+            className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
+          >
+            Refresh
+          </button>
+        </Help>
       </p>
       {!operatorSeat ? (
         <div
           className="mt-3 rounded-lg border border-line bg-surface p-4 text-sm"
           data-testid="connections-guest-note"
         >
-          <p className="font-medium">Guest seat</p>
+          <p className="font-medium">
+            <Help text="A guest seat can read what the pod allows to guests. Remote provider details and all connection writes need an operator seat on an admin account.">
+              Guest seat
+            </Help>
+          </p>
           <p className="mt-1 text-xs text-ink-soft">
             Non-operator guests see only read-class connector and sync answers. Remote provider
             reads and every write need an operator seat.
@@ -183,7 +190,9 @@ export function ConnectionsBody({ tools }: { tools: AccessTool[] }) {
         onRetry={refresh}
       />
       <p className="mt-4 text-xs text-ink-soft">
-        Writes stay in Tools: <AppLink to="/tools#vant_remote_addProvider">add provider</AppLink> ·{" "}
+        <Help text="Each link opens the Tools page at that action, where you review the arguments and confirm before the pod runs it.">
+          Writes stay in Tools:
+        </Help>{" "} <AppLink to="/tools#vant_remote_addProvider">add provider</AppLink> ·{" "}
         <AppLink to="/tools#vant_connector_connect">connect connector</AppLink> ·{" "}
         <AppLink to="/tools#vant_sync_pushAll">sync push</AppLink> ·{" "}
         <AppLink to="/tools#vant_sync_pullAny">sync pull</AppLink> ·{" "}

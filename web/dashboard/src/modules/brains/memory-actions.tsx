@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { exec } from "../../api";
 import { useOperatorSeat } from "../../frame/conn";
+import { Help } from "../../frame/Tooltip";
 import { actionErrorText, actionResult, type ActionResult } from "../../lib/action-result";
 
 /**
@@ -349,7 +350,9 @@ export function MemoryPanel({
       className="mt-2 rounded-lg border border-line bg-surface p-4"
       data-testid="memory-panel"
     >
-      <h2 className="text-sm font-semibold">Memory</h2>
+      <Help text="Recall learned documents and state, locate geometric addresses, and read memory stats. Memory writes need review and an operator seat.">
+        <h2 className="text-sm font-semibold">Memory</h2>
+      </Help>
       <p className="mt-1 text-xs text-ink-soft">
         Recall learned documents and state, locate geometric addresses, and read memory
         stats. Memory writes need review; every memory tool is write-class at the guest
@@ -373,7 +376,9 @@ export function MemoryPanel({
       {active ? (
         <>
           <label className={FIELD_LABEL}>
-            Action
+            <Help text="Choose the memory action. Write actions ask for review and confirmation.">
+              <span>Action</span>
+            </Help>
             <select
               value={active.action}
               onChange={(event) => {
@@ -394,11 +399,13 @@ export function MemoryPanel({
 
           {active.action === "recall" || active.action === "query" || active.action === "learn" ? (
             <label className={FIELD_LABEL}>
-              {active.action === "learn"
-                ? "Document key (category/key)"
-                : active.action === "query"
-                  ? "Document key"
-                  : "State key"}
+              <Help text={active.action === "learn" ? "Document key as safe path segments, such as learnings/notes. Required." : active.action === "query" ? "Key of the learned document to query. Required." : "Key of the state value to recall. Required."}>
+                <span>{active.action === "learn"
+                  ? "Document key (category/key)"
+                  : active.action === "query"
+                    ? "Document key"
+                    : "State key"}</span>
+              </Help>
               <input
                 value={fields.key ?? ""}
                 onChange={(event) => setField("key", event.target.value)}
@@ -412,7 +419,9 @@ export function MemoryPanel({
             <>
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className={FIELD_LABEL}>
-                  State key
+                  <Help text="Key for this state value. Required.">
+                    <span>State key</span>
+                  </Help>
                   <input
                     value={fields.key ?? ""}
                     onChange={(event) => setField("key", event.target.value)}
@@ -421,7 +430,9 @@ export function MemoryPanel({
                   />
                 </label>
                 <label className={FIELD_LABEL}>
-                  Workspace (optional)
+                  <Help text="Workspace that scopes this state value. Optional; blank uses the current workspace identity.">
+                    <span>Workspace (optional)</span>
+                  </Help>
                   <input
                     value={fields.workspace ?? ""}
                     onChange={(event) => setField("workspace", event.target.value)}
@@ -431,7 +442,9 @@ export function MemoryPanel({
                 </label>
               </div>
               <label className={FIELD_LABEL}>
-                Value
+                <Help text="Value to store for this key. Required.">
+                  <span>Value</span>
+                </Help>
                 <textarea
                   rows={3}
                   value={fields.value ?? ""}
@@ -441,7 +454,9 @@ export function MemoryPanel({
                 />
               </label>
               <label className={FIELD_LABEL}>
-                TTL in milliseconds (optional)
+                <Help text="Optional time to live in milliseconds. Leave blank to use the pod default. Must be greater than zero.">
+                  <span>TTL in milliseconds (optional)</span>
+                </Help>
                 <input
                   value={fields.ttl ?? ""}
                   onChange={(event) => setField("ttl", event.target.value)}
@@ -460,7 +475,9 @@ export function MemoryPanel({
           {active.action === "recall" ? (
             <>
               <label className={FIELD_LABEL}>
-                Workspace (optional)
+                <Help text="Workspace that scopes this recall. Optional; blank uses the current workspace identity.">
+                  <span>Workspace (optional)</span>
+                </Help>
                 <input
                   value={fields.workspace ?? ""}
                   onChange={(event) => setField("workspace", event.target.value)}
@@ -477,7 +494,9 @@ export function MemoryPanel({
           {active.action === "learn" ? (
             <>
               <label className={FIELD_LABEL}>
-                Content (stored as markdown)
+                <Help text="Document content stored as markdown under the document key. Required.">
+                  <span>Content (stored as markdown)</span>
+                </Help>
                 <textarea
                   rows={7}
                   value={fields.content ?? ""}
@@ -488,7 +507,9 @@ export function MemoryPanel({
                 />
               </label>
               <label className={FIELD_LABEL}>
-                TTL in milliseconds (optional)
+                <Help text="Optional time to live in milliseconds. Leave blank to use the pod default. Must be greater than zero.">
+                  <span>TTL in milliseconds (optional)</span>
+                </Help>
                 <input
                   value={fields.ttl ?? ""}
                   onChange={(event) => setField("ttl", event.target.value)}
@@ -503,7 +524,9 @@ export function MemoryPanel({
           {active.action === "address" ? (
             <>
               <label className={FIELD_LABEL}>
-                Data (JSON or text)
+                <Help text="Data to store at a new geometric address. JSON is parsed first; other text is stored as a string. Required.">
+                  <span>Data (JSON or text)</span>
+                </Help>
                 <textarea
                   rows={5}
                   value={fields.data ?? ""}
@@ -522,7 +545,9 @@ export function MemoryPanel({
 
           {active.action === "locate" ? (
             <label className={FIELD_LABEL}>
-              Barcode
+              <Help text="Geometric address barcode to locate, shaped like 9-NNNNN-NNNNN-N. Required.">
+                <span>Barcode</span>
+              </Help>
               <input
                 value={fields.barcode ?? ""}
                 onChange={(event) => setField("barcode", event.target.value)}
@@ -533,34 +558,42 @@ export function MemoryPanel({
           ) : null}
 
           {active.action === "stats" ? (
-            <p className="mt-3 rounded border border-line bg-paper p-3 text-xs text-ink-soft">
-              Reads semantic totals, learned document count, state cache size, and load
-              error state from the pod.
-            </p>
+            <Help text="Reads semantic totals, learned document count, state cache size, and load error state from the pod.">
+              <p className="mt-3 rounded border border-line bg-paper p-3 text-xs text-ink-soft">
+                Reads semantic totals, learned document count, state cache size, and load
+                error state from the pod.
+              </p>
+            </Help>
           ) : null}
 
           {active.action === "clear" ? (
-            <p className="mt-3 rounded border border-line bg-paper p-3 text-xs text-ink-soft">
-              Clears the pod&apos;s memory store for this brain: semantic experiences and
-              cached state are cleared, then the cleared store is saved. Learned markdown
-              documents stay on disk.
-            </p>
+            <Help text="Clears the pod's memory store for this brain: semantic experiences and cached state are cleared, then the cleared store is saved. Learned markdown documents stay on disk. This cannot be undone from the dashboard.">
+              <p className="mt-3 rounded border border-line bg-paper p-3 text-xs text-ink-soft">
+                Clears the pod&apos;s memory store for this brain: semantic experiences and
+                cached state are cleared, then the cleared store is saved. Learned markdown
+                documents stay on disk.
+              </p>
+            </Help>
           ) : null}
 
           {warning ? (
-            <p className="mt-3 rounded border border-err/40 bg-err/10 p-2 text-xs text-err">
-              {warning}
-            </p>
+            <Help text={warning}>
+              <p className="mt-3 rounded border border-err/40 bg-err/10 p-2 text-xs text-err">
+                {warning}
+              </p>
+            </Help>
           ) : null}
 
-          <button
-            type="button"
-            onClick={() => void run()}
-            disabled={busy}
-            className="mt-3 rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep disabled:opacity-50"
-          >
-            {buttonText}
-          </button>
+          <Help text={needsConfirm ? "Write actions ask for review first. The confirm click sends the action to the pod." : "Send this read action to the pod and show its answer below."}>
+            <button
+              type="button"
+              onClick={() => void run()}
+              disabled={busy}
+              className="mt-3 rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep disabled:opacity-50"
+            >
+              {buttonText}
+            </button>
+          </Help>
           {out ? (
             <pre
               role={out.bad ? "alert" : "status"}

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { exec } from "../../api";
 import { EmptyState } from "../../frame/ui";
+import { Help } from "../../frame/Tooltip";
 
 /**
  * THE LEDGER VIEW (issue #463, the read half — prd-web.md's "UI surface for
@@ -114,7 +115,7 @@ export function lineageEntries(L: LineageBlock): LineageEntry[] {
   return out;
 }
 
-function Stat({ k, v, title, tone }: { k: string; v: string; title?: string; tone?: "err" }) {
+function Stat({ k, v, title, tone }: { k: React.ReactNode; v: string; title?: string; tone?: "err" }) {
   return (
     <div>
       <dt className="text-[10px] uppercase tracking-wide text-ink-soft">{k}</dt>
@@ -159,7 +160,9 @@ export function LineageView({ status, raw }: { status: TravelerStatusOut; raw?: 
         />
         {raw ? (
           <details className="mt-2">
-            <summary className="cursor-pointer text-xs text-ink-soft">Raw answer from the pod</summary>
+            <summary className="cursor-pointer text-xs text-ink-soft">
+              <Help text="The exact traveler_status answer from the pod, unedited.">Raw answer from the pod</Help>
+            </summary>
             <pre className="mt-1 max-h-60 overflow-auto whitespace-pre-wrap rounded bg-surface p-2 font-mono text-[11px]">
               {raw}
             </pre>
@@ -181,10 +184,10 @@ export function LineageView({ status, raw }: { status: TravelerStatusOut; raw?: 
   return (
     <div className="mt-3 space-y-2 text-sm">
       <dl className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">
-        <Stat k="packet" v={id ? `${id.slice(0, 12)}…` : "—"} title={id ?? undefined} />
-        <Stat k="landings here" v={String(rows.length)} />
-        <Stat k="highest step" v={String(maxSeq)} />
-        <Stat k="missing steps" v={String(gaps.length)} tone={gaps.length ? "err" : undefined} />
+        <Stat k={<Help text="The packet's content address. The short form is shown here; hover for the full address.">packet</Help>} v={id ? `${id.slice(0, 12)}…` : "—"} title={id ?? undefined} />
+        <Stat k={<Help text="Number of verified station landings this brain recorded for this packet.">landings here</Help>} v={String(rows.length)} />
+        <Stat k={<Help text="The highest step number in the recorded lineage, including gaps.">highest step</Help>} v={String(maxSeq)} />
+        <Stat k={<Help text="Step numbers the pod names as missing landings. These stay visible in the ledger and are never filled in.">missing steps</Help>} v={String(gaps.length)} tone={gaps.length ? "err" : undefined} />
       </dl>
 
       {L.bodyMissing === true && (
@@ -257,7 +260,7 @@ export function LineageView({ status, raw }: { status: TravelerStatusOut; raw?: 
       {raw ? (
         <details>
           <summary className="cursor-pointer text-xs text-ink-soft">
-            Raw answer from the pod
+            <Help text="The exact traveler_status answer from the pod, unedited.">Raw answer from the pod</Help>
           </summary>
           <pre className="mt-1 max-h-60 overflow-auto whitespace-pre-wrap rounded bg-surface p-2 font-mono text-[11px]">
             {raw}

@@ -3,6 +3,7 @@ import { ApiError, exec } from "../api";
 import { NotConnected } from "./conn";
 import { Refusal } from "./Refusal";
 import { PermissionExplainer } from "./PermissionExplainer";
+import { Help } from "./Tooltip";
 import {
   readToolState,
   type PodReadState,
@@ -81,7 +82,9 @@ export function ToolReadCard<T>({
 }) {
   return (
     <div className="rounded-lg border border-line bg-surface p-3 text-sm" data-testid={testId}>
-      <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-soft">{title}</h3>
+      <Help text={`This card reads ${tool} from the pod through the active seat. It shows the pod's real answer, an honest empty state, or the typed refusal.`}>
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-soft">{title}</h3>
+      </Help>
       {state.s === "loading" ? (
         <p className="mt-2 text-xs text-ink-soft" data-testid={`${testId}-loading`}>
           Reading {tool}…

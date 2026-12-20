@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import { exec, ApiError } from "../api";
 import { classifyRows, type ClassifiedRow, type ClassifiedRows } from "../lib/status-result";
+import { Help } from "./Tooltip";
 
 /**
  * The ONE tool-call panel (owner directive: no fakery, one shared
@@ -205,27 +206,33 @@ export function ToolCall({
       }`}
     >
       <summary className="flex cursor-pointer flex-wrap items-baseline gap-2 text-xs font-medium">
-        <span>{label ?? name}</span>
+        <Help text={`This panel calls the pod tool ${name}. It sends the arguments you enter and shows the real answer or typed refusal. ${description ? description : "Open it to review arguments and run the action."}`}>
+          <span>{label ?? name}</span>
+        </Help>
         {label ? <span className="font-mono text-[10px] font-normal text-ink-soft">· {name}</span> : null}
         {risk ? (
-          <span
-            data-testid={`tool-risk-${name}`}
-            className="rounded-full border border-line bg-paper px-2 py-0.5 text-[10px] font-normal text-ink-soft"
-          >
-            {risk}
-          </span>
+          <Help text={isRiskyRisk(risk) ? `The door classifies this tool as ${risk}. Non-read actions need review and confirmation before they run.` : "The door classifies this tool as read. It does not change pod state."}>
+            <span
+              data-testid={`tool-risk-${name}`}
+              className="rounded-full border border-line bg-paper px-2 py-0.5 text-[10px] font-normal text-ink-soft"
+            >
+              {risk}
+            </span>
+          </Help>
         ) : null}
         {typeof allowed === "boolean" ? (
-          <span
-            data-testid={`tool-seat-${name}`}
-            className={
-              allowed
-                ? "rounded-full border border-moss/40 bg-moss/10 px-2 py-0.5 text-[10px] font-normal text-moss"
-                : "rounded-full border border-err/40 bg-err/10 px-2 py-0.5 text-[10px] font-normal text-err"
-            }
-          >
-            {allowed ? "Allowed" : "Refused"}
-          </span>
+          <Help text={allowed ? "The active seat can call this tool. The pod still checks the call when you run it." : "The active seat cannot call this tool. Sign in with an admin account and bind an operator seat, or use a seat whose role covers it."}>
+            <span
+              data-testid={`tool-seat-${name}`}
+              className={
+                allowed
+                  ? "rounded-full border border-moss/40 bg-moss/10 px-2 py-0.5 text-[10px] font-normal text-moss"
+                  : "rounded-full border border-err/40 bg-err/10 px-2 py-0.5 text-[10px] font-normal text-err"
+              }
+            >
+              {allowed ? "Allowed" : "Refused"}
+            </span>
+          </Help>
         ) : null}
         {onToggleFavorite ? (
           <button
@@ -255,9 +262,11 @@ export function ToolCall({
         ) : null}
       </summary>
       {description ? <p className="mt-1 text-xs text-ink-soft">{description}</p> : null}
-      <label htmlFor={argsId} className="mt-2 block text-xs font-medium text-ink-soft">
-        Arguments (JSON)
-      </label>
+      <Help text={`Enter a JSON object for the arguments ${name} expects. An empty object sends no arguments. The pod validates the shape and refuses a wrong one with a typed code.`}>
+        <label htmlFor={argsId} className="mt-2 block text-xs font-medium text-ink-soft">
+          Arguments (JSON)
+        </label>
+      </Help>
       <textarea
         id={argsId}
         rows={3}
@@ -270,23 +279,27 @@ export function ToolCall({
         className="mt-1 w-full rounded border border-line bg-paper p-2 font-mono text-xs"
       />
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={() => void copy(requestCopyText(name, args))}
-          data-testid={`tool-copy-request-${name}`}
-          className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
-        >
-          Copy request
-        </button>
-        {out ? (
+        <Help text={args.trim() && !args.trim().startsWith("{") ? "Copies the tool name and the raw argument text as a request you can inspect or paste elsewhere." : `Copies the tool name ${name} and the current arguments as one JSON request. Nothing is sent.`}>
           <button
             type="button"
-            onClick={() => void copy(out.text)}
-            data-testid={`tool-copy-result-${name}`}
+            onClick={() => void copy(requestCopyText(name, args))}
+            data-testid={`tool-copy-request-${name}`}
             className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
           >
-            Copy result
+            Copy request
           </button>
+        </Help>
+        {out ? (
+          <Help text="Copies the result text shown below. Nothing is sent to the pod.">
+            <button
+              type="button"
+              onClick={() => void copy(out.text)}
+              data-testid={`tool-copy-result-${name}`}
+              className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
+            >
+              Copy result
+            </button>
+          </Help>
         ) : null}
         {copyNote ? (
           <span role="status" className="text-xs text-ink-soft">
@@ -295,24 +308,28 @@ export function ToolCall({
         ) : null}
       </div>
       {risky && confirming ? (
-        <p
-          role="alert"
-          data-testid={`tool-confirm-note-${name}`}
-          className="mt-2 rounded border border-err/40 bg-err/5 px-2 py-1.5 text-xs text-err"
-        >
-          This is a {risk} action. Review the arguments, then confirm to run it.
-        </p>
+        <Help text={`This ${risk} action changes or asks for data beyond a plain read. The first click only reviews the arguments. Confirm run sends exactly those arguments to the pod, and the door still checks the seat and tool tier.`}>
+          <p
+            role="alert"
+            data-testid={`tool-confirm-note-${name}`}
+            className="mt-2 rounded border border-err/40 bg-err/5 px-2 py-1.5 text-xs text-err"
+          >
+            This is a {risk} action. Review the arguments, then confirm to run it.
+          </p>
+        </Help>
       ) : null}
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={onRunClick}
-          disabled={busy}
-          data-testid={`tool-run-${name}`}
-          className="rounded bg-accent px-2.5 py-1 text-xs text-paper hover:bg-accent-deep disabled:opacity-50"
-        >
-          {busy ? "Running…" : risky ? (confirming ? "Confirm run" : "Review action") : "Run action"}
-        </button>
+        <Help text={risky ? (confirming ? `Runs the ${risk} action with the arguments shown above. Review them first and cancel if anything is wrong.` : `Opens a review step for this ${risk} action. Nothing runs until you confirm.`) : `Runs this read action now with the arguments shown above.`}>
+          <button
+            type="button"
+            onClick={onRunClick}
+            disabled={busy}
+            data-testid={`tool-run-${name}`}
+            className="rounded bg-accent px-2.5 py-1 text-xs text-paper hover:bg-accent-deep disabled:opacity-50"
+          >
+            {busy ? "Running…" : risky ? (confirming ? "Confirm run" : "Review action") : "Run action"}
+          </button>
+        </Help>
         {risky && confirming ? (
           <button
             type="button"
@@ -325,7 +342,9 @@ export function ToolCall({
       </div>
       {out ? (
         <div aria-live="polite">
-          <p className="mt-3 text-xs font-medium text-ink-soft">Result</p>
+          <Help text={`The pod's real answer for ${name}. A refusal keeps its typed code, reason, and any retry hint instead of looking like a success.`}>
+            <p className="mt-3 text-xs font-medium text-ink-soft">Result</p>
+          </Help>
           <pre
             className={`mt-1 overflow-auto rounded border p-3 font-mono text-xs ${out.bad ? "border-err/40" : "border-line"}`}
           >

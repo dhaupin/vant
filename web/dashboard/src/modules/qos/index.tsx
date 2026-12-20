@@ -3,6 +3,7 @@ import { ApiError, exec } from "../../api";
 import { Refusal } from "../../frame/Refusal";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery } from "../../frame/conn";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
+import { Help } from "../../frame/Tooltip";
 
 /**
  * Module: qos. A read-only view of the pod's quality-of-service state: active
@@ -14,6 +15,9 @@ const TOOL = "qos_status";
 
 const INTRO =
   "Quality of service keeps the pod from taking too much work at once. This page shows current activity, the circuit breaker, and the limits.";
+
+const HEADER_HELP =
+  "QoS limits how much work the pod takes at once and pauses failing upstream calls with a circuit breaker. This page reads the live state; limits change on the pod host.";
 
 export interface QosCircuit {
   open: boolean | null;
@@ -165,19 +169,23 @@ function asError(error: unknown): ApiError | { message: string } {
     : { message: error instanceof Error ? error.message : "The pod did not answer." };
 }
 
-function SummaryTile({ label, value }: { label: string; value: string }) {
+function SummaryTile({ label, value, help }: { label: string; value: string; help?: string }) {
   return (
     <div className="min-w-0 rounded-lg border border-line bg-surface p-3">
-      <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">{label}</p>
+      <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
+        {help ? <Help text={help}>{label}</Help> : label}
+      </p>
       <p className="mt-1 break-words text-lg font-semibold tabular-nums">{value}</p>
     </div>
   );
 }
 
-function Fact({ label, value }: { label: string; value: string }) {
+function Fact({ label, value, help }: { label: string; value: string; help?: string }) {
   return (
     <div className="min-w-0 rounded-lg border border-line bg-surface p-3">
-      <dt className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">{label}</dt>
+      <dt className="text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
+        {help ? <Help text={help}>{label}</Help> : label}
+      </dt>
       <dd className="mt-1 break-words text-sm font-medium">{value}</dd>
     </div>
   );
@@ -230,18 +238,22 @@ function QosBody() {
     <div>
       <div className="mt-4 flex flex-wrap items-start justify-between gap-3">
         <p className="min-w-0 flex-1 text-xs text-ink-soft">
-          This is the pod process's current rate and circuit state. It is not a
-          history of past refusals.
+          <Help text="These values describe the pod process right now. They are not a log or a count of past refusals.">
+            This is the pod process's current rate and circuit state. It is not a
+            history of past refusals.
+          </Help>
         </p>
-        <button
-          type="button"
-          data-testid="qos-refresh"
-          onClick={refresh}
-          disabled={state.s === "loading"}
-          className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
-        >
-          {state.s === "loading" ? "Refreshing…" : "Refresh"}
-        </button>
+        <Help text="Reads the current QoS state from the pod again.">
+          <button
+            type="button"
+            data-testid="qos-refresh"
+            onClick={refresh}
+            disabled={state.s === "loading"}
+            className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-50"
+          >
+            {state.s === "loading" ? "Refreshing…" : "Refresh"}
+          </button>
+        </Help>
       </div>
 
       {state.s === "loading" ? (
@@ -264,24 +276,56 @@ function QosBody() {
 
       {state.s === "ok" && data ? (
         <div className="mt-4 grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-4">
-          <SummaryTile label="Active operations" value={formatCount(data.active)} />
-          <SummaryTile label="Can take work" value={proceedLabel(data.canProceed)} />
-          <SummaryTile label="Circuit" value={circuitLabel(data.circuit.open)} />
-          <SummaryTile label="Recent failures" value={formatCount(data.circuit.failures)} />
+          <SummaryTile
+            label="Active operations"
+            help="Operations running in the pod process right now."
+            value={formatCount(data.active)}
+          />
+          <SummaryTile
+            label="Can take work"
+            help="Yes means the concurrency limit and circuit breaker allow a new operation right now."
+            value={proceedLabel(data.canProceed)}
+          />
+          <SummaryTile
+            label="Circuit"
+            help="Closed lets calls pass. Open means the pod paused failing upstream calls until the breaker closes again."
+            value={circuitLabel(data.circuit.open)}
+          />
+          <SummaryTile
+            label="Recent failures"
+            help="Failures counted in the current breaker window before the breaker opens."
+            value={formatCount(data.circuit.failures)}
+          />
         </div>
       ) : null}
 
       <section className="mt-6 min-w-0" data-testid="qos-circuit">
-        <h2 className="text-base font-semibold">Circuit breaker</h2>
+        <h2 className="text-base font-semibold">
+          <Help text="The breaker counts failures inside a time window. At the threshold it opens and refuses new upstream calls until the window passes.">
+            Circuit breaker
+          </Help>
+        </h2>
         <p className="mt-0.5 text-xs text-ink-soft">
           When too many calls fail in the window, the pod pauses upstream calls
           until the breaker closes again.
         </p>
         {data ? (
           <dl className="mt-3 grid min-w-0 gap-2 sm:grid-cols-3">
-            <Fact label="State" value={circuitLabel(data.circuit.open)} />
-            <Fact label="Failures in window" value={formatCount(data.circuit.failures)} />
-            <Fact label="Last failure" value={formatTime(data.circuit.lastFailure)} />
+            <Fact
+              label="State"
+              help="Open means the breaker is pausing calls. Closed means calls are allowed."
+              value={circuitLabel(data.circuit.open)}
+            />
+            <Fact
+              label="Failures in window"
+              help="Failures recorded since the breaker window started."
+              value={formatCount(data.circuit.failures)}
+            />
+            <Fact
+              label="Last failure"
+              help="When the pod last recorded a failure for the breaker. Never means none is recorded."
+              value={formatTime(data.circuit.lastFailure)}
+            />
           </dl>
         ) : (
           <p className="mt-2 text-sm text-ink-soft">Circuit state is not loaded yet.</p>
@@ -289,20 +333,41 @@ function QosBody() {
       </section>
 
       <section className="mt-6 min-w-0" data-testid="qos-limits">
-        <h2 className="text-base font-semibold">Limits</h2>
+        <h2 className="text-base font-semibold">
+          <Help text="These caps come from the pod host configuration. Change them on the host, then refresh this page.">
+            Limits
+          </Help>
+        </h2>
         <p className="mt-0.5 text-xs text-ink-soft">
           Current caps for at once work, failure count, timeout, and input size.
         </p>
         {data ? (
           <dl className="mt-3 grid min-w-0 gap-2 sm:grid-cols-3">
-            <Fact label="Max concurrent operations" value={formatCount(data.limits.maxConcurrent)} />
-            <Fact label="Failure threshold" value={formatCount(data.limits.failureThreshold)} />
+            <Fact
+              label="Max concurrent operations"
+              help="How many operations the pod will run at the same time before new work waits."
+              value={formatCount(data.limits.maxConcurrent)}
+            />
+            <Fact
+              label="Failure threshold"
+              help="The number of failures inside the window that opens the circuit breaker."
+              value={formatCount(data.limits.failureThreshold)}
+            />
             <Fact
               label="Failure window"
+              help="How long failures stay in the breaker count."
               value={formatDuration(data.limits.failureWindowMs)}
             />
-            <Fact label="Default timeout" value={formatDuration(data.limits.defaultTimeoutMs)} />
-            <Fact label="Max input size" value={formatBytes(data.maxInputSize)} />
+            <Fact
+              label="Default timeout"
+              help="How long the pod waits for one operation before it stops waiting."
+              value={formatDuration(data.limits.defaultTimeoutMs)}
+            />
+            <Fact
+              label="Max input size"
+              help="The largest input payload the pod accepts for one call."
+              value={formatBytes(data.maxInputSize)}
+            />
           </dl>
         ) : (
           <p className="mt-2 text-sm text-ink-soft">Limits are not loaded yet.</p>
@@ -310,7 +375,11 @@ function QosBody() {
       </section>
 
       <section className="mt-6 min-w-0 rounded-lg border border-line bg-surface p-4 text-sm">
-        <h2 className="font-semibold">Changes stay on the pod host</h2>
+        <h2 className="font-semibold">
+          <Help text="This page is read-only on purpose. Edit the pod host configuration, then refresh here.">
+            Changes stay on the pod host
+          </Help>
+        </h2>
         <p className="mt-1 text-ink-soft">
           This page only reads the current quality-of-service state. Change limits
           in the pod host configuration, then refresh this page.
@@ -328,7 +397,7 @@ export default function QosModule() {
   if (!open) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">QoS</h1>
+        <h1 className="text-lg font-semibold"><Help text={HEADER_HELP}>QoS</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         <div className="mt-4">
           <NotConnected why="No account is signed in yet. Sign in to see quality-of-service status." />
@@ -340,7 +409,7 @@ export default function QosModule() {
   if (!operatorSeat) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">QoS</h1>
+        <h1 className="text-lg font-semibold"><Help text={HEADER_HELP}>QoS</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         <div className="mt-4 rounded-lg border border-line bg-surface p-4 text-sm">
           <p className="font-medium">Viewing QoS status needs admin access</p>
@@ -358,7 +427,7 @@ export default function QosModule() {
     if (error.kind === "network") {
       return (
         <div>
-          <h1 className="text-lg font-semibold">QoS</h1>
+          <h1 className="text-lg font-semibold"><Help text={HEADER_HELP}>QoS</Help></h1>
           <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
           <div className="mt-4">
             <NotConnected why="The pod is not reachable, so quality-of-service status cannot be shown." />
@@ -368,7 +437,7 @@ export default function QosModule() {
     }
     return (
       <div>
-        <h1 className="text-lg font-semibold">QoS</h1>
+        <h1 className="text-lg font-semibold"><Help text={HEADER_HELP}>QoS</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         <div className="mt-4">
           <Refusal error={error} onRetry={() => toolsQ.refetch()} />
@@ -380,7 +449,7 @@ export default function QosModule() {
   if (toolsQ.isPending) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">QoS</h1>
+        <h1 className="text-lg font-semibold"><Help text={HEADER_HELP}>QoS</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         <div className="mt-4">
           <PanelSkeleton rows={3} />
@@ -395,7 +464,7 @@ export default function QosModule() {
   if (!names.includes(TOOL)) {
     return (
       <div>
-        <h1 className="text-lg font-semibold">QoS</h1>
+        <h1 className="text-lg font-semibold"><Help text={HEADER_HELP}>QoS</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         <div className="mt-4" data-testid="qos-unavailable">
           <EmptyState
@@ -414,7 +483,7 @@ export default function QosModule() {
 
   return (
     <div>
-      <h1 className="text-lg font-semibold">QoS</h1>
+      <h1 className="text-lg font-semibold"><Help text={HEADER_HELP}>QoS</Help></h1>
       <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
       <QosBody />
     </div>

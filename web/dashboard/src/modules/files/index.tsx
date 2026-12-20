@@ -6,6 +6,7 @@ import { AppLink } from "../../frame/AppLink";
 import { PermissionExplainer } from "../../frame/PermissionExplainer";
 import { ToolPage } from "../../frame/ToolPage";
 import { ToolReadCard, useToolRead } from "../../frame/ToolRead";
+import { Help } from "../../frame/Tooltip";
 import {
   toolAccess,
   type AccessTool,
@@ -43,7 +44,11 @@ export function FilesGuestGate() {
       className="mt-4 rounded-lg border border-line bg-surface p-4 text-sm"
       data-testid="files-guest-gate"
     >
-      <p className="font-medium">Files needs an operator seat</p>
+      <p className="font-medium">
+        <Help text="Files reads models storage and manages tmp files through operator-only tools. A guest seat cannot use this page; bind an operator seat from an admin account in Settings.">
+          Files needs an operator seat
+        </Help>
+      </p>
       <p className="mt-1 text-xs text-ink-soft">
         Files uses an operator-only page. A non-operator guest cannot list, read, put, delete, or
         clear storage and tmp files here. Sign in with an admin account and bind an operator seat
@@ -64,7 +69,9 @@ export function StorageEntries({
   if (entries.length === 0) {
     return (
       <p className="text-xs text-ink-soft" data-testid="files-storage-empty">
-        No entries reported in this directory.
+        <Help text="The pod returned no files in this directory. Check the directory path, or confirm the files exist under the pod's models root.">
+          No entries reported in this directory.
+        </Help>
       </p>
     );
   }
@@ -105,7 +112,9 @@ export function TmpEntries({
   if (files.length === 0) {
     return (
       <p className="text-xs text-ink-soft" data-testid="files-tmp-empty">
-        No files reported in this tmp space.
+        <Help text="The pod returned no files in this tmp space. Choose the other space or write a file with the Put form.">
+          No files reported in this tmp space.
+        </Help>
       </p>
     );
   }
@@ -449,7 +458,7 @@ export function FilesOperatorBody({ tools }: { tools: AccessTool[] }) {
 
   return (
     <div>
-      <p className="mt-2 text-xs text-ink-soft">
+      <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-soft">
         <button
           type="button"
           onClick={refreshAll}
@@ -457,13 +466,20 @@ export function FilesOperatorBody({ tools }: { tools: AccessTool[] }) {
         >
           Refresh
         </button>
+        <Help text="Reads the storage list, tmp list, the open preview, and the dashboard display setting again. It does not change any file.">
+          <span>Refresh reloads every list and preview on this page.</span>
+        </Help>
       </p>
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <section
           className="rounded-lg border border-line bg-surface p-4"
           data-testid="files-storage-panel"
         >
-          <h2 className="text-sm font-semibold">Storage</h2>
+          <h2 className="text-sm font-semibold">
+            <Help text="Read-only view of files under the pod's models directory. Reads stay inside the models root and secret-looking JSON fields are redacted by the pod.">
+              Storage
+            </Help>
+          </h2>
           <p className="mt-1 text-xs text-ink-soft">
             Read files under <span className="font-mono">models/</span>. Paths are relative to{" "}
             <span className="font-mono">models/</span>; the pod confines reads to the models root
@@ -477,7 +493,9 @@ export function FilesOperatorBody({ tools }: { tools: AccessTool[] }) {
             }}
           >
             <label className="flex-1 text-xs text-ink-soft">
-              Directory under models
+              <Help text="Folder under models to list, for example public or private/vant. Leave it empty to list the models root.">
+                Directory under models
+              </Help>
               <input
                 value={dirInput}
                 onChange={(event) => setDirInput(event.target.value)}
@@ -522,7 +540,9 @@ export function FilesOperatorBody({ tools }: { tools: AccessTool[] }) {
             }}
           >
             <label className="flex-1 text-xs text-ink-soft">
-              File path under models
+              <Help text="Path to one file under models, for example public/vant/identity.md. The pod refuses paths outside the models root.">
+                File path under models
+              </Help>
               <input
                 value={fileInput}
                 onChange={(event) => setFileInput(event.target.value)}
@@ -545,8 +565,10 @@ export function FilesOperatorBody({ tools }: { tools: AccessTool[] }) {
           ) : null}
           {!showPrivateModels ? (
             <p className="mt-2 text-[11px] text-ink-soft" data-testid="files-private-hidden">
-              Private models are hidden by the dashboard setting. An admin or operator can change
-              this in Settings.
+              <Help text="The show private models display setting is off for this property. Only an admin account with an active operator seat can change it in Settings.">
+                Private models are hidden by the dashboard setting. An admin or operator can change
+                this in Settings.
+              </Help>
             </p>
           ) : null}
           <div className="mt-3">
@@ -566,14 +588,20 @@ export function FilesOperatorBody({ tools }: { tools: AccessTool[] }) {
         </section>
 
         <section className="rounded-lg border border-line bg-surface p-4" data-testid="files-tmp-panel">
-          <h2 className="text-sm font-semibold">Tmp</h2>
+          <h2 className="text-sm font-semibold">
+            <Help text="Tmp is the pod's scratch space for handoffs. workspace is for CLI scratch; shared is the handoff area between local tools, agents, and the web. Writes need an operator seat and review.">
+              Tmp
+            </Help>
+          </h2>
           <p className="mt-1 text-xs text-ink-soft">
             Use the pod&apos;s tmp spaces: workspace for CLI scratch and shared for the handoff
             area between local tools, agents, and the web. Shared is the default. List and read
             work here; put, delete, and clear need an operator seat and a review step.
           </p>
           <label className="mt-3 block text-xs text-ink-soft">
-            Tmp space
+            <Help text="Choose workspace for CLI scratch files or shared for the handoff area between tools, agents, and the web. Listing and reading work for both spaces.">
+              Tmp space
+            </Help>
             <select
               value={space}
               onChange={(event) => {
@@ -604,7 +632,9 @@ export function FilesOperatorBody({ tools }: { tools: AccessTool[] }) {
               Clear {space}
             </button>
             <span className="text-[11px] text-ink-soft">
-              Deletes every file in this space after confirmation.
+              <Help text="Clear removes every file in the selected tmp space. The pod asks for review and confirmation before it runs; this cannot be undone.">
+                Deletes every file in this space after confirmation.
+              </Help>
             </span>
           </div>
           {tmpWriteNotes.length > 0 || !operatorSeat ? (
@@ -612,7 +642,11 @@ export function FilesOperatorBody({ tools }: { tools: AccessTool[] }) {
               className="mt-3 rounded border border-line bg-paper p-3 text-xs text-ink-soft"
               data-testid="files-tmp-write-gate"
             >
-              <p className="font-medium text-ink">Some tmp file changes are closed for this seat</p>
+              <p className="font-medium text-ink">
+                <Help text="Tmp writes use operator-only tools. Each closed tool is listed below with the reason; a guest seat cannot put, delete, or clear tmp files.">
+                  Some tmp file changes are closed for this seat
+                </Help>
+              </p>
               <p className="mt-1">
                 Each control stays closed unless this seat can call its operator tool. Sign in
                 with an admin account and bind an operator seat in Settings to use all three.
@@ -644,7 +678,11 @@ export function FilesOperatorBody({ tools }: { tools: AccessTool[] }) {
               className="mt-3 rounded border border-err/40 bg-err/10 p-3 text-xs text-err"
               data-testid="files-tmp-confirm"
             >
-              <p>{pendingTmp.warning}</p>
+              <p>
+                <Help text="Review the effect, then confirm to send the call. Cancel leaves the pod unchanged. The door still checks the call on confirmation.">
+                  {pendingTmp.warning}
+                </Help>
+              </p>
               <div className="mt-2 flex flex-wrap gap-2">
                 <button
                   type="button"
@@ -674,13 +712,19 @@ export function FilesOperatorBody({ tools }: { tools: AccessTool[] }) {
               requestTmpPut();
             }}
           >
-            <h3 className="text-xs font-semibold">Put text file in {space}</h3>
+            <h3 className="text-xs font-semibold">
+              <Help text="Write a small text file to the selected tmp space after review. Names stay flat (no folders). Content is capped at 1 MB. Existing files with the same name are overwritten.">
+                Put text file in {space}
+              </Help>
+            </h3>
             <p className="mt-1 text-[11px] text-ink-soft">
               Names stay flat in the space. Content is limited to 1 MB and goes through{" "}
               <span className="font-mono">vant_tmp_put</span> after review.
             </p>
             <label className="mt-2 block text-xs text-ink-soft">
-              File name
+              <Help text="A flat file name inside the selected tmp space, for example handoff.txt. Slashes and parent paths are refused.">
+                File name
+              </Help>
               <input
                 value={tmpNameInput}
                 onChange={(event) => {
@@ -695,7 +739,9 @@ export function FilesOperatorBody({ tools }: { tools: AccessTool[] }) {
               />
             </label>
             <label className="mt-2 block text-xs text-ink-soft">
-              Text content
+              <Help text="The text to write into the tmp file, up to 1 MB. Review put shows the pending write before anything changes.">
+                Text content
+              </Help>
               <textarea
                 value={tmpContentInput}
                 onChange={(event) => {
