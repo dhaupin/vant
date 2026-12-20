@@ -1,56 +1,50 @@
 {
   "schema": 1,
   "note": "Machine-visible open-item baseline for labs/TASKS.md + labs/MEM.md (pass-ledger lib/pass-ledger.js). ANY change to the census must update this file in the SAME commit as the ledger edit - a conscious act, never silent drift. Regenerate: npm run ledger:snapshot",
-  "stamped": "2026-11-04",
+  "stamped": "2026-12-20",
   "count": 14,
   "items": [
     {
-      "id": "TASKS.md:389",
+      "id": "TASKS.md:411",
       "marker": "**NEXT-UP:**",
       "source": "tasks",
-      "at": 389
+      "at": 411
     },
     {
-      "id": "TASKS.md:450",
+      "id": "TASKS.md:472",
       "marker": "**NEXT-UP:**",
       "source": "tasks",
-      "at": 450
+      "at": 472
     },
     {
-      "id": "TASKS.md:466",
+      "id": "TASKS.md:488",
       "marker": "**NEXT-UP:**",
       "source": "tasks",
-      "at": 466
+      "at": 488
     },
     {
-      "id": "TASKS.md:484",
+      "id": "TASKS.md:506",
       "marker": "**NEXT-UP:**",
       "source": "tasks",
-      "at": 484
+      "at": 506
     },
     {
-      "id": "TASKS.md:499",
+      "id": "TASKS.md:521",
       "marker": "**NEXT-UP:**",
       "source": "tasks",
-      "at": 499
+      "at": 521
     },
     {
-      "id": "TASKS.md:514",
+      "id": "TASKS.md:536",
       "marker": "**NEXT-UP:**",
       "source": "tasks",
-      "at": 514
+      "at": 536
     },
     {
-      "id": "TASKS.md:528",
+      "id": "TASKS.md:550",
       "marker": "**NEXT-UP:**",
       "source": "tasks",
-      "at": 528
-    },
-    {
-      "id": "TASKS.md:645",
-      "marker": "**Next:**",
-      "source": "tasks",
-      "at": 645
+      "at": 550
     },
     {
       "id": "TASKS.md:667",
@@ -65,28 +59,34 @@
       "at": 689
     },
     {
-      "id": "TASKS.md:705",
+      "id": "TASKS.md:711",
       "marker": "**Next:**",
       "source": "tasks",
-      "at": 705
+      "at": 711
     },
     {
-      "id": "TASKS.md:720",
+      "id": "TASKS.md:727",
       "marker": "**Next:**",
       "source": "tasks",
-      "at": 720
+      "at": 727
     },
     {
-      "id": "TASKS.md:736",
+      "id": "TASKS.md:742",
       "marker": "**Next:**",
       "source": "tasks",
-      "at": 736
+      "at": 742
     },
     {
-      "id": "TASKS.md:755",
+      "id": "TASKS.md:758",
       "marker": "**Next:**",
       "source": "tasks",
-      "at": 755
+      "at": 758
+    },
+    {
+      "id": "TASKS.md:777",
+      "marker": "**Next:**",
+      "source": "tasks",
+      "at": 777
     }
   ]
 }

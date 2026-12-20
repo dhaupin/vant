@@ -250,6 +250,22 @@ Not measured, and named here rather than implied: "one logical round per PR" is 
 
 ---
 
+## Task Keys (vant#790)
+
+Every new unit of work gets a key before a branch starts:
+
+```text
+T<number>-<LANE>-<nonce>          T1000-VANT-2DD6A
+```
+
+- **Allocate, never guess:** `npm run task-ids -- next --lane VANT`. The main thread allocates; the agent doing the work uses the key it was given.
+- **The vant namespace starts at T1000.** Lane and nonce are required from there. The nonce is five Crockford Base32 characters (no `I`, `L`, `O`, `U`).
+- **Put the key everywhere:** branch slug, PR title, commit subject, report filename, and the `labs/TASKS.md` TASK KEYS table. A pass may carry several keys; passes stay the narrative unit.
+- **The gate:** `npm run lint:task-ids` (duplicate key, duplicate base, missing lane or nonce, malformed `Task key:` line, artifact with no ledger mention). `npm run task-ids -- check --github` additionally grades open PR declarations; a batch PR may declare several keys.
+- **Never renumber a merged key.** An unmerged one may be renumbered before merge. A duplicate base is renumber-one-task, never keep-two.
+
+Full grammar and the four vant-specific deviations from the reference: `docs/reference/task-ids.md`.
+
 ## Trust Levels
 
 `models/private/<brain>/_succession.json` controls your autonomy (one per brain; `lib/succession.js` reads the private copy first and keeps the shipped public template only as a read-only fallback - the private file wins, so the template is not where the grant lives):
@@ -3118,3 +3134,44 @@ Main's `floor` lane had been red since 2026-12-13 and nobody could see it: the l
 ### Two habits worth keeping
 - **A lane that runs only on `main` is invisible until you read main's own runs.** `gh`-less check: `GET /actions/runs?branch=main&event=push`, then `GET /actions/jobs/<id>` for the failed job's step names, then `GET /check-runs/<id>/annotations` for the `::error` text. Three calls name a week-old red lane.
 - **A timing pin can be red under load and green alone.** `sweep (4)` L1b ("the contended wait took 404ms for a 50ms body") failed in the same run as four floor shards; it passes standalone. Do not chase it as a regression.
+
+## Discovery: 2026-12-02 - Round 200 (a rate-limited 403 is a wait; task keys land)
+
+### T1000-VANT-2DD6A: the 403 that should have been a pause
+`lib/network.js` classified a non-2xx by STATUS: `retryable` on `>=500`, `429`, `408`,
+`425`, and `Retry-After` parsed only for 429/503. GitHub answers a secondary rate limit
+with **403 + Retry-After**, a primary limit with **403 + `x-ratelimit-remaining: 0`**, and
+a permission refusal with 403 and neither. Every one of them was permanent, so a brain
+writing too fast failed hard at the exact moment waiting was the whole answer - and there
+is no outbox in this tree, so the write was lost with the process.
+
+Fixed by classifying the RESPONSE: `_deferralFor()` reads `Retry-After`, then
+`x-ratelimit-remaining`/`x-ratelimit-reset`, then the body, and a permission 403 keeps
+`retryable: false`. The reason rides `details.deferral` so a caller can tell which signal
+fired. `network.retry()` already honoured `retryAfterSeconds`, so the same write lands on
+the next attempt.
+
+**Lesson:** a status code is a category, not a verdict. When two very different meanings
+share one code, the discriminator lives in the headers and the body - and the safe default
+is the one that costs a wait, not the one that loses the write.
+
+### T1001-VANT-RX1AM: task keys, ported to node
+`scripts/task-ids.js` ports mycelium's `scripts/task_ids.py` with the grammar, the Crockford
+nonce alphabet and the check rules kept identical (keys interoperate across repos). Four
+deliberate deviations: the namespace starts at **T1000** (no collision with mycelium's
+T1-T999), the ledger dialect accepts `Task key:` lines as well as table rows (this ledger is
+prose), the GitHub scan rides `lib/network.fetch` instead of `gh`, and a batch PR may declare
+several keys.
+
+**Lesson (the honest-scanner one):** the first version silently DROPPED a `Task key:` line
+whose nonce contained an `L`. A ledger that looks keyless is worse than one that looks
+wrong - a malformed `Task key:` line is now a finding, never silence. Any parser that
+"skips what it does not understand" needs a companion rule that says what it refused.
+
+### Allocation without races
+`next` scans the ledger, `labs/reports/`, `labs/data/`, and open PR titles+bodies, and fails
+closed (exit 2) without GitHub unless `--offline`. Two allocators running in separate clones
+at the same instant can still pick the same number; the nonce keeps the full key unique, and
+`check` flags the duplicate BASE as a near-collision to renumber. That is the reference's
+design, kept as-is rather than inventing a lock file that a fresh clone would not share.
+

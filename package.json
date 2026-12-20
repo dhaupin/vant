@@ -100,6 +100,8 @@
     "build:home": "cd web/home && node scripts/gen-stats.mjs && node scripts/parse-changelog.mjs && npx prestruct build",
     "lint:changelog": "node scripts/check-changelog-parity.js",
     "lint:surface": "node scripts/check-surface-consistency.js",
+    "lint:task-ids": "node scripts/task-ids.js check",
+    "task-ids": "node scripts/task-ids.js",
     "lint:helpers": "node scripts/check-stateful-helpers.js && node scripts/check-bin-truthfulness.js",
     "lint:locks": "node scripts/audit-locks.js",
     "lint:pins": "node scripts/check-action-pins.cjs",

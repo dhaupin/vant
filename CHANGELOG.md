@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 200: A rate-limited 403 is a wait, and task keys become real (T1000-VANT-2DD6A, T1001-VANT-RX1AM)
+
+**A 403 was classified by status alone, so every rate limit looked like a permission refusal.** `lib/network.js` marked `retryable` on `>=500`, `429`, `408` and `425`, and parsed `Retry-After` only for 429/503. GitHub answers a *secondary* rate limit with `403` + `Retry-After`, a *primary* limit with `403` + `x-ratelimit-remaining: 0`, and a permission refusal with `403` and neither - so a brain writing too fast got a hard failure at the exact moment the correct action was to wait, with no wait attached and nothing persisted (there is no outbox in this tree).
+
+The transport now classifies the *response*, not the status: a 403 carrying `Retry-After`, an exhausted `x-ratelimit-remaining` (waiting for `x-ratelimit-reset`), or a body that names a rate limit is a deferral carrying `retryAfterSeconds` and a `details.deferral` reason; a permission 403 stays permanent. `network.retry()` uses the wait, so the same write lands on the next attempt instead of failing. Pins: `tests/network-403-deferral.test.js` D1-D8 (5 of 8 fail against the pre-fix transport; the permission-403 controls hold both ways).
+
+**Task keys landed** (#790). `scripts/task-ids.js` is a node port of mycelium's `scripts/task_ids.py`: `npm run task-ids -- next --lane VANT` allocates `T<number>-<LANE>-<nonce>` before a branch starts, and `npm run lint:task-ids` refuses a duplicate key, a duplicate base, a key without a lane or nonce, a malformed `Task key:` line, and an artifact that never reached the ledger. The key grammar, the five-character Crockford nonce alphabet and the check rules are identical to the reference so keys interoperate; four things are vant-shaped - the namespace starts at **T1000** (no collision with mycelium's T1-T999), the ledger dialect is prose (`Task key:` lines and table rows both parse), the GitHub scan rides `lib/network.fetch` instead of `gh`, and a batch pull request may declare several keys. The allocator scans the ledger, the artifact directories and open pull request titles and bodies, and fails closed (exit 2) without GitHub unless `--offline` is given. Pins: `tests/task-ids.test.js` K1-K7 (41).
+
+Docs: `docs/reference/task-ids.md` (grammar, allocation, naming, the four deviations), the ledger's TASK KEYS table (`labs/TASKS.md`), and a CI step in the gate job.
+
 ### Round 199: The 49 private brain paths are out of git history, and the ratchet that guarded them is now strict
 
 **#543/#768 closed by a whole-repository rewrite, not by a baseline.** 49 `models/private` paths were committed in July 2026 and deleted from HEAD later; the blobs stayed fetchable by anyone who cloned. The measurement said what it was: 36 of them still had a blob, 31.4 KB total, and a pattern sweep found no credentials - dev brain prose, a privacy surface rather than a leak.

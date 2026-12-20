@@ -419,6 +419,8 @@
     url: /vant/reference/cli
   - title: Configuration
     url: /vant/reference/config
+  - title: Task IDs
+    url: /vant/reference/task-ids
   - title: Runtime API
     url: /vant/reference/api-runtime
   - title: REST API
