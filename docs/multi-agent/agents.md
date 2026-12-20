@@ -219,6 +219,48 @@ What this does not cover: a tool called directly on the agent's MCP surface
 (not through `delegate`/`delegateAsync`) is not charged, and `vant agents` does
 not print the remaining budget yet.
 
+## Separation of duties
+
+The agent that does the work may not bless it. A worker approving its own
+result is a rubber stamp, and the receipt it produces is indistinguishable from
+a delegator's. This rule is adopted from mycelium, which keeps a proposer
+(lane scout), a falsifier (break hunter) and a contract keeper apart for the
+same reason: keeping them separate stops one agent from both proposing and
+blessing a lane.
+
+At runtime the sign-off verdict is taken against the queued row:
+
+```javascript
+// the worker tries to sign off its own work
+internal.setCurrentAgentId(workerId);
+await agents.approve(workId);
+// { error: 'agent agent_... did this work and may not sign off its own result; ...',
+//   code: 'E_SELF_SIGNOFF', signer: 'agent_...', worker: 'agent_...' }
+
+// a different actor may sign off, and the receipt names it
+internal.setCurrentAgentId('agent_the_delegator');
+await agents.approve(workId);   // { approved: true, ... }
+```
+
+`reject` is covered by the same verdict: a worker that can flip its own status
+has the same unilateral power. A sign-off with no acting agent is allowed and
+reported as unattributed rather than silently credited to whoever ran `init()`.
+The refusal emits `agent:signoff:refused` on the event bus.
+
+A roster can be graded before it runs. An agent descriptor (Markdown with
+frontmatter) may declare `duties:`; declaring both a propose duty (`propose`,
+`write`, `commit`, `build`, `implement`, ...) and a bless duty (`bless`,
+`approve`, `merge`, `sign-off`, `review`, ...) is refused with
+`E_SELF_BLESSING_AGENT`:
+
+```bash
+npm run lint:separation           # grades .agents/agents/*.md
+node scripts/agent-separation.js path/to/roster --json
+```
+
+An empty roster is an honest zero, not a pass - the census prints what it read.
+A descriptor that says nothing about duties is `undeclared`, not a violation.
+
 ---
 
 ## Related

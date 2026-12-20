@@ -3226,3 +3226,87 @@ pass standalone and pass on the re-run). A single red step is worth one re-run b
 an investigation - but a *re-run* cannot clear a label-driven finding, so read WHICH step failed
 before re-running.
 
+
+## Discovery: 2026-12-17 - Round 293: the roster save was six lock acquisitions where one would do
+
+`_saveAgents()` queues a **whole-snapshot** write: after the cross-process merge, the only correct
+thing to write is `_agents` itself, read under the lock (pass 95). So a burst of N mutations queued
+N lock acquisitions and N full-roster writes, and every write but the last was obsolete before it
+started - `Promise.all([save(), save(), save()])` took the lock **six** times for six calls
+(measured by wrapping `lib/lock.withLock`, `tests/agents-save-coalesce.test.js`).
+
+The rule that fixes it is pipestruct's `abort` on a coalescible plan: the superseded write becomes a
+**cancellation**, and the caller makes the stop real. Here the stop is a lock that is never acquired.
+`_saveGeneration` is the key: every call bumps it, a queued save that finds a newer generation
+returns `null` before `withLock`, and the burst takes the lock **once**.
+
+Four properties the fix has to keep, each pinned:
+
+- **A save that arrives while one is IN FLIGHT must not cancel.** The in-flight save snapshotted
+  before the mutation, so its write is not superseded - only *queued* saves can be. `holdMs` in the
+  pin holds the first body open and proves the second acquires.
+- **A cancelled save reports the newest save's verdict.** It has no outcome of its own, and
+  `terminate`/`prune` surface `E_SAVE_REFUSED` from exactly this value - a cancel that read as
+  success would resurrect a killed agent on the next boot. `_saveChain` swallows failures to keep
+  the chain alive, so the cancelled path awaits `_saveTail` (the rejecting reference) instead.
+- **It never clears `_dirty`.** Pass 116 already paid for this once: a cancelled save that cleared
+  the flag killed the retry path and left the mutation memory-only until an unrelated write healed it.
+- **Serial saves are untouched.** Awaiting each save gives every one its own generation, so every
+  one writes - the coalescing only ever removes a save nobody was waiting for.
+
+### Testing laws learned this round
+- **Count the unit of work, not the calls.** `_saveAgents()` was always six calls; the waste was six
+  *locks*. Wrapping `lib/lock.withLock` (the module `internal.js` actually requires - not
+  `lib/brain-lock`, which has no `withLock`) turns "it feels wasteful" into 6 vs 1.
+- **`lock.stats().bodies` is process-global.** A delta around one burst also counts the brain-state
+  save and anything else that takes a lock in the same tick; assert on the wrapper's count.
+- **A suite that writes the real roster restores it itself** (`_loadAgents()` on require, put back
+  in the tail) rather than trusting the runner's slate to be the only writer.
+## Discovery: 2026-12-02 - Mycelium lane adoption round (separation, receipts, foreign packs, task-key files)
+
+Four mycelium lanes landed in one batch (T1005-T1008). Each one exposed a defect on OUR side.
+
+### The acting agent is not the process identity (T1006)
+`lib/agents/work.js` recorded `approvedBy: runtime.getState().id` and never compared it with the
+worker. Two lessons:
+- The signer for a per-call verdict is `internal.getCurrentAgentId()` (the acting agent, the id the
+  deputy wall grades). `runtime.getState().id` is a PROCESS-WIDE identity: in an in-process crew it
+  is whoever ran `init()`, so reading it first attributed every sign-off to one agent. It also made
+  a control pin fail in a way that looked like a defect in the rule.
+- A control pin must not depend on ambient state. `getCurrentAgentId()` never returns empty (it
+  defaults to `'default'`), so "unattributed" cannot be simulated by clearing it - test the pure
+  verdict (`signOffVerdict({signerId:null, ...})`) for that half and a third-party reviewer for the
+  runtime half.
+
+### A receipt must derive its claim (T1007)
+`lib/lane-receipt.js` binds artifact sha256/bytes + space (dim/count/codec) + reader commit +
+evidence. Two laws make it a gate: `recall` is DERIVED from `hits/probes` (a declared 0.99 its own
+counts do not support is refused `E_RECEIPT_EVIDENCE_UNSOUND`), and any mismatch refuses BY NAME.
+A missing receipt is `present:false`, not a failure - only a receipt that is there and disagrees
+refuses. Pinned in `tests/lane-receipt.test.js` (10 pins; the tamper, unsound-recall, space, reader and stale-receipt rows discriminate).
+Note: a bit-flip tamper cannot be used as the "stale receipt" fixture - the reader's checksum
+refuses first. Use a DIFFERENT but valid snapshot at the same path.
+
+### Accepting a foreign pack runs its code if you ask for `--deep` (T1008)
+`packstruct lint --deep` PROBES the entry module, and probing imports it - a foreign pack's
+top-level code executes here. Also: `packstruct lint <pack-dir>` refuses a single pack ("pass the
+packs ROOT"), which is exactly the shape another repo hands you. `scripts/accept-foreign-pack.js`
+normalizes the shape, lints shallow by default, and needs `--allow-code` to probe.
+Trap found while building it: requiring `implements: packstruct@1` outright refused OUR OWN 32
+packs (the field is optional in the spec). Absence is "unstated"; only a NAMED foreign spec refuses.
+Measured: mycelium `packs/public/mycelium-content` = ACCEPTED (1 pack, 0 violations); our `packs/`
+= ACCEPTED (32 packs, 0 violations) through the same path.
+
+### Task-key allocation is one-at-a-time (T1005)
+`node scripts/task-ids.js next --lane VANT` computes from the CURRENT ledger, so two calls before
+the ledger is updated return the SAME base with different nonces (T1005-XXXX, T1005-YYYY) - and a
+duplicate base is a refusal. Allocate, append the row, then allocate the next.
+
+### Lesson: a rebase conflict in a GENERATED feed is resolved by regenerating, never by `--ours`
+
+`web/home/src/generated/stats.json` conflicted during the rebase onto `2d2582ee4` and I took
+`--ours` (the pre-rebase bytes). Every local gate stayed green because nothing in the sweep grades
+the feed against the tree - but CI's `lint:home` (stat truth) and `sweep (3)`'s
+`gen-stats-check.test.js` both failed on the pushed head (`libModules` 263 vs 265, `testSuites` 836
+vs 839). Resolve a generated-feed conflict by running the generator (`node
+web/home/scripts/gen-stats.mjs`) and committing its output; the generator is the resolution.

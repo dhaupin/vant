@@ -677,6 +677,27 @@
       "status": 429,
       "retryAfter": 60
     },
+    "E_RECEIPT_ARTIFACT_CHANGED": {
+      "status": 409
+    },
+    "E_RECEIPT_EVIDENCE_UNSOUND": {
+      "status": 400
+    },
+    "E_RECEIPT_FORMAT": {
+      "status": 400
+    },
+    "E_RECEIPT_IO": {
+      "status": 400
+    },
+    "E_RECEIPT_NO_ARTIFACT": {
+      "status": 404
+    },
+    "E_RECEIPT_READER_CHANGED": {
+      "status": 409
+    },
+    "E_RECEIPT_SPACE_CHANGED": {
+      "status": 409
+    },
     "E_RECURSION_DEPTH": {
       "status": 400
     },
@@ -747,6 +768,12 @@
     },
     "E_SEARCH_NO_CORPUS": {
       "status": 500
+    },
+    "E_SELF_BLESSING_AGENT": {
+      "status": 400
+    },
+    "E_SELF_SIGNOFF": {
+      "status": 409
     },
     "E_SHAMIR_FIELD": {
       "status": 400

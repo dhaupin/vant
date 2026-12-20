@@ -33,6 +33,8 @@ T<number>-<LANE>-<nonce>          T1000-VANT-2DD6A
 | T1000-VANT-2DD6A | the 403 deferral classification (a rate-limited 403 is a wait, a permission 403 is not) | landed |
 | T1001-VANT-RX1AM | the task-key gate itself (allocator + check, ported from mycelium's `task_ids.py`) | landed |
 | T1002-VANT-NH7A1 | the promotion cadence gate graded base-side commits (found on #793) | landed |
+| T1003-VANT-WCXDN | re-vendor the mycelium lane at 2584986 (reader +33KB of validation, MYCS4, additive connector) | landed |
+| T1004-VANT-VDWF9 | let the git lane read a MYCS4 base (the reader understands it since 2584986; needs a real MYCS4 fixture and a delta story) | planned |
 
 ---
 
@@ -789,3 +791,7 @@ Closed from the issue queue (#190/#192/#193/#194) with live probes:
 ## Status note (2026-12-16)
 
 This is the working pass ledger through pass 354 (2026-10-25). Newer work is recorded in git history and `CHANGELOG.md` until the next ledger update. The archive pointer near the top is canonical for pre-pass-170 history. Entries are preserved as written; this note sits at the end so the open-item line census stays stable.
+| T1005-VANT-5AWHA | the task-key allocator read titles and bodies, never changed files | landed |
+| T1006-VANT-3GZ7V | no agent proposes and blesses the same work (mycelium's subagent rule) | landed |
+| T1007-VANT-SNHZA | a measurement travels with its artifact (lane-receipt@1) | landed |
+| T1008-VANT-7XM88 | a foreign pack is accepted on its own terms (mycelium-content) | landed |

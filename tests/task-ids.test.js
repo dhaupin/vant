@@ -241,10 +241,69 @@ console.log('K7: the real tree is the control');
         next + ' vs highest T' + highest);
 }
 
-try { fs.rmSync(TMP, { recursive: true, force: true }); } catch (_e) { /* temp dir */ }
+// ------------------------------------------------------------------ K8 ---
+console.log('K8: the GitHub scan reads changed files, not just prose');
+(async () => {
+    // A key can be claimed by an unmerged PR in a file nobody has merged yet:
+    // a new report, or a ledger row added to labs/TASKS.md. A titles-and-bodies
+    // scan cannot see it, so `next` would hand the number to a second task.
+    const calls = [];
+    const fakeFetch = (url) => {
+        calls.push(url);
+        if (/\/pulls\?/.test(url)) {
+            return Promise.resolve([{ number: 42, title: 'fix: something', body: 'no key in the prose' }]);
+        }
+        if (/\/pulls\/42\/files/.test(url)) {
+            return Promise.resolve([
+                {
+                    filename: 'labs/TASKS.md',
+                    patch: '+| T1007-VANT-QW3RT | a row an unmerged PR adds | landed |'
+                }
+            ]);
+        }
+        return Promise.resolve([]);
+    };
+    let scan = null;
+    try {
+        scan = await ids.collectGithub({ root: ROOT, token: 'test-token', repo: 'dhaupin/vant', fetchImpl: fakeFetch });
+    } catch (e) {
+        ok('K8.1 the file scan runs and reports', false, e.message);
+    }
+    if (scan) {
+        ok('K8.1 a key inside an unmerged PR file is collected',
+            scan.keys.has('T1007-VANT-QW3RT') && scan.keys.get('T1007-VANT-QW3RT') === 42,
+            JSON.stringify([...scan.keys]));
+        eq('K8.2 the file list was fetched for the PR', calls.filter((u) => /\/files/.test(u)).length, 1);
+        eq('K8.3 the number of files read is reported', scan.filesScanned, 1);
+        ok('K8.4 a file-only key is skipped by the allocator',
+            ids.nextKey({ ids: scan.ids, keys: scan.keys }, 'VANT', { nonceFactory: () => 'ZZZZZ' }).startsWith('T1008-'),
+            [...scan.ids].join(','));
+    }
 
-console.log(`\nRESULTS: ${pass} passed, ${fail} failed`);
-if (fail > 0) {
-    console.error('failed: ' + failures.join(', '));
-    process.exit(1);
-}
+    // Fail closed: an unreadable file list is a key this scan cannot see.
+    const brokenFetch = (url) => {
+        if (/\/pulls\?/.test(url)) return Promise.resolve([{ number: 43, title: 'x', body: '' }]);
+        return Promise.resolve(null);
+    };
+    let refused = false;
+    try {
+        await ids.collectGithub({ root: ROOT, token: 'test-token', repo: 'dhaupin/vant', fetchImpl: brokenFetch });
+    } catch (e) { refused = /cannot prove its keys are unclaimed/.test(e.message); }
+    ok('K8.5 an unreadable file list fails closed, never an empty list', refused);
+
+    // Control: prose still counts.
+    const proseFetch = (url) => {
+        if (/\/pulls\?/.test(url)) return Promise.resolve([{ number: 44, title: 'chore: x (T1009-VANT-AB2CD)', body: '' }]);
+        return Promise.resolve([]);
+    };
+    const prose = await ids.collectGithub({ root: ROOT, token: 'test-token', repo: 'dhaupin/vant', fetchImpl: proseFetch });
+    ok('K8.6 the title scan still works (control)', prose.keys.has('T1009-VANT-AB2CD'), JSON.stringify([...prose.keys]));
+
+    try { fs.rmSync(TMP, { recursive: true, force: true }); } catch (_e) { /* temp dir */ }
+    console.log(`\nRESULTS: ${pass} passed, ${fail} failed`);
+    if (fail > 0) {
+        console.error('failed: ' + failures.join(', '));
+        process.exit(1);
+    }
+})();
+
