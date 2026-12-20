@@ -286,7 +286,7 @@ jobs:
       - name: Surface consistency (no phantom endpoints, links, community doors)
         run: npm run lint:surface
 
-      - name: Task keys (T###-LANE-<nonce>: no duplicate, no missing lane or nonce)
+      - name: Task keys (T###-LANE-<nonce>, no duplicate, no missing lane or nonce)
         # vant#790: the ledger allocator is `npm run task-ids -- next --lane VANT`
         # (scripts/task-ids.js, ported from mycelium). This gate refuses a
         # duplicate key, a duplicate base, a key without lane or nonce, and an
