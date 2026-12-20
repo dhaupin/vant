@@ -3301,3 +3301,12 @@ Measured: mycelium `packs/public/mycelium-content` = ACCEPTED (1 pack, 0 violati
 `node scripts/task-ids.js next --lane VANT` computes from the CURRENT ledger, so two calls before
 the ledger is updated return the SAME base with different nonces (T1005-XXXX, T1005-YYYY) - and a
 duplicate base is a refusal. Allocate, append the row, then allocate the next.
+
+### Lesson: a rebase conflict in a GENERATED feed is resolved by regenerating, never by `--ours`
+
+`web/home/src/generated/stats.json` conflicted during the rebase onto `2d2582ee4` and I took
+`--ours` (the pre-rebase bytes). Every local gate stayed green because nothing in the sweep grades
+the feed against the tree - but CI's `lint:home` (stat truth) and `sweep (3)`'s
+`gen-stats-check.test.js` both failed on the pushed head (`libModules` 263 vs 265, `testSuites` 836
+vs 839). Resolve a generated-feed conflict by running the generator (`node
+web/home/scripts/gen-stats.mjs`) and committing its output; the generator is the resolution.
