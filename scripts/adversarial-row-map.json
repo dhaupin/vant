@@ -25,6 +25,14 @@
         "why": "facade only (#587): share/unshare/shares delegate to lib/agent-isolation.js. vant-crew names this module but attacks the registry/teams surface, not cross-agent storage; tests/agent-isolation.test.js P3/P9 pin the facade and the audited grant"
       }
     },
+    "lib/agents/internal.js": {
+      "class": "authz",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-17",
+        "why": "pass 293 touched the shared agent context, not a new gate: spawn rate, trust, sandbox scope and the roster store stay where they were. tests/agents-save-coalesce.test.js pins that a cancelled roster save never takes the lock, that a save arriving while one is in flight still writes, that a refused lock is still a refusal, and that _dirty survives; tests/concurrent-agents.test.js and tests/agents.test.js grade the roster surface end to end, so a pack row would duplicate the lib pins"
+      }
+    },
     "lib/api.js": {
       "class": "transport",
       "rows": [
