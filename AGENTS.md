@@ -3408,5 +3408,13 @@ restored a stone it created - "we have stones" and "our stones work" were the sa
   count and fails on an uncoded return (`HORCRUX_UNREADABLE`/`_NO_PAYLOAD`/`_NOT_JSON`/
   `_MISMATCH`/`_UNCLAIMED` here). Coding them is the fix; stamping the baseline is the fallback
   the test's header allows only with a reason.
+- Registering those codes has three knock-ons, all mechanical once you know them:
+  `lib/status-literals.js` (400 for caller input, 409 for a state conflict - never a 500),
+  `node scripts/gen-error-status.js` (docs/reference/errors.{md,json} + the dashboard's
+  error-status.ts), and `scripts/status-census.js` - which only SEES a literal
+  `code: 'X'`, so a ternary (`code: cond ? null : 'X'`) leaves the row reading stale.
+  Split the branch instead of hiding the code in an expression.
+- A new `lib/` module is also UNREVIEWED for `tests/crashtest-coverage.test.js` until a pack
+  row attacks it; entering `BASELINE_UNREACHED` with the reason is the sanctioned deferral.
 - `node script.js | tail` reports TAIL's exit code: a failing census looked green until run
   without the pipe. Grade the exit code of the process, not of the pipe.
