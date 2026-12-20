@@ -188,6 +188,12 @@ const BASELINE_TRANSITIVE = [
     'lib/health-report.js',
     'lib/health-verdict.js',
     'lib/health.js',
+    // (#792) the stone verifier answers instead of throwing, and its
+    // adversarial half is pinned in tests/horcrux-verify.test.js (V4 a
+    // payload that moved under its claim, V5 an unclaimed stone, V6 a
+    // hostile carrier). A vant-spine attack row is the follow-up that
+    // retires this entry.
+    'lib/horcrux-verify.js',
     'lib/install-lock.js',
     'lib/islands.js',
     'lib/keys.js',
