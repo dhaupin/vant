@@ -3369,3 +3369,44 @@ retrying early. `_requestJson`'s own ceiling is 65s and one extra attempt.
   A retry that keys on `retryable` alone passes the first pin and fails the safety half.
 - The door's deadline must survive the refactor: splitting the race timer out of `_requestJson`
   into `_fetchOnce` kept `NETWORK_TIMEOUT` (with `details.timeoutMs`) byte-identical, pinned.
+
+## Discovery: 2026-12-02 - #792 horcrux reality, slice 1 (the claim and the drill)
+
+**"A stone is real" is two questions the CLI could not answer: is the brain inside the brain
+that was captured, and has anyone ever restored it?** Both are now answerable.
+
+### The carrier digest was the only claim, and it cannot name what broke
+`horcrux verify` verified the CURRENT BRAIN against its anchor, never a STONE. A README pins
+the file's SHA-256, which proves the file is the file - a re-encoded carrier with a different
+payload and a single flipped pixel hash differently, and neither says which. Stones now record
+`contentDigest` (sha256 over sorted `<brain>|<path>|<sha256 of content>` records) and
+`brainCount` in the wrapper, and `vant horcrux verify <stone>` recomputes both.
+
+Four statuses, because "no baseline" is not "failed": `verified` (0), `mismatch` (1),
+`unreadable` (1), `unclaimed` (2 - minted before the claim; digests reported, nothing compared).
+Same shape as the brain-anchor verify's exit codes, so CI can tell an integrity failure from a
+missing baseline.
+
+### The drill is a pin
+`tests/horcrux-verify.test.js` V8 mints a stone from a fixture brain, WIPES the brain, restores
+from the decoded payload and compares every file byte for byte. Before this, no test had ever
+restored a stone it created - "we have stones" and "our stones work" were the same claim.
+
+### Laws learned
+- **`gather()` sweeps EVERY brain in the tree by default** (10 brains / 706 files measured in this
+  workspace). A drill that restores that stone writes into all of them, the operator's `vant`
+  brain included. Always pass `brains: [name]` in a test; the scoped capture retargets the
+  payload (`#226`) and restore then touches only that brain.
+- VAF refuses `/tmp` as a system path, so a fixture stone must live under the repo (and be
+  removed in a `finally`-style path - the suite rm's it on success and on throw).
+- The runtime fs census (`scripts/audit-runtime.js`) counts every `lib/` file that requires `fs`
+  and fails on growth. A new module must funnel fs through `lib/primitives` (`readFileSync`
+  returns a Buffer with no encoding, which is what the carrier digest wants) - that is how a new
+  file lands without stamping the baseline.
+- A new `lib/` module that ANSWERS a refusal (rather than throwing) must carry a `code` on
+  every returned object: `tests/returned-refusal-census.test.js` freezes the exact per-file
+  count and fails on an uncoded return (`HORCRUX_UNREADABLE`/`_NO_PAYLOAD`/`_NOT_JSON`/
+  `_MISMATCH`/`_UNCLAIMED` here). Coding them is the fix; stamping the baseline is the fallback
+  the test's header allows only with a reason.
+- `node script.js | tail` reports TAIL's exit code: a failing census looked green until run
+  without the pipe. Grade the exit code of the process, not of the pipe.
