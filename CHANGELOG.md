@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 200b: A promotion is not graded on the commits its base introduced (T1002-VANT-NH7A1)
+
+**The cadence gate made every promotion fail whenever `staging` carried a commit `axolotl` lacked.** The round-186 rule grades a `staging`/`main` PR's subjects against the reviewed tip (`origin/axolotl..HEAD`) so the 302 already-reviewed commits behind a promotion are not re-graded. But GitHub grades `refs/pull/<n>/merge`, a merge of the head into the base, so a commit that landed on the BASE - a horcrux/state stone, a squash-merged dependabot bump - is inside the merge ref while the head does not carry it, and the tip range reported it as something the promotion introduced. Measured on promotion PR #793: `staging` carried `horcrux: Cinder, the coreforge OSS engineer stone`, `axolotl` did not, and the promotion failed on a commit it never wrote. The remedy the finding asked for (renaming a merged commit on `staging`) is not one.
+
+The subjects are now `HEAD --not <reviewed tip> <PR base>`, so what is graded is what NEITHER side already carries. The fallback for a promotion with no reviewed tip (a hotfix) is unchanged and stays conservative. Pins: `tests/promotion-cadence.test.js` 5/5 - pin 5 models the #793 topology (a base-side commit inside the merge ref) and fails against the pre-fix script; the four existing pins hold both ways.
+
 ### Round 200: A rate-limited 403 is a wait, and task keys become real (T1000-VANT-2DD6A, T1001-VANT-RX1AM)
 
 **A 403 was classified by status alone, so every rate limit looked like a permission refusal.** `lib/network.js` marked `retryable` on `>=500`, `429`, `408` and `425`, and parsed `Retry-After` only for 429/503. GitHub answers a *secondary* rate limit with `403` + `Retry-After`, a *primary* limit with `403` + `x-ratelimit-remaining: 0`, and a permission refusal with `403` and neither - so a brain writing too fast got a hard failure at the exact moment the correct action was to wait, with no wait attached and nothing persisted (there is no outbox in this tree).

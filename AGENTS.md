@@ -3175,3 +3175,22 @@ at the same instant can still pick the same number; the nonce keeps the full key
 `check` flags the duplicate BASE as a near-collision to renumber. That is the reference's
 design, kept as-is rather than inventing a lock file that a fresh clone would not share.
 
+### T1002-VANT-NH7A1: the promotion gate graded the base's own commits
+
+`scripts/cadence.js` grades a promotion's subjects against the reviewed tip
+(`origin/axolotl..HEAD`) so already-reviewed history is not re-graded. GitHub grades
+`refs/pull/<n>/merge` - a merge of the head into the base - so a non-merge commit on
+`staging` that `axolotl` lacks sits inside that range and was reported as something the
+promotion introduces (#793 failed on `horcrux: Cinder ...`, which `staging` had received
+directly). The range is now `HEAD --not <tip> <base>`.
+
+**Lesson:** a promotion's "what does this introduce" set is neither side's history, not the
+head's history. Any gate that diffs against one parent of a merge ref will eventually grade
+the other parent.
+
+**A second lesson, from writing the pin:** `git log --not A B HEAD` negates HEAD too - `--not`
+applies to every revision after it, so the commit comes FIRST (`git log HEAD --not A B`). My
+first version silently graded zero commits, and the pre-existing pins all passed because
+"nothing to grade" looks exactly like "nothing wrong". The new pin caught it because it
+asserts a specific commit IS still graded.
+

@@ -10,6 +10,10 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
+          "name": "Round 200b: A promotion is not graded on the commits its base introduced (T1002-VANT-NH7A1)",
+          "items": []
+        },
+        {
           "name": "Round 200: A rate-limited 403 is a wait, and task keys become real (T1000-VANT-2DD6A, T1001-VANT-RX1AM)",
           "items": []
         },

@@ -32,6 +32,7 @@ T<number>-<LANE>-<nonce>          T1000-VANT-2DD6A
 | --- | --- | --- |
 | T1000-VANT-2DD6A | the 403 deferral classification (a rate-limited 403 is a wait, a permission 403 is not) | landed |
 | T1001-VANT-RX1AM | the task-key gate itself (allocator + check, ported from mycelium's `task_ids.py`) | landed |
+| T1002-VANT-NH7A1 | the promotion cadence gate graded base-side commits (found on #793) | landed |
 
 ---
 
