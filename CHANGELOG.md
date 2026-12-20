@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 200c: The mycelium reader is re-vendored at 2584986, and the reader nearly doubled (T1003-VANT-WCXDN)
+
+**Vant's vendored mycelium lane was nine days and one format generation behind.** All four pinned files had drifted from `fb451ee` (2026-12-11): the snapshot reader grew **36,858 -> 71,120 bytes**, `codec-core.js` 26,432 -> 32,996, the connector 12,909 -> 14,198, the adapter 4,734 -> 4,781. Upstream did not just add features - it added **validation**: `validateManifest`, `validatePayload`, `validateDeltaKey`, a `MAX_MANIFEST_BYTES` bound, canonical number/JSON handling, a codec alias table, and **MYCS4 section directories**. The old vendored reader parsed a manifest on trust.
+
+Re-vendored at `2584986` (2026-12-20) with every `[vant-vendor]` patch re-applied. Upstream's connector and adapter changes were additive (`healthAsync`, `verifyAsync`, `backupAsync`, `callAsync`, `flushAsync`, and `collection` passthrough), so the patches landed without a rebase. Two findings from the exercise:
+
+- **`VENDOR.json` was not a complete manifest.** The adapter carried a real, unrecorded local change: the vant#624 provenance screen (`_screen()` / `_write()`, and `indexBrain` reporting `quarantined`). A patch list that misses a patch is worse than no list - it is the exact thing a re-vendor trusts. It is now recorded as patch 4.
+- **The MYCS4 refusal's REASON expired.** `git-vector.js` refused MYCS4 because "a reader that does not know its layout" must not parse it best-effort. The re-vendored reader *does* know MYCS4's layout. The refusal stays (this lane writes MYCS3 and journals MYCD3, so a MYCS4 base has no delta story here) but it is now stated as the lane's contract, and enabling MYCS4 is a named follow-up with its own fixture.
+
+Pins: `mycelium-pin` 15/15 (it grades `VENDOR.json` - a half-finished re-vendor now fails by hash), `git-vector` 11/11, `vector-mode-parity` 6/6, and the eight other vector suites green. The writer still emits `MYCS3` with the same manifest serialization, so committed fixtures stay readable.
+
 ### Round 200b: A promotion is not graded on the commits its base introduced (T1002-VANT-NH7A1)
 
 **The cadence gate made every promotion fail whenever `staging` carried a commit `axolotl` lacked.** The round-186 rule grades a `staging`/`main` PR's subjects against the reviewed tip (`origin/axolotl..HEAD`) so the 302 already-reviewed commits behind a promotion are not re-graded. But GitHub grades `refs/pull/<n>/merge`, a merge of the head into the base, so a commit that landed on the BASE - a horcrux/state stone, a squash-merged dependabot bump - is inside the merge ref while the head does not carry it, and the tip range reported it as something the promotion introduced. Measured on promotion PR #793: `staging` carried `horcrux: Cinder, the coreforge OSS engineer stone`, `axolotl` did not, and the promotion failed on a commit it never wrote. The remedy the finding asked for (renaming a merged commit on `staging`) is not one.

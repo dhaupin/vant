@@ -10,6 +10,13 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
+          "name": "Round 200c: The mycelium reader is re-vendored at 2584986, and the reader nearly doubled (T1003-VANT-WCXDN)",
+          "items": [
+            "**`VENDOR.json` was not a complete manifest.** The adapter carried a real, unrecorded local change: the vant#624 provenance screen (`_screen()` / `_write()`, and `indexBrain` reporting `quarantined`). A patch list that misses a patch is worse than no list - it is the exact thing a re-vendor trusts. It is now recorded as patch 4.",
+            "**The MYCS4 refusal's REASON expired.** `git-vector.js` refused MYCS4 because \"a reader that does not know its layout\" must not parse it best-effort. The re-vendored reader *does* know MYCS4's layout. The refusal stays (this lane writes MYCS3 and journals MYCD3, so a MYCS4 base has no delta story here) but it is now stated as the lane's contract, and enabling MYCS4 is a named follow-up with its own fixture."
+          ]
+        },
+        {
           "name": "Round 200b: A promotion is not graded on the commits its base introduced (T1002-VANT-NH7A1)",
           "items": []
         },

@@ -33,6 +33,8 @@ T<number>-<LANE>-<nonce>          T1000-VANT-2DD6A
 | T1000-VANT-2DD6A | the 403 deferral classification (a rate-limited 403 is a wait, a permission 403 is not) | landed |
 | T1001-VANT-RX1AM | the task-key gate itself (allocator + check, ported from mycelium's `task_ids.py`) | landed |
 | T1002-VANT-NH7A1 | the promotion cadence gate graded base-side commits (found on #793) | landed |
+| T1003-VANT-WCXDN | re-vendor the mycelium lane at 2584986 (reader +33KB of validation, MYCS4, additive connector) | landed |
+| T1004-VANT-VDWF9 | let the git lane read a MYCS4 base (the reader understands it since 2584986; needs a real MYCS4 fixture and a delta story) | planned |
 
 ---
 

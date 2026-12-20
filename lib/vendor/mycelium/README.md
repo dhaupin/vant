@@ -6,7 +6,7 @@ alone: **git mode** reads a committed `MYCS3` file plus a `MYCD3` delta, and
 checkout, a Python process or a server to load, so the four files below are
 copied in and pinned by commit.
 
-| File | Source (dhaupin/mycelium @ `fb451ee`) |
+| File | Source (dhaupin/mycelium @ `2584986`) |
 | --- | --- |
 | `mycelium-snapshot.js` | `integrations/vant/lib/mycelium-snapshot.js` |
 | `codec-core.js` | `shared/codec-core.js` |
@@ -47,15 +47,31 @@ and local hash of every file.
 5. `lib/connectors/git-vector.js` refuses a `MYCS4`/`MYCD4` container with
    `E_MYCELIUM_FORMAT_UNSUPPORTED` before the reader parses it (vant#710).
    `formatOf()` is the one place that answers which container version a file
-   carries; a newer one is a deliberate re-vendor, not corruption.
+   carries; a newer one is a deliberate re-vendor, not corruption. The reader
+   has understood MYCS4's layout since the `2584986` re-vendor, so the refusal
+   is now the LANE's contract (this lane writes MYCS3 and journals MYCD3), not
+   a limit of the reader - enabling MYCS4 is a deliberate change with its own
+   fixture.
+6. `lib/adapters/mycelium.js` screens every write for provenance (vant#624):
+   `_screen()` grades each document with `searchTrust.indexVerdict`, quarantines
+   a tainted one, and `indexBrain` reports what it dropped. The adapter used to
+   reach `connector.addBulk` directly and bypass the trust verdict entirely.
 
 ## Re-vendoring
 
 Copy the four files from the new commit, re-apply the `[vant-vendor]` patches,
 update `VENDOR.json`, and run `node --test tests/git-vector.test.js
-tests/vector-mode-parity.test.js`. When the format changes (`MYCS4`, a new
-codec, a new delta op), the reader must be bumped deliberately - never
-silently.
+tests/vector-mode-parity.test.js tests/mycelium-pin.test.js`. When the format
+changes (`MYCS4`, a new codec, a new delta op), the reader must be bumped
+deliberately - never silently.
+
+The `2584986` re-vendor (T1003-VANT-WCXDN) moved the reader from 36,858 to
+71,120 bytes: MYCS4 section directories, a codec alias table, and manifest /
+payload / delta-key validation with explicit bounds. Upstream's connector and
+adapter changes were additive (`healthAsync`, `verifyAsync`, `backupAsync`,
+`callAsync`, `flushAsync`, `collection` passthrough), so the patches re-applied
+without a rebase. The delta-sidecar patch (`mycelium#50`) is still required:
+upstream still throws on a zero-byte `<file>.delta`.
 
 ## Upstream gaps this lane works around
 

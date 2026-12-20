@@ -1,9 +1,9 @@
 {
   "vendor": "mycelium",
   "source": "https://github.com/dhaupin/mycelium",
-  "commit": "fb451eeea6361573cf3f6ae8a31229880dda243e",
-  "commit_short": "fb451ee",
-  "vendored_at": "2026-12-11",
+  "commit": "2584986359bd82bec882f24586982cb316a4e074",
+  "commit_short": "2584986",
+  "vendored_at": "2026-12-20",
   "contract": {
     "snapshot": "MYCS3 (reads MYCS1/MYCS2/MYCS3)",
     "delta": "MYCD3 (reads MYCD1/MYCD2)"
@@ -12,26 +12,26 @@
     {
       "local": "mycelium-snapshot.js",
       "source": "integrations/vant/lib/mycelium-snapshot.js",
-      "upstream_sha256": "819703916c8a0972a21f143def828d8ff3751fd2bc48aea5834831d9aa5aaa0b",
-      "local_sha256": "751d8c2e3d8bc42642790362c6f239af881001c25d5a832fd16bfdb7bb5df078"
+      "upstream_sha256": "fc5c08f760a1acb2946cb532bc1c14b62ae1bef8e61c4f0e9745e0d39d322bf1",
+      "local_sha256": "a85d78b5572ea5562271575aeccb19a41123f9ef63f04fe26871828a0972eae5"
     },
     {
       "local": "codec-core.js",
       "source": "shared/codec-core.js",
-      "upstream_sha256": "aedac138f2cb9cecbfa0e94642d81037173af412587026575ee0d1cc58af1efd",
-      "local_sha256": "aedac138f2cb9cecbfa0e94642d81037173af412587026575ee0d1cc58af1efd"
+      "upstream_sha256": "0c5d2818add71015d578a42f077fdb2cf7a8bba8ce9781ea3b1464ad75584793",
+      "local_sha256": "0c5d2818add71015d578a42f077fdb2cf7a8bba8ce9781ea3b1464ad75584793"
     },
     {
       "local": "../../connectors/mycelium.js",
       "source": "integrations/vant/lib/connectors/mycelium.js",
-      "upstream_sha256": "405e643b08759e7c9a812d2257b960db3212591960bb0c71d16d36b3442d494a",
-      "local_sha256": "1fad6041310cb223ba0f2c332f28217711ac34d958b0c64aae5a658b85bbf3f5"
+      "upstream_sha256": "a317b8f9c0e52dee3057241ab70ea6efba8f1c18492e3086ad4e1f9f5ed13a89",
+      "local_sha256": "83ef57207d6d025d03eaf806f96c26b454c6e5374e7ffd7ac5fba520dc002a12"
     },
     {
       "local": "../../adapters/mycelium.js",
       "source": "integrations/vant/lib/adapters/mycelium.js",
-      "upstream_sha256": "a4799c649b5ad03bfed60d7a2cf1b789572327c3c3aefd2374c9207a4b9447e5",
-      "local_sha256": "27e1bcb962cb8dd6e0354dde8573eeb55e9c61b296782f94b962801c228f0e48"
+      "upstream_sha256": "a5f71ab09fc27bdff2fc3ccadfcf6c3c4043314d4ee28c7a5fd29a322640d6f2",
+      "local_sha256": "c9a509921e4df60645f35e1010c8788d9bb60cd994f9bbe248c8d6de83cacef4"
     }
   ],
   "patches": [
@@ -84,6 +84,13 @@
       "marker": "[vant-vendor] patch 1",
       "what": "add `create(config)`, which injects VectorStorage from ../storage/vector",
       "why": "the resolver's factory contract; upstream takes the class by injection because it lives outside a Vant tree"
+    },
+    {
+      "file": "../../adapters/mycelium.js",
+      "marker": "[vant-vendor] patch 4",
+      "what": "every write is screened for provenance: _screen() grades each document with searchTrust.indexVerdict and quarantines a tainted one, indexDocuments and indexBrain both route through it, and indexBrain reports the quarantined rows",
+      "why": "the adapter reached connector.addBulk directly and so bypassed search.indexDocument() and the trust verdict - a poisoned web-sourced document entered the index with no provenance grade (vant#624)",
+      "issue": "dhaupin/vant#624"
     }
   ],
   "remedy": "Re-vendor from <commit> when the format changes, re-apply the [vant-vendor] patches below, update upstream_sha256/local_sha256 here, then run node --test tests/git-vector.test.js tests/vector-mode-parity.test.js"
