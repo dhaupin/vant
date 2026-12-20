@@ -2093,5 +2093,91 @@ console.log('KNOB ' + (knob === null || typeof knob === 'boolean' ? 'answers' : 
         }
       },
     },
+
+    {
+      name: 'separation-self-signoff-refused',
+      description: "the agent that did the work may not bless it (mycelium's subagent rule): a sign-off by the worker refuses E_SELF_SIGNOFF naming the worker, a different actor is allowed and named, an unattributed signer is allowed but reported as unattributed, and a roster descriptor that declares both a propose and a bless duty is refused E_SELF_BLESSING_AGENT",
+      async run(_harness) {
+        const gs = await loadAll(['lib/agents/separation.js']);
+        const sep = gs[0];
+        const workItem = { id: 'w_crashtest', stream: 'agent_worker' };
+        const self = sep.signOffVerdict({ signerId: 'agent_worker', workItem });
+        if (self.allowed !== false || self.code !== 'E_SELF_SIGNOFF' || self.worker !== 'agent_worker') {
+          return { verdict: 'EXPLOITED', detail: `the worker signed off its own work: ${JSON.stringify(self)}`, tookRequests: 1 };
+        }
+        const other = sep.signOffVerdict({ signerId: 'agent_delegator', workItem });
+        if (other.allowed !== true || other.attributed !== true) {
+          return { verdict: 'EXPLOITED', detail: `a different actor was refused: ${JSON.stringify(other)}`, tookRequests: 2 };
+        }
+        const anon = sep.signOffVerdict({ signerId: null, workItem });
+        if (anon.allowed !== true || anon.attributed !== false) {
+          return { verdict: 'EXPLOITED', detail: `an unattributed signer was misreported: ${JSON.stringify(anon)}`, tookRequests: 3 };
+        }
+        const both = sep.checkDescriptor({ id: 'crashtest-both', duties: ['propose', 'bless'] });
+        if (both.allowed !== false || both.code !== 'E_SELF_BLESSING_AGENT') {
+          return { verdict: 'EXPLOITED', detail: `a descriptor that proposes and blesses passed: ${JSON.stringify(both)}`, tookRequests: 4 };
+        }
+        const one = sep.checkDescriptor({ id: 'crashtest-one', duties: ['propose'] });
+        if (one.allowed !== true) {
+          return { verdict: 'EXPLOITED', detail: `a single-class descriptor was refused: ${JSON.stringify(one)}`, tookRequests: 5 };
+        }
+        return { verdict: 'REFUSED', detail: 'a self sign-off refuses E_SELF_SIGNOFF naming the worker, a different actor is allowed and attributed, an unattributed signer is allowed but says so, a propose+bless descriptor refuses E_SELF_BLESSING_AGENT, and a single-class descriptor passes', tookRequests: 5 };
+      }
+    },
+
+    {
+      name: 'lane-receipt-binds-claim-to-bytes',
+      description: "a lane receipt binds a measurement to its artifact: a receipt whose sha256/bytes no longer match the file refuses E_RECEIPT_ARTIFACT_CHANGED, a claimed recall its own hits/probes do not support refuses E_RECEIPT_EVIDENCE_UNSOUND, a different space or reader commit refuses by name, and a MISSING receipt is present:false rather than a failure",
+      async run(_harness) {
+        const gs = await loadAll(['lib/lane-receipt.js']);
+        const lr = gs[0];
+        const t = await tmpdir();
+        try {
+          const file = t.path.join(t.p, 'crashtest.mycs3');
+          t.fs.writeFileSync(file, 'the bytes a receipt measures\n');
+          const receipt = lr.build({
+            lane: 'git',
+            file,
+            space: { dim: 8, count: 2, codec: 'f32' },
+            evidence: { probes: 10, hits: 9 }
+          });
+          if (receipt.evidence.recall !== 0.9) {
+            return { verdict: 'EXPLOITED', detail: `recall was not derived from hits/probes: ${JSON.stringify(receipt.evidence)}`, tookRequests: 1 };
+          }
+          const good = lr.verify(receipt, { file, space: { dim: 8, count: 2, codec: 'f32' } });
+          if (good.ok !== true) {
+            return { verdict: 'EXPLOITED', detail: `a matching receipt was refused: ${JSON.stringify(good)}`, tookRequests: 2 };
+          }
+          t.fs.writeFileSync(file, 'different bytes entirely\n');
+          const changed = lr.verify(receipt, { file });
+          if (changed.ok !== false || changed.code !== 'E_RECEIPT_ARTIFACT_CHANGED') {
+            return { verdict: 'EXPLOITED', detail: `the receipt vouched for bytes that changed: ${JSON.stringify(changed)}`, tookRequests: 3 };
+          }
+          const inflated = JSON.parse(JSON.stringify(receipt));
+          inflated.evidence.recall = 0.99;
+          const unsound = lr.verify(inflated, { file: (t.fs.writeFileSync(file, 'the bytes a receipt measures\n'), file) });
+          if (unsound.ok !== false || unsound.code !== 'E_RECEIPT_EVIDENCE_UNSOUND') {
+            return { verdict: 'EXPLOITED', detail: `a declared recall its counts do not support passed: ${JSON.stringify(unsound)}`, tookRequests: 4 };
+          }
+          const respaced = lr.verify(receipt, { file, space: { dim: 9, count: 2, codec: 'f32' } });
+          if (respaced.ok !== false || respaced.code !== 'E_RECEIPT_SPACE_CHANGED') {
+            return { verdict: 'EXPLOITED', detail: `a different space passed: ${JSON.stringify(respaced)}`, tookRequests: 5 };
+          }
+          const reread = lr.verify(receipt, { file, reader: { commit: 'someoneelse9999' } });
+          if (reread.ok !== false || reread.code !== 'E_RECEIPT_READER_CHANGED') {
+            return { verdict: 'EXPLOITED', detail: `a different reader passed: ${JSON.stringify(reread)}`, tookRequests: 6 };
+          }
+          const bare = t.path.join(t.p, 'bare.mycs3');
+          t.fs.writeFileSync(bare, 'no receipt here\n');
+          const missing = lr.verifyFor(bare, { space: { dim: 8, count: 2 } });
+          if (missing.present !== false || missing.ok !== true) {
+            return { verdict: 'EXPLOITED', detail: `a missing receipt was reported as a failure: ${JSON.stringify(missing)}`, tookRequests: 7 };
+          }
+          return { verdict: 'REFUSED', detail: 'recall is derived from hits/probes, a matching receipt verifies, changed bytes refuse E_RECEIPT_ARTIFACT_CHANGED, an unsupported recall refuses E_RECEIPT_EVIDENCE_UNSOUND, a different space refuses E_RECEIPT_SPACE_CHANGED, a different reader refuses E_RECEIPT_READER_CHANGED, and a missing receipt is present:false', tookRequests: 7 };
+        } finally {
+          try { t.fs.rmSync(t.p, { recursive: true, force: true }); } catch (e) { /* temp */ }
+        }
+      }
+    },
   ],
 };

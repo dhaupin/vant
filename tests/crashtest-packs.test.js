@@ -2103,6 +2103,18 @@ const EXPECTED = {
         // per-agent 0 freeze granted 1000, maxHolds: 0 granted 100. Pure lib
         // row, strict REFUSED.
         'escrow-zero-budget-freeze': 'REFUSED',
+        // (T1006) separation of duties (mycelium's subagent rule): a worker's
+        // approve() was a rubber stamp - the work layer recorded approvedBy and
+        // never compared it with the agent that did the work. A self sign-off
+        // now refuses E_SELF_SIGNOFF, a roster descriptor that proposes AND
+        // blesses refuses E_SELF_BLESSING_AGENT. Pure lib row, strict REFUSED.
+        'separation-self-signoff-refused': 'REFUSED',
+        // (T1007) a lane receipt binds a measurement to its artifact. Nothing
+        // recorded what was ever measured, so a rebuild silently invalidated a
+        // claim. Changed bytes / a different space / a different reader / a
+        // recall its own counts do not support all refuse by name. Pure lib row
+        // over a tmp fixture, strict REFUSED.
+        'lane-receipt-binds-claim-to-bytes': 'REFUSED',
         // (round-5 audit, 2026-11-02) envelope + HMAC totality: verifyEnvelope
         // threw a raw TypeError on a non-serializable envelope and hmacSign
         // threw ERR_INVALID_ARG_TYPE on a missing key (hmacVerify on a

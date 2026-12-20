@@ -67,6 +67,50 @@ VANT_VECTOR_MODE=git node -e "console.log(require('./lib/vector-modes').resolve(
 # git files git-vector git-vector env | VANT_VECTOR_MODE=git
 ```
 
+## Lane receipts
+
+A measurement is only useful while it stays attached to the bytes it measured.
+A receipt beside the snapshot binds the claim to the artifact:
+
+```json
+{
+  "format": "lane-receipt@1",
+  "lane": "git",
+  "artifact": { "file": "index.mycs3", "sha256": "…", "bytes": 4194304 },
+  "space": { "dim": 384, "count": 1200, "codec": "f32" },
+  "reader": { "commit": "2584986…", "contract": "MYCS3" },
+  "evidence": { "probes": 50, "hits": 47, "recall": 0.94, "measuredAt": "…" }
+}
+```
+
+`recall` is **derived** from `hits / probes`, never declared: a receipt claiming
+a number its own counts do not support is refused
+(`E_RECEIPT_EVIDENCE_UNSOUND`). The receipt is verified against the file
+whenever the git lane connects, and `health().receipt` reports the verdict:
+
+| Code | When |
+|------|------|
+| `E_RECEIPT_ARTIFACT_CHANGED` | the file's sha256 or size is no longer what was measured |
+| `E_RECEIPT_SPACE_CHANGED` | dim, count or codec disagrees with the loaded snapshot |
+| `E_RECEIPT_READER_CHANGED` | a different vendored reader commit would parse it - re-measure |
+| `E_RECEIPT_EVIDENCE_UNSOUND` | the claimed recall is not `hits / probes` |
+| `E_RECEIPT_FORMAT` | not a `lane-receipt@1` document |
+
+A **missing** receipt is `present: false` and is not a failure; only a receipt
+that is there and disagrees refuses. Build one with `lib/lane-receipt.js`:
+
+```javascript
+const laneReceipt = require('./lib/lane-receipt');
+const receipt = laneReceipt.build({
+    lane: 'git',
+    file: 'models/public/vant/index.mycs3',
+    space: { dim: 384, count: 1200, codec: 'f32' },
+    evidence: { probes: 50, hits: 47 }
+});
+laneReceipt.write(receipt, 'models/public/vant/index.mycs3');   // …/index.mycs3.receipt.json
+laneReceipt.verifyFor('models/public/vant/index.mycs3', { space: { dim: 384, count: 1200 } });
+```
+
 ## Related
 
 - [Git Vector Mode](/vant/integrations/git-vector-mode) - the workflow, the driver, and the measured costs.

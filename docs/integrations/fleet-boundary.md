@@ -48,6 +48,27 @@ const storage = connectors.s3({ provider: 'r2', bucket });
 
 The shape rule is already proven inside this repo. `lib/connectors/SRV-CONTRACT.md` is the supported wire interface for the language sidecars. A new language port mirrors that wire shape and rides `lib/sidecar.js`. It does not fork a bespoke server. That is the same rule the fleet asks for at a larger scale.
 
+## Accepting a pack from another install
+
+A battery pack travels between installs. The receiving install must be able to say yes or no to a
+pack it did not write, without importing it first.
+
+```bash
+node scripts/accept-foreign-pack.js <pack-dir|packs-root>            # lint only
+node scripts/accept-foreign-pack.js <path> --json                    # machine verdict
+node scripts/accept-foreign-pack.js <path> --deep --allow-code       # also PROBE the entry
+```
+
+The gate accepts a single pack directory (the shape another repo hands you) or a packs root, and
+answers `ACCEPTED` or `REFUSED` with a typed code:
+
+- `E_PACK_SPEC` - the pack declares a spec this install does not speak. A pack with no `implements`
+  field is treated as `packstruct@1`: absence is unstated, not foreign.
+- `E_PACK_PROBE_NEEDS_CONSENT` - `--deep` probes the entry module, which imports it, which runs its
+  top-level code. That needs `--allow-code`, given deliberately.
+
+The default is shallow: structure and the spec version, no execution of foreign code.
+
 ## The contract a new connector adapts to
 
 The contract lives in the railyard repo, not in this one:

@@ -3262,3 +3262,42 @@ Four properties the fix has to keep, each pinned:
   save and anything else that takes a lock in the same tick; assert on the wrapper's count.
 - **A suite that writes the real roster restores it itself** (`_loadAgents()` on require, put back
   in the tail) rather than trusting the runner's slate to be the only writer.
+## Discovery: 2026-12-02 - Mycelium lane adoption round (separation, receipts, foreign packs, task-key files)
+
+Four mycelium lanes landed in one batch (T1005-T1008). Each one exposed a defect on OUR side.
+
+### The acting agent is not the process identity (T1006)
+`lib/agents/work.js` recorded `approvedBy: runtime.getState().id` and never compared it with the
+worker. Two lessons:
+- The signer for a per-call verdict is `internal.getCurrentAgentId()` (the acting agent, the id the
+  deputy wall grades). `runtime.getState().id` is a PROCESS-WIDE identity: in an in-process crew it
+  is whoever ran `init()`, so reading it first attributed every sign-off to one agent. It also made
+  a control pin fail in a way that looked like a defect in the rule.
+- A control pin must not depend on ambient state. `getCurrentAgentId()` never returns empty (it
+  defaults to `'default'`), so "unattributed" cannot be simulated by clearing it - test the pure
+  verdict (`signOffVerdict({signerId:null, ...})`) for that half and a third-party reviewer for the
+  runtime half.
+
+### A receipt must derive its claim (T1007)
+`lib/lane-receipt.js` binds artifact sha256/bytes + space (dim/count/codec) + reader commit +
+evidence. Two laws make it a gate: `recall` is DERIVED from `hits/probes` (a declared 0.99 its own
+counts do not support is refused `E_RECEIPT_EVIDENCE_UNSOUND`), and any mismatch refuses BY NAME.
+A missing receipt is `present:false`, not a failure - only a receipt that is there and disagrees
+refuses. Pinned in `tests/lane-receipt.test.js` (10 pins; the tamper, unsound-recall, space, reader and stale-receipt rows discriminate).
+Note: a bit-flip tamper cannot be used as the "stale receipt" fixture - the reader's checksum
+refuses first. Use a DIFFERENT but valid snapshot at the same path.
+
+### Accepting a foreign pack runs its code if you ask for `--deep` (T1008)
+`packstruct lint --deep` PROBES the entry module, and probing imports it - a foreign pack's
+top-level code executes here. Also: `packstruct lint <pack-dir>` refuses a single pack ("pass the
+packs ROOT"), which is exactly the shape another repo hands you. `scripts/accept-foreign-pack.js`
+normalizes the shape, lints shallow by default, and needs `--allow-code` to probe.
+Trap found while building it: requiring `implements: packstruct@1` outright refused OUR OWN 32
+packs (the field is optional in the spec). Absence is "unstated"; only a NAMED foreign spec refuses.
+Measured: mycelium `packs/public/mycelium-content` = ACCEPTED (1 pack, 0 violations); our `packs/`
+= ACCEPTED (32 packs, 0 violations) through the same path.
+
+### Task-key allocation is one-at-a-time (T1005)
+`node scripts/task-ids.js next --lane VANT` computes from the CURRENT ledger, so two calls before
+the ledger is updated return the SAME base with different nonces (T1005-XXXX, T1005-YYYY) - and a
+duplicate base is a refusal. Allocate, append the row, then allocate the next.

@@ -294,6 +294,14 @@ jobs:
         # (`--github`) runs where a PR exists, because it needs the API.
         run: npm run lint:task-ids
 
+      - name: Separation of duties (no agent proposes and blesses the same lane)
+        # T1006: mycelium's subagent rule, adopted. lib/agents/separation.js
+        # refuses a self sign-off at runtime; this gate grades a roster
+        # descriptor that declares both a propose and a bless duty. Today the
+        # repo ships no .agents/agents descriptor, so the census is an honest
+        # zero - the first one added is graded.
+        run: npm run lint:separation
+
       - name: web/home gate (links, fiction, stat truth)
         run: npm run lint:home
 

@@ -791,3 +791,7 @@ Closed from the issue queue (#190/#192/#193/#194) with live probes:
 ## Status note (2026-12-16)
 
 This is the working pass ledger through pass 354 (2026-10-25). Newer work is recorded in git history and `CHANGELOG.md` until the next ledger update. The archive pointer near the top is canonical for pre-pass-170 history. Entries are preserved as written; this note sits at the end so the open-item line census stays stable.
+| T1005-VANT-5AWHA | the task-key allocator read titles and bodies, never changed files | landed |
+| T1006-VANT-3GZ7V | no agent proposes and blesses the same work (mycelium's subagent rule) | landed |
+| T1007-VANT-SNHZA | a measurement travels with its artifact (lane-receipt@1) | landed |
+| T1008-VANT-7XM88 | a foreign pack is accepted on its own terms (mycelium-content) | landed |

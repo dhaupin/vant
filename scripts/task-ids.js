@@ -213,30 +213,38 @@ function _repoFromGit(root) {
 /**
  * Scan open pull requests for claimed keys. Fail-closed: a caller that cannot
  * reach GitHub gets an error unless it asked for --offline.
- * @param {{root?:string}} [options]
- * @returns {Promise<{prs:Array, ids:Set<number>, keys:Map<string,number>}>}
+ *
+ * Three surfaces are scanned, not two: the title, the body, AND the changed
+ * files. A key claimed by an unmerged PR lives in a file nobody has merged yet
+ * - a new `labs/reports/T1234_...` artifact, or a ledger row added to
+ * `labs/TASKS.md` - so a titles-and-bodies scan cannot see it and `next` would
+ * hand the same number to a second task. mycelium's reference allocator scans
+ * changed files for exactly this reason.
+ *
+ * @param {{root?:string, fetchImpl?:Function, token?:string, repo?:string}} [options]
+ * @returns {Promise<{prs:Array, ids:Set<number>, keys:Map<string,number>, filesScanned:number}>}
  */
 async function collectGithub(options = {}) {
     const root = options.root || ROOT;
     const config = require('../lib/config');
     const network = require('../lib/network');
-    const token = process.env.GITHUB_TOKEN || process.env.VANT_GITHUB_TOKEN || config.githubToken();
+    const token = options.token || process.env.GITHUB_TOKEN || process.env.VANT_GITHUB_TOKEN || config.githubToken();
     if (!token) throw new Error('no GitHub token (GITHUB_TOKEN or config github.token)');
-    const repo = (config.getGithub && config.getGithub().repo) || _repoFromGit(root);
+    const repo = options.repo || (config.getGithub && config.getGithub().repo) || _repoFromGit(root);
     if (!repo) throw new Error('no github.repo configured and no origin remote to read it from');
+    const fetchImpl = options.fetchImpl || ((url, opts) => network.fetch(url, opts));
     const headers = {
         Authorization: `Bearer ${token}`,
         Accept: 'application/vnd.github+json',
         'User-Agent': 'vant-task-ids'
     };
-    const list = await network.fetch(`https://api.github.com/repos/${repo}/pulls?state=open&per_page=100`, {
+    const list = await fetchImpl(`https://api.github.com/repos/${repo}/pulls?state=open&per_page=100`, {
         headers, system: true, cache: false
     });
     const prs = Array.isArray(list) ? list : [];
     const ids = new Set();
     const keys = new Map();
-    for (const pr of prs) {
-        const text = `${pr.title || ''}\n${pr.body || ''}`;
+    const scan = (text, pr) => {
         for (const match of text.matchAll(TASK_NUMBER_RE)) ids.add(Number(match[1]));
         for (const match of text.matchAll(TASK_KEY_RE)) {
             const lane = canonicalLane(match[2]);
@@ -244,8 +252,37 @@ async function collectGithub(options = {}) {
             const key = buildKey(Number(match[1]), lane, match[3] ? match[3].toUpperCase() : null);
             keys.set(key, pr.number);
         }
+    };
+    let filesScanned = 0;
+    for (const pr of prs) {
+        scan(`${pr.title || ''}\n${pr.body || ''}`, pr);
+        const files = await _prFiles(fetchImpl, repo, pr.number, headers);
+        filesScanned += files.length;
+        for (const file of files) {
+            const patch = typeof file.patch === 'string' ? file.patch.slice(0, PR_PATCH_CHARS) : '';
+            scan(`${file.filename || ''}\n${patch}`, pr);
+        }
     }
-    return { prs, ids, keys };
+    return { prs, ids, keys, filesScanned };
+}
+
+/** How much of one file's diff text the scan reads. A key is a short token. */
+const PR_PATCH_CHARS = 4000;
+
+/**
+ * The changed files of one open PR. A missing or unreadable list is an ERROR,
+ * never an empty list: an unscanned PR is a key this allocator cannot see, and
+ * silently allocating it again is the failure the scan exists to prevent.
+ */
+async function _prFiles(fetchImpl, repo, number, headers) {
+    const files = await fetchImpl(
+        `https://api.github.com/repos/${repo}/pulls/${number}/files?per_page=100`,
+        { headers, system: true, cache: false }
+    );
+    if (!Array.isArray(files)) {
+        throw new Error(`GitHub returned no file list for open PR #${number}; cannot prove its keys are unclaimed`);
+    }
+    return files;
 }
 
 // ==================== ALLOCATE ====================
