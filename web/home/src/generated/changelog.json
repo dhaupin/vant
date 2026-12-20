@@ -10,6 +10,10 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
+          "name": "Round 296: A stone is real when it can be verified and restored (T1011-VANT-0F67H, vant#792)",
+          "items": []
+        },
+        {
           "name": "Round 295: A deferral is a wait, not a refusal (T1010-VANT-SVAQR)",
           "items": [
             "`GitProvider._requestJson` made **exactly one attempt**, so a retryable deferral was a hard failure at the exact moment the correct action is \"wait, then repeat the same write\".",

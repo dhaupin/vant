@@ -62,6 +62,12 @@ Usage:
                                          (fresh brain snapshot, same path —
                                          without this, point-in-time boot
                                          backups go stale forever)
+  vant horcrux verify [stone]             Verify a STONE (#792): recompute the
+                                         carrier digest, the plaintext brain
+                                         digest and the brain count, and compare
+                                         them to the claim recorded at create.
+                                         Exit 0 verified, 1 mismatch/unreadable,
+                                         2 no claim (a stone minted before it).
   vant horcrux verify                    Verify the CURRENT brain against the
                                          last anchor (#166 tier): recompute the
                                          content root, compare to the anchor
@@ -615,6 +621,53 @@ terminal and no password is given, create refuses instead of waiting.`);
         console.log('Path:', target);
         console.log('Timestamp:', new Date(Date.now()).toISOString());
     } else if (subcmd === 'verify') {
+        // (#792) `verify <stone>` grades a STONE: the carrier digest, the
+        // plaintext brain digest and the brain count, against the claim the
+        // stone recorded at create. A stone that has never been verified is a
+        // backup that has never been restored. Exit codes mirror the brain
+        // mode below: 0 verified, 1 mismatch/unreadable, 2 no claim recorded
+        // (a stone minted before the claim existed - nothing to compare,
+        // which is not a pass).
+        if (args[1]) {
+            const stonePath = args[1];
+            let password = process.env.VANT_BRAIN_PASSWORD || null;
+            if (!password) {
+                const secret = require('../lib/secret');
+                password = secret.resolveFilenamePassword ? secret.resolveFilenamePassword(stonePath) : null;
+            }
+            const verify = require('../lib/horcrux-verify');
+            const v = verify.verifyStone(stonePath, { password });
+
+            if (v.status === 'verified') {
+                console.log('✅ Stone verified: the plaintext brain matches the claim recorded at create.');
+                console.log('   carrier:  sha256:' + v.carrier);
+                console.log('   content:  sha256:' + v.digest + '  (claimed ' + v.claim + ')');
+                console.log('   brains:   ' + v.brains + (v.claimBrains === null ? '' : ' (claimed ' + v.claimBrains + ')'));
+                console.log('   files:    ' + v.files);
+                if (v.timestamp) console.log('   minted:   ' + new Date(v.timestamp).toISOString());
+                process.exit(0);
+            }
+            if (v.status === 'unclaimed') {
+                console.log('⚠️  Stone carries no plaintext digest — it predates the claim.');
+                console.log('   carrier:  sha256:' + v.carrier);
+                console.log('   content:  sha256:' + v.digest + '  (recomputed, nothing to compare)');
+                console.log('   brains:   ' + v.brains + ', files: ' + v.files);
+                console.log('   Re-seal it to attach the claim: vant horcrux refresh');
+                process.exit(2);
+            }
+            if (v.status === 'unreadable') {
+                console.error('❌ Stone unreadable: ' + v.error);
+                if (v.carrier) console.error('   carrier:  sha256:' + v.carrier);
+                process.exit(1);
+            }
+            console.error('❌ Stone MISMATCH: ' + v.error);
+            console.error('   carrier:  sha256:' + v.carrier);
+            console.error('   content:  sha256:' + v.digest);
+            console.error('   claimed:  sha256:' + v.claim);
+            console.error('   brains:   ' + v.brains + ' (claimed ' + v.claimBrains + '), files: ' + v.files);
+            console.error('   The stone moved under its claim: re-mint it, do not trust this copy.');
+            process.exit(1);
+        }
         // (pass 176) #166 acceptance as a command: recompute the current
         // brain root, compare to the last anchor in the anchor ledger.
         // CI-safe exit codes: 0 verified, 1 diverged/unreadable, 2 no

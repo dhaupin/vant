@@ -68,6 +68,36 @@ vant horcrux inspect [path] [password]
 
 Reports whether the file holds a valid horcrux payload and which formats it contains.
 
+## Verify a stone
+
+`inspect` proves the carrier decodes. `verify <stone>` proves the brain inside is
+the brain that was captured:
+
+```bash
+vant horcrux verify models/public/vant/boot/axolotl-p_axolotl2026.svg
+```
+
+It prints two digests and a count, then grades them against the claim the stone
+recorded at create:
+
+```text
+carrier:  sha256:<the file's bytes>          what a README pins
+content:  sha256:<the plaintext brain>       one line per file: <brain>|<path>|<sha256>
+brains:   1                                  how many brains the stone holds
+```
+
+Exit codes: `0` verified, `1` mismatch or unreadable, `2` no claim recorded (a
+stone minted before the claim existed - the digests are reported, but there is
+nothing to compare them with, which is not a pass). Re-seal such a stone with
+`vant horcrux refresh` to attach the claim.
+
+A carrier digest alone cannot tell you *which* claim broke: a re-encoded carrier
+with a different payload and a single flipped pixel both hash differently. The
+content digest is the one that says the memory moved.
+
+`vant horcrux verify` with no argument is a different check - it compares the
+*current* brain to its last anchor, not a stone to its claim.
+
 ## Programmatic use
 
 ```javascript

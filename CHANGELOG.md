@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 296: A stone is real when it can be verified and restored (T1011-VANT-0F67H, vant#792)
+
+**vant#792 asks what it takes for a horcrux to be real: not "does `create` exit 0", but "if the process, the host and the context window all die tonight, does the next one resume with the same understanding, and can we prove it?"** Two of its eight requirements were missing outright.
+
+**A carrier digest is not a content claim.** A README that pins the file's SHA-256 proves the file is the file. It says nothing about whether the brain inside is the brain that was captured - and it cannot tell an operator *which* claim broke, because a re-encoded carrier with a different payload and a single flipped pixel both hash differently. Stones now record two claims in their wrapper: `contentDigest` (sha256 over the plaintext brain, one sorted line per record: `<brain>|<path>|<sha256 of content>`) and `brainCount`.
+
+**`vant horcrux verify <stone>` recomputes both and grades them.** It prints the carrier digest, the content digest and the brain count, then answers: `verified` (the claim matches), `mismatch` (the payload moved under its claim), `unclaimed` (minted before the claim existed - the digests are reported, nothing is compared, which is not a pass) or `unreadable` (not a stone, wrong password, absent). Exit codes: 0, 1, 1, 2 - so CI can distinguish "integrity failure" from "no baseline", the same shape the brain-anchor `verify` already uses.
+
+**The restore drill is a pin, not a hope.** A stone that has never been restored is a backup that has never been restored. `tests/horcrux-verify.test.js` mints a stone from a fixture brain, **wipes the brain**, restores from the decoded payload, and compares every file byte for byte - the difference between "we have stones" and "our stones work".
+
+The remaining four requirements (drift gate, resume contract, credential scan before sealing, `--brains` required for shared stones) stay open on the issue; this pass takes the two the CLI can prove today.
+
+Pins: `tests/horcrux-verify.test.js` 8/8 (V1-V8), all of which need the claim or the verb, so the pre-fix tree fails them.
+
 ### Round 295: A deferral is a wait, not a refusal (T1010-VANT-SVAQR)
 
 **vant#789 asked five questions about the GitHub write path. Answering three of them from the code found two defects.** Round 200 taught `lib/network.js` to classify a GitHub secondary limit correctly: a 403 that names a rate limit is a *deferral* (retryable, with `retryAfterSeconds`), while a permission 403 stays permanent. Nothing consumed the classification. Measured on `axolotl`:
