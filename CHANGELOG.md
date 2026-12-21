@@ -4,6 +4,24 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - a string document came back as an empty one, and the door's fix was the only guard
+
+### Round 333: `search.rerank` / `compress` / `refine` lost the text of a string row (T1054-VANT-BPXKQ)
+
+Round 184 normalized the MCP door's `vant_rerank` `docs` argument, so the dashboard's one-document-per-line textarea worked. The **layer below the door** was never normalized, and `rerank` / `compress` / `refine` are on `lib/search.js`'s public exports list. Measured on the tree before this round:
+
+```
+search.rerank(['hello world'], 'hello')      -> [{0:'h',1:'e',...,10:'d', rerankScore:0}]
+search.compress(['hello world'], 1000)       -> [{source:'unknown',trust:...}]   // TEXT GONE
+search.refine(['hello world'], 'hello')      -> the rerank garbage, compressed
+```
+
+Two distinct failures, both silent: `{ ...mem }` spreads a string into numeric-key characters, and `searchTrust.annotate()` answers `{}` for a non-object - so `compress` returned a valid-looking **empty document** and reported no error. A second caller (a CLI, a skill, an in-process crew) got an answer that looked like a document and contained nothing.
+
+`normalizeDocRow()` now sits at the one place every caller passes through: a string becomes `{ content }`, a non-string non-object becomes `{ content: String(x) }`, and an object row is returned untouched (compress's row identity is part of its contract). The door keeps its own normalization - this is the layer below it, per the round-120 law that a fix at one surface must be pinned at the layer under it.
+
+Pins: `tests/rerank-doc-shape.test.js` S1-S5 fail against the pre-fix module (S2 is the worst: the text is gone), S6 is the control that object rows keep their identity and fields, S7 drives `mcp.call('vant_rerank')` so round 184's door half cannot regress. The class sweep (`...mem`/`...doc`/`...row` spreads over caller-supplied arrays) found no second site: the other spreads are internally-built records.
+
 ## [0.8.6] - the dependency wave moved three family cuts and the pin census caught it before a user did
 
 ### Round 332: the family pins, the SBOM and two prose censuses after eight dependency merges (T1053-VANT-JB8QR)

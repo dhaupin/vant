@@ -554,6 +554,15 @@
         }
       ]
     },
+    "lib/search.js": {
+      "class": "parsing",
+      "rows": [
+        {
+          "pack": "vant-brain",
+          "attack": "search-index-poisoning-is-quarantined"
+        }
+      ]
+    },
     "lib/secret.js": {
       "class": "crypto",
       "gap": {

@@ -1,8 +1,20 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 209,
+  "_headingCount": 210,
   "entries": [
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "a string document came back as an empty one, and the door's fix was the only guard",
+      "sections": [
+        {
+          "name": "Round 333: `search.rerank` / `compress` / `refine` lost the text of a string row (T1054-VANT-BPXKQ)",
+          "items": []
+        }
+      ]
+    },
     {
       "kind": "release",
       "version": "0.8.6",
