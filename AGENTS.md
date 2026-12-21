@@ -3320,3 +3320,19 @@ exactly the wall round 57 exists to keep.
   OPTIONS (the no-path branch), so `toHorcrux(content, path, opts)` silently
   mints nothing and writes nothing.
 - `tests/_child.js runNode` returns `stdout` (a STRING), not `{stdout}`.
+
+## Discovery: 2026-12-21 - Round 300 (the census could not see the example config)
+
+`config.example.ini` carried `VANT_VERSION=v0.8.6` and the version-truth leg did not read it. Drifting the file to `v0.8.4` left the leg passing 7/7, and the same file had already sat at `v0.8.4` for two releases before a hand pass found it. The gate existed for exactly this class of drift and could not see the one instance that happened.
+
+### A hand-kept list of readers is itself the drift surface
+The seven readers were named one by one, so a file carrying the same value was invisible until someone remembered to add it. The fix reads the example as an eighth claim and adds a shape guard: any *committed* config file (`.ini`, `.yml`, `.yaml`, `.toml`, `.env`, `Dockerfile`) with a literal `VANT_VERSION=` that is not one of the two gated copies is refused, correct value or not. "Correct today" is not "gated" - nothing would read it tomorrow.
+
+### Gate the tracked tree, never the runner's own copy
+The first cut walked the filesystem and failed CI immediately: the runner has a gitignored `config.ini` that a setup wrote, carrying the version it was created at. A per-machine copy cannot drift for anyone else, so it is not a claim to grade; `git ls-files` decides, with a walk fallback for the throwaway trees the negative controls build (and a `rev-parse --show-toplevel` check so a temp tree nested in a repo cannot borrow that repo's index).
+
+### Two repo laws caught the fix before a human did
+`child-bounds` refused the new `child_process` import until both `git` calls carried `timeout: 30000`, and the cadence gate refused a work PR based on `staging` - work PRs target `axolotl`, and `staging` takes promotions only. Both are cheap to satisfy and neither is discoverable by reading the diff.
+
+### The end of AGENTS.md is a contended append point
+Two sessions appending a discovery entry in the same window collide at the last line, and GitHub reports the PR `CONFLICTING DIRTY` over text that concatenates cleanly. The changelog learned this in round 299 (`###` blocks inside one version heading); the memory log has the same shape and no `discovery.d/` to absorb it.

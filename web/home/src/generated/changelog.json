@@ -10,6 +10,10 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
+          "name": "Round 300: The census could not see the example config (vant#798)",
+          "items": []
+        },
+        {
           "name": "Round 299: The honest states (T1016, vant#792 cont.)",
           "items": [
             "Codes: `HORCRUX_SCAN_INCOMPLETE` (409).",
