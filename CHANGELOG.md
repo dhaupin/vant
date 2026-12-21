@@ -467,6 +467,11 @@ Precedence is now option -> `config.get('qos.*')` (which resolves flag -> env ->
 The leg reads the example as an eighth claim, comparing the number and leaving the file's own `v` prefix alone, and a shape guard refuses any *committed* config file (`.ini`, `.yml`, `.yaml`, `.toml`, `.env`, `Dockerfile`) that carries a literal `VANT_VERSION=` and is not one of the two gated copies. The readers were a hand-kept list, which is how this file was missed for two releases; the guard names the next hand copy the day it lands, even when its value happens to be right. `config.ini` is exempt by shape rather than by name: a setup writes it per machine, it is gitignored, and it cannot drift for anyone else - the first cut of the guard failed CI by grading the runner's own copy. Two new negative controls pin it: a drifted example fails, and an ungated `deploy.ini` fails even at a correct value; the clean-tree control still passes.
 
 Gates: `version:check` 8/8 with the two new controls, `lint:changelog` parity regenerated, fiction signatures PASS.
+### Docs and CLI help truth pass (T1018-DOCS-ZFA0Q)
+
+**Docs and help still said things the code had stopped doing.** `docs/security/history-paths.md` named the wrong rewrite date and still said the gate was not wired into a workflow. It now dates the rewrite 2026-12-19, records a fresh remote check on 2026-12-21 (111 branches and 2 tags, 0 private paths), and explains that `E_HISTORY_GROWTH` in an old clone comes from stale local refs. `docs/reference/cli.md` still said `vant stego snapshot` and encrypted `recover` failed after `3010dd15` fixed them; the note now describes the working flow. Sixteen two-word command descriptions now name real actions. `vant doctor` help in `bin/help.js` and `bin/vant.js` now says 11 checks, and the mesh help row uses a plain hyphen.
+
+Verified: `tests/stego-cli-snapshot.test.js` 3/3, `tests/cli-usability.test.js` 19/19, `tests/onboard-first-run.test.js` 11/11, `tests/docs-code-followups-2.test.js` 9/9, `npm run lint:docs` PASS, and a clean-clone history-path scan (4433 paths, 0 private, exit 0).
 
 ### Round 299: The honest states (T1016, vant#792 cont.)
 

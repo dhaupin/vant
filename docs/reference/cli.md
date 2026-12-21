@@ -119,7 +119,7 @@ The unified memory surface: key-value state, documents, geometric addressing. Se
 | `vant search` | Search the brain corpus (basic, rag, hybrid, hyde) |
 | `vant rerank` | Rerank and compress brain memories for LLM context |
 | `vant embed` | Embedding provider management |
-| `vant citations` | Citation management |
+| `vant citations` | Record, verify, search, and export commit citation records |
 | `vant geometry` | NSC9 quasicrystal storage (barcode addressing) |
 
 ```bash
@@ -302,11 +302,11 @@ Clients authenticate with `X-API-Key: <key>` or `Authorization: Bearer <key>`.
 | Command | Description |
 |---------|-------------|
 | `vant storage` | Storage status and stats |
-| `vant cache` | Cache management |
+| `vant cache` | Read, write, clear, compress, and inspect the in-process cache |
 | `vant tmp` | Temp file management |
 | `vant stream` | Stream operations (`list`, `create`, `push`, `delete` call the lib; `pull` PEEKS - an empty stream is reported empty, never as a completed pull; `push` exits 1 with the reason and code on stderr when the persist verdict is `persisted: false`, and `delete` exits 1 when the stream could not be removed) |
 | `vant wal` | Write-ahead journal status and recovery |
-| `vant mirror` | Storage replication |
+| `vant mirror` | Replicate storage to mirror paths and verify drift |
 | `vant s3` | S3-compatible remote storage (S3, R2, MinIO, B2) |
 | `vant backup` | Brain backup and restore (`create`, `restore`, `list`, `validate`, `info`, `schedule`) |
 | `vant horcrux` | Backup/restore brain to images |
@@ -430,7 +430,7 @@ vant stego recover --input=brain.png --output=brain.json
 vant stego capacity --image=avatar.png
 ```
 
-Use the `--flag=value` form shown for `vant stego`. Current status: `bin/stego.js` calls `lib/stego` with mismatched arguments, so `snapshot` fails and encrypted `recover` fails; `capacity` works. The follow-up is a CLI call-site fix.
+Use the `--flag=value` form shown for `vant stego`. `snapshot` gathers the brain payload, refuses a carrier that is too small, and encrypts when `--encrypt` is set. `recover` decrypts when `--decrypt` is set and writes JSON when `--output` is set. `capacity` accepts `-i`, `--image`, or `--input`.
 
 ```bash
 vant brain mode dual            # dual | public | private | remote
@@ -463,10 +463,10 @@ Guard rails, all fail-closed:
 | `vant relay` | Relay posture and key generation (`status`, `gate`, `channel`; the route mounts from `relay.enabled`) |
 | `vant carrier` | The carrier lanes (roster/plates/encode/decode - the ops surface for the certified letter's transport lanes; passes 262-270) |
 | `vant network` | Peer network operations |
-| `vant nodes` | Peer discovery |
+| `vant nodes` | Discover, ping, register, and revoke peer nodes |
 | `vant remote` | Git provider posture (`list`/`status`). Host add/remove and remote exec/ssh/copy are REFUSED: lib/remote.js is the git-provider module (GitProvider/GitHub/GitLab/Bitbucket/Gitea/SelfHosted), with no host registry and no remote-exec transport |
-| `vant msg` | Messaging system |
-| `vant event` | Event handling |
+| `vant msg` | Send, list, and read messages and channels |
+| `vant event` | Emit and listen to named events and read event history |
 | `vant telegram` | Telegram bot (bin/bot.js) |
 
 See also the [Federation](#federation) section below for cross-org verbs (`genesis`, `agora`, `mesh`, `notices`).
@@ -492,11 +492,11 @@ vant telegram
 | `vant sandbox` | Sandbox status and counters (`status`/`list` are real; `create`/`destroy`/`info` are placeholder output) |
 | `vant vaf` | Input validation checks |
 | `vant sudo` | Privilege elevation and metrics |
-| `vant secret` | Secret management |
-| `vant encrypt` | Encryption utilities |
+| `vant secret` | List, get, and clear per-process secret types and their env vars |
+| `vant encrypt` | Generate IDs, hash data, and encrypt or decrypt argument text |
 | `vant rls` | Row-level security context |
 | `vant security` | Security utilities: `audit` runs the lib self-test suite (rc 1 if any test fails), `report` prints layer/capability status; `scan` is REFUSED - lib/security.js has no filesystem scanner |
-| `vant legal` | Compliance tools |
+| `vant legal` | Check compliance items and licenses and produce a legal report |
 | `vant escrow` | Escrow service for operations ([reference](/vant/reference/escrow)) |
 | `vant audit` | Generate an audit report |
 | `vant audit-ledger` | Inspect rotated audit-ledger archives in models/audit-rotate/ (pass 118) |
@@ -568,16 +568,16 @@ vant conform --verify evidence.zip
 | `vant config` | Configuration get/set/list and `egress` model-provider filter |
 | `vant tools` | MCP tool tiers: `list [--tier]`, `enable [--grant] <name>`, `disable <name>` (each audited) |
 | `vant validate` | Validation: `--check` prints schema, audit, and circuit results but exits 0/1 from the schema verdict only; `--schema` prints only the schema verdict; `--ledger` prints the last 10 audit entries (a torn ledger names `audit.recoverLedger()`); `--circuits` prints circuit breakers as JSON |
-| `vant auth` | Authentication management |
+| `vant auth` | Log in and out, show the session, and issue user tokens |
 | `vant update` | Check for new releases (any non-help argument is usage 2) |
 | `vant bump` | Bump version, commit the change, and tag a release |
 | `vant rate` | Local QoS rate limiter status and reset |
 | `vant docs` | Build docs for release or serve locally (`build`/`serve`) |
 | `vant docs-build` | Docs build with version stamping |
-| `vant summary` | Session summary |
+| `vant summary` | Show session memory, state, and stats |
 | `vant changelog` | View recent changes |
 | `vant system` | System diagnostics and layer status |
-| `vant shell` | Shell operations |
+| `vant shell` | Run one whitelisted, audited, timed command through the pod gate |
 | `vant boot` | Ghost boot from a stego image |
 | `vant headless` | The serving pod: MCP door as THE headless API + health-only REST sidecar + node registration + pairing code (#187) |
 | `vant tempo` | Time-dilation keeper: wall-clock budget samples exploration slices spread ACROSS the interval (`begin/status/stop/end/receipts/pace`; #197) |
@@ -585,7 +585,7 @@ vant conform --verify evidence.zip
 | `vant zen` | The breathing/idle seam |
 | `vant consciousness` | The idle/state consults engine |
 | `vant era` | Era sessions: work sessions with rollups |
-| `vant trace` | Event-trail tracing |
+| `vant trace` | Show per-wake execution spans or clear the span ledger |
 | `vant init` | The First Five Minutes wizard (interactive first-boot setup; #182) |
 | `vant qc` | First-user self-check battery (reality, brain, membrane, doors; #181 Part B) |
 | `vant doctor` | Hardening self-check, 11 checks, `unknown` is not a pass (`--security`, `--json`; #577) |
@@ -716,9 +716,9 @@ Experimental social, governance, and meta surfaces. Each is a real module with i
 | `vant node-registry` | Node registration (list, register, unregister, status - the real peer registry) |
 | `vant nodes` | Peer discovery view of the same registry (list/discover, ping, info, register, revoke, status, metrics) |
 | `vant habitat` | Workspace/RLS management (status, list, init, use, roles, grant, policy, boundaries, can, identity, token) |
-| `vant framework` | Agent framework |
-| `vant runop` | Run operator |
-| `vant skills` | Skill management |
+| `vant framework` | Show framework info and version, and run compute or embed paths |
+| `vant runop` | Initialize and inspect the pipeline runtime layers |
+| `vant skills` | List, inspect, or remove installed skills; search and URL install are refused |
 | `vant theme` | The CLI/MCP rendering surface (show, status, set) - not a theme picker |
 | `vant branch` | Branch management (routes bin/branch-manager.js) |
 | `vant event` | Event bus (emit, listen, list, history, clear) |

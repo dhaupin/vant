@@ -4,12 +4,12 @@ permalink: /security/history-paths
 layout: default
 title: History Paths
 nav_order: 137
-description: 49 private brain paths were once fetchable from git history. The history was rewritten on 2026-12-02, no branch or tag reaches them now, and a ratchet keeps the class from returning.
+description: 49 private brain paths were once fetchable from git history. The history was rewritten on 2026-12-19, no branch or tag reaches them now, and a ratchet keeps the class from returning.
 ---
 
 # Private paths in git history
 
-49 paths under `models/private/` were committed in July 2026 and earlier, then deleted from HEAD. The blobs stayed in history, where any clone could fetch them. On 2026-12-02 the history was rewritten and every remote ref was force-pushed, so **no branch or tag reaches them now**.
+49 paths under `models/private/` were committed in July 2026 and earlier, then deleted from HEAD. The blobs stayed in history, where any clone could fetch them. On 2026-12-19 the history was rewritten and every remote ref was force-pushed, so **no branch or tag reaches them now**.
 
 This page states what was measured before the rewrite, what the rewrite did, what it cannot reach, and the gate that stops the class from coming back.
 
@@ -32,9 +32,9 @@ All 49 were `models/private/...`, added in July 2026 and earlier, removed from H
 git filter-repo --path models/private --path secrets --invert-paths
 ```
 
-It was run **once** over a bare mirror holding every remote ref (99 branches, 2 tags), not just the long-lived branches, because a commit reachable from any ref keeps its blobs fetchable. Measured after the push:
+It was run **once** over a bare mirror holding every remote ref (99 branches and 2 tags at the time), not just the long-lived branches, because a commit reachable from any ref keeps its blobs fetchable. Measured after the push:
 
-- 0 private paths reachable from any remote ref, verified by a fresh bare fetch
+- 0 private paths reachable from any remote ref, verified by a fresh bare fetch; the same check on 2026-12-21 (111 branches and 2 tags) reports 0 private paths
 - every branch keeps its exact tree: all 99 branch trees and both tag trees compare identical before and after, so only SHAs moved
 - the commit count fell by the 52 commits that touched nothing but private paths
 
@@ -50,6 +50,21 @@ The cost the previous version of this page described was real and was paid:
 `refs/pull/*` is not rewritten by a branch force-push. Every pull request keeps the head commit it was opened with, and those heads descend from the old history, so the old blobs stay reachable through `refs/pull/<n>/head` until GitHub garbage-collects them. Measured after the branch purge: 49 private paths still reachable from `refs/pull/788/head`.
 
 The definitive removal is a **GitHub Support request** to purge unreachable objects and the pull-request refs for this repository. Nothing in the tree can do it.
+
+## Stale local clones
+
+A clone made before the rewrite can still hold old commits through stale local branches, stale remote-tracking refs, `refs/original/*`, or a stash. `git log --all` reads those local refs, so the gate reports `E_HISTORY_GROWTH` even when the remote is clean. That is a clone artifact, not a new leak. Do not add paths to `BASELINE` and do not rewrite shared refs to silence it.
+
+Check the remote history in a fresh bare repository:
+
+```bash
+git init --bare /tmp/vant-remote.git
+git -C /tmp/vant-remote.git fetch --filter=blob:none https://github.com/dhaupin/vant.git '+refs/heads/*:refs/heads/*' '+refs/tags/*:refs/tags/*'
+git -C /tmp/vant-remote.git log --all --pretty=format: --name-only > /tmp/vant-remote-names.txt
+node scripts/history-paths.js --from /tmp/vant-remote-names.txt
+```
+
+If the fresh check passes, the gate failure is local. Re-clone or prune the stale local refs only when you can confirm no work depends on them.
 
 ## The ratchet
 
@@ -79,6 +94,6 @@ The classes gated are `models/private/`, `secrets/`, `state/` and `.env`, anchor
 ## What is not covered
 
 - `refs/pull/*` still reaches the old blobs until GitHub Support purges them.
-- The script is not wired into a workflow yet. It runs by hand and in its test suite (`tests/history-paths.test.js`).
+- The gate is not a standalone workflow step. Its test (`tests/history-paths.test.js`) runs in the full wall (`node tests/run-all.js`), which CI runs on a full-history checkout (`fetch-depth: 0`). A shallow clone cannot see the history, and `tests/wall-checkout-depth.test.js` refuses a wall job that omits full history.
 - The baseline is a path list, not a content audit.
 - A future rewrite must repeat the whole-repository step: one `filter-repo` pass over a mirror of every ref, then one push of that graph. `filter-repo` is not idempotent, so a second pass moves every SHA again.

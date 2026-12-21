@@ -612,7 +612,7 @@ Start here:
   vant init         First five minutes — config.ini, .env, operator grant, cheatsheet
                     (--yes for agents; a piped stdin runs those defaults too)
   vant qc           First-user battery — 9 end-to-end round-trips, all green = ready
-  vant doctor       Hardening self-check — 10 checks, unknown is not a pass (--security, --json)
+  vant doctor       Hardening self-check — 11 checks, unknown is not a pass (--security, --json)
   vant start        Wake — load the brain + health check
 
 Core:
