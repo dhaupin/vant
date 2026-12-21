@@ -2,14 +2,27 @@
   "source": "depstruct",
   "ok": true,
   "version": "depstruct-census/1",
-  "generatedAt": "2026-12-05",
+  "generatedAt": "2026-12-21",
   "counts": {
     "fail": 0,
-    "warn": 0,
+    "warn": 2,
     "deps": 17,
     "ledger": 17
   },
-  "findings": [],
+  "findings": [
+    {
+      "id": "pin:caret",
+      "page": "package.json",
+      "level": "warn",
+      "message": "\"crashtest\" rides \"1.4.0\" — the family rides ^major.minor.patch carets (the wave-19.27 pin line)"
+    },
+    {
+      "id": "pin:caret",
+      "page": "package.json",
+      "level": "warn",
+      "message": "\"govstruct\" rides \"1.2.0\" — the family rides ^major.minor.patch carets (the wave-19.27 pin line)"
+    }
+  ],
   "_stamp": {
     "by": "scripts/struct-feed-stamp.js",
     "from": "node scripts/audit-deps.js --json (the ledger is the law: the never-add-deps census runs offline over the declared manifest; re-stamp with npm run struct:stamp -- --rows deps after any package.json/ledger wave)",

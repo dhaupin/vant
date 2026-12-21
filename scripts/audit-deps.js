@@ -261,10 +261,10 @@ function checkNewDep(name, row, opts = {}) {
 const FAMILY_PINS = {
     'crashtest': '1.4.0',
     'eyestruct': '1.5.0',
-    'packstruct': '1.1.4',
-    'poststruct': '1.5.0',
+    'packstruct': '1.1.5',
+    'poststruct': '1.6.0',
     'govstruct': '1.2.0',
-    'monoforge': '1.2.0',
+    'monoforge': '1.2.1',
 };
 
 // An intentional hold: an engine that must stay behind the current cut. A hold

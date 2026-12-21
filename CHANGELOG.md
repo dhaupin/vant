@@ -4,6 +4,18 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - the dependency wave moved three family cuts and the pin census caught it before a user did
+
+### Round 332: the family pins, the SBOM and two prose censuses after eight dependency merges (T1053-VANT-JB8QR)
+
+Eight dependabot PRs landed in one pass (root, `web/home`, `web/dashboard`, `web/relay`, the docs site, a workflow, the node image digest). `lint:deps` then refused the tree for a reason that is exactly its job: the root lock resolved **poststruct 1.6.0** while `FAMILY_PINS` still recorded 1.5.0. Measured against the locks rather than the manifests, three engines had moved a minor: poststruct 1.6.0, packstruct 1.1.5, monoforge 1.2.1.
+
+A family pin lives in nine places and five of them drift (round 186's law). Trued here: `scripts/audit-deps.js` `FAMILY_PINS`, the two `pin` fields in `govstruct/compliance/vant.json`, four rows in `packs/README.md` (including the poststruct row, which still named **1.3.1** - three cuts stale), the `poststruct.config.js` header, and the `test.yml` step name. Dated wave entries keep their era wording.
+
+Two generated artifacts moved with the lock and are the release lane's evidence, not bookkeeping: `.github/sbom/vant-os.cdx.json` (182 components, regenerated with `--out`, then `--check` green) and `NOTICE.md` (`gen:attributions`). The struct feeds were restamped (`--rows deps,packstruct`), and the packs row's own census was trued from 377 to **389** ids - a number in prose is a claim, and `packs:lint` is the measurement.
+
+`#805` (typescript 5.8 -> 7.1.2) stays unmerged and is now ignored by dependabot: `@typescript-eslint` 8.x peers `typescript <6.1.0`, so the bump breaks the root TS lint lane before any code runs (the same conclusion round 399 reached; the ignore is what stops the weekly rebuild tax).
+
 ## [0.8.6] - a tool that cannot be hidden answered success, and two comments pinned a drifting count
 
 ### Round 331: `vant tools disable <core>` exited 0, and the catalog size lived in prose (T1052-VANT-NXCDQ)

@@ -1,8 +1,20 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 208,
+  "_headingCount": 209,
   "entries": [
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the dependency wave moved three family cuts and the pin census caught it before a user did",
+      "sections": [
+        {
+          "name": "Round 332: the family pins, the SBOM and two prose censuses after eight dependency merges (T1053-VANT-JB8QR)",
+          "items": []
+        }
+      ]
+    },
     {
       "kind": "release",
       "version": "0.8.6",

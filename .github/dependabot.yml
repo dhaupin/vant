@@ -65,6 +65,14 @@ updates:
     open-pull-requests-limit: 5
     commit-message:
       prefix: "deps"
+    # (T1053) TypeScript 7 is BLOCKED BY A PEER, not by preference:
+    # @typescript-eslint 8.x peers `typescript >=4.8.4 <6.1.0`, so the major
+    # breaks the root TS lint lane before any code runs. Without this ignore the
+    # bump arrives weekly and is rebuilt, re-tested and closed each time (#805,
+    # #399). Remove the row when typescript-eslint publishes a TS 7 peer.
+    ignore:
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
     groups:
       npm-minor-patch:
         applies-to: version-updates

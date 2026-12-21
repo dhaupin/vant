@@ -180,6 +180,35 @@ ok('D10 the PR build cannot publish: no deploy step here, the pinned lane holds 
     && /branches: \[main, staging, axolotl\]\n\s{4}paths: \['docs\/\*\*'/.test(DOCS),
     'the push trigger or the pinned lane call changed');
 
+// ----------------------------------------------------------------- D11 ---
+// (T1053) The TypeScript major is ignored because a PEER forbids it, and the
+// ignore must not outlive that fact. If @typescript-eslint ever widens its peer
+// range to admit typescript 7, this pin fails and the ignore row is removed in
+// the same change - a suppression with no expiry is how a real upgrade gets
+// forgotten for a year.
+const DEPENDABOT = read('.github/dependabot.yml');
+const tsPeer = (() => {
+    try {
+        const pkg = JSON.parse(read('node_modules/@typescript-eslint/parser/package.json'));
+        return (pkg.peerDependencies && pkg.peerDependencies.typescript) || null;
+    } catch (e) { return null; }
+})();
+const admits7 = (() => {
+    if (!tsPeer) return null; // not installed: nothing to grade (the CI install decides)
+    // An EXCLUSIVE upper bound is the only thing that can forbid a major: `<6.1.0`
+    // admits every 6.x and no 7.x, so the bound's major must exceed 7 to admit it.
+    const upper = /<\s*(\d+)(?:\.(\d+))?/.exec(tsPeer);
+    if (upper) return Number(upper[1]) > 7;
+    const caret = /^\^(\d+)/.exec(tsPeer);
+    if (caret) return Number(caret[1]) >= 7;
+    return /^>=?\s*\d+$/.test(tsPeer.trim()) ? true : null;
+})();
+ok('D11 the typescript major ignore exists while a peer forbids it',
+    /ignore:\s*\n\s*- dependency-name: "typescript"\s*\n\s*update-types: \["version-update:semver-major"\]/.test(DEPENDABOT)
+    && admits7 !== true,
+    'peer=' + tsPeer + ' admits7=' + admits7
+    + (admits7 === true ? ' - typescript-eslint now admits TS 7: remove the ignore row' : ''));
+
 console.log('\n--- RESULTS ---');
 console.log('  Passed:  ' + pass);
 console.log('  Failed:  ' + fail);

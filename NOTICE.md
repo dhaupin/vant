@@ -85,16 +85,16 @@ the test wall, and their obligations apply to this repository, not to the consum
 | @resvg/resvg-js-win32-x64-msvc | 2.6.2 (optional) | MPL-2.0 |
 | @types/estree | 1.0.11 | MIT |
 | @types/json-schema | 7.0.15 | MIT |
-| @typescript-eslint/eslint-plugin | 8.75.0 | MIT |
-| @typescript-eslint/parser | 8.75.0 | MIT |
-| @typescript-eslint/project-service | 8.75.0 | MIT |
-| @typescript-eslint/scope-manager | 8.75.0 | MIT |
-| @typescript-eslint/tsconfig-utils | 8.75.0 | MIT |
-| @typescript-eslint/type-utils | 8.75.0 | MIT |
-| @typescript-eslint/types | 8.75.0 | MIT |
-| @typescript-eslint/typescript-estree | 8.75.0 | MIT |
-| @typescript-eslint/utils | 8.75.0 | MIT |
-| @typescript-eslint/visitor-keys | 8.75.0 | MIT |
+| @typescript-eslint/eslint-plugin | 8.76.0 | MIT |
+| @typescript-eslint/parser | 8.76.0 | MIT |
+| @typescript-eslint/project-service | 8.76.0 | MIT |
+| @typescript-eslint/scope-manager | 8.76.0 | MIT |
+| @typescript-eslint/tsconfig-utils | 8.76.0 | MIT |
+| @typescript-eslint/type-utils | 8.76.0 | MIT |
+| @typescript-eslint/types | 8.76.0 | MIT |
+| @typescript-eslint/typescript-estree | 8.76.0 | MIT |
+| @typescript-eslint/utils | 8.76.0 | MIT |
+| @typescript-eslint/visitor-keys | 8.76.0 | MIT |
 | acorn | 8.19.0 | MIT |
 | acorn-jsx | 5.3.2 | MIT |
 | ajv | 6.15.0 | MIT |
@@ -177,7 +177,7 @@ the test wall, and their obligations apply to this repository, not to the consum
 | path-key | 3.1.1 | MIT |
 | picocolors | 1.1.1 | ISC |
 | picomatch | 4.0.7 | MIT |
-| poststruct | 1.5.0 | SEE LICENSE IN LICENSE (see the LICENSE file in the package) |
+| poststruct | 1.6.0 | SEE LICENSE IN LICENSE (see the LICENSE file in the package) |
 | prelude-ls | 1.2.1 | MIT |
 | punycode | 2.3.1 | MIT |
 | puppeteer-core | 25.19.0 | Apache-2.0 |
@@ -219,4 +219,4 @@ decides, and an entry whose package is gone fails as stale.
 | --- | --- | --- | --- |
 | monoforge | 1.2.1 | SEE LICENSE IN LICENSE | the struct-family tarball ships its own LICENSE file, so the lock records a pointer ("SEE LICENSE IN LICENSE") instead of an SPDX id |
 | packstruct | 1.1.5 | SEE LICENSE IN LICENSE | the struct-family tarball ships its own LICENSE file, so the lock records a pointer ("SEE LICENSE IN LICENSE") instead of an SPDX id |
-| poststruct | 1.5.0 | SEE LICENSE IN LICENSE | the struct-family tarball ships its own LICENSE file, so the lock records a pointer ("SEE LICENSE IN LICENSE") instead of an SPDX id |
+| poststruct | 1.6.0 | SEE LICENSE IN LICENSE | the struct-family tarball ships its own LICENSE file, so the lock records a pointer ("SEE LICENSE IN LICENSE") instead of an SPDX id |
