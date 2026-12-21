@@ -3756,3 +3756,27 @@ Four MCP claims in docs and help had drifted from the code:
 - `bin/help.js`, `bin/vant.js`, `docs/reference/cli.md`, and `docs/reference/config.md` still led with the deprecated MCP key env name; all now lead with `VANT_AUTH_KEY`.
 
 Verified: `tests/qc-cli-contracts.test.js` 14/14, `tests/tool-tiers.test.js` 5/5, `npm run lint:docs` PASS, `npm run lint:coverage` PASS, and `node --check` on `bin/mcp.js`, `bin/help.js`, and `bin/vant.js` PASS.
+
+## Discovery: 2026-12-21 - Rounds 330-332 (the advice, the census, and the dependency wave)
+
+Three rounds on `axolotl` (no PRs, no CI gates) and one merge wave: #799, #811, #812 and eight dependabot PRs landed; #805 (typescript 7) is closed as blocked.
+
+### A readiness surface must ask the DOOR's resolver (T1051)
+`vant start` printed `Run "vant sync pull" manually when ready` on every fresh install, where `sync pull` can only refuse (no `GITHUB_REPO`, no `GITHUB_TOKEN`). The trap is which resolver to ask: the config layer never parses `config.ini` (it loads `vant.config.js` + the `VANT_*` env), so a readiness check that asked IT answers `null` for a repo `bin/sync.js` happily reads. `lib/sync-readiness.js` now parses the same file the door parses, and `bin/sync.js` `loadConfig()` calls it with the door's own `CONFIG_PATH` override, so the advice and the door cannot disagree. Pin R3 fails against the pre-fix bin; R4 is the configured control. A commented ini key is not a value (R2).
+
+### A tool that cannot be hidden answered success (T1052)
+`vant tools disable brain_read` printed `enabled=true exposed=true (core, cannot hide)` on **stdout** and exited **0** - a script doing `vant tools disable <core> && deploy` was told the tool was hidden. `disableTool` now answers `refused: true, code: 'CONFLICT'` + reason, and the CLI writes it to stderr and exits 1. The same round trued two live comments that hard-coded "356 tools" while the surface measured **354** (the round-186l doc-lie class, in the module that OWNS the census): point at `vant tools list`, never at a number.
+
+### The dependency wave: the pin census is what catches it (T1053)
+Eight dependabot merges moved three family engines a minor (poststruct 1.6.0, packstruct 1.1.5, monoforge 1.2.1) and `lint:deps` refused the tree - its job. The pin lives in nine places and five drift: `FAMILY_PINS`, the govstruct compliance `pin` fields, `packs/README.md` (the poststruct row still said **1.3.1**, three cuts stale), the `poststruct.config.js` header, the `test.yml` step name. The wave also moved the generated EVIDENCE, which is not bookkeeping: the SBOM (`node scripts/sbom.js --out .github/sbom/vant-os.cdx.json`, then `--check`), `NOTICE.md` (`gen:attributions`), and the deps/packstruct struct feeds. A number in prose is a claim - `packs:lint` measured 389 ids while the README said 377.
+
+A blocked major gets an IGNORE WITH AN EXPIRY, not a weekly rebuild: dependabot now ignores the typescript major (peer `@typescript-eslint <6.1.0`), and `tests/dependabot-lane.test.js` D11 removes the suppression the moment the peer range admits 7. Read the peer bound's DIRECTION: an exclusive `<6.1.0` admits every 6.x and no 7.x, so "does it admit 7" is `upperMajor > 7`, not `upperMajor <= 7` (my first version got it backwards and the pin failed on the correct tree).
+
+### Merging three PRs that all append to the same ledgers
+`CHANGELOG.md`, `AGENTS.md` and `labs/TASKS.md` are contended append points: every PR that lands a round appends at the end, so the second merge is `dirty` over text that concatenates cleanly. The recipe that worked three times: `git fetch origin '+refs/pull/N/head:refs/pr/N'`, `git merge --no-ff pr/N`, resolve each prose file by KEEPING BOTH sides, regenerate the changelog feed + stats (`parse-changelog.mjs`, `gen-stats.mjs`), then gate (`lint`, `lint:changelog`, `lint:docs`, `lint:task-ids`, `struct:check`, `check-docs-links.js`) and push - pushing the merge commit closes the PR as merged without the API.
+
+**Never run `scripts/unwrap-prose.cjs` during a conflict resolution.** It joined 87 lines of other agents' prose in the same edit, which is exactly the "a formatter is a diff, so it gets its own PR" law; rebuild the file from `HEAD` + the PR's added block instead.
+
+### Graded on the artifact, not the checkout
+`npm pack` -> `npm i /workspace/vant-os-0.8.6.tgz` in `/workspace/art5`: `vant --version` = 0.8.6, `tools list --json` = 354/15 exposed, `tools disable brain_read` exit **1** with the reason, `start` naming the missing sync half instead of advising a refusal. Verify an exit code WITHOUT a pipe (`cmd; echo $?`) - `cmd | grep` reports grep's status, the round-298 lesson.
+
