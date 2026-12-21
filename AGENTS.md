@@ -3321,6 +3321,14 @@ exactly the wall round 57 exists to keep.
   mints nothing and writes nothing.
 - `tests/_child.js runNode` returns `stdout` (a STRING), not `{stdout}`.
 
+## Discovery: 2026-12-21 - Round 312 (a tool that answered a different question)
+### `canProceed(key, limit)` on a module whose function takes no arguments
+`qos_canProceed` advertised "Check rate limit" with a `key` and a `limit`, and its handler was `{ allowed: _qos.canProceed(key, limit) }`. `_qos` is the module, and the module's `canProceed()` is the CONCURRENCY gate - no key, no limit, so the answer was constant `{allowed:true}` for every call and `limit` was read by nothing. **Law: when a handler passes arguments to a function that takes none, JS says nothing and the answer is a constant. Check the callee's arity before trusting a pass-through.**
+### There was no shared limiter to wire
+The tempting fix ("ask the real limiter") has no object to ask: each door owns its own (the MCP door's fixed window, the edge's `rateGate`, a QoS instance a caller builds). **Law: before wiring a tool to "the" limiter, find out whether a process-wide one exists; if it does not, the honest answer names the owner instead of inventing a verdict.** The tool now reports the concurrency slot (real, process-wide), the policy in force (from `getRateLimiterStatus().config`, so `config set qos.maxPerMinute` is visible), and a `note` naming where per-client windows live.
+### The dead-function sweep (receipt, not a cleanup)
+An AST sweep over `lib/` for zero-caller top-level functions found 21; two were the private `_incrementActive`/`_decrementActive` duplicates of the exported counter (removed). The other 19 are named in `labs/dead-functions.md` for a pass with time to judge each: several look like abandoned features (`lib/consensus.js` `_encryptBallot`/`_decryptBallot`/`_grantCapability`/`_revokeCapability`, `lib/mcp.js` `_registerFn`/`_getFn`/`_autoWireCoreLibs`) and one is a refactor leftover (`lib/brain.js` `_readFromBrain`). **Law: a zero-caller function is a claim about capability that nothing exercises - list it, then decide per function; removing 19 in one round is churn with a real chance of deleting a hook someone strings together later.**
+
 ## Discovery: 2026-12-21 - Round 311 (the refusal was in the file)
 ### Exit codes were right; the stream was not
 Round 25 and round 307 made fourteen doors exit non-zero on an unknown verb, and every one of them still printed the refusal on **stdout**, so `vant registry frobnicate > out.json` produced a file containing `Unknown action: frobnicate`. **Law: an exit code and a stream are two halves of one contract - a script reads the code, a pipe reads the bytes, and fixing the code does not move the bytes.**

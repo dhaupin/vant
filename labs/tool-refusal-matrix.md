@@ -168,7 +168,7 @@ Digest (sha256 of `name<TAB>class` lines, sorted by name): `542ed00c91665ce80c2b
 | `object_list` | UNKNOWN | `objects`, `traveler` |
 | `pairing_voucher_generate` | RETURNS | `guests` |
 | `pairing_voucher_redeem` | RETURNS | `config`, `guests` |
-| `qos_canProceed` | UNKNOWN | - |
+| `qos_canProceed` | UNKNOWN | `qos` |
 | `qos_checkQuota` | UNKNOWN | - |
 | `qos_recordFailure` | UNKNOWN | - |
 | `qos_status` | UNKNOWN | `qos` |

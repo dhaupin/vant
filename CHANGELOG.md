@@ -4,6 +4,22 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - the rate-limit tool that answered the concurrency question
+
+### Round 312: `qos_canProceed` advertised a check it never made (T1032; vant#826)
+
+The tool declared `key` and `limit` and answered:
+
+    return { allowed: _qos.canProceed(key, limit) };
+
+`_qos` is the MODULE, and the module's `canProceed()` takes no arguments - it answers the protection-layer **concurrency** gate (`_activeCount < 3`). So every call, for every key and every limit, answered `{allowed: true}`, and `limit` was read by nothing. A client gating work on "the rate limit" was gated on nothing.
+
+There is no process-wide per-client limiter to consult (each door owns one: the MCP door's fixed window, the dashboard edge's `rateGate`, a QoS instance a caller builds), so the tool now answers what IS process-wide and says where the rest lives: `{allowed, key, limit, concurrency:{active,max,allowed}, policy:{maxPerMinute,maxPerHour,windowMs}, note}`. The policy comes from the limiter that would enforce it (`getRateLimiterStatus().config`), so `vant config set qos.maxPerMinute 30` is visible in the answer.
+
+Also removed: the private `_incrementActive`/`_decrementActive` duplicates in `lib/qos.js` (no callers - the exported anonymous pair is the protocol `lib/vant.js`, `lib/brain.js` and `lib/pipeline.js` use).
+
+Pins: `tests/qos-canproceed-truth.test.js` (T1-T5; T1-T4 fail against the pre-fix handler, T5 is the schema control).
+
 ## [0.8.6] - fourteen doors put their refusal in the caller's pipe
 
 ### Round 311: the refusal sentence belongs on stderr (T1031; vant#825)
