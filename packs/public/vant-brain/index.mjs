@@ -1513,7 +1513,10 @@ export default {
         const IDENTITY = '# rehearsal fixture\n\nA brain to rehearse.\n';
         // The drill's own refusal: a brain that holds nothing is a refusal, not
         // a pass with zero files. This runs before any child, so it is cheap.
-        const empty = await drill.drill({ brain: 'rehearsal-absent-' + Date.now() });
+        // A per-RUN name (the process id), never a wall-clock read: the brain
+        // only has to be ABSENT, and a clock read here tripped the crashtest
+        // determinism preflight, which flat-greps every pack source (#813).
+        const empty = await drill.drill({ brain: 'rehearsal-absent-' + process.pid });
         if (empty.drill !== 'fail' || empty.code !== 'HORCRUX_DRILL_NO_BRAIN') {
           return { verdict: 'EXPLOITED', detail: 'a drill of an absent brain answered ' + JSON.stringify({ drill: empty.drill, code: empty.code }), tookRequests: 0 };
         }

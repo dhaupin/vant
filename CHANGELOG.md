@@ -19,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Codes: none new (`E_CLOCK_SOURCE_INVALID` already existed).
 - Pins: `tests/cache-lru.test.js` 8/8 (L1, L4 and L6 fail against the pre-fix `lib/cache.js`; L2/L3/L5/L7 are behavioural controls that hold on both trees, and L8 is a shape guard that fails pre-fix by absence); `tests/qos-monotonic.test.js` 13/13 (10 of 13 fail against the pre-fix `lib/qos.js`; M3/M5/M12 are the controls). Updated: `tests/cache.test.js` and `tests/cache-bounds.test.js` B8 encoded the FIFO order as a control - the ceiling did not move, the order did.
 - Crashtest: `vant-spine/cache-lru-eviction-order` (REFUSED; EXPLOITED against the pre-fix cache on three of its four checks). `lib/cache.js` left the transitive-only baseline, so the census moves 89 -> 90 attacked.
+- Tip repair: the `crashtest` lane was red on `axolotl`'s tip for every shard before this round's work (`Determinism preflight`), because a pack row minted a fixture name from a clock read. The preflight is a FLAT grep over pack sources, so even a comment naming the token trips it; the name is per-run (process id) now and the lint scans clean.
 - Docs: [Cache bounds](/vant/operations/bounds) states the recency policy and that a presence check is not a use; [QoS](/vant/operations/qos) gains the monotonic-duration section and `clockSkew()`; [The clock](/vant/operations/clock) drops its "rate windows still compute ages with `Date.now()`" gap and re-measures the census.
 
 ## [0.8.6] - the base tip's own gates were red

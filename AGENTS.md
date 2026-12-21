@@ -3399,6 +3399,11 @@ The fix is a `Map` (`_recency`) re-inserted by `_touch()` on every read AND ever
 ### Ledgers a changed module owes (measured, not guessed)
 `lib/cache.js` was in `scripts/crashtest-coverage.js` `BASELINE_TRANSITIVE` with no direct row and no entry in `scripts/adversarial-row-map.json`, so the merge-time row gate refused it as UNCLASSIFIED. The full set for a changed lib module: the row map (class + a row that NAMES the module, or an audited `noRow`), a pack row, the `EXPECTED` table in `tests/crashtest-packs.test.js`, the coverage baseline (removing the module from `BASELINE_TRANSITIVE` makes the entry STALE until you do), and `tests/crashtest-coverage.test.js` D5b's literal attacked count (89 -> 90). `node scripts/crashtest-coverage.js --check` names the stale entry for you.
 
+### A flat grep is also a comment grep
+The `crashtest` lane was red on the tip before this round's work: `npx crashtest lint-determinism` flagged `packs/public/vant-brain/index.mjs` for a fixture name built from a clock read. The preflight is a FLAT grep over pack sources - it matched the token inside my own explanatory COMMENT on the first attempt. Write the prose without the token family, and run `npx crashtest lint-determinism` after touching any pack (it is the first step of four CI jobs, so one finding reds the whole crashtest lane).
+
+A shallow clone reds one suite too: `stone-drift.test.js` D3 needs `HEAD~1`, so a `--depth=1` checkout fails it with `git rev-parse HEAD~1`. `git fetch --deepen=20 origin` turns it green (the round-193 lesson in a different suite: a wall job that clones shallow grades history it cannot see).
+
 ### Verification
 - `tests/cache-lru.test.js` 8/8: L1/L4/L6 fail against the pre-fix `lib/cache.js`; L2/L3/L5/L7 hold on both trees (controls); L8 is a shape guard that fails pre-fix by absence.
 - `tests/qos-monotonic.test.js` 13/13: 10 of 13 fail against the pre-fix `lib/qos.js`; M3/M5/M12 are the controls.
