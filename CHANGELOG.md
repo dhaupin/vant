@@ -4,6 +4,19 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - the wall caught four ledgers the fast slice skipped
+
+### Round 305: Four census rows that a library change owes (T1025; vant#819)
+
+**Every one of these was a real gap in an earlier round of this session, found by running the six-shard wall instead of the suites I thought were affected.** The fast-slice habit (run the suites you touched) is right for behaviour and wrong for the tree-wide censuses, which read `lib/` and `bin/` whether or not you touched them.
+
+- **`install-graph` G1**: `bin/build-test.js` requires `../run.js` behind an `existsSync` guard (vant#814 made the specifier literal so the model-authority scan could read it). `run.js` is a dev-only entry and is not packed, so the gate called it an undocumented absent require. It is a documented known-absent row now, with the reason: the guard is the public-release shape, and the literal is what makes the authority scan possible.
+- **`data-flow-map` M1**: the map still described `lib/brain.js` as a bare `fetch` (vant#814 moved it onto `lib/network.fetchJson`) and listed TWO `lib/embedders/openai.js` rows for one call site. The brain row now names the walls that actually run, and the duplicate is merged.
+- **`returned-refusal-census` R1**: `flushAudit()`'s failure answer carried `{ error }` with no `code` - an uncoded returned refusal, by the census's own rule. It answers `{ flushed: 0, ok: false, reason }`: a diagnostic verdict, not a refusal, and it no longer pretends to be one.
+- **`bounds-closed` V1**: the pin's title said "200 failed attempts ...", which the wall's self-report backstop reads as `200 failed` and reported as a failing suite with exit 0. The title is rephrased, and the timing assertion is gone - a 100ms budget on a shared runner is a flake, so V1 grades the SHAPE now (exactly one coalesced write site, and `audit()` writes nothing).
+
+- Pins: `tests/data-flow-map.test.js` 15/15, `tests/install-graph.test.js` 7/7, `tests/returned-refusal-census.test.js` 5/5, `tests/bounds-closed.test.js` 14/14.
+
 ## [0.8.6] - a login flood was quadratic, and two tables only ever grew
 
 ### Round 304: The bounds census finishes, seven gaps down to two (T1024; vant#818)

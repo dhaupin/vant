@@ -159,6 +159,14 @@ const OPTIONAL_AT_RUNTIME = {
 // NOT shipped. Each entry is a documented gap in the surface, not a packaging
 // slip, and G7 fails if the module appears (so the entry cannot rot silently).
 const KNOWN_ABSENT_REQUIRES = {
+    // (vant#819) `run.js` is a DEV-ONLY entry point (it boots the repo from
+    // source); the published tarball does not carry it. bin/build-test.js
+    // requires it behind an existsSync guard so the check survives the public
+    // release shape - the specifier stays LITERAL on purpose, because the
+    // model-authority scan cannot read a computed path (vant#814).
+    'bin/build-test.js': {
+        '../run.js': 'dev-only entry, not packed - the caller guards with existsSync and the absence is the public-release shape',
+    },
     'lib/connectors/index.js': {
         './qdrant': 'NOT SHIPPED YET - the qdrant() factory throws until the connector lands (file header)',
         './weaviate': 'NOT SHIPPED YET - the weaviate() factory throws until the connector lands (file header)',

@@ -135,21 +135,26 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         assert.ok(out === 'skip' || String(out).trim() === 'true', 'the git runner stopped working: ' + out);
     });
 
-    await pin('V1 200 failed attempts cost less than one old write', async () => {
-        // Pre-fix: each attempt re-read and rewrote the whole .audit.log
-        // (measured 12ms, growing with the file) - so 200 attempts took ~2.4s
-        // and a flood was quadratic. Coalesced, the same 200 attempts are
-        // buffer pushes plus ONE flush.
-        vaf.flushAudit();
-        const t = Date.now();
-        for (let i = 0; i < 200; i++) vaf.recordFailedAttempt('203.0.113.' + (100 + i), 'pin');
-        const ms = Date.now() - t;
-        assert.ok(ms < 100, '200 attempts took ' + ms + 'ms - the per-row rewrite is back');
+    await pin('V1 a burst of attempts reaches the store once, not once per row', async () => {
+        // A shape pin, deliberately: the timing version was flaky under a
+        // loaded shard, and the property that matters is structural. Pre-fix,
+        // audit() itself called _getStore().write() on every row (a full
+        // read-modify-write, 12ms each, growing with the file). Post-fix there
+        // is exactly ONE write site, inside _flushAudit.
+        const src = fs.readFileSync(path.join(ROOT, 'lib', 'vaf.js'), 'utf8');
+        // The AUDIT file has one write site (the flush). The blocked-IP list
+        // has its own, and that is a different file.
+        const auditWrites = (src.match(/_getStore\(\)\.write\(relPath/g) || []).length;
+        assert.strictEqual(auditWrites, 1, 'expected one coalesced audit write site, found ' + auditWrites);
+        const auditBody = src.slice(src.indexOf('function audit('), src.indexOf('function audit(') + 900);
+        assert.ok(!auditBody.includes('.write('), 'audit() writes to the store per row again');
     });
 
     await pin('V2 the buffer flushes itself when it fills', async () => {
         // 200 rows is the buffer ceiling; reaching it flushes, so nothing is
         // left pending afterwards.
+        vaf.flushAudit();
+        for (let i = 0; i < 200; i++) vaf.recordFailedAttempt('203.0.113.' + (100 + i), 'pin');
         assert.strictEqual(vaf.flushAudit().flushed, 0, 'rows were still pending after a full buffer');
     });
 

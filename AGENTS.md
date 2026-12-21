@@ -3321,6 +3321,26 @@ exactly the wall round 57 exists to keep.
   mints nothing and writes nothing.
 - `tests/_child.js runNode` returns `stdout` (a STRING), not `{stdout}`.
 
+## Discovery: 2026-12-21 - Round 305 (the fast slice is right for behaviour and wrong for the censuses)
+
+### Four ledgers, one cause: I ran the suites I touched, not the censuses that read the tree
+Three rounds of library work landed green on their own suites and left four tree-wide rows stale, and only the six-shard wall found them:
+
+| Gate | What it grades | What I owed it |
+|---|---|---|
+| `tests/install-graph.test.js` | every relative `require` in a packed file resolves inside the tarball | a `KNOWN_ABSENT_REQUIRES` row for `run.js` (a dev-only entry the caller guards with `existsSync`) |
+| `tests/data-flow-map.test.js` | every outbound call site appears in `docs/security/data-flow.md` | the brain row rewritten for `network.fetchJson`, and a duplicate `openai` row merged (one call site, two rows) |
+| `tests/returned-refusal-census.test.js` | no returned `{ error }` without a `code` | `flushAudit()`'s failure answer renamed to `{ ok: false, reason }` - it is a diagnostic, not a refusal |
+| `tests/_suite-grade.js` (the wall's backstop) | a suite's own summary line | a pin TITLE must never read `<number> failed`: "V1 200 failed attempts..." was reported as a suite with 200 failures and exit 0 |
+
+**Law: a `lib/` or `bin/` change owes the TREE-WIDE censuses, not the neighbouring suites.** The short list to run before any commit that touches `lib/`: `install-graph`, `data-flow-map`, `returned-refusal-census`, `status-census-gate`, `capability-matrix`, `timeout-budget`, `bounds`, `deadlines`, `adversarial-row-gate`. They are all cheap and none of them are about the module you edited.
+
+### A pin title is input to a parser
+`tests/_suite-grade.js` reads each suite's summary to catch "fails a pin, exits 0". It parses `(\d+)\s+failed` per LINE, so a failing pin whose TITLE contains "200 failed attempts" reports 200 failures on a suite that ran 14 pins. **Law: pin titles are data for the harness. Never put a number next to the word "failed" in one.**
+
+### A timing pin on a shared runner is a flake with a story
+The first V1 asserted 200 failed attempts finished in under 100ms - true on an idle tree, false on a shard running five other suites. The property that matters is structural (one coalesced write site, and `audit()` writes nothing), so the pin grades the shape. **Law: when a timing assertion is the only way to see a property, look for the shape instead; keep timing for a regression you cannot see any other way.**
+
 ## Discovery: 2026-12-21 - Round 304 (a ring needs a reader's window, and my own fix was dead code)
 
 ### Write the fix, then MEASURE that it can fire
