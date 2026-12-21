@@ -4,6 +4,21 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - the remote brain that could never answer, on the one door it was built for
+
+### Round 322: remote-mode reads refused the loopback door and called it an absence (T1043)
+
+`crashtest (4/4)` failed with `vant-brain/brain-remote-watch-cache-laws`: "the remote-mode load answered `{"content":false,"source":null}`". Measured directly: `brain.setRemoteURL('http://127.0.0.1:<port>/')` + `setMode('remote')` + `load('x')` answered **null**, with no error anywhere the caller could see.
+
+The cause is the SSRF wall doing its job: `_fetchRemote` goes through `lib/network.fetchJson`, whose DOMAIN check refuses every loopback origin - so the remote tunnel was unreachable for exactly the case it exists for in a dev install, a local remote. `_fetchRemote` then swallowed the refusal into `null` (it emits `brain:remote:failed`, but the read is an absence to the caller).
+
+- The domain check is now skipped for a **literal** loopback host only - `127.0.0.0/8`, `::1`, `localhost` - because the URL is the operator's own trust decision and a loopback door is the documented dev/test case. A name that merely LOOKS loopback (`127.0.0.1.evil.example`) keeps the wall, and the internal-IP wall (metadata, private ranges) is never opted out of.
+- Measured after: `{content:'REMOTE-CENSUS-PAYLOAD', source:'remote'}`; the crashtest row is REFUSED (it was the last "unknown finding" outside the whitelist on shard 4/4).
+
+Pins: `tests/brain-remote-loopback.test.js` R1 (the literal door serves real content), R2 (a look-alike hostname keeps the wall and nothing is fetched), R3 (the capability gate still runs first - `canNetwork:false` means no read AND no request). R1 fails against the pre-fix `lib/brain.js` (`loopback remote answered null`); R2/R3 hold both ways by design.
+
+Left open, named: `_fetchRemote` still reports a failed remote as an ABSENCE. A configured remote that cannot be reached is an outage, and `mode:'remote'` should say so with a typed retryable refusal rather than `null` - that changes the remote-mode API surface, so it needs its own pass.
+
 ## [0.8.6] - the suite that graded nothing, for as long as anyone could tell
 
 ### Round 321: `export-bundle` ran ZERO assertions and exited 0 (T1042)

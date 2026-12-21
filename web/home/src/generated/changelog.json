@@ -1,8 +1,23 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 198,
+  "_headingCount": 199,
   "entries": [
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the remote brain that could never answer, on the one door it was built for",
+      "sections": [
+        {
+          "name": "Round 322: remote-mode reads refused the loopback door and called it an absence (T1043)",
+          "items": [
+            "The domain check is now skipped for a **literal** loopback host only - `127.0.0.0/8`, `::1`, `localhost` - because the URL is the operator's own trust decision and a loopback door is the documented dev/test case. A name that merely LOOKS loopback (`127.0.0.1.evil.example`) keeps the wall, and the internal-IP wall (metadata, private ranges) is never opted out of.",
+            "Measured after: `{content:'REMOTE-CENSUS-PAYLOAD', source:'remote'}`; the crashtest row is REFUSED (it was the last \"unknown finding\" outside the whitelist on shard 4/4)."
+          ]
+        }
+      ]
+    },
     {
       "kind": "release",
       "version": "0.8.6",

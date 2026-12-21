@@ -3321,6 +3321,13 @@ exactly the wall round 57 exists to keep.
   mints nothing and writes nothing.
 - `tests/_child.js runNode` returns `stdout` (a STRING), not `{stdout}`.
 
+## Discovery: 2026-12-21 - Round 322 (the remote brain that could never answer)
+`crashtest (4/4)` failed on `vant-brain/brain-remote-watch-cache-laws` with `{content:false, source:null}`. Measured: `setRemoteURL('http://127.0.0.1:<port>/')` + `setMode('remote')` + `load()` answered null, no error visible to the caller.
+- **The SSRF wall refused the fixture the feature was built for.** `_fetchRemote` rides `lib/network.fetchJson`, whose DOMAIN check refuses every loopback origin, so a local remote could never answer - and the refusal was swallowed into `null` (the `brain:remote:failed` event exists, but a caller sees an absence).
+- **The narrow fix: a LITERAL loopback host only.** `127.0.0.0/8`, `::1`, `localhost` skip the DOMAIN check (the URL is the operator's own trust decision); a look-alike name (`127.0.0.1.evil.example`) keeps the wall, and the internal-IP wall (metadata, private ranges) is never opted out of. Pinned both ways: `tests/brain-remote-loopback.test.js` R1 fails against the pre-fix lib, R2/R3 hold by design.
+- **A crashtest row that is "unknown finding" is a measurement that stopped being true.** The whitelist is where a known defect lives; an unwhitelisted finding means the row's claim changed under it. Read the row's own probe before suspecting the harness.
+- Still open (named, not silently kept): a configured remote that cannot be reached reports an ABSENCE, not an outage. Remote mode should throw a typed retryable refusal; that changes the API surface, so it is its own pass.
+
 ## Discovery: 2026-12-21 - Round 321 (the suite that graded nothing)
 `sweep (2)` failed on "self-reported zero tests (exit 0) - an empty pin is not a pass", and the named suite had never run an assertion: `ok()` QUEUED pins, `async function _drain()` ran the queue, and nothing called it. `0 passed, 0 failed` plus `process.exit(0)` agreed with each other, so four defects rotted behind the silence - an undeclared `bundle` (`'use strict'` refuses the implicit global), a magic chain count (5) against the real 4, and a refusal pin that deleted the bundle the six tamper pins then needed.
 - **A queue without a drain is a suite that grades nothing.** Grep a new suite for `_drain`/`queue` and count CALLS, not definitions; `tests/suite-grade.test.js` G5 is now that census over `tests/`.
