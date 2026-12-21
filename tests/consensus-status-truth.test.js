@@ -31,6 +31,9 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const ROOT = path.join(__dirname, '..');
+// the ledger store persists per brain, so a suite that creates topics must own
+// its brain (the runner mints one; a direct run must not touch the operator's)
+require('./scratch-brain').scratchBrain('consensus-status');
 const consensus = require(path.join(ROOT, 'lib', 'consensus'));
 
 let passed = 0;
@@ -49,15 +52,18 @@ function pin(name, fn) {
 const tag = 'st-' + Date.now().toString(36) + '-' + process.pid;
 
 (async () => {
-    // C1 - an unverified ballot makes the row say so
+    // C1 - an unverified ballot makes the row say so. Measured as a DELTA: the
+    // ledger store is per brain and survives a re-run, so an absolute count is a
+    // pin that passes once and fails on the second run.
+    const before = consensus.getStatus();
     const topic = tag + '-unverified';
     await consensus.create(topic, { ballot: ['a', 'b'], minQuorum: 5, requireRegistry: false, useTrustWeight: false });
     await consensus.vote(topic, 'a', 'agent-' + tag + '-1', { requireRegistry: false });
     await consensus.vote(topic, 'a', 'agent-' + tag + '-2', { requireRegistry: false, signature: 'deadbeef' });
     pin('C1 verified follows the ledgers (an unverified ballot is reported, not hidden)', () => {
         const s = consensus.getStatus();
-        assert.strictEqual(s.ballots, 2, 'ballot count is not measured: ' + JSON.stringify(s));
-        assert.strictEqual(s.unverifiedBallots, 1, 'unverifiedBallots is not counted: ' + JSON.stringify(s));
+        assert.strictEqual(s.ballots - before.ballots, 2, 'ballot count is not measured: ' + JSON.stringify(s));
+        assert.strictEqual(s.unverifiedBallots - before.unverifiedBallots, 1, 'unverifiedBallots is not counted: ' + JSON.stringify(s));
         assert.strictEqual(s.verified, false, 'the row says verified over a ledger with an unverified ballot');
     });
 
@@ -77,9 +83,10 @@ const tag = 'st-' + Date.now().toString(36) + '-' + process.pid;
         assert.strictEqual(typeof row.qosEnforced, 'boolean');
     });
 
-    pin('C4 capabilities are data, not the size of a hardcoded set', () => {
+    pin('C4 the row names OPERATIONS, not a grant set it never had', () => {
         const s = consensus.getStatus();
-        assert.ok(Array.isArray(s.capabilities) && s.capabilities.length > 0, 'capabilities is not a list: ' + JSON.stringify(s.capabilities));
+        assert.ok(Array.isArray(s.operations) && s.operations.includes('vote'), 'operations is not a list: ' + JSON.stringify(s.operations));
+        assert.ok(!('capabilities' in s), 'getStatus still advertises capabilities: the module has no grant system (vant#829)');
         assert.ok(!('middleware' in s), 'getStatus still carries the meaningless middleware count');
     });
 

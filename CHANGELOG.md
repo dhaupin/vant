@@ -4,6 +4,18 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - a gate that could not deny, and a flag the vote path dropped
+
+### Round 316: consensus's inert capability gate, and the vote-time registry option (T1036; vant#829)
+
+`lib/consensus.js` carried a hardcoded `_capabilities` Set and three checks - `_checkCapability('create'|'vote'|'resolve')` - that refused with `E_SANDBOX`, a code naming a subsystem nobody consulted. Nothing could ever remove a member: `_revokeCapability` had no caller, and `_grantCapability(agentId, cap)` IGNORED its `agentId` (wiring it would have turned a per-agent grant into a global one). All three gates were constant true. A gate that cannot deny is worse than no gate: an auditor reads it and concludes voting can be frozen. Removed, with the eight gates that CAN deny named in its place (vaf, the rate limiter, `requireRegistry`, per-agent dedupe, the ledger cap, the scope gate, the resync quarantine, the deadline, and the caller's pipeline).
+
+Two dead "CRYPTO: Encrypt ballot" stubs went with it. Ballots are SIGNED, not encrypted - the outcome is public by design (a tally has to be checkable) and the Ed25519 signature is what protects it. A dead helper named `_encryptBallot` is a confidentiality claim the product does not make.
+
+The real finding in the same pass: `vote(topic, outcome, agent, { requireRegistry: true })` on a ledger created with `requireRegistry:false` was ACCEPTED. The ledger fixes the policy at create and the per-vote option was read nowhere, so the flag was a promise the code never kept. The option is now monotone - it can TIGHTEN the ledger's policy, never loosen it (a voter may not opt out of a strict ledger).
+
+Pins: `tests/consensus-gate-truth.test.js` (G1-G7; G1, G2, G5 and G7 fail against the pre-fix module, G1b/G3/G4/G6 are controls). `tests/consensus-status-truth.test.js` C4 was retargeted from `capabilities` to `operations`, because there is no grant system to report.
+
 ## [0.8.6] - the status row that said "verified" over an unverified ballot
 
 ### Round 315: consensus reported its guarantees as literals (T1035; vant#828)

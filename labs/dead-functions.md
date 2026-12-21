@@ -15,7 +15,7 @@ Regenerate with the sweep in the round-312 commit message; the detector is a
 | `lib/audit.js` | `_getPublicPath` | refactor leftover (the ledger is brain-scoped now) |
 | `lib/brain.js` | `_getFallback`, `_readFromBrain`, `_getStackAsync` | refactor leftovers |
 | `lib/connectors/selfhosted.js` | `_getAllProviders` | superseded by the registry read |
-| `lib/consensus.js` | `_getVant`, `_grantCapability`, `_revokeCapability`, `_encryptBallot`, `_decryptBallot` | an abandoned ballot-capability design; `_encryptBallot`/`_decryptBallot` are 1-line stubs |
+| `lib/consensus.js` | ~~`_grantCapability`, `_revokeCapability`, `_encryptBallot`, `_decryptBallot`~~ | **RESOLVED (round 316, vant#829)**: deleted. The grant/revoke pair was the writer of an inert gate (`_checkCapability` answered a hardcoded Set, so the three gates could never deny) and `_grantCapability` ignored its `agentId`; the encrypt/decrypt stubs claimed a ballot confidentiality the product does not provide (ballots are SIGNED). `_getVant` remains (a lazy accessor, read by nothing but harmless). |
 | `lib/islands.js` | `_saveManifestFile` | the manifest write path goes through the store |
 | `lib/mcp.js` | `_setTaskId`, `_registerFn`, `_getFn`, `_autoWireCoreLibs` | refactor leftovers |
 | `lib/qos.js` | `_incrementActive`, `_decrementActive` | **removed** in round 312 (duplicates of the exported pair) |

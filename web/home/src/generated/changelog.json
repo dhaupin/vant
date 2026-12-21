@@ -1,8 +1,20 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 192,
+  "_headingCount": 193,
   "entries": [
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "a gate that could not deny, and a flag the vote path dropped",
+      "sections": [
+        {
+          "name": "Round 316: consensus's inert capability gate, and the vote-time registry option (T1036; vant#829)",
+          "items": []
+        }
+      ]
+    },
     {
       "kind": "release",
       "version": "0.8.6",
