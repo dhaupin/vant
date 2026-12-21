@@ -320,6 +320,69 @@ pin('D21 run() on THIS tree answers the documented shape and a real verdict', ()
     }
 });
 
+// ---------------------------------------------------------------------------
+// (T1045) A secret-NAMED key with a PLACEHOLDER value is not a secret.
+// `config.example.ini` ships `GITHUB_TOKEN=${GITHUB_TOKEN}`, and `vant init`
+// copies it, so the old probe made EVERY fresh install FAIL this check with
+// exit 1 - a permanent FAIL trains the operator to ignore the check, and its
+// remedy (chmod 600) aimed at a file holding no secret.
+// ---------------------------------------------------------------------------
+pin('D9 a pure ${VAR} reference is a placeholder, not a secret', () => {
+    const os = require('os');
+    const fsx = require('fs');
+    const dir = fsx.mkdtempSync(path.join(os.tmpdir(), 'docsec-'));
+    const f = path.join(dir, 'config.ini');
+    fsx.writeFileSync(f, '[github]\nGITHUB_TOKEN=${GITHUB_TOKEN}\nVANT_AUTH_KEY=$VANT_AUTH_KEY\nAPI_KEY=<your-key>\n');
+    try {
+        const facts = doctor.fileFacts(f);
+        assert.strictEqual(facts.present, true);
+        assert.strictEqual(facts.hasSecret, false,
+            'a placeholder value was graded as a secret: ' + JSON.stringify(facts));
+    } finally { fsx.rmSync(dir, { recursive: true, force: true }); }
+});
+
+pin('D9b (control) a real value is still a secret', () => {
+    const os = require('os');
+    const fsx = require('fs');
+    const dir = fsx.mkdtempSync(path.join(os.tmpdir(), 'docsec-'));
+    const f = path.join(dir, 'config.ini');
+    fsx.writeFileSync(f, '[github]\nGITHUB_TOKEN=ghp_abcdefghijklmnop\n');
+    try {
+        const facts = doctor.fileFacts(f);
+        assert.strictEqual(facts.hasSecret, true, 'a live token was graded as a placeholder');
+    } finally { fsx.rmSync(dir, { recursive: true, force: true }); }
+});
+
+pin('D9c a placeholder beside a real value does not hide the real one', () => {
+    const os = require('os');
+    const fsx = require('fs');
+    const dir = fsx.mkdtempSync(path.join(os.tmpdir(), 'docsec-'));
+    const f = path.join(dir, 'config.ini');
+    fsx.writeFileSync(f, 'GITHUB_TOKEN=${GITHUB_TOKEN}\nAPI_KEY=sk-live-0123456789\n');
+    try {
+        assert.strictEqual(doctor.fileFacts(f).hasSecret, true,
+            'a real value was hidden behind a placeholder on an earlier line');
+    } finally { fsx.rmSync(dir, { recursive: true, force: true }); }
+});
+
+pin('D10 a fresh-init tree (loose config.ini, placeholder only) is not a FAIL', () => {
+    const os = require('os');
+    const fsx = require('fs');
+    const dir = fsx.mkdtempSync(path.join(os.tmpdir(), 'docsec-tree-'));
+    try {
+        // The shape `vant init` produces: a 0600 .env carrying the minted
+        // token secret, and a 0644 config.ini whose only secret-named key is an
+        // interpolation placeholder.
+        fsx.writeFileSync(path.join(dir, '.env'), 'VANT_TOKEN_SECRET=' + 'a'.repeat(32) + '\n', { mode: 0o600 });
+        fsx.writeFileSync(path.join(dir, 'config.ini'), '[github]\nGITHUB_TOKEN=${GITHUB_TOKEN}\n', { mode: 0o644 });
+        const facts = doctor.collect({ cwd: dir });
+        const rows = doctor.evaluate(facts);
+        const row = (rows.rows || rows).find((r) => r.id === 'secret-file-permissions');
+        assert.strictEqual(row.status, 'ok',
+            'a placeholder-only config.ini graded ' + row.status + ': ' + row.detail);
+    } finally { fsx.rmSync(dir, { recursive: true, force: true }); }
+});
+
 console.log('\n=== doctor --security pins: ' + passed + ' passed, ' + failed + ' failed ===\n');
 if (failed) {
     console.log('Failures:');

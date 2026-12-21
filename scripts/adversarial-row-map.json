@@ -90,6 +90,10 @@
         }
       ]
     },
+    "lib/branch.js": {
+      "class": "not-sensitive",
+      "why": "vant#816 added a 15s deadline to the git CLI fallback (execFileSync, argv array, no shell - the injection class was fixed in round 60). The module runs git on the operator's own repo with no untrusted input and holds no authority; the change only bounds a call that could otherwise hang. Pinned by tests/bounds-closed.test.js B5 and tests/deadlines.test.js D8"
+    },
     "lib/cache.js": {
       "class": "storage",
       "rows": [
@@ -116,6 +120,14 @@
           "attack": "chain-witness-bypass"
         }
       ]
+    },
+    "lib/compute.js": {
+      "class": "authz",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-21",
+        "why": "vant#814 closed the mode asymmetry: a sidecar language is validated as a path segment (lib/sidecar.js assertLang) and must exist in the connector table before a connector is cached, so subprocess and sidecar modes answer the same question. Pinned by tests/sidecar-lang-authority.test.js S6/S7 (no spawn attempted for an attacker-named language; an unknown-but-safe one refused VAF_INPUT_INVALID). The shipped packs reach compute through the MCP tools, whose handlers already allow-list the language, so a pack row would duplicate the lib pins"
+      }
     },
     "lib/config.js": {
       "class": "authz",
@@ -180,6 +192,10 @@
       "class": "not-sensitive",
       "why": "API documentation text; it reads no untrusted input and grants nothing"
     },
+    "lib/doctor-security.js": {
+      "class": "not-sensitive",
+      "why": "posture reporter (11 checks) that grades facts it is handed; it enforces nothing. T1045 fixed a false FAIL: a secret-named key with a ${VAR}/<placeholder> value is not a secret, and the old probe made every fresh `vant init` tree fail `vant doctor` with exit 1. Pinned by tests/doctor-security.test.js D9/D9b/D9c/D10 (D9/D10 fail against the old probe)."
+    },
     "lib/egress-filter.js": {
       "class": "transport",
       "rows": [
@@ -188,6 +204,14 @@
           "attack": "egress-assignment-shape"
         }
       ]
+    },
+    "lib/embedders/openai.js": {
+      "class": "transport",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-21",
+        "why": "vant#814 gave both POST sites a per-call deadline (AbortSignal.timeout, 30s default) and a typed NETWORK_TIMEOUT refusal. Pinned by tests/embedder-deadline.test.js E1 (a server that accepts and never answers is refused on the deadline; the pin fails on the pre-fix module because the call never settles), with E2/E3 as controls. No pack attacks the embedder: it holds a provider key and is reached through the embedder registry, not a tool argument"
+      }
     },
     "lib/encrypt.js": {
       "class": "crypto",
@@ -255,6 +279,10 @@
     "lib/health-human.js": {
       "class": "not-sensitive",
       "why": "renders rows lib/health-report already judged; it decides nothing"
+    },
+    "lib/health-verdict.js": {
+      "class": "not-sensitive",
+      "why": "rank/verdict classifier over already-collected rows, plus parseVerdictLine (T1045): it reads the verdict out of health's own rendered text so `vant start` cannot call a WARN 'OK'. No pack attacks a pure status ranking; the behaviour is pinned by tests/health-report.test.js V1/V2 and the verdict ranking by tests/health-verdict.test.js."
     },
     "lib/horcrux-safe.js": {
       "class": "storage",
@@ -556,6 +584,14 @@
         "why": "the shell command validator has no attack row"
       }
     },
+    "lib/sidecar.js": {
+      "class": "authz",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-21",
+        "why": "vant#814: lang becomes a file name (connectors/<lang>-srv.jl), so it is validated as a plain segment and the DERIVED srv path is contained under lib/connectors; an explicit srvPath stays the caller's own path. Pinned by tests/sidecar-lang-authority.test.js S1/S2/S5 (traversal refused VAF_PATH_BLOCKED, every accepted language resolves in-tree, an inherited table key answers null instead of a raw TypeError). The packs drive compute_eval, which never passes a caller language into this module"
+      }
+    },
     "lib/state-store.js": {
       "class": "storage",
       "noRow": {
@@ -681,6 +717,10 @@
         }
       ]
     },
+    "lib/transform.js": {
+      "class": "not-sensitive",
+      "why": "vant#818 capped a DIAGNOSTIC ring (_delegationHistory keeps its last 1000 rows and counts the drops). The module's authority surfaces (plate rendering, the brain transforms) are untouched by this change; the delegation ledger itself was pinned in tests/delegation-ledger.test.js and the ring by tests/bounds-closed.test.js D2"
+    },
     "lib/traveler.js": {
       "class": "transport",
       "rows": [
@@ -733,6 +773,10 @@
         }
       ]
     },
+    "lib/watch.js": {
+      "class": "not-sensitive",
+      "why": "vant#815 changed only two zero-defaults (maxFailures, maxRetries keep a caller 0). The module watches its own process health and runs a caller-supplied recovery callback; it opens no socket, reads no untrusted input and holds no authority, so there is nothing for a pack to attack. Pinned by tests/zero-defaults-adjudicated.test.js Z7"
+    },
     "lib/webhooks.js": {
       "class": "transport",
       "rows": [
@@ -758,42 +802,6 @@
         "at": "2026-12-14",
         "why": "no attack row yet: the zip reader parses untrusted archive bytes (names, sizes, CRC); absolute names, .. segments, duplicate names and a bad CRC or length are refused, pinned by tests/conform-bundle.test.js, and a vant-conform pack row is the follow-up"
       }
-    },
-    "lib/compute.js": {
-      "class": "authz",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-21",
-        "why": "vant#814 closed the mode asymmetry: a sidecar language is validated as a path segment (lib/sidecar.js assertLang) and must exist in the connector table before a connector is cached, so subprocess and sidecar modes answer the same question. Pinned by tests/sidecar-lang-authority.test.js S6/S7 (no spawn attempted for an attacker-named language; an unknown-but-safe one refused VAF_INPUT_INVALID). The shipped packs reach compute through the MCP tools, whose handlers already allow-list the language, so a pack row would duplicate the lib pins"
-      }
-    },
-    "lib/sidecar.js": {
-      "class": "authz",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-21",
-        "why": "vant#814: lang becomes a file name (connectors/<lang>-srv.jl), so it is validated as a plain segment and the DERIVED srv path is contained under lib/connectors; an explicit srvPath stays the caller's own path. Pinned by tests/sidecar-lang-authority.test.js S1/S2/S5 (traversal refused VAF_PATH_BLOCKED, every accepted language resolves in-tree, an inherited table key answers null instead of a raw TypeError). The packs drive compute_eval, which never passes a caller language into this module"
-      }
-    },
-    "lib/embedders/openai.js": {
-      "class": "transport",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-21",
-        "why": "vant#814 gave both POST sites a per-call deadline (AbortSignal.timeout, 30s default) and a typed NETWORK_TIMEOUT refusal. Pinned by tests/embedder-deadline.test.js E1 (a server that accepts and never answers is refused on the deadline; the pin fails on the pre-fix module because the call never settles), with E2/E3 as controls. No pack attacks the embedder: it holds a provider key and is reached through the embedder registry, not a tool argument"
-      }
-    },
-    "lib/watch.js": {
-      "class": "not-sensitive",
-      "why": "vant#815 changed only two zero-defaults (maxFailures, maxRetries keep a caller 0). The module watches its own process health and runs a caller-supplied recovery callback; it opens no socket, reads no untrusted input and holds no authority, so there is nothing for a pack to attack. Pinned by tests/zero-defaults-adjudicated.test.js Z7"
-    },
-    "lib/branch.js": {
-      "class": "not-sensitive",
-      "why": "vant#816 added a 15s deadline to the git CLI fallback (execFileSync, argv array, no shell - the injection class was fixed in round 60). The module runs git on the operator's own repo with no untrusted input and holds no authority; the change only bounds a call that could otherwise hang. Pinned by tests/bounds-closed.test.js B5 and tests/deadlines.test.js D8"
-    },
-    "lib/transform.js": {
-      "class": "not-sensitive",
-      "why": "vant#818 capped a DIAGNOSTIC ring (_delegationHistory keeps its last 1000 rows and counts the drops). The module's authority surfaces (plate rendering, the brain transforms) are untouched by this change; the delegation ledger itself was pinned in tests/delegation-ledger.test.js and the ring by tests/bounds-closed.test.js D2"
     }
   }
 }

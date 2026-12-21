@@ -3321,6 +3321,13 @@ exactly the wall round 57 exists to keep.
   mints nothing and writes nothing.
 - `tests/_child.js runNode` returns `stdout` (a STRING), not `{stdout}`.
 
+## Discovery: 2026-12-21 - Round 324 (two verdicts for one check; a FAIL every fresh install printed)
+Walked the first five minutes again in a fresh copy (`vant init --yes` -> `vant start` -> `vant doctor`). Both defects were on the very first commands.
+- **`vant start` read the EXIT CODE as the verdict.** `healthCode === 0 ? 'OK'` printed `[Start] Health: OK` directly under `⚠ Health: WARN — backup, sandbox`, because a warn is exit 0 by design (round 74). Start now captures health's stdout (streaming it as it arrives) and repeats the verdict health reached, via `parseVerdictLine` in `lib/health-verdict.js`; the exit code still decides readiness, but no line may CALL a warn OK. The parser must allow the status glyph prefix (`  ⚠ Health: ...`) and strip ANSI - a `\s*Health:` anchor matched nothing and silently fell back to the exit code, which is exactly how the bug hid the first time.
+- **A scanner that cries on the shipped template is a scanner everyone ignores.** `secret-file-permissions` matched `GITHUB_TOKEN=${GITHUB_TOKEN}` - the placeholder `config.example.ini` ships - so EVERY fresh install failed `vant doctor` with exit 1 and a `chmod 600` remedy for a file holding nothing. A pure `${VAR}`/`$VAR`/`<placeholder>` value is not a secret; a real value on the same file still is (control D9c: a placeholder must not hide a real value on another line).
+- **My own measurement lied first**: `node bin/vant.js doctor 2>&1 | tail -8; echo $?` reports TAIL's exit code, so I "found" doctor exiting 0 on a FAIL. Re-measure the exit code WITHOUT a pipe before believing it (the AGENTS law, re-learned).
+- Two `not-sensitive` row-map entries needed `why` at the ENTRY level, not inside `noRow` - the gate's message names the module but the field is `entry.why`.
+
 ## Discovery: 2026-12-21 - Round 323 (an outage is not an absence)
 Round 322 made the loopback remote reachable; round 323 closed the shape that made it dangerous. `_fetchRemote` folded every failure into `null`, so `mode:'remote'` could not distinguish "the remote is down" from "the document is not there" - and a boot against a dead remote proceeded with an empty brain.
 - **Two failures, two shapes.** 404/410 = absence (`null`); anything else = outage (`BRAIN_REMOTE_UNREACHABLE`, `retryable: true`, `details {url,status,cause}`), thrown after the event. Scoped to remote mode; dual/private/public keep the total `null` contract, pinned as a control so the change cannot leak.

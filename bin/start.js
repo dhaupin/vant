@@ -24,6 +24,7 @@ const vaf = require("../lib/vaf");
  */
 
 const { spawn } = require('child_process');
+const { parseVerdictLine } = require('../lib/health-verdict');
 const path = require('path');
 const fs = require('fs');
 const readline = require('readline');
@@ -299,14 +300,36 @@ function main() {
     const runHealth = () => {
         // Run health check
         console.log('\n[Start] Running health check...');
+        // Health streams its report, and start ECHOES the verdict health
+        // actually reached. Reading the exit code alone said "OK" for a WARN
+        // (warn is exit 0 by design, round 74), so a fresh boot printed
+        // `Health: WARN - backup, sandbox` and then `[Start] Health: OK` on the
+        // next line - two verdicts for one check, disagreeing.
         const health = spawn('node', [HEALTH_BIN], {
-            stdio: 'inherit'
+            stdio: ['ignore', 'pipe', 'inherit']
         });
+        let healthText = '';
+        health.stdout.on('data', (chunk) => {
+            process.stdout.write(chunk);            // stream it as it arrives
+            healthText += String(chunk);
+        });
+        let healthVerdict = 'unknown';
         let healthDone = false;
         const afterHealth = (healthCode) => {
             if (healthDone) return;
             healthDone = true;
-            console.log(`\n[Start] Health: ${healthCode === 0 ? 'OK' : 'WARNINGS'}`);
+            const said = parseVerdictLine(healthText);
+            const text = said ? said.line
+                : (healthCode === 0 ? 'OK (exit 0)' : 'FAILED (exit ' + healthCode + ')');
+            // The verdict health REACHED, for every later line that names it.
+            // The exit code still decides readiness (warn is non-fatal by
+            // design; `--strict` is the fatal mode), but no line may CALL a
+            // warn "OK".
+            healthVerdict = said ? said.status : (healthCode === 0 ? 'ok' : 'fail');
+            console.log(`\n[Start] Health: ${text}`);
+            if (!said || said.status !== 'ok') {
+                console.log('[Start] Health reported warnings above; "vant health --strict" fails on them.');
+            }
 
             if (doSync) {
                 console.log('\n[Start] Syncing...');
@@ -320,12 +343,12 @@ function main() {
                     const syncOk = syncCode === 0;
                     console.log(`\n[Start] Sync: ${syncOk ? 'OK' : 'FAILED'}`);
                     finish(healthCode === 0 && syncOk,
-                        `health=${healthCode === 0 ? 'OK' : 'WARNINGS'}, sync=${syncOk ? 'OK' : 'FAILED'}`);
+                        `health=${healthVerdict}, sync=${syncOk ? 'OK' : 'FAILED'}`);
                 };
                 sync.on('close', (code) => afterSync(Number.isInteger(code) ? code : 1));
                 sync.on('error', () => afterSync(1));
             } else {
-                finish(healthCode === 0, `health check reported warnings (exit ${healthCode})`);
+                finish(healthCode === 0, `health reported ${healthVerdict} (exit ${healthCode})`);
             }
         };
         health.on('close', (code) => afterHealth(Number.isInteger(code) ? code : 1));

@@ -4,6 +4,17 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - two verdicts for one check, and a FAIL every fresh install printed
+
+### Round 324: `vant start` said OK over a WARN, and `vant doctor` failed a placeholder (T1045)
+
+Walked the first five minutes as a stranger again (`vant init --yes` -> `vant start` -> `vant doctor` in a fresh copy). Two lies, both on the first commands a new user runs.
+
+- **`vant start` printed `[Start] Health: OK` on the line under `⚠ Health: WARN — backup, sandbox`.** It read the exit code (`healthCode === 0 ? 'OK'`), and a WARN is exit 0 by design (round 74), so the two lines disagreed about the same check - and `Ready!` followed. Start now CAPTURES health's output while streaming it and repeats the verdict health actually reached (`lib/health-verdict.js parseVerdictLine`), plus a line naming `--strict` for operators who want warnings fatal. The exit code still decides readiness: a warn must not read as broken, but no line may CALL it OK.
+- **`vant doctor` exited 1 on every fresh install**: `secret-file-permissions` graded `config.ini` as "holds a secret" because the file carries `GITHUB_TOKEN=${GITHUB_TOKEN}` - an INTERPOLATION PLACEHOLDER, which is exactly what `config.example.ini` ships and `vant init` copies. A FAIL that is always there trains the operator to ignore the check, and its remedy (`chmod 600`) pointed at a file holding nothing. A pure `${VAR}` / `$VAR` / `<placeholder>` value is no longer a secret; a real value on the same file still is. Measured after: a fresh tree answers `status=WARN ok=6 warn=5 fail=0` and exit 0.
+
+Pins: `tests/health-report.test.js` V1 (the parser reads all four verdicts out of the rendered report, ANSI and glyph prefix included) and V2 (start parses it and no line derives `OK` from the exit code, and every later line names `healthVerdict`); `tests/doctor-security.test.js` D9 (a placeholder is not a secret), D9b/D9c (controls: a real value still is, and a placeholder does not hide a real value on another line) and D10 (a fresh-init-shaped tree - 0600 `.env`, 0644 placeholder-only `config.ini` - grades `ok`). D9 and D10 fail against the old probe (verified by aliasing `_hasSecretValue` back to the old regex).
+
 ## [0.8.6] - an outage is not an absence (the remote brain, half two)
 
 ### Round 323: a remote brain that is DOWN no longer reads as an empty brain (T1044)

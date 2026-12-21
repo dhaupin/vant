@@ -1,8 +1,23 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 200,
+  "_headingCount": 201,
   "entries": [
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "two verdicts for one check, and a FAIL every fresh install printed",
+      "sections": [
+        {
+          "name": "Round 324: `vant start` said OK over a WARN, and `vant doctor` failed a placeholder (T1045)",
+          "items": [
+            "**`vant start` printed `[Start] Health: OK` on the line under `⚠ Health: WARN — backup, sandbox`.** It read the exit code (`healthCode === 0 ? 'OK'`), and a WARN is exit 0 by design (round 74), so the two lines disagreed about the same check - and `Ready!` followed. Start now CAPTURES health's output while streaming it and repeats the verdict health actually reached (`lib/health-verdict.js parseVerdictLine`), plus a line naming `--strict` for operators who want warnings fatal. The exit code still decides readiness: a warn must not read as broken, but no line may CALL it OK.",
+            "**`vant doctor` exited 1 on every fresh install**: `secret-file-permissions` graded `config.ini` as \"holds a secret\" because the file carries `GITHUB_TOKEN=${GITHUB_TOKEN}` - an INTERPOLATION PLACEHOLDER, which is exactly what `config.example.ini` ships and `vant init` copies. A FAIL that is always there trains the operator to ignore the check, and its remedy (`chmod 600`) pointed at a file holding nothing. A pure `${VAR}` / `$VAR` / `<placeholder>` value is no longer a secret; a real value on the same file still is. Measured after: a fresh tree answers `status=WARN ok=6 warn=5 fail=0` and exit 0."
+          ]
+        }
+      ]
+    },
     {
       "kind": "release",
       "version": "0.8.6",

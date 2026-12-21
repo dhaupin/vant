@@ -315,6 +315,39 @@ async function drive(server, pair) {
         }
     });
 
+    // -----------------------------------------------------------------------
+    // (T1045) `vant start` must REPEAT health's verdict, not re-derive one from
+    // the exit code: warn is exit 0 by design, so the old
+    // `healthCode === 0 ? 'OK'` printed `[Start] Health: OK` directly under a
+    // report whose own last line said `Health: WARN - backup, sandbox`.
+    // -----------------------------------------------------------------------
+    await asyncTest('V1 parseVerdictLine reads all four verdicts out of the rendered report', async () => {
+        const { parseVerdictLine } = require(path.join(ROOT, 'lib', 'health-verdict'));
+        const cases = [
+            ['  \u26a0 Health: WARN \u2014 backup, sandbox (18 checks)', 'warn'],
+            ['\u001b[32m  \u2713 Health: OK (18 checks)\u001b[0m', 'ok'],
+            ['  \u2717 Health: FAIL \u2014 secret-file-permissions (11 checks)', 'fail'],
+            ['  ? Health: UNKNOWN \u2014 2 probes past deadline (18 checks)', 'unknown']
+        ];
+        for (const [text, want] of cases) {
+            const got = parseVerdictLine(text);
+            assert.ok(got, 'no verdict parsed from ' + JSON.stringify(text));
+            assert.strictEqual(got.status, want, 'wrong verdict for ' + JSON.stringify(text) + ': ' + got.status);
+        }
+        assert.strictEqual(parseVerdictLine('nothing here'), null, 'a report with no verdict line answered one');
+        assert.strictEqual(parseVerdictLine(null), null, 'null text answered a verdict');
+    });
+
+    await asyncTest('V2 bin/start.js repeats health\'s verdict instead of guessing from the exit code', async () => {
+        const fs = require('fs');
+        const src = fs.readFileSync(path.join(ROOT, 'bin', 'start.js'), 'utf8');
+        assert.ok(/parseVerdictLine/.test(src), 'start does not parse the verdict health printed');
+        assert.ok(!/healthCode === 0 \? 'OK'/.test(src),
+            "start still derives 'OK' from the exit code (a WARN is exit 0)");
+        assert.ok(/healthVerdict/.test(src),
+            'no later line names the verdict health reached');
+    });
+
     console.log(`\n=== health-report: ${passed} passed, ${failed} failed ===\n`);
     process.exit(failed > 0 ? 1 : 0);
 })();
