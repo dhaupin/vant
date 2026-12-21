@@ -68,6 +68,11 @@ async function main() {
     // ------------------------------------------------------------------
 
     let digest = null;
+    // (vant#830 follow-up) `bundle` was never declared: the pins assigned an
+    // implicit global, which `'use strict'` refuses with a ReferenceError - and
+    // because `ok()` only QUEUES, the suite reported "0 passed, 0 failed" and
+    // exited 0. The wall's zero-test backstop was the only receipt.
+    let bundle = null;
     
     ok('U5.1: no-horcrux bundle assembles with five hashed files + manifest + handle', async () => {
         const r = await eb.exportBundle({ out: OUT, includeHorcrux: false, label: 'pin-suite' });
@@ -85,7 +90,11 @@ async function main() {
         // Content manifest shape: running chain fields present
         const cm = JSON.parse(fs.readFileSync(path.join(OUT, 'content-manifest.json'), 'utf8'));
         assert(cm.kind === 'vant-bundle-content-manifest', 'content-manifest wrong kind');
-        assert(Array.isArray(cm.entries) && cm.entries.length === 5, 'chain entries != 5 (vant#631 added provenance.json)');
+        // The chain covers the DATA files; content-manifest.json is the chain
+        // itself, so the count is derived, never a magic number that rots when
+        // an artifact is added (this line said 5 while the tree had 4).
+        assert(Array.isArray(cm.entries) && cm.entries.length === r.files.length - 1,
+            'chain entries != data files: ' + cm.entries.length + ' vs ' + (r.files.length - 1));
         assert(cm.digest === digest, 'terminal digest mismatch with export result');
     });
 
@@ -100,11 +109,18 @@ async function main() {
     });
 
     ok('U5.1: missing password refuses typed (E_BUNDLE_PASSWORD) before any artifact lands', async () => {
+        // This pin DELETES the bundle to prove nothing lands, so it must put one
+        // back: the U5.2 tamper pins below need a real bundle, and before the
+        // drain was wired they never ran, so nobody noticed the order.
         rmrf(OUT);
         const r = await eb.exportBundle({ out: OUT, horcruxPassword: undefined, includeHorcrux: true });
         assert(r.ok === false, 'expected refusal without a password');
         assert.strictEqual(r.code, 'E_BUNDLE_PASSWORD');
         assert(!fs.existsSync(path.join(OUT, 'horcrux.svg')), 'horcrux written despite refusal');
+        // restore a real bundle for U5.2 (the refusal left the dir empty)
+        const back = await eb.exportBundle({ out: OUT, horcruxPassword: 'pin-suite-pass' });
+        assert(back.ok === true, 're-export after the refusal failed: ' + JSON.stringify(back).slice(0, 120));
+        bundle = back; digest = back.digest;
     });
 
     // ------------------------------------------------------------------
@@ -222,6 +238,11 @@ async function main() {
         assert.strictEqual(r.code, 'E_BUNDLE_OUT');
     });
 
+    // (vant#830 follow-up) `ok()` only QUEUES a pin; without this drain the
+    // suite ran zero assertions and still exited 0 - the wall's
+    // "self-reported zero tests (exit 0)" backstop is the only thing that ever
+    // noticed, and it took the runner (not the suite) to say so.
+    await _drain();
     rmrf(OUT);
 
     console.log('\n=== export-bundle pins (Wave U5): ' + passed + ' passed, ' + failed + ' failed ===\n');

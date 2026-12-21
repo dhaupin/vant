@@ -1,8 +1,25 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 197,
+  "_headingCount": 198,
   "entries": [
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the suite that graded nothing, for as long as anyone could tell",
+      "sections": [
+        {
+          "name": "Round 321: `export-bundle` ran ZERO assertions and exited 0 (T1042)",
+          "items": [
+            "the pins assigned an undeclared `bundle`, which `'use strict'` refuses with a `ReferenceError`;",
+            "the chain-count assertion said 5 entries while the tree has 4 (the chain covers the DATA files; `content-manifest.json` is the chain itself) - it is now derived from `r.files.length - 1`;",
+            "the \"missing password refuses\" pin deleted the bundle that the six U5.2 tamper pins then needed, so they all failed `E_BUNDLE_ABSENT` (a refusal pin must put back what it removed);",
+            "nothing else noticed, because the only receipt was the runner's backstop."
+          ]
+        }
+      ]
+    },
     {
       "kind": "release",
       "version": "0.8.6",

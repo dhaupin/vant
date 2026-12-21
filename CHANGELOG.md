@@ -4,6 +4,21 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - the suite that graded nothing, for as long as anyone could tell
+
+### Round 321: `export-bundle` ran ZERO assertions and exited 0 (T1042)
+
+`sweep (2)` failed with the wall's backstop line - "self-reported zero tests (exit 0) - an empty pin is not a pass" - and the suite it named had never run a single assertion. `ok()` only QUEUED a pin; `async function _drain()` existed to run the queue and was never called, so the summary printed `0 passed, 0 failed` and `process.exit(0)` agreed with it. Four defects had accumulated behind that silence:
+
+- the pins assigned an undeclared `bundle`, which `'use strict'` refuses with a `ReferenceError`;
+- the chain-count assertion said 5 entries while the tree has 4 (the chain covers the DATA files; `content-manifest.json` is the chain itself) - it is now derived from `r.files.length - 1`;
+- the "missing password refuses" pin deleted the bundle that the six U5.2 tamper pins then needed, so they all failed `E_BUNDLE_ABSENT` (a refusal pin must put back what it removed);
+- nothing else noticed, because the only receipt was the runner's backstop.
+
+`node tests/export-bundle.test.js`: **11 passed, 0 failed** (was 0/0). The library was correct the whole time - the exam was not being sat.
+
+`tests/suite-grade.test.js` gains G5, a structural census over `tests/`: a suite that declares `_drain` must call it (a call count, not a definition), with the census file itself exempt because its own prose names the helper. Five sibling suites that use the same queue pattern were checked and all drain.
+
 ## [0.8.6] - the stone that carried every brain, into a tracked file
 
 ### Round 320: a bare `vant snapshot` sealed the whole tree into a public, tracked stone (T1041)

@@ -106,5 +106,35 @@ test('G6: the wall actually calls this helper for both verdicts', () => {
     assert(/self-reported zero tests/.test(src), 'run-all must fail an empty suite, not just log it');
 });
 
+// ---------------------------------------------------------------------------
+// G5 (vant#830 follow-up): a suite that QUEUES pins must drain the queue.
+//
+// `export-bundle.test.js` defined `async function _drain()` and never called
+// it: `ok()` only pushed onto a queue, so the suite ran ZERO assertions and
+// exited 0 - and it stayed that way long enough for 8 of its 11 pins to rot
+// (an undeclared `bundle` that `'use strict'` refuses, a magic entry count, and
+// an ordering bug where the refusal pin deleted the bundle the tamper pins
+// needed). Only the runner's zero-test backstop ever noticed.
+//
+// The census is structural on purpose: a pin that has to RUN every suite to
+// notice is the wall, not a suite. This one reads the source.
+const DEAD_QUEUE = (() => {
+    const fs = require('fs');
+    const path = require('path');
+    const dir = __dirname;
+    const dead = [];
+    for (const name of fs.readdirSync(dir)) {
+        if (!name.endsWith('.test.js')) continue;
+        if (name === path.basename(__filename)) continue;   // this file's own prose names the helper
+        const src = fs.readFileSync(path.join(dir, name), 'utf8');
+        const defs = (src.match(/function\s+_drain\s*\(/g) || []).length;
+        if (defs === 0) continue;
+        const total = (src.match(/(^|[^\w])_drain\s*\(/g) || []).length;
+        if (total - defs < 1) dead.push(name);   // declared the queue, never drained it
+    }
+    return dead;
+})();
+assert.deepStrictEqual(DEAD_QUEUE, [], 'queued-pin suites that never drain (zero assertions, exit 0): ' + DEAD_QUEUE.join(', '));
+
 console.log(`\n  ${passed} passed, ${failed} failed\n`);
 process.exit(failed > 0 ? 1 : 0);

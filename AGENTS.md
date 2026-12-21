@@ -3321,6 +3321,14 @@ exactly the wall round 57 exists to keep.
   mints nothing and writes nothing.
 - `tests/_child.js runNode` returns `stdout` (a STRING), not `{stdout}`.
 
+## Discovery: 2026-12-21 - Round 321 (the suite that graded nothing)
+`sweep (2)` failed on "self-reported zero tests (exit 0) - an empty pin is not a pass", and the named suite had never run an assertion: `ok()` QUEUED pins, `async function _drain()` ran the queue, and nothing called it. `0 passed, 0 failed` plus `process.exit(0)` agreed with each other, so four defects rotted behind the silence - an undeclared `bundle` (`'use strict'` refuses the implicit global), a magic chain count (5) against the real 4, and a refusal pin that deleted the bundle the six tamper pins then needed.
+- **A queue without a drain is a suite that grades nothing.** Grep a new suite for `_drain`/`queue` and count CALLS, not definitions; `tests/suite-grade.test.js` G5 is now that census over `tests/`.
+- **The library was correct; the exam was not being sat.** Before believing a red suite names a defect, check that its pins actually execute (`0 passed` in the summary is the tell, and the runner's backstop is the only thing that says it).
+- **A refusal pin must restore what it removes.** "Nothing lands on refusal" legitimately `rmrf`s the output; the next pins needed it back. Re-export at the end of the pin, and say why in a comment.
+- **A count that can be derived must be.** `entries.length === 5` was true once and rotted when an artifact was added; `entries.length === r.files.length - 1` states the invariant (the chain covers the data files, `content-manifest.json` is the chain).
+- A census that reads the tree will read its OWN prose: exempt the census file by `__filename`, or its doc comment counts as a hit.
+
 ## Discovery: 2026-12-21 - Round 320 (the stone that carried every brain)
 A bare `vant snapshot` captured EVERY brain in the tree and filed the stone under `models/public/<brain>/boot/` - the TRACKED OS template whose password is in the filename. The smoke battery runs every bin, so one `node tests/ci.js` on a developer's machine sealed 23 brains into a tracked file, and round 319's `git add -A` shipped it. The stone committed on 2026-12-03 decodes to `Brains: 20`, so the leak predates the round that found it.
 - **A capture with no scope is a capture of everything.** The summary line said "ALL minds + shared state (no filter)" and read as a feature. A stone filed under brain B now CONTAINS brain B (`--brain X implies --brains X`, applied to the default); `--brains all` remains the explicit escape and the scope line names it.
