@@ -21,7 +21,7 @@ const COMMANDS = {
         detail: 'memory, sync --status, governance, forum, encrypt, horcrux, universe,\nescrow and config, each in a fresh process. All green = the install works.'
     },
     doctor: {
-        desc: 'Hardening self-check - 10 checks, unknown is not a pass',
+        desc: 'Hardening self-check - 11 checks, unknown is not a pass',
         usage: 'vant doctor --security [--json]',
         detail: 'Exit 0 = ok or warn, 1 = fail, 2 = unknown (a check could not\nread its input), 3 = usage. See: docs/operations/doctor-security'
     },
@@ -206,7 +206,7 @@ See: vant node --help`
         detail: 'Mutual registration + vetted membership + per-pair secret.\nSee: vant genesis --help'
     },
     mesh: {
-        desc: 'Mesh observability — the coordinator one-command view (Wave F)',
+        desc: 'Mesh observability - the coordinator one-command view (Wave F)',
         usage: 'vant mesh status [--json] [--peers]',
         detail: 'Peers, topics, decisions, budgets, channels, pending syncs\nfrom ONE node. Read-only; --json for CI. Per-peer verdicts\n(verified|stale|revoked); exit 2 when a peer is revoked.\nSee: vant mesh --help'
     },

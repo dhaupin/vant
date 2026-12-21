@@ -803,3 +803,4 @@ This is the working pass ledger through pass 354 (2026-10-25). Newer work is rec
 | T1015-VANT-V7NPX | the resume order lived in one agent's head, not in the runtime | landed |
 | T1016-VANT-K9D2M | a scan that stopped early, a placeholder that blinded a line, a read that was there but unreadable, and a stone that crashed instead of refusing | landed |
 | T1017-VANT-M4QXB | the path wall refused every absolute path inside an install that lives under /home, so a stone could not be minted on any CI runner or in ~/src | landed |
+| T1018-DOCS-ZFA0Q | docs and CLI help truth pass (history-paths stale-clone guidance, correct rewrite date, stego status, doctor help count, clearer CLI descriptions) | open |

@@ -3320,3 +3320,15 @@ exactly the wall round 57 exists to keep.
   OPTIONS (the no-path branch), so `toHorcrux(content, path, opts)` silently
   mints nothing and writes nothing.
 - `tests/_child.js runNode` returns `stdout` (a STRING), not `{stdout}`.
+
+## Discovery: 2026-12-21 - Docs and CLI help truth pass (T1018-DOCS-ZFA0Q)
+
+Three stale claims survived the code fix and the earlier docs pass:
+
+- `docs/security/history-paths.md` dated the rewrite 2026-12-02, but the scrub landed on 2026-12-19 (`baf1cfbf`). The page also called the gate "not wired into a workflow"; its test runs in the full wall on full-history checkouts.
+- `docs/reference/cli.md` still said `vant stego snapshot` and encrypted `recover` failed after `3010dd15` fixed them. `tests/stego-cli-snapshot.test.js` 3/3 confirms the fixed path.
+- `vant doctor` help said 10 checks in `bin/help.js` and `bin/vant.js`; the catalogue is 11 (`tests/doctor-security.test.js` D1, `doctor --security` prints `checks=11`).
+
+### Stale refs make `tests/history-paths.test.js` fail in an old clone
+
+`node scripts/history-paths.js --check` scans `git log --all`. This shared clone still carries pre-rewrite local branches, stale `origin/*` tracking refs, `refs/original/*`, a stash, and old tags. That makes the gate report 49 private paths while the real remote is clean. Measured: a fresh fetch of every remote head and tag (111 branches, 2 tags) has 0 private paths; `node scripts/history-paths.js --repo /tmp/vant-clean-clone --check` scanned 4433 paths with 0 private and exited 0. Do not add baseline entries or rewrite shared refs to silence this. Use a fresh bare repository and `--from`, as `docs/security/history-paths.md` now documents.

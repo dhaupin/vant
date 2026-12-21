@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Docs and CLI help truth pass (T1018-DOCS-ZFA0Q)
+
+**Docs and help still said things the code had stopped doing.** `docs/security/history-paths.md` named the wrong rewrite date and still said the gate was not wired into a workflow. It now dates the rewrite 2026-12-19, records a fresh remote check on 2026-12-21 (111 branches and 2 tags, 0 private paths), and explains that `E_HISTORY_GROWTH` in an old clone comes from stale local refs. `docs/reference/cli.md` still said `vant stego snapshot` and encrypted `recover` failed after `3010dd15` fixed them; the note now describes the working flow. Sixteen two-word command descriptions now name real actions. `vant doctor` help in `bin/help.js` and `bin/vant.js` now says 11 checks, and the mesh help row uses a plain hyphen.
+
+Verified: `tests/stego-cli-snapshot.test.js` 3/3, `tests/cli-usability.test.js` 19/19, `tests/onboard-first-run.test.js` 11/11, `tests/docs-code-followups-2.test.js` 9/9, `npm run lint:docs` PASS, and a clean-clone history-path scan (4433 paths, 0 private, exit 0).
+
 ### Round 299: The honest states (T1016, vant#792 cont.)
 
 **Round 298's three features were right and their edges were still lying.** This round walked each one looking for the answer that reads as a pass when nothing was measured, and for the input that crashes instead of refusing.
