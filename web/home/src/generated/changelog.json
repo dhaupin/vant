@@ -1,8 +1,23 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 202,
+  "_headingCount": 203,
   "entries": [
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "an installed pod could not read its own known-gaps page",
+      "sections": [
+        {
+          "name": "Round 326: `vant doctor` exited 2 on a healthy npm install (T1047)",
+          "items": [
+            "**The tarball did not ship the page.** `files` carried `index.js`, `NOTICE.md`, `bin/`, `lib/`; the page lives under `docs/`, so an npm-installed pod had nothing to read. It ships now (one file, ~10 KB): the gap statement belongs where the code is installed, which is what the check exists to guarantee.",
+            "**The probe resolved the page from `cwd`, not from the package.** Even shipped, it read `<operator cwd>/docs/...` - an app directory has no `docs/`. It resolves from the package root first (`path.resolve(__dirname,'..')`) and falls back to `cwd`, so a checkout and a copied tree keep working."
+          ]
+        }
+      ]
+    },
     {
       "kind": "release",
       "version": "0.8.6",

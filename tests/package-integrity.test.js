@@ -129,6 +129,11 @@ async function main() {
             assert(files.includes(must), 'tarball is missing ' + must);
         }
         assert(files.some((f) => f.startsWith('lib/')), 'no lib/ in the tarball');
+        // (T1047) `vant doctor` grades this page, and an installed pod has no
+        // repo to read it from: without it every npm install answered `unknown`
+        // here and exited 2 on a healthy tree.
+        assert(files.includes('docs/security/known-gaps.md'),
+            'the tarball is missing docs/security/known-gaps.md (vant doctor grades it)');
         assert(files.length > 300, 'suspiciously small tarball: ' + files.length + ' files');
     });
 

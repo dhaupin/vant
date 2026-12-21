@@ -383,6 +383,22 @@ pin('D10 a fresh-init tree (loose config.ini, placeholder only) is not a FAIL', 
     } finally { fsx.rmSync(dir, { recursive: true, force: true }); }
 });
 
+pin('D11 known-gaps resolves from the PACKAGE root, not the operator cwd', () => {
+    // The npm-install posture: cwd is the app dir, the page lives under
+    // node_modules/vant-os/. Reading only from cwd answered `unknown` there.
+    const os = require('os');
+    const fsx = require('fs');
+    const dir = fsx.mkdtempSync(path.join(os.tmpdir(), 'docsec-nodocs-'));
+    try {
+        const facts = doctor.collect({ cwd: dir });
+        assert.strictEqual(facts.knownGaps.present, true,
+            'the page was not found from the package root (cwd has no docs/)');
+        const rows = doctor.evaluate(facts);
+        const row = (rows.rows || rows).find((r) => r.id === 'known-gaps-page');
+        assert.strictEqual(row.status, 'ok', 'known-gaps graded ' + row.status + ': ' + row.detail);
+    } finally { fsx.rmSync(dir, { recursive: true, force: true }); }
+});
+
 console.log('\n=== doctor --security pins: ' + passed + ' passed, ' + failed + ' failed ===\n');
 if (failed) {
     console.log('Failures:');

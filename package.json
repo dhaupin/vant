@@ -6,7 +6,8 @@
     "index.js",
     "NOTICE.md",
     "bin/",
-    "lib/"
+    "lib/",
+    "docs/security/known-gaps.md"
   ],
   "bin": {
     "vant": "bin/vant.js",

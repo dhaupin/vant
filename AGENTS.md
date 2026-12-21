@@ -3321,6 +3321,12 @@ exactly the wall round 57 exists to keep.
   mints nothing and writes nothing.
 - `tests/_child.js runNode` returns `stdout` (a STRING), not `{stdout}`.
 
+## Discovery: 2026-12-21 - Round 326 (an installed pod could not read its own gap statement)
+- **Grade the ARTIFACT, not the checkout, for anything a `files` allowlist touches.** `vant doctor`'s `known-gaps-page` check read `docs/security/known-gaps.md`, which round 196's `files` trim does not ship - so every npm-installed `vant-os` answered `unknown` and exited 2 on a healthy tree. `npm pack` -> install into an empty dir -> `vant init --yes` -> `vant doctor` is the only measurement that shows it (the checkout always has the file).
+- **A probe that reads from `cwd` grades the operator's directory, not the code.** The page describes THIS package, so it resolves from `path.resolve(__dirname,'..')` first and falls back to `cwd`. Any check that reads a repo-relative path is suspect in an install posture - ask which root it should be relative to.
+- One file in `files` can be the difference between "the gap statement ships with the product" and "the product cannot say what it does not cover".
+- `package-integrity` reads the REAL `npm pack` list, so the tarball membership is pinned; add the row in the same change as the `files` edit.
+
 ## Discovery: 2026-12-21 - Round 325 (a first-user battery that failed for reasons it never ran)
 - **"Cannot run here" is a SKIP with a reason, not a failure - and never a silent pass.** `vant qc`'s git-backed `sync --status` check failed on every npm-installed `vant-os` (the published artifact has no `.git`), so the battery a new user runs first said "1 failed" where nothing was wrong. Skips are now counted and printed (`8 passed, 0 failed, 1 skipped`) and carried in `--json` (`skipped`/`skips[]`) WITH the consequence named; the exit code stays 0 only because nothing failed. The house law still holds: a skip is a claim, so it names what it could not check.
 - **A battery ages against every guard the product grows.** `horcrux: create -> inspect` minted an UNSCOPED stone (refused in a multi-brain tree since round 202) of a brain holding `state/agent-keys.json` (refused by the seal scan since round 299) - so the check failed on every booted install. Fix the CHECK, not the guard: scope the stone to the active brain and declare the private `--allow-secrets` lane (the `lib/backup.js`/`bin/snapshot.js` precedent, for a throwaway stone the battery deletes). When a battery check fails on a normal install, ask which guard it predates.

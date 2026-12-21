@@ -4,6 +4,19 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - an installed pod could not read its own known-gaps page
+
+### Round 326: `vant doctor` exited 2 on a healthy npm install (T1047)
+
+Packed the artifact, installed it into an empty dir, ran `vant init --yes` then `vant doctor`: `status=UNKNOWN` and **exit 2**. The one unknown was `known-gaps-page` - "docs/security/known-gaps.md was not readable" - for two independent reasons, both in the install posture:
+
+- **The tarball did not ship the page.** `files` carried `index.js`, `NOTICE.md`, `bin/`, `lib/`; the page lives under `docs/`, so an npm-installed pod had nothing to read. It ships now (one file, ~10 KB): the gap statement belongs where the code is installed, which is what the check exists to guarantee.
+- **The probe resolved the page from `cwd`, not from the package.** Even shipped, it read `<operator cwd>/docs/...` - an app directory has no `docs/`. It resolves from the package root first (`path.resolve(__dirname,'..')`) and falls back to `cwd`, so a checkout and a copied tree keep working.
+
+Measured on the real tarball after both: `status=WARN ok=6 warn=5 fail=0 unknown=0`, `✓ known-gaps-page 12 known gaps are stated`, exit 0.
+
+Pins: `tests/package-integrity.test.js` (the tarball ships `docs/security/known-gaps.md`) and `tests/doctor-security.test.js` D11 (the page resolves from the package root when `cwd` has no `docs/` - fails against the cwd-only probe).
+
 ## [0.8.6] - the first-user battery failed on installs that are not checkouts, and on any brain holding keys
 
 ### Round 325: `vant qc` counted "cannot run here" as "broken", twice (T1046)
