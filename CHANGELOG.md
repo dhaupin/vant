@@ -4,6 +4,29 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - a rate cap of zero meant sixty, and a config key nothing read
+
+### Round 306: The limiter's zeros, and the scan that could not see them (T1026; vant#820)
+
+**`lib/qos.js` resolved its three knobs with `(options && options.maxPerMinute) || envInt(process.env.VANT_QOS_MAX_PER_MINUTE, 60)`.** Three defects in one line, and a fourth in the scanner that was supposed to catch them:
+
+- **An explicit `maxPerMinute: 0` became 60.** "Admit nothing" is the posture an operator reaches for during an incident, and it was the one value `||` could not express.
+- **`envInt` itself refused 0** (`n > 0 ? n : d`, from audit R6-2's NaN hardening), so the env var could not express it either.
+- **`qos.maxPerMinute` / `qos.maxPerHour` were registered, documented and never consulted.** `vant config set qos.maxPerMinute 30` answered `{status:'set', persisted:true}` and the limiter still admitted 60 - the round-186 "config fiction" class, in the module that decides whether a flood is admitted.
+- **The zero-defaults scanner could not see it**: `Minute` is not a cue word, and `|| envInt(...)` is a CALL, which the regex (literals, booleans, identifiers) never matched.
+
+The two kinds of zero are now separated, because only one of them is a posture:
+
+| Knob | `0` means | Behaviour |
+|---|---|---|
+| `maxPerMinute`, `maxPerHour` | admit nothing | honoured (a freeze) |
+| `windowMs` | a zero-length window, which matches no entry and therefore admits **everything** | refused, default kept |
+
+Precedence is now option -> `config.get('qos.*')` (which resolves flag -> env -> persisted brain config) -> the env var -> the documented default, so the registered keys finally do something. `lib/recursion.js` had the same `||` shape: `check(op, 0)` ("no nesting at all") became the default depth, and `release` read a stored depth of 0 as "no entry" (`|| 1`).
+
+- The scanner learned the rate family (`window`, `rate`, `depth`, `age`) and the **numeric-helper call form** (`|| envInt(...)`, `|| parseInt(...)`, `|| numOr(...)`), with the callee deciding: an arbitrary `|| makeThing()` stays out of scope. Three new pins prove both directions.
+- Pins: `tests/knob-zero-and-config.test.js` 10/10 (Q1/Q2/Q3/Q5/Q8 fail pre-fix behaviourally; Q4/Q6/Q7/Q9/Q10 are controls, and Q4 says so - pre-fix a 0 window also answered 60000, for the wrong reason).
+
 ## [0.8.6] - the wall caught four ledgers the fast slice skipped
 
 ### Round 305: Four census rows that a library change owes (T1025; vant#819)

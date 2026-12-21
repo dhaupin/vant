@@ -25,6 +25,9 @@
  *
  * What it does not flag (each is honest, not a loophole)
  *   `|| 0`            zero is the fallback, so zero is already the answer
+ *   `|| makeThing()`  a call that is NOT a numeric helper (envInt, parseInt,
+ *                     Number, numOr, ...); the callee is what makes a call a
+ *                     default, so an arbitrary call stays out of scope
  *   `|| 'text'`       a message default, not a numeric knob
  *   `|| []` / `|| {}` an empty container
  *   `settleListing`   cue words are WHOLE words: no `ttl` inside `seTTListing`
@@ -40,7 +43,17 @@ const path = require('path');
 // A WORD of the name must be a knob word. Substring matching was a trap:
 // `settleListing` contains "ttl" across `seTTListing`, so the scan flagged a
 // trade counter. camelCase, snake_case and acronym runs all split into words.
-const CUE_WORDS = new Set(['budget', 'cap', 'limit', 'max', 'min', 'ttl', 'timeout', 'threshold', 'quota']);
+const CUE_WORDS = new Set([
+    'budget', 'cap', 'limit', 'max', 'min', 'ttl', 'timeout', 'threshold', 'quota',
+    // (vant#820) the rate family: `maxPerMinute || envInt(...)` hid a freeze
+    // because "Minute" is not a cue word, and the fallback was a CALL.
+    'window', 'rate', 'depth', 'age'
+]);
+
+// A fallback that is a CALL still answers a number, and `|| envInt(env, 60)`
+// collapses an explicit 0 exactly like `|| 60` does. The callee is what makes
+// it numeric; anything else (`|| makeThing()`) stays out of scope.
+const NUMERIC_HELPERS = new Set(['envInt', 'envNumber', 'envMs', 'parseInt', 'parseFloat', 'Number', 'numOr', 'intEnv']);
 
 function cueWord(ident) {
     // `defaultTTL` is ["default","TTL"], not ["default","T","T","L"] (that
@@ -49,7 +62,7 @@ function cueWord(ident) {
     return words.find((w) => CUE_WORDS.has(w.toLowerCase())) || null;
 }
 
-const FALLBACK = /\|\|\s*(?:(\d+(?:\.\d+)?)|(true|false)|([A-Za-z_$][\w$]*(?:\.[\w$]+)*))/g;
+const FALLBACK = /\|\|\s*(?:(\d+(?:\.\d+)?)|(true|false)|([A-Za-z_$][\w$]*(?:\.[\w$]+)*)(\s*\()?)/g;
 
 /**
  * Reviewed decisions, keyed by file + the knob name (not by line, so a shifted
@@ -205,7 +218,12 @@ function scanText(text) {
         while ((m = FALLBACK.exec(line)) !== null) {
             const fallback = m[1] !== undefined ? m[1] : m[2] !== undefined ? m[2] : m[3];
             if (fallback === '0') continue;                 // zero is already the answer
-            if (m[3] !== undefined) {
+            const isCall = m[4] !== undefined;
+            if (isCall) {
+                // `|| envInt(process.env.X, 60)` - a numeric helper's answer is
+                // the default, so a 0 on the left is swallowed the same way.
+                if (!NUMERIC_HELPERS.has(fallback)) continue;
+            } else if (m[3] !== undefined) {
                 // An identifier after `||` is usually a LOGICAL OR between two
                 // conditions (`if (!Number.isInteger(ttlMs) || ttlMs < 0)`), not
                 // a default. A default's fallback ENDS the expression, so

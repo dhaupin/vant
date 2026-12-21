@@ -1,8 +1,27 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 182,
+  "_headingCount": 183,
   "entries": [
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "a rate cap of zero meant sixty, and a config key nothing read",
+      "sections": [
+        {
+          "name": "Round 306: The limiter's zeros, and the scan that could not see them (T1026; vant#820)",
+          "items": [
+            "**An explicit `maxPerMinute: 0` became 60.** \"Admit nothing\" is the posture an operator reaches for during an incident, and it was the one value `||` could not express.",
+            "**`envInt` itself refused 0** (`n > 0 ? n : d`, from audit R6-2's NaN hardening), so the env var could not express it either.",
+            "**`qos.maxPerMinute` / `qos.maxPerHour` were registered, documented and never consulted.** `vant config set qos.maxPerMinute 30` answered `{status:'set', persisted:true}` and the limiter still admitted 60 - the round-186 \"config fiction\" class, in the module that decides whether a flood is admitted.",
+            "**The zero-defaults scanner could not see it**: `Minute` is not a cue word, and `|| envInt(...)` is a CALL, which the regex (literals, booleans, identifiers) never matched.",
+            "The scanner learned the rate family (`window`, `rate`, `depth`, `age`) and the **numeric-helper call form** (`|| envInt(...)`, `|| parseInt(...)`, `|| numOr(...)`), with the callee deciding: an arbitrary `|| makeThing()` stays out of scope. Three new pins prove both directions.",
+            "Pins: `tests/knob-zero-and-config.test.js` 10/10 (Q1/Q2/Q3/Q5/Q8 fail pre-fix behaviourally; Q4/Q6/Q7/Q9/Q10 are controls, and Q4 says so - pre-fix a 0 window also answered 60000, for the wrong reason)."
+          ]
+        }
+      ]
+    },
     {
       "kind": "release",
       "version": "0.8.6",

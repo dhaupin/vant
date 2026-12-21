@@ -179,5 +179,34 @@ test('escrow keeps `defaultBudget: 0` (the fail-open the issue names)', () => {
     }
 });
 
+// (vant#820) THE RATE FAMILY AND THE CALL FORM. The scanner's cue vocabulary
+// lacked `window`/`rate`, and a numeric HELPER CALL after `||` was invisible
+// (the regex only knew literals, booleans and identifiers). Both are why
+// `maxPerMinute || envInt(process.env.VANT_QOS_MAX_PER_MINUTE, 60)` - a freeze
+// that became 60 - passed this scan for months.
+test('the rate family is a cue word (window, rate, depth, age)', () => {
+    const hits = scanText('this.windowMs = options.windowMs || 60000;\n');
+    assert.strictEqual(hits.length, 1, 'a window fallback was not flagged: ' + JSON.stringify(hits));
+    assert.strictEqual(hits[0].key, 'windowMs');
+    assert.strictEqual(scanText('this.maxRate = options.maxRate || 10;\n')[0].key, 'maxRate');
+    assert.strictEqual(scanText('const d = opts.maxDepth || 10;\n')[0].key, 'maxDepth');
+    assert.strictEqual(scanText('const a = opts.maxAge || 60;\n')[0].key, 'maxAge');
+});
+
+test('a numeric helper call after || is a default, and is flagged', () => {
+    const src = 'maxPerMinute: (options && options.maxPerMinute) || envInt(process.env.VANT_QOS_MAX_PER_MINUTE, 60),\n';
+    const hits = scanText(src);
+    assert.strictEqual(hits.length, 1, 'the envInt fallback was not flagged: ' + JSON.stringify(hits));
+    assert.strictEqual(hits[0].key, 'maxPerMinute');
+    assert.strictEqual(scanText('const t = opts.ttl || parseInt(process.env.X, 10);\n').length, 1);
+    assert.strictEqual(scanText('const n = opts.limit || numOr(x, 5);\n').length, 1);
+});
+
+test('a call that is NOT a numeric helper stays out of scope', () => {
+    assert.strictEqual(scanText('const t = opts.ttl || makeThing();\n').length, 0,
+        'an arbitrary call is not a numeric default');
+    assert.strictEqual(scanText('const t = opts.ttl || loadConfig().ttl;\n').length, 0);
+});
+
 console.log('\n=== zero-default scan pins: ' + passed + ' passed, ' + failed + ' failed ===');
 process.exit(failed === 0 && passed > 0 ? 0 : 1);

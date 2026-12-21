@@ -3321,6 +3321,25 @@ exactly the wall round 57 exists to keep.
   mints nothing and writes nothing.
 - `tests/_child.js runNode` returns `stdout` (a STRING), not `{stdout}`.
 
+## Discovery: 2026-12-21 - Round 306 (zero means "none" for a cap and "nothing to measure" for a window)
+
+### The two zeros are different questions
+`lib/qos.js` lost an explicit `maxPerMinute: 0` to `|| envInt(env, 60)`. The fix is not "honour every 0": it is to ask what a zero MEANS for that knob.
+
+| Kind | `0` means | Verdict |
+|---|---|---|
+| a CAP (`maxPerMinute`, `maxPerHour`, `budget`, `quota`) | admit/spend nothing - a freeze, and an incident posture an operator reaches for | honour it |
+| a WINDOW / TTL / AGE (`windowMs`, `ttl`, `maxAge`) | "nothing is inside the window", which matches everything and admits a flood | refuse it, keep the default |
+| a DEPTH CEILING (`maxDepth`, `check(op, 0)`) | no nesting at all | honour it (and it is the strictest direction) |
+
+**Law: before honouring a 0, decide whether zero is the STRICT or the LOOSE end of that knob.** A fix that honours every 0 turns a typo into a hole (`windowMs: 0` disables the limiter); a fix that refuses every 0 keeps the freeze unreachable. Both are one-line lies.
+
+### A scanner's blind spot is usually in its GRAMMAR, not its word list
+The zero-defaults scan missed three live sites for months. Two reasons, and the second was the expensive one: `Minute` is not a cue word, AND `|| envInt(process.env.X, 60)` is a CALL - the regex knew literals, booleans and identifiers, so the most common real-world default shape in this tree was invisible. Widening the vocabulary found one more site (`_depthMap.get(op) || 1`); widening the grammar is what makes the class visible going forward. **Law: when a scanner misses a live defect, ask which TOKEN FORM it cannot parse before you add keywords.**
+
+### The registered key and the read path are two facts
+`qos.maxPerMinute` was in `ENV_REGISTRY` with a documented fallback, and the module read `process.env` directly - so `vant config set` persisted a value nothing consulted, and the config-readers census was satisfied because the key WAS declared. **Law: for a knob, walk write -> persist -> resolve -> branch. A registered key proves the first two.**
+
 ## Discovery: 2026-12-21 - Round 305 (the fast slice is right for behaviour and wrong for the censuses)
 
 ### Four ledgers, one cause: I ran the suites I touched, not the censuses that read the tree
