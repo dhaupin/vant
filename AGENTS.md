@@ -3321,6 +3321,17 @@ exactly the wall round 57 exists to keep.
   mints nothing and writes nothing.
 - `tests/_child.js runNode` returns `stdout` (a STRING), not `{stdout}`.
 
+## Discovery: 2026-12-21 - Round 304 (a ring needs a reader's window, and my own fix was dead code)
+
+### Write the fix, then MEASURE that it can fire
+My first escrow fix deleted the row when its hourly window came back empty - and it could never fire, because the function pushes `now` onto the history immediately before the trim, so the window is never empty. Caught by asking "what input reaches this branch?", not by a test. The real shape was two-part: an AGE sweep for ids whose rows have all aged out, and a hard ceiling for a burst of fresh ids (the age sweep cannot see those, because their rows are new). **Law: a release path keyed on "the container is empty" must be reachable from the write that just made it non-empty. If it is not, you wrote a comment with an `if`.**
+
+### The cap is the reader's window times headroom
+`_delegationHistory`'s reader takes the last 100, so 1000 is ten reads of headroom - a cap chosen from the consumer, not from a feeling. `_evolutionChanges` has no reader window at all (the session is the record), so 500 is a judgement and it is REPORTED (`dropped`, `max`) rather than silently trimmed. **Law: a ring that drops rows must expose what it dropped, or the record lies by omission.**
+
+### Two gaps stay open by argument, not by inertia
+`encrypt._nonceUsage` must not forget (a forgotten count is a reused nonce - the counter IS the safety property), and `kernel._journal` is the chain itself, so its bound belongs in a compaction the module does not have. Both remain named gaps with that reason in the scanner output. **Law: "deferred" and "must not be bounded" are different verdicts; write which one you mean.**
+
 ## Discovery: 2026-12-21 - Round 303 (a flood chose the write path, and two tables forgot nothing)
 
 ### The cost of a log is part of its contract

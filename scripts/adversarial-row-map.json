@@ -788,6 +788,10 @@
     "lib/branch.js": {
       "class": "not-sensitive",
       "why": "vant#816 added a 15s deadline to the git CLI fallback (execFileSync, argv array, no shell - the injection class was fixed in round 60). The module runs git on the operator's own repo with no untrusted input and holds no authority; the change only bounds a call that could otherwise hang. Pinned by tests/bounds-closed.test.js B5 and tests/deadlines.test.js D8"
+    },
+    "lib/transform.js": {
+      "class": "not-sensitive",
+      "why": "vant#818 capped a DIAGNOSTIC ring (_delegationHistory keeps its last 1000 rows and counts the drops). The module's authority surfaces (plate rendering, the brain transforms) are untouched by this change; the delegation ledger itself was pinned in tests/delegation-ledger.test.js and the ring by tests/bounds-closed.test.js D2"
     }
   }
 }

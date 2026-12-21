@@ -225,17 +225,21 @@ test('the CLI exits 0 on this tree', () => {
 // ---------- 6. the known gaps are pinned, with their cap ----------
 test('the known gaps are pinned by name (a fix must delete its row)', () => {
     const expected = [
-        'lib/brain.js _evolutionChanges',
-        'lib/brain.js _evolutionInsights',
-        'lib/consensus.js _audit',
         'lib/encrypt.js _nonceUsage',
-        'lib/escrow.js _spendHistory',
-        'lib/kernel.js _journal',
-        'lib/transform.js _delegationHistory'
+        'lib/kernel.js _journal'
     ].sort();
     // 9 -> 7 (vant#816): lib/vaf.js failedAttempts now releases its row on a
     // block and holds a 20,000 ceiling, and lib/sudo.js _grants drops a row
     // that holds no scopes. Pinned by tests/bounds-closed.test.js B2-B4.
+    //
+    // 7 -> 2 (vant#818): the evolution record and the delegation history are
+    // rings that count what they drop, the spend-rate table releases an id
+    // whose window has aged out and holds a 5,000-agent ceiling, and the
+    // consensus audit fallback keeps its last 500 rows. Pinned by D1-D4.
+    // The two that remain are NOT deferred out of convenience: the encrypt
+    // nonce counter must not forget (a forgotten count is a reused nonce), and
+    // the kernel journal IS the chain - its cap belongs in a compaction it
+    // does not have.
     const got = ALLOW.filter((a) => a.decision === 'gap').map((a) => a.file + ' ' + a.name).sort();
     assert.deepStrictEqual(got, expected);
 });

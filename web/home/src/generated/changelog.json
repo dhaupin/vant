@@ -10,6 +10,18 @@
       "title": "a login flood was quadratic, and two tables only ever grew",
       "sections": [
         {
+          "name": "Round 304: The bounds census finishes, seven gaps down to two (T1024; vant#818)",
+          "items": [
+            "`lib/brain.js _evolutionChanges` / `_evolutionInsights` accumulated one row per change and per insight for the life of the process, **twice over** (the module arrays and the session's own copies hold the same objects). They are a ring of 500 per session now, and `getEvolutionSession()` reports `dropped`/`max` so a caller can see the record was trimmed.",
+            "`lib/transform.js _delegationHistory` grew one row per delegation event while its reader only ever takes the last 100. A 1000-row ring (ten reads of headroom) with a drop counter, via `delegationHistoryStats()`.",
+            "`lib/escrow.js _spendHistory` was keyed by agent id and **nothing ever removed a key**: an id whose rows had aged out stayed resident forever. An aged id is released, and the table holds a 5,000-agent ceiling dropped oldest-first, so a burst of fresh ids cannot slip under the age sweep. `spendHistoryStats()`.",
+            "`lib/consensus.js _audit` is the fallback buffer that fills only when `lib/audit` throws - the one moment an unbounded buffer turns a logging fault into an out-of-memory fault. It keeps 500 rows and counts the drops in `getStats().auditFallback`.",
+            "**Two rows remain, and they are not deferred for convenience**: `lib/encrypt.js _nonceUsage` must not forget (a forgotten count is a reused nonce), and `lib/kernel.js _journal` IS the chain - its cap belongs in a compaction the module does not have. Both say so in the scanner's own output.",
+            "Ledgers: bounds gaps 7 -> 2, proved-bounded rows 147 -> 152, `tests/bounds.test.js` pinned list updated (a fixed gap must delete its row).",
+            "Pins: `tests/bounds-closed.test.js` 14/14 - D1 fails behaviourally pre-fix, D2/D3/D4 discriminate by absence (the stats surfaces did not exist), stated in the header rather than claimed as flips."
+          ]
+        },
+        {
           "name": "Round 303: The bounds census closed, and the per-attempt rewrite (T1023; vant#816, vant#817)",
           "items": [
             "`lib/vaf.js failedAttempts` held one row per source address forever. The row is released when the block is applied (the block now carries the penalty), an aged row (5 min) is swept on insert, and the table has a hard ceiling of 20,000 rows, dropped oldest-first.",

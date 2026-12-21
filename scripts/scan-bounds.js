@@ -142,13 +142,8 @@ const ALLOW = [
     { file: 'lib/webhooks.js', name: 'replaySeen', decision: 'ok', why: 'keyed by ROUTE name (not by request), so the domain is the registered routes' },
 
     // ---- REAL GAPS: reported on every run until a cap lands
-    { file: 'lib/brain.js', name: '_evolutionChanges', decision: 'gap', why: 'one row per recorded evolution change, never trimmed; cap the buffer or summarise per generation' },
-    { file: 'lib/brain.js', name: '_evolutionInsights', decision: 'gap', why: 'one row per recorded insight, never trimmed; cap the buffer or summarise per generation' },
-    { file: 'lib/consensus.js', name: '_audit', decision: 'gap', why: 'one row per consensus action, never trimmed; keep the last N or write it to the audit chain' },
     { file: 'lib/encrypt.js', name: '_nonceUsage', decision: 'gap', why: 'one counter per nonce id, never evicted; a repeating AEAD path grows it for the process life. Sweep on use or cap it' },
-    { file: 'lib/escrow.js', name: '_spendHistory', decision: 'gap', why: 'each VALUE is trimmed to the last hour, but the id key set never shrinks; prune an id whose history is empty' },
     { file: 'lib/kernel.js', name: '_journal', decision: 'gap', why: 'append-only journal with seq = length + 1; the chain is the record, so the cap belongs in the flush/compaction it does not have' },
-    { file: 'lib/transform.js', name: '_delegationHistory', decision: 'gap', why: 'one row per delegation event, never trimmed; the active map is bounded, the history is not. Keep the last N' },
 ];
 
 function listJsFiles(target, dirs) {

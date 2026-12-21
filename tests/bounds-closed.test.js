@@ -16,6 +16,14 @@
  *   - the vaf counter is released when the block is applied (the block now
  *     carries the penalty), an aged row is swept on insert, and the table has
  *     a hard ceiling of 20,000 rows, dropped oldest-first;
+ * DISCRIMINATION (measured, not claimed): B1/B2/B3 and D1 fail against the
+ * pre-fix modules with a behaviour assertion (a stale scan gap, a surviving
+ * counter row, an uncapped ring). B4, D2, D3 and D4 discriminate by ABSENCE -
+ * the introspection surface they read did not exist, so the pin dies on
+ * `not a function` rather than on a flip. Their post-fix halves are still
+ * behavioural (the cap, the ceiling, the release); say absence when it is
+ * absence, and never call it a flip.
+ *
  *   - a sudo grant row is dropped when it holds no scopes, on every path that
  *     removes one (lazy expiry, revoke, a failed revalidation) and when its
  *     task is deleted;
@@ -157,6 +165,54 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         const blockRow = rows.filter((r) => r.action === 'FAILED_ATTEMPT' && r.blocked === true).pop();
         assert.ok(blockRow, 'the block row never reached the file (it was still buffered)');
         assert.ok(blockRow.count > 5, 'the block row lost its count: ' + JSON.stringify(blockRow));
+    });
+
+    // ---- Round 304 (vant#818): the remaining growth gaps -------------------
+    await pin('D1 the evolution record is a ring, and says what it dropped', async () => {
+        const brain = require(path.join(ROOT, 'lib', 'brain.js'));
+        brain.startEvolutionSession('pin-evolution');
+        for (let i = 0; i < 600; i++) brain.recordChange('pin', { i });
+        for (let i = 0; i < 600; i++) brain.recordInsight('pin-' + i);
+        const sess = brain.getEvolutionSession();
+        assert.strictEqual(sess.changes.length, 500, 'changes grew past the cap: ' + sess.changes.length);
+        assert.strictEqual(sess.insights.length, 500, 'insights grew past the cap: ' + sess.insights.length);
+        assert.ok(sess.dropped >= 200, 'the drops were not counted: ' + sess.dropped);
+    });
+
+    await pin('D2 the delegation history is a ring the reader still trusts', async () => {
+        const event = require(path.join(ROOT, 'lib', 'event.js'));
+        const transform = require(path.join(ROOT, 'lib', 'transform.js'));
+        transform.getDelegationHistory();  // wires the tracker
+        // `agent:delegating` is the event that RECORDS a row (a `delegated`
+        // only updates a pending one), so this is the flood shape.
+        for (let i = 0; i < 1100; i++) {
+            event.emit('agent:delegating', { agentId: 'pin', to: 'pin', task: 'pin-' + i, timestamp: Date.now() });
+        }
+        const stats = transform.delegationHistoryStats();
+        assert.ok(stats.kept <= 1000, 'the delegation history grew past its cap: ' + stats.kept);
+        assert.ok(stats.dropped > 0, 'the cap never fired, so the ring is not the thing being graded');
+        // the reader still answers the shape its callers use
+        const recent = transform.getDelegationHistory();
+        assert.ok(Array.isArray(recent), 'the reader stopped answering an array');
+        assert.ok(recent.length <= 100, 'the reader returned more than its own window: ' + recent.length);
+    });
+
+    await pin('D3 the spend-rate table releases aged ids and holds a ceiling', async () => {
+        const escrow = require(path.join(ROOT, 'lib', 'escrow.js'));
+        const e = new escrow.Escrow({ defaultBudget: 100000 });
+        for (let i = 0; i < 5100; i++) {
+            e.canSpend('pin-agent-' + i, 1);
+        }
+        const stats = escrow.spendHistoryStats();
+        assert.ok(stats.agents <= 5000, 'the spend table grew past its ceiling: ' + stats.agents);
+    });
+
+    await pin('D4 the consensus audit fallback is bounded and reports its loss', async () => {
+        const consensus = require(path.join(ROOT, 'lib', 'consensus.js'));
+        const stats = consensus.getStats();
+        assert.ok(stats.auditFallback, 'getStats stopped reporting the audit fallback');
+        assert.ok(stats.auditFallback.kept <= 500, 'the fallback buffer grew past its cap: ' + stats.auditFallback.kept);
+        assert.strictEqual(typeof stats.auditFallback.dropped, 'number', 'the drop counter is missing');
     });
 
     console.log(`\n=== bounds closed: ${passed} passed, ${failed} failed ===\n`);

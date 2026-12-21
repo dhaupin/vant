@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.8.6] - a login flood was quadratic, and two tables only ever grew
 
+### Round 304: The bounds census finishes, seven gaps down to two (T1024; vant#818)
+
+**Five of the seven remaining rows closed, each one a container that grew with traffic.**
+
+- `lib/brain.js _evolutionChanges` / `_evolutionInsights` accumulated one row per change and per insight for the life of the process, **twice over** (the module arrays and the session's own copies hold the same objects). They are a ring of 500 per session now, and `getEvolutionSession()` reports `dropped`/`max` so a caller can see the record was trimmed.
+- `lib/transform.js _delegationHistory` grew one row per delegation event while its reader only ever takes the last 100. A 1000-row ring (ten reads of headroom) with a drop counter, via `delegationHistoryStats()`.
+- `lib/escrow.js _spendHistory` was keyed by agent id and **nothing ever removed a key**: an id whose rows had aged out stayed resident forever. An aged id is released, and the table holds a 5,000-agent ceiling dropped oldest-first, so a burst of fresh ids cannot slip under the age sweep. `spendHistoryStats()`.
+- `lib/consensus.js _audit` is the fallback buffer that fills only when `lib/audit` throws - the one moment an unbounded buffer turns a logging fault into an out-of-memory fault. It keeps 500 rows and counts the drops in `getStats().auditFallback`.
+- **Two rows remain, and they are not deferred for convenience**: `lib/encrypt.js _nonceUsage` must not forget (a forgotten count is a reused nonce), and `lib/kernel.js _journal` IS the chain - its cap belongs in a compaction the module does not have. Both say so in the scanner's own output.
+
+- Ledgers: bounds gaps 7 -> 2, proved-bounded rows 147 -> 152, `tests/bounds.test.js` pinned list updated (a fixed gap must delete its row).
+- Pins: `tests/bounds-closed.test.js` 14/14 - D1 fails behaviourally pre-fix, D2/D3/D4 discriminate by absence (the stats surfaces did not exist), stated in the header rather than claimed as flips.
+
 ### Round 303: The bounds census closed, and the per-attempt rewrite (T1023; vant#816, vant#817)
 
 **`scripts/scan-bounds.js` and `scripts/scan-deadlines.js` named these on every run since round 74. This round closed them by name.**
