@@ -231,10 +231,11 @@ test('the known gaps are pinned by name (a fix must delete its row)', () => {
         'lib/encrypt.js _nonceUsage',
         'lib/escrow.js _spendHistory',
         'lib/kernel.js _journal',
-        'lib/sudo.js _grants',
-        'lib/transform.js _delegationHistory',
-        'lib/vaf.js failedAttempts'
+        'lib/transform.js _delegationHistory'
     ].sort();
+    // 9 -> 7 (vant#816): lib/vaf.js failedAttempts now releases its row on a
+    // block and holds a 20,000 ceiling, and lib/sudo.js _grants drops a row
+    // that holds no scopes. Pinned by tests/bounds-closed.test.js B2-B4.
     const got = ALLOW.filter((a) => a.decision === 'gap').map((a) => a.file + ' ' + a.name).sort();
     assert.deepStrictEqual(got, expected);
 });

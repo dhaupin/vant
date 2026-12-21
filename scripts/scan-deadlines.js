@@ -74,7 +74,7 @@ const ALLOW = [
     { file: 'lib/connectors/selfhosted.js', call: "execSync('git remote get-url origin'", decision: 'ok', why: 'local config read at module load; no remote contact' },
     { file: 'lib/remote.js', call: "execSync('git remote get-url origin'", decision: 'ok', why: 'local config read; the same module bounds every real git op through _gitOpts()' },
     // ---- GAPS: real missing deadlines, reported on every run until lib/ wires them
-    { file: 'lib/branch.js', call: "execFileSync('git', args, {", decision: 'gap', why: 'no caller passes a deadline and execFileSync blocks the loop; a locked repo or a credential prompt hangs the process' },
+
 ];
 /* eslint-enable max-len */
 

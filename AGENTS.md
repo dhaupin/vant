@@ -3321,6 +3321,17 @@ exactly the wall round 57 exists to keep.
   mints nothing and writes nothing.
 - `tests/_child.js runNode` returns `stdout` (a STRING), not `{stdout}`.
 
+## Discovery: 2026-12-21 - Round 303 (a flood chose the write path, and two tables forgot nothing)
+
+### The cost of a log is part of its contract
+`lib/vaf.js audit()` appended to `.audit.log` with a read-modify-write, because `FileStorage` has no append. `recordFailedAttempt` calls `audit()` on EVERY failure, so each failed authentication attempt re-read and rewrote the whole file: **12ms measured on a 1KB log, growing with it** - quadratic in attempts, with the attacker choosing the traffic. Coalescing (buffer of 200, flush on full / on block / on demand) took it to 0.07ms and removed the second `sha256` per attempt. **Law: a per-event durable write on an unauthenticated path is a lever handed to the caller. Ask "who chooses how often this runs?" before adding one.** The durable evidence chain is `lib/audit.js`; a diagnostic log may buffer, and the flush points are the places where a row must be durable (a block).
+
+### A container keyed by outside input needs a release path, not only a cap
+`failedAttempts` (one row per source address) and `_grants` (one row per escalated task) were both named gaps for months. The cap was never the interesting half: the row must be RELEASED when the thing it tracks ends - the block landed (the block carries the penalty), the last scope was removed (a grant that cannot be honoured is not a grant), the task was deleted. Add the release first, then the ceiling for the flood case.
+
+### An introspection surface is what makes a leak pinnable
+`grantStats()` did not exist, so "the empty row survived" was not observable and no pin could fail on it. A leak you cannot count is a leak you cannot grade. (Its pin discriminates by ABSENCE pre-fix, not by a flip - say so in the header rather than claiming a flip you did not get.)
+
 ## Discovery: 2026-12-21 - Round 302 (a deferred row is a decision postponed, and `>` is not `>=`)
 
 `scan-zero-defaults` had 36 `deferred` rows. Ten were not ambiguous: zero is the STRICTEST value a cap, a lifetime, a depth, a session ttl or an id budget can take, so `||` restored the permissive default. The other 26 are `timeout || 30000`-shaped, where honouring a 0 REMOVES the bound - the unsafe direction - and those stay deferred with that sentence as the reason. **The adjudication rule: ask "is 0 stricter or looser than the default?" Stricter -> `??`. Looser -> keep `||` and say so in the table.**

@@ -133,7 +133,7 @@ console.log('\n=== deadline scan pins ===\n');
         } finally { rm(dir); }
     });
 
-    test('D8 this tree has no unreviewed call, one named gap, and no stale row', () => {
+    test('D8 this tree has no unreviewed call, no gap, and no stale row', () => {
         const { findings, reviewed } = scan(ROOT, ['lib']);
         assert.strictEqual(findings.length, 0, 'unreviewed: ' + findings.map((f) => f.file + ':' + f.line).join(', '));
         // (round 185) The gaps are pinned by IDENTITY (file + call), not by
@@ -145,10 +145,10 @@ console.log('\n=== deadline scan pins ===\n');
             .map((r) => r.file + ' :: ' + r.expr.trim()).sort();
         // (vant#814) Three of the four gaps closed: the remote brain read rides
         // lib/network.fetchJson (deadline + wall) and the embedder POSTs carry
-        // AbortSignal.timeout. What is left is the synchronous git call.
-        assert.deepStrictEqual(gaps, [
-            "lib/branch.js :: return execFileSync('git', args, {",
-        ], 'the gap list moved: ' + gaps.join(' | '));
+        // AbortSignal.timeout. (vant#816) The last one closed too: the git CLI
+        // fallback carries `timeout: 15000`. The healthy state is an EMPTY list,
+        // so the assertion is "no gap", not "these four".
+        assert.deepStrictEqual(gaps, [], 'the gap list moved: ' + gaps.join(' | '));
         const stale = staleAllowEntries(reviewed);
         assert.strictEqual(stale.length, 0, 'stale rows: ' + stale.map((s) => s.file + ' ' + s.call).join(', '));
         // The census is the point: most sites do carry a deadline.

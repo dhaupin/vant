@@ -1,8 +1,26 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 180,
+  "_headingCount": 181,
   "entries": [
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "a login flood was quadratic, and two tables only ever grew",
+      "sections": [
+        {
+          "name": "Round 303: The bounds census closed, and the per-attempt rewrite (T1023; vant#816, vant#817)",
+          "items": [
+            "`lib/vaf.js failedAttempts` held one row per source address forever. The row is released when the block is applied (the block now carries the penalty), an aged row (5 min) is swept on insert, and the table has a hard ceiling of 20,000 rows, dropped oldest-first.",
+            "`lib/sudo.js _grants` kept an empty `Map` per task that ever escalated, on every path that removed the last scope (lazy expiry, revoke, a failed revalidation) and after `deleteTask`. A grant that cannot be honoured is not a grant. `grantStats()` is the inspection surface.",
+            "`lib/branch.js`'s git CLI fallback had **no deadline** - the last gap the deadline scan reported. `timeout: 15000`, and a caller may still override it (the options spread is last).",
+            "Ledgers: bounds gaps 9 -> 7, deadline gaps 1 -> 0 (both scanners report zero stale rows), numeric timeout sites 115 -> 116.",
+            "Pins: `tests/bounds-closed.test.js` 10/10 - **B1, B2 and B3 fail against the pre-fix modules**; B4 discriminates by absence (the introspection export did not exist) and its behaviour is pinned post-fix; B2c/B4c are the controls (an under-threshold counter and a LIVE grant are still tracked)."
+          ]
+        }
+      ]
+    },
     {
       "kind": "release",
       "version": "0.8.6",

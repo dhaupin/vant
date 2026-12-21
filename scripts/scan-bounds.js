@@ -148,9 +148,7 @@ const ALLOW = [
     { file: 'lib/encrypt.js', name: '_nonceUsage', decision: 'gap', why: 'one counter per nonce id, never evicted; a repeating AEAD path grows it for the process life. Sweep on use or cap it' },
     { file: 'lib/escrow.js', name: '_spendHistory', decision: 'gap', why: 'each VALUE is trimmed to the last hour, but the id key set never shrinks; prune an id whose history is empty' },
     { file: 'lib/kernel.js', name: '_journal', decision: 'gap', why: 'append-only journal with seq = length + 1; the chain is the record, so the cap belongs in the flush/compaction it does not have' },
-    { file: 'lib/sudo.js', name: '_grants', decision: 'gap', why: 'one row per task id, written by finishGrant, and nothing deletes an expired task row; add the sweep its TTL implies' },
     { file: 'lib/transform.js', name: '_delegationHistory', decision: 'gap', why: 'one row per delegation event, never trimmed; the active map is bounded, the history is not. Keep the last N' },
-    { file: 'lib/vaf.js', name: 'failedAttempts', decision: 'gap', why: 'one counter per IP key, never evicted; a blocklist expiry exists for the block, not for this counter. Sweep on read' },
 ];
 
 function listJsFiles(target, dirs) {

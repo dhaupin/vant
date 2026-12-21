@@ -4,6 +4,22 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - a login flood was quadratic, and two tables only ever grew
+
+### Round 303: The bounds census closed, and the per-attempt rewrite (T1023; vant#816, vant#817)
+
+**`scripts/scan-bounds.js` and `scripts/scan-deadlines.js` named these on every run since round 74. This round closed them by name.**
+
+**`vant#817`: the request log cost a full read-modify-write PER ROW.** `FileStorage` has no append, so `lib/vaf.js`'s `audit()` re-read the whole `.audit.log` and rewrote it for every entry - and `recordFailedAttempt` audits on every failure. Measured: **12ms per failed authentication attempt**, growing with the file, so the cost was quadratic in the number of attempts and the attacker chose the traffic. A login flood is exactly what this log exists to record, so the amplification landed on the victim. Rows are coalesced now (one read-modify-write per flush; a flush when the buffer of 200 fills, when an address is blocked - the block's context must be durable with the block - or on demand), the file has a 1MB ceiling so the read half cannot grow without bound, and the second `sha256` per attempt is gone (the hashed key is reused in the payload). **Measured after: 0.07ms per attempt, 200 attempts in under 1ms of work.** This file is diagnostics; the tamper-evident evidence chain is `lib/audit.js`, unchanged.
+
+**`vant#816`, the tables that only ever grew:**
+- `lib/vaf.js failedAttempts` held one row per source address forever. The row is released when the block is applied (the block now carries the penalty), an aged row (5 min) is swept on insert, and the table has a hard ceiling of 20,000 rows, dropped oldest-first.
+- `lib/sudo.js _grants` kept an empty `Map` per task that ever escalated, on every path that removed the last scope (lazy expiry, revoke, a failed revalidation) and after `deleteTask`. A grant that cannot be honoured is not a grant. `grantStats()` is the inspection surface.
+- `lib/branch.js`'s git CLI fallback had **no deadline** - the last gap the deadline scan reported. `timeout: 15000`, and a caller may still override it (the options spread is last).
+
+- Ledgers: bounds gaps 9 -> 7, deadline gaps 1 -> 0 (both scanners report zero stale rows), numeric timeout sites 115 -> 116.
+- Pins: `tests/bounds-closed.test.js` 10/10 - **B1, B2 and B3 fail against the pre-fix modules**; B4 discriminates by absence (the introspection export did not exist) and its behaviour is pinned post-fix; B2c/B4c are the controls (an under-threshold counter and a LIVE grant are still tracked).
+
 ## [0.8.6] - zero is the strictest setting a cap has
 
 ### Round 302: The deferred zero-defaults, adjudicated (T1022; vant#815)

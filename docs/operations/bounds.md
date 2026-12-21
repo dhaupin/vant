@@ -36,6 +36,8 @@ The same refusal covers a value that is larger than `maxBytes`. Storing it would
 
 A ceiling of **0 is a value, not an absence**: `new Cache({ maxSize: 0 })` caches nothing (a write returns `{ stored: false, reason: 'size' }` and emits `cache:refused`), and a per-set `ttl: 0` or `defaultTTL: 0` keeps nothing - an entry expires at the instant it is written. The same rule runs through `lib/tmp.js` (`maxFiles: 0` keeps no files) and the watch budgets (`maxFailures: 0` tolerates none, `maxRetries: 0` does not retry). Every one of those was `x || DEFAULT` until vant#815, which read the strictest setting as "unset" and answered the permissive default.
 
+**The vaf request log is coalesced, not written per row.** `lib/vaf.js` appends failed-attempt rows to `.audit.log`; a read-modify-write per row made a login flood quadratic (12ms per attempt, growing with the file). Rows buffer up to 200 and flush as one write - when the buffer fills, when an address is blocked (the block's context is durable with the block), or on demand via `flushAudit()`. The file has a 1MB ceiling and keeps its tail. This file is diagnostics; the tamper-evident evidence chain is `lib/audit.js`.
+
 Eviction is least-recently-used. The cache keeps a recency order (`lib/cache.js` `_recency`, an insertion-ordered `Map`), and every read and every write moves its key to the most-recent end. When a write does not fit, the cache removes entries from the front of that order - the keys that have gone longest without being used - until both ceilings accept the new value, then stores it.
 
 A presence check is not a use: `has()` and `size()` never reorder, because a query must not decide what gets evicted next.
