@@ -17,6 +17,8 @@ The cause is the SSRF wall doing its job: `_fetchRemote` goes through `lib/netwo
 
 Pins: `tests/brain-remote-loopback.test.js` R1 (the literal door serves real content), R2 (a look-alike hostname keeps the wall and nothing is fetched), R3 (the capability gate still runs first - `canNetwork:false` means no read AND no request). R1 fails against the pre-fix `lib/brain.js` (`loopback remote answered null`); R2/R3 hold both ways by design.
 
+Census knock-ons of the same change, restamped in place: `labs/capability-matrix.md` (the `lib/brain.js` line numbers moved - `node scripts/capability-matrix.js`) and `tests/timeout-budget.test.js` T14 (the loopback door writes the same `REMOTE_FETCH_TIMEOUT_MS` in a second options object, 116 -> 117; neither site nests under an envelope, so the one named gap is unchanged).
+
 Left open, named: `_fetchRemote` still reports a failed remote as an ABSENCE. A configured remote that cannot be reached is an outage, and `mode:'remote'` should say so with a typed retryable refusal rather than `null` - that changes the remote-mode API surface, so it needs its own pass.
 
 ## [0.8.6] - the suite that graded nothing, for as long as anyone could tell

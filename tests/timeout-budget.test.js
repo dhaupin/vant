@@ -294,7 +294,11 @@ test('T14 this tree: the measured counts, and the one real gap by name', () => {
     // that used to carry no deadline at all.
     // 116 (vant#816): the git CLI fallback in lib/branch.js carries
     // `timeout: 15000`, the last gap the deadline scan reported.
-    assert.strictEqual(seen, 116, 'numeric timeout sites in lib/ (a new one changes this number)');
+    // 117 (T1043): `_fetchRemote` now chooses between two options objects (the
+    // literal-loopback door opts out of the DOMAIN check only), so the same
+    // deadline is written twice. Both nest under the same envelope-free call,
+    // so the one named gap is unchanged.
+    assert.strictEqual(seen, 117, 'numeric timeout sites in lib/ (a new one changes this number)');
     assert.strictEqual(rows.length, 1, 'sites nested under an envelope (was 1: lib/remote.js:183)');
     assert.strictEqual(byVerdict('bounded').length, 0, JSON.stringify(byVerdict('bounded')));
     assert.strictEqual(byVerdict('violation').length, 0, 'every violation must carry a decision row');
