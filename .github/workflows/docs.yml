@@ -45,7 +45,7 @@ concurrency:
 
 jobs:
   docs:
-    uses: dhaupin/freestruct/.github/workflows/docs-lane.yml@733c0fede5cf4aaf3ba7d75629ff3b1ee6ab82a9 # v1.5.0
+    uses: dhaupin/freestruct/.github/workflows/docs-lane.yml@b8abfbdc2c2128b8718227cc11fdf82622651b4b # v1.6.0
     with:
       ruby-version: '3.4'
       freestruct-version: '1.5.0'
