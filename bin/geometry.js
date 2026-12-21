@@ -13,6 +13,9 @@
  *   vant geometry locate <barcode>      # Locate by barcode
  */
 
+// A token that starts with `-` is a FLAG, never a value (T1050):
+// `vant <verb> --typo` used to write garbage into a durable record.
+const _pos = require('../lib/cli-args').positionals;
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'help';
 
@@ -48,7 +51,7 @@ async function run() {
         const geo = require('../lib/geometry');
 
         if (subcmd === 'store' || subcmd === 'remember') {
-            const key = args[1];
+            const key = _pos(args)[1];
             const value = args.slice(2).join(' ');
             if (!key || !value) {
                 console.error('Usage: vant geometry store <key> <value>');
@@ -63,7 +66,7 @@ async function run() {
             await memory.learn('geometry/' + safeKey, value);
             console.log('Stored:', key);
         } else if (subcmd === 'retrieve' || subcmd === 'recall' || subcmd === 'get') {
-            const key = args[1];
+            const key = _pos(args)[1];
             if (!key) {
                 console.error('Usage: vant geometry retrieve <key>');
                 process.exit(2);
@@ -80,8 +83,8 @@ async function run() {
             const barcode = geo.generateBarcodeFromContent(content);
             console.log(barcode);
         } else if (subcmd === 'generate' || subcmd === 'gen') {
-            const name = args[1] || 'default';
-            const type = args[2] || 'spiral';
+            const name = _pos(args)[1] || 'default';
+            const type = _pos(args)[2] || 'spiral';
             console.log('Generating', type, 'pattern:', name);
         } else if (subcmd === 'address') {
             const data = args.slice(1).join(' ');
@@ -94,7 +97,7 @@ async function run() {
             const barcode = await memory.address(parsed);
             console.log('Addressed:', barcode);
         } else if (subcmd === 'locate') {
-            const barcode = args[1];
+            const barcode = _pos(args)[1];
             if (!barcode) {
                 console.error('Usage: vant geometry locate <barcode>');
                 process.exit(2);

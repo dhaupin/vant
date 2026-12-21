@@ -10,6 +10,9 @@
  *   vant sandbox list              # List sandboxes
  */
 
+// A token that starts with `-` is a FLAG, never a value (T1050):
+// `vant <verb> --typo` used to write garbage into a durable record.
+const _pos = require('../lib/cli-args').positionals;
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'status';
 
@@ -42,7 +45,7 @@ function run() {
     } else if (subcmd === 'create' || subcmd === 'new' || subcmd === 'init') {
         console.log('Creating sandbox...');
     } else if (subcmd === 'destroy' || subcmd === 'remove' || subcmd === 'delete') {
-        const id = args[1];
+        const id = _pos(args)[1];
         if (!id) {
             console.error('Usage: vant sandbox destroy <id>');
             process.exit(2);
@@ -64,7 +67,7 @@ function run() {
         // status-method list the gate tracks).
         console.log('  Capabilities:', Object.keys(caps || {}).length);
     } else if (subcmd === 'info' || subcmd === 'show') {
-        const id = args[1];
+        const id = _pos(args)[1];
         if (!id) {
             console.error('Usage: vant sandbox info <id>');
             process.exit(2);

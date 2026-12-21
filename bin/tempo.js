@@ -18,12 +18,15 @@
  * each wake) is described in docs/memory/tempo.md.
  */
 
+// A token that starts with `-` is a FLAG, never a value (T1050):
+// `vant <verb> --typo` used to write garbage into a durable record.
+const _pos = require('../lib/cli-args').positionals;
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'help';
 const tempo = require('../lib/tempo');
 
 function budgetIdArg() {
-    const id = args[1];
+    const id = _pos(args)[1];
     if (!id || id.startsWith('--')) {
         console.error('Usage: vant tempo ' + subcmd + ' <budgetId> ...');
         process.exit(2);
@@ -52,7 +55,7 @@ Slice default: one per 2 wall-minutes (the fixed-slice floor).
 }
 
 if (subcmd === 'begin') {
-    const duration = args[1];
+    const duration = _pos(args)[1];
     if (!duration || duration.startsWith('--')) {
         console.error('Usage: vant tempo begin <duration> [--slice <dur>] [--label <text>]');
         process.exit(2);
@@ -131,7 +134,7 @@ if (subcmd === 'end') {
     // another process sees the state flip on its next slice or reconcile).
     b.state = 'ended-early';
     b.endedAt = Date.now();
-    b.endReason = args[2] ? args.slice(2).join(' ') : 'ended via CLI (vant tempo end)';
+    b.endReason = _pos(args)[2] ? _pos(args).slice(2).join(' ') : 'ended via CLI (vant tempo end)';
     if (!b.receipts) b.receipts = [];
     b.receipts.push({ ts: b.endedAt, kind: 'budget-end', line: 'ended early: ' + b.endReason });
     ledger.receipts = ledger.receipts || [];
@@ -142,7 +145,7 @@ if (subcmd === 'end') {
 }
 
 if (subcmd === 'receipts') {
-    const n = parseInt(args[1], 10) || 20;
+    const n = parseInt(_pos(args)[1], 10) || 20;
     const ledger = tempo._readLedger();
     const all = [];
     for (const id of Object.keys(ledger.budgets)) {
@@ -155,7 +158,7 @@ if (subcmd === 'receipts') {
 }
 
 if (subcmd === 'pace') {
-    const want = args.slice(1).join(' ').trim();
+    const want = _pos(args).slice(1).join(' ').trim();
     if (!want) {
         console.error('Usage: vant tempo pace "<what you wanted to do when free>"');
         console.error('  The step runs as the loop shapes it in-process: explore → learn → note.');

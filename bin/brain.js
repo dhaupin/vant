@@ -16,6 +16,8 @@ const path = require('path');
 // (#604) brain content is agent-authored: sanitise at print, never the pipe.
 const term = require('../lib/term');
 
+// A token that starts with `-` is a FLAG, never a value (T1050).
+const _pos = require('../lib/cli-args').positionals;
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'mode';
 
@@ -61,7 +63,7 @@ function _mib(bytes) {
  * subject erasure keep their receipts (lib/erasure.js, bin/subject.js).
  */
 function _brainDelete() {
-    const name = args[1];
+    const name = _pos(args)[1];
     const yes = args.includes('--yes') || args.includes('-y');
     if (!name) {
         console.error('usage: vant brain delete <name> [--yes]');
@@ -219,22 +221,22 @@ async function runMultiBrain() {
         for (const b of stack) {
             console.log('  -', b);
         }
-    } else if (subcmd === 'push' && args[1]) {
-        const result = brain.pushBrain(args[1], args[2] || 'private');
+    } else if (subcmd === 'push' && _pos(args)[1]) {
+        const result = brain.pushBrain(_pos(args)[1], _pos(args)[2] || 'private');
         console.log('\nPushed to stack:', result);
-    } else if (subcmd === 'pop' && args[1]) {
-        const result = brain.removeBrain(args[1]);
+    } else if (subcmd === 'pop' && _pos(args)[1]) {
+        const result = brain.removeBrain(_pos(args)[1]);
         console.log('\nPopped from stack:', result);
     } else if (subcmd === 'delete' || subcmd === 'rm') {
         _brainDelete();
-    } else if (subcmd === 'switch' && args[1]) {
-        const result = brain.switchBrain(args[1], args[2] || 'private');
+    } else if (subcmd === 'switch' && _pos(args)[1]) {
+        const result = brain.switchBrain(_pos(args)[1], _pos(args)[2] || 'private');
         console.log('\nSwitched to:', result);
-    } else if (subcmd === 'load' && args[1]) {
-        const result = await brain.load(args[1], { type: args[2] || 'private' });
+    } else if (subcmd === 'load' && _pos(args)[1]) {
+        const result = await brain.load(_pos(args)[1], { type: _pos(args)[2] || 'private' });
         console.log('\nLoaded:', result);
-    } else if (subcmd === 'merge' && args[1]) {
-        const result = await brain.merge([args[1]]);
+    } else if (subcmd === 'merge' && _pos(args)[1]) {
+        const result = await brain.merge([_pos(args)[1]]);
         console.log('\nMerged:');
         for (const [key, values] of Object.entries(result.results)) {
             console.log('  ', key + ':');
@@ -243,7 +245,7 @@ async function runMultiBrain() {
             }
         }
     } else if (subcmd === 'geo' || subcmd === 'geometry') {
-        const geoCmd = args[1] || 'list';
+        const geoCmd = _pos(args)[1] || 'list';
         
         if (geoCmd === 'list') {
             const dirs = brain.geoList();
@@ -251,25 +253,25 @@ async function runMultiBrain() {
             for (const d of dirs) {
                 console.log('  ', d);
             }
-        } else if (geoCmd === 'load' && args[2]) {
-            const result = await brain.geoLoad(args[2]);
+        } else if (geoCmd === 'load' && _pos(args)[2]) {
+            const result = await brain.geoLoad(_pos(args)[2]);
             console.log('\nLoaded:', JSON.stringify(result, null, 2));
-        } else if (geoCmd === 'store' && args[2] && args[3]) {
-            const result = await brain.geoStore(args[2], JSON.parse(args[3]));
+        } else if (geoCmd === 'store' && _pos(args)[2] && _pos(args)[3]) {
+            const result = await brain.geoStore(_pos(args)[2], JSON.parse(_pos(args)[3]));
             console.log('\nStored:', result);
-        } else if (geoCmd === 'search' && args[2]) {
+        } else if (geoCmd === 'search' && _pos(args)[2]) {
             // (pass 189) Was a literal '(search not implemented)' stub while
             // geoList() already returned the barcodes. A geo "key" is a
             // directory name derived from content hash — search = substring
             // filter over that list (client-side, honest).
             const dirs = brain.geoList();
-            const needle = args[2].toLowerCase();
+            const needle = _pos(args)[2].toLowerCase();
             const hits = dirs.filter(d => d.toLowerCase().includes(needle));
-            console.log('\nSearching for:', args[2]);
+            console.log('\nSearching for:', _pos(args)[2]);
             console.log(`  ${hits.length} / ${dirs.length} barcode(s) match`);
             for (const d of hits) console.log('  ', d);
             if (hits.length === 0) {
-                console.error('✗ No geometry keys match: ' + args[2]);
+                console.error('✗ No geometry keys match: ' + _pos(args)[2]);
                 process.exit(1);
             }
         } else {
@@ -387,7 +389,7 @@ if (multiBrainCmds.includes(subcmd)) {
         // (vant#626) The reverse step: verify the archive sha256, then put the
         // exact bytes back. A file edited after the compaction is left alone.
         const quota = require('../lib/brain-quota');
-        const batch = args[1] && !String(args[1]).startsWith('-') ? String(args[1]) : undefined;
+        const batch = _pos(args)[1] && !String(_pos(args)[1]).startsWith('-') ? String(_pos(args)[1]) : undefined;
         _checkWrite('brain restore');
         const res = quota.restore(brain.getBrainPath(), {
             batch,
@@ -438,7 +440,7 @@ if (multiBrainCmds.includes(subcmd)) {
         // (vant#622) A foreign brain is untrusted input: it lands in a
         // quarantine brain and is never written into the active one.
         const importer = require('../lib/brain-import');
-        const source = args[1] && !String(args[1]).startsWith('-') ? String(args[1]) : null;
+        const source = _pos(args)[1] && !String(_pos(args)[1]).startsWith('-') ? String(_pos(args)[1]) : null;
         const name = _flagValue('--name');
         if (!source || !name) {
             console.error('Usage: vant brain import <store.json|directory> --name <name> [--from <label>] [--by <who>] [--json]');
@@ -479,7 +481,7 @@ if (multiBrainCmds.includes(subcmd)) {
         if (!res.ok) process.exit(1);
     } else if (subcmd === 'imports') {
         const importer = require('../lib/brain-import');
-        const name = args[1] && !String(args[1]).startsWith('-') ? String(args[1]) : null;
+        const name = _pos(args)[1] && !String(_pos(args)[1]).startsWith('-') ? String(_pos(args)[1]) : null;
         if (name) {
             const rep = importer.report(name);
             if (args.includes('--json')) console.log(JSON.stringify(rep, null, 2));
@@ -505,7 +507,7 @@ if (multiBrainCmds.includes(subcmd)) {
         // (vant#622) Explicit promotion, audited. The quarantine is inert
         // until this runs; a target that already exists is never overwritten.
         const importer = require('../lib/brain-import');
-        const name = args[1] && !String(args[1]).startsWith('-') ? String(args[1]) : null;
+        const name = _pos(args)[1] && !String(_pos(args)[1]).startsWith('-') ? String(_pos(args)[1]) : null;
         if (!name) {
             console.error('Usage: vant brain adopt <name> [--to <brain>] [--yes] [--by <who>] [--json]');
             process.exit(2);
@@ -533,13 +535,13 @@ if (multiBrainCmds.includes(subcmd)) {
             console.log('');
         }
         if (!res.ok) process.exit(1);
-    } else if (subcmd === 'mode' && !args[1]) {
+    } else if (subcmd === 'mode' && !_pos(args)[1]) {
         // Show current mode
         const mode = brain.getMode();
         console.log('Current mode:', mode);
-    } else if (subcmd === 'mode' && args[1]) {
+    } else if (subcmd === 'mode' && _pos(args)[1]) {
         // Set mode
-        const newMode = args[1];
+        const newMode = _pos(args)[1];
         const valid = ['dual', 'public', 'private', 'remote'];
         if (!valid.includes(newMode)) {
             console.error('Invalid mode. Use:', valid.join(', '));
@@ -551,13 +553,13 @@ if (multiBrainCmds.includes(subcmd)) {
         console.log('Available modes: dual, public, private, remote');
         console.log('Current mode:', brain.getMode());
     } else if (subcmd === 'pipeline' || subcmd === 'chain') {
-        const mode = args[1] || brain.getMode();
+        const mode = _pos(args)[1] || brain.getMode();
         // Try to get pipeline - may need brain to be loaded
         console.log('Mode:', mode);
         console.log('Pipeline: (see lib/brain.js _pipelines)');
     } else if (subcmd === 'set') {
-        const key = args[1];
-        const val = args[2];
+        const key = _pos(args)[1];
+        const val = _pos(args)[2];
         if (!key || val === undefined) {
             console.error('Usage: vant brain set <key> <value>');
             process.exit(2);
@@ -603,7 +605,7 @@ if (multiBrainCmds.includes(subcmd)) {
             process.exit(1);
         }
     } else if (subcmd === 'get') {
-        const key = args[1];
+        const key = _pos(args)[1];
         if (!key) {
             console.error('Usage: vant brain get <key>');
             process.exit(2);

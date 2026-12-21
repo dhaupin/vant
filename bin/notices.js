@@ -21,6 +21,9 @@
  * admissions maintain) — the same source `admit` broadcasts to.
  */
 
+// A token that starts with `-` is a FLAG, never a value (T1050):
+// `vant <verb> --typo` used to write garbage into a durable record.
+const _pos = require('../lib/cli-args').positionals;
 const args = process.argv.slice(2);
 const sub = args[0] || 'help';
 
@@ -58,7 +61,7 @@ async function main() {
         // Local board ops: no bus needed unless one was handed in (the
         // note's `from` is prettier with the node name).
         if (sub === 'post') {
-            const title = args[1];
+            const title = _pos(args)[1];
             // (round 35) usage 2, refusal 1 (the bin/events + bin/embed
             // contract). A malformed flag is USAGE, a lib refusal is a
             // REFUSAL; the old code answered 2 for both and `&&` callers
@@ -92,7 +95,7 @@ async function main() {
             process.exit(0);
         }
         if (sub === 'bridge') {
-            const topic = args[1];
+            const topic = _pos(args)[1];
             if (!topic) { console.error('Usage: vant notices bridge <topic>'); process.exit(2); }
             const r = notices.bridgeDecision(topic);
             if (!r.bridged) { console.error('bridge refused (' + r.reason + ')' + (r.reason === 'scoped_topic' ? ' — scoped topics are not nameable on the commons board' : '')); process.exit(1); }
@@ -119,7 +122,7 @@ async function main() {
                 .map((p) => ({ name: p.name, host: p.host || '127.0.0.1', port: p.port }))
                 .filter((p) => p.name && p.name !== name);
         } catch (e) { peers = []; }
-        const targetArg = args[1];
+        const targetArg = _pos(args)[1];
         const targets = (!targetArg || targetArg === '--all') ? peers : peers.filter((p) => p.name === targetArg);
         if (!targets.length) {
             console.log(targetArg && targetArg !== '--all' ? ('no registered peer named ' + targetArg) : '(no registered peers to pull from)');

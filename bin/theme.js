@@ -18,6 +18,9 @@
  *   vant theme set <key> <value>  # Set brain theme config (JSON value)
  */
 
+// A token that starts with `-` is a FLAG, never a value (T1050):
+// `vant <verb> --typo` used to write garbage into a durable record.
+const _pos = require('../lib/cli-args').positionals;
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'show';
 
@@ -54,7 +57,7 @@ function run() {
             console.log('  ' + brainName + ': ' + (cfg.error ? 'error: ' + cfg.error : JSON.stringify(cfg)));
         }
     } else if (subcmd === 'set' || subcmd === 'config') {
-        const key = args[1];
+        const key = _pos(args)[1];
         if (!key) {
             console.error('Usage: vant theme set <key> <jsonValue>');
             process.exit(2);

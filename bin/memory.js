@@ -15,6 +15,9 @@
  *   vant memory clear                 # Clear all
  */
 
+// A token that starts with `-` is a FLAG, never a value (T1050):
+// `vant <verb> --typo` used to write garbage into a durable record.
+const _pos = require('../lib/cli-args').positionals;
 const args = process.argv.slice(2);
 const action = args[0];
 
@@ -121,7 +124,7 @@ function printSide(label, side) {
  * decision in the audit chain.
  */
 async function resolveCmd(mem) {
-    const key = args[1];
+    const key = _pos(args)[1];
     if (!key) {
         console.error('Usage: vant memory resolve <key> [--keep current|attempted|merged] [--value <json>]');
         console.error('       vant memory resolve <key> --expect-rev <n> [--attempted <json>]   # show both sides');
@@ -224,7 +227,7 @@ async function main() {
         // Store state (key-value)
         case 'state':
         case 'set':
-            const key = args[1];
+            const key = _pos(args)[1];
             const value = args.slice(2).join(' ');
             if (!key) {
                 console.error('Usage: vant memory state <key> <value>');
@@ -237,7 +240,7 @@ async function main() {
         // Recall state
         case 'recall':
         case 'get':
-            const recallKey = args[1];
+            const recallKey = _pos(args)[1];
             if (!recallKey) {
                 console.error('Usage: vant memory recall <key>');
                 process.exit(2);
@@ -248,7 +251,7 @@ async function main() {
 
         // Learn document
         case 'learn':
-            const learnKey = args[1];
+            const learnKey = _pos(args)[1];
             const content = args.slice(2).join(' ');
             if (!learnKey) {
                 console.error('Usage: vant memory learn <key> <content>');
@@ -260,7 +263,7 @@ async function main() {
 
         // Query document
         case 'query':
-            const queryKey = args[1];
+            const queryKey = _pos(args)[1];
             if (!queryKey) {
                 console.error('Usage: vant memory query <key>');
                 process.exit(2);
@@ -284,7 +287,7 @@ async function main() {
 
         // Locate by barcode
         case 'locate':
-            const locBarcode = args[1];
+            const locBarcode = _pos(args)[1];
             if (!locBarcode) {
                 console.error('Usage: vant memory locate <barcode>');
                 process.exit(2);
@@ -300,7 +303,7 @@ async function main() {
 
         // (vant#582) Where a row came from.
         case 'provenance': {
-            const id = args[1];
+            const id = _pos(args)[1];
             if (!id || String(id).startsWith('--')) {
                 console.error('Usage: vant memory provenance <id|state-key>');
                 process.exit(2);
@@ -323,7 +326,7 @@ async function main() {
 
         // (vant#582) Invalidate rows by source.
         case 'distrust': {
-            const pattern = args[1];
+            const pattern = _pos(args)[1];
             if (!pattern || String(pattern).startsWith('--')) {
                 console.error('Usage: vant memory distrust <source-glob> [--by <who>]');
                 process.exit(2);

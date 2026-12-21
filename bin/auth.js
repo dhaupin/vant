@@ -11,6 +11,9 @@
  *   vant auth verify <token>       # Verify token
  */
 
+// A token that starts with `-` is a FLAG, never a value (T1050):
+// `vant <verb> --typo` used to write garbage into a durable record.
+const _pos = require('../lib/cli-args').positionals;
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'session';
 
@@ -34,7 +37,7 @@ function run() {
     const config = require('../lib/config');
     
     if (subcmd === 'login' || subcmd === 'signin') {
-        const user = args[1];
+        const user = _pos(args)[1];
         if (!user) {
             console.error('Usage: vant auth login <user>');
             process.exit(2);
@@ -53,10 +56,10 @@ function run() {
             console.log('Session: not logged in');
         }
     } else if (subcmd === 'token' || subcmd === 'apikey') {
-        const user = args[1] || 'default';
+        const user = _pos(args)[1] || 'default';
         console.log('Generating token for:', user);
     } else if (subcmd === 'verify' || subcmd === 'check') {
-        const token = args[1];
+        const token = _pos(args)[1];
         if (!token) {
             console.error('Usage: vant auth verify <token>');
             process.exit(2);

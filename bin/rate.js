@@ -6,6 +6,9 @@
  */
 const vaf = require("../lib/vaf");
 const { QoS } = require('../lib/qos');
+// A token that starts with `-` is a FLAG, never a value (T1050):
+// `vant <verb> --typo` used to write garbage into a durable record.
+const _pos = require('../lib/cli-args').positionals;
 
 // -h/--help
 const args = process.argv.slice(2);
@@ -36,9 +39,9 @@ switch (cmd) {
     
     case 'reset':
     case 'r':
-        if (args[1]) {
-            qos.resetRateLimiter(args[1]);
-            console.log('Rate limit reset for: ' + args[1]);
+        if (_pos(args)[1]) {
+            qos.resetRateLimiter(_pos(args)[1]);
+            console.log('Rate limit reset for: ' + _pos(args)[1]);
         } else {
             console.log('Usage: vant rate reset <clientId>');
             process.exit(2);

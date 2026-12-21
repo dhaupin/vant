@@ -11,6 +11,9 @@
  *   vant msg join <channel>       # Join channel
  */
 
+// A token that starts with `-` is a FLAG, never a value (T1050):
+// `vant <verb> --typo` used to write garbage into a durable record.
+const _pos = require('../lib/cli-args').positionals;
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'help';
 
@@ -43,8 +46,8 @@ async function run() {
         const msg = require('../lib/msg');
         
         if (subcmd === 'send' || subcmd === 'post' || subcmd === 'write') {
-            const to = args[1];
-            const message = args.slice(2).join(' ');
+            const to = _pos(args)[1];
+            const message = _pos(args).slice(2).join(' ');
             if (!to || !message) {
                 console.error('Usage: vant msg send <to> <message>');
                 process.exit(2);
@@ -81,7 +84,7 @@ async function run() {
                 console.log('  ' + c.id + '  ' + c.messageCount + ' message(s), last activity ' + (c.lastActivity ? new Date(c.lastActivity).toISOString() : '?'));
             });
         } else if (subcmd === 'read' || subcmd === 'show' || subcmd === 'view') {
-            const id = args[1];
+            const id = _pos(args)[1];
             if (!id) {
                 console.error('Usage: vant msg read <id>');
                 process.exit(2);
@@ -107,7 +110,7 @@ async function run() {
             const n = msg.stats ? (msg.stats().channels || 0) : 0;
             console.log('Channels:', n);
         } else if (subcmd === 'join' || subcmd === 'subscribe') {
-            const channel = args[1];
+            const channel = _pos(args)[1];
             if (!channel) {
                 console.error('Usage: vant msg join <channel>');
                 process.exit(2);
@@ -115,7 +118,7 @@ async function run() {
             const result = await msg.join(channel);
             console.log('Joined channel:', channel);
         } else if (subcmd === 'leave' || subcmd === 'unsubscribe') {
-            const channel = args[1];
+            const channel = _pos(args)[1];
             if (!channel) {
                 console.error('Usage: vant msg leave <channel>');
                 process.exit(2);

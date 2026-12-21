@@ -10,6 +10,9 @@
  *   vant horcrux refresh [password]         # Regenerate boot horcrux in place
  */
 
+// A token that starts with `-` is a FLAG, never a value (T1050):
+// `vant <verb> --typo` used to write garbage into a durable record.
+const _pos = require('../lib/cli-args').positionals;
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'help';
 
@@ -194,8 +197,8 @@ async function run() {
     // The defaultPath helper handles multibrain scanning below. Keeping
     // the variable so the inspect/restore branches stay readable.    
     if (subcmd === 'inspect') {
-        const horcruxPath = args[1] || defaultPath;
-        const positionalPw = args[2];
+        const horcruxPath = _pos(args)[1] || defaultPath;
+        const positionalPw = _pos(args)[2];
 
         if (!horcruxPath) {
             console.error('❌ No horcrux found.');
@@ -271,8 +274,8 @@ async function run() {
         }
         
     } else if (subcmd === 'restore') {
-        const horcruxPath = args[1] || defaultPath;
-        const positionalPw = args[2];
+        const horcruxPath = _pos(args)[1] || defaultPath;
+        const positionalPw = _pos(args)[2];
 
         if (!horcruxPath) {
             console.error('❌ No horcrux found to restore from.');
@@ -574,7 +577,7 @@ terminal and no password is given, create refuses instead of waiting.`);
         // filename convention / env / arg), written to a temp file first and
         // renamed only after a successful encode, so a failed gather can never
         // destroy the only backup.
-        const positionalPw = args[1];
+        const positionalPw = _pos(args)[1];
         const target = defaultPath;
         if (!target) {
             console.error('❌ No boot horcrux to refresh.');
@@ -764,7 +767,7 @@ terminal and no password is given, create refuses instead of waiting.`);
   --json           machine-readable verdict, for a host repo's CI`);
             process.exit(args[1] === '-h' || args[1] === '--help' ? 0 : 2);
         }
-        const stonePath = args[1];
+        const stonePath = _pos(args)[1];
         let password = process.env.VANT_BRAIN_PASSWORD || null;
         if (!password) {
             const secret = require('../lib/secret');
@@ -808,8 +811,8 @@ terminal and no password is given, create refuses instead of waiting.`);
         // mode below: 0 verified, 1 mismatch/unreadable, 2 no claim recorded
         // (a stone minted before the claim existed - nothing to compare,
         // which is not a pass).
-        if (args[1]) {
-            const stonePath = args[1];
+        if (_pos(args)[1]) {
+            const stonePath = _pos(args)[1];
             let password = process.env.VANT_BRAIN_PASSWORD || null;
             if (!password) {
                 const secret = require('../lib/secret');
@@ -888,7 +891,7 @@ terminal and no password is given, create refuses instead of waiting.`);
         const brainPath = resolved.path;
         const { BrainVerifier } = require('../lib/state/brain-verify');
         const bv = new BrainVerifier(brainPath);
-        const cause = args[1] || 'manual re-anchor (vant horcrux anchor)';
+        const cause = _pos(args)[1] || 'manual re-anchor (vant horcrux anchor)';
         const entry = bv.anchorNow(cause);
         console.log('✅ Anchored.');
         console.log('   root: ' + entry.root_hash);

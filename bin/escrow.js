@@ -17,6 +17,9 @@
  *                                            # per agent, with the variance
  */
 
+// A token that starts with `-` is a FLAG, never a value (T1050):
+// `vant <verb> --typo` used to write garbage into a durable record.
+const _pos = require('../lib/cli-args').positionals;
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'status';
 
@@ -75,7 +78,7 @@ async function run() {
                 + '; set one: vant escrow daily <n>)');
         }
     } else if (subcmd === 'hold' || subcmd === 'lock' || subcmd === 'create') {
-        const id = args[1];
+        const id = _pos(args)[1];
         if (!id) {
             console.error('Usage: vant escrow hold <id>');
             process.exit(2);
@@ -87,7 +90,7 @@ async function run() {
         console.log('  Result:', result.held ? 'SUCCESS' : 'FAILED (' + (result.reason || 'unknown') + ')');
         console.log('  Note: a hold is a reservation with a timeout - it does not debit budget.');
     } else if (subcmd === 'release' || subcmd === 'unlock' || subcmd === 'unhold') {
-        const id = args[1];
+        const id = _pos(args)[1];
         if (!id) {
             console.error('Usage: vant escrow release <id>');
             process.exit(2);
@@ -112,9 +115,9 @@ async function run() {
         // (pass 83) Workspace org-pool budget. Setting REQUIRES the caller
         // to hold admin in that workspace (registry-verified, not
         // self-declared) - same gate as the MCP tool.
-        const ws = args[1];
+        const ws = _pos(args)[1];
         if (!ws) { console.error('Usage: vant escrow pool <ws> [amount]'); process.exit(2); }
-        const amount = args[2];
+        const amount = _pos(args)[2];
         if (amount === undefined) {
             const pool = escrow.getWorkspacePool(ws);
             console.log('Workspace pool ' + ws + ':');

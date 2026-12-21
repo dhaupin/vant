@@ -10,6 +10,9 @@
  *   vant event history              # Show event history
  */
 
+// A token that starts with `-` is a FLAG, never a value (T1050):
+// `vant <verb> --typo` used to write garbage into a durable record.
+const _pos = require('../lib/cli-args').positionals;
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'list';
 
@@ -32,7 +35,7 @@ async function run() {
         const event = require('../lib/event');
         
         if (subcmd === 'emit' || subcmd === 'send' || subcmd === 'post') {
-            const eventName = args[1];
+            const eventName = _pos(args)[1];
             const data = args.slice(2).join(' ');
             if (!eventName) {
                 console.error('Usage: vant event emit <event> [data]');
@@ -41,7 +44,7 @@ async function run() {
             console.log('Emitting:', eventName);
             if (data) console.log('Data:', data);
         } else if (subcmd === 'listen' || subcmd === 'watch' || subcmd === 'subscribe') {
-            const eventName = args[1];
+            const eventName = _pos(args)[1];
             if (!eventName) {
                 console.error('Usage: vant event listen <event>');
                 process.exit(2);

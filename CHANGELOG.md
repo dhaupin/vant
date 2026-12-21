@@ -4,6 +4,18 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - a typo became a durable record, because a flag was accepted as a value
+
+### Round 329: `--anything` was taken as the positional value by 30 bins (T1050)
+
+`vant registry register --not-a-flag` registered a member literally named `--not-a-flag`; `vant theme set --x` persisted `{"--x":true}`; `vant succession log --x` logged a succession row; `vant habitat init --x` created a workspace with that name; `vant leisure want --x` held a want; `vant consensus propose --x` opened a topic; `vant citations add --x` recorded a citation; `vant metrics inc --x` incremented a counter. A sweep over every verb each bin's own usage block names found **58 runs** that consumed a flag as a value, and the writing ones turned a typo into durable garbage.
+
+`lib/cli-args.js` is the one rule now (`positionals` / `at` / `flagValue` / `isFlag`): a token that starts with `-` is a flag, never a value - the round-186l law ("build the positional list by filtering flags, never by index"), made mechanical. Thirty bins were rewired: registry, sandbox, succession, telegram, theme, stream, rate, trust, notices, citations, escrow, habitat, consensus, leisure, memory, metrics, msg, event, auth, secret, tempo, governance, horcrux, canvas, geometry, lineage, brain. Free-text arguments (`leisure want`, `tempo pace`, `msg post`, `consensus propose`) now join the positionals, so a flag cannot ride into the sentence either.
+
+Deliberately unchanged: the read-only doors (`onboard search`, `context cache`, `legal check`, `error explain`, `keys show`, `network ping`, `format parse`, `transform gather`). A search query or a cache key that looks like a flag is a legitimate string; the defect is a value that lands in a RECORD.
+
+Pins: `tests/cli-flag-not-value.test.js` - F1 drives the twelve write doors in a symlinked fixture and fails if any echoes the flag back (pre-fix it names every one), F2 requires each to ask the shared helper, F3/F4 pin the classifier both ways (a lone `-` is stdin; `feat-x-1` and `v0.8.6` still pass).
+
 ## [0.8.6] - a machine mode that answered prose exactly when nothing was wrong
 
 ### Round 328: `vant audit-ledger --json` printed human text on an empty list (T1049)

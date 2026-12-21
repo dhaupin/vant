@@ -17,6 +17,9 @@
  * durable") · 2 usage error.
  */
 
+// A token that starts with `-` is a FLAG, never a value (T1050):
+// `vant <verb> --typo` used to write garbage into a durable record.
+const _pos = require('../lib/cli-args').positionals;
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'list';
 
@@ -56,7 +59,7 @@ function fail(msg) {
     }
 
     if (subcmd === 'create' || subcmd === 'new' || subcmd === 'init') {
-        const name = args[1];
+        const name = _pos(args)[1];
         if (!name) {
             console.error('Usage: vant stream create <name>');
             process.exit(2);
@@ -69,7 +72,7 @@ function fail(msg) {
     }
 
     if (subcmd === 'push' || subcmd === 'send' || subcmd === 'write') {
-        const name = args[1];
+        const name = _pos(args)[1];
         const data = args.slice(2).join(' ');
         if (!name || !data) {
             console.error('Usage: vant stream push <name> <data>');
@@ -89,7 +92,7 @@ function fail(msg) {
     }
 
     if (subcmd === 'pull' || subcmd === 'read' || subcmd === 'recv') {
-        const name = args[1];
+        const name = _pos(args)[1];
         if (!name) {
             console.error('Usage: vant stream pull <name>');
             process.exit(2);
@@ -105,7 +108,7 @@ function fail(msg) {
     }
 
     if (subcmd === 'delete' || subcmd === 'remove' || subcmd === 'destroy') {
-        const name = args[1];
+        const name = _pos(args)[1];
         if (!name) {
             console.error('Usage: vant stream delete <name>');
             process.exit(2);

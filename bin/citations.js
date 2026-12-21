@@ -11,6 +11,9 @@
  *   vant citations export           # Export citations as JSON
  */
 
+// A token that starts with `-` is a FLAG, never a value (T1050):
+// `vant <verb> --typo` used to write garbage into a durable record.
+const _pos = require('../lib/cli-args').positionals;
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'list';
 
@@ -41,7 +44,7 @@ async function run() {
                 all.forEach(c => console.log('  -', c));
             }
         } else if (subcmd === 'add' || subcmd === 'create' || subcmd === 'new') {
-            const ref = args[1];
+            const ref = _pos(args)[1];
             if (!ref) {
                 console.error('Usage: vant citations add <ref>');
                 process.exit(2);
@@ -53,7 +56,7 @@ async function run() {
             }
             console.log(`Added citation #${src.id} [Source: ${ref.substring(0, 7)}]`);
         } else if (subcmd === 'verify' || subcmd === 'check' || subcmd === 'validate') {
-            const ref = args[1];
+            const ref = _pos(args)[1];
             if (!ref) {
                 console.error('Usage: vant citations verify <ref>');
                 process.exit(2);

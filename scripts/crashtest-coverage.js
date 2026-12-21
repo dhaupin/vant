@@ -65,6 +65,9 @@ const BASELINE_UNREACHED = [
     'lib/brain-checksums.js',
     'lib/brain-import.js',
     'lib/bulkhead.js',
+    // T1050: a pure argv classifier (no I/O, no records) - the pins that grade it
+    // are tests/cli-flag-not-value.test.js F3/F4, not an attack row.
+    'lib/cli-args.js',
     'lib/connectors/bitbucket.js',
     'lib/connectors/gitea.js',
     'lib/connectors/gitlab.js',

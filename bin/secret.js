@@ -19,6 +19,9 @@
 
 const secret = require('../lib/secret');
 
+// A token that starts with `-` is a FLAG, never a value (T1050):
+// `vant <verb> --typo` used to write garbage into a durable record.
+const _pos = require('../lib/cli-args').positionals;
 const args = process.argv.slice(2);
 const subcmd = args[0];
 
@@ -35,7 +38,7 @@ async function main() {
     }
     
     if (subcmd === 'get') {
-        const type = args[1] || 'brain';
+        const type = _pos(args)[1] || 'brain';
         try {
             const val = await secret.get(type);
             console.log(`${type}: ${val.substring(0, 10)}...`);
@@ -47,7 +50,7 @@ async function main() {
     }
     
     if (subcmd === 'set') {
-        const type = args[1];
+        const type = _pos(args)[1];
         const val = args.slice(2).join(' ');
         if (!type || !val) {
             console.error('Usage: vant secret set <type> <value>');
@@ -79,7 +82,7 @@ async function main() {
             await secret.clearAll();
             console.log("This process's secret cache cleared (nothing durable exists: env vars are managed outside vant).");
         } else {
-            const type = args[1] || 'brain';
+            const type = _pos(args)[1] || 'brain';
             await secret.clear(type);
             console.log(`${type}: cleared from this process's cache (nothing durable exists: env vars are managed outside vant).`);
         }
@@ -87,7 +90,7 @@ async function main() {
     }
     
     if (subcmd === 'info') {
-        const type = args[1] || 'brain';
+        const type = _pos(args)[1] || 'brain';
         const info = secret.info(type);
         console.log(`Secret: ${type}`);
         console.log(`  Description: ${info.description}`);

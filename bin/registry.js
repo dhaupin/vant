@@ -19,6 +19,9 @@
  *   vant registry summary                # Totals by type
  */
 
+// A token that starts with `-` is a FLAG, never a value (T1050):
+// `vant <verb> --typo` used to write garbage into a durable record.
+const _pos = require('../lib/cli-args').positionals;
 const args = process.argv.slice(2);
 const action = args[0];
 
@@ -63,7 +66,7 @@ async function main() {
         }
 
         case 'get': {
-            const name = args[1];
+            const name = _pos(args)[1];
             if (!name) { console.error('Usage: vant registry get <name>'); process.exit(2); }
             const agent = mod.get(name);
             if (!agent) {
@@ -76,9 +79,9 @@ async function main() {
 
         case 'register':
         case 'add': {
-            const name = args[1];
+            const name = _pos(args)[1];
             if (!name) { console.error('Usage: vant registry register <name> [type]'); process.exit(2); }
-            const type = args[2] || 'Assistant';
+            const type = _pos(args)[2] || 'Assistant';
             const result = await mod.register({ name, type });
             if (result && result.registered === false) {
                 console.error('✗ Registration refused: ' + (result.reason || 'unknown'));
@@ -91,7 +94,7 @@ async function main() {
         case 'remove':
         case 'delete':
         case 'del': {
-            const name = args[1];
+            const name = _pos(args)[1];
             if (!name) { console.error('Usage: vant registry remove <name>'); process.exit(2); }
             const removed = mod.remove(name);
             if (!removed) {

@@ -7,6 +7,9 @@
  */
 
 const vaf = require("../lib/vaf");
+// A token that starts with `-` is a FLAG, never a value (T1050):
+// `vant <verb> --typo` used to write garbage into a durable record.
+const _pos = require('../lib/cli-args').positionals;
 
 // (1b) Capability gate — the 'log' subcommand rewrites the succession ledger.
 // (round 64) lib/gate.js owns this policy now. The pass-74 inline probe had
@@ -93,7 +96,7 @@ function printStatus() {
 if (cmd === 'status' || !cmd) {
   printStatus()
 } else if (cmd === 'trust') {
-  const level = args[1]
+  const level = _pos(args)[1]
   if (!level) {
     console.log('Usage: vant succession trust <level>')
     console.log('Levels: high, medium, low, none')
@@ -108,7 +111,7 @@ if (cmd === 'status' || !cmd) {
     process.exit(1)
   }
 } else if (cmd === 'log') {
-  const to = args[1] || 'new'
+  const to = _pos(args)[1] || 'new'
   const label = args.slice(2).join(' ') || `Update to ${to}`
   _checkWrite()
   const commit = getGitCommit()

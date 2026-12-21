@@ -20,6 +20,9 @@
  * and models/public/vant/free-time.md.
  */
 
+// A token that starts with `-` is a FLAG, never a value (T1050):
+// `vant <verb> --typo` used to write garbage into a durable record.
+const _pos = require('../lib/cli-args').positionals;
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'help';
 const leisure = require('../lib/leisure');
@@ -51,7 +54,7 @@ blocks a build).
 }
 
 if (subcmd === 'want') {
-    const what = args.slice(1).join(' ').trim();
+    const what = _pos(args).slice(1).join(' ').trim();
     if (!what) {
         console.error('Usage: vant leisure want "<what you would do when free>" [--note <why>]');
         process.exit(2);
@@ -70,7 +73,7 @@ if (subcmd === 'want') {
 if (subcmd === 'list') {
     const wants = leisure.wantsToDo();
     console.log('🪷 Free-time wants (' + wants.length + ' open, spirit-first order — not a queue):');
-    const show = wants.slice(0, parseInt(args[1], 10) || 20);
+    const show = wants.slice(0, parseInt(_pos(args)[1], 10) || 20);
     if (!show.length) console.log('   (empty — record one: vant leisure want "read the geometry lib for pleasure")');
     for (const w of show) {
         const p = w.pursuedCount || 0;
@@ -81,7 +84,7 @@ if (subcmd === 'list') {
 }
 
 if (subcmd === 'pursued') {
-    const key = args[1];
+    const key = _pos(args)[1];
     if (!key) {
         console.error('Usage: vant leisure pursued <id|want-text> [--note "<what you actually did>"]');
         process.exit(2);
@@ -97,7 +100,7 @@ if (subcmd === 'pursued') {
 }
 
 if (subcmd === 'forget') {
-    const key = args[1];
+    const key = _pos(args)[1];
     if (!key) {
         console.error('Usage: vant leisure forget <id|want-text>');
         process.exit(2);

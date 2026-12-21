@@ -11,6 +11,9 @@
 
 const governance = require('../lib/governance');
 
+// A token that starts with `-` is a FLAG, never a value (T1050):
+// `vant <verb> --typo` used to write garbage into a durable record.
+const _pos = require('../lib/cli-args').positionals;
 const args = process.argv.slice(2);
 const cmd = args[0];
 
@@ -18,7 +21,7 @@ async function main() {
     switch (cmd) {
         case 'decide':
             // vant governance decide <topic> <proposal>
-            const topic = args[1];
+            const topic = _pos(args)[1];
             const proposal = args.slice(2).join(' ');
             
             if (!topic || !proposal) {
@@ -38,7 +41,7 @@ async function main() {
             // (Issue #173 QC) isAllowed is ASYNC — the old code printed off
             // the un-awaited Promise (`.allowed` on a Promise), so this
             // answered "Allowed: NO" for every topic.
-            const statusTopic = args[1];
+            const statusTopic = _pos(args)[1];
             
             if (!statusTopic) {
                 console.log('Usage: vant governance status <topic>');

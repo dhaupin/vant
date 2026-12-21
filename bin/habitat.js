@@ -22,6 +22,9 @@
  *   vant habitat identity <agentId>        # RLS subject of a spawned agent
  */
 
+// A token that starts with `-` is a FLAG, never a value (T1050):
+// `vant <verb> --typo` used to write garbage into a durable record.
+const _pos = require('../lib/cli-args').positionals;
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'status';
 
@@ -69,7 +72,7 @@ function run() {
     if (subcmd === 'can' || subcmd === 'check') {
         // (pass 82) RLS decision for a plain user context: roles come from
         // the habitat registry in the CURRENT workspace.
-        const [mode, resource, userId] = [args[1], args[2], args[3]];
+        const [mode, resource, userId] = [_pos(args)[1], _pos(args)[2], _pos(args)[3]];
         // (round-9 audit, R9-3) VALIDATE the mode word. The old guard only
         // checked presence, then coerced `mode === 'write' ? 'write' : 'read'`
         // — so `vant habitat can delete <res> <user>` (a write verb) and even
@@ -89,7 +92,7 @@ function run() {
 
     if (subcmd === 'identity') {
         // (pass 82) The RLS subject a spawned agent presents.
-        const agentId = args[1];
+        const agentId = _pos(args)[1];
         if (!agentId) { console.error('Usage: vant habitat identity <agentId>'); process.exit(2); }
         const ctx = h.agentContext(agentId);
         if (!ctx) { console.error('AGENT_NOT_FOUND: ' + agentId + ' (spawn it first)'); process.exit(2); }
@@ -110,7 +113,7 @@ function run() {
         console.log('Workspaces:', ws.length ? '' : '(none)');
         for (const w of ws) console.log('  -', typeof w === 'string' ? w : (w.id || w.name), JSON.stringify(w));
     } else if (subcmd === 'init' || subcmd === 'create' || subcmd === 'new') {
-        const id = args[1];
+        const id = _pos(args)[1];
         if (!id) { console.error('Usage: vant habitat init <id> [--force]'); process.exit(2); }
         // (round 68) Creating over an existing workspace REPLACED its roles
         // table (owner only, every grant dropped) and still printed "Workspace
@@ -126,7 +129,7 @@ function run() {
         console.log('  Current workspace is still:', h.getCurrentWorkspace(), '(use `vant habitat use ' + (created.id || id) + '` to switch)');
         await h.flush();
     } else if (subcmd === 'use' || subcmd === 'switch' || subcmd === 'activate') {
-        const id = args[1];
+        const id = _pos(args)[1];
         if (!id) { console.error('Usage: vant habitat use <id>'); process.exit(2); }
         const ok = h.setWorkspace(id);
         if (!ok) {
@@ -136,19 +139,19 @@ function run() {
         console.log('✓ Current workspace:', h.getCurrentWorkspace());
         await h.flush();
     } else if (subcmd === 'roles') {
-        const [ws, userId] = [args[1], args[2]];
+        const [ws, userId] = [_pos(args)[1], _pos(args)[2]];
         if (!ws || !userId) { console.error('Usage: vant habitat roles <ws> <userId>'); process.exit(2); }
         const roles = h.getUserRoles(ws, userId);
         console.log('Roles for ' + userId + ' in ' + ws + ':', (roles && roles.length) ? roles.join(', ') : '(none)');
     } else if (subcmd === 'grant') {
-        const [ws, role, userId] = [args[1], args[2], args[3]];
+        const [ws, role, userId] = [_pos(args)[1], _pos(args)[2], _pos(args)[3]];
         if (!ws || !role || !userId) { console.error('Usage: vant habitat grant <ws> <role> <userId>'); process.exit(2); }
         h.addRole(ws, role, userId);
         console.log('✓ Granted', role, 'to', userId, 'in', ws);
         console.log('  Roles now:', h.getUserRoles(ws, userId).join(', '));
         await h.flush();
     } else if (subcmd === 'policy') {
-        const [resource, json] = [args[1], args[2]];
+        const [resource, json] = [_pos(args)[1], _pos(args)[2]];
         if (!resource || !json) { console.error('Usage: vant habitat policy <resource> <json>'); process.exit(2); }
         let policy;
         try { policy = JSON.parse(json); } catch (e) { console.error('✗ Policy must be valid JSON: ' + e.message); process.exit(2); }
@@ -171,9 +174,9 @@ function run() {
         for (const k of keys) console.log('  -', k, '→', JSON.stringify(b[k]));
     } else    if (subcmd === 'token') {
         // (pass 86) Token lifecycle over the shared habitat singleton.
-        const op = args[1];
+        const op = _pos(args)[1];
         if (op === 'mint') {
-            const [agentId, ttlArg] = [args[2], args[3]];
+            const [agentId, ttlArg] = [_pos(args)[2], _pos(args)[3]];
             if (!agentId) { console.error('Usage: vant habitat token mint <agentId> [ttlMs]'); process.exit(2); }
             try {
                 const t = h.mintToken(agentId, ttlArg ? { ttlMs: parseInt(ttlArg, 10) } : {});
@@ -188,7 +191,7 @@ function run() {
                 process.exit(1);
             }
         } else if (op === 'verify') {
-            const token = args[2];
+            const token = _pos(args)[2];
             if (!token) { console.error('Usage: vant habitat token verify <token>'); process.exit(2); }
             const ctx = h.verifyToken(token);
             // A verify VERDICT, not a usage refusal: the command was well-formed
@@ -204,7 +207,7 @@ function run() {
                 console.log('  -', t.hash, '→', t.agentId, t.expired ? '(EXPIRED)' : '(expires ' + new Date(t.expiresAt).toISOString() + ')');
             }
         } else if (op === 'revoke') {
-            const tokenOrHash = args[2];
+            const tokenOrHash = _pos(args)[2];
             if (!tokenOrHash) { console.error('Usage: vant habitat token revoke <token|hash>'); process.exit(2); }
             const ok = h.revokeToken(tokenOrHash);
             await h.flush();

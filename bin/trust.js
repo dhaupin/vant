@@ -27,6 +27,9 @@
 const mcp = require('../lib/mcp');
 const errors = require('../lib/error');
 const { statusForResult, formatRefusal } = require('../lib/status-result');
+// A token that starts with `-` is a FLAG, never a value (T1050):
+// `vant <verb> --typo` used to write garbage into a durable record.
+const _pos = require('../lib/cli-args').positionals;
 
 const args = process.argv.slice(2);
 const action = args[0];
@@ -81,7 +84,7 @@ async function call(tool, params) {
 
     switch (action) {
         case 'score': {
-            const entity = args[1];
+            const entity = _pos(args)[1];
             if (!entity) usage('Usage: vant trust score <entity>');
             const r = await call('trust_getScore', { entityId: entity });
             console.log(JSON.stringify(r, null, 2));
@@ -90,8 +93,8 @@ async function call(tool, params) {
         }
 
         case 'record': {
-            const entity = args[1];
-            const type = args[2];
+            const entity = _pos(args)[1];
+            const type = _pos(args)[2];
             const raw = args[3];
             if (!entity || !type || raw === undefined) {
                 usage('Usage: vant trust record <entity> <type> <delta>');
@@ -111,7 +114,7 @@ async function call(tool, params) {
 
         case 'leaderboard':
         case 'lb': {
-            const raw = args[1];
+            const raw = _pos(args)[1];
             if (raw === undefined) {
                 const r = await call('trust_leaderboard', {});
                 console.log(JSON.stringify(r, null, 2));
@@ -127,7 +130,7 @@ async function call(tool, params) {
         }
 
         case 'can': {
-            const entity = args[1];
+            const entity = _pos(args)[1];
             const permission = args[2];
             if (!entity || !permission) usage('Usage: vant trust can <entity> <permission>');
             const r = await call('trust_can', { entityId: entity, action: permission });

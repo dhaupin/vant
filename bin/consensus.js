@@ -10,6 +10,9 @@
  *   vant consensus leaders          # Show current leaders
  */
 
+// A token that starts with `-` is a FLAG, never a value (T1050):
+// `vant <verb> --typo` used to write garbage into a durable record.
+const _pos = require('../lib/cli-args').positionals;
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'status';
 
@@ -37,7 +40,7 @@ async function run() {
         console.log('  Votes:', stats.votes || 0);
         console.log('  Resolved:', stats.resolved || 0);
     } else if (subcmd === 'propose' || subcmd === 'proposal') {
-        const data = args.slice(1).join(' ');
+        const data = _pos(args).slice(1).join(' ');
         if (!data) {
             console.error('Usage: vant consensus propose <data>');
             process.exit(2);
@@ -46,8 +49,8 @@ async function run() {
         console.log('Proposed:', data);
         console.log('  ID:', result.id);
     } else if (subcmd === 'vote') {
-        const id = args[1];
-        const vote = args[2];
+        const id = _pos(args)[1];
+        const vote = _pos(args)[2];
         if (!id || !vote) {
             console.error('Usage: vant consensus vote <id> <yay|nay>');
             process.exit(2);

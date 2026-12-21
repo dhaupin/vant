@@ -13,6 +13,9 @@ const canvas = require('../lib/canvas');
 // (#604) canvas art is generated from brain data: sanitise at print.
 const term = require('../lib/term');
 
+// A token that starts with `-` is a FLAG, never a value (T1050):
+// `vant <verb> --typo` used to write garbage into a durable record.
+const _pos = require('../lib/cli-args').positionals;
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'help';
 
@@ -34,14 +37,14 @@ async function run() {
         // paintSpiral is ASYNC and takes an options object. The old call passed
         // a bare count, printed the pending Promise, and let the process exit
         // before the paint landed.
-        const arms = parseInt(args[1], 10) || 5;
+        const arms = parseInt(_pos(args)[1], 10) || 5;
         await canvas.paintSpiral({ arms });
         const svg = canvas.toSVG();
         console.log(svg);
         const saved = await canvas.save('spiral');
         if (saved && saved.filePath) console.error(`[canvas] saved ${saved.filePath}`);
     } else if (subcmd === 'svg') {
-        const name = args[1];
+        const name = _pos(args)[1];
         if (name) {
             // The documented positional used to be dropped: toSVG() takes
             // options, so a name never reached anything. Read the artifact.
@@ -56,9 +59,9 @@ async function run() {
         }
         console.log(canvas.toSVG());
     } else if (subcmd === 'markdown' || subcmd === 'md') {
-        console.log(canvas.toMarkdown(args[1] || 'Vant Canvas'));
+        console.log(canvas.toMarkdown(_pos(args)[1] || 'Vant Canvas'));
     } else if (subcmd === 'share') {
-        const name = args[1] || 'brain';
+        const name = _pos(args)[1] || 'brain';
         const out = await canvas.share(name);
         if (out.synced) console.log(`Shared and pushed: ${out.filePath || name}`);
         else console.log(`Saved ${out.filePath || name} locally (${out.reason || 'not pushed'})`);

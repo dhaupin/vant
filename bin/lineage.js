@@ -13,6 +13,9 @@
  * Exit codes: 0 found · 1 absent or refusal · 2 usage error.
  */
 
+// A token that starts with `-` is a FLAG, never a value (T1050):
+// `vant <verb> --typo` used to write garbage into a durable record.
+const _pos = require('../lib/cli-args').positionals;
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'help';
 
@@ -45,7 +48,7 @@ function refuse(verb, why) {
 const lineage = require('../lib/lineage');
 
 if (subcmd === 'trace') {
-    const id = args[1];
+    const id = _pos(args)[1];
     if (!id) {
         console.error('Usage: vant lineage trace <id>');
         process.exit(2);
@@ -61,7 +64,7 @@ if (subcmd === 'trace') {
 }
 
 if (subcmd === 'children' || subcmd === 'child') {
-    const id = args[1];
+    const id = _pos(args)[1];
     if (!id) {
         console.error('Usage: vant lineage children <id>');
         process.exit(2);
@@ -74,7 +77,7 @@ if (subcmd === 'children' || subcmd === 'child') {
 }
 
 if (subcmd === 'history' || subcmd === 'log') {
-    if (!args[1]) {
+    if (!_pos(args)[1]) {
         console.error('Usage: vant lineage history <id>');
         process.exit(2);
     }
@@ -84,7 +87,7 @@ if (subcmd === 'history' || subcmd === 'log') {
 }
 
 if (subcmd === 'graph' || subcmd === 'deps') {
-    if (!args[1]) {
+    if (!_pos(args)[1]) {
         console.error('Usage: vant lineage graph <id>');
         process.exit(2);
     }
@@ -94,7 +97,7 @@ if (subcmd === 'graph' || subcmd === 'deps') {
 }
 
 if (subcmd === 'parents' || subcmd === 'parent') {
-    if (!args[1]) {
+    if (!_pos(args)[1]) {
         console.error('Usage: vant lineage parents <id>');
         process.exit(2);
     }
@@ -103,7 +106,7 @@ if (subcmd === 'parents' || subcmd === 'parent') {
 }
 
 if (subcmd === 'verify' || subcmd === 'check') {
-    if (!args[1]) {
+    if (!_pos(args)[1]) {
         console.error('Usage: vant lineage verify <id>');
         process.exit(2);
     }

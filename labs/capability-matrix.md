@@ -93,7 +93,7 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canWrite` | gate.check | `bin/audit.js:36` | `function _checkWrite() { require('../lib/gate').requireCapability('canWrite', { scope: 'audit-cli' }); }` |
 | `canRead` | gate.check | `bin/boot.js:39` | `function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'boot-cli' }); }` |
 | `canWrite` | gate.check | `bin/boot.js:40` | `function _checkWrite() { require('../lib/gate').requireCapability('canWrite', { scope: 'boot-cli' }); }` |
-| `canWrite` | gate.check | `bin/brain.js:41` | `require('../lib/gate').requireCapability('canWrite', { scope: 'brain-cli', operation });` |
+| `canWrite` | gate.check | `bin/brain.js:43` | `require('../lib/gate').requireCapability('canWrite', { scope: 'brain-cli', operation });` |
 | `canRead` | gate.check | `bin/build-test.js:27` | `function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'build-test-cli' }); }` |
 | `canRead` | gate.check | `bin/bump.js:40` | `function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'bump-cli' }); }` |
 | `canWrite` | gate.check | `bin/bump.js:41` | `function _checkWrite() { require('../lib/gate').requireCapability('canWrite', { scope: 'bump-cli' }); }` |
@@ -105,7 +105,7 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canRead` | gate.check | `bin/load.js:38` | `function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'load-cli' }); }` |
 | `canRead` | gate.check | `bin/lock.js:47` | `function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'lock-cli' }); }` |
 | `canWrite` | gate.check | `bin/lock.js:48` | `function _checkWrite() { require('../lib/gate').requireCapability('canWrite', { scope: 'lock-cli' }); }` |
-| `canWrite` | gate.check | `bin/msg.js:53` | `require('../lib/gate').requireCapability('canWrite', { scope: 'msg-cli', operation: 'msg send' });` |
+| `canWrite` | gate.check | `bin/msg.js:56` | `require('../lib/gate').requireCapability('canWrite', { scope: 'msg-cli', operation: 'msg send' });` |
 | `canRead` | gate.check | `bin/node.js:52` | `function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'node-cli' }); }` |
 | `canWrite` | gate.check | `bin/node.js:53` | `function _checkWrite() { require('../lib/gate').requireCapability('canWrite', { scope: 'node-cli' }); }` |
 | `canWrite` | sandbox.method | `bin/org.js:93` | `console.log('  canWrite:', sandbox.canWrite(), ' canSpawn:', sandbox.canSpawn());` |
@@ -114,7 +114,7 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canWrite` | gate.check | `bin/snapshot.js:73` | `require('../lib/gate').requireCapability('canWrite', { scope: 'snapshot-cli', operation: 'snapshot' });` |
 | `canRead` | gate.check | `bin/stego.js:50` | `function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'stego-cli' }); }` |
 | `canWrite` | gate.check | `bin/stego.js:51` | `function _checkWrite() { require('../lib/gate').requireCapability('canWrite', { scope: 'stego-cli' }); }` |
-| `canWrite` | gate.check | `bin/succession.js:23` | `require('../lib/gate').requireCapability('canWrite', { scope: 'succession-cli', operation: 'succession log' });` |
+| `canWrite` | gate.check | `bin/succession.js:26` | `require('../lib/gate').requireCapability('canWrite', { scope: 'succession-cli', operation: 'succession log' });` |
 | `canRead` | gate.check | `bin/sync.js:64` | `function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'sync-cli' }); }` |
 | `canRead` | gate.check | `bin/watch.js:38` | `function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'watch-cli' }); }` |
 | `canWrite` | gate.check | `bin/watch.js:39` | `function _checkWrite() { require('../lib/gate').requireCapability('canWrite', { scope: 'watch-cli' }); }` |
@@ -126,9 +126,9 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canWrite` | gate.check | `lib/boot.js:550` | `const check = gate.checkCapability('canWrite', { scope: 'boot' }) \|\| {};` |
 | `canWrite` | gate.check | `lib/brain-lock.js:194` | `verdict = require('./gate').checkCapability('canWrite', { scope: 'brain-lock' });` |
 | `canRead` | brain._requireCapability | `lib/brain.js:723` | `_requireCapability('canRead', 'brain.get');` |
-| `canWrite` | brain._requireCapability | `lib/brain.js:2762` | `_requireCapability('canWrite', 'brain.writeTo');` |
-| `canWrite` | brain._requireCapability | `lib/brain.js:4268` | `_requireCapability('canWrite', 'brain.write:other-brain');` |
-| `canWrite` | brain._requireCapability | `lib/brain.js:4434` | `_requireCapability('canWrite', 'brain.append');` |
+| `canWrite` | brain._requireCapability | `lib/brain.js:2773` | `_requireCapability('canWrite', 'brain.writeTo');` |
+| `canWrite` | brain._requireCapability | `lib/brain.js:4279` | `_requireCapability('canWrite', 'brain.write:other-brain');` |
+| `canWrite` | brain._requireCapability | `lib/brain.js:4445` | `_requireCapability('canWrite', 'brain.append');` |
 | `canRead` | gate.check | `lib/citations.js:32` | `gate.requireCapability('canRead', { scope: 'citations', operation: 'read' });` |
 | `canWrite` | gate.check | `lib/citations.js:36` | `gate.requireCapability('canWrite', { scope: 'citations', operation: 'write' });` |
 | `canRead` | gate.check | `lib/config.js:65` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'config' });` |
