@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.8.6] - the base tip's own gates were red
 
+### MCP docs and help truth pass (T1019-DOCS-M7T2H)
+
+**MCP docs and help repeated claims the code no longer made.** `docs/runtime/mcp.md` called the core tier read-only, but `lib/mcp.js` classifies four core tools (`brain_current`, `brain_stack`, `vant_boot_status`, `vant_sync_status`) as `write`; the page now names them and removes the read-only guarantee. `docs/reference/mcp-tools.md` said the stdio lane (`bin/mcp.js`) and the REST `/mcp/exec` route (`lib/api.js` `startMCP`) were not tiered yet; both check `mcp.isToolExposed` before `mcp.execute`, and the boundary now says so. `bin/mcp.js --help`, `bin/help.js`, `bin/vant.js`, `docs/reference/cli.md`, and `docs/reference/config.md` now name `VANT_AUTH_KEY` as the canonical MCP key, list `VANT_API_KEY` and `VANT_MCP_API_KEY` as deprecated aliases, and `bin/mcp.js --help` adds `VANT_MCP_BIND` and `VANT_TOOL_TIER` plus the one-shot `--stdio` behavior.
+
+Verified: `tests/qc-cli-contracts.test.js` 14/14, `tests/tool-tiers.test.js` 5/5, `npm run lint:docs` PASS, `npm run lint:coverage` PASS, and `node --check` on the three changed bins PASS.
+
 ### Round 299: The honest states (T1016, vant#792 cont.)
 
 **Round 298's three features were right and their edges were still lying.** This round walked each one looking for the answer that reads as a pass when nothing was measured, and for the input that crashes instead of refusing.

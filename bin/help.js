@@ -152,7 +152,8 @@ See: vant server --help`,
         usage: 'vant mcp [--server] [--stdio] [-p|--port <port>]',
         detail: `Run MCP server for AI tool access.
 Require auth with mcp.requireKey / VANT_MCP_REQUIRE_KEY; set the key with
-mcp.apiKey or VANT_MCP_API_KEY. See: vant mcp --help`
+mcp.apiKey or VANT_AUTH_KEY (VANT_API_KEY and VANT_MCP_API_KEY are deprecated aliases).
+--stdio reads one request and exits. See: docs/runtime/mcp`
     },
     node: {
         desc: 'Run as persistent node (MCP door and/or opt-in polling)',

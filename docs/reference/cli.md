@@ -285,14 +285,14 @@ vant error explain <code>
 
 `vant node` does not poll GitHub by default. Background sync is opt-in: `--enable-polling`, `VANT_AGREE_AUTO_SYNC=true`, or typing AGREE when prompted. It is intended for self-hosted GitLab/Gitea; on GitHub.com use `vant sync`.
 
-MCP auth is optional and configured through `vant config`:
+MCP auth is optional and configured through `vant config` or the environment:
 
 ```bash
 vant config set mcp.requireKey true
-vant config set mcp.apiKey "your-secret-key"   # or: export VANT_MCP_API_KEY=...
+vant config set mcp.apiKey "your-secret-key"   # or: export VANT_AUTH_KEY=...
 ```
 
-Clients authenticate with `X-API-Key: <key>` or `Authorization: Bearer <key>`.
+`VANT_AUTH_KEY` is the canonical environment variable. `VANT_API_KEY` and `VANT_MCP_API_KEY` are deprecated aliases. Clients authenticate with `X-API-Key: <key>` or `Authorization: Bearer <key>`.
 
 ## Storage
 

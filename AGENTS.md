@@ -3320,3 +3320,14 @@ exactly the wall round 57 exists to keep.
   OPTIONS (the no-path branch), so `toHorcrux(content, path, opts)` silently
   mints nothing and writes nothing.
 - `tests/_child.js runNode` returns `stdout` (a STRING), not `{stdout}`.
+
+## Discovery: 2026-12-21 - MCP docs and help truth pass (T1019-DOCS-M7T2H)
+
+Four MCP claims in docs and help had drifted from the code:
+
+- `docs/runtime/mcp.md` called the `core` tier read-only. `_isMcpWriteMethod` marks four core tools as `write`: `brain_current`, `brain_stack`, `vant_boot_status`, and `vant_sync_status`. Both docs pages now name them and say core is not a read-only guarantee.
+- `docs/reference/mcp-tools.md` said the one-shot stdio lane (`bin/mcp.js`) and the REST-face `/mcp/exec` route (`lib/api.js` `startMCP`) were not tiered yet. Both call `mcp.isToolExposed` before `mcp.execute`; the boundary now names all three tiered callers and keeps in-process `mcp.execute()` whole.
+- `bin/mcp.js --help` named only `mcp.apiKey` and deprecated `VANT_MCP_API_KEY`, and omitted `VANT_MCP_BIND` and `VANT_TOOL_TIER`. It now names canonical `VANT_AUTH_KEY`, the deprecated aliases, both env vars, token auth, and the one-shot `--stdio` behavior.
+- `bin/help.js`, `bin/vant.js`, `docs/reference/cli.md`, and `docs/reference/config.md` still led with the deprecated MCP key env name; all now lead with `VANT_AUTH_KEY`.
+
+Verified: `tests/qc-cli-contracts.test.js` 14/14, `tests/tool-tiers.test.js` 5/5, `npm run lint:docs` PASS, `npm run lint:coverage` PASS, and `node --check` on `bin/mcp.js`, `bin/help.js`, and `bin/vant.js` PASS.

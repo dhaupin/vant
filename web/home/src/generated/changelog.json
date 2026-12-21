@@ -10,6 +10,10 @@
       "title": "the base tip's own gates were red",
       "sections": [
         {
+          "name": "MCP docs and help truth pass (T1019-DOCS-M7T2H)",
+          "items": []
+        },
+        {
           "name": "Round 299: The honest states (T1016, vant#792 cont.)",
           "items": [
             "Codes: `HORCRUX_SCAN_INCOMPLETE` (409).",
