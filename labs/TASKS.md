@@ -806,3 +806,4 @@ This is the working pass ledger through pass 354 (2026-10-25). Newer work is rec
 | T1018-VANT-R7WQZ | a stone that has never been restored is a hope: `vant horcrux drill` rehearses the restore, and `transform.restore({rehearsal, targetBrain})` lands only the brain (vant#792 req 1) | landed |
 | T1019-VANT-8HB4V | the cache evicted in insertion order, so `LRU` was FIFO and a hot key lost to a cold one written later (vant#809) | landed |
 | T1020-VANT-VXTZJ | every QoS duration rode the wall clock, so a clock step extended a breaker's outage or emptied a rate window for free (vant#810) | landed |
+| T1021-VANT-GZW30 | the scanners' named gaps, closed: a sidecar language was a path (and only one mode validated it), the remote brain read bypassed the sandbox with no deadline, both OpenAI embed POSTs had no deadline, and bin/build-test.js required a computed path (vant#814) | landed |

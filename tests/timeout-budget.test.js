@@ -288,7 +288,11 @@ test('T14 this tree: the measured counts, and the one real gap by name', () => {
     // carries `timeout: DRILL_CHILD_TIMEOUT_MS` (180000ms, declared once), so a
     // hung child cannot hold the drill open. Neither nests under an envelope,
     // so the one named gap is unchanged.
-    assert.strictEqual(seen, 113, 'numeric timeout sites in lib/ (a new one changes this number)');
+    // 115, up from 113 (vant#814): the remote brain read now passes
+    // `timeout: REMOTE_FETCH_TIMEOUT_MS` to network.fetchJson, and the OpenAI
+    // embedder's per-call `AbortSignal.timeout(this.timeoutMs)` - two sites
+    // that used to carry no deadline at all.
+    assert.strictEqual(seen, 115, 'numeric timeout sites in lib/ (a new one changes this number)');
     assert.strictEqual(rows.length, 1, 'sites nested under an envelope (was 1: lib/remote.js:183)');
     assert.strictEqual(byVerdict('bounded').length, 0, JSON.stringify(byVerdict('bounded')));
     assert.strictEqual(byVerdict('violation').length, 0, 'every violation must carry a decision row');

@@ -138,9 +138,13 @@ async function scan(argv, cwd) {
         ok('L5 the scan is clean on this tree', real.code === 0 && real.json && real.json.findings.length === 0,
             real.stderr || (real.json ? JSON.stringify(real.json.findings) : real.stdout));
         ok('L5b no reviewed row is stale', real.json && real.json.staleAllow.length === 0, 'a stale blessing hides a hole');
-        ok('L5c the two known gaps are named rather than hidden',
-            real.json && real.json.gaps.length === 2
-            && real.json.gaps.some((g) => g.file === 'lib/connectors/sidecar.js'),
+        // (vant#814) Both gaps closed: the sidecar language is validated as a
+        // path segment (lib/sidecar.js assertLang + a contained derived path)
+        // and bin/build-test.js requires a literal specifier. The pin grades the
+        // DIRECTION now - the tree may not carry a gap, and a new one must be a
+        // finding - instead of freezing the two that existed.
+        ok('L5c this tree carries no model-authority gap',
+            real.json && Array.isArray(real.json.gaps) && real.json.gaps.length === 0,
             real.json ? JSON.stringify(real.json.gaps.map((g) => g.file)) : 'no json');
 
         // A fixture sink, outside the repo: the scan must see it. This is the

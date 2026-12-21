@@ -63,9 +63,12 @@ test('public model exists', () => {
 
 // Test: run.js can start
 test('run.js starts without error', () => {
-    const runPath = path.join(__dirname, '..', 'run.js');
-    if (fs.existsSync(runPath)) {
-        require(runPath);
+    // A LITERAL specifier, never a computed path (vant#814): the authority
+    // scan reads `require('../run.js')` and can prove the target, while a
+    // `require(runPath)` built at runtime is unreadable to any static check.
+    // The existsSync guard keeps the public-release shape (run.js is absent).
+    if (fs.existsSync(path.join(__dirname, '..', 'run.js'))) {
+        require('../run.js');
     } else {
         // run.js not in public release - this is expected
     }

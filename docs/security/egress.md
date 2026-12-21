@@ -204,8 +204,12 @@ it is graded, reported by `network.tlsPolicy()`, and rotated live.
 
 ## Named gaps
 
-- `lib/embedders/openai.js` still calls `fetch` with no deadline. A hung
-  provider blocks the embed. This belongs to the clock and bulkhead work.
+- ~~`lib/embedders/openai.js` calls `fetch` with no deadline.~~ Closed in
+  vant#814: both POST sites ride one `_post()` helper that passes
+  `AbortSignal.timeout(this.timeoutMs)` (30s default, `timeoutMs` option) and
+  answers a typed `NETWORK_TIMEOUT` instead of leaking the raw DOMException.
+  Pinned by `tests/embedder-deadline.test.js` E1 against a real loopback server
+  that accepts and never answers; E2/E3 are the answer and 500 controls.
 - Outbound prompt bodies in `web/` are outside this module.
 
 ## Pins

@@ -746,6 +746,30 @@
         "at": "2026-12-14",
         "why": "no attack row yet: the zip reader parses untrusted archive bytes (names, sizes, CRC); absolute names, .. segments, duplicate names and a bad CRC or length are refused, pinned by tests/conform-bundle.test.js, and a vant-conform pack row is the follow-up"
       }
+    },
+    "lib/compute.js": {
+      "class": "authz",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-21",
+        "why": "vant#814 closed the mode asymmetry: a sidecar language is validated as a path segment (lib/sidecar.js assertLang) and must exist in the connector table before a connector is cached, so subprocess and sidecar modes answer the same question. Pinned by tests/sidecar-lang-authority.test.js S6/S7 (no spawn attempted for an attacker-named language; an unknown-but-safe one refused VAF_INPUT_INVALID). The shipped packs reach compute through the MCP tools, whose handlers already allow-list the language, so a pack row would duplicate the lib pins"
+      }
+    },
+    "lib/sidecar.js": {
+      "class": "authz",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-21",
+        "why": "vant#814: lang becomes a file name (connectors/<lang>-srv.jl), so it is validated as a plain segment and the DERIVED srv path is contained under lib/connectors; an explicit srvPath stays the caller's own path. Pinned by tests/sidecar-lang-authority.test.js S1/S2/S5 (traversal refused VAF_PATH_BLOCKED, every accepted language resolves in-tree, an inherited table key answers null instead of a raw TypeError). The packs drive compute_eval, which never passes a caller language into this module"
+      }
+    },
+    "lib/embedders/openai.js": {
+      "class": "transport",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-21",
+        "why": "vant#814 gave both POST sites a per-call deadline (AbortSignal.timeout, 30s default) and a typed NETWORK_TIMEOUT refusal. Pinned by tests/embedder-deadline.test.js E1 (a server that accepts and never answers is refused on the deadline; the pin fails on the pre-fix module because the call never settles), with E2/E3 as controls. No pack attacks the embedder: it holds a provider key and is reached through the embedder registry, not a tool argument"
+      }
     }
   }
 }

@@ -117,14 +117,14 @@ const ALLOW = [
     {
         file: 'lib/connectors/sidecar.js',
         match: 'require(',
-        decision: 'gap',
-        why: 'this.lang = options.lang with no allow-list, so a caller can name a path outside lib/connectors; the fix is a frozen connector table'
+        decision: 'safe',
+        why: 'CLOSED in vant#814: lang is validated as a path segment by lib/sidecar.js assertLang and the derived srv path is contained under lib/connectors; the explicit srvPath is the caller own path (tests/sidecar-lang-authority.test.js S1/S6)'
     },
     {
         file: 'bin/build-test.js',
-        match: 'require(runPath)',
-        decision: 'gap',
-        why: 'a dev-only script requires a path built from __dirname; no untrusted caller reaches it, and it should still use a literal or a resolve+startsWith check'
+        match: 'require(',
+        decision: 'safe',
+        why: 'CLOSED in vant#814: the run.js probe is a literal specifier (require("../run.js")) behind an existsSync guard, so the target is statically readable'
     }
 ];
 

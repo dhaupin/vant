@@ -4,6 +4,25 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - a language name was a path, and a hung provider was a promise
+
+### Round 301: The scanners' named gaps, closed (T1021; vant#814)
+
+**The repo carries its own defect hunters, and four of them had been printing the same gaps for weeks.** This round took the ones that fail OPEN - a value that becomes a path, a call that never returns, a failure that reads as absence - and closed them, with the pins that would have caught them.
+
+**A language name was a file name, and one mode validated it.** `lib/sidecar.js buildSpec(lang)` joined the language into `lib/connectors/<lang>-srv.jl`, and `spawnAndWait` then handed that path to an interpreter. `compute.evaluate(code, { lang: '../../../tmp/evil', mode: 'sidecar' })` therefore built a script path OUTSIDE the tree - measured: `/workspace/tmp/evil-srv.jl` - while the same call in subprocess mode was refused, because that path is a table lookup. One mode asked "is this a language we ship?", the other asked nothing. The language is now validated as a plain path segment (`assertLang`), the DERIVED path is contained under `lib/connectors` (`_containedSrvPath`), an inherited table key answers `null` instead of a raw `TypeError` (`COMPILED_LANGS['__proto__']` was truthy), and `lib/compute.js` asks the connector table before it caches a sidecar connector, so both modes answer the same question. An explicit `srvPath` stays the caller's own path - it is a path the caller already holds, like `compute.run(script)`.
+
+**The remote brain read dialled around the sandbox and swallowed the answer.** `lib/brain.js _fetchRemote` used the GLOBAL `fetch`: no deadline, no internal-IP wall, and no capability gate at all - the sandbox's `canNetwork` never saw this path - while every failure folded into `null`, so a refused tunnel was indistinguishable from a brain with no such document. It rides `lib/network.fetchJson` now (deadline, the wall, the breaker): a 404/410 stays an ABSENCE, and anything else emits `brain:remote:failed` with the code and status before answering null. Measured on this sandbox: the refusal is `NETWORK_BLOCKED` from the capability gate the old path bypassed.
+
+**A provider that accepted the socket and never answered held the embed forever.** Both OpenAI embedder POST sites called `fetch` with no signal. They now share one `_post()` that passes `AbortSignal.timeout(this.timeoutMs)` (30s default, `timeoutMs` option) and answers a typed `NETWORK_TIMEOUT` rather than leaking the raw DOMException. A self-hosted OpenAI-compatible endpoint keeps working: a loopback `baseUrl` is legitimate here, which is why this does not ride `lib/network`'s internal-IP wall.
+
+**A computed `require` cannot be read by any static check.** `bin/build-test.js` probed `run.js` through `require(runPath)`, so the authority scan could only report it as a gap. It is a literal specifier (`require('../run.js')`) behind an `existsSync` guard now, and the scan reads **0 findings / 0 known gaps** for the first time.
+
+- Codes: none new (`VAF_PATH_BLOCKED`, `NETWORK_TIMEOUT` already existed and already map to 4xx/504).
+- Pins: `tests/sidecar-lang-authority.test.js` 7/7 (4 fail against the pre-fix modules - S1 the traversal became a path, S5 the inherited key, S6 a spawn WAS attempted, S7 the mode asymmetry; S2/S3/S4 are controls); `tests/brain-remote-fetch-authority.test.js` 5/5 (4 fail pre-fix; R2 is the one control that holds both ways); `tests/embedder-deadline.test.js` 3/3 (E1 fails pre-fix by never settling against a real loopback server that accepts and never answers; E2/E3 are controls).
+- Ledgers: `scripts/model-authority-scan.js` loses both gap rows (they are `safe` with the receipt now), `scripts/scan-deadlines.js` loses the three closed rows (1 gap left: the synchronous git call in `lib/branch.js`), `tests/deadlines.test.js` D8 and `tests/model-output-law.test.js` L5c grade the direction instead of freezing the old list, `tests/timeout-budget.test.js` T14 moves 113 -> 115 (two sites that used to carry no deadline), `scripts/adversarial-row-map.json` classifies the three newly-changed modules.
+- Docs: [The model-output law](/vant/security/model-output-law) reports 0 gaps and says how each closed; [Egress](/vant/security/egress) drops its "the embedder has no deadline" gap.
+
 ## [0.8.6] - the cache forgot what it used, and the wall clock moved the windows
 
 ### Round 300: Recency and the monotonic clock (T1019, T1020; vant#809, vant#810)

@@ -3321,6 +3321,27 @@ exactly the wall round 57 exists to keep.
   mints nothing and writes nothing.
 - `tests/_child.js runNode` returns `stdout` (a STRING), not `{stdout}`.
 
+## Discovery: 2026-12-21 - Round 301 (the repo's own scanners had been printing the gaps for weeks)
+
+Four defect hunters in `scripts/` print what they find on EVERY run, and four of those printed gaps had sat there long enough to read as furniture. They are the highest-yield audit starting point in this tree: `scan-config-readers`, `scan-zero-defaults`, `scan-deadlines`, `scan-bounds`, `model-authority-scan`, `returned-refusal-census`, `status-census`, `scan-timeouts`. Run them all, triage by "does this fail OPEN", and the round writes itself.
+
+### The class this round: one mode validates, the other does not
+`lib/sidecar.js buildSpec(lang)` joined `lang` into `lib/connectors/<lang>-srv.jl` and handed the result to an interpreter, so `compute.evaluate(code, { lang: '../../../tmp/evil', mode: 'sidecar' })` built a path outside the tree (measured `/workspace/tmp/evil-srv.jl`). The SAME call in subprocess mode was refused, because that path is a table lookup. When two modes of one API answer "is this input acceptable?", grep both for the check - an asymmetry is a bypass, and the looser mode is the door.
+
+- A value that becomes a PATH SEGMENT gets a segment validator, not a blacklist: `/^[a-z][a-z0-9_-]{0,31}$/`, then resolve and contain. `__proto__` is refused by the shape rule; `prototype`/`constructor` are harmless because the derived path is in-tree and absent. Pin the INVARIANT ("every accepted value resolves inside the directory"), not a list of nasty strings.
+- A registry object indexed by caller input is the round-186j class again: `COMPILED_LANGS['__proto__']` answers `Object.prototype` (truthy) and every later field read is `undefined`, so the failure is a raw `TypeError` instead of "no such entry". Own-property lookup, always.
+
+### The global `fetch` is a capability bypass, not just a missing deadline
+`lib/brain.js _fetchRemote` dialled the global `fetch`, so the sandbox's `canNetwork` gate never saw the request - the scan reported "no deadline", and the bigger fact was "no gate". Measured after the fix: the refusal is `NETWORK_BLOCKED` from the wall the old path skipped. **A bare `fetch(` anywhere in `lib/` is a structural pin worth having** (`tests/brain-remote-fetch-authority.test.js` R4), because it silently opts a module out of the deadline, the SSRF wall and the breaker at once.
+
+And a failure folded into `null` is an absence claim. A 404 is an absence; a 500, a refused capability and a dead tunnel are not, and the difference is an emitted `brain:remote:failed` with the code. The old shape made a broken remote indistinguishable from a brain with no such document.
+
+### A hang is only pinned by something that can hang
+`tests/embedder-deadline.test.js` E1 runs against a REAL loopback server that accepts and never answers, and bounds its own wait. Pre-fix the promise never settles, so the pin reports "the embed never settled after 5058ms" instead of hanging the wall. A pin for a missing deadline needs (a) a socket that really hangs and (b) a bound of its own - a fake timer proves the timer, not the socket.
+
+### Closing a gap is a ledger edit in five places
+`scan-deadlines` lost three rows and its pin (`tests/deadlines.test.js` D8) froze the old list; `model-authority-scan` lost two and `tests/model-output-law.test.js` L5c froze THOSE; `tests/timeout-budget.test.js` T14 counts `timeout:` keys, so two new deadlines moved it 113 -> 115; `scripts/adversarial-row-map.json` needed a class for each newly-changed `lib/` module. A pin that freezes "the N known gaps" fails the moment the round succeeds - grade the DIRECTION (a gap must be a finding, zero is the healthy state) or expect to edit it every time.
+
 ## Discovery: 2026-12-21 - Round 299c (the restore drill, and a rehearsal that was a restore)
 
 ### The lane

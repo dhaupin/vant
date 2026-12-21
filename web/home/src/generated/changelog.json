@@ -1,8 +1,25 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 178,
+  "_headingCount": 179,
   "entries": [
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "a language name was a path, and a hung provider was a promise",
+      "sections": [
+        {
+          "name": "Round 301: The scanners' named gaps, closed (T1021; vant#814)",
+          "items": [
+            "Codes: none new (`VAF_PATH_BLOCKED`, `NETWORK_TIMEOUT` already existed and already map to 4xx/504).",
+            "Pins: `tests/sidecar-lang-authority.test.js` 7/7 (4 fail against the pre-fix modules - S1 the traversal became a path, S5 the inherited key, S6 a spawn WAS attempted, S7 the mode asymmetry; S2/S3/S4 are controls); `tests/brain-remote-fetch-authority.test.js` 5/5 (4 fail pre-fix; R2 is the one control that holds both ways); `tests/embedder-deadline.test.js` 3/3 (E1 fails pre-fix by never settling against a real loopback server that accepts and never answers; E2/E3 are controls).",
+            "Ledgers: `scripts/model-authority-scan.js` loses both gap rows (they are `safe` with the receipt now), `scripts/scan-deadlines.js` loses the three closed rows (1 gap left: the synchronous git call in `lib/branch.js`), `tests/deadlines.test.js` D8 and `tests/model-output-law.test.js` L5c grade the direction instead of freezing the old list, `tests/timeout-budget.test.js` T14 moves 113 -> 115 (two sites that used to carry no deadline), `scripts/adversarial-row-map.json` classifies the three newly-changed modules.",
+            "Docs: [The model-output law](/vant/security/model-output-law) reports 0 gaps and says how each closed; [Egress](/vant/security/egress) drops its \"the embedder has no deadline\" gap."
+          ]
+        }
+      ]
+    },
     {
       "kind": "release",
       "version": "0.8.6",

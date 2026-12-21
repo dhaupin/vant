@@ -74,12 +74,13 @@ It reads `lib/` and `bin/` line by line and names three things:
 Comments and string literals are stripped before the match, so a returned
 message that quotes `require(esm)` is not read as code.
 
-On this tree it reports **0 findings** and **2 known gaps**:
+On this tree it reports **0 findings** and **0 known gaps**. Two gaps it used
+to carry were closed in vant#814:
 
-| Gap | Why it stays open |
+| Was a gap | How it closed |
 |---|---|
-| `lib/connectors/sidecar.js:85` | `this.lang` comes from `options.lang` and reaches `require('./' + this.lang)` with no allow-list, so a caller can name a path outside `lib/connectors`. The fix is a frozen connector table |
-| `bin/build-test.js:68` | a dev-only script requires a path built from `__dirname`; no untrusted caller reaches it, and it should still use a literal |
+| `lib/connectors/sidecar.js` | `options.lang` reached `path.join(__dirname, 'connectors', lang + '-srv.jl')`, so a caller could name a script outside the tree. `lib/sidecar.js` now validates the language as a plain path segment (`assertLang`) and contains the derived path under `lib/connectors`; an explicit `srvPath` stays the caller's own path. `lib/compute.js` also refuses a language the connector table does not ship before it caches a sidecar connector, so subprocess and sidecar modes answer the same question. Pins: `tests/sidecar-lang-authority.test.js` S1/S6 |
+| `bin/build-test.js` | the `run.js` probe is a literal specifier (`require('../run.js')`) behind an `existsSync` guard, so a static reader can prove the target. Pin: the scan itself (`tests/model-output-law.test.js` L5/L5b) |
 
 ## What this page does not claim
 

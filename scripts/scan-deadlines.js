@@ -74,8 +74,6 @@ const ALLOW = [
     { file: 'lib/connectors/selfhosted.js', call: "execSync('git remote get-url origin'", decision: 'ok', why: 'local config read at module load; no remote contact' },
     { file: 'lib/remote.js', call: "execSync('git remote get-url origin'", decision: 'ok', why: 'local config read; the same module bounds every real git op through _gitOpts()' },
     // ---- GAPS: real missing deadlines, reported on every run until lib/ wires them
-    { file: 'lib/brain.js', call: 'fetch(url)', decision: 'gap', why: 'remote brain read with no deadline; a stuck remote holds the read forever and the catch turns it into `null` (silent)' },
-    { file: 'lib/embedders/openai.js', call: 'fetch(`${this.baseUrl}/embeddings`', decision: 'gap', why: 'the OpenAI embedder call carries no signal or timeout; a hung provider blocks the embed' },
     { file: 'lib/branch.js', call: "execFileSync('git', args, {", decision: 'gap', why: 'no caller passes a deadline and execFileSync blocks the loop; a locked repo or a credential prompt hangs the process' },
 ];
 /* eslint-enable max-len */
