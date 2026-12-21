@@ -4,6 +4,24 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - two more doors answered success, and a self-test that could not run twice
+
+### Round 307: The refusal-exit census, and a temp dir shared by every process (T1027; vant#821)
+
+**Round 25 found eight doors that printed "Unknown action: <x>" and exited 0. It fixed the ten a hand-written list named - and two more bins carried the same shape, because a hand-written list is the defect.**
+
+- `vant spawn frobnicate` and `vant branch frobnicate` printed a usage screen and exited **0**, so a script that typed the verb wrong read success. Both exit 2 now; `--help`/`-h`/`help`/bare still exit 0.
+- `vant bot --help` exited **1**: the missing-token guard ran before the help check, so the one moment an operator asks how to run the bot (no token yet) was the moment the command reported failure. Help exits 0; a bare invocation still exits 1.
+- `vant format-test` used a FIXED temp dir (`<repo>/.agent_tmp/format-test`), so two concurrent runs wrote, read and **deleted each other's fixtures**: measured 7 of 8 parallel runs exiting 1, 1 of 1 alone exiting 0. It is per-process now (`format-test-<pid>`), which is what the census needed to be able to grade it at all.
+
+The durable half is `tests/cli-refusal-census.test.js`: it derives the door set from `bin/` (145 files), spawns every one twice at 8-way concurrency (~35s), and asserts
+
+1. an unknown word that answers with a usage screen must NOT exit 0;
+2. `--help` must exit 0 on every bin;
+3. the bins whose first positional is a VALUE (19 of them: a query, a file, a brain name, the wizards) are named in a reviewed allowlist **with the reason**, and an entry that no longer needs its exemption fails.
+
+Pre-fix the census names all four defects; post-fix it is green.
+
 ## [0.8.6] - a rate cap of zero meant sixty, and a config key nothing read
 
 ### Round 306: The limiter's zeros, and the scan that could not see them (T1026; vant#820)

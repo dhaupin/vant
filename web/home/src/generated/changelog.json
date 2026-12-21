@@ -1,8 +1,24 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 183,
+  "_headingCount": 184,
   "entries": [
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "two more doors answered success, and a self-test that could not run twice",
+      "sections": [
+        {
+          "name": "Round 307: The refusal-exit census, and a temp dir shared by every process (T1027; vant#821)",
+          "items": [
+            "`vant spawn frobnicate` and `vant branch frobnicate` printed a usage screen and exited **0**, so a script that typed the verb wrong read success. Both exit 2 now; `--help`/`-h`/`help`/bare still exit 0.",
+            "`vant bot --help` exited **1**: the missing-token guard ran before the help check, so the one moment an operator asks how to run the bot (no token yet) was the moment the command reported failure. Help exits 0; a bare invocation still exits 1.",
+            "`vant format-test` used a FIXED temp dir (`<repo>/.agent_tmp/format-test`), so two concurrent runs wrote, read and **deleted each other's fixtures**: measured 7 of 8 parallel runs exiting 1, 1 of 1 alone exiting 0. It is per-process now (`format-test-<pid>`), which is what the census needed to be able to grade it at all."
+          ]
+        }
+      ]
+    },
     {
       "kind": "release",
       "version": "0.8.6",

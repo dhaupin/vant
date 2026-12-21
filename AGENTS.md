@@ -3321,6 +3321,19 @@ exactly the wall round 57 exists to keep.
   mints nothing and writes nothing.
 - `tests/_child.js runNode` returns `stdout` (a STRING), not `{stdout}`.
 
+## Discovery: 2026-12-21 - Round 307 (a hand-written list of doors is the defect)
+
+### Round 25 fixed ten doors and pinned the ten
+The class was "a refusal that exits 0". Round 25 swept by hand, found eight, and wrote a `DOORS` array of ten into the pin. Two more bins (`agent-spawner`, `branch-manager`) carried the shape for months, and no pin could see them because the pin graded its own list. **Law: when the fix is "sweep the surface", the PIN must derive the surface. A pin over a hand-written list grades the list.**
+
+`tests/cli-refusal-census.test.js` derives every file in `bin/` and grades three things: an unknown word answered with a usage screen must exit non-zero; `--help` must exit 0; and a bin whose first positional is a VALUE is named in an allowlist with a reason, where an entry that no longer needs the exemption also fails (both directions, or the list rots). 145 bins x 2 probes at 8-way concurrency is ~35s - cheap enough to live in the wall.
+
+### `--help` is a successful request, especially when the install is broken
+`vant bot --help` exited 1 because the missing-token guard ran before the help check. The moment an operator asks "how do I run this" is exactly the moment the precondition is missing. **Law: a help probe must not depend on the configuration the help would explain.**
+
+### A self-test with a fixed temp path cannot run twice
+`bin/format-test.js` wrote `.agent_tmp/format-test/*` and deleted it at the end. Two concurrent runs write, read and delete each other's fixtures: measured 7 of 8 parallel runs failing, 1 of 1 passing. The census found it by running eight probes at once - a single-run smoke test would never have. **Law: any test or self-check that writes to disk takes its path from `process.pid` (or mkdtemp); a fixed scratch path is a race with every other invocation, including your own.**
+
 ## Discovery: 2026-12-21 - Round 306 (zero means "none" for a cap and "nothing to measure" for a window)
 
 ### The two zeros are different questions

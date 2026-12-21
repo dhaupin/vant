@@ -239,7 +239,11 @@ const opts = process.argv.slice(3);
                 }
                 await emitEvent(event, { message: data });
                 break;
-            }        default:
+            }
+            default:
+            // (vant#821) a REFUSAL must not answer 0: a script that typed the
+            // verb wrong read SUCCESS. Help is a successful request, so
+            // -h/--help/help still exits 0.
             console.log(`
 Agent Spawner CLI - Multi-agent management
 
@@ -259,6 +263,8 @@ Notes:
   - MCP server exposes JSON-RPC on port 3100
   - Agents share brain context
             `);
+            const asked = (process.argv.slice(2)[0] || '').toLowerCase();
+            if (!['-h', '--help', 'help', ''].includes(asked)) process.exit(2);
         }
     } catch (e) {
         console.error('[agent] Error:', e.message);

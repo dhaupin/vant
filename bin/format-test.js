@@ -35,8 +35,12 @@ const TEST_FILES = {
     'test.txt': 'Just plain text intent',
 };
 
-// Temp dir for file tests
-const TEMP_DIR = path.join(__dirname, '..', '.agent_tmp', 'format-test');
+// Temp dir for file tests. PER PROCESS (vant#821): the fixed path made two
+// concurrent runs write, read and DELETE each other's fixtures, so
+// `vant format-test` failed under any parallelism (measured: 7 of 8 parallel
+// runs exited 1, 1 of 1 alone exited 0) and its own suite read as broken.
+const TEMP_DIR = path.join(__dirname, '..', '.agent_tmp', 'format-test-' + process.pid);
+const TEMP_REL = '.agent_tmp/format-test-' + process.pid;
 
 function setup() {
     if (!fs.existsSync(TEMP_DIR)) {
@@ -224,14 +228,14 @@ if (process.cwd() !== REPO_ROOT) process.chdir(REPO_ROOT);
 // JSON/YAML through storage.read().
 test('format.loadFile - json file', async () => {
     const format = require('../lib/format');
-    const result = await format.loadFile('.agent_tmp/format-test/test.json');
+    const result = await format.loadFile(TEMP_REL + '/test.json');
     assert(result.data, 'Should load JSON');
     assertEq(result.data.intent, 'Test json', 'Should parse intent');
 });
 
 test('format.loadFile - yaml file', async () => {
     const format = require('../lib/format');
-    const result = await format.loadFile('.agent_tmp/format-test/test.yaml');
+    const result = await format.loadFile(TEMP_REL + '/test.yaml');
     assert(result.data, 'Should load YAML');
     assertEq(result.data.format, 'yaml', 'Should parse format key');
 });
