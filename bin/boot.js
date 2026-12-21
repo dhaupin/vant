@@ -369,13 +369,15 @@ async function enterAmnesiaMode() {
     // amnesia state marker). Two problems: the lie made an operator believe
     // their dates were gone mid-recovery, and it papered over "we could not
     // boot" as if a reset was intentional. Say what actually happens.
-    console.log('\n⚠ All boot sources failed!');
-    console.log('============================================');
-    console.log('VANT AMNESIA MODE (no boot source available)');
-    console.log('(The brain tree was NOT modified — nothing was wiped.)');
-    console.log('Recover the brain manually: `vant horcrux restore <svg> <password>`');
-    console.log('or `vant backup restore <file>`.');
-    console.log('============================================\n');
+    // (vant#825) A failed boot is a report about the run, not data: stderr, so a
+    // caller piping stdout gets nothing rather than a banner.
+    console.error('\n⚠ All boot sources failed!');
+    console.error('============================================');
+    console.error('VANT AMNESIA MODE (no boot source available)');
+    console.error('(The brain tree was NOT modified — nothing was wiped.)');
+    console.error('Recover the brain manually: `vant horcrux restore <svg> <password>`');
+    console.error('or `vant backup restore <file>`.');
+    console.error('============================================\n');
     
     // Save warning state - use memory.state instead
     const vant = require('../lib/vant');

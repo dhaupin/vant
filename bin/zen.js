@@ -75,8 +75,8 @@ function main() {
             break;
             
         default:
-            console.log('Unknown action:', action);
-            console.log('Run: vant zen --help');
+            console.error('Unknown action:', action);   // (vant#825) a refusal belongs on stderr, not in the caller's pipe
+            console.error('Run: vant zen --help');
             process.exit(2);
     }
 }

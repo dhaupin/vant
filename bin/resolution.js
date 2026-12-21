@@ -182,6 +182,6 @@ Examples:
   vant resolution deltas identity 5
 `);
 } else {
-    console.log('Unknown command. Use: vant resolution help');
+    console.error('Unknown command. Use: vant resolution help');   // (vant#825)
     process.exit(1);
 }

@@ -344,8 +344,8 @@ async function main() {
             break;
 
         default:
-            console.log('Unknown action:', action);
-            console.log('Run: vant memory --help');
+            console.error('Unknown action:', action);   // (vant#825) a refusal belongs on stderr, not in the caller's pipe
+            console.error('Run: vant memory --help');
             process.exit(2);
     }
 }

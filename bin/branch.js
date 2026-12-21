@@ -118,8 +118,8 @@ function main() {
                 break;
                 
             default:
-                console.log('Unknown action:', action);
-                console.log('Run: vant branch --help');
+                console.error('Unknown action:', action);   // (vant#825) a refusal belongs on stderr, not in the caller's pipe
+                console.error('Run: vant branch --help');
                 process.exit(2);
         }
     } catch(e) {

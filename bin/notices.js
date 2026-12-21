@@ -174,7 +174,7 @@ async function main() {
         process.exit(0);
     }
 
-    console.log('Unknown subcommand: ' + sub + ' — try: post | list | pull | broadcast | bridge');
+    console.error('Unknown subcommand: ' + sub + ' — try: post | list | pull | broadcast | bridge');   // (vant#825)
     process.exit(2);
 }
 

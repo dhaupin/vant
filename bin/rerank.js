@@ -206,7 +206,7 @@ async function main() {
     }
     
     if (!command || command.startsWith('-')) {
-        console.log('[Rerank] Missing query. Use -h for help.');
+        console.error('[Rerank] Missing query. Use -h for help.');   // (vant#825) refusal -> stderr
         process.exit(1);
     }
     

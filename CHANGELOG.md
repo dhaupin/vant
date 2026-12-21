@@ -4,6 +4,14 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - fourteen doors put their refusal in the caller's pipe
+
+### Round 311: the refusal sentence belongs on stderr (T1031; vant#825)
+
+`vant registry frobnicate > out.json` wrote `Unknown action: frobnicate` **into `out.json`**. Fourteen bins answered a refusal on stdout: nine with `Unknown action:` (`brain-registry`, `branch`, `consciousness`, `memory`, `node-registry`, `recursion`, `registry`, `webhooks`, `zen`), five with `Unknown command:`/`Unknown subcommand:` (`horcrux`, `notices`, `onboard`, `resolution`, `succession`), plus `rerank` (`[Rerank] Missing query`), `sync` (missing `GITHUB_REPO`/`GITHUB_TOKEN`) and `boot` (the amnesia banner on a failed boot). All now write to **stderr**; the exit codes were already right (round 25/307).
+
+The census grades the SENTENCE, not the stream convention: a usage screen for an invalid flag stays out of scope (75 of 145 bins print one on stdout - a house-wide question, recorded in AGENTS.md rather than churned), while `unknown action|command|subcommand`, `not configured` and `[<bin>] missing <x>` on stdout with a non-zero exit are findings. Pre-fix it names all fourteen.
+
 ## [0.8.6] - an unknown flag was a file name, a command name, and a stone
 
 ### Round 310: three doors consumed the flag as data (T1030; vant#824)

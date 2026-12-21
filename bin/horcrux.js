@@ -895,7 +895,7 @@ terminal and no password is given, create refuses instead of waiting.`);
         console.log('   cause: ' + entry.cause);
         process.exit(0);
     } else {
-        console.log('Unknown command:', subcmd);
+        console.error('Unknown command:', subcmd);   // (vant#825) a refusal belongs on stderr
         console.log('Run "vant horcrux --help" for usage');
         process.exit(1);
     }

@@ -21,6 +21,11 @@
  *   3. the bins that legitimately take a POSITIONAL value first (a search term,
  *      a file, a brain name) are named in POSITIONAL_FIRST with the reason, and
  *      a stale entry fails - a reviewed allowlist, not a skip;
+ *   5. (vant#825) a REFUSAL never lands on stdout. A usage screen for an
+ *      invalid flag is a house-wide convention question (75 of 145 bins print
+ *      one there) and is NOT graded here; what IS graded is the refusal
+ *      SENTENCE: "Unknown action:", "not configured", "Missing <x>". A caller
+ *      doing `vant registry > out.json` used to get the refusal in the file.
  *   4. (vant#824) an unknown FLAG is never consumed as a VALUE. A bin that
  *      reads a path (or a name) from its first positional slot used to take
  *      `--verbose` as a file name and answer "File not found: --verbose" -
@@ -107,6 +112,7 @@ function runBin(file, argv) {
             resolve({
                 code: code === null ? -1 : code,
                 out: Buffer.concat(out).toString('utf8') + Buffer.concat(err).toString('utf8'),
+                stdout: Buffer.concat(out).toString('utf8'),
                 timedOut,
             });
         });
@@ -136,17 +142,27 @@ async function runAll(jobs) {
         jobs.push({ file, argv: ['frobnicate-xyz'], kind: 'unknown' });
         jobs.push({ file, argv: ['--help'], kind: 'help' });
         jobs.push({ file, argv: [FLAG], kind: 'flag' });
+        jobs.push({ file, argv: ['frobnicate-xyz'], kind: 'refusal-stream' });
     }
     const results = await runAll(jobs);
 
     const badRefusal = [];
     const badHelp = [];
     const badFlagValue = [];
-    for (let i = 0; i < jobs.length; i += 3) {
+    const badRefusalStream = [];
+    // A refusal SENTENCE on stdout while the process failed. Usage screens are
+    // excluded by design (see the header); these three shapes are not usage.
+    const REFUSAL_SENTENCE = /^(unknown action|unknown command|unknown subcommand)|\bnot configured\b|\[\w+\] missing /i;
+    for (let i = 0; i < jobs.length; i += 4) {
         const file = jobs[i].file;
         const unknown = results[i];
         const help = results[i + 1];
         const flag = results[i + 2];
+        const stream = results[i + 3];
+        if (!stream.timedOut && stream.code !== 0) {
+            const onStdout = stream.stdout.split('\n').filter((l) => REFUSAL_SENTENCE.test(l.trim()));
+            if (onStdout.length) badRefusalStream.push(file + ' :: ' + onStdout[0].trim().slice(0, 80));
+        }
         if (!flag.timedOut && flag.out.includes(FLAG)) {
             // "unknown option/invalid/usage" lines are the refusal quoting the
             // flag; anything else means the bin used it as data.
@@ -179,12 +195,17 @@ async function runAll(jobs) {
         // still answer an unknown word with exit 0 (the exemption is only for
         // that), otherwise the reason is fiction.
         const unused = [];
-        for (let i = 0; i < jobs.length; i += 3) {
+        for (let i = 0; i < jobs.length; i += 4) {
             const file = jobs[i].file;
             if (!POSITIONAL_FIRST[file]) continue;
             if (results[i].code !== 0) unused.push(file + ' (exit ' + results[i].code + ' on an unknown word - drop the exemption)');
         }
         assert.deepStrictEqual(unused, [], unused.join('; '));
+    });
+
+    test('no bin prints a refusal SENTENCE on stdout (usage screens are not graded)', () => {
+        assert.deepStrictEqual(badRefusalStream, [],
+            'these bins put their refusal on stdout: ' + badRefusalStream.join(' | '));
     });
 
     test('no bin consumes an unknown FLAG as a value', () => {

@@ -170,6 +170,6 @@ Trust Levels:
   none   - Ignore previous brain completely
 `)
 } else {
-  console.log('Unknown command. Use: vant succession help')
+  console.error('Unknown command. Use: vant succession help')   // (vant#825)
   process.exit(1)
 }

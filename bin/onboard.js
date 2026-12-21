@@ -140,7 +140,7 @@ async function main() {
         const systems = await onboard.getSystemFiles()
         systems.forEach(f => console.log(`  ${f}`))
     } else {
-        console.log('Unknown command. Use: vant onboard help')
+        console.error('Unknown command. Use: vant onboard help')   // (vant#825)
         process.exitCode = 1
         return
     }

@@ -111,8 +111,8 @@ async function main() {
             break;
 
         default:
-            console.log('Unknown action:', action);
-            console.log('Run: vant registry --help');
+            console.error('Unknown action:', action);   // (vant#825) a refusal belongs on stderr, not in the caller's pipe
+            console.error('Run: vant registry --help');
             process.exit(2);
     }
 }

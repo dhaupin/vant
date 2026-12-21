@@ -3321,6 +3321,14 @@ exactly the wall round 57 exists to keep.
   mints nothing and writes nothing.
 - `tests/_child.js runNode` returns `stdout` (a STRING), not `{stdout}`.
 
+## Discovery: 2026-12-21 - Round 311 (the refusal was in the file)
+### Exit codes were right; the stream was not
+Round 25 and round 307 made fourteen doors exit non-zero on an unknown verb, and every one of them still printed the refusal on **stdout**, so `vant registry frobnicate > out.json` produced a file containing `Unknown action: frobnicate`. **Law: an exit code and a stream are two halves of one contract - a script reads the code, a pipe reads the bytes, and fixing the code does not move the bytes.**
+### Grade the sentence, not the convention
+75 of 145 bins print a USAGE SCREEN on stdout for an invalid flag. That is a convention question (usage is conventionally stdout for `--help`), so the census grades only the refusal SENTENCE: `unknown action|command|subcommand`, `not configured`, `[<bin>] missing <x>`, with a non-zero exit. Scoping the pin to the shape that is unambiguous is what makes it landable in one round; the rest is recorded, not churned.
+### The census keeps finding things the sweep missed
+The `--help`/unknown-word probes were already there; the third probe (unknown FLAG) found two bins, and the fourth (refusal STREAM) found five the sweep's regex had skipped (`Unknown command` was not in my sweep's pattern). **Law: a probe you add to an existing census is cheaper than a new suite and finds a class you did not enumerate - write the probe, not the list.**
+
 ## Discovery: 2026-12-21 - Round 310 (a flag is not a value)
 
 ### The class: the positional slot accepts a flag
