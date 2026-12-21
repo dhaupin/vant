@@ -30,9 +30,28 @@ const _ROOT = path.resolve(__dirname, '..');
 const OUT = path.join('bundles', 'u5-pin-bundle');
 
 let passed = 0, failed = 0;
+const _queue = [];
+async function _drain() {
+    for (const [name, fn] of _queue) {
+        try { await fn(); passed++; console.log('  \u2713 ' + name); }
+        catch (e) { failed++; console.log('  \u2717 ' + name + ': ' + (e && e.message ? e.message.split('\n')[0] : e)); }
+    }
+}
 function ok(name, fn) {
-    try { fn(); passed++; console.log('  ✓ ' + name); }
-    catch (e) { failed++; console.log('  ✗ ' + name + ': ' + (e && e.message ? e.message.split('\n')[0] : e)); }
+    // (vant#830) an async body returns a promise; calling it in a try/catch
+    // drops the rejection and the pin reports SUCCESS. Queue it, await below.
+    if (fn && fn.constructor && fn.constructor.name === 'AsyncFunction') { _queue.push([name, fn]); return; }
+    try {
+        const r = fn();
+        if (r && typeof r.then === 'function') {
+            _pending.push(r.then(
+                () => { passed++; console.log('  ✓ ' + name); },
+                (e) => { failed++; console.log('  ✗ ' + name + ': ' + (e && e.message ? e.message.split('\n')[0] : e)); }
+            ));
+            return;
+        }
+        passed++; console.log('  ✓ ' + name);
+    } catch (e) { failed++; console.log('  ✗ ' + name + ': ' + (e && e.message ? e.message.split('\n')[0] : e)); }
 }
 
 function rmrf(p) {

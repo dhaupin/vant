@@ -4,6 +4,23 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - the pins that could not fail
+
+### Round 317: seven suites whose async pins never ran, and the residue they spilled (T1037; vant#830)
+
+The house pin runner is `function pin(name, fn) { try { fn(); pass(); } catch (e) { fail(e); } }`. Hand it an `async` body and `fn()` returns a promise the try/catch never sees: the pin reports SUCCESS whatever its assertions do, including when the awaited call rejects. A scanner over `tests/` found seven suites carrying that shape over two dozen async pins. Fixed by deferring `AsyncFunction` bodies into a queue and draining it in declaration order before the summary (concurrent execution would interleave shared spies and ledgers).
+
+What the pins were hiding:
+- `scenario-crew` had FIVE real failures behind the drop: a cost pin that named a crew which did not exist (so the crew gate answered first and the cost path was never reached), `_interior.spends()`/`refunds()` called as functions when the stub exposes arrays, and a drill pin that asserted through a `Module._load` monkey-patch because `lib/scenario.js` had no `agents` seam.
+- `lib-status-table` L14 asserted `work_assign` answers `E_TASK_ABSENT`, but the payload/schema gate refuses first with `MCP_INPUT_INVALID` - the pin now classifies the live refusal through `statusForResult`, the helper a client uses, and requires a sub-500 status.
+- `atomic-rewrite-class` D2b asserted that six SIGKILLs catch `writeFileSync` mid-write. That is a race, and it failed the first time it ever executed. It is an observation now, with the deterministic halves (D1, D2, W1) still asserted; D2 also sweeps the `.tmp` residue its own kill probe leaves in `docs/` (the primitive's documented crash residue, which had been accumulating in the tree).
+
+Two real product defects fell out:
+- `lib/scenario.js` coerced a non-string `task`/`crew` with `String(...)`, so a caller's `null` became the literal task "null" and passed validation. A non-string is now absent.
+- `lib/scenario.js` hard-required `./agents` in two places while every sibling dependency came through `gates`; `gates.agents` is the seam now (default: the real module), which is what let the drill assert the leader without patching `Module._load`.
+
+The class is gated: `tests/async-pin-runner.test.js` scans every suite for a sync runner handed an async body, self-tests its detector against an offender and a safe fixture, and proves end to end that a throwing async pin exits non-zero under the repaired runner shape and zero under the old one.
+
 ## [0.8.6] - a gate that could not deny, and a flag the vote path dropped
 
 ### Round 316: consensus's inert capability gate, and the vote-time registry option (T1036; vant#829)

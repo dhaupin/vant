@@ -505,8 +505,10 @@
     },
     "lib/scenario.js": {
       "class": "parsing",
-      "gap": {
-        "why": "scenario plans are parsed input with no attack row"
+      "noRow": {
+        "reviewedBy": "round-317",
+        "at": "2026-12-21",
+        "why": "No pack names this module. Its refusals are pinned directly instead: tests/scenario-crew.test.js pins the typed refusals on the task path (E_SCENARIO_TASK for an empty/oversize/absent description, E_SCENARIO_COST before any escrow draw, E_SCENARIO_ABSENT before any escrow read, E_SCENARIO_QUARANTINED with the stage recorded) and, since vant#830, that a NON-STRING task/crew is treated as absent rather than coerced to 'null'/'[object Object]'."
       }
     },
     "lib/schema.js": {

@@ -57,9 +57,36 @@ const CODES = errors.CODES;
 
 let passed = 0, failed = 0;
 const failures = [];
+const _queue = [];
+async function _drain() {
+    for (const [name, fn] of _queue) {
+        try {
+            await fn();
+            passed++;
+            console.log('  \u2713 ' + name);
+        } catch (e) {
+            failed++;
+            const msg = name + ': ' + ((e && e.message) || e);
+            failures.push(msg);
+            console.log('  \u2717 ' + msg.split('\n')[0]);
+        }
+    }
+}
 function test(name, fn) {
+    // (vant#830) an ASYNC body returns a promise; calling it in a try/catch
+    // drops the rejection and the pin reports SUCCESS. Queue it and await below.
+    if (fn && fn.constructor && fn.constructor.name === 'AsyncFunction') { _queue.push([name, fn]); return; }
     try {
-        fn();
+        const r = fn();
+        if (r && typeof r.then === 'function') {
+            _pending.push(r.then(() => { passed++; console.log('  \u2713 ' + name); }, (e) => {
+                failed++;
+                const msg = name + ': ' + ((e && e.message) || e);
+                failures.push(msg);
+                console.log('  \u2717 ' + msg.split('\n')[0]);
+            }));
+            return;
+        }
         passed++;
         console.log('  \u2713 ' + name);
     } catch (e) {
@@ -409,13 +436,25 @@ test('L13 CONTROL: a returned code in neither table is still a 500', () => {
         'an unknown returned code mapped below 500');
 });
 
+// (vant#830) The property this pin defends is "a LIVE tool refusal carries a
+// code the table maps below 500", not "the handler answers E_TASK_ABSENT". The
+// SPECIMEN changed when the payload/schema gate landed: `work_assign` with no
+// task now refuses BEFORE the handler with MCP_INPUT_INVALID (isError, 400), so
+// the handler's own E_TASK_ABSENT never runs for an empty call. The property is
+// asserted over the refusal that actually arrives; the handler-level code is
+// pinned where it can be reached (tests/door-returned-status.test.js D4).
 test('L14: a LIVE tool refusal carries a code the table maps below 500', async () => {
     const mcp = require(path.join(ROOT, 'lib', 'mcp'));
+    const { statusForResult } = require(path.join(ROOT, 'lib', 'status-result'));
     const refused = await mcp.execute('work_assign', {});
-    assert.ok(refused && refused.ok === false, 'work_assign with no task did not refuse: ' + JSON.stringify(refused).slice(0, 160));
-    assert.strictEqual(refused.code, 'E_TASK_ABSENT', 'the refusal code is ' + refused.code);
-    assert.strictEqual(errors.httpStatusFor(new errors.VantError('pin', { code: refused.code })), 400,
-        'the live refusal code maps to ' + errors.httpStatusFor(new errors.VantError('pin', { code: refused.code })));
+    // the refusal shape differs by gate: the schema gate answers {error, tool,
+    // problems, isError} where `error` IS the code (round 113), the handler
+    // answers {ok:false, code}. Classify it the way a client does.
+    const cls = statusForResult(refused);
+    assert.strictEqual(cls.refusal, true, 'work_assign with no task was not classified as a refusal: ' + JSON.stringify(refused).slice(0, 160));
+    assert.ok(cls.status < 500, 'the live refusal classified as ' + cls.status + ' (' + cls.code + ')');
+    assert.strictEqual(errors.httpStatusFor(new errors.VantError('pin', { code: cls.code })), cls.status,
+        'the classifier and the table disagree on ' + cls.code);
 });
 
 // ---- round 115: the wider census (returned helpers, pass-through, other fields) ----
@@ -492,9 +531,12 @@ test('L20: the bin/ census rows (CLI usage errors) answer 400', () => {
     }
 });
 
-console.log(`\n=== lib status table: ${passed} passed, ${failed} failed ===\n`);
-if (failed) {
-    console.log('Failures:');
-    for (const f of failures) console.log('  - ' + f);
-}
-process.exit(failed ? 1 : 0);
+(async () => {
+    await _drain();
+    console.log(`\n=== lib status table: ${passed} passed, ${failed} failed ===\n`);
+    if (failed) {
+        console.log('Failures:');
+        for (const f of failures) console.log('  - ' + f);
+    }
+    process.exit(failed ? 1 : 0);
+})();

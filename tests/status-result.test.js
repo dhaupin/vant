@@ -60,7 +60,16 @@ const { statusForResult, classifyRows } = require(path.join(ROOT, 'lib', 'status
 
 let passed = 0, failed = 0;
 const failures = [];
+// (vant#830) async bodies are deferred and drained in declaration order
+const _queue = [];
+async function _drain() {
+    for (const [name, fn] of _queue) {
+        try { await fn(); passed++; console.log('  ✓ ' + name); }
+        catch (e) { failed++; const msg = name + ': ' + ((e && e.message) || e); failures.push(msg); console.log('  ✗ ' + msg.split('\n')[0]); }
+    }
+}
 function test(name, fn) {
+    if (fn && fn.constructor && fn.constructor.name === 'AsyncFunction') { _queue.push([name, fn]); return; }
     try {
         fn();
         passed++;
@@ -283,6 +292,7 @@ test('S24: refused count and row indexes are exact for an array', () => {
         assert.strictEqual(bad.length, 0, 'the browser classifyRows disagrees: ' + bad.join('; '));
     });
 
+    await _drain();
     console.log(`\n=== status-result helper: ${passed} passed, ${failed} failed ===\n`);
     if (failed) {
         console.log('Failures:');

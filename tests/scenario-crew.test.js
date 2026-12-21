@@ -24,9 +24,28 @@ const gs = require('../lib/state/genesis-snapshot');
 const LEDGER = 'state/u3-pin-scenarios.json';
 
 let passed = 0, failed = 0;
+const _queue = [];
+async function _drain() {
+    for (const [name, fn] of _queue) {
+        try { await fn(); passed++; console.log('  \u2713 ' + name); }
+        catch (e) { failed++; console.log('  \u2717 ' + name + ': ' + (e && e.message ? e.message : e)); }
+    }
+}
 function ok(name, fn) {
-    try { fn(); passed++; console.log('  ✓ ' + name); }
-    catch (e) { failed++; console.log('  ✗ ' + name + ': ' + e.message); }
+    // (vant#830) async bodies are queued: a dropped rejection used to report
+    // SUCCESS, and eight pins in this suite were written that way.
+    if (fn && fn.constructor && fn.constructor.name === 'AsyncFunction') { _queue.push([name, fn]); return; }
+    try {
+        const r = fn();
+        if (r && typeof r.then === 'function') {
+            _pending.push(r.then(
+                () => { passed++; console.log('  ✓ ' + name); },
+                (e) => { failed++; console.log('  ✗ ' + name + ': ' + (e && e.message ? e.message : e)); }
+            ));
+            return;
+        }
+        passed++; console.log('  ✓ ' + name);
+    } catch (e) { failed++; console.log('  ✗ ' + name + ': ' + e.message); }
 }
 async function _okAsync(name, fn) {
     try { await fn(); passed++; console.log('  ✓ ' + name); }
@@ -128,8 +147,19 @@ function makeStubs(opt = {}) {
         }
     };
 
+    const delegated = [];
     return {
-        gates: { trust, escrow, consensus, resolution },
+        gates: {
+            trust, escrow, consensus, resolution,
+            // (vant#830) the agents seam: a FORGED crew ledger names ids the real
+            // module never spawned, so a real delegate refuses 'Agent not found'.
+            agents: {
+                delegate: async (agentId) => { delegated.push(agentId); return { ok: true }; },
+                list: async () => [],
+                flush: () => {}
+            }
+        },
+        delegated,
         _interior: {
             quarantine, deltas, holds, spends, refunds,
             setPool: (limit, spent) => { poolLimit = limit; poolSpent = spent; },
@@ -140,18 +170,6 @@ function makeStubs(opt = {}) {
 }
 
 /** Spy on the delegation path (agents module inside lib/scenario.js only). */
-function spyAgents(_scenarioPath) {
-    const Module = require('module');
-    const orig = Module._load;
-    let delegatedTo = null;
-    Module._load = function (request, parent, _isMain) {
-        if (request === './agents' && parent && String(parent.filename).includes('lib/scenario.js')) {
-            return { delegate: async (agentId) => { delegatedTo = agentId; return {}; } };
-        }
-        return orig.apply(this, arguments);
-    };
-    return { restore: () => { Module._load = orig; }, last: () => delegatedTo };
-}
 
 async function main() {
 
@@ -193,11 +211,22 @@ ok('crew assembly: budget=garbage refuse typed (E_SCENARIO_BUDGET)', () => {
 });
 
 ok('task cost: negative/zero/garbage/over-pool refuse typed (E_SCENARIO_COST) before gates', async () => {
+    // (vant#830) this pin passed for months WITHOUT RUNNING: it was an async
+    // body handed to a sync runner, so the rejection was dropped. It also named
+    // a crew that does not exist, so the CREW gate answered first and the cost
+    // path was never reached. A real crew is forged now, and the invariant the
+    // pin exists for (escrow untouched) is asserted at the end.
+    wipe();
+    const name = 'cost-probe';
+    forgeCrewLedger(name, [
+        { id: 'agent_c1', name: 'c1', perm: 'lead' },
+        { id: 'agent_c2', name: 'c2', perm: 'worker' }
+    ]);
     const stubs = makeStubs();
     for (const cost of ['-50', '0', 'garbage', '999999999']) {
-        const r = await scenarioMod.runScenarioTask({ gates: stubs.gates, crew: 'g', task: 'hostile cost probe', cost, ledgerFile: LEDGER });
+        const r = await scenarioMod.runScenarioTask({ gates: stubs.gates, crew: name, task: 'hostile cost probe', cost, ledgerFile: LEDGER });
         assert.strictEqual(r.ok, false, 'cost=' + JSON.stringify(cost));
-        assert.strictEqual(r.code, 'E_SCENARIO_COST');
+        assert.strictEqual(r.code, 'E_SCENARIO_COST', 'cost=' + JSON.stringify(cost) + ' answered ' + r.code);
     }
     // Cost validation happens BEFORE the quarantine gate — escrow untouched.
     assert.strictEqual(stubs._interior.escrowTouched(), false);
@@ -244,17 +273,20 @@ ok('U3.2 drill: one quarantined member refused while the remaining quorum closes
         { id: 'agent_q3', name: 'q3', perm: 'critic' }
     ]);
     const stubs = makeStubs({ quarantined: ['agent_q2'] });
-    const spy = spyAgents();
-    try {
+    {
         const r = await scenarioMod.runScenarioTask({ gates: stubs.gates, crew: name, task: 'drill: audit the pinned ledger', ledgerFile: LEDGER });
         assert.strictEqual(r.ok, true, 'remaining quorum passes (got ' + JSON.stringify(r).slice(0, 200) + ')');
-        assert.strictEqual(spy.last(), 'agent_q1', 'leader is the first NON-quarantined member');
+        // (vant#830) asserted through the INJECTED agents seam: the leader is the
+        // first non-quarantined member and the quarantined peer is never delegated
+        // to. This used to need a Module._load patch because the module had no
+        // seam; the seam is what makes the assertion readable.
+        assert.deepStrictEqual(stubs.delegated, ['agent_q1'], 'leader is the first NON-quarantined member, got ' + JSON.stringify(stubs.delegated));
         assert.deepStrictEqual(r.quarantined.map(q => q.agentId), ['agent_q2'], 'quarantined member recorded');
         assert.strictEqual(r.votes, 2, 'quarantined member never votes (crew of 3)');
         assert.strictEqual(r.deltaPersisted, true, 'decision rides resolution delta');
         assert.strictEqual(stubs._interior.deltas.length, 1, 'one decision line logged');
         assert.strictEqual(stubs._interior.holds.size, 0, 'hold released after closeout');
-    } finally { spy.restore(); }
+    }
 });
 
 ok('U3.2 drill hard case: EVERY member quarantined → E_SCENARIO_QUARANTINED, escrow draw never fires', async () => {
@@ -303,9 +335,9 @@ ok('U3.1 debit: a successful task really charges the shared pool (hold + recordS
     const stubs = makeStubs();
     const r = await scenarioMod.runScenarioTask({ gates: stubs.gates, crew: name, task: 'paid work', cost: 40, ledgerFile: LEDGER });
     assert.strictEqual(r.ok, true, JSON.stringify(r).slice(0, 200));
-    assert.deepStrictEqual(stubs._interior.spends(), [40], 'one debit lands for the task cost');
+    assert.deepStrictEqual(stubs._interior.spends, [40], 'one debit lands for the task cost');
     assert.strictEqual(stubs._interior.pool().spent, 40, 'pool headroom shrinks by the cost');
-    assert.deepStrictEqual(stubs._interior.refunds(), [], 'success does NOT refund');
+    assert.deepStrictEqual(stubs._interior.refunds, [], 'success does NOT refund');
 });
 
 ok('U3.1 debit: a refused closeout REFUNDS the pool debit (refused task never eats credits)', async () => {
@@ -319,7 +351,7 @@ ok('U3.1 debit: a refused closeout REFUNDS the pool debit (refused task never ea
     const r = await scenarioMod.runScenarioTask({ gates: stubs.gates, crew: name, task: 'refund drill', cost: 30, ledgerFile: LEDGER });
     assert.strictEqual(r.ok, false);
     assert.strictEqual(r.code, 'E_SCENARIO_NO_QUORUM');
-    assert.deepStrictEqual(stubs._interior.refunds(), [30], 'the debit is restored on refusal');
+    assert.deepStrictEqual(stubs._interior.refunds, [30], 'the debit is restored on refusal');
     assert.strictEqual(stubs._interior.pool().spent, 0, 'pool back to zero spent');
 });
 
@@ -342,6 +374,7 @@ ok('rules: scenario tools clear the door; dangerous substrings still denied', ()
 // Cleanup the pin-scoped state file.
 wipe();
 
+await _drain();
 console.log('\n=== scenario-crew pins (Wave U3): ' + passed + ' passed, ' + failed + ' failed ===');
 process.exit(failed > 0 ? 1 : 0);
 

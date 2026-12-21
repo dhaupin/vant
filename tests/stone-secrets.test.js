@@ -19,7 +19,17 @@ const secrets = require('../lib/stone-secrets');
 const transform = require('../lib/transform');
 
 const results = [];
+// (vant#830) async bodies are deferred and drained in order (a sync runner
+// drops the rejection and reports SUCCESS)
+const _queue = [];
+async function _drain() {
+    for (const [name, fn] of _queue) {
+        try { await fn(); results.push({ name, ok: true }); }
+        catch (e) { results.push({ name, ok: false, error: e && e.message }); }
+    }
+}
 function test(name, fn) {
+    if (fn && fn.constructor && fn.constructor.name === 'AsyncFunction') { _queue.push([name, fn]); return; }
     try {
         fn();
         results.push({ name, ok: true });
@@ -216,6 +226,7 @@ test('P9 a clean payload passes the guard untouched', () => {
         try { fs.unlinkSync(f); } catch (_e) { /* already gone */ }
     }
 
+    await _drain();
     const failed = results.filter((r) => !r.ok);
     for (const r of results) console.log((r.ok ? '  \u2713 ' : '  \u2717 ') + r.name + (r.ok ? '' : ' \u2014 ' + r.error));
     console.log('\n=== stone secret pins: ' + (results.length - failed.length) + ' passed, ' + failed.length + ' failed ===');

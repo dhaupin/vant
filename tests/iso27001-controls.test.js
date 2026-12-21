@@ -87,7 +87,18 @@ function clause(id, title, fn) {
         });
 }
 
+// (vant#830) An ASYNC body handed to a sync runner returns a promise the
+// try/catch never sees, so the pin reports SUCCESS. Async pins are DEFERRED and
+// drained in declaration order before the summary.
+const _queue = [];
+async function _drain() {
+    for (const [name, fn] of _queue) {
+        try { await fn(); passed++; console.log('  ✓ ' + name); }
+        catch (e) { failed++; console.log('  ✗ ' + name + ': ' + String(e && e.message).split('\n')[0]); }
+    }
+}
 function pin(name, fn) {
+    if (fn && fn.constructor && fn.constructor.name === 'AsyncFunction') { _queue.push([name, fn]); return; }
     try {
         fn();
         passed++;
@@ -395,6 +406,7 @@ async function cli(args) {
 
     fs.rmSync(TMP, { recursive: true, force: true });
 
+    await _drain();
     console.log('\n=== iso27001 controls: ' + passed + ' passed, ' + failed + ' failed ===\n');
     process.exit(failed ? 1 : 0);
 })();
