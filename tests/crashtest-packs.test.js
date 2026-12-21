@@ -467,7 +467,11 @@ const STONE_CHILD = `${CHILD_STDOUT_GUARD}
         return files;
     };
 
-    const scope = (spec.brains && Array.isArray(spec.brains)) ? spec.brains : (mode === 'scope' ? ['fixture-b'] : undefined);
+    // Both modes scope to fixture-b: a full capture sweeps every brain another
+    // pack left in this shared sandbox, and one of them may hold agent keys -
+    // which the seal scan refuses (correctly), leaving the tamper probe with no
+    // stone to tamper. The oracle is the tamper contract, not full capture.
+    const scope = (spec.brains && Array.isArray(spec.brains)) ? spec.brains : ['fixture-b'];
     out.scopeRequested = scope ?? null;
     try {
         await safe.safeWriteHorcrux(stoneRel, { label: 'pack-stone', password, encode: enc, decode: (rel, o) => transform.fromHorcrux(rel, { password }), brains: scope });

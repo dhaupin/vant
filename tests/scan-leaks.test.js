@@ -56,6 +56,27 @@ test('a clean tree with an ignored brain passes', () => {
     assert.ok(ids(report).includes('brain-in-tree'), 'the untracked brain should be reported as info');
 });
 
+test('a placeholder word elsewhere on the line does not blind the scanner', () => {
+    // The placeholder exemption used to test the whole LINE, so one sample URL
+    // hid every secret beside it. Same law as lib/stone-secrets.js.
+    const dir = sandbox();
+    const key = 'ghp_' + 'A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8';
+    fs.writeFileSync(path.join(dir, 'leak.js'),
+        'const url = "https://api.example.com"; const token = "' + key + '";\n');
+    execFileSync('git', ['add', 'leak.js'], { timeout: 30000, cwd: dir });
+    const { code, report } = scan(dir);
+    assert.notStrictEqual(code, 0, 'a real token beside a sample URL must fail the scan');
+    assert.ok(ids(report).includes('github-token'), JSON.stringify(ids(report)));
+});
+
+test('a placeholder VALUE is still exempt', () => {
+    const dir = sandbox();
+    fs.writeFileSync(path.join(dir, 'doc.md'), 'token: your-token-here-0000000000\n');
+    execFileSync('git', ['add', 'doc.md'], { timeout: 30000, cwd: dir });
+    const { report } = scan(dir);
+    assert.strictEqual(report.counts.fail, 0, JSON.stringify(report.findings));
+});
+
 test('a tracked AWS key fails', () => {
     const dir = sandbox();
     fs.writeFileSync(path.join(dir, 'leak.js'), "const k = 'AKIA" + 'Q'.repeat(16) + "';\n");

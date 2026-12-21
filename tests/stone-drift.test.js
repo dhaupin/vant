@@ -136,6 +136,16 @@ function patchStone(mutate) {
         assert.strictEqual(a, b);
     });
 
+    await test('D9b an EMPTY userinfo is stripped too, and is the same repo', () => {
+        // `https://@host/owner/repo` is what a scrubbed remote looks like (and
+        // what an unset token leaves behind). The strip was `+`, so the `@`
+        // survived into the stone, and the form did not normalise to the ssh
+        // form of the same repo.
+        assert.strictEqual(drift.normaliseRepo('https://@github.com/o/r.git'), drift.normaliseRepo('git@github.com:o/r.git'));
+        assert.strictEqual(drift.normaliseRepo('https://tok@github.com/o/r'), drift.normaliseRepo('git@github.com:o/r.git'));
+        assert.ok(!/@/.test(drift.normaliseRepo('https://@github.com/o/r.git')));
+    });
+
     await test('D10 --json is machine-readable for a host CI', () => {
         const r = run(['drift', OUT, '--json']);
         const parsed = JSON.parse(r.stdout.slice(r.stdout.indexOf('{')));

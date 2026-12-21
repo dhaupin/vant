@@ -313,7 +313,8 @@ async function run() {
         log: (m) => console.log(m),
         password: password,
         brains: args.brains && args.brains.length ? args.brains : null,
-        encode: (rel, o) => transform.toHorcrux(rel, { password: o.password, brains: o.brains }),
+        // A snapshot is a local, private copy of the install: agent keys ride it.
+        encode: (rel, o) => transform.toHorcrux(rel, { password: o.password, brains: o.brains, allowSecrets: true }),
         decode: (rel, o) => transform.fromHorcrux(rel, { password: o.password }),
         validate: (data) => transform.validateHorcruxData(data)
     });

@@ -2876,10 +2876,8 @@ then, per file, ask whether every lookup is `TABLE[id]` (bare) or `Object.protot
 `Map` is immune; a plain object is not. `Object.create(null)` is the other one-line fix when the table is internal.
 
 ### Loose ends this round
-- `statusOf` and `algorithm` now answer `unknown` / `null` for inherited keys,
-  but `describe()` still lists only own keys - correct by construction.
-- Pre-existing eslint warning in `tests/alg-agility.test.js` line 36
-  (`scratch` unused) is not mine; left alone (0 errors).
+- `statusOf` and `algorithm` now answer `unknown` / `null` for inherited keys, but `describe()` still lists only own keys - correct by construction.
+- Pre-existing eslint warning in `tests/alg-agility.test.js` line 36 (`scratch` unused) is not mine; left alone (0 errors).
 
 ## Discovery: 2026-12-18 - Docs follow-up accuracy fixes (part 2)
 
@@ -2987,59 +2985,26 @@ Law: **after a rewrite, grep for the SHAs and for the baselines.** Anything that
 
 ## Discovery: 2026-12-02 - Round 198 (frontend keys: a dropped key and a lying hex check)
 
-A red-team walk over the dashboard's own `src/lib` (the newest, least-covered
-code in the tree) found two validators that disagreed with their own text.
+A red-team walk over the dashboard's own `src/lib` (the newest, least-covered code in the tree) found two validators that disagreed with their own text.
 
-- **`stableKey` dropped a `__proto__` key.** The single-flight key is a sorted
-  copy built with `out[k] = ...` on `{}`; for `k === "__proto__"` that
-  re-parents the copy and the key never reaches the serialized form, so two
-  payloads differing only under `__proto__` produced ONE key and the guard
-  answered the second request with the first one's promise. Fix: null-prototype
-  copy (`Object.create(null)`), which makes the key an own property again.
-  Pin: the collision, the surviving key, and that the copy never inherits.
-- **`fromHex` truncated trailing garbage.** `Number.parseInt("1g", 16) === 1`,
-  so a per-byte NaN check accepted `1g` as a byte while the adjacent error text
-  claimed non-hex is refused. Fix: test the whole field (`^[0-9a-fA-F]*$`).
-  GCM bounded the impact; the defect is the lie, and the honest refusal now
-  arrives. Pins: strict refusal, odd-length refusal, and a real
-  seal/open round-trip as the over-rejection control.
+- **`stableKey` dropped a `__proto__` key.** The single-flight key is a sorted copy built with `out[k] = ...` on `{}`; for `k === "__proto__"` that re-parents the copy and the key never reaches the serialized form, so two payloads differing only under `__proto__` produced ONE key and the guard answered the second request with the first one's promise. Fix: null-prototype copy (`Object.create(null)`), which makes the key an own property again. Pin: the collision, the surviving key, and that the copy never inherits.
+- **`fromHex` truncated trailing garbage.** `Number.parseInt("1g", 16) === 1`, so a per-byte NaN check accepted `1g` as a byte while the adjacent error text claimed non-hex is refused. Fix: test the whole field (`^[0-9a-fA-F]*$`). GCM bounded the impact; the defect is the lie, and the honest refusal now arrives. Pins: strict refusal, odd-length refusal, and a real seal/open round-trip as the over-rejection control.
 
 Laws:
-- `x[key] = v` is not a map write when `key` can be `__proto__`. Any "copy this
-  object with sorted keys" helper is a `__proto__` surface: use
-  `Object.create(null)`, and pin that the copy's prototype is `Object.prototype`.
+- `x[key] = v` is not a map write when `key` can be `__proto__`. Any "copy this object with sorted keys" helper is a `__proto__` surface: use `Object.create(null)`, and pin that the copy's prototype is `Object.prototype`.
 - A per-byte `parseInt` check is not a hex check. Test the whole string.
-- **Check before you build.** `vant#463` asked for the dashboard traveler
-  emit + ledger frame; both already existed (`src/lib/travel.ts` + `api.ts`,
-  `modules/traveler/lineage.tsx`) with 36 pins. Reading the tree first turned a
-  build into a closure.
-- The dashboard suite is now 1014 pins across 115 files (was 1010), and the
-  `stableKey`/`seal` fixes are the only changes: no pod code moved.
+- **Check before you build.** `vant#463` asked for the dashboard traveler emit + ledger frame; both already existed (`src/lib/travel.ts` + `api.ts`, `modules/traveler/lineage.tsx`) with 36 pins. Reading the tree first turned a build into a closure.
+- The dashboard suite is now 1014 pins across 115 files (was 1010), and the `stableKey`/`seal` fixes are the only changes: no pod code moved.
 ## Discovery: 2026-12-02 - Round 197 (a declared lane vs a missing file)
 
-`vant#783` reported "`web/relay` has no Dockerfile" and asked for one of two
-things: write the image, or ship it npm-only and document the decision. The
-first measurement changed the question: **no app under `web/` ships a
-Dockerfile**, not just relay. `docker.yml` builds the pod's root image only.
+`vant#783` reported "`web/relay` has no Dockerfile" and asked for one of two things: write the image, or ship it npm-only and document the decision. The first measurement changed the question: **no app under `web/` ships a Dockerfile**, not just relay. `docker.yml` builds the pod's root image only.
 
-So the finding is not a missing file, it is a wrong lane. Each app is a
-Cloudflare Pages project whose runtime is the Pages Functions under
-`functions/` (workerd), and `web/relay/README.md` says outright "The repo ships
-no Wrangler config". A Dockerfile would have to re-implement workerd via
-`wrangler pages dev` and would drop any function it did not wire - an image
-that builds green and serves a dead relay.
+So the finding is not a missing file, it is a wrong lane. Each app is a Cloudflare Pages project whose runtime is the Pages Functions under `functions/` (workerd), and `web/relay/README.md` says outright "The repo ships no Wrangler config". A Dockerfile would have to re-implement workerd via `wrangler pages dev` and would drop any function it did not wire - an image that builds green and serves a dead relay.
 
 Laws:
-- **"X is missing" is often "X should not exist".** Before writing the missing
-  artifact, check whether its siblings exist. A family-wide absence is a
-  design statement, not an oversight.
-- **A declaration that no gate reads is a comment.** The READMEs now state the
-  lane, and `tests/check-web-headers.test.js` grades it: the app set is pinned,
-  every app must declare Pages-only, and a `Dockerfile` appearing under `web/`
-  fails the pin. The doc and the artifact move together or CI says so.
-- The decision for the external matrix is `docker: false` for every app; that
-  edit lives in coreforge, and the README statement is the receipt it has to
-  match.
+- **"X is missing" is often "X should not exist".** Before writing the missing artifact, check whether its siblings exist. A family-wide absence is a design statement, not an oversight.
+- **A declaration that no gate reads is a comment.** The READMEs now state the lane, and `tests/check-web-headers.test.js` grades it: the app set is pinned, every app must declare Pages-only, and a `Dockerfile` appearing under `web/` fails the pin. The doc and the artifact move together or CI says so.
+- The decision for the external matrix is `docker: false` for every app; that edit lives in coreforge, and the README statement is the receipt it has to match.
 ## Discovery: 2026-12-02 - Round 196 (the tarball is a published surface; a decision becomes a gate)
 
 ### #782: `vant-os` shipped every frontend's source
@@ -3084,20 +3049,10 @@ With `models/state.json` absent and two brains present, `vant snapshot` minted u
 ### Round 195 addendum - two CI lanes a new lib module trips
 Adding `lib/brain-path-cli.js` failed two lanes that no local suite mentions:
 
-- **the adversarial row gate (vant#693)**: every CHANGED `lib/*.js` must be
-  classified in `scripts/adversarial-row-map.json` (class + a pack row, an
-  audited `noRow`, or a named `gap`). An unclassified module is a hard finding.
-  A row only credits a module it NAMES, so `lib/horcrux-safe.js`'s existing row
-  did not cover the new resolver - the row now loads `lib/brain-path-cli.js`
-  directly and asserts the re-export is the same function object (a copied
-  table would be a second decision, silently).
-- **capability-matrix M1/M1b/M2**: a new CLI flag (`snapshot --force`) moves
-  line numbers in `lib/brain.js`, so `labs/capability-matrix.md` goes stale and
-  the committed file must be regenerated (`node scripts/capability-matrix.js`).
+- **the adversarial row gate (vant#693)**: every CHANGED `lib/*.js` must be classified in `scripts/adversarial-row-map.json` (class + a pack row, an audited `noRow`, or a named `gap`). An unclassified module is a hard finding. A row only credits a module it NAMES, so `lib/horcrux-safe.js`'s existing row did not cover the new resolver - the row now loads `lib/brain-path-cli.js` directly and asserts the re-export is the same function object (a copied table would be a second decision, silently).
+- **capability-matrix M1/M1b/M2**: a new CLI flag (`snapshot --force`) moves line numbers in `lib/brain.js`, so `labs/capability-matrix.md` goes stale and the committed file must be regenerated (`node scripts/capability-matrix.js`).
 
-Run both before pushing a new lib module or a new CLI flag:
-`node scripts/adversarial-row-gate.js --files-from <(git diff --name-only origin/axolotl...HEAD -- 'lib/*.js')`
-and `node tests/capability-matrix.test.js`.
+Run both before pushing a new lib module or a new CLI flag: `node scripts/adversarial-row-gate.js --files-from <(git diff --name-only origin/axolotl...HEAD -- 'lib/*.js')` and `node tests/capability-matrix.test.js`.
 
 ## Discovery: 2026-12-02 - Round 194 (the floor lane's other two suites, and the loader as the one door)
 
@@ -3138,178 +3093,82 @@ Main's `floor` lane had been red since 2026-12-13 and nobody could see it: the l
 ## Discovery: 2026-12-02 - Round 200 (a rate-limited 403 is a wait; task keys land)
 
 ### T1000-VANT-2DD6A: the 403 that should have been a pause
-`lib/network.js` classified a non-2xx by STATUS: `retryable` on `>=500`, `429`, `408`,
-`425`, and `Retry-After` parsed only for 429/503. GitHub answers a secondary rate limit
-with **403 + Retry-After**, a primary limit with **403 + `x-ratelimit-remaining: 0`**, and
-a permission refusal with 403 and neither. Every one of them was permanent, so a brain
-writing too fast failed hard at the exact moment waiting was the whole answer - and there
-is no outbox in this tree, so the write was lost with the process.
+`lib/network.js` classified a non-2xx by STATUS: `retryable` on `>=500`, `429`, `408`, `425`, and `Retry-After` parsed only for 429/503. GitHub answers a secondary rate limit with **403 + Retry-After**, a primary limit with **403 + `x-ratelimit-remaining: 0`**, and a permission refusal with 403 and neither. Every one of them was permanent, so a brain writing too fast failed hard at the exact moment waiting was the whole answer - and there is no outbox in this tree, so the write was lost with the process.
 
-Fixed by classifying the RESPONSE: `_deferralFor()` reads `Retry-After`, then
-`x-ratelimit-remaining`/`x-ratelimit-reset`, then the body, and a permission 403 keeps
-`retryable: false`. The reason rides `details.deferral` so a caller can tell which signal
-fired. `network.retry()` already honoured `retryAfterSeconds`, so the same write lands on
-the next attempt.
+Fixed by classifying the RESPONSE: `_deferralFor()` reads `Retry-After`, then `x-ratelimit-remaining`/`x-ratelimit-reset`, then the body, and a permission 403 keeps `retryable: false`. The reason rides `details.deferral` so a caller can tell which signal fired. `network.retry()` already honoured `retryAfterSeconds`, so the same write lands on the next attempt.
 
-**Lesson:** a status code is a category, not a verdict. When two very different meanings
-share one code, the discriminator lives in the headers and the body - and the safe default
-is the one that costs a wait, not the one that loses the write.
+**Lesson:** a status code is a category, not a verdict. When two very different meanings share one code, the discriminator lives in the headers and the body - and the safe default is the one that costs a wait, not the one that loses the write.
 
 ### T1001-VANT-RX1AM: task keys, ported to node
-`scripts/task-ids.js` ports mycelium's `scripts/task_ids.py` with the grammar, the Crockford
-nonce alphabet and the check rules kept identical (keys interoperate across repos). Four
-deliberate deviations: the namespace starts at **T1000** (no collision with mycelium's
-T1-T999), the ledger dialect accepts `Task key:` lines as well as table rows (this ledger is
-prose), the GitHub scan rides `lib/network.fetch` instead of `gh`, and a batch PR may declare
-several keys.
+`scripts/task-ids.js` ports mycelium's `scripts/task_ids.py` with the grammar, the Crockford nonce alphabet and the check rules kept identical (keys interoperate across repos). Four deliberate deviations: the namespace starts at **T1000** (no collision with mycelium's T1-T999), the ledger dialect accepts `Task key:` lines as well as table rows (this ledger is prose), the GitHub scan rides `lib/network.fetch` instead of `gh`, and a batch PR may declare several keys.
 
-**Lesson (the honest-scanner one):** the first version silently DROPPED a `Task key:` line
-whose nonce contained an `L`. A ledger that looks keyless is worse than one that looks
-wrong - a malformed `Task key:` line is now a finding, never silence. Any parser that
-"skips what it does not understand" needs a companion rule that says what it refused.
+**Lesson (the honest-scanner one):** the first version silently DROPPED a `Task key:` line whose nonce contained an `L`. A ledger that looks keyless is worse than one that looks wrong - a malformed `Task key:` line is now a finding, never silence. Any parser that "skips what it does not understand" needs a companion rule that says what it refused.
 
 ### Allocation without races
-`next` scans the ledger, `labs/reports/`, `labs/data/`, and open PR titles+bodies, and fails
-closed (exit 2) without GitHub unless `--offline`. Two allocators running in separate clones
-at the same instant can still pick the same number; the nonce keeps the full key unique, and
-`check` flags the duplicate BASE as a near-collision to renumber. That is the reference's
-design, kept as-is rather than inventing a lock file that a fresh clone would not share.
+`next` scans the ledger, `labs/reports/`, `labs/data/`, and open PR titles+bodies, and fails closed (exit 2) without GitHub unless `--offline`. Two allocators running in separate clones at the same instant can still pick the same number; the nonce keeps the full key unique, and `check` flags the duplicate BASE as a near-collision to renumber. That is the reference's design, kept as-is rather than inventing a lock file that a fresh clone would not share.
 
 ### T1002-VANT-NH7A1: the promotion gate graded the base's own commits
 
-`scripts/cadence.js` grades a promotion's subjects against the reviewed tip
-(`origin/axolotl..HEAD`) so already-reviewed history is not re-graded. GitHub grades
-`refs/pull/<n>/merge` - a merge of the head into the base - so a non-merge commit on
-`staging` that `axolotl` lacks sits inside that range and was reported as something the
-promotion introduces (#793 failed on `horcrux: Cinder ...`, which `staging` had received
-directly). The range is now `HEAD --not <tip> <base>`.
+`scripts/cadence.js` grades a promotion's subjects against the reviewed tip (`origin/axolotl..HEAD`) so already-reviewed history is not re-graded. GitHub grades `refs/pull/<n>/merge` - a merge of the head into the base - so a non-merge commit on `staging` that `axolotl` lacks sits inside that range and was reported as something the promotion introduces (#793 failed on `horcrux: Cinder ...`, which `staging` had received directly). The range is now `HEAD --not <tip> <base>`.
 
-**Lesson:** a promotion's "what does this introduce" set is neither side's history, not the
-head's history. Any gate that diffs against one parent of a merge ref will eventually grade
-the other parent.
+**Lesson:** a promotion's "what does this introduce" set is neither side's history, not the head's history. Any gate that diffs against one parent of a merge ref will eventually grade the other parent.
 
-**A second lesson, from writing the pin:** `git log --not A B HEAD` negates HEAD too - `--not`
-applies to every revision after it, so the commit comes FIRST (`git log HEAD --not A B`). My
-first version silently graded zero commits, and the pre-existing pins all passed because
-"nothing to grade" looks exactly like "nothing wrong". The new pin caught it because it
-asserts a specific commit IS still graded.
+**A second lesson, from writing the pin:** `git log --not A B HEAD` negates HEAD too - `--not` applies to every revision after it, so the commit comes FIRST (`git log HEAD --not A B`). My first version silently graded zero commits, and the pre-existing pins all passed because "nothing to grade" looks exactly like "nothing wrong". The new pin caught it because it asserts a specific commit IS still graded.
 
 ## Discovery: 2026-12-02 - Promotion round (axolotl -> staging -> main, rounds 196-200)
 
 All four lanes now sit on **`88871a72`**: `axolotl` = `staging` = `main` = `security`.
 
 ### How it went, in order
-1. **Open PRs: zero.** Everything was already batched on `axolotl` (the standing "one PR per issue
-   is a CI tax" rule), so "merge all PRs into axolotl" was a no-op.
-2. **A promotion PR into `staging` needs the `promotion` label AT RUN START.** The cadence gate
-   reads labels from `GITHUB_EVENT_PATH`, and a *re-run* replays the original payload - so a
-   label added after the first run is invisible to attempt 2. Close/reopen (or push a commit)
-   to fire a fresh event.
-3. **`refs/pull/<n>/merge` broke the promotion grade.** See T1002-VANT-NH7A1: a non-merge commit
-   that landed on `staging` (a horcrux stone) was inside the tip range and reported as something
-   the promotion introduced. Fixed in `scripts/cadence.js`; pin 5 models it.
-4. **`staging -> main` is a fast-forward push, not a PR** (`git push origin origin/staging:main`);
-   the cadence gate refuses `main` as a PR base. Then `git push origin origin/main:axolotl` and
-   `git push --force origin origin/main:security` (the red-team lane is reset, never promoted).
-   `staging-ff-sync` keeps `staging` a FF mirror of main automatically.
+1. **Open PRs: zero.** Everything was already batched on `axolotl` (the standing "one PR per issue is a CI tax" rule), so "merge all PRs into axolotl" was a no-op.
+2. **A promotion PR into `staging` needs the `promotion` label AT RUN START.** The cadence gate reads labels from `GITHUB_EVENT_PATH`, and a *re-run* replays the original payload - so a label added after the first run is invisible to attempt 2. Close/reopen (or push a commit) to fire a fresh event.
+3. **`refs/pull/<n>/merge` broke the promotion grade.** See T1002-VANT-NH7A1: a non-merge commit that landed on `staging` (a horcrux stone) was inside the tip range and reported as something the promotion introduced. Fixed in `scripts/cadence.js`; pin 5 models it.
+4. **`staging -> main` is a fast-forward push, not a PR** (`git push origin origin/staging:main`); the cadence gate refuses `main` as a PR base. Then `git push origin origin/main:axolotl` and `git push --force origin origin/main:security` (the red-team lane is reset, never promoted). `staging-ff-sync` keeps `staging` a FF mirror of main automatically.
 
 ### The measurement that mattered
-Before: `main`'s scheduled runs were red on `H2.1 E_BASELINE_STALE` (49 paths) and `L1 fix commit
-c6d89942 does not resolve` - the pre-round-199 copies of `scripts/history-paths.js` and
-`docs/security/red-team-log.md`. After the promotion, **VANT CI, Build and Push, Deploy Docs and
-Sync staging to main are all green on main.** The red was never a code defect on main; it was a
-promotion that had not happened.
+Before: `main`'s scheduled runs were red on `H2.1 E_BASELINE_STALE` (49 paths) and `L1 fix commit c6d89942 does not resolve` - the pre-round-199 copies of `scripts/history-paths.js` and `docs/security/red-team-log.md`. After the promotion, **VANT CI, Build and Push, Deploy Docs and Sync staging to main are all green on main.** The red was never a code defect on main; it was a promotion that had not happened.
 
 ### Operational note
-The `ci` job's "Smoke doors" step flaked once on the PR (`tests/ci.js` + `tests/runner.js` both
-pass standalone and pass on the re-run). A single red step is worth one re-run before it is worth
-an investigation - but a *re-run* cannot clear a label-driven finding, so read WHICH step failed
-before re-running.
-
+The `ci` job's "Smoke doors" step flaked once on the PR (`tests/ci.js` + `tests/runner.js` both pass standalone and pass on the re-run). A single red step is worth one re-run before it is worth an investigation - but a *re-run* cannot clear a label-driven finding, so read WHICH step failed before re-running.
 
 ## Discovery: 2026-12-17 - Round 293: the roster save was six lock acquisitions where one would do
 
-`_saveAgents()` queues a **whole-snapshot** write: after the cross-process merge, the only correct
-thing to write is `_agents` itself, read under the lock (pass 95). So a burst of N mutations queued
-N lock acquisitions and N full-roster writes, and every write but the last was obsolete before it
-started - `Promise.all([save(), save(), save()])` took the lock **six** times for six calls
-(measured by wrapping `lib/lock.withLock`, `tests/agents-save-coalesce.test.js`).
+`_saveAgents()` queues a **whole-snapshot** write: after the cross-process merge, the only correct thing to write is `_agents` itself, read under the lock (pass 95). So a burst of N mutations queued N lock acquisitions and N full-roster writes, and every write but the last was obsolete before it started - `Promise.all([save(), save(), save()])` took the lock **six** times for six calls (measured by wrapping `lib/lock.withLock`, `tests/agents-save-coalesce.test.js`).
 
-The rule that fixes it is pipestruct's `abort` on a coalescible plan: the superseded write becomes a
-**cancellation**, and the caller makes the stop real. Here the stop is a lock that is never acquired.
-`_saveGeneration` is the key: every call bumps it, a queued save that finds a newer generation
-returns `null` before `withLock`, and the burst takes the lock **once**.
+The rule that fixes it is pipestruct's `abort` on a coalescible plan: the superseded write becomes a **cancellation**, and the caller makes the stop real. Here the stop is a lock that is never acquired. `_saveGeneration` is the key: every call bumps it, a queued save that finds a newer generation returns `null` before `withLock`, and the burst takes the lock **once**.
 
 Four properties the fix has to keep, each pinned:
 
-- **A save that arrives while one is IN FLIGHT must not cancel.** The in-flight save snapshotted
-  before the mutation, so its write is not superseded - only *queued* saves can be. `holdMs` in the
-  pin holds the first body open and proves the second acquires.
-- **A cancelled save reports the newest save's verdict.** It has no outcome of its own, and
-  `terminate`/`prune` surface `E_SAVE_REFUSED` from exactly this value - a cancel that read as
-  success would resurrect a killed agent on the next boot. `_saveChain` swallows failures to keep
-  the chain alive, so the cancelled path awaits `_saveTail` (the rejecting reference) instead.
-- **It never clears `_dirty`.** Pass 116 already paid for this once: a cancelled save that cleared
-  the flag killed the retry path and left the mutation memory-only until an unrelated write healed it.
-- **Serial saves are untouched.** Awaiting each save gives every one its own generation, so every
-  one writes - the coalescing only ever removes a save nobody was waiting for.
+- **A save that arrives while one is IN FLIGHT must not cancel.** The in-flight save snapshotted before the mutation, so its write is not superseded - only *queued* saves can be. `holdMs` in the pin holds the first body open and proves the second acquires.
+- **A cancelled save reports the newest save's verdict.** It has no outcome of its own, and `terminate`/`prune` surface `E_SAVE_REFUSED` from exactly this value - a cancel that read as success would resurrect a killed agent on the next boot. `_saveChain` swallows failures to keep the chain alive, so the cancelled path awaits `_saveTail` (the rejecting reference) instead.
+- **It never clears `_dirty`.** Pass 116 already paid for this once: a cancelled save that cleared the flag killed the retry path and left the mutation memory-only until an unrelated write healed it.
+- **Serial saves are untouched.** Awaiting each save gives every one its own generation, so every one writes - the coalescing only ever removes a save nobody was waiting for.
 
 ### Testing laws learned this round
-- **Count the unit of work, not the calls.** `_saveAgents()` was always six calls; the waste was six
-  *locks*. Wrapping `lib/lock.withLock` (the module `internal.js` actually requires - not
-  `lib/brain-lock`, which has no `withLock`) turns "it feels wasteful" into 6 vs 1.
-- **`lock.stats().bodies` is process-global.** A delta around one burst also counts the brain-state
-  save and anything else that takes a lock in the same tick; assert on the wrapper's count.
-- **A suite that writes the real roster restores it itself** (`_loadAgents()` on require, put back
-  in the tail) rather than trusting the runner's slate to be the only writer.
+- **Count the unit of work, not the calls.** `_saveAgents()` was always six calls; the waste was six *locks*. Wrapping `lib/lock.withLock` (the module `internal.js` actually requires - not `lib/brain-lock`, which has no `withLock`) turns "it feels wasteful" into 6 vs 1.
+- **`lock.stats().bodies` is process-global.** A delta around one burst also counts the brain-state save and anything else that takes a lock in the same tick; assert on the wrapper's count.
+- **A suite that writes the real roster restores it itself** (`_loadAgents()` on require, put back in the tail) rather than trusting the runner's slate to be the only writer.
 ## Discovery: 2026-12-02 - Mycelium lane adoption round (separation, receipts, foreign packs, task-key files)
 
 Four mycelium lanes landed in one batch (T1005-T1008). Each one exposed a defect on OUR side.
 
 ### The acting agent is not the process identity (T1006)
-`lib/agents/work.js` recorded `approvedBy: runtime.getState().id` and never compared it with the
-worker. Two lessons:
-- The signer for a per-call verdict is `internal.getCurrentAgentId()` (the acting agent, the id the
-  deputy wall grades). `runtime.getState().id` is a PROCESS-WIDE identity: in an in-process crew it
-  is whoever ran `init()`, so reading it first attributed every sign-off to one agent. It also made
-  a control pin fail in a way that looked like a defect in the rule.
-- A control pin must not depend on ambient state. `getCurrentAgentId()` never returns empty (it
-  defaults to `'default'`), so "unattributed" cannot be simulated by clearing it - test the pure
-  verdict (`signOffVerdict({signerId:null, ...})`) for that half and a third-party reviewer for the
-  runtime half.
+`lib/agents/work.js` recorded `approvedBy: runtime.getState().id` and never compared it with the worker. Two lessons:
+- The signer for a per-call verdict is `internal.getCurrentAgentId()` (the acting agent, the id the deputy wall grades). `runtime.getState().id` is a PROCESS-WIDE identity: in an in-process crew it is whoever ran `init()`, so reading it first attributed every sign-off to one agent. It also made a control pin fail in a way that looked like a defect in the rule.
+- A control pin must not depend on ambient state. `getCurrentAgentId()` never returns empty (it defaults to `'default'`), so "unattributed" cannot be simulated by clearing it - test the pure verdict (`signOffVerdict({signerId:null, ...})`) for that half and a third-party reviewer for the runtime half.
 
 ### A receipt must derive its claim (T1007)
-`lib/lane-receipt.js` binds artifact sha256/bytes + space (dim/count/codec) + reader commit +
-evidence. Two laws make it a gate: `recall` is DERIVED from `hits/probes` (a declared 0.99 its own
-counts do not support is refused `E_RECEIPT_EVIDENCE_UNSOUND`), and any mismatch refuses BY NAME.
-A missing receipt is `present:false`, not a failure - only a receipt that is there and disagrees
-refuses. Pinned in `tests/lane-receipt.test.js` (10 pins; the tamper, unsound-recall, space, reader and stale-receipt rows discriminate).
-Note: a bit-flip tamper cannot be used as the "stale receipt" fixture - the reader's checksum
-refuses first. Use a DIFFERENT but valid snapshot at the same path.
+`lib/lane-receipt.js` binds artifact sha256/bytes + space (dim/count/codec) + reader commit + evidence. Two laws make it a gate: `recall` is DERIVED from `hits/probes` (a declared 0.99 its own counts do not support is refused `E_RECEIPT_EVIDENCE_UNSOUND`), and any mismatch refuses BY NAME. A missing receipt is `present:false`, not a failure - only a receipt that is there and disagrees refuses. Pinned in `tests/lane-receipt.test.js` (10 pins; the tamper, unsound-recall, space, reader and stale-receipt rows discriminate). Note: a bit-flip tamper cannot be used as the "stale receipt" fixture - the reader's checksum refuses first. Use a DIFFERENT but valid snapshot at the same path.
 
 ### Accepting a foreign pack runs its code if you ask for `--deep` (T1008)
-`packstruct lint --deep` PROBES the entry module, and probing imports it - a foreign pack's
-top-level code executes here. Also: `packstruct lint <pack-dir>` refuses a single pack ("pass the
-packs ROOT"), which is exactly the shape another repo hands you. `scripts/accept-foreign-pack.js`
-normalizes the shape, lints shallow by default, and needs `--allow-code` to probe.
-Trap found while building it: requiring `implements: packstruct@1` outright refused OUR OWN 32
-packs (the field is optional in the spec). Absence is "unstated"; only a NAMED foreign spec refuses.
-Measured: mycelium `packs/public/mycelium-content` = ACCEPTED (1 pack, 0 violations); our `packs/`
-= ACCEPTED (32 packs, 0 violations) through the same path.
+`packstruct lint --deep` PROBES the entry module, and probing imports it - a foreign pack's top-level code executes here. Also: `packstruct lint <pack-dir>` refuses a single pack ("pass the packs ROOT"), which is exactly the shape another repo hands you. `scripts/accept-foreign-pack.js` normalizes the shape, lints shallow by default, and needs `--allow-code` to probe. Trap found while building it: requiring `implements: packstruct@1` outright refused OUR OWN 32 packs (the field is optional in the spec). Absence is "unstated"; only a NAMED foreign spec refuses. Measured: mycelium `packs/public/mycelium-content` = ACCEPTED (1 pack, 0 violations); our `packs/` = ACCEPTED (32 packs, 0 violations) through the same path.
 
 ### Task-key allocation is one-at-a-time (T1005)
-`node scripts/task-ids.js next --lane VANT` computes from the CURRENT ledger, so two calls before
-the ledger is updated return the SAME base with different nonces (T1005-XXXX, T1005-YYYY) - and a
-duplicate base is a refusal. Allocate, append the row, then allocate the next.
+`node scripts/task-ids.js next --lane VANT` computes from the CURRENT ledger, so two calls before the ledger is updated return the SAME base with different nonces (T1005-XXXX, T1005-YYYY) - and a duplicate base is a refusal. Allocate, append the row, then allocate the next.
 
 ### Lesson: a rebase conflict in a GENERATED feed is resolved by regenerating, never by `--ours`
 
-`web/home/src/generated/stats.json` conflicted during the rebase onto `2d2582ee4` and I took
-`--ours` (the pre-rebase bytes). Every local gate stayed green because nothing in the sweep grades
-the feed against the tree - but CI's `lint:home` (stat truth) and `sweep (3)`'s
-`gen-stats-check.test.js` both failed on the pushed head (`libModules` 263 vs 265, `testSuites` 836
-vs 839). Resolve a generated-feed conflict by running the generator (`node
-web/home/scripts/gen-stats.mjs`) and committing its output; the generator is the resolution.
+`web/home/src/generated/stats.json` conflicted during the rebase onto `2d2582ee4` and I took `--ours` (the pre-rebase bytes). Every local gate stayed green because nothing in the sweep grades the feed against the tree - but CI's `lint:home` (stat truth) and `sweep (3)`'s `gen-stats-check.test.js` both failed on the pushed head (`libModules` 263 vs 265, `testSuites` 836 vs 839). Resolve a generated-feed conflict by running the generator (`node web/home/scripts/gen-stats.mjs`) and committing its output; the generator is the resolution.
 
 ## Discovery: 2026-12-17 - Round 294: the lock wait is a cancellation window too
 
@@ -3329,149 +3188,90 @@ Two things keep the skip honest:
 
 ## Discovery: 2026-12-02 - Round 295: a deferral is a wait, not a refusal (vant#789)
 
-vant#789 (from the pipestruct author) asked five questions about the GitHub write path. Three
-were answerable from the code, and answering them found two defects. Both are pinned in
-`tests/provider-deferral-retry.test.js` (17 pins; 7 fail against the pre-fix tree).
+vant#789 (from the pipestruct author) asked five questions about the GitHub write path. Three were answerable from the code, and answering them found two defects. Both are pinned in `tests/provider-deferral-retry.test.js` (17 pins; 7 fail against the pre-fix tree).
 
 ### The defect class: a classification with no consumer
 
-Round 200 taught `lib/network.js` that a 403 naming a rate limit is a **deferral** - it carries
-`retryable: true` and `retryAfterSeconds`, while a permission 403 stays permanent. Measured
-afterwards: `GitProvider._requestJson` made **one attempt** (a retryable deferral was a hard
-failure), and `classifyError` slept its local ladder (**1000ms for a server-named 60s wait**, so
-every attempt burned before the server would have accepted a retry). The reader existed; nothing
-consumed it. Same family as the round-4 `--persist` reader with no writer: when a pass lands a
-classifier, grep for the consumer in the SAME pass.
+Round 200 taught `lib/network.js` that a 403 naming a rate limit is a **deferral** - it carries `retryable: true` and `retryAfterSeconds`, while a permission 403 stays permanent. Measured afterwards: `GitProvider._requestJson` made **one attempt** (a retryable deferral was a hard failure), and `classifyError` slept its local ladder (**1000ms for a server-named 60s wait**, so every attempt burned before the server would have accepted a retry). The reader existed; nothing consumed it. Same family as the round-4 `--persist` reader with no writer: when a pass lands a classifier, grep for the consumer in the SAME pass.
 
 ### Why only a deferral may be repeated
 
-A deferral means the server refused to **execute** the request, so nothing was created and a
-repeat cannot duplicate a comment, an issue or a merge. A 5xx is the opposite: the write may have
-landed, so repeating it inside the door can duplicate an artifact - worse than failing. A
-permission 403 is permanent. The retry therefore keys on `details.deferral`, never on
-`retryable` alone, and the pins hold the 5xx and permission-403 halves so an over-broad retry
-cannot land.
+A deferral means the server refused to **execute** the request, so nothing was created and a repeat cannot duplicate a comment, an issue or a merge. A 5xx is the opposite: the write may have landed, so repeating it inside the door can duplicate an artifact - worse than failing. A permission 403 is permanent. The retry therefore keys on `details.deferral`, never on `retryable` alone, and the pins hold the 5xx and permission-403 halves so an over-broad retry cannot land.
 
 ### A server-named wait wins over the local ladder, and a ceiling is not a sleep
 
-Retrying at 1s when the server asked for 60s is a guaranteed second refusal. `classifyError` now
-returns the named wait as `delayMs` (plus `deferralMs`). A wait past the policy ceiling is
-answered `retryable: false` **with `deferralMs` set** - the error still carries
-`retryAfterSeconds`, so the caller reports "wait N seconds" instead of sleeping an hour or
-retrying early. `_requestJson`'s own ceiling is 65s and one extra attempt.
+Retrying at 1s when the server asked for 60s is a guaranteed second refusal. `classifyError` now returns the named wait as `delayMs` (plus `deferralMs`). A wait past the policy ceiling is answered `retryable: false` **with `deferralMs` set** - the error still carries `retryAfterSeconds`, so the caller reports "wait N seconds" instead of sleeping an hour or retrying early. `_requestJson`'s own ceiling is 65s and one extra attempt.
 
 ### Testing laws learned this round
 
-- A pin file that imports a NEW export crashes at require time on a pre-fix tree, which hides
-  every other pin. Guard it (`typeof rt.serverWaitMs === 'function' ? ... : () => null`) so the
-  pre-fix run grades all of them: 7 failed individually instead of 1 crash.
-- Grade BOTH directions for a retry: the deferral repeats, AND the 5xx / permission 403 do not.
-  A retry that keys on `retryable` alone passes the first pin and fails the safety half.
-- The door's deadline must survive the refactor: splitting the race timer out of `_requestJson`
-  into `_fetchOnce` kept `NETWORK_TIMEOUT` (with `details.timeoutMs`) byte-identical, pinned.
+- A pin file that imports a NEW export crashes at require time on a pre-fix tree, which hides every other pin. Guard it (`typeof rt.serverWaitMs === 'function' ? ... : () => null`) so the pre-fix run grades all of them: 7 failed individually instead of 1 crash.
+- Grade BOTH directions for a retry: the deferral repeats, AND the 5xx / permission 403 do not. A retry that keys on `retryable` alone passes the first pin and fails the safety half.
+- The door's deadline must survive the refactor: splitting the race timer out of `_requestJson` into `_fetchOnce` kept `NETWORK_TIMEOUT` (with `details.timeoutMs`) byte-identical, pinned.
 
 ## Discovery: 2026-12-02 - #792 horcrux reality, slice 1 (the claim and the drill)
 
-**"A stone is real" is two questions the CLI could not answer: is the brain inside the brain
-that was captured, and has anyone ever restored it?** Both are now answerable.
+**"A stone is real" is two questions the CLI could not answer: is the brain inside the brain that was captured, and has anyone ever restored it?** Both are now answerable.
 
 ### The carrier digest was the only claim, and it cannot name what broke
-`horcrux verify` verified the CURRENT BRAIN against its anchor, never a STONE. A README pins
-the file's SHA-256, which proves the file is the file - a re-encoded carrier with a different
-payload and a single flipped pixel hash differently, and neither says which. Stones now record
-`contentDigest` (sha256 over sorted `<brain>|<path>|<sha256 of content>` records) and
-`brainCount` in the wrapper, and `vant horcrux verify <stone>` recomputes both.
+`horcrux verify` verified the CURRENT BRAIN against its anchor, never a STONE. A README pins the file's SHA-256, which proves the file is the file - a re-encoded carrier with a different payload and a single flipped pixel hash differently, and neither says which. Stones now record `contentDigest` (sha256 over sorted `<brain>|<path>|<sha256 of content>` records) and `brainCount` in the wrapper, and `vant horcrux verify <stone>` recomputes both.
 
-Four statuses, because "no baseline" is not "failed": `verified` (0), `mismatch` (1),
-`unreadable` (1), `unclaimed` (2 - minted before the claim; digests reported, nothing compared).
-Same shape as the brain-anchor verify's exit codes, so CI can tell an integrity failure from a
-missing baseline.
+Four statuses, because "no baseline" is not "failed": `verified` (0), `mismatch` (1), `unreadable` (1), `unclaimed` (2 - minted before the claim; digests reported, nothing compared). Same shape as the brain-anchor verify's exit codes, so CI can tell an integrity failure from a missing baseline.
 
 ### The drill is a pin
-`tests/horcrux-verify.test.js` V8 mints a stone from a fixture brain, WIPES the brain, restores
-from the decoded payload and compares every file byte for byte. Before this, no test had ever
-restored a stone it created - "we have stones" and "our stones work" were the same claim.
+`tests/horcrux-verify.test.js` V8 mints a stone from a fixture brain, WIPES the brain, restores from the decoded payload and compares every file byte for byte. Before this, no test had ever restored a stone it created - "we have stones" and "our stones work" were the same claim.
 
 ### Laws learned
-- **`gather()` sweeps EVERY brain in the tree by default** (10 brains / 706 files measured in this
-  workspace). A drill that restores that stone writes into all of them, the operator's `vant`
-  brain included. Always pass `brains: [name]` in a test; the scoped capture retargets the
-  payload (`#226`) and restore then touches only that brain.
-- VAF refuses `/tmp` as a system path, so a fixture stone must live under the repo (and be
-  removed in a `finally`-style path - the suite rm's it on success and on throw).
-- The runtime fs census (`scripts/audit-runtime.js`) counts every `lib/` file that requires `fs`
-  and fails on growth. A new module must funnel fs through `lib/primitives` (`readFileSync`
-  returns a Buffer with no encoding, which is what the carrier digest wants) - that is how a new
-  file lands without stamping the baseline.
-- A new `lib/` module that ANSWERS a refusal (rather than throwing) must carry a `code` on
-  every returned object: `tests/returned-refusal-census.test.js` freezes the exact per-file
-  count and fails on an uncoded return (`HORCRUX_UNREADABLE`/`_NO_PAYLOAD`/`_NOT_JSON`/
-  `_MISMATCH`/`_UNCLAIMED` here). Coding them is the fix; stamping the baseline is the fallback
-  the test's header allows only with a reason.
-- Registering those codes has three knock-ons, all mechanical once you know them:
-  `lib/status-literals.js` (400 for caller input, 409 for a state conflict - never a 500),
-  `node scripts/gen-error-status.js` (docs/reference/errors.{md,json} + the dashboard's
-  error-status.ts), and `scripts/status-census.js` - which only SEES a literal
-  `code: 'X'`, so a ternary (`code: cond ? null : 'X'`) leaves the row reading stale.
-  Split the branch instead of hiding the code in an expression.
-- A new `lib/` module is also UNREVIEWED for `tests/crashtest-coverage.test.js` until a pack
-  row attacks it; entering `BASELINE_UNREACHED` with the reason is the sanctioned deferral.
-- A silent default is a policy, and the dangerous ones read as "do everything": `vant horcrux create`
-  swept every brain in the tree until #792 made an unscoped stone a REFUSAL in a multi-brain tree
-  (`--brains <names>` or `--brains all`). When you walk a verb whose absent flag means "all", ask
-  what the artifact becomes in a shared tree, and make silence an answer, not a sweep.
-- `node script.js | tail` reports TAIL's exit code: a failing census looked green until run
-  without the pipe. Grade the exit code of the process, not of the pipe.
-- A proof that cannot say WHICH claim broke is a hash, not a verdict. A stone now records
-  `state: {repo, commit, branch, version}` and `vant horcrux drift` answers `current` / `drifted`
-  (commits behind, or a version bump without a re-seal) / `foreign` / `unclaimed` / `unreadable`,
-  with exit codes 0/1/2. `unclaimed` is its own answer: a stone minted before the state existed
-  has nothing to compare, and "nothing to compare" must never read as a pass.
-- A scanner that cries on the repo's own constants trains everyone to pass the override. The
-  seal-time credential scan refuses a live token but NOT a PEM header held as a source constant
-  (`lib/agent-keys.js`) and not prose about tokens; both directions are pinned, because the
-  override (`--allow-secrets`) is only a gate while it is rarely used.
-- The fs census ratchet refuses GROWTH (`E_FS_CENSUS_GROWTH`), so a new module must reach the
-  disk through `lib/primitives.js` (`readFileSync`, `readdirSync`, `atomicWriteFile`). Two
-  migrations in the same commit (release-verify to `primitives.readFileSync`, resume to
-  `primitives.readdirSync`) paid for the new call sites and the census went DOWN to 97/675.
-  `lib/stone-drift.js` needs `child_process` for `git rev-parse`; that is a ledger row in
-  `scripts/audit-runtime.js`, not a silent require.
+- **`gather()` sweeps EVERY brain in the tree by default** (10 brains / 706 files measured in this workspace). A drill that restores that stone writes into all of them, the operator's `vant` brain included. Always pass `brains: [name]` in a test; the scoped capture retargets the payload (`#226`) and restore then touches only that brain.
+- VAF refuses `/tmp` as a system path, so a fixture stone must live under the repo (and be removed in a `finally`-style path - the suite rm's it on success and on throw).
+- The runtime fs census (`scripts/audit-runtime.js`) counts every `lib/` file that requires `fs` and fails on growth. A new module must funnel fs through `lib/primitives` (`readFileSync` returns a Buffer with no encoding, which is what the carrier digest wants) - that is how a new file lands without stamping the baseline.
+- A new `lib/` module that ANSWERS a refusal (rather than throwing) must carry a `code` on every returned object: `tests/returned-refusal-census.test.js` freezes the exact per-file count and fails on an uncoded return (`HORCRUX_UNREADABLE`/`_NO_PAYLOAD`/`_NOT_JSON`/ `_MISMATCH`/`_UNCLAIMED` here). Coding them is the fix; stamping the baseline is the fallback the test's header allows only with a reason.
+- Registering those codes has three knock-ons, all mechanical once you know them: `lib/status-literals.js` (400 for caller input, 409 for a state conflict - never a 500), `node scripts/gen-error-status.js` (docs/reference/errors.{md,json} + the dashboard's error-status.ts), and `scripts/status-census.js` - which only SEES a literal `code: 'X'`, so a ternary (`code: cond ? null : 'X'`) leaves the row reading stale. Split the branch instead of hiding the code in an expression.
+- A new `lib/` module is also UNREVIEWED for `tests/crashtest-coverage.test.js` until a pack row attacks it; entering `BASELINE_UNREACHED` with the reason is the sanctioned deferral.
+- A silent default is a policy, and the dangerous ones read as "do everything": `vant horcrux create` swept every brain in the tree until #792 made an unscoped stone a REFUSAL in a multi-brain tree (`--brains <names>` or `--brains all`). When you walk a verb whose absent flag means "all", ask what the artifact becomes in a shared tree, and make silence an answer, not a sweep.
+- `node script.js | tail` reports TAIL's exit code: a failing census looked green until run without the pipe. Grade the exit code of the process, not of the pipe.
+- A proof that cannot say WHICH claim broke is a hash, not a verdict. A stone now records `state: {repo, commit, branch, version}` and `vant horcrux drift` answers `current` / `drifted` (commits behind, or a version bump without a re-seal) / `foreign` / `unclaimed` / `unreadable`, with exit codes 0/1/2. `unclaimed` is its own answer: a stone minted before the state existed has nothing to compare, and "nothing to compare" must never read as a pass.
+- A scanner that cries on the repo's own constants trains everyone to pass the override. The seal-time credential scan refuses a live token but NOT a PEM header held as a source constant (`lib/agent-keys.js`) and not prose about tokens; both directions are pinned, because the override (`--allow-secrets`) is only a gate while it is rarely used.
+- The fs census ratchet refuses GROWTH (`E_FS_CENSUS_GROWTH`), so a new module must reach the disk through `lib/primitives.js` (`readFileSync`, `readdirSync`, `atomicWriteFile`). Two migrations in the same commit (release-verify to `primitives.readFileSync`, resume to `primitives.readdirSync`) paid for the new call sites and the census went DOWN to 97/675. `lib/stone-drift.js` needs `child_process` for `git rev-parse`; that is a ledger row in `scripts/audit-runtime.js`, not a silent require.
 
 ## Discovery: 2026-12-02 - Round 298 (a stone states its state, its secrets, its resume order)
 
-Three of vant#792's eight requirements landed as one pass (T1013/T1014/T1015), and the
-crashtest pack immediately earned its keep by attacking the new gate from the outside.
+Three of vant#792's eight requirements landed as one pass (T1013/T1014/T1015), and the crashtest pack immediately earned its keep by attacking the new gate from the outside.
 
 ### The gate the pack caught: nothing to compare is not a match
-`driftStone` compared `recorded` against `live` and fell through to `current` when the tree
-had no git state at all (not a repo, no git binary, a sandbox copy). The pack runs outside a
-checkout, so a stone describing ANOTHER repo answered `current` - the exact fail-open the
-gate exists to prevent, invisible to pins that run inside a checkout. Fix: a `comparable`
-guard (commit, version, or repo on both sides) that answers `unknown`
-(`HORCRUX_DRIFT_UNKNOWN`, exit 2). Pins D11/D12; the pack row is REFUSED (was EXPLOITED).
+`driftStone` compared `recorded` against `live` and fell through to `current` when the tree had no git state at all (not a repo, no git binary, a sandbox copy). The pack runs outside a checkout, so a stone describing ANOTHER repo answered `current` - the exact fail-open the gate exists to prevent, invisible to pins that run inside a checkout. Fix: a `comparable` guard (commit, version, or repo on both sides) that answers `unknown` (`HORCRUX_DRIFT_UNKNOWN`, exit 2). Pins D11/D12; the pack row is REFUSED (was EXPLOITED).
 
 ### Two silent drops the pass fixed in passing
-- `primitives.readdirSync` answers `[]` for a missing dir, so resume can ask about a fresh
-  brain; `lib/release-verify.js` reads through the primitive too (the fs census is the gate).
-- `_sealGuard` is called BEFORE the encrypt in both `toHorcrux` branches, so a token cannot
-  reach the ciphertext at all.
+- `primitives.readdirSync` answers `[]` for a missing dir, so resume can ask about a fresh brain; `lib/release-verify.js` reads through the primitive too (the fs census is the gate).
+- `_sealGuard` is called BEFORE the encrypt in both `toHorcrux` branches, so a token cannot reach the ciphertext at all.
 
 ### The CHANGELOG reflow trap (cost a whole wall)
-Running `scripts/unwrap-prose.cjs` over `CHANGELOG.md` rewrote 3,569 historical lines and
-pushed the generated release body from 54KB to 94KB, which tripped
-`release-notes-budget` B2 ("the body still names an `[Unreleased]` section" - the literal was
-in an OLD pass entry that the bigger body now included). The house rule is that dated history
-keeps its era wording: unwrap NEW prose only, and edit the CHANGELOG with a surgical
-insertion, never a whole-file pass.
+Running `scripts/unwrap-prose.cjs` over `CHANGELOG.md` rewrote 3,569 historical lines and pushed the generated release body from 54KB to 94KB, which tripped `release-notes-budget` B2 ("the body still names an `[Unreleased]` section" - the literal was in an OLD pass entry that the bigger body now included). The house rule is that dated history keeps its era wording: unwrap NEW prose only, and edit the CHANGELOG with a surgical insertion, never a whole-file pass.
 
 ### Census knock-ons a new lib file always triggers
-`tests/timeout-budget.test.js` T14 (numeric timeout sites in lib/, 110 -> 111 for the drift
-gate's bounded git call), `scripts/runtime-fs-baseline.json`, `labs/capability-matrix.md`,
-and `docs/reference/errors.*` + `web/dashboard/src/lib/error-status.ts` (every new
-`HORCRUX_*` literal). Regenerate them in the same commit or the next wall reports them.
+`tests/timeout-budget.test.js` T14 (numeric timeout sites in lib/, 110 -> 111 for the drift gate's bounded git call), `scripts/runtime-fs-baseline.json`, `labs/capability-matrix.md`, and `docs/reference/errors.*` + `web/dashboard/src/lib/error-status.ts` (every new `HORCRUX_*` literal). Regenerate them in the same commit or the next wall reports them.
 
 ### Operational law
-`GITHUB_TOKEN`, `GITHUB_PAT` and the git credential token all answer 401 to the REST API in
-this sandbox while `git push` still works (the push rides git's credential helper, not the
-URL token). A public comment cannot be posted from here; draft it and say so.
+`GITHUB_TOKEN`, `GITHUB_PAT` and the git credential token all answer 401 to the REST API in this sandbox while `git push` still works (the push rides git's credential helper, not the URL token). A public comment cannot be posted from here; draft it and say so.
+
+## Discovery: 2026-12-02 - Round 299 (the honest states: scan edges, decode refusals, private lanes)
+
+Round 298 landed three features (seal scan, drift verdict, resume contract). Round 299 walked each one looking for the answer that reads as a pass when nothing was measured, and for the input that crashes instead of refusing. Six defects, all in `lib/`, all pinned.
+
+### The findings
+- **Placeholder blindness was LINE-scoped.** `isPlaceholder(line)` exempted the whole line, so `token: ghp_<36> # example` passed and so did every `agent-keys.json`: the PEM body follows a literal backslash-n on the SAME physical line, and the body window looked at the next two LINES. Fix: test the placeholder against the MATCH, and read the PEM body 240 chars past the header (escaped newlines included). The same law is shared by `scripts/scan-leaks.js`.
+- **A truncated scan reported clean.** Depth was capped at 24 and the skip silent. Now `scanPayload` answers `truncated` / `skippedDeep` and `_sealGuard` refuses with `HORCRUX_SCAN_INCOMPLETE`.
+- **An unreadable read read as missing.** `lib/resume.js` folded an EACCES into `missing`. Now `unreadable` (with the code) and `notGraded` (a stone the decoder cannot parse) are their own fields, `--check` fails on either, and `--brain` refuses a separator or `..`.
+- **A tampered stone CRASHED.** `stego.decodeSvg` answers `null`; `fromHorcrux`/`inspectHorcrux` read `.message` off it → raw `TypeError`. Now: `null` = damage (its own message), `decoded.error` = the decoder's own reason, both typed `CONFIG_INVALID`.
+- **A mint receipt said `null`.** `proof.minted` read `stone.mtimeMs`, a property the collector never set. Now the stone's own recorded `timestamp`.
+- **The drift receipt kept an empty userinfo.** `//[^@/]+@` needs a NON-EMPTY credential, so `https://@host/o/r` (a scrubbed remote, or an unset token) kept its `@` and never normalised to the ssh form. Now `*`.
+
+### The law that cost the most
+**A scanner that gets honest breaks every lane that depended on its blindness.** Full capture of a real install holds `state/agent-keys.json`, so `_sealGuard` now refuses the standard stone - correctly. The private lanes that ARE the install (`lib/backup.js` x2, `lib/export-bundle.js`, `bin/snapshot.js`) declare `allowSecrets: true`; `bin/transform.js horcrux` gained `--allow-secrets` for CLI parity. When tightening a gate, grep every caller for the override and decide each one explicitly - do not let the gate silently break backup.
+
+### Testing laws
+- `stego.decodeSvg` returns three shapes: `null` (no readable secret region), `{error, code}` (password required / decryption failed / format), `{message, ...}` (success). Fold `null` into the password message and `lib/backup`'s text classifier files damage as a password problem (`backup-vet` V9 caught exactly that).
+- A crashtest probe that cannot MINT must answer `not armed` with the reason. The `vant-stones` tamper row reported "tampered stone RESTORED (0 files)" for a probe whose stone never existed; it now scopes its stone (a full capture swept another pack's agent keys) and checks `sealWorked` first.
+- `transform.toHorcrux(arg1)` is the OUTPUT path, not the source: `toHorcrux(rel, {brains})` writes the stone at `rel` and captures `brains`. Passing a brain file as arg1 writes the stone over it.
+- Stones cannot be written into `os.tmpdir()`: the path guard refuses a sensitive system path. Fixture stones live under the suite's scratch brain.
+- `web/home/src/generated/stats.json` counts tests and docs: adding a suite drifts it, and `gen-stats-check` fails. `node web/home/scripts/gen-stats.mjs` (no flag) rewrites it.
+- `scripts/audit-runtime.js` fs census is a RATCHET: `--stamp-fs` refuses growth. Prefer a design that needs no new `fs` call (here: the stone's own timestamp instead of `statSync`) over stamping the census up.

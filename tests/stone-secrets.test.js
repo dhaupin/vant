@@ -60,6 +60,92 @@ test('P4 placeholders and prose about tokens are not leaks', () => {
     }
 });
 
+test('P12 a placeholder word elsewhere on the line does not blind the scan', () => {
+    // The exemption used to test the WHOLE line, so one sample URL in a comment
+    // hid every secret beside it. It applies to the matched text now.
+    const GHP = 'ghp_' + 'A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8';
+    const blinded = [
+        'const url = "https://api.example.com"; const token = "' + GHP + '";',
+        '# your token goes here: ' + GHP,
+        'see https://docs.example.org for the shape: ' + GHP,
+        'dummy fixture, real token: ' + GHP
+    ];
+    for (const line of blinded) {
+        assert.strictEqual(secrets.scanText(line).length, 1, 'blinded by a placeholder word: ' + line.slice(0, 40));
+    }
+    // and the exemption still works where it belongs: inside the value itself
+    assert.strictEqual(secrets.scanText('token: your-token-here-0000000000').length, 0);
+    assert.strictEqual(secrets.scanText('api_key = "example-key-value-1234567890"').length, 0);
+});
+
+test('P13 a one-line document is scanned for a PEM body too', () => {
+    // The body window used to be "the next two LINES", so a single-line JSON
+    // document (a brain file sealed as one line) hid an embedded key block.
+    const oneLine = JSON.stringify({ content: '-----BEGIN RSA PRIVATE KEY-----' + 'MIIEowIBAAKCAQEA'.repeat(5) + '-----END RSA PRIVATE KEY-----' });
+    assert.strictEqual(secrets.scanText(oneLine).length, 1);
+});
+
+test('P14 a scan that could not finish says so', () => {
+    // Depth was capped at 24 and the skip was silent: a credential nested past
+    // the bound was invisible to a scan that reported "clean".
+    let deep = { content: 'x ' + 'ghp_' + 'A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8' };
+    for (let i = 0; i < 70; i++) deep = { nest: deep };
+    const scan = secrets.scanPayload(deep);
+    assert.strictEqual(scan.truncated, true, 'truncation must be reported');
+    assert.ok(scan.skippedDeep > 0);
+});
+
+test('P15 the seal guard refuses a payload the scan could not read', () => {
+    const transform = require('../lib/transform');
+    let deep = { content: 'clean' };
+    for (let i = 0; i < 70; i++) deep = { nest: deep };
+    assert.throws(() => transform._sealGuard(deep), (e) => e.code === 'HORCRUX_SCAN_INCOMPLETE', 'a truncated scan is not a clean scan');
+    // the deliberate override still works
+    const forced = transform._sealGuard(deep, { allowSecrets: true });
+    assert.strictEqual(forced.allowed, true);
+});
+
+test('P16 a PEM block with ESCAPED newlines is still a key (one physical line)', () => {
+    // An agent-keys.json stores the block as a JSON string: the base64 body
+    // follows a literal backslash-n on the SAME line. The old body window
+    // looked at the next two LINES, found nothing, and let a real private key
+    // ride the stone.
+    const line = JSON.stringify({ privateKey: '-----BEGIN PRIVATE KEY-----\nMC4CAQAwBQYDK2VwBCIEIFU7m908sDf0Mt/IN541O5ROWl8SxUBGx5NBalV1cSGl\n-----END PRIVATE KEY-----\n' });
+    const found = secrets.scanText(line);
+    assert.strictEqual(found.length, 1, 'one finding: ' + JSON.stringify(found));
+    assert.strictEqual(found[0].kind, 'private-key-block');
+});
+
+test('P17 the private lanes declare the override, so a backup is still a backup', () => {
+    // The scan got honest, so a full capture of a real install (which holds
+    // agent keys) now refuses by default. A backup, a snapshot and an export
+    // bundle ARE the install and land in private sinks: each names the
+    // override rather than silently dropping the keys.
+    const fs = require('fs');
+    const path = require('path');
+    const ROOT = path.resolve(__dirname, '..');
+    const lanes = [
+        ['lib/backup.js', /allowSecrets: true/g, 2],
+        ['lib/export-bundle.js', /allowSecrets: true/g, 1],
+        ['bin/snapshot.js', /allowSecrets: true/g, 1]
+    ];
+    for (const [rel, re, want] of lanes) {
+        const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+        const hits = (src.match(re) || []).length;
+        assert.strictEqual(hits, want, rel + ' must declare allowSecrets on every mint (' + hits + '/' + want + ')');
+    }
+});
+
+test('P18 the no-path branch honours the override in BOTH call forms', async () => {
+    // `toHorcrux(undefined, { allowSecrets: true })` meant the no-path branch
+    // with opts, and `outputPath || {}` threw those opts away: the scan ran
+    // without the override the caller declared.
+    const a = await transform.toHorcrux({ allowSecrets: true });
+    assert.strictEqual(typeof a, 'string', 'options-as-first-arg');
+    const b = await transform.toHorcrux(undefined, { allowSecrets: true });
+    assert.strictEqual(typeof b, 'string', '(undefined, opts)');
+});
+
 test('P5 the payload walk names the record that carries the credential', () => {
     const payload = {
         brainStorage: { brains: { b: { files: [{ content: 'clean' }, { content: 'x ' + GHP }] } } }

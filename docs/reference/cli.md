@@ -391,6 +391,12 @@ vant resume [--check] [--json] [--brain <name>]
                                          # agent, plus what to re-derive rather
                                          # than trust; --check exits 1 unless
                                          # every read exists and the stone verifies
+                                         # a read that exists but cannot be read is
+                                         # reported [unreadable: CODE], never as
+                                         # missing; a stone that is present but
+                                         # unparseable is listed as not graded
+                                         # --brain takes a plain brain name (letters,
+                                         # digits, . _ -) and refuses slashes or ..
 
 vant transform gather [--brains <a,b>]   # issue #219 payload scope: captures ONLY those brains
 vant transform full [--brains <a,b>]     # everything, same filter

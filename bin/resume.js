@@ -51,7 +51,9 @@ console.log('\n=== Resume contract (vant#792) ===');
 console.log('brain: ' + c.brain + '   (' + c.dir + ')');
 console.log('\nRead in this order:');
 for (const r of c.reads) {
-    const where = r.exists ? r.path + (r.source === 'public' ? '  [public template]' : '') : '(missing)';
+    const where = r.exists ? r.path + (r.source === 'public' ? '  [public template]' : '')
+        : r.code ? r.path + '  [unreadable: ' + r.code + ']'
+            : '(missing)';
     console.log('  ' + r.order + '. ' + r.label.padEnd(15) + where.padEnd(56) + r.why);
 }
 const proofWhere = c.proof.path || '(no stone)';
@@ -65,15 +67,25 @@ console.log('\nNever trust without a check:');
 for (const n of c.neverTrust) console.log('  - ' + n);
 
 if (c.missing.length) console.log('\nMissing canonical reads: ' + c.missing.join(', '));
+if (c.unreadable && c.unreadable.length) {
+    console.log('\nUnreadable canonical reads (present, not readable): '
+        + c.unreadable.map((u) => u.label + ' [' + u.code + ']').join(', '));
+}
+if (c.notGraded && c.notGraded.length) {
+    console.log('\nImages not graded as a stone:');
+    for (const n of c.notGraded) console.log('  - ' + n.path + '\n      ' + n.reason);
+}
 
 if (args.includes('--check')) {
     if (c.ok) {
         console.log('\n\u2705 Contract satisfied: every canonical read exists and the stone verifies.');
         process.exit(0);
     }
-    console.error('\n\u274c Contract NOT satisfied: ' + (c.missing.length ? 'missing ' + c.missing.join(', ') : '')
-        + (c.missing.length && c.proof.status !== 'verified' ? '; ' : '')
-        + (c.proof.status !== 'verified' ? 'stone is ' + c.proof.status : ''));
+    const parts = [];
+    if (c.missing.length) parts.push('missing ' + c.missing.join(', '));
+    if (c.unreadable && c.unreadable.length) parts.push('unreadable ' + c.unreadable.map((u) => u.label + ' [' + u.code + ']').join(', '));
+    if (c.proof.status !== 'verified') parts.push('stone is ' + c.proof.status);
+    console.error('\n\u274c Contract NOT satisfied: ' + parts.join('; '));
     process.exit(1);
 }
 process.exit(0);

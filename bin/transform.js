@@ -122,7 +122,14 @@ async function main() {
                 console.log('Payload scope: ' + scope.brains.join(', ')
                     + ' (the only brain here; --brains all captures every brain)');
             }
-            const result = await transform.toHorcrux(svgPath, scope.brains ? { password, brains: scope.brains } : { password });
+            // CLI parity with `vant horcrux create --allow-secrets`: the seal
+            // scan refuses a live credential by default, and this is the
+            // operator's deliberate override for a private stone.
+            const allowSecrets = args.includes('--allow-secrets');
+            if (allowSecrets) console.log('Credential scan: OVERRIDDEN by --allow-secrets');
+            const result = await transform.toHorcrux(svgPath, scope.brains
+                ? { password, brains: scope.brains, allowSecrets }
+                : { password, allowSecrets });
             console.log('Result:', result);
             break;
         }

@@ -64,8 +64,11 @@ const PATTERNS = [
     { id: 'home-path', severity: 'warn', re: /(^|[\s'"`])(\/home\/[A-Za-z0-9._-]+\/|\/Users\/[A-Za-z0-9._-]+\/)/ },
 ];
 
-// Placeholders and env reads are not leaks.
-const PLACEHOLDER = /(example|placeholder|dummy|sample|your[-_]?|xxx+|<[a-z-]+>|\.\.\.|redacted|changeme|test[-_]?token|fake)/i;
+// Placeholders and env reads are not leaks. The exemption is the ONE law this
+// scanner shares with the seal-time scan (lib/stone-secrets.js), so it lives
+// there: it applies to the matched text, never to the whole line, or a sample
+// URL in a comment blinds every secret beside it.
+const { isPlaceholder, bodyFollows, PLACEHOLDER } = require('../lib/stone-secrets');
 
 function arg(name, dflt) {
     const i = process.argv.indexOf(name);
@@ -170,13 +173,19 @@ function scanDirectory(root) {
 function checkText(rel, text) {
     if (text.length > MAX_FILE_BYTES) return;
     const lines = text.split('\n');
+    const offsets = [];
+    let offset = 0;
+    for (const line of lines) { offsets.push(offset); offset += line.length + 1; }
     const inTests = /^(tests|docs|examples?|packs|scripts)\//.test(rel);
     for (const p of PATTERNS) {
+        const re = new RegExp(p.re.source, p.re.flags.includes('g') ? p.re.flags : p.re.flags + 'g');
         for (let i = 0; i < lines.length; i++) {
             const line = lines[i];
-            if (!p.re.test(line)) continue;
-            if (PLACEHOLDER.test(line)) continue;
-            if (p.needsBody && !/[A-Za-z0-9+/=]{40,}/.test((lines[i + 1] || '') + (lines[i + 2] || ''))) continue;
+            re.lastIndex = 0;
+            const m = re.exec(line);
+            if (!m) continue;
+            if (isPlaceholder(m[0])) continue;
+            if (p.needsBody && !bodyFollows(text, offsets[i] + m.index, m[0].length)) continue;
             let severity = p.severity;
             // A fixture may carry obviously-fake values; a real key block never.
             if (inTests && p.id !== 'private-key-block') severity = 'info';

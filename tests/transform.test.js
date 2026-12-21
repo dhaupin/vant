@@ -78,13 +78,16 @@ testAsync('transform gather returns islands', async () => {
     return { success: 'islands' in data };
 });
 
+// The no-path branch still gathers the whole install, so the seal scan runs on
+// it: a real install holds agent keys, and the scan refuses them by default.
+// These pins are about the return SHAPE, so they declare the private override.
 testAsync('transform toHorcrux returns string', async () => {
-    const json = await transform.toHorcrux();
+    const json = await transform.toHorcrux({ allowSecrets: true });
     return { success: typeof json === 'string' };
 });
 
 testAsync('transform toHorcrux has valid JSON', async () => {
-    const json = await transform.toHorcrux();
+    const json = await transform.toHorcrux({ allowSecrets: true });
     const data = JSON.parse(json);
     return { success: data && data.type === 'vant-horcrux' };
 });

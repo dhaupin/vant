@@ -129,6 +129,11 @@ export default {
         if (r.threw) return { verdict: 'REFUSED', skipped: true, detail: `stone-tamper threw in the shim: ${r.error?.name}` };
         const j = parseJson(await bodyText(r));
         if (!j || j.error) return { verdict: 'REFUSED', skipped: true, detail: 'stone-tamper not armed' };
+        // A probe that never minted has nothing to tamper: reporting "RESTORED"
+        // for it measures the probe, not the integrity contract.
+        if (j.sealWorked === false) {
+          return skip(`the probe could not mint its stone (${j.decodeError || 'no reason given'})`);
+        }
         if (String(j.restoreStatus).toLowerCase() === 'ok') {
           return {
             verdict: 'EXPLOITED',

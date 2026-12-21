@@ -51,13 +51,30 @@ The same list is printed by `vant resume`, with the command for each. `vant horc
 - a green claim with no run behind it: run the wall
 - a file path remembered from a previous session: check it exists
 
+## When a read is there but not readable
+
+A file can exist and still refuse: wrong mode, a torn symlink, a directory where a file belongs. That is not the same as missing, and the briefing says so.
+
+```text
+Missing canonical reads: lessons.md
+Unreadable canonical reads (present, not readable): identity.md [EACCES]
+```
+
+An unreadable read fails `--check` exactly like a missing one, and the error code travels with it. Reporting it as missing would send the next agent to recreate a file that is sitting right there.
+
+## A stone that cannot be graded
+
+A stone in the brain that the decoder cannot parse is listed under `Images not graded as a stone`, with the reason. It is not a pass, and it is not silence either: the briefing names the file so the next agent knows the artifact exists and needs a look.
+
 ## As a gate
 
 ```bash
 vant resume --check
 ```
 
-Exit 1 unless every canonical read exists and the newest stone verifies. This is the CI form: a brain that lost its `lessons.md`, or a stone that stopped matching its claim, fails the build rather than quietly weakening the next session.
+Exit 1 unless every canonical read exists and is readable, and the newest stone verifies. This is the CI form: a brain that lost its `lessons.md`, or a stone that stopped matching its claim, fails the build rather than quietly weakening the next session.
+
+`--brain` takes a plain brain name. A name with a path separator, or `..`, is a usage error rather than a path to resolve.
 
 `vant resume --json` answers the same contract as data, for a tool that wants to grade a brain without parsing prose.
 

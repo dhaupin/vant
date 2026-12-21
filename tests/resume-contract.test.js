@@ -17,6 +17,7 @@ const fs = require('fs');
 const path = require('path');
 const childProcess = require('child_process');
 const resume = require('../lib/resume');
+const primitives = require('../lib/primitives');
 
 const results = [];
 function test(name, fn) {
@@ -156,6 +157,58 @@ test('R11 the briefing prints the order, the re-derive list and the proof', () =
     assert.ok(/1\. identity\.md/.test(out), out.slice(0, 400));
     assert.ok(/Re-derive, do not trust/.test(out));
     assert.ok(/proof/.test(out));
+});
+
+test('R12 a brain name is one path segment, in the library and at the door', () => {
+    // `models/private/../../etc` used to resolve, so the contract graded a
+    // directory outside the tree and reported what it found there. The CLI
+    // dispatcher already refused the spelling; the library did not.
+    for (const bad of ['../..', '../../etc', 'a/b', '..', '.hidden', 'x'.repeat(80)]) {
+        assert.throws(() => resume.contract({ brain: bad }), (e) => e.code === 'RESUME_BRAIN_INVALID', 'library refused: ' + bad);
+        const r = run(['resume', '--json', '--brain', bad]);
+        assert.ok(r.status !== 0, 'CLI refused: ' + bad);
+        assert.ok(/brain name/.test(r.stderr + r.stdout), (r.stderr || '') + (r.stdout || ''));
+    }
+});
+
+test('R13 an unreadable canonical read is not reported as missing', () => {
+    // A file behind a permission error exists. Calling it missing sends the
+    // agent to re-create something it cannot overwrite.
+    const resume = require('../lib/resume');
+    const orig = primitives.readFileSync;
+    primitives.readFileSync = function (p, enc) {
+        if (String(p).endsWith('identity.md')) { const e = new Error('denied'); e.code = 'EACCES'; throw e; }
+        return orig.call(this, p, enc);
+    };
+    try {
+        const c = resume.contract({ brain: SCRATCH });
+        assert.ok(c.unreadable.some((u) => u.label === 'identity.md' && u.code === 'EACCES'), JSON.stringify(c.unreadable));
+        assert.ok(!c.missing.includes('identity.md'), 'missing must not claim a readable-but-denied file');
+        assert.strictEqual(c.ok, false);
+    } finally {
+        primitives.readFileSync = orig;
+    }
+});
+
+test('R14 the proof reports WHEN the stone was minted', () => {
+    // The receipt read a candidate property the collector never set, so it said
+    // null for every stone. The stone's own recorded timestamp is the answer.
+    const stamped = '2026-12-01T00:00:00.000Z';
+    const c = resume.contract({ brain: SCRATCH, verify: () => ({ status: 'verified', brains: 1, timestamp: stamped }) });
+    assert.strictEqual(c.proof.status, 'verified', JSON.stringify(c.proof));
+    assert.strictEqual(c.proof.minted, stamped);
+});
+
+test('R15 a root image is reported as not graded, never silently absent', () => {
+    const loose = path.join(DIR, 'brain.svg');
+    fs.writeFileSync(loose, '<svg xmlns="http://www.w3.org/2000/svg"></svg>');
+    try {
+        const c = require('../lib/resume').contract({ brain: SCRATCH });
+        assert.ok(c.notGraded.some((n) => /brain\.svg$/.test(n.path)), JSON.stringify(c.notGraded));
+        assert.ok(/boot\//.test(c.notGraded[0].reason));
+    } finally {
+        fs.unlinkSync(loose);
+    }
 });
 
 for (const f of [...Object.values(ALL), STONE]) {

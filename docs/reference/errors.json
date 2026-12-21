@@ -1034,6 +1034,9 @@
     "HORCRUX_NO_PAYLOAD": {
       "status": 400
     },
+    "HORCRUX_SCAN_INCOMPLETE": {
+      "status": 400
+    },
     "HORCRUX_SECRET_DETECTED": {
       "status": 400
     },
@@ -1135,6 +1138,9 @@
     },
     "REMOTE_DISCONNECTED": {
       "status": 500
+    },
+    "RESUME_BRAIN_INVALID": {
+      "status": 400
     },
     "RLS_DENIED": {
       "status": 403
