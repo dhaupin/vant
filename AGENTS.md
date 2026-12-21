@@ -3321,6 +3321,11 @@ exactly the wall round 57 exists to keep.
   mints nothing and writes nothing.
 - `tests/_child.js runNode` returns `stdout` (a STRING), not `{stdout}`.
 
+## Discovery: 2026-12-21 - Round 328 (a machine mode that answered prose when nothing was wrong)
+- **Order the empty check AFTER the machine branch.** `vant audit-ledger --json` printed `No audit archives ...` and exited 0 when the list was empty - the common case on a fresh install and after a prune - so `JSON.parse` failed exactly when nothing was wrong. Any `if (!rows.length) console.log('No ...')` that sits ahead of `if (jsonOut)` is this bug; `era list`, `forum links` and `backup` already check `jsonOut` first.
+- **A pin for the empty case needs an empty fixture.** With archives present the pre-fix code emitted JSON too, so an in-tree pin passed both ways. The pin spawns the real CLI with `--preserve-symlinks` in a temp cwd whose `models/audit-rotate` does not exist (`_auditModelRoot` is cwd-relative).
+- Sweep recipe: list every `bin/*.js` that mentions `--json`, run each in a fixture, `JSON.parse` stdout. Usage screens are legitimate; prose in a documented machine mode is not.
+
 ## Discovery: 2026-12-21 - Round 327 (a notice that promised a save nobody performed)
 - **"will be created on first save" is a promise; check that a save exists.** On a fresh install, NOTHING on the boot path wrote `models/state.json`, so every command re-printed the fresh-install advisory - forever - and `vant start` (the command that brings an install up) left the install with no recorded brain. `bin/start.js` now records it once, only when there is no file to clobber, and never under a `VANT_BRAIN` pin (a pin is the machine channel, not a fact about the install - the round-195/326 law).
 - **A per-process latch is half a latch when the CLI dispatches.** `bin/vant.js` loads the brain before it spawns the subcommand, so the child printed the same advisory: one command read as two problems. `VANT_FRESH_STATE_QUIET` in `CHILD_ENV` (beside `VANT_GATE_QUIET`, the round-397 precedent) is the cross-process half. Any advisory emitted from lib/ needs both halves.

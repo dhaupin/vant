@@ -4,6 +4,16 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - a machine mode that answered prose exactly when nothing was wrong
+
+### Round 328: `vant audit-ledger --json` printed human text on an empty list (T1049)
+
+The help documents `vant audit-ledger --json  # machine-readable list output`, and the CLI checked the empty case FIRST: with no rotated archives - a fresh install, or a tree a prune just cleaned - it printed `No audit archives (models/audit-rotate/ is empty or absent).` and exited 0. A consumer doing `JSON.parse` failed on the common case, and the failure looked like the consumer's bug.
+
+`--json` is now answered before the empty check, so the machine mode always emits `[]`. The sweep that found it (every bin that advertises `--json`, run in a fixture) also checked the sibling shape - a human print sitting ahead of the `--json` branch - and `era list`, `forum links` and `backup` already check `jsonOut` first, so this was the one inverted site.
+
+Pin: `tests/audit-ledger-cli.test.js` gate B - the REAL CLI in a symlinked fixture whose cwd has no `models/audit-rotate` (with archives present the old code emitted JSON too, so a pin on this tree could not discriminate; the empty fixture is the case that broke).
+
 ## [0.8.6] - the fresh-install notice printed twice and never went away
 
 ### Round 327: nothing on the boot path ever created `models/state.json` (T1048)

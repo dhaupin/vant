@@ -60,12 +60,15 @@ try {
     }
 
     const archives = audit.listArchives();
-    if (archives.length === 0) {
-        console.log('No audit archives (models/audit-rotate/ is empty or absent).');
-        process.exit(0);
-    }
+    // `--json` first: the EMPTY list is the common case (a fresh install, or a
+    // tree a prune just cleaned), and a machine mode that answers prose there
+    // makes JSON.parse fail exactly when nothing is wrong.
     if (jsonOut) {
         console.log(JSON.stringify(archives, null, 2));
+        process.exit(0);
+    }
+    if (archives.length === 0) {
+        console.log('No audit archives (models/audit-rotate/ is empty or absent).');
         process.exit(0);
     }
     console.log('Audit ledger archives (models/audit-rotate/):\n');

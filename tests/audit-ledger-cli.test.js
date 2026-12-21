@@ -135,6 +135,34 @@ process.on('exit', cleanup);
             fileRun.code === 0 && fileRun.out.includes('gate:archive-alpha'),
             `code=${fileRun.code}`);
 
+        // (T1049) `--json` must answer JSON even when the list is EMPTY - the
+        // common case on a fresh install and after a prune. The pre-fix CLI
+        // checked the empty list first and printed prose, so JSON.parse failed
+        // exactly when nothing was wrong.
+        // The EMPTY list is the case that broke, and this tree has archives, so
+        // the pin runs the real CLI in a symlinked fixture whose cwd has no
+        // models/audit-rotate (--preserve-symlinks keeps __dirname in the
+        // fixture, so the data root is the fixture's own).
+        const os = require('os');
+        const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'alcli-empty-'));
+        for (const link of ['bin', 'lib', 'package.json']) {
+            const src = path.join(ROOT, link);
+            if (fs.existsSync(src)) fs.symlinkSync(src, path.join(fixture, link));
+        }
+        const jsonRun = await new Promise((resolve) => {
+            execFile(process.execPath,
+                ['--preserve-symlinks', '--preserve-symlinks-main',
+                    path.join(fixture, 'bin', 'audit-ledger.js'), '--json'],
+                { cwd: fixture, timeout: 30000, env: { ...process.env, VANT_BRAIN: 'qc-alcli' } },
+                (err, stdout, stderr) => resolve({ code: err ? (err.code || 1) : 0, out: stdout, err: stderr }));
+        });
+        fs.rmSync(fixture, { recursive: true, force: true });
+        let jsonParsed = null;
+        try { jsonParsed = JSON.parse(jsonRun.out); } catch (e) { }
+        report('gate B: `audit-ledger --json` answers parseable JSON when the list is EMPTY',
+            jsonRun.code === 0 && Array.isArray(jsonParsed) && jsonParsed.length === 0,
+            `code=${jsonRun.code} out=${jsonRun.out.slice(0, 120)}`);
+
         const badRun = await run(process.execPath, [path.join(ROOT, 'bin', 'audit-ledger.js'), '../escape.json']);
         report('gate B: traversal name exits non-zero (E_INVALID_ARCHIVE)',
             badRun.code === 2,
