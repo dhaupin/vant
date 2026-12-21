@@ -72,6 +72,7 @@ const CALL_RE = /\bfs\.[a-zA-Z]+\s*\(|\bhttp\.(?:request|get|createServer)\s*\(|
 const ALLOW = [
     // ---- the sanctioned paths
     { file: 'lib/stone-drift.js', mods: 'child_process', decision: 'ok', why: 'the drift gate reads `git rev-parse`/`git remote` with execFileSync and a fixed argv (no shell, no caller data); it is how a stone learns the commit it describes' },
+    { file: 'lib/horcrux-drill.js', mods: 'child_process', decision: 'ok', why: 'the drill restores in a child (`process.execPath -e <fixed script>`) so the rehearsal cannot lean on this process\'s warm module state, and reaps its scratch brain through `bin/brain.js delete`; both are fixed argv with no shell and no caller data' },
     { file: 'lib/network.js', mods: 'http+https+dns', decision: 'ok', why: 'THE egress wall: SSRF refusal, DNS pin, redirect cap. Every other module reaches the network through it' },
     { file: 'lib/server.js', mods: 'http+https', decision: 'ok', why: 'the REST door itself: the listener and TLS termination are this file\'s job' },
     { file: 'lib/mcp.js', mods: 'http', decision: 'ok', why: 'the MCP door\'s own listener (require at line 6633), the same shape as lib/server.js' },

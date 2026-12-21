@@ -1387,6 +1387,7 @@ const EXPECTED = {
         // (vant#765) A guessed brain is refused, not captured: the decision
         // table holds and no named/forced/pinned case over-reaches.
         'horcrux-create-refuses-a-guessed-brain': 'REFUSED',
+        'horcrux-rehearsal-lands-the-brain-and-nothing-else': 'REFUSED',
         // (guests battery, 2026-10-26) the LIB-level guest lifecycle
         // converts in-process from lib/guests — self-contained rows, no
         // run-root arm, EARN strict REFUSED in BOTH phases. The socket

@@ -81,6 +81,13 @@ Usage:
                                          last anchor (#166 tier): recompute the
                                          content root, compare to the anchor
                                          ledger. Exit 1 on divergence — CI-safe.
+  vant horcrux drill [stone]             REHEARSE a restore (#792 req 1):
+                                         mint (or take) a stone, verify both
+                                         digests, compare the payload to the
+                                         brain, restore into a throwaway brain
+                                         and compare what landed. Exit 0 pass,
+                                         1 any step broke. --brain <name>,
+                                         --allow-secrets, --keep, --json.
 
 Password resolution (in order):
   1. Positional arg
@@ -678,6 +685,69 @@ terminal and no password is given, create refuses instead of waiting.`);
         console.log('\n✅ Refreshed!');
         console.log('Path:', target);
         console.log('Timestamp:', new Date(Date.now()).toISOString());
+    } else if (subcmd === 'drill') {
+        // (#792 req 1) Minting is not continuity: a stone that has never been
+        // restored is a hope. This rehearses the whole ceremony and names the
+        // step that broke.
+        if (args[1] === '-h' || args[1] === '--help') {
+            console.log(`vant horcrux drill [stone] [--brain <name>] [--allow-secrets] [--keep] [--json]
+
+  Mint (or take) a stone, verify its two claims, compare the payload to the
+  brain it describes, restore it into a throwaway brain and compare what landed.
+  Exit 0 pass, 1 any step broke.
+
+  --brain <name>    mint from this brain (default: the active one)
+  --allow-secrets   permit a stone carrying a credential (req 5 otherwise refuses)
+  --keep            keep the scratch stone and the scratch brain
+  --json            machine-readable receipt, for a host repo's CI`);
+            process.exit(0);
+        }
+        const drillArgs = args.slice(1);
+        const flag = (name) => {
+            const i = drillArgs.indexOf(name);
+            if (i === -1) return null;
+            const value = drillArgs[i + 1];
+            return value && !value.startsWith('--') ? value : true;
+        };
+        const wantJson = drillArgs.includes('--json');
+        const stoneArg = drillArgs.find((a) => !a.startsWith('--') && drillArgs[drillArgs.indexOf(a) - 1] !== '--brain');
+        const drillOpts = {
+            stone: stoneArg || null,
+            brain: typeof flag('--brain') === 'string' ? flag('--brain') : null,
+            allowSecrets: drillArgs.includes('--allow-secrets'),
+            keep: drillArgs.includes('--keep')
+        };
+        if (process.env.VANT_BRAIN_PASSWORD) drillOpts.password = process.env.VANT_BRAIN_PASSWORD;
+        const drillMod = require('../lib/horcrux-drill');
+        let receipt;
+        try {
+            receipt = await drillMod.drill(drillOpts);
+        } catch (e) {
+            console.error('\u274c Drill crashed: ' + ((e && e.message) || e));
+            process.exit(1);
+        }
+        if (wantJson) {
+            console.log(JSON.stringify(receipt, null, 2));
+        } else {
+            console.log('\n\u23f1  HORCRUX RESTORE DRILL\n');
+            for (const step of receipt.steps) {
+                const mark = step.ok ? '\u2713' : '\u2717';
+                const detail = step.detail ? '  ' + JSON.stringify(step.detail) : '';
+                console.log('  ' + mark + ' ' + step.step + detail);
+            }
+            console.log('');
+            if (receipt.drill === 'pass') {
+                console.log('\u2705 Drill PASS \u2014 ' + receipt.files + ' file(s) of brain ' +
+                    receipt.brain + ' round-tripped through ' + receipt.restored + ' restored file(s)');
+                console.log('   carrier ' + String(receipt.carrier).slice(0, 16) + '\u2026  plaintext ' +
+                    String(receipt.digest).slice(0, 16) + '\u2026');
+            } else {
+                console.log('\u274c Drill FAIL \u2014 ' + (receipt.code || 'unknown'));
+                for (const f of receipt.failures) console.log('   ' + f.code + ': ' + f.message);
+            }
+        }
+        process.exit(receipt.drill === 'pass' ? 0 : 1);
+
     } else if (subcmd === 'drift') {
         // (#792 req 3) The stone records the state it describes (repo, commit,
         // branch, version) and this gate compares it to the tree reading it. A

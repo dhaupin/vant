@@ -3320,3 +3320,34 @@ exactly the wall round 57 exists to keep.
   OPTIONS (the no-path branch), so `toHorcrux(content, path, opts)` silently
   mints nothing and writes nothing.
 - `tests/_child.js runNode` returns `stdout` (a STRING), not `{stdout}`.
+
+## Discovery: 2026-12-21 - Round 299c (the restore drill, and a rehearsal that was a restore)
+
+### The lane
+`transform.restore(data, options)` gained `{ rehearsal: true, targetBrain }`: it lands the
+payload's brain files in ONE named brain and NOTHING else (no mode, no stack, no currentBrain,
+no islands, no agents, no runtime). `lib/horcrux-drill.js` + `vant horcrux drill` run the
+rehearsal as six reported steps (`source`, `mint`, `verify`, `compare`, `restore`, `landed`).
+
+### What the lane had to fix (two separate leaks, both silent)
+1. The write loop joined `path.join(basePath, brainName, file.path)` - the brain name from the
+   PAYLOAD - so a "scratch restore" always wrote the live brain the stone named. The lane now
+   routes every file through `destBrain` (the rehearsal target) and one scope (`private`).
+2. `restore` had TWO `if (data.mode && data.mode.loaded ...)` blocks (the mode adoption at the
+   top and the multibrain currentBrain set before section 2). Guarding only the first left the
+   second live: measured `restored: ["mode","stack","state","currentBrain","brainStorage"]` and
+   the install's `models/state.json` pointer moved to the payload's brain. Both are guarded;
+   the receipt now claims `["brainStorage"]` only. Pinned as D2 (fails against the pre-fix file).
+
+### Testing laws learned
+- A "rehearsal" is a CONTRACT, not a flag: pin what the call CLAIMS (`restored` labels), not
+  just the end state. The labels named the leak before any file diff did.
+- `receipt.files` (the stone) and `receipt.restored` (what landed) differ legitimately by the
+  `.locks/.keep` empty-dir marker; `landed` compares only the SOURCE brain's files.
+- Status codes minted by a new module must be reachable by the census: it reads `code: 'X'` and
+  `code: CODES.X` sites, so a `fail('X')` helper hides the code and L17 reports the row stale.
+  Declare a `const CODES = Object.freeze({...})` and use it at least once as `code: CODES.X`.
+- **A discrimination experiment (revert the fix, watch the pin fail) must run in a THROWAWAY
+  COPY.** Reverting the two guards in place let a passing drill adopt a stone's stack and move
+  the operator's `models/state.json` pointer, and the payload's restore recreated a fixture
+  brain under `models/private/`. `git clone`/`cp -a` to /tmp first, or accept the residue.

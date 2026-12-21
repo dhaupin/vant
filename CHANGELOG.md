@@ -28,6 +28,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Pins: `tests/stone-secrets.test.js` 17/17 (P12-P17 new), `tests/resume-contract.test.js` 15/15 (R12, R14 new), `tests/horcrux-decode-refusal.test.js` 4/4 (new), `tests/scan-leaks.test.js` (placeholder blindness), `tests/audit-round57-horcruxpath.test.js` 10/10 (L5-L7 new: an install under a blocked prefix is writable, the wall outside it is intact, and the mint writes).
 - Docs: [Resume Contract](/vant/memory/resume-contract) gains the unreadable/not-graded states; the CLI reference names the new refusals.
 
+### Round 299c: A stone that has never been restored is a hope (T1018, vant#792 req 1)
+
+**`create` proves a file was written. It proves nothing about whether that file restores into a working brain.** The last unchecked item on vant#792 was the drill, and building it surfaced the reason nobody had built it: a restore writes the brain named INSIDE the stone, so a "restore into a scratch dir" was not possible without landing on the live brain.
+
+**`vant horcrux drill [stone] [--brain <name>] [--allow-secrets] [--keep] [--json]`** runs the rehearsal in six reported steps - `source`, `mint`, `verify`, `compare`, `restore`, `landed` - and the receipt names the step that broke. `mint` runs the credential scan, so a brain carrying a live token refuses to drill unless `--allow-secrets` says so; `verify` recomputes both claims; `compare` proves the stone holds exactly the files the brain holds, byte for byte; `restore` runs in a child and must answer `complete`; `landed` compares the restored tree. Exit 0 on a pass, 1 on any break.
+
+**The drill cannot damage the brain it describes, and that is the new contract underneath it.** `transform.restore(data, { rehearsal: true, targetBrain })` lands the payload's brain files in ONE named brain and stops: no mode, no stack, no `currentBrain`, no islands, no agents, no runtime. Measured pre-fix, the same call answered `restored: ["mode","stack","state","currentBrain","brainStorage"]` - a rehearsal that adopted a stone's stack and moved the live pointer to the brain the stone named. That is a restore wearing a rehearsal's name, and it is why a scratch restore was impossible before this round.
+
+- Codes: `HORCRUX_DRILL_NO_BRAIN` (400), `HORCRUX_DRILL_FAILED` (409).
+- Pins: `tests/horcrux-drill.test.js` 8/8 (D1-D8: clean pass, the rehearsal lane claims only `brainStorage`, the described brain is not rewritten, a truncated carrier fails at `verify`, a missing brain refuses typed, a credential refuses the mint, the CLI exit codes, and no residue). D2 fails against the pre-fix `transform.restore`.
+- Attacked from the outside: the `vant-brain` pack row `horcrux-rehearsal-lands-the-brain-and-nothing-else` (REFUSED; against the pre-fix lane it answers EXPLOITED naming `mode,stack,state,currentBrain,brainStorage,neurons,islands(10),escrow,cron,registry(4)`), so crashtest coverage moves 88 -> 89 modules attacked, 366 -> 367 rows.
+- The drill reads no directory of its own: the tree walk and its digests come from `lib/brain-checksums.js`, the payload digests from `lib/hash.js`, the stone's unlink from `lib/storage`, and the scratch brain is reaped through `vant brain delete`. `lib/horcrux-drill.js` is the one reviewed `child_process` row in the runtime ledger (two fixed-argv children, no shell, no caller data), the fs census stays at 97/675, and `tests/timeout-budget.test.js` counts 113 sites (the two bounded children share one named constant).
+- Docs: [The Brain](/vant/memory/horcrux) gains the drill section and the step table; the CLI reference names the verb.
+
 ### Round 298: Three things a stone has to be able to say (T1013/T1014/T1015, vant#792)
 
 **vant#792's remaining requirements were all the same shape: a stone that cannot state something is a file, not a proof.** Three of them landed together.

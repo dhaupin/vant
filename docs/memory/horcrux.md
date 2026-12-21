@@ -54,6 +54,30 @@ The refusal names the record and the shape and never echoes the secret. `--allow
 
 The same rule for anyone publishing a stone: the README states the password, the rule states that no credential is inside, and the seal-time scan is what makes that claim checkable rather than aspirational.
 
+## The drill (has this stone ever been restored?)
+
+Minting is not continuity. `create` proves a file was written; it proves nothing about whether that file restores into a working brain, and a stone that has never been restored is a hope. `vant horcrux drill` runs the rehearsal:
+
+```bash
+vant horcrux drill --brain vant          # mint a throwaway stone, restore it, compare
+vant horcrux drill horcrux/stone-p_pw.svg   # drill THIS stone
+```
+
+Six steps, each reported, and the receipt names the one that broke:
+
+| Step | What it proves |
+|------|----------------|
+| `source` | the brain holds files (an empty brain is a refusal, not a pass) |
+| `mint` | the stone was written, and the credential scan did not refuse it |
+| `verify` | carrier digest, plaintext digest and brain count all agree |
+| `compare` | the stone holds exactly the files the brain holds, byte for byte |
+| `restore` | a child process restores it, and the restore is `complete` |
+| `landed` | the restored brain holds exactly what the stone held |
+
+Exit 0 on a pass, 1 on any break. `--json` prints the receipt for a host repo's CI, `--keep` keeps the scratch stone and brain, and `--allow-secrets` is the deliberate override for a brain that carries a credential.
+
+**The drill never touches your brain.** The restore runs in a child against a throwaway brain and lands only the brain files: no mode, no stack, no `currentBrain`, no islands, no agents. That is `transform.restore(data, { rehearsal: true, targetBrain })`, and it is a deliberate contract: a rehearsal that adopted a stack and moved the live pointer would be a restore wearing a rehearsal's name.
+
 ## Drift (is this stone describing this tree?)
 
 A stone is point-in-time, so it records the state it describes: `repo`, `commit`, `branch` and `version`. `vant horcrux drift` compares that to the tree reading it:

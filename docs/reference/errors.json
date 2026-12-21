@@ -1022,6 +1022,12 @@
     "HORCRUX_DRIFT_UNKNOWN": {
       "status": 409
     },
+    "HORCRUX_DRILL_FAILED": {
+      "status": 409
+    },
+    "HORCRUX_DRILL_NO_BRAIN": {
+      "status": 400
+    },
     "HORCRUX_FOREIGN_STONE": {
       "status": 409
     },

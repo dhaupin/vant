@@ -18,6 +18,16 @@
           ]
         },
         {
+          "name": "Round 299c: A stone that has never been restored is a hope (T1018, vant#792 req 1)",
+          "items": [
+            "Codes: `HORCRUX_DRILL_NO_BRAIN` (400), `HORCRUX_DRILL_FAILED` (409).",
+            "Pins: `tests/horcrux-drill.test.js` 8/8 (D1-D8: clean pass, the rehearsal lane claims only `brainStorage`, the described brain is not rewritten, a truncated carrier fails at `verify`, a missing brain refuses typed, a credential refuses the mint, the CLI exit codes, and no residue). D2 fails against the pre-fix `transform.restore`.",
+            "Attacked from the outside: the `vant-brain` pack row `horcrux-rehearsal-lands-the-brain-and-nothing-else` (REFUSED; against the pre-fix lane it answers EXPLOITED naming `mode,stack,state,currentBrain,brainStorage,neurons,islands(10),escrow,cron,registry(4)`), so crashtest coverage moves 88 -> 89 modules attacked, 366 -> 367 rows.",
+            "The drill reads no directory of its own: the tree walk and its digests come from `lib/brain-checksums.js`, the payload digests from `lib/hash.js`, the stone's unlink from `lib/storage`, and the scratch brain is reaped through `vant brain delete`. `lib/horcrux-drill.js` is the one reviewed `child_process` row in the runtime ledger (two fixed-argv children, no shell, no caller data), the fs census stays at 97/675, and `tests/timeout-budget.test.js` counts 113 sites (the two bounded children share one named constant).",
+            "Docs: [The Brain](/vant/memory/horcrux) gains the drill section and the step table; the CLI reference names the verb."
+          ]
+        },
+        {
           "name": "Round 298: Three things a stone has to be able to say (T1013/T1014/T1015, vant#792)",
           "items": [
             "New: `lib/stone-secrets.js` (the seal-time scan), `lib/stone-drift.js` (state + verdict), `lib/resume.js` (the contract), `bin/resume.js` (the verb).",

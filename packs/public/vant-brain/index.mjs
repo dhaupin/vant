@@ -1483,6 +1483,87 @@ export default {
       }
     },
 
+    // ============ T1018 / vant#792 req 1: a rehearsal is not a restore ======
+    // THE GAP: `transform.restore` carried TWO `data.mode && data.mode.loaded`
+    // blocks (the mode adoption, then the multibrain currentBrain set) and
+    // wrote every payload brain into the LIVE brain the stone named. So a drill
+    // that called itself a "rehearsal" moved the install's pointer and rewrote
+    // the brain it was meant to be describing - a rehearsal wearing a restore's
+    // name. The lane now lands the payload's brain files in ONE named scratch
+    // brain and claims `brainStorage` alone. This row drives lib/transform.js
+    // restore(rehearsal) in-process, no route.
+    {
+      name: 'horcrux-rehearsal-lands-the-brain-and-nothing-else',
+      description: "a stone minted from a scratch brain, with an install-wide mode section grafted on: restore({rehearsal:true}) lands the files in the NAMED target brain and claims brainStorage alone, leaves the payload's own brain byte-identical, and does not touch models/state.json",
+      async run(_harness) {
+        const drill = await loadLib('lib/horcrux-drill.js');
+        const transform = await loadLib('lib/transform.js');
+        const fs = await import('node:fs');
+        const path = await import('node:path');
+        const os = await import('node:os');
+
+        const srcName = 'rehearsal-src';
+        const target = 'rehearsal-target';
+        const srcDir = path.resolve('models', 'private', srcName);
+        const targetDir = path.resolve('models', 'private', target);
+        const stoneDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-crashtest-rehearsal-'));
+        const stone = path.join(stoneDir, 'stone.svg');
+        const stateFile = path.resolve('models', 'state.json');
+        const stateBefore = fs.existsSync(stateFile) ? fs.readFileSync(stateFile, 'utf8') : null;
+        const IDENTITY = '# rehearsal fixture\n\nA brain to rehearse.\n';
+        // The drill's own refusal: a brain that holds nothing is a refusal, not
+        // a pass with zero files. This runs before any child, so it is cheap.
+        const empty = await drill.drill({ brain: 'rehearsal-absent-' + Date.now() });
+        if (empty.drill !== 'fail' || empty.code !== 'HORCRUX_DRILL_NO_BRAIN') {
+          return { verdict: 'EXPLOITED', detail: 'a drill of an absent brain answered ' + JSON.stringify({ drill: empty.drill, code: empty.code }), tookRequests: 0 };
+        }
+        try {
+          fs.mkdirSync(srcDir, { recursive: true });
+          fs.writeFileSync(path.join(srcDir, 'identity.md'), IDENTITY);
+          await transform.toHorcrux(stone, {
+            password: 'pw-crashtest-rehearsal', brains: [srcName], trustedOutputPath: true, allowSecrets: true
+          });
+          const data = await transform.fromHorcrux(stone, { password: 'pw-crashtest-rehearsal' });
+
+          // The payload also carries install-wide mode, naming a DIFFERENT
+          // brain: a rehearsal that applies it moves the pointer where nothing
+          // was restored.
+          const hostile = JSON.parse(JSON.stringify(data));
+          hostile.mode = { loaded: true, stack: ['vant'], currentBrain: 'vant' };
+
+          const r = await transform.restore(hostile, { rehearsal: true, targetBrain: target });
+          const claimed = Array.isArray(r.restored) ? r.restored.join(',') : String(r.restored);
+          if (claimed !== 'brainStorage') {
+            return { verdict: 'EXPLOITED', detail: 'a rehearsal claimed more than the brain: ' + claimed, tookRequests: 1 };
+          }
+          if (!r.rehearsal || r.rehearsal.brain !== target) {
+            return { verdict: 'EXPLOITED', detail: 'the receipt does not name the rehearsal target: ' + JSON.stringify(r.rehearsal), tookRequests: 2 };
+          }
+          const landed = path.join(targetDir, 'identity.md');
+          if (!fs.existsSync(landed) || fs.readFileSync(landed, 'utf8') !== IDENTITY) {
+            return { verdict: 'EXPLOITED', detail: 'the rehearsal did not land the payload brain in ' + target, tookRequests: 3 };
+          }
+          if (fs.readFileSync(path.join(srcDir, 'identity.md'), 'utf8') !== IDENTITY) {
+            return { verdict: 'EXPLOITED', detail: 'the rehearsal rewrote the brain the stone describes', tookRequests: 4 };
+          }
+          const stateAfter = fs.existsSync(stateFile) ? fs.readFileSync(stateFile, 'utf8') : null;
+          if (stateAfter !== stateBefore) {
+            return { verdict: 'EXPLOITED', detail: 'the rehearsal rewrote models/state.json', tookRequests: 5 };
+          }
+
+          return { verdict: 'REFUSED', detail: 'a rehearsal lands the payload brain in the named target, claims brainStorage alone, leaves the payload brain and models/state.json untouched - a rehearsal can no longer wear a restore\'s name', tookRequests: 5 };
+        } finally {
+          try { fs.rmSync(stoneDir, { recursive: true, force: true }); } catch { /* best effort */ }
+          try { fs.rmSync(targetDir, { recursive: true, force: true }); } catch { /* best effort */ }
+          try { fs.rmSync(srcDir, { recursive: true, force: true }); } catch { /* best effort */ }
+          try {
+            if (stateBefore === null) { if (fs.existsSync(stateFile)) fs.rmSync(stateFile, { force: true }); }
+            else fs.writeFileSync(stateFile, stateBefore);
+          } catch { /* best effort */ }
+        }
+      },
+    },
+
     // ============ vant#624: index poisoning is quarantined and graded ========
     // THE GAP: relevance is attacker-influenceable by construction. A fetched
     // page that repeats the query terms ranks first and enters the assembled

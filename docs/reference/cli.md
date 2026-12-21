@@ -386,6 +386,13 @@ vant horcrux drift <stone> [--max-behind N] [--json]
                                          # exit 0 current, 1 drifted, 2 foreign/
                                          # unclaimed/unreadable
 
+vant horcrux drill [stone] [--brain <name>] [--allow-secrets] [--keep]
+                                         # rehearse a restore: mint (or take) a
+                                         # stone, verify both digests, compare
+                                         # the payload, restore into a throwaway
+                                         # brain and compare what landed
+                                         # exit 0 pass, 1 any step broke
+
 vant resume [--check] [--json] [--brain <name>]
                                          # the ordered reads for a resuming
                                          # agent, plus what to re-derive rather
