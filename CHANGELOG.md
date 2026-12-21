@@ -4,6 +4,30 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - the library that printed into every CLI's data channel
+
+### Round 308: `--json` that could not be parsed, and the module that broke it (T1028; vant#822)
+
+**`vant tools list --json | jq .` failed on line 1.** `lib/compute.js` logged `[COMPUTE] Loaded connector: <lang>` for every connector **at module load, on stdout** - seven lines, on every CLI that loads compute - so the documented machine-readable mode emitted diagnostics before its JSON:
+
+```
+[COMPUTE] Loaded connector: go
+...
+{"tools":[...]}
+```
+
+This is the round-57 law ("stdout is the data channel; diagnostics go to stderr") with a library-shaped twist: the offender was not a bin, it was a module 129 others load, so no per-bin pin could see it. The load line is now behind `VANT_COMPUTE_VERBOSE=1` and goes to **stderr** (the connector list is observable through `list()` anyway); `vant tools list --json` parses again (33 KB).
+
+The durable half is `tests/lib-stdout-purity.test.js`, and it grades MODULES with a set **derived from the tree**:
+
+1. collect every `require('../lib/<x>')` in `bin/` - the modules a CLI actually loads (129 of them);
+2. require them in ONE child process, marking progress on stderr;
+3. any stdout byte is a finding, and the child must reach the last module (a probe that dies early cannot pass on a clean stdout).
+
+It runs in 1.5s, and its control proves the detector: a fixture module that prints at load must be caught. Pre-fix it fails with exactly the `[COMPUTE] Loaded connector` bytes.
+
+- `VANT_COMPUTE_VERBOSE` is registered in `PER_DOMAIN_ENV` (a new env read is an unknown knob until it is), and `lib/qos.js` reads its three `VANT_QOS_*` vars literally again - a dynamic `process.env[key]` made a real knob read as "declared but never read" to `env-inventory-truth`, which is the census working.
+
 ## [0.8.6] - two more doors answered success, and a self-test that could not run twice
 
 ### Round 307: The refusal-exit census, and a temp dir shared by every process (T1027; vant#821)

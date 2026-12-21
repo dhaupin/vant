@@ -1,8 +1,22 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 184,
+  "_headingCount": 185,
   "entries": [
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the library that printed into every CLI's data channel",
+      "sections": [
+        {
+          "name": "Round 308: `--json` that could not be parsed, and the module that broke it (T1028; vant#822)",
+          "items": [
+            "`VANT_COMPUTE_VERBOSE` is registered in `PER_DOMAIN_ENV` (a new env read is an unknown knob until it is), and `lib/qos.js` reads its three `VANT_QOS_*` vars literally again - a dynamic `process.env[key]` made a real knob read as \"declared but never read\" to `env-inventory-truth`, which is the census working."
+          ]
+        }
+      ]
+    },
     {
       "kind": "release",
       "version": "0.8.6",

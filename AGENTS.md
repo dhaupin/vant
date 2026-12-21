@@ -3321,6 +3321,20 @@ exactly the wall round 57 exists to keep.
   mints nothing and writes nothing.
 - `tests/_child.js runNode` returns `stdout` (a STRING), not `{stdout}`.
 
+## Discovery: 2026-12-21 - Round 308 (a library that prints is every CLI's bug)
+
+### The stdout law needed the module as its subject, not the bin
+Round 57 fixed `lib/audit.js` defaulting `_logOutput` to stdout and pinned the bins. `lib/compute.js` was doing the same thing one layer down - `console.log('[COMPUTE] Loaded connector:', lang)` at load - so `vant tools list --json` began with seven diagnostics and `jq` refused the document. Every per-bin pin was green: the bins print their JSON correctly; a LIBRARY polluted the channel before they ran. **Law: grade the modules a CLI loads, not only the CLI.** `tests/lib-stdout-purity.test.js` derives the set (`require('../lib/<x>')` in `bin/`), requires all 129 in one child, and fails on any stdout byte.
+
+### A load-time diagnostic is not observability, it is noise with a side effect
+Seven lines per invocation told the operator nothing they cannot get from `compute.list()`, and cost the machine-readable mode. The replacement is an opt-in (`VANT_COMPUTE_VERBOSE=1`) on **stderr**. When a diagnostic is per-connector and per-invocation, ask what a script consuming this command sees before asking whether the line is useful.
+
+### A derived set must prove it is still derived
+The census asserts the derivation itself: more than 60 modules, `compute` among them. Otherwise a refactor of the require shape would silently grade an empty list - the same trap as a scanner reading the wrong directory.
+
+### A dynamic env read is invisible to the env census
+`process.env[envKey]` is not `process.env.VANT_X`: `tests/env-inventory-truth.test.js` derives the inventory from the literal form, so the round-306 qos rewrite made `VANT_QOS_WINDOW_MS` read as "declared but never read". The fix is to read the literals (three named values), not to teach the census about indirection.
+
 ## Discovery: 2026-12-21 - Round 307 (a hand-written list of doors is the defect)
 
 ### Round 25 fixed ten doors and pinned the ten
