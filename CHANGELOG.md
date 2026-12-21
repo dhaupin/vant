@@ -460,6 +460,14 @@ Precedence is now option -> `config.get('qos.*')` (which resolves flag -> env ->
 
 ## [0.8.6] - the base tip's own gates were red
 
+### Round 300: The census could not see the example config (vant#798)
+
+**`config.example.ini` carried `VANT_VERSION=` and no reader checked it, so the file that tells a fresh install which version it is running could say anything.** It had already drifted once: the example sat at `v0.8.4` while the tree was on 0.8.5 and then 0.8.6, and a hand pass found it (`labs/TASKS-ARCHIVE.md`). The version-truth leg (#270) exists for exactly that class of drift, and its seven readers did not include this file: drifting the example to v0.8.4 left the leg passing 7/7.
+
+The leg reads the example as an eighth claim, comparing the number and leaving the file's own `v` prefix alone, and a shape guard refuses any *committed* config file (`.ini`, `.yml`, `.yaml`, `.toml`, `.env`, `Dockerfile`) that carries a literal `VANT_VERSION=` and is not one of the two gated copies. The readers were a hand-kept list, which is how this file was missed for two releases; the guard names the next hand copy the day it lands, even when its value happens to be right. `config.ini` is exempt by shape rather than by name: a setup writes it per machine, it is gitignored, and it cannot drift for anyone else - the first cut of the guard failed CI by grading the runner's own copy. Two new negative controls pin it: a drifted example fails, and an ungated `deploy.ini` fails even at a correct value; the clean-tree control still passes.
+
+Gates: `version:check` 8/8 with the two new controls, `lint:changelog` parity regenerated, fiction signatures PASS.
+
 ### Round 299: The honest states (T1016, vant#792 cont.)
 
 **Round 298's three features were right and their edges were still lying.** This round walked each one looking for the answer that reads as a pass when nothing was measured, and for the input that crashes instead of refusing.

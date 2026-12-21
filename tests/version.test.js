@@ -5,6 +5,7 @@
 
 const path = require('path');
 const fs = require('fs');
+const { execFileSync } = require('child_process');
 const ROOT = path.resolve(__dirname, '..');
 
 const results = { passed: 0, failed: 0, skipped: 0, tests: [] };
@@ -52,6 +53,43 @@ test('version has length or is string', () => {
 // must FAIL a throwaway tree with a drifted claim and PASS a clean one.
 function readCurrent(base) {
     return JSON.parse(fs.readFileSync(path.join(base, 'package.json'), 'utf8')).version;
+}
+
+// The files a hand copy can hide in. Markdown is prose and .js is a writer or a
+// test, so neither is scanned: the law covers the value a container or a setup
+// reads, not the sentences around it. labs/ and docs/ are dated history.
+const CONFIG_FILE = /(?:^Dockerfile|\.(?:ini|ya?ml|toml|env))$/;
+const GATED_CONFIG_COPIES = new Set(['config.example.ini', 'docker-compose.yml']);
+const NOT_CONFIG = new Set(['node_modules', '.git', 'labs', 'docs']);
+
+// Tracked files only. `config.ini` is the copy a setup writes for one machine,
+// gitignored, and it carries the version it was created at - it cannot drift
+// for anyone else, so it is not a claim the census should grade. A committed
+// config.ini is another matter, and `git ls-files` sees it.
+function configFilesCarryingVersion(base) {
+    const walk = (dir, hits) => {
+        for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+            if (NOT_CONFIG.has(e.name)) continue;
+            const p = path.join(dir, e.name);
+            if (e.isDirectory()) { walk(p, hits); continue; }
+            hits.push(path.relative(base, p).split(path.sep).join('/'));
+        }
+        return hits;
+    };
+    let files;
+    try {
+        // A tree nested inside another repo must not borrow that repo's index.
+        const top = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: base, encoding: 'utf8', timeout: 30000 }).trim();
+        if (fs.realpathSync(top) !== fs.realpathSync(base)) throw new Error('not this tree');
+        files = execFileSync('git', ['ls-files', '-z'], { cwd: base, encoding: 'utf8', timeout: 30000 }).split('\0').filter(Boolean);
+    } catch (e) {
+        files = walk(base, []); // a throwaway tree is not a repo
+    }
+    return files.filter((rel) => {
+        if (!CONFIG_FILE.test(path.basename(rel))) return false;
+        if (rel.split('/').some((seg) => NOT_CONFIG.has(seg))) return false;
+        return /VANT_VERSION=v?\d+\.\d+\.\d+/.test(fs.readFileSync(path.join(base, rel), 'utf8'));
+    });
 }
 
 function checkVersionTruth(base) {
@@ -116,6 +154,24 @@ function checkVersionTruth(base) {
         const m = txt.match(/^.*(?:Status:|shields\.io\/badge\/(?:version|npm)-)[^0-9]*v?(\d+\.\d+\.\d+).*$/m);
         if (m && m[1] !== current) drifts.push(`${rel} pins v${m[1]} on a living surface - drop the number or pin ${current}`);
     }
+    // 8) the example config. bin/setup.js and bin/init.js both write
+    //    VANT_VERSION from package.json, so the example is the only hand-kept
+    //    copy of that value - and it sat at v0.8.4 for two releases before a
+    //    hand pass found it (labs/TASKS-ARCHIVE.md). Its own spelling carries a
+    //    `v`, so compare the number and leave the prefix alone.
+    const example = claimFile('config.example.ini');
+    if (example) {
+        const m = example.match(/^\s*VANT_VERSION=v?(\d+\.\d+\.\d+)/m);
+        if (m && m[1] !== current) drifts.push(`config.example.ini VANT_VERSION=v${m[1]} (package.json says ${current}) - the example is the only hand-kept copy of it`);
+    }
+    // 9) the readers above are a hand-kept list, which is how the example config
+    //    was missed. Any config file carrying a literal VANT_VERSION must be one
+    //    of them, so a new hand copy is named the day it lands, correct or not.
+    for (const rel of configFilesCarryingVersion(base)) {
+        if (!GATED_CONFIG_COPIES.has(rel)) {
+            drifts.push(`${rel} carries a hand copy of VANT_VERSION that no reader checks - add it to checkVersionTruth or derive it`);
+        }
+    }
     return { ok: drifts.length === 0, drifts, current };
 }
 
@@ -127,7 +183,7 @@ test('single truth: package.json and lib/version agree', () => {
     return { success: pkg === lib, pkg, lib };
 });
 
-test('living version claims derive from package.json (Dockerfile ARG, compose env, release workflow constant, Terms line, shipped template meta, openapi, root status/badge pins)', () => {
+test('living version claims derive from package.json (Dockerfile ARG, compose env, example config, release workflow constant, Terms line, shipped template meta, openapi, root status/badge pins)', () => {
     const r = checkVersionTruth(ROOT);
     if (r.ok) return { success: true, current: r.current };
     return { success: false, error: r.drifts.join('; ') };
@@ -139,6 +195,7 @@ test('negative control: a drifted claim FAILS the leg (throwaway tree)', () => {
     fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'x', version: '9.9.9' }));
     fs.writeFileSync(path.join(dir, 'Dockerfile'), 'ARG VERSION=9.9.8\n');
     fs.writeFileSync(path.join(dir, 'docker-compose.yml'), 'services:\n  vant:\n    environment:\n      - VANT_VERSION=9.9.7\n');
+    fs.writeFileSync(path.join(dir, 'config.example.ini'), '[core]\nVANT_VERSION=v9.9.2\n');
     fs.writeFileSync(path.join(dir, 'README.md'), '# x\n\nStatus: **9.9.6, locked**\n');
     fs.mkdirSync(path.join(dir, '.github', 'workflows'), { recursive: true });
     fs.writeFileSync(path.join(dir, '.github', 'workflows', 'release.yml'), "      MANUAL_FIRST_VERSION: '9.9.5'\n");
@@ -147,7 +204,18 @@ test('negative control: a drifted claim FAILS the leg (throwaway tree)', () => {
     fs.mkdirSync(path.join(dir, 'models', 'public', 'vant'), { recursive: true });
     fs.writeFileSync(path.join(dir, 'models', 'public', 'vant', 'meta.json'), JSON.stringify({ version: '9.9.3' }));
     const r = checkVersionTruth(dir);
-    const caught = !r.ok && r.drifts.length === 6;
+    const caught = !r.ok && r.drifts.length === 7;
+    fs.rmSync(dir, { recursive: true, force: true });
+    return { success: caught, drifts: r.drifts };
+});
+
+test('negative control: an ungated config copy FAILS the leg even when its value is right', () => {
+    const os = require('os');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-version-truth-'));
+    fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'x', version: '9.9.9' }));
+    fs.writeFileSync(path.join(dir, 'deploy.ini'), 'VANT_VERSION=v9.9.9\n');
+    const r = checkVersionTruth(dir);
+    const caught = !r.ok && r.drifts.length === 1 && /deploy\.ini/.test(r.drifts[0]);
     fs.rmSync(dir, { recursive: true, force: true });
     return { success: caught, drifts: r.drifts };
 });
