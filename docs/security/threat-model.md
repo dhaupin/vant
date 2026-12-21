@@ -67,7 +67,7 @@ One row per surface. The enforcement point is the function that answers the ques
 | Surface | Module | Enforcement point | Test | STRIDE | Catalog section | Residual risk |
 |---|---|---|---|---|---|---|
 | CLI | `bin/vant.js` | `bin/vant.js:73` (the command table) | `tests/cli-smoke.test.js` | S T E | none | The operator is the principal, so the CLI cannot be a second wall: a mistyped verb refuses rather than guesses, and every value still passes VAF and the capability gate. |
-| MCP door | `lib/mcp.js` | `lib/mcp.js:6921` (`_executeTool`), then `lib/guests.js:538`, `lib/tool-payload.js:422` | `tests/guests.test.js` | S T R I D E | [mcp-door](/vant/security/abuse-cases#mcp-door) | The default surface is the core tier (vant#684); an extended or admin tool needs an explicit, audited opt-in. |
+| MCP door | `lib/mcp.js` | `lib/mcp.js:6991` (`_executeTool`), then `lib/guests.js:538`, `lib/tool-payload.js:422` | `tests/guests.test.js` | S T R I D E | [mcp-door](/vant/security/abuse-cases#mcp-door) | The default surface is the core tier (vant#684); an extended or admin tool needs an explicit, audited opt-in. |
 | REST door | `lib/server.js` | `lib/server.js:909` (key check) | `tests/auth.test.js` | S T R I D E | [rest-door](/vant/security/abuse-cases#rest-door) | A route the operator never keyed is reachable on loopback; the bind is the exposure control. |
 | Webhook intake | `lib/webhooks.js` | `lib/webhooks.js:538` (HMAC over the raw body) | `tests/webhook-hardening.test.js` | S T R I D E | [webhooks](/vant/security/abuse-cases#webhooks) | Route creation, rotation and filter widening ask `canWrite` (vant#685), so a configured sandbox without it refuses; an untouched stub stays allow-with-advisory, per the house gate posture. |
 | Brain write | `lib/brain.js` | `lib/brain.js:4182` (`write`) | `tests/audit-round61-braingate.test.js`, `tests/brain-import-quarantine.test.js` | S T R I D E | [brain-write](/vant/security/abuse-cases#brain-write) | A foreign brain stages inert in `<name>-import` with a provenance manifest and needs a confirmed, audited adopt. A human can still adopt hostile content after reading the report. |
@@ -218,6 +218,6 @@ Threats on the surfaces above with no control today and no issue tracking them. 
 - every adversary class appears in at least one row;
 - the page is linked from the security index, and the boundaries page links here.
 
-Earlier line citations such as `lib/mcp.js:6883` refer to the function `_executeTool` before later code shifts; the current line is `lib/mcp.js:6921`.
+Earlier line citations such as `lib/mcp.js:6883` refer to the function `_executeTool` before later code shifts; the current line is `lib/mcp.js:6991`.
 
 A row that loses its residual risk, or a citation that moves past the end of its file, fails the suite. A new surface is added to the registry in `scripts/abuse-catalog.js` first; the pin then refuses this page until it names the same surface.

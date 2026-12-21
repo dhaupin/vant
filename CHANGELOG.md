@@ -4,6 +4,20 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - a killed write truncated a tracked page (and the smoke battery that called that a pass)
+
+### Round 313: in-place rewrites were not atomic, and a green smoke could not fail (T1033; vant#827)
+
+Found while closing out the wall: `docs/reference/schema.md` was **0 bytes** in the working tree, and `check-docs-links` reported three broken `/vant/reference/schema` permalinks. The page was intact on the commit, and nobody edited it. `bin/docs-build.js` rewrote the eight frontmatter pages with `fs.writeFileSync` - which opens with `w` (TRUNCATING) and then writes - so a SIGKILL between the two empties the file, and an empty page has no frontmatter, so it has no permalink. The kill came from a harness deadline, not from an author.
+
+Fixed at the class: `docs-build`, `bump` (package.json - an empty one is a parse error for every require and gate), `qc`'s janitor RESTORE of a config it modified, and `init`/`setup`'s `config.ini` all write through `primitives.atomicWriteFile` (hidden same-dir temp + fsync + rename), so a kill leaves the OLD bytes.
+
+The second half of the same wall run was the smoke battery: it graded a non-zero self-exit as a passing USAGE SCREEN whenever the bin had printed something on stdout with a quiet stderr. `boot` (amnesia banner, exit 1 - a fresh tree has no boot source) and `qc` (the battery reporting the sandbox's own gaps, exit 1) both passed that way and could never have failed. The rule is now content-based (a usage screen says "usage" or mentions `--help`), and the two posture bins are named in `POSTURE_NONZERO` so they report as SKIPS with a reason instead of a silent pass. The verdict is a pure exported function (`classifySmokeExit`), so the pin grades the rule the battery applies.
+
+Also trued: the threat model's `_executeTool` line anchor (round 312 moved `lib/mcp.js`).
+
+Pins: `tests/atomic-rewrite-class.test.js` (D1 source shape, D2 the docs-specific kill sweep, D2b the mechanism - 16 MiB writes, six SIGKILLs: `writeFileSync` is caught partial, `atomicWriteFile` never is, W1 the class census) and `tests/ci-smoke-verdict.test.js` (V1-V6; V1 and V4 flip against the pre-fix rule).
+
 ## [0.8.6] - the rate-limit tool that answered the concurrency question
 
 ### Round 312: `qos_canProceed` advertised a check it never made (T1032; vant#826)

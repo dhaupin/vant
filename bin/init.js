@@ -116,7 +116,8 @@ function writeConfig(repo, room, passphrase) {
     if (repo) config = config.replace('GITHUB_REPO=\n', 'GITHUB_REPO=' + repo + '\n');
     // Empty REPLACE_ME-style slots: fill only when answered (stegoframe is
     // opt-in transport; empty fields already parse as unset downstream).
-    fs.writeFileSync(CONFIG_FILE, config);
+    // (vant#827) a truncated config.ini is a parse error on every later command
+    require('../lib/primitives').atomicWriteFile(CONFIG_FILE, config);
     return CONFIG_FILE;
 }
 

@@ -126,7 +126,8 @@ async function setup() {
 
     // Write config
     _checkWrite();
-    fs.writeFileSync(CONFIG_FILE, config);
+    // (vant#827) a truncated config.ini is a parse error on every later command
+    require('../lib/primitives').atomicWriteFile(CONFIG_FILE, config);
     console.log(`\n✓ Written to ${CONFIG_FILE}`);
 
     console.log('\n═══════════════════════════════════════════');

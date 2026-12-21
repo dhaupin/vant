@@ -3321,6 +3321,17 @@ exactly the wall round 57 exists to keep.
   mints nothing and writes nothing.
 - `tests/_child.js runNode` returns `stdout` (a STRING), not `{stdout}`.
 
+## Discovery: 2026-12-21 - Round 313 (a killed write truncated a tracked page; a green smoke that could not fail)
+
+### `fs.writeFileSync` on a tracked file is a truncation with a write attached
+`bin/docs-build.js` rewrote the eight frontmatter docs pages in place. `writeFileSync` opens with `'w'` - TRUNCATE - then writes, so a SIGKILL in that window leaves the page EMPTY. Observed: `docs/reference/schema.md` at 0 bytes after one wall run, which `check-docs-links` then reported as three broken `/vant/reference/schema` permalinks (an empty page has no frontmatter, so no permalink). Nothing in the tree had edited the page; a harness deadline killed the writer. **Law: any bin that rewrites a file whose truncation breaks something (`package.json`, a tracked doc, `config.ini`, a restore of a file you modified) writes through `primitives.atomicWriteFile` (temp + fsync + rename), so a kill leaves the OLD bytes.** Sites fixed: `docs-build`, `bump`, `qc`'s janitor restore, `init`, `setup`.
+- The probe that has teeth: a 16 MiB payload makes the write window milliseconds wide, so six SIGKILLs catch `writeFileSync` mid-write every time and catch `atomicWriteFile` never. A 4 KiB page is too small to hit reliably - the first version of the pin passed pre-fix for exactly that reason.
+- Symptom worth remembering: a **0-byte tracked file** with no local edit, and a link gate reporting permalinks that exist on the commit. Check the writers that touch it, not the file.
+
+### "It printed something" is not a usage screen
+`tests/ci.js` graded a non-zero self-exit as a passing USAGE SCREEN whenever the bin wrote to stdout and stderr was quiet (`if (result.out.trim() && !err.includes('Error') && !err.includes('failed')) pass()`). Measured: `boot` (amnesia banner, exit 1 - a fresh tree has no boot source) and `qc` (the battery reporting the sandbox's own gaps, exit 1) both passed that way, and neither could ever have failed. **Law: a verdict that cannot fail is not a verdict.** The rule is content-based now (a usage screen says "usage" or names `--help`), the two posture bins are named in `POSTURE_NONZERO` and report as SKIPS with a reason, and the classifier is a pure export so the pin grades the rule the battery applies.
+- The change surfaced as a red `ci-seed` S1 only because round 311 moved `boot`'s banner to stderr - the silent pass had been hiding behind stdout. **A fix to one surface is how the next surface's lie becomes visible; expect the wall to name it and fix it at ITS cause, not by reverting the fix.**
+
 ## Discovery: 2026-12-21 - Round 312 (a tool that answered a different question)
 ### `canProceed(key, limit)` on a module whose function takes no arguments
 `qos_canProceed` advertised "Check rate limit" with a `key` and a `limit`, and its handler was `{ allowed: _qos.canProceed(key, limit) }`. `_qos` is the module, and the module's `canProceed()` is the CONCURRENCY gate - no key, no limit, so the answer was constant `{allowed:true}` for every call and `limit` was read by nothing. **Law: when a handler passes arguments to a function that takes none, JS says nothing and the answer is a constant. Check the callee's arity before trusting a pass-through.**

@@ -1,8 +1,20 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 189,
+  "_headingCount": 190,
   "entries": [
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "a killed write truncated a tracked page (and the smoke battery that called that a pass)",
+      "sections": [
+        {
+          "name": "Round 313: in-place rewrites were not atomic, and a green smoke could not fail (T1033; vant#827)",
+          "items": []
+        }
+      ]
+    },
     {
       "kind": "release",
       "version": "0.8.6",

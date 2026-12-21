@@ -74,7 +74,14 @@ function updateDocsVersion(version) {
       content = content.replace(/^---\n/, `---\nversion: ${version}\n`);
     }
     
-    fs.writeFileSync(filePath, content);
+    // (vant#827) ATOMIC: this rewrites TRACKED files in place. `writeFileSync`
+    // opens with 'w' (truncate) and then writes, so a SIGKILL between the two -
+    // a smoke watchdog deadline, a `timeout`, a killed CI shard - leaves the
+    // page EMPTY. Measured: docs/reference/schema.md at 0 bytes after one
+    // wall run, which the docs-link gate then reported as three broken
+    // permalinks (the page had no frontmatter to permalink). The primitive
+    // writes a hidden same-dir temp and renames, so a kill leaves the ORIGINAL.
+    require('../lib/primitives').atomicWriteFile(filePath, content);
     console.log(`Updated: ${file}`);
     updated++;
   }

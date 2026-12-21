@@ -231,6 +231,50 @@ const SEED_ARGS = { migrate: ['--apply'] };
 // before any CI load - and `smoke:qc` duly hung past the watchdog on a shard
 // runner while every other smoke binary finished in under 500ms.
 const BIN_BUDGETS = { 'test-all': 30000, qc: 30000 };
+
+/**
+ * (vant#827) Bins whose no-argument run exits non-zero BY POSTURE in a fresh
+ * tree. Graded as a SKIP with the reason, never as a pass: a silent pass hides
+ * a real failure behind a plausible-looking one. An entry that starts exiting 0
+ * is not an error (the skip simply stops firing); an entry whose bin starts
+ * failing for a DIFFERENT reason is caught by the exit detail in the skip line.
+ */
+const POSTURE_NONZERO = {
+  boot: 'a fresh tree has no boot source - boot reports the amnesia banner and exits 1 by design',
+  qc: "the QC battery reports this sandbox's own gaps and exits 1"
+};
+
+/**
+ * (vant#827) Grade a NON-ZERO self-exit. Pure, so a pin grades the rule the
+ * battery applies (tests/ci-smoke-verdict.test.js).
+ *
+ * The defect this replaces: `if (result.out.trim() && !/Error|failed/.test(err))
+ * pass()` - "it printed something on stdout and stderr was quiet" - which graded
+ * `boot` (amnesia banner, exit 1) and `qc` (a battery reporting the sandbox's
+ * own gaps, exit 1) as passing USAGE screens. A usage screen is identified by
+ * its CONTENT; an explanation on stderr with a non-zero exit is a FAILURE; and
+ * the two posture bins are named above so they show as skips with a reason.
+ *
+ * @returns {{verdict: 'pass'|'skip'|'fail', detail: string}}
+ */
+function classifySmokeExit(name, result) {
+  const combined = (result.out + '\n' + result.err).toLowerCase();
+  if (ENV_DENIALS.some(d => combined.includes(d))) {
+    const detail = detailLine(combined, ENV_DENIALS);
+    return { verdict: 'skip', detail: `environment cannot run binary (exit ${result.code}): ${detail.slice(0, 160)}` };
+  }
+  if (SECURITY_REFUSALS.some(d => combined.includes(d))) {
+    const detail = detailLine(combined, SECURITY_REFUSALS);
+    return { verdict: 'skip', detail: `sandbox gate refused (deny-by-default working; exit ${result.code}): ${detail.slice(0, 160)}` };
+  }
+  if (/\busage\b/i.test(result.out) || /--help\b/.test(result.out)) {
+    return { verdict: 'pass', detail: 'usage screen' };
+  }
+  if (POSTURE_NONZERO[name]) {
+    return { verdict: 'skip', detail: `exit ${result.code} by posture: ${POSTURE_NONZERO[name]}` };
+  }
+  return { verdict: 'fail', detail: (result.err || result.out || '').trim().slice(0, 300) || `exit ${result.code}` };
+}
 const binBudget = name => BIN_BUDGETS[name] || CONFIG.testTimeout;
 
 // Error signatures that mean "this environment refuses to run the binary",
@@ -371,25 +415,12 @@ async function testBin(name, options = {}, started = null) {
   // convention: no args -> print usage to STDOUT, exit 1). Both checked on
   // the same evidence, denial first so a denied bind is never mistaken for
   // a usage screen.
-  const combined = (result.out + '\n' + result.err).toLowerCase();
-  if (ENV_DENIALS.some(d => combined.includes(d))) {
-    const detail = detailLine(combined, ENV_DENIALS);
-    skip(fullName, `environment cannot run binary (exit ${result.code}): ${detail.slice(0, 160)}`);
-    return;
-  }
-
-  if (SECURITY_REFUSALS.some(d => combined.includes(d))) {
-    const detail = detailLine(combined, SECURITY_REFUSALS);
-    skip(fullName, `sandbox gate refused (deny-by-default working; exit ${result.code}): ${detail.slice(0, 160)}`);
-    return;
-  }
-
-  if (result.out.trim() && !result.err.includes('Error') && !result.err.includes('failed')) {
-    pass(fullName);
-    return;
-  }
-
-  fail(fullName, (result.err || result.out || '').trim().slice(0, 300) || `exit ${result.code}`);
+  // A self-exit is graded by ONE rule (classifySmokeExit), so the verdict a pin
+  // reads is the verdict the battery applies.
+  const verdict = classifySmokeExit(name, result);
+  if (verdict.verdict === 'skip') skip(fullName, verdict.detail);
+  else if (verdict.verdict === 'pass') pass(fullName);
+  else fail(fullName, verdict.detail);
 }
 
 /**
@@ -608,5 +639,5 @@ if (require.main === module) {
   });
 } else {
   // Imported by a pin: expose the predicate without running the battery.
-  module.exports = { nodeMeetsFloor, CONFIG, FLOOR_MAJOR, FLOOR_MINOR };
+  module.exports = { nodeMeetsFloor, CONFIG, FLOOR_MAJOR, FLOOR_MINOR, classifySmokeExit, POSTURE_NONZERO };
 }

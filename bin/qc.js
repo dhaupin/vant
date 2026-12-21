@@ -74,7 +74,10 @@ function configFileSnapshot(file) {
     }
     cleanup(() => {
         try {
-            if (existed) fs.writeFileSync(file, content);
+            // (vant#827) a RESTORE is an in-place rewrite of a file the run
+            // modified: a kill mid-write leaves the operator's config truncated,
+            // which is worse than the key the check was about.
+            if (existed) require('../lib/primitives').atomicWriteFile(file, content);
             else if (fs.existsSync(file)) fs.unlinkSync(file);
         } catch (e) { /* janitor best-effort */ }
     });

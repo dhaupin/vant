@@ -95,7 +95,11 @@ function bump(type = DEFAULT_BUMP) {
 function updatePackageJson(version) {
     const pkg = JSON.parse(fs.readFileSync(PACKAGE_JSON, 'utf8'));
     pkg.version = version;
-    fs.writeFileSync(PACKAGE_JSON, JSON.stringify(pkg, null, 2) + '\n');
+    // (vant#827) package.json is the file whose truncation bricks the repo: a
+    // kill between writeFileSync's open('w') and its write leaves it EMPTY, and
+    // every require, npm script and gate then fails on a parse error. The
+    // atomic primitive (temp + fsync + rename) leaves the OLD file on a kill.
+    require('../lib/primitives').atomicWriteFile(PACKAGE_JSON, JSON.stringify(pkg, null, 2) + '\n');
 }
 
 /**
