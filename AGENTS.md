@@ -3351,3 +3351,29 @@ rehearsal as six reported steps (`source`, `mint`, `verify`, `compare`, `restore
   COPY.** Reverting the two guards in place let a passing drill adopt a stone's stack and move
   the operator's `models/state.json` pointer, and the payload's restore recreated a fixture
   brain under `models/private/`. `git clone`/`cp -a` to /tmp first, or accept the residue.
+
+### The drill's own two defects (found after the first green)
+- **A stone minted inside the brain it describes poisons the next drill.** The first cut put the
+  stone in the active brain's tmp space (`models/private/<brain>/tmp-space/shared/`), so run 2's
+  source walk counted run 1's stone as a file the payload omitted: `compare` answered
+  `missing 1`, then `missing 2`. The stone now lives in `os.tmpdir()` and is unlinked through
+  `storage.FileStorage({ basePath: os.tmpdir() }).delete(name)` - no `fs` in `lib/`, and no brain
+  ever holds the artifact that claims to describe it. Pin: D3 (a second drill passes).
+- **A `TmpSpace` name is a closed set** (`workspace`|`shared`); a bespoke name throws
+  `Unknown tmp space`. And a space resolves under `brain.getBrainStorage().basePath`, which is
+  the ACTIVE BRAIN when one is named - so "use tmp for the scratch file" is not a way to keep it
+  out of the brain.
+
+### What a new `lib/` module owes the ledgers (all four bit in one round)
+1. `scripts/audit-runtime.js` `ALLOW` row per native module (here: one reviewed `child_process`
+   row; the fs census stayed 97/675 because the walk/digest/unlink ride existing modules).
+2. `tests/timeout-budget.test.js` `seen` count - every `timeout:` key counts, so two bounded
+   children plus their shared constant read as +2 (111 -> 113).
+3. `scripts/crashtest-coverage.js`: a new module is UNREVIEWED until a pack row names it. Naming
+   `lib/transform.js` was not enough; the row also drives `lib/horcrux-drill.js` (its NO_BRAIN
+   refusal) so the module leaves the gap list, and `tests/crashtest-coverage.test.js` D5b moves
+   88 -> 89 attacked.
+4. `tests/crashtest-packs.test.js` EXPECTED table gains the row, and the row must be
+   IDEMPOTENT: a non-rehearsal control restore inside the row adopted a stack and recreated
+   fixture brains under `models/private/` on every run ("double run diverged"). The row is
+   now rehearsal-only, and the pack leaves the operator's tree byte-identical.
