@@ -56,6 +56,12 @@ console.log(limiter.getStatus());
 
 Defaults come from `VANT_QOS_MAX_PER_MINUTE` (60), `VANT_QOS_MAX_PER_HOUR` (3600) and `VANT_QOS_WINDOW_MS` (60000) when options are omitted.
 
+### Durations use the monotonic clock
+
+Every window, timeout and uptime in this module is a duration ("how long since"), so the arithmetic runs on `clock.nowMono()`, never on the wall clock. A clock step therefore cannot empty a rate window for free or stretch a breaker's open window by the length of the step. Absolute stamps - a persisted breaker row's `lastFailure`, a `qos:rate-limit` event's `timestamp` - stay wall time, because they must survive the process; a row loaded from disk is compared with a clamped elapsed, so a backwards step reads as zero elapsed (still open) rather than a negative number that reopens early.
+
+`qos.clockSkew()` reports `{totalMs, events, lastMs, lastDirection}`: how far this process has watched the wall move against monotonic time, clamped per event to 24h. A machine with a flapping clock is then visible instead of merely slow to recover. A clock source that answers `NaN` throws `E_CLOCK_SOURCE_INVALID` instead of poisoning a comparison (`NaN > timeout` is false for every timeout, which would be a breaker that never opens). The freshness half of the same problem - "is this nonce inside its TTL?" - still refuses through `lib/clock-guard.js`; see [The clock](/vant/operations/clock).
+
 ### Use with Sandbox
 
 The sandbox wires rate limiters for you - read/write quotas become per-minute `RateLimiter`s:

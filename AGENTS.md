@@ -3377,3 +3377,30 @@ rehearsal as six reported steps (`source`, `mint`, `verify`, `compare`, `restore
    IDEMPOTENT: a non-rehearsal control restore inside the row adopted a stack and recreated
    fixture brains under `models/private/` on every run ("double run diverged"). The row is
    now rehearsal-only, and the pack leaves the operator's tree byte-identical.
+
+## Discovery: 2026-12-21 - Round 300 (a window measured by the wrong clock, twice)
+
+Two issues from the handoff, one class: a question about ELAPSED TIME answered with a value that can be changed from outside.
+
+### A cache called LRU that evicted FIFO
+`lib/cache.js` appended a key to `_accessOrder` only on its FIRST write and `_evictOne()` shifted from the front, so the order was first-insertion order. `set(a); set(b); get(a) x10; set(c)` under `maxSize: 2` evicted `a` - the key that had just served ten reads - and kept `b`, which nobody read. The hit-rate metric hid it because the misses spread across keys, which is why a wrong eviction policy survives a benchmark.
+
+The fix is a `Map` (`_recency`) re-inserted by `_touch()` on every read AND every write: O(1) per access, one slot per key. The old `if (isNew)` guard existed to stop duplicate slots; a Map key makes that a property rather than a guard. `has()`/`size()` deliberately do not touch - a presence check that reorders eviction is a query deciding a policy, and the issue names that half explicitly.
+
+**A write is a use.** The pre-existing pins (`tests/cache.test.js`, `tests/cache-bounds.test.js` B8) asserted the opposite - "a re-set key keeps its eviction slot" - and they were written when the only concern was array growth. When a fix contradicts a pin, the pin is the suspect: both now assert recency and say in place why the ORDER moved while the CEILING did not.
+
+### Every QoS duration rode the wall clock
+`lib/qos.js` measured windows, breaker timeouts and uptimes with `Date.now()`. A backward step keeps a 30s breaker open for the whole step; a forward step empties a rate window for free - the fail-open direction. `_now()` now returns `clock.nowMono()` for every duration; wall time survives only where the value must outlive the process (a persisted `lastFailure`, an emitted `timestamp`), and a row loaded from disk is compared with a CLAMPED elapsed so a backward step reads as zero (still open) instead of a negative that reopens early. `qos.clockSkew()` reports the wall-vs-mono divergence, clamped per event, so a flapping machine is visible.
+
+**A pin that only moves the injectable clock grades nothing.** `clock.fake()` moves `clock.nowWall()`/`nowMono()`; it does NOT move `Date.now`. Against the pre-fix module my first run showed five pins PASSING for the wrong reason - a `Date.now()` implementation is simply immune to a fake source, so the pin could never observe the defect. The harness stubs `Date.now` from the same fake handle (`tests/audit-round59-ratelimit.test.js` already did this), and only then did 10 of 13 pins fail pre-fix as designed. Law: a fake clock must move EVERY reading the code could take, or the pin grades the stub.
+
+**A monotonic origin turns `|| 0` into a mute.** The rate-warn latch throttled with `now - (_rateWarnLast[kind] || 0) < 10000`. With epoch ms that is always false (1.7e12 - 0 is enormous); with a monotonic reading a fresh process sits near zero, so the FIRST warning of the process was muted for its first 10s of uptime. `tests/qos-warn-throttle.test.js` Q3/Q4 caught it immediately. Presence-check the latch (`typeof last === 'number'`). This is the escrow zero-budget law in a new place: zero is a value, and so is a clock origin.
+
+### Ledgers a changed module owes (measured, not guessed)
+`lib/cache.js` was in `scripts/crashtest-coverage.js` `BASELINE_TRANSITIVE` with no direct row and no entry in `scripts/adversarial-row-map.json`, so the merge-time row gate refused it as UNCLASSIFIED. The full set for a changed lib module: the row map (class + a row that NAMES the module, or an audited `noRow`), a pack row, the `EXPECTED` table in `tests/crashtest-packs.test.js`, the coverage baseline (removing the module from `BASELINE_TRANSITIVE` makes the entry STALE until you do), and `tests/crashtest-coverage.test.js` D5b's literal attacked count (89 -> 90). `node scripts/crashtest-coverage.js --check` names the stale entry for you.
+
+### Verification
+- `tests/cache-lru.test.js` 8/8: L1/L4/L6 fail against the pre-fix `lib/cache.js`; L2/L3/L5/L7 hold on both trees (controls); L8 is a shape guard that fails pre-fix by absence.
+- `tests/qos-monotonic.test.js` 13/13: 10 of 13 fail against the pre-fix `lib/qos.js`; M3/M5/M12 are the controls.
+- `vant-spine/cache-lru-eviction-order`: REFUSED, and EXPLOITED against the pre-fix cache on three of its four checks (verified by running the row's own checks in a throwaway copy).
+- Docs trued: `docs/operations/bounds.md` (the eviction policy described the defect as policy), `docs/operations/qos.md` (the monotonic-duration section), `docs/operations/clock.md` (dropped the "rate windows still compute ages with `Date.now()`" gap and re-measured the census: 1011 sites / 148 modules).

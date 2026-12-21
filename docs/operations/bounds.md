@@ -34,9 +34,11 @@ The same refusal covers a value that is larger than `maxBytes`. Storing it would
 
 ## The eviction policy
 
-Eviction is oldest first. The cache keeps the order in which keys first arrived, and a re-set key keeps its slot. When a write does not fit, the cache removes entries from the front of that order until both ceilings accept the new value, then stores it.
+Eviction is least-recently-used. The cache keeps a recency order (`lib/cache.js` `_recency`, an insertion-ordered `Map`), and every read and every write moves its key to the most-recent end. When a write does not fit, the cache removes entries from the front of that order - the keys that have gone longest without being used - until both ceilings accept the new value, then stores it.
 
-A write never evicts the key it is writing. A stale slot frees nothing and is not counted as an eviction.
+A presence check is not a use: `has()` and `size()` never reorder, because a query must not decide what gets evicted next.
+
+A write never evicts the key it is writing, and it counts as a use, so a write-through caller's key does not become the next victim. A stale slot frees nothing and is not counted as an eviction. Pinned by `tests/cache-lru.test.js` (L1-L8).
 
 ## The metric
 

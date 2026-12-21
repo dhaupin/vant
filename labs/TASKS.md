@@ -804,3 +804,5 @@ This is the working pass ledger through pass 354 (2026-10-25). Newer work is rec
 | T1016-VANT-K9D2M | a scan that stopped early, a placeholder that blinded a line, a read that was there but unreadable, and a stone that crashed instead of refusing | landed |
 | T1017-VANT-M4QXB | the path wall refused every absolute path inside an install that lives under /home, so a stone could not be minted on any CI runner or in ~/src | landed |
 | T1018-VANT-R7WQZ | a stone that has never been restored is a hope: `vant horcrux drill` rehearses the restore, and `transform.restore({rehearsal, targetBrain})` lands only the brain (vant#792 req 1) | landed |
+| T1019-VANT-8HB4V | the cache evicted in insertion order, so `LRU` was FIFO and a hot key lost to a cold one written later (vant#809) | landed |
+| T1020-VANT-VXTZJ | every QoS duration rode the wall clock, so a clock step extended a breaker's outage or emptied a rate window for free (vant#810) | landed |

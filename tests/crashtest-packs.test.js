@@ -2140,6 +2140,7 @@ const EXPECTED = {
         // (free budget / row poison), and replay answered cyclic arrivals
         // with a raw circular-JSON TypeError instead of a typed refusal.
         'qos-throttle-and-escrow-totality': 'REFUSED',
+        'cache-lru-eviction-order': 'REFUSED',
         // (round-7 audit, 2026-11-04) MCP auth + guest-authority totality:
         // auth_create returned the live Auth instance (carrying
         // options.tokenSecret — the process signing key — so a caller could

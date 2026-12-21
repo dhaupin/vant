@@ -1369,6 +1369,55 @@ export default {
     },
 
     {
+      name: 'cache-lru-eviction-order',
+      description: "the cache evicts by RECENCY, not by first write: a key served ten reads survives a cold key written later, a re-set counts as a use, `has()`/`size()` are queries and never reorder, and the byte ceiling obeys the same order - so a working set is not converted into repeated cold misses under exactly the load the cache exists to absorb",
+      async run(_harness) {
+        const gs = await loadAll(['lib/cache.js']);
+        const CacheMod = gs[0].default || gs[0];
+        const Cache = CacheMod.Cache;
+        // (a) the reported scenario: a hot read key lost to a cold later write
+        const c = new Cache({ maxSize: 2, enableCompression: false });
+        c.set('a', 'A');
+        c.set('b', 'B');
+        for (let i = 0; i < 10; i++) c.get('a');
+        c.set('c', 'C');
+        if (!c.has('a') || c.has('b')) {
+          return { verdict: 'EXPLOITED', detail: 'the eviction is FIFO: the key served 10 reads left while an unread key stayed (kept a=' + c.has('a') + ' b=' + c.has('b') + ')', tookRequests: 12 };
+        }
+        // (b) a write is a use
+        const c2 = new Cache({ maxSize: 2, enableCompression: false });
+        c2.set('x', 'X');
+        c2.set('y', 'Y');
+        c2.set('x', 'X2');
+        c2.set('z', 'Z');
+        if (!c2.has('x') || c2.get('x') !== 'X2' || c2.has('y')) {
+          return { verdict: 'EXPLOITED', detail: 'a re-set key was evicted as the oldest (kept x=' + c2.has('x') + ' y=' + c2.has('y') + ')', tookRequests: 13 };
+        }
+        // (c) presence checks are not uses
+        const c3 = new Cache({ maxSize: 2, enableCompression: false });
+        c3.set('p', 'P');
+        c3.set('q', 'Q');
+        c3.has('p');
+        c3.size();
+        c3.set('r', 'R');
+        if (c3.has('p') || !c3.has('q')) {
+          return { verdict: 'EXPLOITED', detail: 'has()/size() reordered eviction (kept p=' + c3.has('p') + ' q=' + c3.has('q') + ')', tookRequests: 14 };
+        }
+        // (d) the byte ceiling obeys the same order
+        const c4 = new Cache({ maxSize: 1000, maxBytes: 3000, enableCompression: false });
+        c4.set('hot', 'x'.repeat(900));
+        c4.set('cold1', 'x'.repeat(900));
+        c4.set('cold2', 'x'.repeat(900));
+        c4.get('hot');
+        c4.set('new', 'x'.repeat(900));
+        if (!c4.has('hot') || c4.has('cold1')) {
+          return { verdict: 'EXPLOITED', detail: 'the byte ceiling evicted the hot key (hot=' + c4.has('hot') + ' cold1=' + c4.has('cold1') + ')', tookRequests: 15 };
+        }
+        return { verdict: 'REFUSED', detail: 'eviction is LRU on both ceilings: the hot read key survives a cold write, a re-set is a use, a presence check is not, and the byte ceiling takes the least recent key', tookRequests: 15 };
+      },
+    },
+
+    {
       name: 'auth-instance-and-guest-authority-totality',
       description: "the MCP auth + guest-authority canon is covenantal: auth_create MINTS a credential ({token,userId,roles}) instead of returning the live Auth instance (which carried options.tokenSecret — the process signing key — so a caller could read it and forge a token for any identity), auth_require reads the verifyToken VERDICT field (a bad token resolves to a truthy {valid:false,...} object, which the old `if (!verified)` answered allowed:true), and the trust/teams authority verbs (trust_record/trust_setRequired/teams_create*/teams_assign) are admin-classified so a default human guest can neither self-inflate its trust score nor drop a threshold nor create orgs/roles",
       async run(_harness) {

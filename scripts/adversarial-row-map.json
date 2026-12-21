@@ -90,6 +90,15 @@
         }
       ]
     },
+    "lib/cache.js": {
+      "class": "storage",
+      "rows": [
+        {
+          "pack": "vant-spine",
+          "attack": "cache-lru-eviction-order"
+        }
+      ]
+    },
     "lib/carriers.js": {
       "class": "transport",
       "rows": [

@@ -13,7 +13,7 @@ nav_order: 74
 
 ## The problem
 
-Vant reads `Date.now()` in **1039 executed places across 147 modules** (measured on 2026-12-17; `node tests/clock.test.js` prints the live number). Wall time is correct for an absolute stamp and wrong for a duration, because a wall clock can move:
+Vant reads `Date.now()` in **1011 executed places across 148 modules** (measured on 2026-12-21; `node tests/clock.test.js` prints the live number). Wall time is correct for an absolute stamp and wrong for a duration, because a wall clock can move:
 
 - an NTP correction steps it;
 - a suspended VM resumes with a stale clock;
@@ -125,7 +125,7 @@ Measured on 2026-12-17, executed `Date.now()` calls outside `lib/vendor` (commen
 | `lib/escrow.js` | 70 | mostly `timestamp:` on bus events and store rows (wall stamps - correct) |
 | `lib/cron.js` | 35 | schedule arithmetic (wall by design) |
 | `lib/network.js` | 29 | retry/backoff bookkeeping and `isExpired()` |
-| `lib/qos.js` | 29 | rate-limit windows (a duration; the guard gates the answer, not the arithmetic) |
+| `lib/qos.js` | 0 | moved to `clock.nowMono()` for every duration in vant#810 - the census row is kept at zero so a new wall-clock duration shows up as a diff |
 | `lib/teams.js` | 27 | row stamps |
 | `lib/brain.js` | 26 | row stamps |
 | `lib/audit.js` | 25 | ledger stamps (must stay wall) |
@@ -146,5 +146,4 @@ Two families are **not** defects and should not be "fixed":
 
 - **No timer samples the shared guard.** `require('./clock-guard').shared()` exists, but no subsystem calls `observe()` on it. Each caller module keeps its own guard, and its decision samples the clocks when it runs.
 - **No `security:clock` row reaches the ledger or event wiring.** The caller guards call `createGuard()` without an emitter. The row shape is built and pinned, but nothing subscribes it to `lib/event-wiring.js` or `lib/audit.js` yet.
-- **Rate windows still compute ages with `Date.now()`.** The guard decides whether an answer is allowed; a skew inside the 5-second budget can still move a window edge by up to that drift. Moving the arithmetic to monotonic deadlines is separate work.
-- **Freshness paths still compute in wall time.** The callers above ask the guard, then use `Date.now()` for the arithmetic. Where those numbers are durations, the monotonic helpers are the next step.
+- **The other callers still compute ages in wall time.** `lib/qos.js` moved its windows, breaker timeouts and uptimes to `clock.nowMono()` (vant#810), so its guard is now defence in depth rather than the only protection. `sudo`, `api`, `escrow`, `persistent-grants`, `habitat`, `memory` and `network` still ask the guard and then use wall arithmetic; moving each to monotonic deadlines is the remaining work, and `lib/qos.js` is the shape to copy (a `_now()` helper, wall stamps only where a value must survive the process, and a clamped elapsed for a row loaded from disk).

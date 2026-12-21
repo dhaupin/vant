@@ -158,19 +158,23 @@ asyncTest('re-setting an existing key does not grow the eviction order', async (
     const { Cache } = require(path.join(ROOT, 'lib', 'cache'));
     const c = new Cache({ maxSize: 100 });
     for (let i = 0; i < 500; i++) await c.set('k' + (i % 5), 'v' + i);
-    return { success: c.size() === 5 && c._accessOrder.length === 5 && c.get('k4') === 'v499',
-        error: 'size=' + c.size() + ' order=' + c._accessOrder.length };
+    return { success: c.size() === 5 && c._recency.size === 5 && c.get('k4') === 'v499',
+        error: 'size=' + c.size() + ' order=' + c._recency.size };
 });
 
-asyncTest('a re-set key keeps its eviction slot and maxSize holds', async () => {
+// (vant#809) The order is RECENCY: a re-set is a use, so the key it displaces
+// is the least recently used one (`b`), not the key just written (`a`). The
+// anti-duplicate property the old pin existed for is unchanged and is pinned
+// above: one slot per key, however often it is written.
+asyncTest('a re-set key counts as a use and maxSize holds', async () => {
     const { Cache } = require(path.join(ROOT, 'lib', 'cache'));
     const c = new Cache({ maxSize: 3 });
     for (const k of ['a', 'b', 'c']) await c.set(k, k);
-    await c.set('a', 'a2');                       // re-set: same slot as before
-    await c.set('d', 'd');                        // evicts the oldest slot: a
+    await c.set('a', 'a2');                       // a use: a moves to the end
+    await c.set('d', 'd');                        // evicts the least recent: b
     const afterD = ['a', 'b', 'c', 'd'].filter((k) => c.has(k)).join('');
     for (const k of ['e', 'f', 'g', 'h']) await c.set(k, k);
-    return { success: afterD === 'bcd' && c.size() === 3 && ['f', 'g', 'h'].every((k) => c.has(k)),
+    return { success: afterD === 'acd' && c.size() === 3 && ['f', 'g', 'h'].every((k) => c.has(k)),
         error: 'afterD=' + afterD + ' size=' + c.size() + ' keys=' + [...c._cache.keys()].join('') };
 });
 

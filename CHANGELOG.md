@@ -4,6 +4,23 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - the cache forgot what it used, and the wall clock moved the windows
+
+### Round 300: Recency and the monotonic clock (T1019, T1020; vant#809, vant#810)
+
+**Two windows lied in the same direction: they answered a question about elapsed time using a value that can be changed from outside.** One is the cache's eviction order, which was the order of first write rather than of use. The other is every duration in the quality-of-service layer, which was measured on a clock an NTP step can move.
+
+**The cache called itself LRU and evicted FIFO.** `set()` pushed a key onto the order only on its first write and eviction shifted from the front, so `set(a); set(b); get(a) x10; set(c)` under `maxSize: 2` evicted `a` - the key that had just served ten reads - and kept `b`, which nobody read. A working set was converted into repeated cold misses under exactly the load a cache exists to absorb, and the hit-rate metric hid it because the misses were spread across keys. The order is a `Map` now: one slot per key (the anti-duplicate property the old `if (isNew)` guard protected is a property of a Map key), and a read OR a write re-inserts to the most-recent end in O(1) - no `indexOf`/`splice` scan on a hot path. `has()` and `size()` deliberately do not touch: a presence check that reorders eviction would let a query decide what leaves next. Both ceilings obey the same order.
+
+**Every QoS duration rode the wall clock.** A rate window, a breaker timeout and an uptime are elapsed-time questions, so a clock step either stretched a breaker's open window by the length of the step (five extra minutes of outage on a dependency that had recovered) or emptied a rate window for free - the fail-open direction. `_now()` now returns `clock.nowMono()` for every duration, and the module reads no clock directly. Wall time is kept only where the value must survive the process: a persisted breaker row's `lastFailure` and the `timestamp` on an emitted event. A row loaded from disk is compared with a CLAMPED elapsed, so a backwards step reads as zero elapsed (still open) instead of a negative number that reopens the origin early. `qos.clockSkew()` reports how far this process has watched the wall move against monotonic time, clamped per event to 24h, so a machine with a flapping clock is visible rather than merely slow to recover. A source that answers `NaN` now throws `E_CLOCK_SOURCE_INVALID` instead of poisoning every comparison - `NaN > timeout` is false for every timeout, which is a breaker that never opens.
+
+**The monotonic origin exposed a latent `|| 0` in the warning latch.** The rate-limit warning is throttled to one line per window, and its "never warned" sentinel was `_rateWarnLast[kind] || 0`. That worked only because epoch milliseconds are enormous; a monotonic reading starts near zero, so `now - 0 < 10000` was true and the FIRST warning of a process was silently muted for its first ten seconds of uptime. The latch is presence-checked now. Same class as the escrow zero-budget law: zero is a value, and so is a clock origin.
+
+- Codes: none new (`E_CLOCK_SOURCE_INVALID` already existed).
+- Pins: `tests/cache-lru.test.js` 8/8 (L1, L4 and L6 fail against the pre-fix `lib/cache.js`; L2/L3/L5/L7 are behavioural controls that hold on both trees, and L8 is a shape guard that fails pre-fix by absence); `tests/qos-monotonic.test.js` 13/13 (10 of 13 fail against the pre-fix `lib/qos.js`; M3/M5/M12 are the controls). Updated: `tests/cache.test.js` and `tests/cache-bounds.test.js` B8 encoded the FIFO order as a control - the ceiling did not move, the order did.
+- Crashtest: `vant-spine/cache-lru-eviction-order` (REFUSED; EXPLOITED against the pre-fix cache on three of its four checks). `lib/cache.js` left the transitive-only baseline, so the census moves 89 -> 90 attacked.
+- Docs: [Cache bounds](/vant/operations/bounds) states the recency policy and that a presence check is not a use; [QoS](/vant/operations/qos) gains the monotonic-duration section and `clockSkew()`; [The clock](/vant/operations/clock) drops its "rate windows still compute ages with `Date.now()`" gap and re-measures the census.
+
 ## [0.8.6] - the base tip's own gates were red
 
 ### Round 299: The honest states (T1016, vant#792 cont.)

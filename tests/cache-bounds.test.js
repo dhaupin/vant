@@ -25,8 +25,11 @@
  *   - B6 `configure({ maxBytes })` was not a knob at all.
  *   - B7 100 distinct pool names left 100 pools (acquire() creates on demand).
  *
- * B8 and B9 are CONTROLS: the FIFO order with a re-set slot, and the 10 MB
- * per-value refusal, both pass on the pre-fix tree too.
+ * B8 and B9 are CONTROLS: the entry ceiling with its recency order, and the
+ * 10 MB per-value refusal, both pass on the pre-fix tree too. (B8's ORDER
+ * expectation moved in vant#809: the cache is LRU now, so a re-set key is a
+ * use and the key it displaces is the least recently used, not the oldest
+ * first write. The ceiling itself did not move.)
  *
  * Run: node tests/cache-bounds.test.js
  */
@@ -84,8 +87,8 @@ check('B1 a byte ceiling holds the cache even when the entry count is free', () 
 
 // ---------------------------------------------------------------- B2 ---
 // The metric that did not exist: evictions, split by the ceiling that caused
-// them, with the oldest keys gone and the newest present.
-check('B2 evictions are counted, attributed, and take the oldest keys first', () => {
+// them, with the least recently used keys gone and the newest present.
+check('B2 evictions are counted, attributed, and take the least recently used keys first', () => {
     const c = new Cache({ maxSize: 1000, maxBytes: 50000, enableCompression: false });
     for (let i = 0; i < 200; i++) c.set('k' + i, 'x'.repeat(1000));
     const b = c.bounds();
@@ -171,9 +174,10 @@ check('B7 the pool map is capped even though acquire() creates pools on demand',
 });
 
 // ---------------------------------------------------------------- B8 ---
-// CONTROL: the entry ceiling and the eviction order did not move. FIFO with a
-// re-set key keeping its slot, and the newest keys always present.
-check('B8 CONTROL the entry ceiling and the FIFO order are unchanged', () => {
+// CONTROL: the entry ceiling did not move, and the newest keys are always
+// present. The ORDER is recency now (vant#809): `set('a', 'a2')` is a use, so
+// the key it displaces is `b`, the least recently used, not `a`.
+check('B8 CONTROL the entry ceiling and the recency order hold', () => {
     const c = new Cache({ maxSize: 3, maxBytes: 1024 * 1024, enableCompression: false });
     for (const k of ['a', 'b', 'c']) c.set(k, k);
     c.set('a', 'a2');
@@ -181,7 +185,7 @@ check('B8 CONTROL the entry ceiling and the FIFO order are unchanged', () => {
     const afterD = ['a', 'b', 'c', 'd'].filter((k) => c.has(k)).join('');
     for (const k of ['e', 'f', 'g', 'h']) c.set(k, k);
     const newest = ['f', 'g', 'h'].every((k) => c.has(k));
-    return expect(afterD === 'bcd' && c.size() === 3 && newest,
+    return expect(afterD === 'acd' && c.size() === 3 && newest,
         'afterD=' + afterD + ' size=' + c.size() + ' newest=' + newest);
 });
 

@@ -147,7 +147,6 @@ const BASELINE_TRANSITIVE = [
     'lib/brain-quota.js',
     'lib/branch.js',
     'lib/bus-durable.js',
-    'lib/cache.js',
     'lib/canvas.js',
     'lib/citations.js',
     'lib/clock-guard.js',

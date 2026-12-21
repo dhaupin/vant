@@ -1,8 +1,25 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 177,
+  "_headingCount": 178,
   "entries": [
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the cache forgot what it used, and the wall clock moved the windows",
+      "sections": [
+        {
+          "name": "Round 300: Recency and the monotonic clock (T1019, T1020; vant#809, vant#810)",
+          "items": [
+            "Codes: none new (`E_CLOCK_SOURCE_INVALID` already existed).",
+            "Pins: `tests/cache-lru.test.js` 8/8 (L1, L4 and L6 fail against the pre-fix `lib/cache.js`; L2/L3/L5/L7 are behavioural controls that hold on both trees, and L8 is a shape guard that fails pre-fix by absence); `tests/qos-monotonic.test.js` 13/13 (10 of 13 fail against the pre-fix `lib/qos.js`; M3/M5/M12 are the controls). Updated: `tests/cache.test.js` and `tests/cache-bounds.test.js` B8 encoded the FIFO order as a control - the ceiling did not move, the order did.",
+            "Crashtest: `vant-spine/cache-lru-eviction-order` (REFUSED; EXPLOITED against the pre-fix cache on three of its four checks). `lib/cache.js` left the transitive-only baseline, so the census moves 89 -> 90 attacked.",
+            "Docs: [Cache bounds](/vant/operations/bounds) states the recency policy and that a presence check is not a use; [QoS](/vant/operations/qos) gains the monotonic-duration section and `clockSkew()`; [The clock](/vant/operations/clock) drops its \"rate windows still compute ages with `Date.now()`\" gap and re-measures the census."
+          ]
+        }
+      ]
+    },
     {
       "kind": "release",
       "version": "0.8.6",
