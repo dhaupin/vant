@@ -3277,3 +3277,46 @@ Round 298 landed three features (seal scan, drift verdict, resume contract). Rou
 - `scripts/audit-runtime.js` fs census is a RATCHET: `--stamp-fs` refuses growth. Prefer a design that needs no new `fs` call (here: the stone's own timestamp instead of `statSync`) over stamping the census up.
 - NEVER start a second `node tests/run-all.js` while one is running in the same tree. Two walls in one checkout produce a wall of false failures (`cli-census` "escaped its copy", `adr-index` A4 on a `models/public` file another suite was mid-restore, `syncverbs` corpus drift) because the slate baseline, `models/private` and the scratch mints are shared. Check `ps aux | grep run-all` first, and grade only a run that started alone.
 - Residue scratch brains in `models/private/` break later runs of OTHER suites (`cli-census` caught a spawned bin writing into a leftover `forum-dec-*` brain and called it a checkout escape). If a suite fails alone but passes in a clean `git worktree`, suspect residue: keep `vant`, `axolotl` and `islands.json`, and reap the rest.
+
+## Discovery: 2026-12-21 - Round 299b (the path wall refused its own install; a green local wall is not a green CI wall)
+
+CI caught on the first push what the local wall could not: `horcrux-verify` and
+`horcrux-decode-refusal` went red on a GitHub runner while passing in
+`/workspace/project/vant`.
+
+### T1017 (HIGH): `lib/vaf.js checkPathTraversal` blocked every absolute path under `/home/`
+A runner's checkout IS `/home/runner/work/vant/vant`, so every absolute path
+INSIDE the repo matched the sensitive-prefix list (`/home/`, also `/tmp/`,
+`/var/`, `/opt/`). Measured in a `/home`-based checkout of the same commit:
+`horcrux-verify` died with `SUITE ERROR: VantError: Path traversal blocked:
+Sensitive system path blocked` at `transform.toHorcrux`, and
+`horcrux-decode-refusal` failed D4/D5 the same way. So a stone could not be
+minted on any runner, nor in `~/src/vant` on a developer machine, while the
+same command passed on a `/workspace` box. (Round 57's `trustedOutputPath` lane
+only covers the CLI's typed destination, not a library path inside the tree.)
+
+Fix: the install this code belongs to (`path.resolve(__dirname, '..')`) plus an
+explicit `VANT_ROOT` are exempt from the sensitive-prefix list. The exemption is
+decided on the NORMALIZED path, so `<root>/../../x` normalizes out of the tree
+and stays blocked; the `..` rule still sees the raw variant. `process.cwd()` is
+deliberately NOT a root - a cwd-inclusive version was tried first and round 57's
+L2 pin caught it (a child running with cwd=/tmp made /tmp writable), which is
+exactly the wall round 57 exists to keep.
+
+### Testing laws learned this round
+- **A local wall is not a CI wall.** Any guard keyed on absolute-path PREFIXES
+  behaves differently when the repo itself sits under that prefix. Reproduce CI
+  in one command: `git worktree add --detach /home/<user>/ci-sim HEAD` and run
+  the suspect suites there (a worktree has no `node_modules`, which is fine for
+  pure-lib suites and a false alarm for anything needing deps).
+- To pin the shape in-tree: symlink the repo under the home dir and load the
+  module with `node --preserve-symlinks --preserve-symlinks-main`, so the
+  module's `__dirname` really sits under `/home`. `process.cwd()` cannot fake it
+  (the kernel resolves the link).
+- A new `VANT_*` read must be registered: `tests/env-inventory-truth.test.js`
+  fails the whole wall on `read but unknown to the inventory`. Process-level
+  facts go in `PER_DOMAIN_ENV` (`lib/config.js`), not `ENV_REGISTRY`.
+- `toHorcrux(outputPath, options)` - a non-string first argument is treated as
+  OPTIONS (the no-path branch), so `toHorcrux(content, path, opts)` silently
+  mints nothing and writes nothing.
+- `tests/_child.js runNode` returns `stdout` (a STRING), not `{stdout}`.
