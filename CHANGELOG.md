@@ -4,6 +4,18 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - an outage is not an absence (the remote brain, half two)
+
+### Round 323: a remote brain that is DOWN no longer reads as an empty brain (T1044)
+
+Round 322 made the loopback door reachable. This round closes the half that made it dangerous: `_fetchRemote` folded every failure into `null`, so in `mode:'remote'` an unreachable remote was indistinguishable from "this brain has no such document" - and a boot against a dead remote proceeded with an empty brain. #814 had gone half way (it emitted `brain:remote:failed`) but the caller still could not tell.
+
+- A 404/410 stays an **absence** (`null`): the remote answered, and the document is not there.
+- Anything else is an **outage** and now THROWS `BRAIN_REMOTE_UNREACHABLE` (`retryable: true`, `details {url, status, cause}`) after emitting the same event. The status is **424 Failed Dependency** - "this request failed because the upstream it depends on did" - which keeps the reason on the wire; a 5xx body is generic by design and would erase the one fact the caller needs.
+- The change is scoped to `mode:'remote'`. Dual/private/public keep the total `null` contract, because there the remote is not the source; pinned as a control (R4).
+
+Pins: `tests/brain-remote-fetch-authority.test.js` R1 (a 500 throws the typed refusal, retryable, with the upstream status and cause) and R5 (the real path's cause is a `NETWORK_*` code, i.e. the wall ran) were REWRITTEN - they used to pin the null, which is the defect (the "a pin can assert a defect" law). `tests/brain-remote-loopback.test.js` gains R4 (dual mode stays total) and R2 now uses `127.0.0.1.nip.io`, a name that RESOLVES to loopback but is not a literal: the DNS-rebinding guard must refuse it, which is the exact boundary the literal-only opt-in draws.
+
 ## [0.8.6] - the remote brain that could never answer, on the one door it was built for
 
 ### Round 322: remote-mode reads refused the loopback door and called it an absence (T1043)

@@ -15,7 +15,15 @@
  *
  * The read now goes through `lib/network.fetchJson` (deadline + wall +
  * breaker), a 404/410 stays an ABSENCE, and anything else EMITS
- * `brain:remote:failed` before answering null.
+ * `brain:remote:failed`.
+ *
+ * (T1044) The #814 acceptance stopped one step short: "anything else" still
+ * answered null, so an OUTAGE and an ABSENCE shared one shape - a remote that
+ * is down read as an empty brain. In remote MODE a non-404/410 failure now
+ * THROWS `BRAIN_REMOTE_UNREACHABLE` (retryable, `details {url, status, cause}`)
+ * after emitting, while dual/private/public mode keeps the total `null`
+ * contract (the remote is not the source there). R1 and R5 were rewritten to
+ * the new contract: they used to pin the null, which is the defect.
  *
  * WHICH PINS DISCRIMINATE (measured on the pre-fix module: 4 of 5 fail there):
  * R1 (a 500 emits; pre-fix emitted nothing), R4 (no bare `fetch(` in the
@@ -86,12 +94,19 @@ async function remoteLoad(name) {
             e.status = 500;
             throw e;
         };
+        let thrown = null;
         try {
-            const r = await remoteLoad('zzz-remote-500');
-            assert.strictEqual(r, null, 'a failed remote read answered a value');
+            await remoteLoad('zzz-remote-500');
+        } catch (e) {
+            thrown = e;
         } finally {
             network.fetchJson = realFetchJson;
         }
+        assert.ok(thrown, 'a failed remote read answered instead of refusing (an outage is not an absence)');
+        assert.strictEqual(thrown.code, 'BRAIN_REMOTE_UNREACHABLE', 'wrong code: ' + thrown.code);
+        assert.strictEqual(thrown.retryable, true, 'an outage must be retryable');
+        assert.strictEqual(thrown.details && thrown.details.status, 500, 'the refusal lost the upstream status');
+        assert.strictEqual(thrown.details && thrown.details.cause, 'NETWORK_HTTP_ERROR', 'the refusal lost the cause');
         assert.strictEqual(failures.length, 1, 'expected exactly one brain:remote:failed, got ' + failures.length);
         assert.strictEqual(failures[0].code, 'NETWORK_HTTP_ERROR', 'the event lost the code: ' + failures[0].code);
         assert.strictEqual(failures[0].status, 500, 'the event lost the status');
@@ -145,8 +160,12 @@ async function remoteLoad(name) {
         failures.length = 0;
         // No stub: the capability gate / DNS / breaker decide. Whatever the
         // posture, the failure is TYPED and EMITTED - never a silent null.
-        const r = await remoteLoad('zzz-remote-real');
-        assert.strictEqual(r, null, 'an unreachable remote answered a value');
+        let thrown = null;
+        try { await remoteLoad('zzz-remote-real'); } catch (e) { thrown = e; }
+        assert.ok(thrown, 'an unreachable remote answered a value instead of refusing');
+        assert.strictEqual(thrown.code, 'BRAIN_REMOTE_UNREACHABLE', 'wrong code: ' + thrown.code);
+        assert.ok(String(thrown.details && thrown.details.cause).startsWith('NETWORK_'),
+            'the wall did not run: ' + (thrown.details && thrown.details.cause));
         assert.strictEqual(failures.length, 1, 'the real path emitted ' + failures.length + ' failure(s)');
         assert.ok(/^NETWORK_/.test(String(failures[0].code)), 'the code was ' + failures[0].code);
     });

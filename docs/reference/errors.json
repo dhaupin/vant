@@ -34,6 +34,9 @@
     "BRAIN_PIPELINE_BLOCKED": {
       "status": 403
     },
+    "BRAIN_REMOTE_UNREACHABLE": {
+      "status": 424
+    },
     "BRAIN_SAVE_FAIL": {
       "status": 500
     },

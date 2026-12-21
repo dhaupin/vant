@@ -1,8 +1,24 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 199,
+  "_headingCount": 200,
   "entries": [
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "an outage is not an absence (the remote brain, half two)",
+      "sections": [
+        {
+          "name": "Round 323: a remote brain that is DOWN no longer reads as an empty brain (T1044)",
+          "items": [
+            "A 404/410 stays an **absence** (`null`): the remote answered, and the document is not there.",
+            "Anything else is an **outage** and now THROWS `BRAIN_REMOTE_UNREACHABLE` (`retryable: true`, `details {url, status, cause}`) after emitting the same event. The status is **424 Failed Dependency** - \"this request failed because the upstream it depends on did\" - which keeps the reason on the wire; a 5xx body is generic by design and would erase the one fact the caller needs.",
+            "The change is scoped to `mode:'remote'`. Dual/private/public keep the total `null` contract, because there the remote is not the source; pinned as a control (R4)."
+          ]
+        }
+      ]
+    },
     {
       "kind": "release",
       "version": "0.8.6",

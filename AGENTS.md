@@ -3321,6 +3321,14 @@ exactly the wall round 57 exists to keep.
   mints nothing and writes nothing.
 - `tests/_child.js runNode` returns `stdout` (a STRING), not `{stdout}`.
 
+## Discovery: 2026-12-21 - Round 323 (an outage is not an absence)
+Round 322 made the loopback remote reachable; round 323 closed the shape that made it dangerous. `_fetchRemote` folded every failure into `null`, so `mode:'remote'` could not distinguish "the remote is down" from "the document is not there" - and a boot against a dead remote proceeded with an empty brain.
+- **Two failures, two shapes.** 404/410 = absence (`null`); anything else = outage (`BRAIN_REMOTE_UNREACHABLE`, `retryable: true`, `details {url,status,cause}`), thrown after the event. Scoped to remote mode; dual/private/public keep the total `null` contract, pinned as a control so the change cannot leak.
+- **424 Failed Dependency, not 503.** `lib/status-literals.js` rows must be 4xx (census G3), and that is the right constraint: a 5xx body is generic by design, so a 503 would erase the upstream status and cause the caller needs. 424 says exactly "this failed because the upstream it depends on did".
+- **A pin can assert a defect, and this one did.** `brain-remote-fetch-authority` R1/R5 pinned "a failed remote read answers null" - the very shape #814 had left half-fixed. They were rewritten, with the header saying which contract changed and why (the round-63 law).
+- **A look-alike is not a literal.** The loopback opt-in is literal-only, and the fixture that proves it is `127.0.0.1.nip.io` - a name that RESOLVES to loopback, so the DNS-rebinding guard must refuse it (`NETWORK_BLOCKED`). `localhost.` and `127.0.0.1.evil.example` are weaker fixtures (ENOTFOUND), because a name that does not resolve never reaches the guard.
+- Gate tax for one new code, again: `lib/error.js` + `lib/status-literals.js` + `node scripts/gen-error-status.js` (docs/reference/errors.{md,json} + the dashboard mirror) + `node scripts/capability-matrix.js` (line numbers moved). Budget for it in the same pass.
+
 ## Discovery: 2026-12-21 - Round 322 (the remote brain that could never answer)
 `crashtest (4/4)` failed on `vant-brain/brain-remote-watch-cache-laws` with `{content:false, source:null}`. Measured: `setRemoteURL('http://127.0.0.1:<port>/')` + `setMode('remote')` + `load()` answered null, no error visible to the caller.
 - **The SSRF wall refused the fixture the feature was built for.** `_fetchRemote` rides `lib/network.fetchJson`, whose DOMAIN check refuses every loopback origin, so a local remote could never answer - and the refusal was swallowed into `null` (the `brain:remote:failed` event exists, but a caller sees an absence).

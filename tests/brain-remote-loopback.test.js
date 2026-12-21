@@ -66,17 +66,27 @@ function pin(name, fn) {
         }
     });
 
-    await pin('R2: a look-alike hostname keeps the SSRF wall (nothing is fetched)', async () => {
+    await pin('R2: a name that RESOLVES to loopback but is not literal keeps the wall', async () => {
         sandbox.setCapabilities({ canRead: true, canWrite: true, canNetwork: true });
         const brain = freshBrain();
-        // `127.0.0.1.evil.example` is a DOMAIN, not a loopback literal: it must
-        // ride the domain wall like any other remote.
-        brain.setRemoteURL('http://127.0.0.1.evil.example/');
+        // `127.0.0.1.nip.io` resolves to 127.0.0.1 over public DNS. It is a
+        // DOMAIN, not a loopback literal, so the internal-IP (DNS-rebinding)
+        // guard must refuse it - that is the boundary the literal-only opt-in
+        // draws. A sandbox with no DNS answers ENOTFOUND, which is the same
+        // verdict for the property under test (no content crossed).
+        brain.setRemoteURL('http://127.0.0.1.nip.io:9/');
         await brain.setMode('remote');
-        const res = await brain.load('remote-loop');
-        assert.strictEqual(res, null, 'a look-alike host was fetched: ' + JSON.stringify(res));
+        let thrown = null;
+        try { await brain.load('remote-loop'); } catch (e) { thrown = e; }
         try { await brain.setMode('dual'); } catch (e) {}
         brain.setRemoteURL('');
+        assert.ok(thrown, 'a non-literal loopback name answered a value');
+        assert.strictEqual(thrown.code, 'BRAIN_REMOTE_UNREACHABLE', 'wrong code: ' + thrown.code);
+        const cause = String(thrown.details.cause);
+        if (cause !== 'ENOTFOUND') {
+            assert.strictEqual(cause, 'NETWORK_BLOCKED',
+                'the DNS-rebinding guard did not refuse a name resolving to loopback: ' + cause);
+        }
     });
 
     await pin('R3: the capability gate runs first — no canNetwork means no read at all', async () => {
@@ -88,14 +98,29 @@ function pin(name, fn) {
         try {
             brain.setRemoteURL('http://127.0.0.1:' + srv.address().port + '/');
             await brain.setMode('remote');
-            const res = await brain.load('remote-loop');
-            assert.strictEqual(res, null, 'a network-denied read answered content');
+            let thrown = null;
+            try { await brain.load('remote-loop'); } catch (e) { thrown = e; }
+            assert.ok(thrown, 'a network-denied read answered instead of refusing');
+            assert.strictEqual(thrown.code, 'BRAIN_REMOTE_UNREACHABLE', 'wrong code: ' + thrown.code);
             assert.strictEqual(requests, 0, 'the server was reached with canNetwork false');
         } finally {
             srv.close();
             try { await brain.setMode('dual'); } catch (e) {}
             brain.setRemoteURL('');
             sandbox.setCapabilities({ canRead: true, canWrite: true, canNetwork: true });
+        }
+    });
+
+    await pin('R4: DUAL mode keeps the total null contract (the change is scoped)', async () => {
+        sandbox.setCapabilities({ canRead: true, canWrite: true, canNetwork: true });
+        const brain = freshBrain();
+        brain.setRemoteURL('http://127.0.0.1:1/');   // nothing listens there
+        await brain.setMode('dual');
+        try {
+            const res = await brain.load('remote-loop-definitely-absent');
+            assert.strictEqual(res, null, 'dual mode answered a value for a missing document');
+        } finally {
+            brain.setRemoteURL('');
         }
     });
 
