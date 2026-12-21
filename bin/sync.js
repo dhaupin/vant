@@ -120,23 +120,10 @@ function resolveTargetBranch(flags = {}) {
  * Load config
  */
 function loadConfig() {
-    const config = {};
-    const configPath = CONFIG_PATH;
-    
-    if (!fs.existsSync(configPath)) {
-        return config;
-    }
-    
-    const content = fs.readFileSync(configPath, 'utf8');
-    content.split('\n').forEach(line => {
-        const trimmed = line.trim();
-        if (trimmed && !trimmed.startsWith('#') && trimmed.includes('=')) {
-            const [key, value] = trimmed.split('=');
-            config[key.trim()] = value.trim();
-        }
-    });
-    
-    return config;
+    // (T1051) ONE resolver: lib/sync-readiness parses the same file for the
+    // surfaces that ADVISE `vant sync pull` (bin/start.js), so the advice and
+    // the door can never disagree about whether sync is configured.
+    return require('../lib/sync-readiness').readIniConfig(CONFIG_PATH);
 }
 
 /**

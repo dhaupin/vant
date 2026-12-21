@@ -1,8 +1,20 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 206,
+  "_headingCount": 207,
   "entries": [
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the first command a new install was told to run was a guaranteed refusal",
+      "sections": [
+        {
+          "name": "Round 330: `vant start` advised `vant sync pull` on an install with nothing configured (T1051-VANT-QSWQQ)",
+          "items": []
+        }
+      ]
+    },
     {
       "kind": "release",
       "version": "0.8.6",

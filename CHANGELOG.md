@@ -4,6 +4,16 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - the first command a new install was told to run was a guaranteed refusal
+
+### Round 330: `vant start` advised `vant sync pull` on an install with nothing configured (T1051-VANT-QSWQQ)
+
+`vant sync pull` needs BOTH halves - `GITHUB_REPO` in `config.ini` and `GITHUB_TOKEN` - and answers a refusal when either is absent. On a fresh install both are absent, and `vant start` printed `Run "vant sync pull" manually when ready` anyway, so the first command a new user was told to run could only refuse.
+
+`lib/sync-readiness.js` is the one resolver now (`syncConfigured()` / `readIniConfig()`), and it is the DOOR's resolver, not a second opinion: the config layer never parses `config.ini` (it loads `vant.config.js` + the `VANT_*` env), so a check that asked it would answer `null` for a repo `vant sync pull` happily reads. `bin/sync.js` `loadConfig()` now calls the same module, with the door's own `CONFIG_PATH` override, so the advice and the door can never disagree. `bin/start.js` prints the sync advice only when it is ready, and otherwise names the missing halves and where they live.
+
+Pins: `tests/sync-readiness.test.js` - R3 fails against the pre-fix bin (start advised a refusal), R4 is the control that a configured install keeps the advice, R1/R2 grade the resolver (both halves named; a commented ini key is not a value).
+
 ## [0.8.6] - a typo became a durable record, because a flag was accepted as a value
 
 ### Round 329: `--anything` was taken as the positional value by 30 bins (T1050)
