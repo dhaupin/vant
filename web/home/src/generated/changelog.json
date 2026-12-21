@@ -1,8 +1,23 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 191,
+  "_headingCount": 192,
   "entries": [
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the status row that said \"verified\" over an unverified ballot",
+      "sections": [
+        {
+          "name": "Round 315: consensus reported its guarantees as literals (T1035; vant#828)",
+          "items": [
+            "`verified` is a claim about the ballots in the ledgers, and the module MEASURES the opposite per tally - `tally()` counts `unverifiedBallots` (a ballot whose signature this node could not check), and the four-node mesh pilot recorded it at 1 on an honest pull. The row said \"verified\" over a ledger that recorded an unverified ballot.",
+            "`middleware: {vaf, qos, sandbox}` claimed consensus runs three layers it does not run: `lib/pipeline.js` runs them for the CALLER, and a caller that skips the pipeline gets none of it. `getStatus().middleware` was the size of a hardcoded Set (always 5)."
+          ]
+        }
+      ]
+    },
     {
       "kind": "release",
       "version": "0.8.6",

@@ -4,6 +4,19 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - the status row that said "verified" over an unverified ballot
+
+### Round 315: consensus reported its guarantees as literals (T1035; vant#828)
+
+`consensus.getStatus()` answered `verified: true, crypto: true, qosEnforced: true`, and `getLayerStatus()` answered `middleware: { vaf: true, qos: true, sandbox: true }`. All constants:
+
+- `verified` is a claim about the ballots in the ledgers, and the module MEASURES the opposite per tally - `tally()` counts `unverifiedBallots` (a ballot whose signature this node could not check), and the four-node mesh pilot recorded it at 1 on an honest pull. The row said "verified" over a ledger that recorded an unverified ballot.
+- `middleware: {vaf, qos, sandbox}` claimed consensus runs three layers it does not run: `lib/pipeline.js` runs them for the CALLER, and a caller that skips the pipeline gets none of it. `getStatus().middleware` was the size of a hardcoded Set (always 5).
+
+Now measured: `crypto` (agent-keys exports sign/verify), `qosEnforced` (qos exports the counter pair), `ballots`/`unverifiedBallots`/`verified` (counted across every ledger), `capabilities` as data, `middleware: 'caller-pipeline'`, and the design invariants (`dedupe: 'per-agent'`, `signatures: 'required'`) named as `design` so a fact of the design stops impersonating a measurement.
+
+Pins: `tests/consensus-status-truth.test.js` (C1-C5; five of six fail against the pre-fix module - C4b masks `agent-keys` in a child and requires `crypto` to answer false, which a literal cannot do).
+
 ## [0.8.6] - the same truncation, on the two files whose loss cannot be undone
 
 ### Round 314: secret shares, the lock proof and brain notes (T1034; vant#827)
