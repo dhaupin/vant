@@ -22,8 +22,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 **A receipt said `null` for when the stone was minted.** `lib/resume.js` read the mtime off a candidate property the collector never set. It now reports the stone's own recorded timestamp, which is what a receipt is for: a copy, a restore or a checkout rewrites mtime.
 
+**CI found the last one, and it was the tree itself.** `horcrux-verify` and `horcrux-decode-refusal` went red on the first push of this round and green locally, because the path wall blocks every absolute path under `/home/` - and a GitHub runner's checkout IS `/home/runner/work/vant/vant`. So `vant horcrux create /home/runner/.../stone.svg` refused on every runner and on every developer machine whose checkout lives under `~`, while the same command passed on a `/workspace` box. The install this code belongs to is not a system path: the wall now exempts absolute paths inside the install root (and an explicit `VANT_ROOT`) from the sensitive-prefix list, computed on the NORMALIZED path so `<root>/../../x` normalizes out of the tree and stays blocked. The cwd is deliberately not a root - the library lane keeps round 57's wall for everything outside the install, and an operator's typed destination still rides `trustedOutputPath`.
+
 - Codes: `HORCRUX_SCAN_INCOMPLETE` (409).
-- Pins: `tests/stone-secrets.test.js` 17/17 (P12-P17 new), `tests/resume-contract.test.js` 15/15 (R12, R14 new), `tests/horcrux-decode-refusal.test.js` 4/4 (new), `tests/scan-leaks.test.js` (placeholder blindness).
+- Pins: `tests/stone-secrets.test.js` 17/17 (P12-P17 new), `tests/resume-contract.test.js` 15/15 (R12, R14 new), `tests/horcrux-decode-refusal.test.js` 4/4 (new), `tests/scan-leaks.test.js` (placeholder blindness), `tests/audit-round57-horcruxpath.test.js` 10/10 (L5-L7 new: an install under a blocked prefix is writable, the wall outside it is intact, and the mint writes).
 - Docs: [Resume Contract](/vant/memory/resume-contract) gains the unreadable/not-graded states; the CLI reference names the new refusals.
 
 ### Round 298: Three things a stone has to be able to say (T1013/T1014/T1015, vant#792)

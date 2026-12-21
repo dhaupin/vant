@@ -13,7 +13,7 @@
           "name": "Round 299: The honest states (T1016, vant#792 cont.)",
           "items": [
             "Codes: `HORCRUX_SCAN_INCOMPLETE` (409).",
-            "Pins: `tests/stone-secrets.test.js` 17/17 (P12-P17 new), `tests/resume-contract.test.js` 15/15 (R12, R14 new), `tests/horcrux-decode-refusal.test.js` 4/4 (new), `tests/scan-leaks.test.js` (placeholder blindness).",
+            "Pins: `tests/stone-secrets.test.js` 17/17 (P12-P17 new), `tests/resume-contract.test.js` 15/15 (R12, R14 new), `tests/horcrux-decode-refusal.test.js` 4/4 (new), `tests/scan-leaks.test.js` (placeholder blindness), `tests/audit-round57-horcruxpath.test.js` 10/10 (L5-L7 new: an install under a blocked prefix is writable, the wall outside it is intact, and the mint writes).",
             "Docs: [Resume Contract](/vant/memory/resume-contract) gains the unreadable/not-graded states; the CLI reference names the new refusals."
           ]
         },

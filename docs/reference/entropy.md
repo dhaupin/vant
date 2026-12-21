@@ -29,6 +29,8 @@ LLMs are token-limited. Loading 60+ brain files on startup is expensive. Entropy
 
 Input and output paths go through the VAF path gate (`lib/vaf.js checkPathTraversal`): **operate inside the repository tree**. Paths typed as system locations (`/tmp/`, `/home/`, `/etc/`, `/var/`, `/bin/`, `/opt/`, `/boot/`, `/dev/`, `/sys/`, `/proc/`, `/snap/`, `/lib*`), Windows drive letters, `~`/`$HOME` expansions, encoded traversal (`%2e%2e`, double-encoding), or anything containing `..` are blocked with `SECURITY_PATH_TRAVERSAL`.
 
+The install this code was loaded from is exempt from the system-location list: a checkout that itself lives under `/home/` (a CI runner's `/home/runner/work/...`, a developer's `~/src/vant`) is the repository tree, not a system location, so an absolute path inside it is allowed. The exemption is decided on the normalized path, so `<install>/../../elsewhere` normalizes out of the tree and is still blocked, and the current directory is not treated as a root.
+
 In practice, the compression examples below must use files under `models/`, `docs/`, or the repo root, not `/tmp` scratch files. Use a project-local working directory if you need scratch space.
 
 This gate is deliberate and shared with every other CLI input path; do not file it as a bug.

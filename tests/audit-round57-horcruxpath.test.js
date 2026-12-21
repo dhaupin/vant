@@ -35,7 +35,7 @@ const os = require('os');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
-const { runNode, runBin } = require('./_child');
+const { runNode, runBin, spawnCollect } = require('./_child');
 const SCRATCH_BRAIN = require('./scratch-brain').scratchBrain(
     'r57horc' + Date.now().toString(36)
 );
@@ -186,6 +186,78 @@ async function main() {
         assert(/traversal/i.test(String(err.stderr || '')), 'the refusal does not name traversal: ' + String(err.stderr || '').slice(-200));
         assert(!fs.existsSync(path.join(ROOT, '..', 'r57-cli-escape.svg')), 'an escaping path was written');
     });
+
+    // ---------------------------------------------------------------- L5/L6
+    // An INSTALL that lives under a blocked prefix is still the tree the tool
+    // was asked to operate on: a CI runner's /home/runner/work/..., a
+    // developer's ~/src/vant. Before this fix the library lane refused every
+    // absolute path inside such an install, so `horcrux-verify` and
+    // `horcrux-decode-refusal` were red on every GitHub runner and green only
+    // on a /workspace machine. The pin recreates that shape without copying the
+    // tree: a symlink under the home dir, loaded with --preserve-symlinks, so
+    // the module's own __dirname sits under /home.
+    let HOME_LINK = null;
+    try {
+        HOME_LINK = path.join(os.homedir(), 'vant-r57-install-' + process.pid);
+        rmrf(HOME_LINK);
+        fs.symlinkSync(ROOT, HOME_LINK, 'dir');
+    } catch (e) {
+        console.log('  - L5/L6/L7 skipped (home is not writable: ' + (e && e.code) + ')');
+        HOME_LINK = null;
+    }
+    if (HOME_LINK) {
+        const linkedVaf = path.join(HOME_LINK, 'lib', 'vaf.js');
+        const runProbe = async (script) => parse((await spawnCollect(process.execPath,
+            ['--preserve-symlinks', '--preserve-symlinks-main', '-e', script],
+            { label: 'r57-home-probe', cwd: HOME_LINK, timeoutMs: 60000 })).stdout);
+
+        await test('L5 an absolute path INSIDE an install under a blocked prefix is allowed', async () => {
+            const out = await runProbe(`
+                const path = require('path');
+                const vaf = require(${JSON.stringify(linkedVaf)});
+                const install = ${JSON.stringify(HOME_LINK)};
+                console.log('R57:' + JSON.stringify({
+                    inside: vaf.checkPathTraversal(path.join(install, 'models', 'private', 'x.svg')),
+                    outside: vaf.checkPathTraversal(path.join(install, '..', 'r57-outside.svg')),
+                    system: vaf.checkPathTraversal('/etc/passwd')
+                }));
+            `);
+            assert(!out.inside.blocked, 'an in-install absolute path was blocked: ' + out.inside.reason);
+        });
+
+        await test('L6 the wall outside that install is intact', async () => {
+            const out = await runProbe(`
+                const path = require('path');
+                const vaf = require(${JSON.stringify(linkedVaf)});
+                const install = ${JSON.stringify(HOME_LINK)};
+                console.log('R57:' + JSON.stringify({
+                    outside: vaf.checkPathTraversal(path.join(install, '..', 'r57-outside.svg')),
+                    system: vaf.checkPathTraversal('/etc/passwd')
+                }));
+            `);
+            assert(out.outside.blocked, 'a path outside the install was allowed');
+            assert(out.system.blocked, '/etc/passwd was allowed');
+        });
+
+        await test('L7 the end-to-end mint writes an absolute in-install stone (the CI shape)', async () => {
+            const stone = path.join(HOME_LINK, 'models', 'private', SCRATCH_BRAIN, 'r57-home.svg');
+            rmrf(stone);
+            const out = await runProbe(`
+                const transform = require(${JSON.stringify(path.join(HOME_LINK, 'lib', 'transform.js'))});
+                (async () => {
+                    await transform.toHorcrux(${JSON.stringify(stone)}, {
+                        password: 'round57pw', brains: [${JSON.stringify(SCRATCH_BRAIN)}]
+                    });
+                    console.log('R57:' + JSON.stringify({ wrote: true }));
+                })().catch((e) => console.log('R57:' + JSON.stringify({ threw: true, code: e && e.code, message: e && e.message })));
+            `);
+            assert(!out.threw, 'the mint refused: ' + (out.code || '') + ' ' + (out.message || ''));
+            assert(fs.existsSync(stone), 'no stone was written at ' + stone);
+            rmrf(stone);
+        });
+
+        rmrf(HOME_LINK);
+    }
 
     rmrf(TMP);
     console.log('\n' + passed + ' passed, ' + failures.length + ' failed');
