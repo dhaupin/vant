@@ -61,25 +61,29 @@ Usage:
 
 Options:
   -h, --help     Show this help
-  -s, --stdio   Run in stdio mode (for AI agents)
-  -S, --server  Run as HTTP server (default)
-  -p, --port    Port for server mode (default: 3457)
+  -s, --stdio    Read one JSON or YAML request from stdin, write one response, exit
+  -S, --server   Run as HTTP server (default)
+  -p, --port     Port for server mode (default: 3457)
 
 Environment:
   VANT_MCP_PORT    Port (default: 3457)
-  GITHUB_TOKEN    GitHub auth for sync
+  VANT_MCP_BIND    Bind address (default: 127.0.0.1)
+  VANT_TOOL_TIER   Exposed tier: core (default), extended, or all
+  GITHUB_TOKEN     GitHub auth for sync
 
 Authentication:
   MCP requires an API key only when mcp.requireKey / VANT_MCP_REQUIRE_KEY is true.
-  Set the key with mcp.apiKey or VANT_MCP_API_KEY.
+  The canonical key env is VANT_AUTH_KEY; VANT_API_KEY and VANT_MCP_API_KEY are
+  deprecated aliases that still work and warn once.
   Pass key via header: X-API-Key: <key> or Authorization: Bearer <key>
+  A habitat token, guest token, or operator seat token also satisfies the door.
 
   Set key in config:
     vant config set mcp.requireKey true
     vant config set mcp.apiKey "your-secret-key"
 
   Or environment:
-    export VANT_MCP_API_KEY=your-secret-key
+    export VANT_AUTH_KEY=your-secret-key
     export VANT_MCP_REQUIRE_KEY=true
 
 TTL (Time-To-Live):

@@ -79,7 +79,7 @@ The MCP door has no built-in TLS listener. For remote access, bind it to loopbac
 
 ## Tool Tiers
 
-A fresh install exposes only the read-only `core` tier. The MCP HTTP door lists and runs only exposed tools. A hidden tool answers the same `{ "error": "not found", "tool": "..." }` result as an unknown tool, so the door does not reveal whether a hidden tool exists.
+A fresh install exposes only the `core` tier. The MCP HTTP door lists and runs only exposed tools. A hidden tool answers the same `{ "error": "not found", "tool": "..." }` result as an unknown tool, so the door does not reveal whether a hidden tool exists.
 
 | Tier | How it is exposed |
 |------|-------------------|
@@ -98,7 +98,7 @@ vant tools enable --grant vant_lock
 
 The current tree has 354 registered tools: 15 core, 280 extended, and 59 admin. The registry grows over time, so use `vant tools list --json` for the live counts. The full catalog is in [MCP Tools Reference](/vant/reference/mcp-tools).
 
-The current core tier is `brain_read`, `brain_list`, `brain_current`, `brain_stack`, `brain_load`, `brain_migration_status`, `vant_health`, `vant_boot_status`, `vant_sandbox_status`, `vant_island_status`, `vant_framework_status`, `vant_config_get`, `vant_sync_status`, `escrow_status`, and `compute_status`.
+The current core tier is `brain_read`, `brain_list`, `brain_current`, `brain_stack`, `brain_load`, `brain_migration_status`, `vant_health`, `vant_boot_status`, `vant_sandbox_status`, `vant_island_status`, `vant_framework_status`, `vant_config_get`, `vant_sync_status`, `escrow_status`, and `compute_status`. Four of these (`brain_current`, `brain_stack`, `vant_boot_status`, and `vant_sync_status`) are classified `write` by the door name classifier, so the core tier is not a read-only guarantee.
 
 ## Authentication
 
@@ -165,7 +165,7 @@ The pipeline and payload rules are shared with the CLI and REST surfaces. See [T
 
 ## Core Tool Examples
 
-The core tier is read-only and works without extra tool enablement.
+The core tools below work without extra tool enablement. Four core tools are write-class by the door name classifier; see [Tool Tiers](#tool-tiers).
 
 ### Read a brain file
 

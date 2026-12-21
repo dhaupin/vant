@@ -37,7 +37,7 @@ An enable or disable writes `tool:tier:enable` / `tool:tier:disable` to the audi
 
 **No oracle.** A tool outside the exposed set answers EXACTLY as an unknown tool: `{ "error": "not found", "tool": "<name>" }`, with the same HTTP status. A client cannot use the door to learn whether a hidden tool exists.
 
-**Boundary.** The MCP HTTP door (`/mcp/exec`, `/mcp/tools`, `/tools`) is tiered. In-process `mcp.execute()` stays whole for the CLI, the agent crew and the test suites. The stdio lane (`bin/mcp.js`) and the REST `/mcp/exec` route (`lib/api.js`) call `mcp.execute` directly and are not tiered yet; both are named gaps, not claimed.
+**Boundary.** The MCP HTTP door (`/mcp/exec`, `/mcp/tools`, `/tools`), the one-shot stdio lane (`bin/mcp.js`), and the REST-face `/mcp/exec` route (`lib/api.js` `startMCP`) all apply the tier gate. A hidden tool gets the same `not found` answer as an unknown one. In-process `mcp.execute()` stays whole for the CLI, the agent crew and the test suites.
 
 **Guest labels.** `/tools` and `/mcp/tools` include each tool's door guest classification as `guestClass` (`read`, `write`, or `admin`) from `lib/guests.classifyTool`. Operator-seat tokens also add `allowed: true/false`. Non-operator dashboard panels treat only `guestClass: "read"` tools as usable reads and gate write-class reads behind the operator seat.
 

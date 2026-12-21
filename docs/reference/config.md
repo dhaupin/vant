@@ -191,7 +191,7 @@ vant config egress redact openai # allow|redact|block, per provider
 vant config egress block         # global egress.mode
 ```
 
-MCP auth is optional on loopback. Set `mcp.requireKey true` and `mcp.apiKey` (or `VANT_MCP_REQUIRE_KEY=true` and `VANT_MCP_API_KEY`) before exposing the MCP port beyond loopback. Clients send `X-API-Key: <key>` or `Authorization: Bearer <key>`.
+MCP auth is optional on loopback. Set `mcp.requireKey true` and `mcp.apiKey` (or `VANT_MCP_REQUIRE_KEY=true` and `VANT_AUTH_KEY`) before exposing the MCP port beyond loopback. `VANT_API_KEY` and `VANT_MCP_API_KEY` are deprecated aliases for `VANT_AUTH_KEY`. Clients send `X-API-Key: <key>` or `Authorization: Bearer <key>`.
 
 ---
 

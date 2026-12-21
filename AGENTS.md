@@ -3746,3 +3746,13 @@ Three stale claims survived the code fix and the earlier docs pass:
 ### Stale refs make `tests/history-paths.test.js` fail in an old clone
 
 `node scripts/history-paths.js --check` scans `git log --all`. This shared clone still carries pre-rewrite local branches, stale `origin/*` tracking refs, `refs/original/*`, a stash, and old tags. That makes the gate report 49 private paths while the real remote is clean. Measured: a fresh fetch of every remote head and tag (111 branches, 2 tags) has 0 private paths; `node scripts/history-paths.js --repo /tmp/vant-clean-clone --check` scanned 4433 paths with 0 private and exited 0. Do not add baseline entries or rewrite shared refs to silence this. Use a fresh bare repository and `--from`, as `docs/security/history-paths.md` now documents.
+## Discovery: 2026-12-21 - MCP docs and help truth pass (T1019-DOCS-M7T2H)
+
+Four MCP claims in docs and help had drifted from the code:
+
+- `docs/runtime/mcp.md` called the `core` tier read-only. `_isMcpWriteMethod` marks four core tools as `write`: `brain_current`, `brain_stack`, `vant_boot_status`, and `vant_sync_status`. Both docs pages now name them and say core is not a read-only guarantee.
+- `docs/reference/mcp-tools.md` said the one-shot stdio lane (`bin/mcp.js`) and the REST-face `/mcp/exec` route (`lib/api.js` `startMCP`) were not tiered yet. Both call `mcp.isToolExposed` before `mcp.execute`; the boundary now names all three tiered callers and keeps in-process `mcp.execute()` whole.
+- `bin/mcp.js --help` named only `mcp.apiKey` and deprecated `VANT_MCP_API_KEY`, and omitted `VANT_MCP_BIND` and `VANT_TOOL_TIER`. It now names canonical `VANT_AUTH_KEY`, the deprecated aliases, both env vars, token auth, and the one-shot `--stdio` behavior.
+- `bin/help.js`, `bin/vant.js`, `docs/reference/cli.md`, and `docs/reference/config.md` still led with the deprecated MCP key env name; all now lead with `VANT_AUTH_KEY`.
+
+Verified: `tests/qc-cli-contracts.test.js` 14/14, `tests/tool-tiers.test.js` 5/5, `npm run lint:docs` PASS, `npm run lint:coverage` PASS, and `node --check` on `bin/mcp.js`, `bin/help.js`, and `bin/vant.js` PASS.

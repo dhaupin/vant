@@ -759,7 +759,8 @@ NSC9 Geometric:
   Set:  vant config set mcp.requireKey true
   Key:  vant config set mcp.apiKey "your-secret-key"
   Or:   export VANT_MCP_REQUIRE_KEY=true
-        export VANT_MCP_API_KEY=your-secret-key
+        export VANT_AUTH_KEY=your-secret-key
+  VANT_API_KEY and VANT_MCP_API_KEY remain deprecated aliases for VANT_AUTH_KEY.
   Use:  Header X-API-Key: <key> or Authorization: Bearer <key>
   REST: server auth is optional by default — set VANT_SERVER_AUTH_REQUIRED=1
         + VANT_AUTH_KEY (canonical; VANT_API_KEY is a deprecated alias) to require it
