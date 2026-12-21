@@ -31,7 +31,7 @@ ARG VERSION=0.8.6
 # Base pinned by digest (the multi-arch index, so amd64 and arm64 both
 # resolve): a floating tag can silently change the runtime under a
 # released image. dependabot's docker ecosystem bumps this line weekly.
-FROM node:26-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33
 # Re-declare inside the stage: a pre-FROM ARG is visible to FROM only, so
 # LABEL/ENV ${VERSION} below would otherwise expand to an empty string.
 ARG VERSION
