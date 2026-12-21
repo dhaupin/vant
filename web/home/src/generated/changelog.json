@@ -1,8 +1,20 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 207,
+  "_headingCount": 208,
   "entries": [
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "a tool that cannot be hidden answered success, and two comments pinned a drifting count",
+      "sections": [
+        {
+          "name": "Round 331: `vant tools disable <core>` exited 0, and the catalog size lived in prose (T1052-VANT-NXCDQ)",
+          "items": []
+        }
+      ]
+    },
     {
       "kind": "release",
       "version": "0.8.6",

@@ -87,9 +87,17 @@ function main(argv) {
     if (sub === 'disable') {
         if (!name) usage();
         const out = mcp.disableTool(name, { actor: 'cli' });
-        console.log('tool ' + out.tool + ': tier=' + out.tier
+        const line = 'tool ' + out.tool + ': tier=' + out.tier
             + ' enabled=' + out.enabled + ' exposed=' + out.exposed
-            + ' audited=' + out.audited + (out.core ? ' (core, cannot hide)' : ''));
+            + ' audited=' + out.audited;
+        if (out.refused) {
+            // A refusal is not a success: the operator asked for a state that
+            // cannot exist, and exit 0 told a script the tool was hidden.
+            console.error(line + ' — ' + out.reason);
+            process.exitCode = 1;
+            return;
+        }
+        console.log(line);
         return;
     }
     usage();

@@ -4,6 +4,16 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - a tool that cannot be hidden answered success, and two comments pinned a drifting count
+
+### Round 331: `vant tools disable <core>` exited 0, and the catalog size lived in prose (T1052-VANT-NXCDQ)
+
+`vant tools disable brain_read` printed `enabled=true exposed=true (core, cannot hide)` on **stdout** and exited **0**, so `vant tools disable <core> && deploy` was told the tool was hidden when a core tool is always exposed. `disableTool` now answers `refused: true, code: 'CONFLICT'` with the reason, and the CLI writes the refusal to stderr and exits 1 (the round-25 law: a CLI that refuses must not answer 0).
+
+Two live source comments hard-coded the catalog size (`lib/mcp.js` "A fresh install registered 356 tools", `lib/server.js` "any of the 356 tools") while the surface measured **354** - the round-186l doc-lie class, in the module that owns the census. Both now point at `vant tools list` and name no number.
+
+Pins: `tests/tool-tier-door.test.js` - T1 fails pre-fix (the refusal exited 0 and the tool stayed exposed), T4 fails pre-fix (the hard-coded count), T2 is the control that `--grant` is what exposes an admin tool and `disable` removes it, T3 grades the surface as a census (counts sum to total, total equals the row count, no duplicate names, no stray tier, nothing non-core exposed by default).
+
 ## [0.8.6] - the first command a new install was told to run was a guaranteed refusal
 
 ### Round 330: `vant start` advised `vant sync pull` on an install with nothing configured (T1051-VANT-QSWQQ)
