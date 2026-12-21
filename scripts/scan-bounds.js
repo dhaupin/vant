@@ -142,8 +142,6 @@ const ALLOW = [
     { file: 'lib/webhooks.js', name: 'replaySeen', decision: 'ok', why: 'keyed by ROUTE name (not by request), so the domain is the registered routes' },
 
     // ---- REAL GAPS: reported on every run until a cap lands
-    { file: 'lib/encrypt.js', name: '_nonceUsage', decision: 'gap', why: 'one counter per nonce id, never evicted; a repeating AEAD path grows it for the process life. Sweep on use or cap it' },
-    { file: 'lib/kernel.js', name: '_journal', decision: 'gap', why: 'append-only journal with seq = length + 1; the chain is the record, so the cap belongs in the flush/compaction it does not have' },
 ];
 
 function listJsFiles(target, dirs) {

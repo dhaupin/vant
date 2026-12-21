@@ -4,6 +4,17 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - the bounds census reaches zero, and both remaining caps refuse instead of forget
+
+### Round 309: The journal window and the nonce tracker's cap (T1029; vant#823)
+
+`scripts/scan-bounds.js` carried two KNOWN GAPS after round 304 closed the other seven. Both are now closed, and both are closed the same way: **a cap that REFUSES, never one that forgets**, because the two cheap fixes are fail-open.
+
+- **`lib/encrypt.js` `_nonceUsage`** held one counter per `(key, pinned-salt)` pair and never evicted. A caller pinning a NEW salt per message grew the map without ever approaching the per-key budget. Evicting the oldest would be worse than the leak - a dropped counter reads as 0 on the next message, which is exactly the nonce reuse the budget exists to prevent - so past 4096 distinct pairs a NEW pair is refused `ENCRYPT_NONCE_TRACKING_FULL` (429, no `Retry-After`: waiting does not free a key). An already-tracked salt keeps working. `VANT_GCM_NONCE_TRACK_MAX` lets a suite prove the refusal without minting 4096 keys.
+- **`lib/kernel.js` `_journal`** appended one entry per verb call for the process life, with `seq = length + 1`. Renumbering a compacted journal would give two different records the same `seq`, and `seq` is the record's identity (`basis.at`), so the journal is now a **window over a continuous sequence**: entries fall off the front, `_baseSeq` carries the count, and `census()` reports `entries` (ever appended, unchanged meaning), `window`, `dropped` and `firstSeq`. A `basis.at` that fell off the window is refused `E_NO_DATE` - a dated-in check must not accept a record it can no longer see.
+
+Census after the round: **0 known gaps, 154 proved bounded, 23 reviewed bounded, 0 stale**. Pins: `tests/bounds-last-two.test.js` 6/6 (B1, B3, B4, B5, B6 fail pre-fix; B2 is the control that an existing salt keeps working), and `tests/bounds.test.js` now pins an empty gap list, so a new gap must be added deliberately.
+
 ## [0.8.6] - the library that printed into every CLI's data channel
 
 ### Round 308: `--json` that could not be parsed, and the module that broke it (T1028; vant#822)

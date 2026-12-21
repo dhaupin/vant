@@ -3321,6 +3321,24 @@ exactly the wall round 57 exists to keep.
   mints nothing and writes nothing.
 - `tests/_child.js runNode` returns `stdout` (a STRING), not `{stdout}`.
 
+## Discovery: 2026-12-21 - Round 309 (a cap that forgets is a cap that fails open)
+
+### The two remaining bounds gaps had the same shape, and the same wrong fix
+`_nonceUsage` (a counter per pinned-salt key) and `_journal` (the kernel's append-only chain) were both "unbounded containers", and both have an obvious cheap fix that is WRONG:
+
+| Container | Cheap fix | Why it is fail-open |
+|---|---|---|
+| the nonce counter | evict the oldest entry | an evicted counter reads 0, so the next message under that key reuses a nonce - the exact failure the budget exists to prevent |
+| the journal | renumber after dropping a prefix | `seq` is the record's identity (`basis.at`), so two different records would share a number |
+
+So both now REFUSE at the cap (a new typed 429 for the tracker) or keep the numbering TRUE while bounding the window (`_baseSeq`, `census().dropped`, `firstSeq`). **Law: before you bound a container, ask what the numbers in it MEAN. A cap on a count of rows is a memory fix; a cap on a high-water mark is a correctness decision.**
+
+### A windowed ledger must refuse a basis it can no longer see
+Once the journal is a window, `_isDated(n)` had to become `n > _baseSeq && n <= _baseSeq + length`. Without that, `basis.at: 3` on a compacted journal is "dated-in" for a record that no longer exists - a dated-in check silently attesting to nothing. The pin (B5) asserts the refusal AND that a basis inside the window still attests.
+
+### A suite-facing knob is the only way to prove a 4096-entry cap
+Minting 4096 real pinned-salt keys costs minutes (each encrypt derives a key). `VANT_GCM_NONCE_TRACK_MAX` makes the cap injectable, the same way `VANT_GCM_NONCE_BUDGET` did for the budget; it is registered in `PER_DOMAIN_ENV` because a new env read is an unknown knob until it is. **Law: a cap you cannot reach in a test is a cap you cannot prove - give it a seam, and register the seam.**
+
 ## Discovery: 2026-12-21 - Round 308 (a library that prints is every CLI's bug)
 
 ### The stdout law needed the module as its subject, not the bin

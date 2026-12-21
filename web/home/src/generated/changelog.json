@@ -1,8 +1,23 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 185,
+  "_headingCount": 186,
   "entries": [
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the bounds census reaches zero, and both remaining caps refuse instead of forget",
+      "sections": [
+        {
+          "name": "Round 309: The journal window and the nonce tracker's cap (T1029; vant#823)",
+          "items": [
+            "**`lib/encrypt.js` `_nonceUsage`** held one counter per `(key, pinned-salt)` pair and never evicted. A caller pinning a NEW salt per message grew the map without ever approaching the per-key budget. Evicting the oldest would be worse than the leak - a dropped counter reads as 0 on the next message, which is exactly the nonce reuse the budget exists to prevent - so past 4096 distinct pairs a NEW pair is refused `ENCRYPT_NONCE_TRACKING_FULL` (429, no `Retry-After`: waiting does not free a key). An already-tracked salt keeps working. `VANT_GCM_NONCE_TRACK_MAX` lets a suite prove the refusal without minting 4096 keys.",
+            "**`lib/kernel.js` `_journal`** appended one entry per verb call for the process life, with `seq = length + 1`. Renumbering a compacted journal would give two different records the same `seq`, and `seq` is the record's identity (`basis.at`), so the journal is now a **window over a continuous sequence**: entries fall off the front, `_baseSeq` carries the count, and `census()` reports `entries` (ever appended, unchanged meaning), `window`, `dropped` and `firstSeq`. A `basis.at` that fell off the window is refused `E_NO_DATE` - a dated-in check must not accept a record it can no longer see."
+          ]
+        }
+      ]
+    },
     {
       "kind": "release",
       "version": "0.8.6",

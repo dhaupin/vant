@@ -113,6 +113,10 @@
     "ENCRYPT_NONCE_ROLLBACK": {
       "status": 500
     },
+    "ENCRYPT_NONCE_TRACKING_FULL": {
+      "status": 429,
+      "retryAfter": null
+    },
     "ENTROPY_INPUT_INVALID": {
       "status": 400
     },
