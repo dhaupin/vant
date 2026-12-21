@@ -929,6 +929,17 @@ function showHelp(command) {
 
 // Get command from args
 const args = process.argv.slice(2);
+
+// (vant#824) A FLAG IS NOT A COMMAND. `vant help --json` answered
+// "No help entry for: vant --json", which reads like a missing topic rather
+// than an option this door does not take. Help takes a NAME; a leading dash is
+// a usage refusal on stderr with exit 2 (the round-25 rule: a refusal must not
+// answer 0). `-h`/`--help`/`help` stay the successful requests.
+if (args[0] && String(args[0]).startsWith('-') && !['-h', '--help'].includes(args[0])) {
+    console.error('help: unknown option "' + args[0] + '" (usage: vant help [<command>])');
+    process.exit(2);
+}
+
 const cmd = args[0] || '';
 const target = ALIASES[cmd] || cmd;
 

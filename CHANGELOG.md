@@ -4,6 +4,18 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - an unknown flag was a file name, a command name, and a stone
+
+### Round 310: three doors consumed the flag as data (T1030; vant#824)
+
+A typo'd option was not refused - it was USED. `vant compress --verbose x.md` answered `[Entropy] Compressing: --verbose` (it tried to compress a file by that name), `vant brain-unlock --passwrd x` answered `File not found: --passwrd` (a missing backup, not a missing letter), and `vant help --json` answered `No help entry for: vant --json` (a missing topic). Every one reads like the world is wrong rather than the command line.
+
+All three now refuse the way the house refuses: `unknown option "<flag>"` on **stderr**, exit **2**, and the usage hint. `-h`/`--help` stay the successful requests.
+
+The census that found them is derived, not listed: `tests/cli-refusal-census.test.js` already spawned every bin with an unknown word and `--help`; it now also spawns every bin with `--definitely-not-a-flag-xyz` and fails when the flag comes back in the output anywhere except inside a refusal that QUOTES it. Pre-fix it names `brain-unlock.js` and `compress.js`; the probe costs 2s on top of the 35s the suite already takes.
+
+- `docs/reference/cli.md`'s exit-code section states the rule, so the next bin that takes a path as its first positional has the contract in front of it.
+
 ## [0.8.6] - the bounds census reaches zero, and both remaining caps refuse instead of forget
 
 ### Round 309: The journal window and the nonce tracker's cap (T1029; vant#823)

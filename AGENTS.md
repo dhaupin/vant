@@ -3321,6 +3321,26 @@ exactly the wall round 57 exists to keep.
   mints nothing and writes nothing.
 - `tests/_child.js runNode` returns `stdout` (a STRING), not `{stdout}`.
 
+## Discovery: 2026-12-21 - Round 310 (a flag is not a value)
+
+### The class: the positional slot accepts a flag
+Three bins read their first positional as a PATH or a NAME and never asked whether it began with a dash, so a typo'd option became data:
+
+| Command | Answer | What it reads like |
+|---|---|---|
+| `vant compress --verbose x.md` | `[Entropy] Compressing: --verbose` | a broken input path |
+| `vant brain-unlock --passwrd x` | `File not found: --passwrd` | a missing backup |
+| `vant help --json` | `No help entry for: vant --json` | a missing topic |
+
+The refusal is three lines (`unknown option "<flag>"` on stderr, exit 2, usage hint) and it is the difference between "the world is wrong" and "your command line is wrong". **Law: any bin that takes a path or a name in the first positional slot must refuse a leading dash explicitly - the shell convention is not inherited by a hand-rolled parser.**
+
+### The detector is the echo
+A flag that was EATEN comes back in the output as a value; a flag that was REFUSED comes back quoted by a refusal ("unknown option ..."). One string search, two verdicts, and the exclusion list (`unknown|invalid|not a|unrecognized|usage`) is what separates them. That probe now rides the existing per-bin census for 2s, because the census already spawns every bin twice.
+
+### Two sweeps that came back clean (record them, they are receipts)
+- **Documented `--json` verbs parse.** 31 (bin, verb) pairs derived from each bin's own usage text: 13 parse, 18 need arguments (exit 2, skipped honestly), 0 emitted non-JSON. `vant security audit` always prints JSON followed by a human summary - undocumented for `--json`, so not a broken promise, but a consumer that pipes its stdout gets a trailing line.
+- **Refusals on stdout are the norm, not the exception**: 75 of 145 bins write their usage screen to stdout on an invalid flag. That is a house-wide convention question (usage screens are conventionally stdout for `--help`), so it is recorded as a measurement, not churned in one round.
+
 ## Discovery: 2026-12-21 - Round 309 (a cap that forgets is a cap that fails open)
 
 ### The two remaining bounds gaps had the same shape, and the same wrong fix

@@ -89,6 +89,13 @@ Uses lib/secret for password management:
         return;
     }
     
+    // (vant#824) A FLAG IS NOT A STONE. `vant brain-unlock --passwrd x` used to
+    // treat "--passwrd" as the horcrux path and answer "File not found", which
+    // reads like a missing backup rather than a typo'd option.
+    if (args[0] && String(args[0]).startsWith('-')) {
+        console.error('brain-unlock: unknown option "' + args[0] + '" (see `vant brain-unlock --help`)');
+        process.exit(2);
+    }
     const svgFile = args[0] || _defaultHorcrux();
     if (!fs.existsSync(svgFile)) {
         console.error('File not found:', svgFile);

@@ -20,7 +20,14 @@
  *   2. `--help` still exits 0 (help is a successful request);
  *   3. the bins that legitimately take a POSITIONAL value first (a search term,
  *      a file, a brain name) are named in POSITIONAL_FIRST with the reason, and
- *      a stale entry fails - a reviewed allowlist, not a skip.
+ *      a stale entry fails - a reviewed allowlist, not a skip;
+ *   4. (vant#824) an unknown FLAG is never consumed as a VALUE. A bin that
+ *      reads a path (or a name) from its first positional slot used to take
+ *      `--verbose` as a file name and answer "File not found: --verbose" -
+ *      which reads like a missing file, not a typo'd option. Measured: three
+ *      bins did it (compress, brain-unlock, help). The probe echoes the flag
+ *      back only when the bin treated it as data; a refusal that QUOTES the
+ *      flag ("unknown option ...") is the correct answer and is not flagged.
  *
  * Cost: ~145 children at 8-way concurrency, ~10s on an idle box. The pool is
  * bounded and every child carries a killer timer.
@@ -42,6 +49,8 @@ const CONCURRENCY = 8;
  * is then legitimate input and exit 0 is the documented behaviour.
  * Key: file name. Value: why.
  */
+const FLAG = '--definitely-not-a-flag-xyz';
+
 const POSITIONAL_FIRST = {
     'changelog.js': 'renders the changelog; extra args are ignored, there is no verb table',
     'clean.js': 'runs the cleaner; the documented flags are the surface, a stray word is ignored',
@@ -126,15 +135,25 @@ async function runAll(jobs) {
     for (const file of bins) {
         jobs.push({ file, argv: ['frobnicate-xyz'], kind: 'unknown' });
         jobs.push({ file, argv: ['--help'], kind: 'help' });
+        jobs.push({ file, argv: [FLAG], kind: 'flag' });
     }
     const results = await runAll(jobs);
 
     const badRefusal = [];
     const badHelp = [];
-    for (let i = 0; i < jobs.length; i += 2) {
+    const badFlagValue = [];
+    for (let i = 0; i < jobs.length; i += 3) {
         const file = jobs[i].file;
         const unknown = results[i];
         const help = results[i + 1];
+        const flag = results[i + 2];
+        if (!flag.timedOut && flag.out.includes(FLAG)) {
+            // "unknown option/invalid/usage" lines are the refusal quoting the
+            // flag; anything else means the bin used it as data.
+            const usedAsValue = flag.out.split('\n')
+                .filter((l) => l.includes(FLAG) && !/unknown|invalid|not a|unrecognized|usage|no help entry/i.test(l));
+            if (usedAsValue.length) badFlagValue.push(file + ' :: ' + usedAsValue[0].trim().slice(0, 90));
+        }
         if (unknown.timedOut) continue;
         const answeredWithUsage = /\busage\b/i.test(unknown.out) || /unknown (action|command|subcommand|option)/i.test(unknown.out);
         if (unknown.code === 0 && answeredWithUsage && !POSITIONAL_FIRST[file]) {
@@ -160,12 +179,17 @@ async function runAll(jobs) {
         // still answer an unknown word with exit 0 (the exemption is only for
         // that), otherwise the reason is fiction.
         const unused = [];
-        for (let i = 0; i < jobs.length; i += 2) {
+        for (let i = 0; i < jobs.length; i += 3) {
             const file = jobs[i].file;
             if (!POSITIONAL_FIRST[file]) continue;
             if (results[i].code !== 0) unused.push(file + ' (exit ' + results[i].code + ' on an unknown word - drop the exemption)');
         }
         assert.deepStrictEqual(unused, [], unused.join('; '));
+    });
+
+    test('no bin consumes an unknown FLAG as a value', () => {
+        assert.deepStrictEqual(badFlagValue, [],
+            'these bins treated an unknown flag as data: ' + badFlagValue.join(' | '));
     });
 
     console.log('\n=== cli refusal census: ' + passed + ' passed, ' + failed + ' failed ===');

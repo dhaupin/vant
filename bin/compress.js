@@ -70,6 +70,15 @@ Examples:
     process.exit(0);
 }
 
+// (vant#824) AN UNKNOWN FLAG IS NOT A FILE NAME. `vant compress --verbose x.md`
+// used to try to compress a file called "--verbose" and report
+// "[Entropy] Compressing: --verbose", so a typo'd option looked like a broken
+// input path. A leading dash in the positional slot is a refusal, not a value.
+if (args[0].startsWith('-')) {
+    console.error('compress: unknown option "' + args[0] + '" (see `vant compress --help`)');
+    process.exit(2);
+}
+
 // Parse flags
 let inputPath = args[0];
 let outputDir = 'models/latent';

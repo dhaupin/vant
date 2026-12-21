@@ -1,8 +1,22 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 186,
+  "_headingCount": 187,
   "entries": [
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "an unknown flag was a file name, a command name, and a stone",
+      "sections": [
+        {
+          "name": "Round 310: three doors consumed the flag as data (T1030; vant#824)",
+          "items": [
+            "`docs/reference/cli.md`'s exit-code section states the rule, so the next bin that takes a path as its first positional has the contract in front of it."
+          ]
+        }
+      ]
+    },
     {
       "kind": "release",
       "version": "0.8.6",
