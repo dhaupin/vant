@@ -606,7 +606,10 @@ vant cron status               # runs/failures/timeouts/refusals/overlaps/inFlig
 vant clean --dry-run            # Preview without changes (self-grants write
                                 # on a fresh sandbox, like vant snapshot)
 vant clean logs                 # Clean logs only
-vant clean tmp
+vant clean tmp                 # scratch dirs, vant-* files in the OS temp dir,
+                               # and stale atomic-write temps (.<name>.<uuid>.tmp)
+                               # left behind by a killed write; only once older
+                               # than clean.tmpAgeHours (default 24h)
 vant clean cache
 vant clean prune
 vant clean all

@@ -1,8 +1,20 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 194,
+  "_headingCount": 195,
   "entries": [
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the residue a crash leaves, and the sweep nobody owned",
+      "sections": [
+        {
+          "name": "Round 318: `vant clean tmp` sweeps stale atomic-write temps (T1039)",
+          "items": []
+        }
+      ]
+    },
     {
       "kind": "release",
       "version": "0.8.6",

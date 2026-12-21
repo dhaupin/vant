@@ -4,6 +4,16 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - the residue a crash leaves, and the sweep nobody owned
+
+### Round 318: `vant clean tmp` sweeps stale atomic-write temps (T1039)
+
+`lib/primitives.atomicWriteFile` is temp + fsync + rename and its own header says a crash can leave the temp behind: `.<basename>.<uuid>.tmp` beside the target. Nothing ever removed one. Round 317 found three in `docs/` - left by an interrupted `bin/docs-build.js` - and the only reason they went away was a test sweeping up after its own kill probe; on an operator's machine they would sit there until someone looked.
+
+`vant clean tmp` now sweeps them: matched on the primitive's own shape (a v4 uuid between the dots, so a user's `.foo.tmp` is never touched), gated on `clean.tmpAgeHours` (a temp a LIVE write is holding right now is too fresh), never walking `node_modules`, `.git`, `dist`, `coverage`, `.agent_tmp` or `.locks`, and depth-bounded at six. `--dry-run` names every one it would remove.
+
+Pins: `tests/clean-atomic-temps.test.js` (7) drives the REAL `bin/clean.js` in a copied tree (bin + lib + package.json, because a fixture without `package.json` cannot load the sandbox and the gate correctly fails closed). Three of the seven fail against the pre-fix bin - the ones that require an actual removal; the fresh-temp, non-matching-dotfile, `node_modules` and depth-bound pins are the over-reach controls.
+
 ## [0.8.6] - the pins that could not fail
 
 ### Round 317: seven suites whose async pins never ran, and the residue they spilled (T1037; vant#830)

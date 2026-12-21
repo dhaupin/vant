@@ -334,6 +334,42 @@ async function cleanTmp() {
         skipped++;
     }
 
+    // (vant#830 follow-up) The atomic-write crash residue. `atomicWriteFile`
+    // writes `.<basename>.<uuid>.tmp` beside its target and renames it onto the
+    // target; a SIGKILL between the write and the rename leaves the temp behind
+    // (documented in lib/primitives.js) and NOTHING else ever removes it, so a
+    // crashed run leaves hidden files in docs/ and models/ forever - three were
+    // found in docs/ during round 317, left by an interrupted docs-build.
+    //
+    // The match is the primitive's own shape (a v4 uuid between the dots), so a
+    // user's `.foo.tmp` is never touched, and the age gate keeps a temp that a
+    // LIVE write is holding right now.
+    const installRoot = path.resolve(__dirname, '..');
+    const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'coverage', '.agent_tmp', '.locks']);
+    const ATOMIC_TEMP = /^\..+\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.tmp$/;
+    const walkTemps = (dir, depth) => {
+        if (depth > 6) return;
+        let entries;
+        try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return; }
+        for (const entry of entries) {
+            const full = path.join(dir, entry.name);
+            if (entry.isDirectory()) {
+                if (!SKIP_DIRS.has(entry.name)) walkTemps(full, depth + 1);
+                continue;
+            }
+            if (!entry.isFile() || !ATOMIC_TEMP.test(entry.name)) continue;
+            try {
+                const stats = fs.statSync(full);
+                if (now - stats.mtimeMs < ageMs) { skipped++; continue; }
+                dry(`Would remove stale write temp: ${full}`);
+                if (!flags.dryRun) { fs.unlinkSync(full); cleaned++; }
+            } catch (e) {
+                skipped++;
+            }
+        }
+    };
+    walkTemps(installRoot, 0);
+
     return { cleaned, skipped };
 }
 
