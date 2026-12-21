@@ -16,7 +16,7 @@ require('./scratch-brain').scratchBrain('rb-qc-cli-contracts');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
-const { execFileSync } = require('child_process');
+const { execFileSync, spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const results = { passed: 0, failed: 0 };
@@ -207,6 +207,50 @@ test('qc restore keeps a 0600 config.json at 0600', () => {
         if (before === null) { try { fs.unlinkSync(file); } catch (e) { /* absent */ } }
         else fs.writeFileSync(file, before);
     }
+});
+
+// (T1046) `vant qc` is the first-user battery, and the published artifact
+// (npm-installed `vant-os`) is NOT a git checkout: the git-backed `sync
+// --status` check can never run there, and counting it as a failure made the
+// battery report "1 failed" on every such install. A check that cannot run is
+// a SKIP with a named reason - counted, printed, and never silently a pass.
+test('qc: a non-git install SKIPS the sync check with a reason instead of failing', () => {
+    const os = require('os');
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'qc-nogit-'));
+    try {
+        for (const link of ['bin', 'lib', 'models', 'node_modules']) {
+            fs.symlinkSync(path.join(ROOT, link), path.join(tmp, link), 'dir');
+        }
+        for (const f of ['package.json', 'config.example.ini']) {
+            fs.symlinkSync(path.join(ROOT, f), path.join(tmp, f));
+        }
+        // No .git in tmp: that is the npm-install posture.
+        // spawnSync: the JSON summary is the assertion, and the exit code is
+        // asserted separately (a non-git install must exit 0 - no failure).
+        // --preserve-symlinks: without it node resolves `bin/qc.js` to the real
+        // checkout, ROOT points back at the git tree, and the fixture would
+        // grade the wrong install (it did, on the first attempt).
+        const r = spawnSync('node', ['--preserve-symlinks', '--preserve-symlinks-main',
+            path.join(tmp, 'bin', 'qc.js'), '--json'],
+        { encoding: 'utf8', timeout: 180000, cwd: tmp, env: { ...process.env, VANT_BRAIN: '' } });
+        const out = r.stdout || '';
+        const summary = JSON.parse(out.slice(out.indexOf('{')));
+        if (r.status !== 0) throw new Error('a non-git install exited ' + r.status + ': ' + String(r.stderr).slice(-200));
+        if (summary.failed !== 0) throw new Error('a non-git install failed the battery: ' + JSON.stringify(summary.failures));
+        if (summary.skipped !== 1) throw new Error('expected exactly one skip, got ' + summary.skipped);
+        if (!/git/i.test(summary.skips[0].reason)) throw new Error('the skip reason does not name git: ' + summary.skips[0].reason);
+    } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+});
+
+test('qc: a real checkout still RUNS the sync check (the skip does not mask it)', () => {
+    // The battery may legitimately FAIL a check on a scratch brain; only the
+    // skip lane is under test here, so the exit code is not asserted.
+    const r = spawnSync('node', [path.join(ROOT, 'bin', 'qc.js'), '--json'],
+        { encoding: 'utf8', timeout: 180000, cwd: ROOT });
+    const out = r.stdout || '';
+    const summary = JSON.parse(out.slice(out.indexOf('{')));
+    const skippedSync = (summary.skips || []).some((k) => /sync --status/.test(k.name));
+    if (skippedSync) throw new Error('a git checkout skipped the sync check: ' + JSON.stringify(summary.skips));
 });
 
 console.log(`\n=== QC CLI contract pins: ${results.passed} passed, ${results.failed} failed ===\n`);

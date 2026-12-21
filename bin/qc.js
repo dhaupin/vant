@@ -41,7 +41,9 @@ if (_strayArgs.length) {
 
 let passed = 0;
 let failed = 0;
+let skipped = 0;
 const failures = [];
+const skips = [];
 const cleanupJobs = [];
 
 function cleanup(fn) { cleanupJobs.push(fn); }
@@ -105,16 +107,38 @@ function brainConfigPath() {
     return null;
 }
 
+// A check that CANNOT run here is neither a pass nor a failure: it is a skip
+// with a named reason, counted and printed. The distinction matters for the
+// PUBLISHED artifact - an npm-installed `vant-os` has no `.git`, so the
+// git-backed sync check can never run there, and counting it as a failure made
+// `vant qc` (the first-user battery) report 1 failed on every such install.
+// Silently passing it would be worse: the operator would not learn that `vant
+// sync` will refuse in this install.
+function skip(name, reason) {
+    skipped++;
+    skips.push({ name, reason });
+    if (!asJson) console.log('  \u2298 ' + name + ' — not applicable: ' + reason);
+}
+
 function pin(name, fn) {
     try {
         fn();
         passed++;
         if (!asJson) console.log('  \u2713 ' + name);
     } catch (e) {
+        if (e && e.skip === true) return skip(name, e.reason || e.message);
         failed++;
         failures.push({ name, error: e.message });
         if (!asJson) console.log('  \u2717 ' + name + ' — ' + e.message.split('\n')[0]);
     }
+}
+
+/** Throw this from a pin that cannot run on this tree. */
+function notApplicable(reason) {
+    const e = new Error(reason);
+    e.skip = true;
+    e.reason = reason;
+    return e;
 }
 
 /** Drive the real CLI: fresh process, same interface the operator uses. */
@@ -182,6 +206,13 @@ Usage: vant qc [--json] [-h|--help]\n
 
     // 2. sync --status wiring (#168)
     pin('sync --status: exit 0 + git porcelain', () => {
+        // sync is git-backed, so the check needs a checkout. An npm-installed
+        // vant-os has no .git; say so instead of failing the battery.
+        const inTree = spawnSync('git', ['rev-parse', '--is-inside-work-tree'],
+            { cwd: ROOT, encoding: 'utf8', timeout: 15000 });
+        if (!inTree || String(inTree.stdout || '').trim() !== 'true') {
+            throw notApplicable('this install is not a git checkout, and `vant sync` is git-backed');
+        }
         const r = cli('sync.js', ['--status']);
         assert(r.code === 0, 'exit ' + r.code + ': ' + r.out.slice(-160));
         assert(/On branch/.test(r.out), 'no git porcelain: ' + r.out.slice(0, 80));
@@ -230,7 +261,21 @@ Usage: vant qc [--json] [-h|--help]\n
     const STONE = 'qc-battery-' + process.pid + '-stone.svg';
     cleanup(() => { try { require('fs').unlinkSync(path.join(ROOT, STONE)); } catch (e) {} });
     pin('horcrux: create → inspect (stones stay restorable)', () => {
-        const r1 = cli('horcrux.js', ['create', STONE, 'qc-battery-passphrase']);
+        // A stone must NAME its scope (round 202): an unscoped `horcrux create`
+        // is refused in a multi-brain tree, so this battery could only pass on
+        // a single-brain install. Scope it to the ACTIVE brain, which is the
+        // battery's own subject.
+        const active = (() => {
+            try { return require('../lib/state-store').currentBrain() || 'vant'; } catch (e) { return 'vant'; }
+        })();
+        // --allow-secrets: a booted brain holds `state/agent-keys.json`, and the
+        // seal-time scan (round 299) correctly refuses to seal a credential into
+        // a stone. This battery mints a THROWAWAY stone of the operator's own
+        // brain into a temp path it deletes, which is the same private lane
+        // `lib/backup.js` and `bin/snapshot.js` declare - without it the check
+        // failed on every booted install.
+        const r1 = cli('horcrux.js', ['create', STONE, 'qc-battery-passphrase',
+            '--brains', active, '--allow-secrets']);
         assert(r1.code === 0, 'create exit ' + r1.code + ': ' + r1.out.slice(-160));
         const r2 = cli('horcrux.js', ['inspect', STONE, 'qc-battery-passphrase']);
         assert(r2.code === 0, 'inspect exit ' + r2.code + ': ' + r2.out.slice(-160));
@@ -300,11 +345,16 @@ Usage: vant qc [--json] [-h|--help]\n
         console.log('\n  ✓ brain re-anchored after the battery (its round-trips are the intentional change)');
     }
 
-    const summary = { total: passed + failed, passed, failed, failures, ok: failed === 0 };
+    const summary = { total: passed + failed, passed, failed, skipped, skips, failures, ok: failed === 0 };
     if (asJson) {
         console.log(JSON.stringify(summary, null, 2));
     } else {
-        console.log('\n=== vant qc: ' + passed + ' passed, ' + failed + ' failed ===');
+        console.log('\n=== vant qc: ' + passed + ' passed, ' + failed + ' failed'
+            + (skipped ? ', ' + skipped + ' skipped' : '') + ' ===');
+        if (skipped) {
+            console.log('\nSkipped (not applicable to this install):');
+            skips.forEach((k) => console.log('  - ' + k.name + ': ' + k.reason));
+        }
         if (failed > 0) {
             console.log('\nFailures:');
             failures.forEach((f, i) => console.log('  ' + (i + 1) + '. ' + f.name + '\n     ' + f.error));

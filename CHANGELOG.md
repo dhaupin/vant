@@ -4,6 +4,18 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - the first-user battery failed on installs that are not checkouts, and on any brain holding keys
+
+### Round 325: `vant qc` counted "cannot run here" as "broken", twice (T1046)
+
+`vant qc` is the battery a new user is told to run first. Walked on a tree that is not a checkout and on a booted brain, it reported failures for checks it could never have run:
+
+- **`sync --status` failed on every npm-installed `vant-os`.** The check drives a git-backed surface, and the published artifact has no `.git`, so the battery said "1 failed" on installs where nothing was wrong. A check that cannot run is now a SKIP with a named reason - counted, printed in the summary (`8 passed, 0 failed, 1 skipped`) and in `--json` (`skipped`/`skips[]`), and it names the consequence (`vant sync` will refuse in this install). A skip is never a silent pass: the exit code stays 0 only because nothing failed.
+- **`horcrux: create → inspect` failed on every booted brain.** The stone was minted unscoped, which round 202 correctly refuses in a multi-brain tree, and the seal-time credential scan (round 299) correctly refuses a brain holding `state/agent-keys.json`. The battery now names the active brain (`--brains <active>`) and declares `--allow-secrets` - the same private lane `lib/backup.js` and `bin/snapshot.js` declare, for a throwaway stone in a temp path the battery deletes.
+- **The skip lane needed the right fixture to prove it**: node resolves a symlinked `bin/qc.js` back to the real checkout, so a "non-git install" fixture graded the git tree and reported a false green. The pin runs with `--preserve-symlinks --preserve-symlinks-main`.
+
+Pins: `tests/qc-cli-contracts.test.js` - a non-git install exits 0 with exactly one skip whose reason names git, and a real checkout still RUNS the sync check (so the skip cannot mask it).
+
 ## [0.8.6] - two verdicts for one check, and a FAIL every fresh install printed
 
 ### Round 324: `vant start` said OK over a WARN, and `vant doctor` failed a placeholder (T1045)
