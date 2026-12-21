@@ -78,6 +78,32 @@ pin('V5 a posture bin that prints a usage screen still passes (the screen wins)'
     assert.strictEqual(classify(name, R(1, 'Usage: vant ' + name)).verdict, 'pass');
 });
 
+// (vant#830 follow-up) #827 identified a usage screen by the literal word
+// "usage", so `compute`/`format`/`canvas` - which print `Available: run, eval,
+// list, status` and exit 1 for a bare no-arg - were graded FAILURES, and `ci`
+// plus `ceiling` were red on the tip. The screen is content, not vocabulary.
+pin('V7 a verb-list usage screen passes (the words a usage line uses)', () => {
+    for (const out of ['Available: run, eval, list, status', '\nAvailable: spiral, svg, markdown, share\n']) {
+        const v = classify('compute', R(1, out, ''));
+        assert.strictEqual(v.verdict, 'pass', out + ' graded ' + v.verdict);
+    }
+    // "Use -h for help." is a usage refusal, and it arrives on STDERR
+    const v = classify('rerank', R(1, '', '[Rerank] Missing query. Use -h for help.'));
+    assert.strictEqual(v.verdict, 'pass', 'stderr usage refusal graded ' + v.verdict);
+});
+
+pin('V8 a real failure is still a failure (the widening did not swallow errors)', () => {
+    const v = classify('x', R(1, 'Available: nothing', 'Error: ENOENT: no such file or directory, open /nope'));
+    assert.strictEqual(v.verdict, 'fail', 'a throw with a verb list on stdout passed');
+});
+
+pin('V9 every posture row names a precondition, not a verdict', () => {
+    for (const [name, why] of Object.entries(ci.POSTURE_NONZERO)) {
+        assert.ok(why.length >= 20, name + ' reason too thin: ' + why);
+        assert.ok(/needs|by design|posture|reports|has nothing|cannot/.test(why), name + ' reason names no precondition: ' + why);
+    }
+});
+
 pin('V6 a silent non-zero exit fails with the exit code', () => {
     const v = classify('x', R(7, '', ''));
     assert.strictEqual(v.verdict, 'fail');

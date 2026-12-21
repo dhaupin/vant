@@ -1,8 +1,24 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 195,
+  "_headingCount": 196,
   "entries": [
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the battery that was red on the tip, and the three reasons",
+      "sections": [
+        {
+          "name": "Round 319: `ci` and `ceiling` were red on every push (T1040)",
+          "items": [
+            "**`bin/test-core.js` resolved `test/`, which wave 20 renamed.** `cff2a8c5` (vant#277) moved the repo-root `test/` to `tests/` and carried package.json, the workflow and the ignore files with it; this file kept `path.join(DIR, 'test')`. So `vant test full` found ZERO suites (a missing dir reads as \"no tests\") and `vant test` / `vant test core` joined their five named files against a directory that does not exist and reported all five as failures. The only receipt was the battery's `smoke:test-core` line, which read like five broken suites rather than one broken path.",
+            "**`vant qc`'s config restore downgraded a credential file.** The janitor snapshots the brain `config.json`, writes round-trips into it and restores the bytes with `atomicWriteFile(file, content)` - no mode. `saveBrainConfig` pins that file 0600 because it can hold raw secrets; the restore recreated it 0644. Measured: the doctor/smoke advisories warning about a world-readable config WERE the battery's own restore, so re-running the battery kept the warning alive forever. A restore that loses the mode is not a restore.",
+            "**The smoke grader identified a usage screen by the literal word \"usage\".** #827 narrowed it that way, so `compute`, `format` and `canvas` - which print `Available: run, eval, list, status` and exit 1 for a bare no-arg - were graded FAILURES. The screen is content, not vocabulary: the classifier now accepts `Available:`, `Options:` and `Use -h for help` (from either stream) **and refuses to call it usage when stderr carries a fault**, so a binary that throws with a verb list on stdout still fails. `doctor`, `sync`, `node` and `brain-unlock` exit non-zero for a POSTURE (no config, no `--mcp`, no password, findings to report) and are now named skips with their precondition, each measured."
+          ]
+        }
+      ]
+    },
     {
       "kind": "release",
       "version": "0.8.6",

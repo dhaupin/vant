@@ -185,5 +185,29 @@ test('#190 EW8 mcp help names the requireKey config + header shape', () => {
     if (!out.includes('X-API-Key')) throw new Error('mcp help does not show the header shape');
 });
 
+// ---- vant#830 follow-up: a RESTORE must preserve the MODE -----------------
+// `vant qc` writes round-trips into the brain it resolves and restores the
+// config bytes afterwards. The restore went through atomicWriteFile with no
+// mode, so a 0600 secret-bearing config.json came back 0644 - the battery
+// silently DOWNGRADED a credential file, and the advisories that warned about
+// it were the battery's own restore (re-running it kept the warning alive).
+test('qc restore keeps a 0600 config.json at 0600', () => {
+    const brain = require('../lib/state-store').currentBrain();
+    const info = require('../lib/brain').resolveBrainPath(brain);
+    const file = path.join(info.path, 'config.json');
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const before = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
+    fs.writeFileSync(file, JSON.stringify({ qcProbe: { secret: 'pin' } }, null, 2), { mode: 0o600 });
+    fs.chmodSync(file, 0o600);
+    try {
+        try { cli('qc.js', [], { timeout: 120000 }); } catch (e) { /* qc exits nonzero on findings */ }
+        const mode = fs.statSync(file).mode & 0o777;
+        if (mode !== 0o600) throw new Error(`config.json came back 0${mode.toString(8)} (was 0600)`);
+    } finally {
+        if (before === null) { try { fs.unlinkSync(file); } catch (e) { /* absent */ } }
+        else fs.writeFileSync(file, before);
+    }
+});
+
 console.log(`\n=== QC CLI contract pins: ${results.passed} passed, ${results.failed} failed ===\n`);
 process.exit(results.failed > 0 ? 1 : 0);

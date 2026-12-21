@@ -4,6 +4,20 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - the battery that was red on the tip, and the three reasons
+
+### Round 319: `ci` and `ceiling` were red on every push (T1040)
+
+Nobody had looked at the tip's CI in a while - PRs were bypassed - and `VANT CI` was failing four jobs. Three of the causes were one-line lies:
+
+- **`bin/test-core.js` resolved `test/`, which wave 20 renamed.** `cff2a8c5` (vant#277) moved the repo-root `test/` to `tests/` and carried package.json, the workflow and the ignore files with it; this file kept `path.join(DIR, 'test')`. So `vant test full` found ZERO suites (a missing dir reads as "no tests") and `vant test` / `vant test core` joined their five named files against a directory that does not exist and reported all five as failures. The only receipt was the battery's `smoke:test-core` line, which read like five broken suites rather than one broken path.
+- **`vant qc`'s config restore downgraded a credential file.** The janitor snapshots the brain `config.json`, writes round-trips into it and restores the bytes with `atomicWriteFile(file, content)` - no mode. `saveBrainConfig` pins that file 0600 because it can hold raw secrets; the restore recreated it 0644. Measured: the doctor/smoke advisories warning about a world-readable config WERE the battery's own restore, so re-running the battery kept the warning alive forever. A restore that loses the mode is not a restore.
+- **The smoke grader identified a usage screen by the literal word "usage".** #827 narrowed it that way, so `compute`, `format` and `canvas` - which print `Available: run, eval, list, status` and exit 1 for a bare no-arg - were graded FAILURES. The screen is content, not vocabulary: the classifier now accepts `Available:`, `Options:` and `Use -h for help` (from either stream) **and refuses to call it usage when stderr carries a fault**, so a binary that throws with a verb list on stdout still fails. `doctor`, `sync`, `node` and `brain-unlock` exit non-zero for a POSTURE (no config, no `--mcp`, no password, findings to report) and are now named skips with their precondition, each measured.
+
+`node tests/ci.js`: **676 passed, 0 failed, 6 skipped** (was 674/2, and 8 smoke failures before the classifier fix).
+
+Pins: `tests/ci-smoke-verdict.test.js` V7/V8/V9 (the verb-list screen, the fault that must still fail, every posture row naming a precondition), `tests/test-core-tests-path.test.js` (3; P1/P2 fail against the pre-fix bin), `tests/qc-cli-contracts.test.js` (the 0600 restore; fails against the pre-fix qc with `came back 0644`).
+
 ## [0.8.6] - the residue a crash leaves, and the sweep nobody owned
 
 ### Round 318: `vant clean tmp` sweeps stale atomic-write temps (T1039)

@@ -241,7 +241,13 @@ const BIN_BUDGETS = { 'test-all': 30000, qc: 30000 };
  */
 const POSTURE_NONZERO = {
   boot: 'a fresh tree has no boot source - boot reports the amnesia banner and exits 1 by design',
-  qc: "the QC battery reports this sandbox's own gaps and exits 1"
+  qc: "the QC battery reports this sandbox's own gaps and exits 1",
+  // measured with no arguments on a clean checkout; each names the precondition
+  // the binary is waiting for, so the skip reads as a state and not a verdict
+  doctor: 'doctor reports the install posture and exits 1 when a row is not ok (the same contract as qc)',
+  sync: 'sync needs GITHUB_REPO + GITHUB_TOKEN; unconfigured it explains and exits 1',
+  node: 'node with no --mcp and no polling has nothing to serve; it says so and exits 1',
+  'brain-unlock': 'brain-unlock needs a password (VANT_BRAIN_PASSWORD or a TTY); CI cannot be prompted'
 };
 
 /**
@@ -267,7 +273,22 @@ function classifySmokeExit(name, result) {
     const detail = detailLine(combined, SECURITY_REFUSALS);
     return { verdict: 'skip', detail: `sandbox gate refused (deny-by-default working; exit ${result.code}): ${detail.slice(0, 160)}` };
   }
-  if (/\busage\b/i.test(result.out) || /--help\b/.test(result.out)) {
+  // (vant#830 follow-up) A usage screen is identified by its CONTENT. #827
+  // narrowed this to the literal word "usage", which turned every bin that
+  // prints `Available: run, eval, list, status` and exits 1 into a battery
+  // failure - `ci` and `ceiling` were red on the tip for exactly that. The list
+  // is deliberately made of phrases a USAGE line uses and an error does not.
+  const usageText = result.out + '\n' + result.err;
+  // A verb list is a usage screen only when stderr carries no fault: a binary
+  // that throws AND prints a verb list is broken, and grading it a pass is the
+  // over-reach this widening has to avoid (pin V8).
+  const faulted = /\b(?:error|enoent|eacces|eperm|eisdir|typeerror|referenceerror|rangeerror|syntaxerror|unhandled|traceback)\b/i.test(result.err);
+  if (!faulted && (/\busage\b/i.test(usageText)
+      || /--help\b/.test(usageText)
+      || /^\s*available:/im.test(usageText)
+      || /\bavailable:\s*\w+\s*,/i.test(usageText)
+      || /\buse -h\b/i.test(usageText)
+      || /^\s*options:/im.test(usageText))) {
     return { verdict: 'pass', detail: 'usage screen' };
   }
   if (POSTURE_NONZERO[name]) {

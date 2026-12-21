@@ -66,9 +66,20 @@ function runCleanup() {
 function configFileSnapshot(file) {
     let existed = false;
     let content = null;
+    let mode = null;
     try {
         existed = fs.existsSync(file);
-        if (existed) content = fs.readFileSync(file, 'utf8');
+        if (existed) {
+            content = fs.readFileSync(file, 'utf8');
+            // (vant#830 follow-up) A restore must preserve the MODE. This file
+            // can hold raw secrets and `saveBrainConfig` pins it 0600; restoring
+            // it through atomicWriteFile with no mode recreated it 0644, so every
+            // `vant qc` silently DOWNGRADED a credential file's permissions -
+            // measured: the doctor/smoke advisories that warned about it were the
+            // battery's own restore, and re-running the battery kept the warning
+            // alive. A restore that loses the mode is not a restore.
+            mode = fs.statSync(file).mode & 0o777;
+        }
     } catch (e) {
         return; // unreadable pre-state: restore nothing rather than guess
     }
@@ -77,7 +88,7 @@ function configFileSnapshot(file) {
             // (vant#827) a RESTORE is an in-place rewrite of a file the run
             // modified: a kill mid-write leaves the operator's config truncated,
             // which is worse than the key the check was about.
-            if (existed) require('../lib/primitives').atomicWriteFile(file, content);
+            if (existed) require('../lib/primitives').atomicWriteFile(file, content, mode ? { mode } : {});
             else if (fs.existsSync(file)) fs.unlinkSync(file);
         } catch (e) { /* janitor best-effort */ }
     });
