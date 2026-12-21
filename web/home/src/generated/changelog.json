@@ -1,8 +1,20 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 196,
+  "_headingCount": 197,
   "entries": [
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the stone that carried every brain, into a tracked file",
+      "sections": [
+        {
+          "name": "Round 320: a bare `vant snapshot` sealed the whole tree into a public, tracked stone (T1041)",
+          "items": []
+        }
+      ]
+    },
     {
       "kind": "release",
       "version": "0.8.6",

@@ -246,6 +246,9 @@ vant succession log <to> [label] # Record a succession (writes the ledger)
                                  # (there is no `get` or `set` verb - bare is the reader)
 
 vant snapshot                    # Default output: <brain>/boot/<agent>-p_<pw>.svg
+                                 # Payload scope: ONLY that brain (a stone filed
+                                 # under B contains B). --brains all captures
+                                 # every mind + shared state (the explicit escape)
 vant snapshot --agent nova       # Snapshot under a specific agent name
 vant snapshot --brain nova       # Snapshot into a specific brain's boot dir
 vant snapshot --password <pw>    # Explicit password

@@ -195,6 +195,17 @@ async function testLib(name, options = {}) {
 // "hung" and fails.
 const SERVER_BINS = new Set(['mcp', 'watch', 'server']);
 
+// (vant#830 follow-up) Bins whose documented DEFAULT writes into the TRACKED
+// tree. A smoke run must not dirty a checkout: `snapshot` files a stone into
+// `models/public/<brain>/boot/`, which git tracks, so every battery run rewrote
+// a 1.8 MB tracked artifact - and before round 320 the payload was every brain
+// in the tree, which is how a developer's memory reached the repo. The suites
+// that own these behaviours (snapshot-payload-scope, horcrux-verify, the
+// cli-census copy run) exercise them for real; the battery names the skip.
+const TRACKED_WRITE_BINS = {
+  snapshot: 'writes models/public/<brain>/boot/<agent>-p_<pw>.svg (tracked); covered by snapshot-payload-scope + horcrux-verify'
+};
+
 // --seed: the wall's PRECONDITION, not a gate. The sweep's fresh-install pins
 // read on-disk state a booted tree has (models/state.json, the brain state
 // dir, the layout marker), and every shard job used to pay the whole smoke
@@ -616,6 +627,10 @@ async function main() {
     const selected = pool.filter(bin => options.bins.length === 0 || options.bins.includes(bin));
     let serverRuns = null;
     for (const bin of selected) {
+      if (!options.seed && options.bins.length === 0 && TRACKED_WRITE_BINS[bin]) {
+        skip('smoke:' + bin, 'tracked-tree writer: ' + TRACKED_WRITE_BINS[bin]);
+        continue;
+      }
       if (SERVER_BINS.has(bin)) {
         if (!serverRuns) {
           serverRuns = new Map(selected.filter(b => SERVER_BINS.has(b)).map(b => [b, runBin(b)]));

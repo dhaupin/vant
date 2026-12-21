@@ -3321,6 +3321,14 @@ exactly the wall round 57 exists to keep.
   mints nothing and writes nothing.
 - `tests/_child.js runNode` returns `stdout` (a STRING), not `{stdout}`.
 
+## Discovery: 2026-12-21 - Round 320 (the stone that carried every brain)
+A bare `vant snapshot` captured EVERY brain in the tree and filed the stone under `models/public/<brain>/boot/` - the TRACKED OS template whose password is in the filename. The smoke battery runs every bin, so one `node tests/ci.js` on a developer's machine sealed 23 brains into a tracked file, and round 319's `git add -A` shipped it. The stone committed on 2026-12-03 decodes to `Brains: 20`, so the leak predates the round that found it.
+- **A capture with no scope is a capture of everything.** The summary line said "ALL minds + shared state (no filter)" and read as a feature. A stone filed under brain B now CONTAINS brain B (`--brain X implies --brains X`, applied to the default); `--brains all` remains the explicit escape and the scope line names it.
+- **A destructive default is only visible in the artifact.** `inspect <stone> <password>` prints `Brains: N`; N > 1 on a single-brain stone is the whole finding, in one line. Make the artifact answer the question the default should have.
+- **A pin that compares BYTES cannot see a deterministic rewrite.** `ci-seed`'s "a seed must not take a snapshot" compares the tracked stone before/after, so it passes on a dirty tree whose stone was already rewritten (mine had been, by the full battery). Assert the PROPERTY the artifact carries (`Brains: 1`), not the churn.
+- **`--output` must stay inside the repo**, so a fixture stone lives under the suite's scratch brain (`models/private/<scratch>/tmp-space/shared/`), never in `os.tmpdir()`.
+- Residual named, not fixed: the 20-brain stone is still in the repo and in history. Removing it is a history rewrite plus a decision about the shipped demo stone (vant#768's class), and it needs the operator.
+
 ## Discovery: 2026-12-21 - Round 319 (the battery red on the tip, and the three one-line lies)
 Nobody had read the tip's CI in a while, and `VANT CI` was failing four jobs. The `ci`/`ceiling` failures were ONE step (`node tests/ci.js`) and three causes:
 - **A rename that missed a file.** Wave 20 (`cff2a8c5`, vant#277) renamed the root `test/` to `tests/`; `bin/test-core.js` kept `path.join(DIR, 'test')`, so `vant test full` found zero suites and `vant test` reported its five named files as failures. **Law: after a directory rename, grep for the path SHAPE (`join(<dir>, 'test')`), not the string `test/`** - and note that a missing dir reads as "no tests", which is a silent success in the one place a runner must not be silent.

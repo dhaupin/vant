@@ -133,13 +133,7 @@ function deriveOutput(args) {
     // absolute paths under /home/... as sensitive system paths, which made
     // every snapshot output "Path traversal blocked" (see TASKS.md R-5).
     // Validate the RELATIVE path; toHorcrux/atomicWrite resolve from cwd.
-    const safeName = (s, label) => {
-        const str = String(s || '');
-        if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(str)) {
-            throw new Error(`${label} contains invalid characters: ${str.slice(0, 40)}`);
-        }
-        return str;
-    };
+
     if (args.output) {
         const rel = path.relative(REPO_ROOT, path.resolve(args.output));
         if (rel.startsWith('..') || path.isAbsolute(rel)) {
@@ -232,6 +226,14 @@ function getGitContext() {
     }
 }
 
+function safeName(s, label) {
+    const str = String(s || '');
+    if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(str)) {
+        throw new Error(`${label} contains invalid characters: ${str.slice(0, 40)}`);
+    }
+    return str;
+};
+
 async function run() {
     const args = parseArgs(process.argv);
     // (1b) capability gate AFTER arg parse so --help/usage stays available
@@ -264,6 +266,23 @@ async function run() {
         args.brains = null;
     } else if (args.brain && !args.brains) {
         args.brains = [args.brain];
+    } else if (!args.brains) {
+        // (vant#830 follow-up) A bare `vant snapshot` used to capture EVERY
+        // brain in the tree ("ALL minds + shared state") and file the result in
+        // the brain's boot dir - `models/public/<brain>/boot/`, which is the
+        // TRACKED OS template and a publicly-known password. The smoke battery
+        // runs every bin, so one `node tests/ci.js` on a developer's machine
+        // sealed 23 brains (their memory, escrow books, 16 msg conversations)
+        // into a tracked file that the next `git add -A` shipped. Measured on
+        // this workspace: the committed stone decoded to "Brains: 23".
+        //
+        // A stone filed under brain B now CONTAINS brain B, the same rule
+        // `--brain X implies --brains X` already states. An unscoped capture is
+        // still available, but it must be asked for: `--brains all`.
+        const scope = safeName(args.brain || _currentBrainName(), 'brain name');
+        args.brains = [scope];
+        console.log('Payload scope:', 'only ' + scope,
+            '(default: a stone contains the brain it is filed under; --brains all captures every mind)');
     }
 
     // (issue #219) the filter rides into the gather via safeWriteHorcrux's

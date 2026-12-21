@@ -4,6 +4,18 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - the stone that carried every brain, into a tracked file
+
+### Round 320: a bare `vant snapshot` sealed the whole tree into a public, tracked stone (T1041)
+
+`vant snapshot` with no `--brains` captured EVERY brain in the tree - its own summary line said "ALL minds + shared state (no filter)" - and filed the result under `models/public/<brain>/boot/`, the tracked OS template whose password sits in the filename. The smoke battery runs every bin, so a single `node tests/ci.js` on a developer's machine sealed 23 brains (memory, escrow books, 16 msg conversations) into a tracked file. It was found by shipping one: round 319's `git add -A` committed a stone that decoded to `Brains: 23`, and the stone already in the repo decodes to `Brains: 20` - the leak predates this round.
+
+A stone filed under brain B now CONTAINS brain B, which is the rule `--brain X implies --brains X` already stated, applied to the default. An unscoped capture is still available and still explicit: `--brains all`. The scope is printed on every run with that escape named.
+
+Pins: `tests/snapshot-payload-scope.test.js` (3). S1 and S2 fail against the pre-fix bin (`the stone carries 25 brains`, `Payload scope: ALL minds + shared state`); S3 is the control that `--brains all` still captures everything.
+
+**Residual, named not fixed:** the stone committed on 2026-12-03 (`axolotl-p_axolotl2026.svg`, `Brains: 20`, password in the filename) is still in the repo and in git history. Removing it is a history rewrite plus a decision about the shipped demo stone - the same class as the `models/private` history scrub (vant#768), and it needs the operator.
+
 ## [0.8.6] - the battery that was red on the tip, and the three reasons
 
 ### Round 319: `ci` and `ceiling` were red on every push (T1040)
