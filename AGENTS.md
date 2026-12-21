@@ -3321,6 +3321,13 @@ exactly the wall round 57 exists to keep.
   mints nothing and writes nothing.
 - `tests/_child.js runNode` returns `stdout` (a STRING), not `{stdout}`.
 
+## Discovery: 2026-12-21 - Round 327 (a notice that promised a save nobody performed)
+- **"will be created on first save" is a promise; check that a save exists.** On a fresh install, NOTHING on the boot path wrote `models/state.json`, so every command re-printed the fresh-install advisory - forever - and `vant start` (the command that brings an install up) left the install with no recorded brain. `bin/start.js` now records it once, only when there is no file to clobber, and never under a `VANT_BRAIN` pin (a pin is the machine channel, not a fact about the install - the round-195/326 law).
+- **A per-process latch is half a latch when the CLI dispatches.** `bin/vant.js` loads the brain before it spawns the subcommand, so the child printed the same advisory: one command read as two problems. `VANT_FRESH_STATE_QUIET` in `CHILD_ENV` (beside `VANT_GATE_QUIET`, the round-397 precedent) is the cross-process half. Any advisory emitted from lib/ needs both halves.
+- **Declare a latch flag with the module's top-level state.** `let` placed further down `lib/brain.js` is in the temporal dead zone when the loader runs at require time: the first cut answered `Cannot access '_freshInstallNoticed' before initialization`, which the health probe surfaced as `⚠ check could not answer` (UNKNOWN) rather than a crash - the probe caught my bug before a user would have.
+- **A new env read must be registered** (`PER_DOMAIN_ENV`, `lib/config.js`) or `env-inventory-truth` fails the wall; the marker is process-level, so it belongs there and not in `ENV_REGISTRY`.
+- Grade this lane on the ARTIFACT: `npm pack` -> install -> `rm -rf models` -> count the advisory lines -> `vant start` -> count again.
+
 ## Discovery: 2026-12-21 - Round 326 (an installed pod could not read its own gap statement)
 - **Grade the ARTIFACT, not the checkout, for anything a `files` allowlist touches.** `vant doctor`'s `known-gaps-page` check read `docs/security/known-gaps.md`, which round 196's `files` trim does not ship - so every npm-installed `vant-os` answered `unknown` and exited 2 on a healthy tree. `npm pack` -> install into an empty dir -> `vant init --yes` -> `vant doctor` is the only measurement that shows it (the checkout always has the file).
 - **A probe that reads from `cwd` grades the operator's directory, not the code.** The page describes THIS package, so it resolves from `path.resolve(__dirname,'..')` first and falls back to `cwd`. Any check that reads a repo-relative path is suspect in an install posture - ask which root it should be relative to.

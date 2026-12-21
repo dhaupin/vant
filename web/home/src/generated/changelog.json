@@ -1,8 +1,24 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 203,
+  "_headingCount": 204,
   "entries": [
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the fresh-install notice printed twice and never went away",
+      "sections": [
+        {
+          "name": "Round 327: nothing on the boot path ever created `models/state.json` (T1048)",
+          "items": [
+            "**Boot now records the brain it booted.** `bin/start.js` persists `models/state.json` once the boot is ready - only when there is no file to clobber, and never under a `VANT_BRAIN` pin (the pin is the machine channel, not a fact about the install). Boot is the command that owns the baseline (round 397's law); it prints `[Start] Recorded the active brain in models/state.json (fresh install).`",
+            "**The advisory is once per process AND once per command.** The loader runs more than once per process (round-397 latch), and the dispatcher prints it before spawning the child that prints it again, so one command read as two problems - `VANT_FRESH_STATE_QUIET` in the dispatcher's `CHILD_ENV` closes the cross-process half.",
+            "The latch flag had to be declared with the module's top-level state: `let` further down the file is in the temporal dead zone when the loader runs, and the first cut answered `Cannot access '_freshInstallNoticed' before initialization` - which the health probe surfaced as `⚠ check could not answer` (UNKNOWN), exactly as designed."
+          ]
+        }
+      ]
+    },
     {
       "kind": "release",
       "version": "0.8.6",

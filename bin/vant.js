@@ -408,7 +408,12 @@ if (cmd && !_staticBuiltin) {
 // dispatch read and the child's own read each printed it. The main route
 // below carried this; the early delegations (help/api/mcp) did not, so
 // `vant help <cmd>` opened with the same sentence twice.
-const CHILD_ENV = { ...process.env, VANT_GATE_QUIET: '1' };
+// VANT_GATE_QUIET: the parent already printed the untouched-sandbox advisory.
+// VANT_FRESH_STATE_QUIET: the same, for the fresh-install state advisory - the
+// dispatcher loads the brain before it spawns, so the child printed the same
+// line and one command looked like two problems (round 325's latch is
+// per-process; this is the cross-process half).
+const CHILD_ENV = { ...process.env, VANT_GATE_QUIET: '1', VANT_FRESH_STATE_QUIET: '1' };
 
 // Handle: vant help <cmd>
 if (cmd === 'help' && args[1]) {

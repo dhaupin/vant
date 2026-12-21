@@ -4,6 +4,26 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - the fresh-install notice printed twice and never went away
+
+### Round 327: nothing on the boot path ever created `models/state.json` (T1048)
+
+On a fresh install, every command printed:
+
+```
+[brain] state.json missing (fresh install) — starting with defaults (models/state.json will be created on first save)
+```
+
+**twice**, and it never stopped: `vant start` - the command whose whole job is to bring the install up - recorded no state, so the next command said it again, forever. Measured on the packed artifact: two lines per command, `models/state.json` still absent after `init --yes` + `start`.
+
+- **Boot now records the brain it booted.** `bin/start.js` persists `models/state.json` once the boot is ready - only when there is no file to clobber, and never under a `VANT_BRAIN` pin (the pin is the machine channel, not a fact about the install). Boot is the command that owns the baseline (round 397's law); it prints `[Start] Recorded the active brain in models/state.json (fresh install).`
+- **The advisory is once per process AND once per command.** The loader runs more than once per process (round-397 latch), and the dispatcher prints it before spawning the child that prints it again, so one command read as two problems - `VANT_FRESH_STATE_QUIET` in the dispatcher's `CHILD_ENV` closes the cross-process half.
+- The latch flag had to be declared with the module's top-level state: `let` further down the file is in the temporal dead zone when the loader runs, and the first cut answered `Cannot access '_freshInstallNoticed' before initialization` - which the health probe surfaced as `⚠ check could not answer` (UNKNOWN), exactly as designed.
+
+Measured after, on the artifact: one line on a fresh brain, zero after `vant start`, `models/state.json` present.
+
+Pins: `tests/fresh-state-record.test.js` N1/N2/N4 (3 of 4 fail against the pre-fix tree; N3 is the control that a pinned boot records nothing).
+
 ## [0.8.6] - an installed pod could not read its own known-gaps page
 
 ### Round 326: `vant doctor` exited 2 on a healthy npm install (T1047)

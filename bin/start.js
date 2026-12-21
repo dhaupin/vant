@@ -282,8 +282,30 @@ function main() {
      * did not answer 0 makes the process exit 1; a step that could not be RUN
      * (spawn error) is treated as failed, never as success.
      */
+    // A fresh install has no models/state.json, and NOTHING on the boot path
+    // wrote one - so every later command printed "[brain] state.json missing
+    // (fresh install) ... will be created on first save" again, forever, and
+    // the install never recorded which brain it booted. Boot is the command
+    // that owns the baseline (the round-397 law): record it here, once, and
+    // only when there is no file to clobber. A VANT_BRAIN pin is the machine
+    // channel, not a fact about the install, so a pinned boot records nothing.
+    const recordFreshState = () => {
+        try {
+            if (process.env.VANT_BRAIN) return false;
+            if (fs.existsSync(path.join(process.cwd(), 'models', 'state.json'))) return false;
+            const brain = require('../lib/brain');
+            const stack = (typeof brain.getStack === 'function' && brain.getStack().length)
+                ? brain.getStack() : ['vant'];
+            brain.loadStack(stack);
+            return true;
+        } catch (e) { return false; }
+    };
+
     const finish = (ready, detail) => {
         if (ready) {
+            if (recordFreshState()) {
+                console.log('[Start] Recorded the active brain in models/state.json (fresh install).');
+            }
             console.log('\n[Start] Ready!');
             if (!doSync) console.log('[Start] Run "vant sync pull" manually when ready');
             console.log('');
