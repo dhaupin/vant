@@ -28,6 +28,8 @@ Nobody had looked at the tip's CI in a while - PRs were bypassed - and `VANT CI`
 
 `node tests/ci.js`: **676 passed, 0 failed, 6 skipped** (was 674/2, and 8 smoke failures before the classifier fix).
 
+The residue sweep also named the mutex directory as a literal, which the lock audit reads as a SECOND lock-path formula (`bin/clean.js:348 builds a lock path outside lib/lock.js`). The name now comes from `lib/lock` (`LOCK_DIR`, which that module documents as "callers classify, never build") - and the comment cannot repeat the literal either, because the audit scans text.
+
 Pins: `tests/ci-smoke-verdict.test.js` V7/V8/V9 (the verb-list screen, the fault that must still fail, every posture row naming a precondition), `tests/test-core-tests-path.test.js` (3; P1/P2 fail against the pre-fix bin), `tests/qc-cli-contracts.test.js` (the 0600 restore; fails against the pre-fix qc with `came back 0644`).
 
 ## [0.8.6] - the residue a crash leaves, and the sweep nobody owned

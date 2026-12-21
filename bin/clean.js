@@ -345,7 +345,10 @@ async function cleanTmp() {
     // user's `.foo.tmp` is never touched, and the age gate keeps a temp that a
     // LIVE write is holding right now.
     const installRoot = path.resolve(__dirname, '..');
-    const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'coverage', '.agent_tmp', '.locks']);
+    // The mutex dir name comes from lib/lock (callers classify, never build a
+    // lock path); a literal here reads as a second formula to the lock audit.
+    const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'coverage', '.agent_tmp',
+        require(path.join(__dirname, '..', 'lib', 'lock')).LOCK_DIR]);
     const ATOMIC_TEMP = /^\..+\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.tmp$/;
     const walkTemps = (dir, depth) => {
         if (depth > 6) return;
