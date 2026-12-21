@@ -4,6 +4,19 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - zero is the strictest setting a cap has
+
+### Round 302: The deferred zero-defaults, adjudicated (T1022; vant#815)
+
+**`scripts/scan-zero-defaults.js` has carried a `deferred` table since round 74, and a deferred row is a decision postponed.** This round adjudicated all 36: ten were not ambiguous at all - zero is the STRICTEST setting a cap, a lifetime, a depth, a session ttl or an id budget can have - and `||` turned each one back into the permissive default. They are presence checks (`??`) now and their rows are retired; the deadline family stays deferred because honouring a `0` there would REMOVE the bound, which is the unsafe direction.
+
+**What the ten actually did.** `new Cache({ maxSize: 0 })` - "cache nothing" - stored a value anyway: the eviction loop cannot empty an already-empty cache, so it broke out and the insert ran regardless, leaving one entry resident in a cache asked to hold none until the next write evicted it. A per-set `ttl: 0` ("do not keep this one") was readable for the rest of the millisecond, because the expiry test was `now > expiresAt` and `now > now` is false - the same off-by-a-comparison that let a `ttl: 0` session survive its own cleanup (`>` became `>=` in both). `new Watch({ maxFailures: 0 })` - "tolerate no failure" - answered 3, and `new Spring({ maxRetries: 0 })` - fail fast - answered 5. `new TmpSpace({ maxFiles: 0 })` kept 100. `recursion.checkAsync`'s refusal reported `max: 10` for a caller who had frozen depth at 0, so the receipt named a ceiling that was not the one applied. `sandbox.getBudgetStatus()` reported the sandbox budget when escrow's limit was 0 - i.e. the status surface hid a freeze, the one fact an operator reads that field to learn. `mcp`'s traveler-ledger `limit: 0` (a count-only probe) returned 200 ids.
+
+- Codes: none new (`cache:refused` is an event, not a refusal code - the write returns `{ stored: false, reason: 'size' }`).
+- Pins: `tests/zero-defaults-adjudicated.test.js` 10/10 - **7 of 10 fail against the pre-fix modules** (Z1-Z6 behaviourally, Z7 as the constructor shape guard); Z2c/Z4c/Z6c are the controls that hold on both trees.
+- Ledgers: `scripts/scan-zero-defaults.js` deferred 36 -> 26 (ten rows retired, zero stale), and `tests/scan-zero-defaults.test.js` says why the remaining ten are deadlines rather than caps.
+- Docs: [Bounds](/vant/operations/bounds) states that a zero ceiling caches nothing and a zero lifetime keeps nothing.
+
 ## [0.8.6] - a language name was a path, and a hung provider was a promise
 
 ### Round 301: The scanners' named gaps, closed (T1021; vant#814)

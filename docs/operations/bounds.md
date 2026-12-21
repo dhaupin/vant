@@ -34,6 +34,8 @@ The same refusal covers a value that is larger than `maxBytes`. Storing it would
 
 ## The eviction policy
 
+A ceiling of **0 is a value, not an absence**: `new Cache({ maxSize: 0 })` caches nothing (a write returns `{ stored: false, reason: 'size' }` and emits `cache:refused`), and a per-set `ttl: 0` or `defaultTTL: 0` keeps nothing - an entry expires at the instant it is written. The same rule runs through `lib/tmp.js` (`maxFiles: 0` keeps no files) and the watch budgets (`maxFailures: 0` tolerates none, `maxRetries: 0` does not retry). Every one of those was `x || DEFAULT` until vant#815, which read the strictest setting as "unset" and answered the permissive default.
+
 Eviction is least-recently-used. The cache keeps a recency order (`lib/cache.js` `_recency`, an insertion-ordered `Map`), and every read and every write moves its key to the most-recent end. When a write does not fit, the cache removes entries from the front of that order - the keys that have gone longest without being used - until both ceilings accept the new value, then stores it.
 
 A presence check is not a use: `has()` and `size()` never reorder, because a query must not decide what gets evicted next.

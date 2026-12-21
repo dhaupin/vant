@@ -1,8 +1,25 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 179,
+  "_headingCount": 180,
   "entries": [
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "zero is the strictest setting a cap has",
+      "sections": [
+        {
+          "name": "Round 302: The deferred zero-defaults, adjudicated (T1022; vant#815)",
+          "items": [
+            "Codes: none new (`cache:refused` is an event, not a refusal code - the write returns `{ stored: false, reason: 'size' }`).",
+            "Pins: `tests/zero-defaults-adjudicated.test.js` 10/10 - **7 of 10 fail against the pre-fix modules** (Z1-Z6 behaviourally, Z7 as the constructor shape guard); Z2c/Z4c/Z6c are the controls that hold on both trees.",
+            "Ledgers: `scripts/scan-zero-defaults.js` deferred 36 -> 26 (ten rows retired, zero stale), and `tests/scan-zero-defaults.test.js` says why the remaining ten are deadlines rather than caps.",
+            "Docs: [Bounds](/vant/operations/bounds) states that a zero ceiling caches nothing and a zero lifetime keeps nothing."
+          ]
+        }
+      ]
+    },
     {
       "kind": "release",
       "version": "0.8.6",

@@ -140,7 +140,13 @@ test('the deferred list is pinned (a new offender cannot join it silently)', () 
     const deferred = allowed.filter((r) => r.decision === 'deferred');
     // 37 -> 36 (vant#588): lib/connectors/node.js stopped reading `timeout ||`
     // - the ceilings are parsed by _positiveInt, so the deferred entry retired.
-    assert.strictEqual(deferred.length, 36,
+    // 36 -> 26 (vant#815): ten rows were adjudicated rather than deferred -
+    // every one of them a cap, a lifetime, a depth, a session ttl or an id
+    // budget whose zero is the STRICTEST setting, so `||` flipped it back to
+    // the permissive default. They are `??` now and their rows are retired.
+    // What stays deferred is the deadline family (`timeout || 30000`), where
+    // honouring a 0 would REMOVE the bound - the unsafe direction.
+    assert.strictEqual(deferred.length, 26,
         'deferred offenders changed: ' + deferred.length + ' (retire one with `??`, or review a new one)');
     for (const d of deferred) assert.ok(d.why && d.why.length > 10, 'a deferred entry explains itself: ' + d.file);
 });

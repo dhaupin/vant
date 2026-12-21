@@ -770,6 +770,10 @@
         "at": "2026-12-21",
         "why": "vant#814 gave both POST sites a per-call deadline (AbortSignal.timeout, 30s default) and a typed NETWORK_TIMEOUT refusal. Pinned by tests/embedder-deadline.test.js E1 (a server that accepts and never answers is refused on the deadline; the pin fails on the pre-fix module because the call never settles), with E2/E3 as controls. No pack attacks the embedder: it holds a provider key and is reached through the embedder registry, not a tool argument"
       }
+    },
+    "lib/watch.js": {
+      "class": "not-sensitive",
+      "why": "vant#815 changed only two zero-defaults (maxFailures, maxRetries keep a caller 0). The module watches its own process health and runs a caller-supplied recovery callback; it opens no socket, reads no untrusted input and holds no authority, so there is nothing for a pack to attack. Pinned by tests/zero-defaults-adjudicated.test.js Z7"
     }
   }
 }

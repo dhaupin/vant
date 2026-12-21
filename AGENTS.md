@@ -3321,6 +3321,22 @@ exactly the wall round 57 exists to keep.
   mints nothing and writes nothing.
 - `tests/_child.js runNode` returns `stdout` (a STRING), not `{stdout}`.
 
+## Discovery: 2026-12-21 - Round 302 (a deferred row is a decision postponed, and `>` is not `>=`)
+
+`scan-zero-defaults` had 36 `deferred` rows. Ten were not ambiguous: zero is the STRICTEST value a cap, a lifetime, a depth, a session ttl or an id budget can take, so `||` restored the permissive default. The other 26 are `timeout || 30000`-shaped, where honouring a 0 REMOVES the bound - the unsafe direction - and those stay deferred with that sentence as the reason. **The adjudication rule: ask "is 0 stricter or looser than the default?" Stricter -> `??`. Looser -> keep `||` and say so in the table.**
+
+### Two comparisons, one class: `>` where `>=` is meant
+A ttl of 0 means "expires at once". Both the cache (`now > expiresAt`) and the session store (`now - last > ttl`) said otherwise in the same millisecond, so a "do not keep this one" write was readable for the rest of the tick. `now >= expiry` is the honest test for an absolute deadline, and the 1ms difference on a positive ttl is immaterial. Grep `> .*expiresAt|> ttl|> deadline` when walking a lifetime.
+
+### A ceiling that cannot admit is not a ceiling
+`Cache._set` evicted until the ceiling allowed the insert, and `_evictOne` returns false on an EMPTY cache, so `maxSize: 0` broke out of the loop and inserted anyway - one entry resident in a cache asked to hold none. The law: after eviction, if the new entry still does not fit, REFUSE it (`{ stored: false, reason: 'size' }`) and emit the refusal. A loop whose exit condition can be "no progress" must be followed by a check, not by the write.
+
+### A status surface must report a freeze
+`sandbox.getBudgetStatus()` answered `budget?.limit || this.budget`, so an escrow limit of 0 (a freeze) was reported as the sandbox budget. The field an operator reads to learn whether an agent can spend was the one field that could not say "no".
+
+### Still open after this round (named, not implied)
+`lib/vaf.js failedAttempts`, `lib/encrypt.js _nonceUsage`, `lib/escrow.js _spendHistory`, `lib/sudo.js _grants` empty rows, `lib/consensus.js _audit` - the `scan-bounds` growth gaps. Each is bounded by a task/agent/session lifetime, so they are residue rather than a leak, but the sweep belongs in a pass of its own.
+
 ## Discovery: 2026-12-21 - Round 301 (the repo's own scanners had been printing the gaps for weeks)
 
 Four defect hunters in `scripts/` print what they find on EVERY run, and four of those printed gaps had sat there long enough to read as furniture. They are the highest-yield audit starting point in this tree: `scan-config-readers`, `scan-zero-defaults`, `scan-deadlines`, `scan-bounds`, `model-authority-scan`, `returned-refusal-census`, `status-census`, `scan-timeouts`. Run them all, triage by "does this fail OPEN", and the round writes itself.
