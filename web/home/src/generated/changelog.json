@@ -1,8 +1,24 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 190,
+  "_headingCount": 191,
   "entries": [
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the same truncation, on the two files whose loss cannot be undone",
+      "sections": [
+        {
+          "name": "Round 314: secret shares, the lock proof and brain notes (T1034; vant#827)",
+          "items": [
+            "`bin/key.js` wrote Shamir shares and `--generate` keys with `writeFileSync(..., { mode: 0o600 })`. A kill between the truncate and the write leaves a partial share, and a share that does not parse is a key nobody can ever reassemble - the other shares become worthless at the same instant.",
+            "`bin/lock.js` wrote the ownership proof (`{agentId, token}`). A truncated record is a lease no later `vant lock` can verify, and the token is gone with it.",
+            "`bin/node.js` wrote brain `.md` notes. A truncated note is lost memory, and the brain is the point of the product."
+          ]
+        }
+      ]
+    },
     {
       "kind": "release",
       "version": "0.8.6",

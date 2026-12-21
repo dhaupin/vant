@@ -3321,6 +3321,11 @@ exactly the wall round 57 exists to keep.
   mints nothing and writes nothing.
 - `tests/_child.js runNode` returns `stdout` (a STRING), not `{stdout}`.
 
+## Discovery: 2026-12-21 - Round 314 (the truncation class, on the files you cannot recover)
+The round-313 sweep stopped at the writes whose truncation breaks a GATE (a doc, `package.json`, `config.ini`). The same shape sat on three writes whose truncation breaks something no gate can restore: `bin/key.js` (Shamir shares and `--generate` keys - a partial share makes the OTHER shares worthless), `bin/lock.js` (the `{agentId, token}` ownership proof - a truncated record is a lease nothing can verify), `bin/node.js` (brain notes - truncated memory). All three now write through `primitives.atomicWriteFile`, mode preserved (`0600` on the temp, so a secret is never world-readable even for a moment).
+**Law: rank an in-place write by what a truncation DESTROYS, not by whether a gate notices.** A gate can be re-run; a destroyed key share cannot. And check the mode travels with the atomic write - `atomicWriteFile(path, content, { mode })` applies the mode to the temp file, which is the half that matters for a secret.
+Receipt: `vant key split --generate --shares 3 --threshold 2 --out <dir>` leaves three `-rw-------` shares that parse, and W1 in `tests/atomic-rewrite-class.test.js` is a nine-site census with a reason per row.
+
 ## Discovery: 2026-12-21 - Round 313 (a killed write truncated a tracked page; a green smoke that could not fail)
 
 ### `fs.writeFileSync` on a tracked file is a truncation with a write attached

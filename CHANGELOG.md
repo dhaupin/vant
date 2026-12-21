@@ -4,6 +4,20 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - the same truncation, on the two files whose loss cannot be undone
+
+### Round 314: secret shares, the lock proof and brain notes (T1034; vant#827)
+
+Round 313 fixed the atomic-rewrite class on the files whose truncation breaks a GATE. The sweep for the same shape found three more whose truncation breaks a THING YOU CANNOT RECOVER:
+
+- `bin/key.js` wrote Shamir shares and `--generate` keys with `writeFileSync(..., { mode: 0o600 })`. A kill between the truncate and the write leaves a partial share, and a share that does not parse is a key nobody can ever reassemble - the other shares become worthless at the same instant.
+- `bin/lock.js` wrote the ownership proof (`{agentId, token}`). A truncated record is a lease no later `vant lock` can verify, and the token is gone with it.
+- `bin/node.js` wrote brain `.md` notes. A truncated note is lost memory, and the brain is the point of the product.
+
+All three now write through `primitives.atomicWriteFile` with the same `0600` mode (the primitive creates the TEMP file with the mode it is given, so the secret never lands world-readable even for a moment - verified end to end: `vant key split --generate --out ...` leaves three `-rw-------` shares that parse).
+
+`tests/atomic-rewrite-class.test.js` W1 is the census: nine named sites, each with the reason it must be atomic.
+
 ## [0.8.6] - a killed write truncated a tracked page (and the smoke battery that called that a pass)
 
 ### Round 313: in-place rewrites were not atomic, and a green smoke could not fail (T1033; vant#827)

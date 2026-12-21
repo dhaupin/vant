@@ -340,7 +340,8 @@ class VantNode {
             }
             const filePath = path.join(modelPath, `${name}.md`);
             _checkWrite();
-            fs.writeFileSync(filePath, content, 'utf8');
+            // (vant#827) a brain note is MEMORY: a kill mid-write truncates it
+            require('../lib/primitives').atomicWriteFile(filePath, content);
         }
         
         this.log(`Saved brain: ${Object.keys(memory).length} files`);

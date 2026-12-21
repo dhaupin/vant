@@ -127,7 +127,10 @@ function killProbe(strategy) {
             ['bin/bump.js', 'rewrites package.json (an empty one is a parse error for every require and gate)'],
             ['bin/qc.js', 'RESTORES a config file the run modified (a kill mid-restore truncates the operator config)'],
             ['bin/init.js', 'writes config.ini (every later command parses it)'],
-            ['bin/setup.js', 'writes config.ini (every later command parses it)']
+            ['bin/setup.js', 'writes config.ini (every later command parses it)'],
+            ['bin/key.js', 'writes SECRET shares and keys (a partial share cannot be reassembled)'],
+            ['bin/lock.js', 'writes the ownership proof (a truncated record is a lease nothing can verify)'],
+            ['bin/node.js', 'writes brain notes (a truncated note is lost memory)']
         ];
         for (const [file, why] of SITES) {
             const src = fs.readFileSync(path.join(ROOT, file), 'utf8');
