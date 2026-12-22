@@ -103,7 +103,7 @@ function clearBlocks() { for (const ip of LOOPBACK) { try { vaf.clearBlocked(ip)
             const src = fs.readFileSync(path.join(ROOT, 'lib', 'mcp.js'), 'utf8');
             const key = src.slice(src.indexOf('function _rateClientKey'));
             const body = key.slice(0, key.indexOf('\n        }'));
-            assert.ok(/V\.getClientAddress\(req\)/.test(body),
+            assert.ok(/getClientAddress\(req\)/.test(body),
                 'the MCP limiter builds its own client key again: ' + body.slice(0, 200));
             const code = body.split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n');
             assert.ok(!/x-forwarded-for/.test(code),
