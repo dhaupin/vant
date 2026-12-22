@@ -16,7 +16,7 @@ could not be seen because the checks were never listed.
 |---|---|
 | capabilities declared in `lib/sandbox.js` | 20 |
 | capabilities asked by name in `lib/` + `bin/` | 7 |
-| enforcement sites (scanned) | 101 |
+| enforcement sites (scanned) | 102 |
 | mechanisms (declared functions) | 5 |
 | declared capabilities no check reads | 10 |
 | capabilities asked but not declared | 1 |
@@ -50,7 +50,7 @@ work types whose static capability check reaches it through a variable;
 | `canRead` | allow | 41 | `read` | `read` | gated at 41 site(s) |
 | `canSpawn` | **deny** | 1 | `spawn` | `spawn` | gated at 1 site(s) |
 | `canTrade` | **deny** | 1 | - | - | gated at 1 site(s) |
-| `canWrite` | **deny** | 48 | `write` | `write` | gated at 48 site(s) |
+| `canWrite` | **deny** | 49 | `write` | `write` | gated at 49 site(s) |
 | `exists` | allow | 0 | - | - | **declared only** - no check reads it |
 | `goals` | allow | 0 | - | - | **declared only** - no check reads it |
 | `identity` | allow | 0 | - | - | **declared only** - no check reads it |
@@ -109,6 +109,7 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canRead` | gate.check | `bin/node.js:52` | `function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'node-cli' }); }` |
 | `canWrite` | gate.check | `bin/node.js:53` | `function _checkWrite() { require('../lib/gate').requireCapability('canWrite', { scope: 'node-cli' }); }` |
 | `canWrite` | sandbox.method | `bin/org.js:93` | `console.log('  canWrite:', sandbox.canWrite(), ' canSpawn:', sandbox.canSpawn());` |
+| `canWrite` | gate.check | `bin/s3.js:111` | `require('../lib/gate').requireCapability('canWrite', { scope: 's3-' + dir });` |
 | `canRead` | gate.check | `bin/setup.js:27` | `function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'setup-cli' }); }` |
 | `canWrite` | gate.check | `bin/setup.js:28` | `function _checkWrite() { require('../lib/gate').requireCapability('canWrite', { scope: 'setup-cli' }); }` |
 | `canWrite` | gate.check | `bin/snapshot.js:73` | `require('../lib/gate').requireCapability('canWrite', { scope: 'snapshot-cli', operation: 'snapshot' });` |

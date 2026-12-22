@@ -4,6 +4,26 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - the wall's five reds: two were mine, three were stale exams
+
+### Round 342: the wall goes green on a reused checkout (T1063-VANT-B5H8W, T1064-VANT-Y3N6P)
+
+A full `node tests/run-all.js` after rounds 338-341 reported five red suites. Triage by re-running each one alone and on a worktree of the session base (`a7e2edd`) separated them cleanly:
+
+| Suite | On the base | Cause |
+|---|---|---|
+| `capability-matrix` | green | **mine** - `bin/clean.js` lost 13 lines, so every `file:line` in the matrix moved |
+| `cli-refusal-census` | green | **mine** - `clean.js` now refuses an unknown word, so its `POSITIONAL_FIRST` exemption was stale |
+| `release-verify` | **red** | pre-existing: the package ships `docs/security/known-gaps.md`, the family verifier forbids `docs/` |
+| `audit-round40-startverdict` | **red** | pre-existing: the pins assert pre-round-74 wording (`Health: WARNINGS`, `health=OK`) |
+| `habitat-crossprocess` | green | residue: gate A counted EVERY workspace in the store, so four workspaces another suite left behind read as a failure |
+
+The two code-adjacent repairs:
+- `release.yml` and the battery now pass `--allowed 'docs/security/known-gaps.md'` - a full-file exemption, so the rest of `docs/` stays forbidden - and the workflow-binding pin grades the allowed list in both directions, so the rehearsal cannot certify a tarball the lane would refuse.
+- gate A counts its OWN workspaces (`gate-a-*`) plus `default`, not the tree's total. A suite that counts global state fails on any reused checkout, which is the "the wall is not idempotent" class this tree has paid for before.
+
+The two stale exams were trued to the property they defend (a verdict line that is not OK; a degraded line that names both steps, case-insensitively) rather than to the words that happened to be there when they were written.
+
 ## [0.8.6] - a destructive CLI that ignored a flag it did not know
 
 ### Round 341: `vant clean --ls` cleaned everything (T1062-VANT-R9F3X)

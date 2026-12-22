@@ -3866,3 +3866,23 @@ Laws:
 - **A destructive default needs a closed flag vocabulary.** Positional validation is not argument validation: `args.filter(a => !a.startsWith('-'))` throws the flags away, so every typo becomes "no flags", and "no flags" is the most destructive mode there is.
 - **Sweep the axis you just fixed, in the other direction.** Round 25 swept verbs; the flags sat next to them unexamined for 300 rounds. When a class lands, ask what its sibling is.
 - The empirical sweep that found this: run each read-mode or destructive bin with a bogus flag in a scratch brain and COUNT `FileStorage` mutations through a preload. `prune` previews without `--force`, `erase`/`mirror`/`backup`/`brain` refuse at the verb, `islands-boot`/`resume` ignore a stray flag and write nothing - only `clean` performed the default.
+
+## Discovery: 2026-12-21 - Round 342 (the wall's five reds: two were mine, three were stale exams)
+
+A full wall after four rounds reported five red suites. Triage by re-running each ALONE and on a worktree of the session base (`a7e2edd` + symlinked `node_modules`) split them in one pass:
+
+| Suite | On the base | Verdict |
+|---|---|---|
+| `capability-matrix` | green | mine - `bin/clean.js` lost 13 lines, so every `file:line` in the generated matrix moved |
+| `cli-refusal-census` | green | mine - clean now refuses an unknown word, so its `POSITIONAL_FIRST` exemption was stale |
+| `release-verify` | **red** | pre-existing - the package ships `docs/security/known-gaps.md`, the family verifier forbids `docs/` |
+| `audit-round40-startverdict` | **red** | pre-existing - the pins assert pre-round-74 wording |
+| `habitat-crossprocess` | green | residue - gate A counted EVERY workspace in the store |
+
+Laws:
+- **A generated artifact that records `file:line` is a red for every unrelated edit above it.** `capability-matrix.md` is regenerated, never hand-edited, and any `bin/` line move is a reason to regenerate. Same class as round 291's `deadlines` census.
+- **A refusal that lands makes somebody's exemption stale.** `cli-refusal-census` told me exactly what to do ("clean.js (exit 2 on an unknown word - drop the exemption)"); the census is a self-cleaning receipt when you read its message.
+- **A suite that counts global state fails on a reused checkout.** Gate A asserted `workspaces.length === 5`; four workspaces from other suites made it 9. Count YOUR OWN prefix. The fresh-checkout CI never sees it, so only a reused tree (or a wall after ad-hoc suite runs) surfaces it.
+- **A tarball rule has two halves and they must agree.** `package.json files` shipped one doc while the verifier's family default forbade the whole directory; `--allowed <full file>` is the narrow exemption, and the workflow-binding pin now grades the allowed list both ways so the rehearsal cannot certify a tarball the lane refuses.
+- **A stale pin is trued to the PROPERTY, not to the new words.** R40-S1 asserted the literal `Health: WARNINGS`; the property is "a verdict line that is not OK". R40-S3 asserted `health=OK`; the property is "health is not the failing step, sync is", case-insensitively. Grade the property and the next wording change is free.
+- **Triage with the base, not with opinion.** Four of the five looked like my regressions; two were. The worktree took four minutes and settled all five.

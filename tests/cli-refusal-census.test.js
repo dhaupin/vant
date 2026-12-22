@@ -56,9 +56,11 @@ const CONCURRENCY = 8;
  */
 const FLAG = '--definitely-not-a-flag-xyz';
 
+// (T1062) clean.js LEFT this list: it now refuses an unknown word AND an unknown
+// flag by name (exit 2), so it is no longer a positional-first bin - the census
+// said so the moment the refusal landed.
 const POSITIONAL_FIRST = {
     'changelog.js': 'renders the changelog; extra args are ignored, there is no verb table',
-    'clean.js': 'runs the cleaner; the documented flags are the surface, a stray word is ignored',
     'cli-standard.js': 'a standards linter over a directory argument',
     'docs-build.js': 'builds the docs; no verb table',
     'format-test.js': 'runs the format suite; no verb table',

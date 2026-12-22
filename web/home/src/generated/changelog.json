@@ -1,8 +1,23 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 218,
+  "_headingCount": 219,
   "entries": [
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the wall's five reds: two were mine, three were stale exams",
+      "sections": [
+        {
+          "name": "Round 342: the wall goes green on a reused checkout (T1063-VANT-B5H8W, T1064-VANT-Y3N6P)",
+          "items": [
+            "`release.yml` and the battery now pass `--allowed 'docs/security/known-gaps.md'` - a full-file exemption, so the rest of `docs/` stays forbidden - and the workflow-binding pin grades the allowed list in both directions, so the rehearsal cannot certify a tarball the lane would refuse.",
+            "gate A counts its OWN workspaces (`gate-a-*`) plus `default`, not the tree's total. A suite that counts global state fails on any reused checkout, which is the \"the wall is not idempotent\" class this tree has paid for before."
+          ]
+        }
+      ]
+    },
     {
       "kind": "release",
       "version": "0.8.6",

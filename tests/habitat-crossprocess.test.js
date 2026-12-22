@@ -95,9 +95,13 @@ const S = ${START};
         const outs = await Promise.all(pending);
         const okCount = outs.filter(o => /OK gate-a-/.test(o)).length;
         const ws = Object.keys(readHabitat().workspaces || {});
-        report('4 barrier-synced concurrent createWorkspace → 5 workspaces (default + 4; was 2 pre-fix)',
-            okCount === 4 && ws.length === 5,
-            `spawned=${okCount} persisted=${ws.length} [${ws.join(',')}]`);
+        // Grade THIS gate's workspaces, not the tree's total: a reused checkout
+        // carries workspaces other suites created, and a global count turns that
+        // residue into a red (the wall is not idempotent on a shared tree).
+        const gateA = ws.filter((n) => n.startsWith('gate-a-'));
+        report('4 barrier-synced concurrent createWorkspace → all 4 persist (default + 4; was 2 pre-fix)',
+            okCount === 4 && gateA.length === 4 && ws.includes('default'),
+            `spawned=${okCount} gate-a=${gateA.length} total=${ws.length} [${gateA.join(',')}]`);
         report('lock file released after saves', !fs.existsSync(LOCK_FILE));
     } catch (e) {
         report('gate A (concurrent createWorkspace)', false, e.message);

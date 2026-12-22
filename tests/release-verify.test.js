@@ -94,7 +94,12 @@ function packTree() {
 // index.js) and keeps its dev rigs (models/, tmp/, labs/, tests/, packs/) AND
 // its frontends (web/, vant#782: the apps deploy separately and the pod reads
 // only their dist/ builds) off the runtime tar.
-const LADDER_ARGS = ['--forbidden', 'models/,tmp/,labs/,tests/,packs/,web/'];
+// (T1063) docs/security/known-gaps.md RIDES the package by owner decision
+// (package.json files), so the one page the operator needs offline is exempt
+// from the family's docs/ default. The exemption is a full file name, so the
+// rest of docs/ stays forbidden.
+const ALLOWED_DOC = 'docs/security/known-gaps.md';
+const LADDER_ARGS = ['--forbidden', 'models/,tmp/,labs/,tests/,packs/,web/', '--allowed', ALLOWED_DOC];
 
 function run(copyPath, args, env) {
     return spawnSync(process.execPath, [copyPath, ...args], {
@@ -401,6 +406,11 @@ const BOOTSTRAP = [
             const allowed = /--allowed\s+'([^']*)'/.exec(verifyRun);
             if (allowed && allowed[1].split(',').some((p) => p && 'web/'.startsWith(p.trim()))) {
                 throw new Error(`the lane still exempts web/ from the forbidden scan: --allowed '${allowed[1]}'`);
+            }
+            // (T1063) the battery and the lane must agree on the allowed doc too,
+            // or the rehearsal certifies a tarball the lane would refuse.
+            if (!allowed || allowed[1] !== ALLOWED_DOC) {
+                throw new Error(`--allowed drifted: lane '${allowed ? allowed[1] : '(none)'}' != battery '${ALLOWED_DOC}'`);
             }
             pass(name);
         } catch (e) { flunk(name, e.message); }
