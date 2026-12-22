@@ -355,4 +355,28 @@ describe("relay lane: a pod 401 names the real reason", () => {
     expect(ack.dispatched).toBe(0);
     expect(ack.reply?.code).toBe("E_RELAY_POD_AUTH");
   });
+
+  it("a pod 403 keeps E_RELAY_UPST and names the pod's reason code, not its free text", async () => {
+    vi.stubGlobal("fetch", async () =>
+      new Response(JSON.stringify({
+        jsonrpc: "2.0",
+        error: {
+          code: -32600,
+          message: 'operator seat does not allow "vant_config_set"',
+          reasonCode: "E_OPERATOR_TOOL_DENIED",
+        },
+        id: null,
+      }), { status: 403, headers: { "content-type": "application/json" } }));
+    const res = await onRequestPost(relayLaneCtx(relayCall()));
+    expect(res.status).toBe(200);
+    const ack = (await res.json()) as {
+      dispatched?: number;
+      reply?: { ok?: boolean; code?: string; error?: string };
+    };
+    expect(ack.dispatched).toBe(0);
+    expect(ack.reply?.ok).toBe(false);
+    expect(ack.reply?.code).toBe("E_RELAY_UPST");
+    expect(ack.reply?.error ?? "").toContain("E_OPERATOR_TOOL_DENIED");
+    expect(ack.reply?.error ?? "").not.toContain("operator seat does not allow");
+  });
 });

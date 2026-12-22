@@ -214,10 +214,24 @@ async function forwardDoorCalls(
     };
 }
 
+/** The pod's own safe refusal code from a JSON-RPC error body (E_* only).
+ *  The free-text message is never echoed; the code is the actionable part. */
+function podReasonCode(parsed: unknown): string | null {
+    if (!parsed || typeof parsed !== "object") return null;
+    const err = (parsed as { error?: unknown }).error;
+    if (!err || typeof err !== "object") return null;
+    const rec = err as { reasonCode?: unknown; reason?: unknown };
+    for (const candidate of [rec.reasonCode, rec.reason]) {
+        if (typeof candidate === "string" && /^E_[A-Z0-9_]{2,63}$/.test(candidate)) return candidate;
+    }
+    return null;
+}
+
 /** Shape a refused forward for the ack. A pod 401 is its own typed reason
  *  (the pod requires a credential) instead of the generic upstream failure,
- *  so the relay caller can tell what to fix. */
-function forwardRefusal(fwd: { err: string; ms: number; status: number }): { ok: false; code: string; error: string; ms: number } {
+ *  so the relay caller can tell what to fix. Other refusals keep UPST and
+ *  name the pod's reason code when it sent one. */
+function forwardRefusal(fwd: { err: string; ms: number; status: number; parsed: unknown }): { ok: false; code: string; error: string; ms: number } {
     if (fwd.status === 401) {
         return {
             ok: false,
@@ -226,7 +240,13 @@ function forwardRefusal(fwd: { err: string; ms: number; status: number }): { ok:
             ms: fwd.ms,
         };
     }
-    return { ok: false, code: CODES.UPST, error: fwd.err, ms: fwd.ms };
+    const reason = podReasonCode(fwd.parsed);
+    return {
+        ok: false,
+        code: CODES.UPST,
+        error: reason ? `The pod refused the call (${reason}).` : fwd.err,
+        ms: fwd.ms,
+    };
 }
 
 export const onRequestPost: Handler = async (context) => {

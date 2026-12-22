@@ -124,7 +124,7 @@ Application refusals ride inside a 200 ack as `{ received, event, handlers, disp
 | `E_RELAY_BAD_PATH` | Hop path does not start with `/` or is not a clean URL path | Send a rooted clean path |
 | `E_RELAY_NEEDS_ENVELOPE` | Required payload shape is missing, or `ct` is not an AES-256-GCM envelope | Send the documented payload shape with an envelope made with the e2e channel key |
 | `E_RELAY_POD_AUTH` | The pod door answered 401: it requires a valid pod credential, and the call carried none or carried an invalid one | Send a valid guest or seat token in the `Authorization` header (relay lane), or bind a seat again in Settings (browser lane) |
-| `E_RELAY_UPST` | Any other upstream refusal, failure, unreachable target, or body over the size cap | Check the target and its health |
+| `E_RELAY_UPST` | Any other upstream refusal, failure, unreachable target, or body over the size cap; the message names the pod's own reason code (for example `E_OPERATOR_TOOL_DENIED` or `E_GUEST_ADMIN`) when the pod sent one | Check the target, the tool, and the seat for the call |
 | `E_RIDE_OFFLINE` | Pod ride dispatch ran before relay posture and channel key were ready | Arm the pod relay posture and channel key, then restart |
 | `E_RIDE_DECODE` | Wrong or stale channel key, or bent inner payload | Re-pair or re-envelope with the current key |
 | `E_RIDE_REPLAY` | Inner nonce was already spent in the TTL window | Use a fresh nonce per ride |
