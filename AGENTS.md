@@ -3933,3 +3933,18 @@ Laws:
 - **A gate that must reach the network needs an offline twin.** The baseline is the receipt: CI grades the tree without an API call, and `--update` is the only path that needs a token. A gate that could only run with credentials would be skipped in exactly the sandbox where it matters.
 - **The pin must not trip its own gate.** The suite's fixtures build phantom numbers at runtime (`String(900000 + pid % 1000)`) and read a real number from the baseline, because a phantom spelled out in the pin's prose is a finding about the pin. Same lesson as round 186h's `--json` and round 192's fixture-naming.
 - Dated history (`CHANGELOG.md`, `AGENTS.md`) is out of scope on purpose: an era entry keeps its era wording, and a ref there records a decision as it was made, not a live pointer.
+
+## Discovery: 2026-12-21 - Round 346 (the lockout locked out the operator, and a delete the merge undid)
+
+Round 344 wired the brute-force lockout into the doors. The wall then reddened **three** suites with `BLOCKED_IP` - the gate was punishing callers that are not guesses:
+
+- **A keyless POST counted.** A health probe sending no credential is not an attempt; eight of them blocked the pod's own loopback address (`live-fire-regressions`: "no key must 401, got 403").
+- **An identity token counted.** The doors accept `vguest_` / `vopcap_` / `vant_` in the SAME header and validate them on their own path. A dashboard seat token in `x-api-key` therefore counted as six wrong keys and blocked the operator's host (`guest-policy` 4 red, `operator-seat-capability` 13 red). Only a guess at the SHARED key counts.
+- **`clearBlocked` could not delete.** `_saveBlockedIPs` merges live peer blocks off disk, so the removal was read straight back and rewritten: the CLI printed "Unblocked 127.0.0.1" while the store still held the row. The save now takes a `removed` tombstone set for that write.
+
+Laws:
+- **A lockout keyed on an address punishes everyone behind that address.** On a loopback pod the attacker and the operator are the same host, so the gate must count only a GUESS (a presented value that claims to be the shared key), never a missing credential and never another credential family. The test: "would a legitimate client send exactly this and be refused?"
+- **A merge-based save cannot express a deletion.** Any read-merge-write that adopts peer rows will resurrect what you deleted unless the delete travels with the write. Grep for `_save*` functions that read disk before writing when you add a removal path.
+- **A refusal must name a hatch the operator can actually pull.** `403 BLOCKED_IP` now says `(operator: vant vaf unblock <ip>)`, `vaf.clearBlocked` is the API and `vant vaf unblock` the verb - round 85's law, and the reason `installLock.forceReclaim()` got a CLI.
+- **A pin that floods a shared store must lift what it blocks, at BOTH ends.** The block store is the repo-root `.circuit-vaf.json`, shared by every suite in the wall - the first version cleared nothing (`getStatus().state.blockedIPs` is a COUNT, not a map) and left four addresses blocked for the rest of the run. Clear on entry AND in `finally`, and verify the store is empty afterwards.
+- **A wall red can be the previous round's own fix.** Three suites failed on a defect introduced 40 minutes earlier; the base-worktree triage reflex (round 342) says "is this mine?" before "is this flaky?".

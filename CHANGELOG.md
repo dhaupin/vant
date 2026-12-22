@@ -4,6 +4,19 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - the lockout that locked out the operator
+
+### Round 346: the wall caught the lockout punishing the wrong callers (T1068-VANT-FQ54F)
+
+Round 344 wired the brute-force lockout into the doors. The full wall then reddened three suites (`guest-policy`, `live-fire-regressions`, `operator-seat-capability`) with `BLOCKED_IP`, and the reason was the new gate counting callers that are not guesses:
+
+- **A MISSING credential counted.** A keyless POST is a health probe, not an attempt; eight of them blocked the pod's own loopback address for five minutes (`live-fire-regressions`: "no key must 401, got 403").
+- **An IDENTITY TOKEN counted.** The doors accept `vguest_` / `vopcap_` / `vant_` tokens in the same header and validate them on their own path, so a dashboard seat token in `x-api-key` counted as six wrong keys and blocked the operator's host (`guest-policy`, `operator-seat-capability`). Only a guess at the SHARED key counts now.
+- **`clearBlocked` could not delete.** `_saveBlockedIPs` merges live peer blocks from disk, so the removal was read straight back and rewritten: `vant vaf unblock 127.0.0.1` printed "Unblocked" while the store still held the row. The save takes a `removed` tombstone set for that write.
+- `vaf.clearBlocked(ip)` is the operator escape hatch, `vant vaf unblock <ip>` is the verb, and the `403 BLOCKED_IP` refusal NAMES it (a refusal whose escape exists only in the source is a dead end, round 85).
+
+The pin grew to 10: B6 (a keyless request never counts), B8 (a disk-only peer block is lifted AND stays lifted), B9 (identity tokens never block), plus B7 (the block lifts and the correct key works again). The suite lifts every block it creates at BOTH ends - the store is the repo-root `.circuit-vaf.json`, shared by every suite in the wall, which is exactly how this round was found.
+
 ## [0.8.6] - a citation that does not resolve is a rumour
 
 ### Round 345: fifteen comments cited issues that never existed (T1067-VANT-K3PFY)

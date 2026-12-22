@@ -1,8 +1,25 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 221,
+  "_headingCount": 222,
   "entries": [
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the lockout that locked out the operator",
+      "sections": [
+        {
+          "name": "Round 346: the wall caught the lockout punishing the wrong callers (T1068-VANT-FQ54F)",
+          "items": [
+            "**A MISSING credential counted.** A keyless POST is a health probe, not an attempt; eight of them blocked the pod's own loopback address for five minutes (`live-fire-regressions`: \"no key must 401, got 403\").",
+            "**An IDENTITY TOKEN counted.** The doors accept `vguest_` / `vopcap_` / `vant_` tokens in the same header and validate them on their own path, so a dashboard seat token in `x-api-key` counted as six wrong keys and blocked the operator's host (`guest-policy`, `operator-seat-capability`). Only a guess at the SHARED key counts now.",
+            "**`clearBlocked` could not delete.** `_saveBlockedIPs` merges live peer blocks from disk, so the removal was read straight back and rewritten: `vant vaf unblock 127.0.0.1` printed \"Unblocked\" while the store still held the row. The save takes a `removed` tombstone set for that write.",
+            "`vaf.clearBlocked(ip)` is the operator escape hatch, `vant vaf unblock <ip>` is the verb, and the `403 BLOCKED_IP` refusal NAMES it (a refusal whose escape exists only in the source is a dead end, round 85)."
+          ]
+        }
+      ]
+    },
     {
       "kind": "release",
       "version": "0.8.6",

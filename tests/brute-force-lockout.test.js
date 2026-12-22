@@ -24,6 +24,19 @@
  *      CORRECT key answers 403 `BLOCKED_IP` with a Retry-After.
  *   B5 (control) one bad key then a good key still answers 200 - the gate
  *      counts, it does not over-lock.
+ *   B6 (control, round 346) a MISSING credential never counts: eight keyless
+ *      POSTs answer 401 and block nothing. Counting them let an anonymous
+ *      client lock the operator's own loopback address out of the pod.
+ *   B8 (round 346) a block that lives only ON DISK (a peer's row) is lifted by
+ *      `clearBlocked` - the merge-based save used to re-adopt it immediately,
+ *      so the CLI printed "Unblocked" while the store still held the row.
+ *   B9 (round 346) an IDENTITY TOKEN in the key header never counts: the door
+ *      validates vguest_/vopcap_/vant_ on its own path, and counting them meant
+ *      a dashboard seat token blocked the operator's host after six calls.
+ *   B7 (round 346) the block lifts: `vaf.clearBlocked` (the `vant vaf unblock`
+ *      verb the refusal names) makes the correct key work again, and the suite
+ *      ALWAYS clears its own block - the store lives under models/.locks-global,
+ *      which every later suite shares.
  *
  * Discrimination: stash lib/auth.js + lib/server.js + lib/mcp.js + lib/api.js,
  * B1/B3/B4 fail (B1 with "not a function"), B2/B5 hold both ways.
@@ -53,6 +66,15 @@ const { API } = require(path.join(ROOT, 'lib', 'api'));
 const mcp = require(path.join(ROOT, 'lib', 'mcp'));
 
 const GOOD = process.env.VANT_AUTH_KEY;
+
+// Every address form a loopback client can present. The block store
+// (models/private/<brain>/.circuit-vaf.json and the global mirror) is shared by
+// every suite in the wall, so this pin lifts what it blocks at BOTH ends.
+const LOOPBACK = ['127.0.0.1', '::1', '::ffff:127.0.0.1'];
+function clearLoopbackBlocks() {
+    for (const ip of LOOPBACK) { try { vaf.clearBlocked(ip); } catch (e) { /* store absent */ } }
+}
+clearLoopbackBlocks();
 
 let passed = 0, failed = 0;
 const failures = [];
@@ -159,17 +181,56 @@ async function main() {
         assert.strictEqual(api.authenticate(GOOD).allowed, true, 'a zero-duration lockout refused the good key');
     });
 
+    await test('B8: a block that exists only on disk (a peer row) is lifted and STAYS lifted', () => {
+        const fs = require('fs');
+        const storeFile = path.join(require(path.join(ROOT, 'lib', 'anchor')).getRepoRoot(), '.circuit-vaf.json');
+        const ip = 'b8-peer-' + process.pid;
+        let disk = {};
+        try { disk = JSON.parse(fs.readFileSync(storeFile, 'utf8')) || {}; } catch (e) { disk = {}; }
+        disk[ip] = { until: Date.now() + 300000, reason: 'peer block' };
+        fs.writeFileSync(storeFile, JSON.stringify(disk, null, 2));
+        const out = vaf.clearBlocked(ip);
+        assert.strictEqual(out.stillBlocked, false, 'clearBlocked left the address blocked: ' + JSON.stringify(out));
+        const after = JSON.parse(fs.readFileSync(storeFile, 'utf8')) || {};
+        assert.ok(!(ip in after),
+            'the merge-based save re-adopted the deleted row (the tombstone is missing): ' + JSON.stringify(Object.keys(after)));
+    });
+
+    await test('B9: an identity token in the key header is not a guess - eight vopcap_/vguest_ values never block', () => {
+        const auth = new Auth();
+        const id = 'b9-' + process.pid;
+        for (let i = 0; i < 8; i++) {
+            const r = auth.validateAttempt(i % 2 ? 'vopcap_seat_deadbeef' : 'vguest_issued_deadbeef', id);
+            assert.strictEqual(r.valid, false, 'an identity token validated as the shared key');
+            assert.notStrictEqual(r.reason, 'ip_blocked',
+                'an identity token was counted as a brute-force guess and blocked the address');
+        }
+        assert.strictEqual(vaf.isBlocked(id).blocked, false, 'identity tokens produced a block');
+    });
+
     // ------------------------------------------------------------------ B4/B5
     const srv = await mcp.start({ port: 0 });
     const port = startPort(srv);
     assert(port, 'mcp.start returned no port');
     const body = { tool: 'vant_version', args: {} };
+    let blockedIp = null;
     try {
         await test('B5 (control): one bad key then the good key still answers 200', async () => {
             const bad = await req(port, 'POST', '/mcp/exec', body, { 'x-api-key': 'wrong-once' });
             assert.strictEqual(bad.status, 401, 'a wrong key answered ' + bad.status + ': ' + bad.body.slice(0, 160));
             const ok = await req(port, 'POST', '/mcp/exec', body, { 'x-api-key': GOOD });
             assert.strictEqual(ok.status, 200, 'the good key after ONE failure answered ' + ok.status + ': ' + ok.body.slice(0, 200));
+        });
+
+        await test('B6 (control): a MISSING credential never counts - eight keyless POSTs answer 401 and block nothing', async () => {
+            const before = JSON.stringify(vaf.getStatus().blockedIPs || vaf.getStatus());
+            for (let i = 0; i < 8; i++) {
+                const r = await req(port, 'POST', '/mcp/exec', body, {});
+                assert.strictEqual(r.status, 401,
+                    'a keyless POST answered ' + r.status + ' (a block on a missing key is a self-lockout): ' + r.body.slice(0, 160));
+            }
+            const after = JSON.stringify(vaf.getStatus().blockedIPs || vaf.getStatus());
+            assert.strictEqual(after, before, 'a keyless request changed the block table');
         });
 
         await test('B4: the MCP door blocks the address after repeated failures - the correct key is refused with BLOCKED_IP', async () => {
@@ -188,8 +249,32 @@ async function main() {
             assert.strictEqual(withRight.status, 403,
                 'a BLOCKED address authenticated with the correct key (' + withRight.status + '): ' + withRight.body.slice(0, 200));
             assert.strictEqual(withRight.json && withRight.json.code, 'BLOCKED_IP', 'right-key block body: ' + withRight.body.slice(0, 200));
+            assert.ok(/vant vaf unblock/.test(withRight.body),
+                'the refusal does not name the escape hatch the operator has: ' + withRight.body.slice(0, 240));
+            blockedIp = (String(withRight.body).match(/vant vaf unblock ([^)\"']+)/) || [])[1] || null;
+        });
+
+        await test('B7: the block lifts - vaf.clearBlocked (the `vant vaf unblock` verb) restores the correct key', async () => {
+            assert.ok(blockedIp, 'B4 did not report the blocked address, so nothing can be lifted');
+            const out = vaf.clearBlocked(blockedIp);
+            assert.strictEqual(out.cleared, true, 'clearBlocked answered ' + JSON.stringify(out) + ' for ' + blockedIp);
+            const ok = await req(port, 'POST', '/mcp/exec', body, { 'x-api-key': GOOD });
+            assert.strictEqual(ok.status, 200, 'the good key still answered ' + ok.status + ' after the unblock: ' + ok.body.slice(0, 200));
         });
     } finally {
+        // The block store lives under models/.locks-global, which every later
+        // suite in the wall shares: a pin that floods the loopback door MUST
+        // lift what it blocks (round 346 - this is what reddened three suites).
+        // `getStatus().state.blockedIPs` is a COUNT, not a map - clearing by
+        // iterating it cleared nothing and left three addresses blocked for the
+        // rest of the wall (round 346).
+        clearLoopbackBlocks();
+        if (blockedIp) { try { vaf.clearBlocked(blockedIp); } catch (e) { /* absent */ } }
+        // The unit pins block synthetic identifiers; lift them too, or the
+        // repo-root store accumulates rows for the next five minutes.
+        for (const id of ['b1-' + process.pid, 'b8-peer-' + process.pid, 'b9-' + process.pid]) {
+            try { vaf.clearBlocked(id); } catch (e) { /* absent */ }
+        }
         if (srv && typeof srv.close === 'function') await new Promise((r) => srv.close(r));
         else if (srv && srv.server && typeof srv.server.close === 'function') await new Promise((r) => srv.server.close(r));
     }
