@@ -31,7 +31,7 @@ The functions that answer. Each row is resolved against its source text.
 | `gate.requireCapability` | the same verdict, thrown as CAPABILITY_NOT_ALLOWED | `lib/gate.js:210` |
 | `sandbox.can` | true only for capabilities[cap] === true, a sudo task scope, or an active durable grant | `lib/sandbox.js:749` |
 | `sandbox._canExecute` | the static capability for a work type, then the quota and concurrency limits | `lib/sandbox.js:441` |
-| `mcp._isMcpWriteMethod` | write (fail closed) or read; picks the pipeline, and the write pipeline asks canWrite | `lib/mcp.js:296` |
+| `mcp._isMcpWriteMethod` | write (fail closed) or read; picks the pipeline, and the write pipeline asks canWrite | `lib/mcp.js:331` |
 
 ## Capability coverage
 
@@ -126,9 +126,9 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canWrite` | gate.check | `lib/boot.js:550` | `const check = gate.checkCapability('canWrite', { scope: 'boot' }) \|\| {};` |
 | `canWrite` | gate.check | `lib/brain-lock.js:194` | `verdict = require('./gate').checkCapability('canWrite', { scope: 'brain-lock' });` |
 | `canRead` | brain._requireCapability | `lib/brain.js:723` | `_requireCapability('canRead', 'brain.get');` |
-| `canWrite` | brain._requireCapability | `lib/brain.js:2773` | `_requireCapability('canWrite', 'brain.writeTo');` |
-| `canWrite` | brain._requireCapability | `lib/brain.js:4279` | `_requireCapability('canWrite', 'brain.write:other-brain');` |
-| `canWrite` | brain._requireCapability | `lib/brain.js:4445` | `_requireCapability('canWrite', 'brain.append');` |
+| `canWrite` | brain._requireCapability | `lib/brain.js:2779` | `_requireCapability('canWrite', 'brain.writeTo');` |
+| `canWrite` | brain._requireCapability | `lib/brain.js:4285` | `_requireCapability('canWrite', 'brain.write:other-brain');` |
+| `canWrite` | brain._requireCapability | `lib/brain.js:4451` | `_requireCapability('canWrite', 'brain.append');` |
 | `canRead` | gate.check | `lib/citations.js:32` | `gate.requireCapability('canRead', { scope: 'citations', operation: 'read' });` |
 | `canWrite` | gate.check | `lib/citations.js:36` | `gate.requireCapability('canWrite', { scope: 'citations', operation: 'write' });` |
 | `canRead` | gate.check | `lib/config.js:65` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'config' });` |
@@ -140,7 +140,7 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canWrite` | gate.check | `lib/lineage.js:34` | `if (!gate.checkCapability('canWrite', { scope: 'lineage' }).allowed) {` |
 | `canRead` | gate.check | `lib/lineage.js:72` | `if (!gate.checkCapability('canRead', { scope: 'lineage' }).allowed) {` |
 | `canTrade` | module.gate | `lib/market.js:890` | `const capability = _checkCapability('canTrade');` |
-| `canWrite (write tools)` | mcp.classifier | `lib/mcp.js:7052` | `const isWrite = _isMcpWriteMethod(name);` |
+| `canWrite (write tools)` | mcp.classifier | `lib/mcp.js:7104` | `const isWrite = _isMcpWriteMethod(name);` |
 | `canWrite` | gate.check | `lib/memory.js:166` | `gate.requireCapability('canWrite', { scope: 'memory', operation: 'write' });` |
 | `canRead` | gate.check | `lib/memory.js:170` | `gate.requireCapability('canRead', { scope: 'memory', operation: 'read' });` |
 | `canNetwork` | sandbox.can | `lib/network.js:899` | `if (!system && sb && typeof sb.can === 'function' && !sb.can('canNetwork')) {` |

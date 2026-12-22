@@ -1,8 +1,20 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 210,
+  "_headingCount": 211,
   "entries": [
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "a guest seat was answered the host's brain inventory, and a read named the wrong brain",
+      "sections": [
+        {
+          "name": "Round 334: the guest seat's brain inventory (T1055-VANT-2KQ4M)",
+          "items": []
+        }
+      ]
+    },
     {
       "kind": "release",
       "version": "0.8.6",

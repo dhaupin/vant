@@ -4,6 +4,25 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - a guest seat was answered the host's brain inventory, and a read named the wrong brain
+
+### Round 334: the guest seat's brain inventory (T1055-VANT-2KQ4M)
+
+`brain_read` and `brain_load` resolve the **active** brain and nowhere else, so every other name on the install is inventory a guest cannot act on. Measured on the live door (a `human` guest token, `VANT_MCP_REQUIRE_KEY=true`) before this round:
+
+```
+brain_list   -> 31 names: every tenant, every mesh node, every scratch brain
+brain_stack  -> ["vant"]                       (the operator's stack)
+vant_health  -> brains:["vant"], byBrain:{vant:...}
+brain_read   -> path: "models/private/<brain>/identity.md"
+```
+
+The #185 H5 rule - a roster is filtered per tenant - had been applied to agents and teams but never to the brain index itself. `_guestBrainView()` is now the one policy: a guest is answered the active brain (intersection for a directory listing, `self` for an answer whose subject is the guest's world, so a pinned brain outside the stack answers `[active]` rather than a misleading `[]`), `filtered: true` + `reason` say so, and `brain_read` withholds the host path (`pathWithheld: true`). The operator lane - a keyed request, stdio, the process itself - is untouched, which is what the dashboard's Brains page needs.
+
+The same sweep found a second defect with no guest involved: `brain.read()` labelled its answer `brain: _currentBrain` - the **module-load pointer**, which ignores a `VANT_BRAIN` pin (round 195's law). Measured: `VANT_BRAIN=cap-probe` read `identity.md` from `cap-probe` and answered `brain: "vant"`; the `path` beside it was right, the name was not. The label now comes from the root actually read (`path.basename(root)`), so a pinned read names the brain it came from.
+
+Pins: `tests/guest-brain-enumeration.test.js` G1-G8 - six fail against the pre-fix tree (G1 the 31-name answer, G3 the sibling name, G5 the operator stack, G6 the health roster, G7 the host path, G8 the wrong label), and G2/G4 are the controls that the filter is scoped to a guest (the operator key and the process lane keep the full roster).
+
 ## [0.8.6] - a string document came back as an empty one, and the door's fix was the only guard
 
 ### Round 333: `search.rerank` / `compress` / `refine` lost the text of a string row (T1054-VANT-BPXKQ)
