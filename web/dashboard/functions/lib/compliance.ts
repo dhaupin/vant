@@ -169,6 +169,14 @@ function safeUpstreamCode(body: unknown): string | null {
   return null;
 }
 
+/** The safe reason code on a returned refusal result ({ code, reasonCode, error }). */
+function refusalCode(result: Record<string, unknown>): string | null {
+  for (const candidate of [result.reasonCode, result.code]) {
+    if (typeof candidate === "string" && SAFE_CODE.test(candidate)) return candidate;
+  }
+  return safeUpstreamCode(result);
+}
+
 type ToolCall =
   | { ok: true; result: unknown }
   | {
@@ -242,7 +250,20 @@ async function callReadTool(
     } catch {
       code = null;
     }
-    if (res.status === 401 || res.status === 403) return refused(code);
+    if (res.status === 401) {
+      // a bound seat's pod token can expire or be revoked while the dashboard
+      // session is alive: name the 401 so the operator knows to bind a seat,
+      // not that the evidence query was forbidden
+      return fail(
+        403,
+        CODES.UPSTREAM_REFUSED,
+        code
+          ? `The pod refused the evidence query with 401 (${code}): the pod credential for this seat is not valid. Bind a seat again in Settings.`
+          : "The pod refused the evidence query with 401: the pod credential for this seat is not valid. Bind a seat again in Settings.",
+        "refused",
+      );
+    }
+    if (res.status === 403) return refused(code);
     return fail(
       502,
       CODES.UPSTREAM_ERROR,
@@ -262,7 +283,21 @@ async function callReadTool(
   if (body.error !== undefined) return refused(safeUpstreamCode(body));
   if (!("result" in body)) return fail(502, CODES.UPSTREAM_SHAPE, UNREADABLE_ANSWER, "upstream");
 
-  return { ok: true, result: body.result };
+  // The pod door answers a returned refusal with HTTP 200 and
+  // `result.isError: true`, and a guest response cap with a
+  // `truncated: true, code: E_GUEST_RESPONSE_CAPPED` marker. Neither is
+  // evidence: record a refusal, never `ok: true` over a refusal or preview.
+  const result = body.result;
+  if (
+    isRecord(result) &&
+    (result.isError === true ||
+      result.ok === false ||
+      (result.truncated === true && typeof result.code === "string"))
+  ) {
+    return refused(refusalCode(result));
+  }
+
+  return { ok: true, result };
 }
 
 async function sha256Hex(input: string): Promise<string> {

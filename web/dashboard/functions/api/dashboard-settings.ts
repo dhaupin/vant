@@ -1,6 +1,7 @@
 import type { Handler, PagesContext } from "../types";
 import { StoreUnavailableError, storeFor } from "../lib/kv";
 import { ensureAdmin } from "../lib/auth_guard";
+import { methods } from "../lib/methods";
 import {
   DEFAULT_DASHBOARD_SETTINGS,
   dashboardSettingsStore,
@@ -127,3 +128,5 @@ export const onRequestPut: Handler = async (context: PagesContext) => {
     throw err;
   }
 };
+
+export const onRequest: Handler = methods({ GET: onRequestGet, PUT: onRequestPut }, "GET, PUT");

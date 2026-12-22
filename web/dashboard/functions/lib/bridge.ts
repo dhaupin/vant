@@ -108,7 +108,11 @@ export async function podTokenFor(
   property: string,
 ): Promise<string | null> {
   const auth = request.headers.get("Authorization");
-  const bearer = auth && auth.startsWith("Bearer ") ? auth.slice(7) : "";
+  // RFC 7235: the auth scheme is case-insensitive. Matching only the exact
+  // "Bearer " spelling dropped a valid "bearer <tok>" header, so the pod
+  // received the call with no credential at all.
+  const scheme = /^Bearer[ \t]+(.+)$/i.exec((auth ?? "").trim());
+  const bearer = scheme ? scheme[1].trim() : "";
   const cookies = parseCookies(request);
   const sessionId = cookies[SESSION_COOKIE];
   if (sessionId && sessionId.startsWith("bsess_")) {
@@ -345,13 +349,25 @@ export async function establishSession(
         503,
       );
     }
-    await accounts.bindToken(
+    const bound = await accounts.bindToken(
       sessionId,
       property,
       token,
       "operator",
       operatorSeatTtlSeconds(env),
     );
+    if (!bound) {
+      // the session ended between the checks above and the write: never
+      // answer bound:true for a seat that was not stored
+      await auditSeat(ctx, "auth.seat.operator.refused", { property, reason: "no_session" });
+      return json(
+        {
+          error: "E_NO_SESSION",
+          detail: "Your dashboard session ended before the seat could be saved. Sign in again, then bind the seat.",
+        },
+        401,
+      );
+    }
     await auditSeat(ctx, "auth.seat.operator.bound", { property });
     return json({ ok: true, bound: true, operator: true });
   }
@@ -407,7 +423,17 @@ export async function establishSession(
         const hadOperator = session.seatKinds?.[property] === "operator";
         // guest bind replaces any previous seat kind (an operator key is
         // never kept behind a guest token's seat label)
-        await accounts.bindToken(sessionId, property, token);
+        const bound = await accounts.bindToken(sessionId, property, token);
+        if (!bound) {
+          await auditSeat(ctx, "auth.seat.guest.refused", { property, reason: "no_session" });
+          return json(
+            {
+              error: "E_NO_SESSION",
+              detail: "Your dashboard session ended before the seat could be saved. Sign in again, then bind the seat.",
+            },
+            401,
+          );
+        }
         if (hadOperator) {
           await auditSeat(ctx, "auth.seat.operator.released", {
             property,

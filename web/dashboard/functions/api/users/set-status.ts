@@ -75,3 +75,10 @@ export const onRequestPost: Handler = async (context: PagesContext) => {
   }
   return json({ ok: true });
 };
+
+/** Every other method answers a typed 405 instead of falling through to
+ *  the SPA asset (observed live: GET answered 200 text/html). */
+export const onRequest: Handler = (context) =>
+  context.request.method === "POST"
+    ? onRequestPost(context)
+    : Promise.resolve(json({ error: "E_METHOD_NOT_ALLOWED", allow: "POST" }, 405));

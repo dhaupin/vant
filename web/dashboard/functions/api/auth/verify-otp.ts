@@ -105,6 +105,13 @@ export const onRequestPost: Handler = async (context: PagesContext) => {
   }
 };
 
+/** Every other method answers a typed 405 instead of falling through to
+ *  the SPA asset (a 200 HTML answer reads as success). */
+export const onRequest: Handler = (context) =>
+  context.request.method === "POST"
+    ? onRequestPost(context)
+    : Promise.resolve(json({ error: "E_METHOD_NOT_ALLOWED", allow: "POST" }, 405));
+
 export function setCookieFor(sessionId: string): string {
   return `${SESSION_COOKIE}=${encodeURIComponent(sessionId)}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${SESSION_TTL_SECONDS}`;
 }

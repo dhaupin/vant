@@ -15,7 +15,15 @@ import { dashSessionId, json } from "../../lib/bridge";
  *          clears the cookie. Empty-cookie logout still answers ok.
  */
 
+const PROPERTY_RE = /^[a-z0-9-]{1,40}$/;
+
 export const onRequestGet: Handler = async (context: PagesContext) => {
+  // Same property-id rule as /api/session and /api/dashboard-settings: an
+  // id the app never uses must not become a seat-lookup key.
+  const asked = new URL(context.request.url).searchParams.get("p") ?? "local";
+  if (!PROPERTY_RE.test(asked)) {
+    return json({ error: "E_BAD_PROPERTY", detail: "The property id is not valid." }, 400);
+  }
   let store;
   try {
     store = storeFor(context);
@@ -73,6 +81,17 @@ export const onRequestDelete: Handler = async (context: PagesContext) => {
       "Set-Cookie": `${SESSION_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`,
     },
   });
+};
+
+/** Every other method answers a typed 405 instead of falling through to
+ *  the SPA asset or Pages' empty 405 (observed live on POST). */
+export const onRequest: Handler = (context) => {
+  const method = context.request.method;
+  if (method === "GET") return onRequestGet(context);
+  if (method === "DELETE") return onRequestDelete(context);
+  return Promise.resolve(
+    json({ error: "E_METHOD_NOT_ALLOWED", allow: "GET, DELETE" }, 405),
+  );
 };
 
 /** (wave 19.18) the ONE guarded session read via bridge.dashSessionId:

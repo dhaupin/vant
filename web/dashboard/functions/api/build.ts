@@ -1,4 +1,5 @@
 import type { Handler, PagesContext } from "../types";
+import { methods } from "../lib/methods";
 
 /**
  * (prd-web.md 10, cache-busting framework layer 3) The bridge's own deploy
@@ -23,3 +24,5 @@ export const onRequestGet: Handler = async (context: PagesContext) => {
     },
   });
 };
+
+export const onRequest: Handler = methods({ GET: onRequestGet }, "GET");

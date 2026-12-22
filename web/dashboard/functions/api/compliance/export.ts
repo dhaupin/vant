@@ -1,5 +1,6 @@
 import type { Handler } from "../../types";
 import { exportEvidence } from "../../lib/compliance";
+import { methods } from "../../lib/methods";
 
 /**
  * GET /api/compliance/export?pack=<id>&p=<property> - run the read-only
@@ -9,3 +10,5 @@ import { exportEvidence } from "../../lib/compliance";
  * breaker, pod refusal, and oversized or unreadable answers.
  */
 export const onRequestGet: Handler = (context) => exportEvidence(context);
+
+export const onRequest: Handler = methods({ GET: onRequestGet }, "GET");

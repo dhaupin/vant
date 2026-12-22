@@ -1,4 +1,5 @@
 import type { Handler } from "../types";
+import { methods } from "../lib/methods";
 
 /**
  * GET /api/properties - the property registry for the switcher (prd-web.md
@@ -22,4 +23,4 @@ export const onRequestGet: Handler = async ({ env }) => {
   });
 };
 
-export {};
+export const onRequest: Handler = methods({ GET: onRequestGet }, "GET");

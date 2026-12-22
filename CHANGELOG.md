@@ -85,6 +85,47 @@ Measured before: `VANT_MCP_REQUIRE_KEY=true`, eight wrong keys, then the CORRECT
 
 Pins: `tests/brute-force-lockout.test.js` 6/6 - B1/B3/B3b/B4 fail against the pre-fix tree (B1 with "not a function", B3 with "the correct key was ACCEPTED during a lockout", B4 with "the flood was never blocked"), B2/B5 are the controls that hold both ways (the pure compare is unchanged; one failure does not over-lock).
 
+## [0.8.6] - the dashboard hardening sweep (two parallel audit waves)
+
+### Round 353: defects found across the edge, auth, compliance and UI
+
+Two parallel waves of audit passes walked the whole dashboard. Each fix below carries a pin that failed before the fix.
+
+Edge, relay and bridge:
+- `relay.hop` followed redirects: an allowed https origin could answer 3xx to an unchecked host (http, loopback, metadata). The hop now uses `redirect: "manual"` and answers a typed `E_RELAY_UPST` on any 3xx.
+- Translated relay and browser-lane door calls shared one rate bucket (`local`) because the synthetic request carried no `CF-Connecting-IP`. It now carries `clientIp(context.request)` (spent at the edge; never sent to the pod).
+- The 1 MiB relay body cap counted UTF-16 code units, not bytes. It now refuses a declared `Content-Length` over the cap and counts UTF-8 bytes.
+- Edge refusals (`E_EDGE_THROTTLED`, `E_BRIDGE_BREAKER`, `E_BRIDGE_UNREACHABLE`, missing property origin) reached relay callers as "The pod did not accept the bridge call." They now name the edge cause (the code stays `E_RELAY_UPST`).
+- `Authorization: bearer <tok>` (lowercase scheme) was dropped. `podTokenFor` now matches the scheme case-insensitively.
+- The vendored relay contract `embeddedIpv4` missed IPv4-translated `::ffff:0:0/96` (URL form `::ffff:0:a9fe:a9fe`), so the hop guard judged cloud metadata public. The kit, both vendored copies and their pins are updated.
+- Every API route now exports one `onRequest` dispatcher (`functions/lib/methods.ts`): a wrong method answers 405 JSON `E_METHOD_NOT_ALLOWED` with `Allow` instead of a 200 SPA HTML page (live: `GET /api/mcp/exec`) or an empty 405. Unknown `/api/*` paths answer 404 JSON `E_NOT_FOUND` from `functions/api/[[path]].ts`.
+- `/api/audit` sends `Cache-Control: no-store`; `GET /api/auth/session` refuses an invalid `?p=` with 400 `E_BAD_PROPERTY`.
+
+Auth, accounts and seats:
+- A corrupt OTP code row (`{}` or no numeric `attempts`) crashed `verifyOtp` or turned the attempt budget into `NaN` (unlimited guesses). Invalid rows are deleted and answer `expired`.
+- A session row without a `tokens` map passed `sessionFor` and 500'd `seatFor`. `sessionFor` now shape-gates the row (typed 401 instead).
+- `providerStoreReady` checked three KV methods while `storeFor` needed four; both now call `kvBindingReady` (`get`, `put`, `delete`, `list`).
+- A seat bind whose session ended during the pod verify round trip still answered `{ ok: true, bound: true }`; it now answers 401 `E_NO_SESSION`.
+- Wrong methods on the six account routes fell through to the SPA; each route now exports `onRequest` with a typed 405.
+
+Compliance and ledger:
+- Returned pod refusals (HTTP 200 with `result.isError`, `result.ok: false`, or a guest response-cap `truncated` marker) were digested as `ok: true` evidence. They now fail closed with `E_ADAPTER_UPSTREAM_REFUSED` (code named, free text never echoed).
+- A pod 401 on an evidence query now names the 401 and asks the operator to bind a seat again in Settings.
+- Ledger `recent()` passed valid-JSON foreign rows (wrong shape, extra fields) into the audit inbox, and `recent(0)` returned every row. Rows are shape-gated and the cap normalized.
+
+Frontend:
+- `propertyHref` put `?p=` after the route hash (`/tools#x?p=work`), hiding the property; it now inserts before `#`, and the `ToolCall` "Open in Tools" link uses it.
+- `events.ts` accepted any `scheme://` as a door endpoint (`javascript://` threw in `EventSource`); only `http(s)://` rides the door lane.
+- The plain-http local-pod guard in `cruisePodWebhook` was a prefix match (`localhost.evil.example` passed); it now checks exact loopback and private-LAN host shapes.
+- Door refusals lost `reasonCode`, `retryAfterSeconds` and `error.message`; bridge reply refusals passed `ms` as an HTTP status and no code; `routeExec` failed over and ran a tool a second time when a refusal arrived inside a sealed answer. All are fixed.
+- `profile.ts` shape law: `tokens: null` crashed, arrays passed, `podEndpoint` accepted any scheme; `importProfile` now checks chain hops too. `profile-store.ts` no longer hangs on a synchronous `withDb` throw, resolves writes only on transaction commit, and refuses corrupt PRF bindings typed.
+- `lilmd.ts`: markdown inside inline code became real markup (a link or image in backticks went live); code spans are now placeholders until the end.
+- `state.ts`: `sanitizeChain` shape-gates persisted and restored chain hops; `AuthGate` `?p=` uses the one strict property rule; `seatRevision` in the tools query key refetches after a token or seat change.
+- The chain page called a refused relay "Not a relay"; a `refused` state now names the reason. Settings endpoint cards no longer blame CORS or "no answer" for a non-JSON 200. The `work_assign` summary no longer shows a coded refusal as success. Traveler lineage no longer loops to a pod-supplied `maxSeq`. Live-board search strips control characters.
+- Stale-answer guards: carriers share preview (edit and build tickets), traveler send card (edits clear the minted packet; read answers apply only to the id on screen), chat stored channel names re-validated with `parseChannelName`, objects and organizations load tickets.
+
+Docs: `docs/dashboard/runbook-relay.md`, `enterprise.md`, `runbook-connect.md`, `runbook-auth.md` and `web/dashboard/functions/README.md` state the new rules. Pins: 15 new `web/dashboard/test/hardening-*.test.*` files plus additions to existing suites (dashboard: 130 files / 1141 tests); `tests/relay-parity.test.js` covers the re-vendored relay contract.
+
 ## [0.8.6] - the dashboard edge believed the caller's forwarded address
 
 ### Round 352: a spoofed X-Forwarded-For bought a fresh rate-limit bucket

@@ -1,5 +1,6 @@
 import type { Handler, PagesContext } from "../../types";
-import { forward as podBridgeForward, podTokenFor } from "../../lib/bridge";
+import { clientIp, forward as podBridgeForward, podTokenFor } from "../../lib/bridge";
+import { methods } from "../../lib/methods";
 import {
     CAPS_VERSION,
     SIGNATURE_HEADER,
@@ -167,7 +168,13 @@ async function forwardDoorCalls(
     // `vguest_` prefix satisfied the browserLane gate above with nothing
     // left to verify it. Carry the caller's credential through so the pod
     // validates what the edge only shape-checked.
-    const carried: Record<string, string> = { "content-type": "application/json" };
+    const carried: Record<string, string> = {
+        "content-type": "application/json",
+        // the bridge's edge rate gate keys on this address: without it every
+        // translated call shared the "local" bucket and one caller's traffic
+        // throttled every other relay/browser-lane caller
+        "CF-Connecting-IP": clientIp(context.request),
+    };
     if (browserToken) {
         // server-bound browser session: podTokenFor resolved the pod token
         // from the session cookie. Forward ONLY that token — the dashboard
@@ -227,6 +234,27 @@ function podReasonCode(parsed: unknown): string | null {
     return null;
 }
 
+/** The edge bridge's own typed refusals: it answers before the pod does when
+ *  the origin is missing, the breaker is open, the edge budget is spent, or
+ *  the pod cannot be reached. None of these is "the pod did not accept". */
+const EDGE_REFUSALS = new Map<string, string>([
+    ["E_EDGE_THROTTLED", "This relay is throttling this client (E_EDGE_THROTTLED). Wait a moment, then try again."],
+    ["E_BRIDGE_BREAKER", "This relay paused calls to the pod after repeated failures (E_BRIDGE_BREAKER). Try again shortly."],
+    ["E_BRIDGE_UNREACHABLE", "This relay could not reach the pod (E_BRIDGE_UNREACHABLE)."],
+]);
+
+function edgeRefusalText(parsed: unknown): string | null {
+    if (!parsed || typeof parsed !== "object") return null;
+    const err = (parsed as { error?: unknown }).error;
+    if (typeof err !== "string") return null;
+    const known = EDGE_REFUSALS.get(err);
+    if (known) return known;
+    if (/^VANT_PROPERTY_[A-Z0-9_]+_ORIGIN is not configured$/.test(err)) {
+        return "This relay has no pod origin configured for this property.";
+    }
+    return null;
+}
+
 /** Shape a refused forward for the ack. A pod 401 is its own typed reason
  *  (the pod requires a credential) instead of the generic upstream failure,
  *  so the relay caller can tell what to fix. Other refusals keep UPST and
@@ -240,6 +268,8 @@ function forwardRefusal(fwd: { err: string; ms: number; status: number; parsed: 
             ms: fwd.ms,
         };
     }
+    const edge = edgeRefusalText(fwd.parsed);
+    if (edge) return { ok: false, code: CODES.UPST, error: edge, ms: fwd.ms };
     const reason = podReasonCode(fwd.parsed);
     return {
         ok: false,
@@ -294,9 +324,17 @@ export const onRequestPost: Handler = async (context) => {
         });
     }
 
-    // body cap (the doors' shared posture) + raw bytes for the signature
+    // body cap (the doors' shared posture) + raw bytes for the signature.
+    // Refuse a declared oversize before reading it, then count UTF-8 BYTES:
+    // raw.length counts UTF-16 code units, so a multi-byte body carried up
+    // to 4 MiB past a 1 MiB code-unit check.
+    const declared = Number(context.request.headers.get("content-length") ?? "");
+    if (Number.isFinite(declared) && declared > BODY_LIMIT) {
+        return plain(TRANSPORT_STATUS.TOO_LARGE, { error: "The request body is too large. The limit is 1 MiB." });
+    }
     const raw = await context.request.text();
-    if (raw.length > BODY_LIMIT) {
+    if (raw.length > BODY_LIMIT
+        || (raw.length > BODY_LIMIT / 4 && new TextEncoder().encode(raw).byteLength > BODY_LIMIT)) {
         return plain(TRANSPORT_STATUS.TOO_LARGE, { error: "The request body is too large. The limit is 1 MiB." });
     }
 
@@ -555,8 +593,15 @@ export const onRequestPost: Handler = async (context) => {
             method: "POST",
             headers: { "content-type": "application/json", "x-vant-relay": CAPS_VERSION },
             body: JSON.stringify(forwardSeal ? { ct, seal: forwardSeal } : { ct }),
+            // the origin/path guards checked THIS url: a followed redirect
+            // could swap in an unchecked host (http, loopback, metadata)
+            redirect: "manual",
             signal: AbortSignal.timeout(HOP_TIMEOUT_MS),
         });
+        if (up.status >= 300 && up.status < 400) {
+            return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
+                reply: { ok: false, code: CODES.UPST, error: "The hop target answered with a redirect. This relay does not follow redirects.", ms: Date.now() - t0 } });
+        }
         text = await up.text();
         if (text.length > MAX_CTEXT) {
             return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
@@ -575,7 +620,7 @@ export const onRequestPost: Handler = async (context) => {
     });
 };
 
-/** Without this, a GET falls through to the SPA asset and answers 200 HTML,
- *  so a mistyped method reads as success instead of a routing error. */
-export const onRequestGet: Handler = async () =>
-    plain(405, { ok: false, error: "E_METHOD_NOT_ALLOWED", allow: "POST" });
+/** One dispatcher for every verb: without it a GET (or any other non-POST)
+ *  falls through to the SPA asset and answers 200 HTML, so a mistyped
+ *  method reads as success instead of a routing error. */
+export const onRequest: Handler = methods({ POST: onRequestPost }, "POST");

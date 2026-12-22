@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { onRequestGet, onRequestPost } from "../functions/api/r/relay";
+import { onRequest, onRequestPost } from "../functions/api/r/relay";
 import { makeAccounts } from "../functions/lib/accounts";
 import { KV_BINDING, type KVStore } from "../functions/lib/kv";
 import type { PagesContext } from "../functions/types";
@@ -275,8 +275,13 @@ describe("relay door-call credential forwarding", () => {
   });
 
   it("GET answers 405 instead of falling through to the SPA", async () => {
-    const res = await onRequestGet(ctx({}, {}));
+    const base = ctx({}, {});
+    const res = await onRequest({
+      ...base,
+      request: new Request(base.request.url, { method: "GET" }),
+    });
     expect(res.status).toBe(405);
+    expect(((await res.json()) as { error?: string }).error).toBe("E_METHOD_NOT_ALLOWED");
   });
 });
 

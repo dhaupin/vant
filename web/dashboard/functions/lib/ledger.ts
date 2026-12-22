@@ -66,13 +66,15 @@ export function makeLedger(store: KVStore): LedgerApi {
   }
 
   async function recent(limit = 50): Promise<LedgerEvent[]> {
+    const cap = Number.isFinite(limit) ? Math.max(0, Math.floor(limit)) : 0;
+    if (cap === 0) return [];
     // shape-gate the names BEFORE capping: a malformed key (or foreign
     // row under the prefix) must never eat a cap slot or break lex order
     const names = (await store.list(LEDGER_PREFIX))
       .map((r) => r.name)
       .filter((n) => new RegExp(`^${LEDGER_PREFIX}\\d{16}:`).test(n));
     // newest-first: names are lex-ordered ascending by padded ts
-    const picked = names.slice(-limit).reverse();
+    const picked = names.slice(-cap).reverse();
     // the row reads are independent: issue them together (the runtime caps
     // concurrent KV calls itself) instead of one round trip per row, then
     // fold them in the same newest-first order
@@ -80,16 +82,37 @@ export function makeLedger(store: KVStore): LedgerApi {
     const out: LedgerEvent[] = [];
     for (const raw of raws) {
       if (raw === null) continue;
-      try {
-        out.push(JSON.parse(raw) as LedgerEvent);
-      } catch {
-        continue; // corrupt row skipped: honest gap, not fabricated data
-      }
+      const event = toLedgerEvent(raw);
+      if (event) out.push(event); // corrupt or foreign row skipped: honest gap, not fabricated data
     }
     return out;
   }
 
   return { append, recent };
+}
+
+/** Shape-gate one stored row: only { at, kind, detail } with primitive
+ *  detail values survives, so a valid-JSON foreign row under the `aud:`
+ *  prefix never reaches the audit inbox. */
+function toLedgerEvent(raw: string): LedgerEvent | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+  const rec = parsed as Record<string, unknown>;
+  if (typeof rec.at !== "number" || !Number.isFinite(rec.at)) return null;
+  if (typeof rec.kind !== "string" || rec.kind.length === 0) return null;
+  if (!rec.detail || typeof rec.detail !== "object" || Array.isArray(rec.detail)) return null;
+  const detail: Record<string, string | number> = {};
+  for (const [key, value] of Object.entries(rec.detail as Record<string, unknown>)) {
+    if (typeof value === "string" || (typeof value === "number" && Number.isFinite(value))) {
+      detail[key] = value;
+    }
+  }
+  return { at: rec.at, kind: rec.kind as LedgerKind, detail };
 }
 
 function randomSuffix(): string {

@@ -2,7 +2,8 @@ import type { Handler, PagesContext } from "../types";
 import { storeFor } from "../lib/kv";
 import { LEDGER_PREFIX, makeLedger } from "../lib/ledger";
 import { ensureAdmin } from "../lib/auth_guard";
-import { json, rateGate, clientIp } from "../lib/bridge";
+import { rateGate, clientIp } from "../lib/bridge";
+import { methods } from "../lib/methods";
 
 /**
  * GET /api/audit (module #11, /audit, Tier S - prd-web.md 4): reads the
@@ -23,5 +24,10 @@ export const onRequestGet: Handler = async (context: PagesContext) => {
   const limitParam = new URL(context.request.url).searchParams.get("limit");
   const limit = Math.min(Math.max(Number(limitParam) || 50, 1), 200);
   const events = await makeLedger(storeFor(context)).recent(limit);
-  return json({ events, prefix: LEDGER_PREFIX, count: events.length });
+  return new Response(JSON.stringify({ events, prefix: LEDGER_PREFIX, count: events.length }), {
+    status: 200,
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+  });
 };
+
+export const onRequest: Handler = methods({ GET: onRequestGet }, "GET");

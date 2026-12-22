@@ -141,6 +141,22 @@ function constantTimeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
+/** A stored code row must carry a hash, salt, absolute expiry, and a
+ *  numeric attempt budget; anything else is corrupt state, not a code. */
+function validCodeRecord(record: unknown): record is CodeRecord {
+  if (!record || typeof record !== "object") return false;
+  const rec = record as Partial<CodeRecord>;
+  return (
+    typeof rec.hash === "string" &&
+    rec.hash.length > 0 &&
+    typeof rec.salt === "string" &&
+    typeof rec.expires === "number" &&
+    Number.isFinite(rec.expires) &&
+    typeof rec.attempts === "number" &&
+    Number.isFinite(rec.attempts)
+  );
+}
+
 // ---- key layout (single place so an audit reads one block) ----
 export const keys = {
   code: (eh: string) => `code:${eh}`,
@@ -254,7 +270,13 @@ export function makeAccounts(
       if (!validEmailShape(email)) return { verdict: "invalid" };
       const eh = await ehFor(email);
       const record = await readJson<CodeRecord>(keys.code(eh));
-      if (!record) return { verdict: "expired" };
+      if (!validCodeRecord(record)) {
+        // A row that parses as JSON but has the wrong shape (corrupt or
+        // pre-attempts) must not crash constantTimeEqual or skip the
+        // attempt budget via NaN: drop it and treat it as expired.
+        if (record !== null) await store.delete(keys.code(eh));
+        return { verdict: "expired" };
+      }
       if (record.expires <= now()) {
         await store.delete(keys.code(eh));
         return { verdict: "expired" };
@@ -319,7 +341,12 @@ export function makeAccounts(
     async sessionFor(sessionId) {
       if (typeof sessionId !== "string" || !sessionId.startsWith("bsess_")) return null;
       const rec = await readJson<SessionRecord>(keys.session(sessionId));
-      if (!rec || !rec.created || rec.created + SESSION_TTL_SECONDS * 1000 <= now()) return null;
+      if (!rec || typeof rec !== "object" || Array.isArray(rec) || typeof rec.created !== "number") return null;
+      if (rec.created + SESSION_TTL_SECONDS * 1000 <= now()) return null;
+      // A malformed session row is no session (typed 401), never a crash in
+      // seatFor/bindToken on a missing tokens map.
+      if (typeof rec.emailHash !== "string" || rec.emailHash.length === 0) return null;
+      if (!rec.tokens || typeof rec.tokens !== "object" || Array.isArray(rec.tokens)) return null;
       return rec;
     },
 

@@ -23,6 +23,8 @@
  * provider-never-existed shape (PM1's byte-identical acceptance).
  */
 
+import { kvBindingReady } from "./kv";
+
 /** The provider env keys, in one place so audits can walk them. */
 export const PROVIDER_ENV_KEYS = {
     mode: "VANT_RELAY_PROVIDER_MODE",
@@ -80,21 +82,10 @@ function nonNegativeInt(value: unknown, fallback: number): number {
     return Number.isSafeInteger(n) ? n : fallback;
 }
 
-/** Duck-check the KV binding the same way kv.ts's storeFor does, so the
- *  two readiness laws can never drift apart. */
+/** Ask the account store's own readiness helper, so the two laws can
+ *  never drift apart (a binding without list() answers 503 at storeFor). */
 export function providerStoreReady(env: Record<string, unknown>): boolean {
-    const binding = env["BOLETE_KV"];
-    if (!binding || typeof binding !== "object") return false;
-    const ns = binding as Partial<{
-        get: unknown;
-        put: unknown;
-        delete: unknown;
-    }>;
-    return (
-        typeof ns.get === "function" &&
-        typeof ns.put === "function" &&
-        typeof ns.delete === "function"
-    );
+    return kvBindingReady(env);
 }
 
 export interface ProviderPosture {

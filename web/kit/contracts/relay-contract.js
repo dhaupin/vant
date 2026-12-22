@@ -275,8 +275,11 @@ function embeddedIpv4(low) {
     const zeroHead = n[0] === 0 && n[1] === 0 && n[2] === 0 && n[3] === 0 && n[4] === 0;
     const mapped = zeroHead && n[5] === 0xffff;
     const compatible = zeroHead && n[5] === 0 && (n[6] !== 0 || n[7] > 1);
+    // IPv4-translated ::ffff:0:0/96 (RFC 2765): two more zero groups than a
+    // v4-mapped literal. The WHATWG URL parser spells it ::ffff:0:a9fe:a9fe.
+    const translated = n[0] === 0 && n[1] === 0 && n[2] === 0 && n[3] === 0 && n[4] === 0xffff && n[5] === 0;
     const nat64 = n[0] === 0x64 && n[1] === 0xff9b && n[2] === 0 && n[3] === 0 && n[4] === 0 && n[5] === 0;
-    if (!mapped && !compatible && !nat64) return null;
+    if (!mapped && !compatible && !translated && !nat64) return null;
     return [n[6] >> 8, n[6] & 255, n[7] >> 8, n[7] & 255].join('.');
 }
 
@@ -286,8 +289,9 @@ function embeddedIpv4(low) {
  * RFC1918, CGNAT 100.64/10, link-local 169.254/16 (cloud metadata),
  * 0.0.0.0/8, ULA fc00::/7, link-local fe80::/10, multicast/reserved.
  * An IPv6 literal that EMBEDS an IPv4 address (v4-mapped ::ffff:0:0/96,
- * v4-compatible ::/96, NAT64 64:ff9b::/96) is judged by the IPv4 it
- * reaches. Fail-closed on the unknown (not-IP = private).
+ * v4-compatible ::/96, v4-translated ::ffff:0:0/96, NAT64 64:ff9b::/96)
+ * is judged by the IPv4 it reaches. Fail-closed on the unknown
+ * (not-IP = private).
  *
  * @param {string} ip
  * @returns {boolean} true = private

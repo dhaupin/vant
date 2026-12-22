@@ -52,20 +52,26 @@ interface RealListPage {
  *  Honesty over unbounded traversal. */
 const MAX_LIST_PAGES = 100;
 
+/** TRUE when the BOLETE_KV binding has every method the account store calls.
+ *  provider.ts's storeReady check asks THIS helper, so the two readiness
+ *  laws cannot drift apart (a binding without list() answers 503 here). */
+export function kvBindingReady(env: Record<string, unknown>): boolean {
+  const binding = env[KV_BINDING];
+  if (!binding || typeof binding !== "object") return false;
+  const ns = binding as Partial<KVNamespaceLike>;
+  return (
+    typeof ns.get === "function" &&
+    typeof ns.put === "function" &&
+    typeof ns.delete === "function" &&
+    typeof ns.list === "function"
+  );
+}
+
 /** The deployment leaves the binding undefined until an owner attaches
  *  it; callers treat that as a STATE (typed refusal), not a crash. */
 export function storeFor(context: PagesContext): KVStore {
-  const binding = context.env[KV_BINDING];
-  if (!binding || typeof binding !== "object") throw new StoreUnavailableError();
-  const ns = binding as Partial<KVNamespaceLike>;
-  if (
-    typeof ns.get !== "function" ||
-    typeof ns.put !== "function" ||
-    typeof ns.delete !== "function" ||
-    typeof ns.list !== "function"
-  ) {
-    throw new StoreUnavailableError();
-  }
+  if (!kvBindingReady(context.env)) throw new StoreUnavailableError();
+  const ns = context.env[KV_BINDING] as Partial<KVNamespaceLike>;
   const get = (ns.get as (key: string) => Promise<string | null>).bind(ns);
   const put = (ns.put as (
     key: string,

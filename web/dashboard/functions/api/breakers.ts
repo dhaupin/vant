@@ -1,5 +1,6 @@
 import type { Handler } from "../types";
 import { breakerStates } from "../lib/bridge";
+import { methods } from "../lib/methods";
 
 export const onRequestGet: Handler = async (_context) => {
   return new Response(
@@ -7,3 +8,5 @@ export const onRequestGet: Handler = async (_context) => {
     { status: 200, headers: { "Content-Type": "application/json" } },
   );
 };
+
+export const onRequest: Handler = methods({ GET: onRequestGet }, "GET");

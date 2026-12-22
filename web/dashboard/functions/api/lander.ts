@@ -8,6 +8,7 @@ import {
   writeLander,
 } from "../lib/lander";
 import { ensureAdmin } from "../lib/auth_guard";
+import { methods } from "../lib/methods";
 
 /**
  * /api/lander (wave 19.28, the OSS setting).
@@ -95,3 +96,8 @@ export const onRequestDelete: Handler = async (context: PagesContext) => {
     throw err;
   }
 };
+
+export const onRequest: Handler = methods(
+  { GET: onRequestGet, PUT: onRequestPut, DELETE: onRequestDelete },
+  "GET, PUT, DELETE",
+);
