@@ -179,7 +179,7 @@ Recovery:
 
 The breaker is per Worker isolate. A different isolate can show a different count until it sees traffic. The pod's own circuit breaker and QoS layer are separate and stay authoritative. See [QoS](/vant/operations/qos).
 
-A `429` with `E_EDGE_THROTTLED` is the edge rate limit, not the breaker. The response includes `retryAfterSeconds` and `Retry-After`. The default budget is 120 requests per minute per client IP and scope. The client address is Cloudflare's `CF-Connecting-IP`; a caller-supplied `X-Forwarded-For` is ignored, and requests without the header share one `local` bucket. Scopes include bridge traffic for a property, auth, users, audit, and compliance export. Auth routes share the `auth` scope. Wait for the window to roll over or raise `VANT_EDGE_RATE_PER_MIN` deliberately.
+A `429` with `E_EDGE_THROTTLED` is the edge rate limit, not the breaker. The response includes `retryAfterSeconds` and `Retry-After`. The default budget is 120 requests per minute per client IP and scope. The client address is Cloudflare's `CF-Connecting-IP`; a caller-supplied `X-Forwarded-For` is ignored, and requests without the header share one `local` bucket. Scopes include bridge traffic for a property, auth, the session probe (`auth-session`), users, audit, and compliance export. Auth routes share the `auth` scope. A pod's `Retry-After` header rides through the bridge on a refused upstream answer. Wait for the window to roll over or raise `VANT_EDGE_RATE_PER_MIN` deliberately.
 
 A `429` from the pod itself, with `E_GUEST_THROTTLED` or a pod rate code, is the pod's budget. See [Multi-Guest Auth](/vant/security/multi-guest-auth).
 

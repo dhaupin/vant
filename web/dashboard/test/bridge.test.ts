@@ -5,6 +5,7 @@ import {
   breakerStates,
   bridgeOptions,
   clientIp,
+  forward,
   podTokenFor,
   rateGate,
   type PagesContext,
@@ -113,6 +114,38 @@ describe("bridge audit fixes", () => {
     breakerNote(property, true);
     expect(breakerGate(property).allow).toBe(true);
     expect(breakerStates()[property].state).toBe("closed");
+  });
+
+  it("forward passes the pod's Retry-After header through on a 429", async () => {
+    vi.stubGlobal("fetch", async () =>
+      new Response(JSON.stringify({ jsonrpc: "2.0", error: { code: -32600, message: "rate limited" }, id: null }), {
+        status: 429,
+        headers: { "content-type": "application/json", "Retry-After": "42" },
+      }));
+    const context = fakeContext({ VANT_PROPERTY_LOCAL_ORIGIN: "https://pod.example.com", VANT_EDGE_RATE_PER_MIN: "10000" });
+    const request = new Request("https://dash.example/api/mcp/exec?p=local", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: "{}",
+    });
+    const res = await forward(context, request);
+    expect(res.status).toBe(429);
+    expect(res.headers.get("Retry-After")).toBe("42");
+    expect(res.headers.get("content-type")).toContain("application/json");
+  });
+
+  it("forward adds no Retry-After header when the pod sent none (control)", async () => {
+    vi.stubGlobal("fetch", async () =>
+      new Response("{\"result\":{}}", { status: 200, headers: { "content-type": "application/json" } }));
+    const context = fakeContext({ VANT_PROPERTY_LOCAL_ORIGIN: "https://pod.example.com", VANT_EDGE_RATE_PER_MIN: "10000" });
+    const request = new Request("https://dash.example/api/mcp/exec?p=local", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: "{}",
+    });
+    const res = await forward(context, request);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Retry-After")).toBeNull();
   });
 
   it("rateGate stays bounded under spoofed-IP spray", () => {

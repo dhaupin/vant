@@ -688,6 +688,11 @@ export async function forward(
     if (path === "/mcp/events") return streamResponse(upstream);
     const headers = new Headers();
     headers.set("Content-Type", upstream.headers.get("Content-Type") ?? "application/json");
+    // A pod 429 (or 503) names its own wait in Retry-After: pass the header
+    // through instead of dropping it at the edge, so the browser sees the
+    // pod's number and not only the JSON body's retryAfterSeconds.
+    const retryAfter = upstream.headers.get("Retry-After");
+    if (retryAfter) headers.set("Retry-After", retryAfter);
     return new Response(upstream.body, { status: upstream.status, headers });
   } catch {
     breakerNote(property, false);

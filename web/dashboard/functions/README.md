@@ -18,7 +18,7 @@ Every route answers a wrong method with 405 JSON `{ "error": "E_METHOD_NOT_ALLOW
 | `GET /api/breakers` | Public | Returns this edge Worker's per-property breaker states and failure counts. The pod's own breaker remains the source of truth. |
 | `GET /api/properties` | Public | Lists configured property `id` and `name` values from `VANT_PROPERTY_<ID>_ORIGIN` and optional `_NAME` variables. Origins never leave the server. |
 
-The bridge resolves the property from `?p=<id>` (default `local`) and looks up `VANT_PROPERTY_<ID>_ORIGIN`. The upstream path keeps other query parameters but strips `p` and `h`. The bridge forwards the caller's `Authorization` value or uses the server-side bound token. It sets `Content-Type: application/json` on POSTs so the pod accepts the body. `VANT_EDGE_RATE_PER_MIN` (default 120) limits requests per client IP and scope. The client address is Cloudflare's `CF-Connecting-IP` only; `X-Forwarded-For` is never read, and a request without the header shares the `local` bucket. Translated relay and browser-lane door calls carry the caller's address into the same budget. `VANT_BRIDGE_TIMEOUT_MS` (default 10000) bounds non-stream upstream calls. A per-property breaker opens after 5 consecutive failures for 15 seconds, then allows a half-open probe; 4xx answers count as a reachable pod.
+The bridge resolves the property from `?p=<id>` (default `local`) and looks up `VANT_PROPERTY_<ID>_ORIGIN`. The upstream path keeps other query parameters but strips `p` and `h`. The bridge forwards the caller's `Authorization` value or uses the server-side bound token. It sets `Content-Type: application/json` on POSTs so the pod accepts the body. `VANT_EDGE_RATE_PER_MIN` (default 120) limits requests per client IP and scope. The client address is Cloudflare's `CF-Connecting-IP` only; `X-Forwarded-For` is never read, and a request without the header shares the `local` bucket. Translated relay and browser-lane door calls carry the caller's address into the same budget. `VANT_BRIDGE_TIMEOUT_MS` (default 10000) bounds non-stream upstream calls. A pod's `Retry-After` header is passed through on the response. A per-property breaker opens after 5 consecutive failures for 15 seconds, then allows a half-open probe; 4xx answers count as a reachable pod.
 
 ### Compliance evidence routes
 
@@ -82,7 +82,7 @@ All values are set in Pages project settings for both Production and Preview.
 
 | Name | Default | What it does |
 |------|---------|--------------|
-| `VANT_EDGE_RATE_PER_MIN` | `120` | Per-client-IP and per-scope edge request budget. Applies to auth routes too. |
+| `VANT_EDGE_RATE_PER_MIN` | `120` | Per-client-IP and per-scope edge request budget. Applies to auth routes too, and `GET /api/auth/session` spends its own `auth-session` scope before any store read. |
 | `VANT_BRIDGE_TIMEOUT_MS` | `10000` | Upstream timeout for non-stream bridge calls. |
 | `VANT_OPERATOR_SEAT_TTL_SECONDS` | `3600` | Absolute lifetime of a bound operator seat. |
 | `VANT_OPERATOR_SEAT_IDLE_SECONDS` | `1800` | Idle timeout for a bound operator seat. |

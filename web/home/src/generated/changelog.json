@@ -1,7 +1,7 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 230,
+  "_headingCount": 231,
   "entries": [
     {
       "kind": "release",
@@ -114,6 +114,23 @@
             "`Auth.validateAttempt(apiKey, identifier)` is the seam the doors ask: the block is checked BEFORE the compare (a blocked address learns nothing from guessing right), a refusal is counted on the ledger `recordFailedAttempt` already keeps, and no identifier means no counting - every single-argument caller is unchanged.",
             "`lib/server.js` (REST) and `lib/mcp.js` (the events tap and `/mcp/exec`) pass the client address and answer `403 BLOCKED_IP` with `Retry-After` once the block lands.",
             "`API.authenticate` now ENFORCES its lockout (`locked_out` with `retryAfterSeconds`), and the window expires: `getAuthStatus().locked` is one expression that self-heals, and a good key clears the counter. `lockoutDuration: 0` is \"no window\" (presence-checked, not `||`), and `maxAuthFailures: 0` still locks on the first refusal."
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "two dashboard edge notes closed",
+      "sections": [
+        {
+          "name": "Round 354: the pod's Retry-After crosses the bridge, and the session probe has a budget",
+          "items": [
+            "`web/dashboard/functions/lib/bridge.ts` `forward()` passes the upstream `Retry-After` header through on the response, so a pod 429 or 503 keeps the wait the pod itself named (the JSON body's `retryAfterSeconds` was already there; the header was dropped at the edge).",
+            "`GET /api/auth/session` now spends the edge rate budget in its own `auth-session` scope before any store read. A `bsess_`-shaped random cookie could cost one KV read per request with no limit; a spent budget answers 429 `E_EDGE_THROTTLED` with `retryAfterSeconds` and `Retry-After`. The separate scope keeps session polling from eating the sign-in (`auth`) budget.",
+            "Pins: `web/dashboard/test/bridge.test.ts` (Retry-After pass-through plus a control that adds none when the pod sent none); `web/dashboard/test/hardening-auth-session-gate.test.ts` (the third call from one address is 429, another address keeps its budget, and a no-store request proves the gate runs first).",
+            "Docs: `docs/dashboard/enterprise.md`, `runbook-auth.md`, `runbook-connect.md` and `web/dashboard/functions/README.md` name the `auth-session` scope and the passed-through `Retry-After`."
           ]
         }
       ]

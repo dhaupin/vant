@@ -85,6 +85,15 @@ Measured before: `VANT_MCP_REQUIRE_KEY=true`, eight wrong keys, then the CORRECT
 
 Pins: `tests/brute-force-lockout.test.js` 6/6 - B1/B3/B3b/B4 fail against the pre-fix tree (B1 with "not a function", B3 with "the correct key was ACCEPTED during a lockout", B4 with "the flood was never blocked"), B2/B5 are the controls that hold both ways (the pure compare is unchanged; one failure does not over-lock).
 
+## [0.8.6] - two dashboard edge notes closed
+
+### Round 354: the pod's Retry-After crosses the bridge, and the session probe has a budget
+
+- `web/dashboard/functions/lib/bridge.ts` `forward()` passes the upstream `Retry-After` header through on the response, so a pod 429 or 503 keeps the wait the pod itself named (the JSON body's `retryAfterSeconds` was already there; the header was dropped at the edge).
+- `GET /api/auth/session` now spends the edge rate budget in its own `auth-session` scope before any store read. A `bsess_`-shaped random cookie could cost one KV read per request with no limit; a spent budget answers 429 `E_EDGE_THROTTLED` with `retryAfterSeconds` and `Retry-After`. The separate scope keeps session polling from eating the sign-in (`auth`) budget.
+- Pins: `web/dashboard/test/bridge.test.ts` (Retry-After pass-through plus a control that adds none when the pod sent none); `web/dashboard/test/hardening-auth-session-gate.test.ts` (the third call from one address is 429, another address keeps its budget, and a no-store request proves the gate runs first).
+- Docs: `docs/dashboard/enterprise.md`, `runbook-auth.md`, `runbook-connect.md` and `web/dashboard/functions/README.md` name the `auth-session` scope and the passed-through `Retry-After`.
+
 ## [0.8.6] - the dashboard hardening sweep (two parallel audit waves)
 
 ### Round 353: defects found across the edge, auth, compliance and UI

@@ -85,7 +85,7 @@ Create a KV namespace and bind it to the Pages project as `BOLETE_KV`. When neit
 
 | Name | Default | What it does |
 |------|---------|--------------|
-| `VANT_EDGE_RATE_PER_MIN` | `120` | Per-client-IP, per-scope request budget. The client address is Cloudflare's `CF-Connecting-IP` only; a caller-supplied `X-Forwarded-For` is ignored. Scopes include bridge traffic per property, auth, users, audit, and compliance export. Exceeding it returns 429 `E_EDGE_THROTTLED` with `retryAfterSeconds` and a `Retry-After` header. |
+| `VANT_EDGE_RATE_PER_MIN` | `120` | Per-client-IP, per-scope request budget. The client address is Cloudflare's `CF-Connecting-IP` only; a caller-supplied `X-Forwarded-For` is ignored. Scopes include bridge traffic per property, auth, the session probe (`auth-session`), users, audit, and compliance export. Exceeding it returns 429 `E_EDGE_THROTTLED` with `retryAfterSeconds` and a `Retry-After` header. The bridge passes a pod's `Retry-After` header through on a refused upstream answer. |
 | `VANT_BRIDGE_TIMEOUT_MS` | `10000` | Timeout for non-stream bridge calls. The SSE stream route does not use this timeout. |
 | `VANT_OPERATOR_SEAT_TTL_SECONDS` | `3600` | Absolute lifetime of a bound operator seat. |
 | `VANT_OPERATOR_SEAT_IDLE_SECONDS` | `1800` | Idle timeout for a bound operator seat. |

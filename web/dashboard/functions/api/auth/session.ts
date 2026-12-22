@@ -2,7 +2,7 @@ import type { Handler, PagesContext } from "../../types";
 import { StoreUnavailableError, storeFor } from "../../lib/kv";
 import { SESSION_COOKIE, makeAccounts } from "../../lib/accounts";
 import { makeLedger } from "../../lib/ledger";
-import { dashSessionId, json } from "../../lib/bridge";
+import { clientIp, dashSessionId, json, rateGate } from "../../lib/bridge";
 
 /**
  * GET    /api/auth/session  -> the dashboard account state, honestly:
@@ -18,6 +18,11 @@ import { dashSessionId, json } from "../../lib/bridge";
 const PROPERTY_RE = /^[a-z0-9-]{1,40}$/;
 
 export const onRequestGet: Handler = async (context: PagesContext) => {
+  // The identity probe reads KV on every call with a bsess_-shaped cookie:
+  // spend its own edge budget before any store read. The separate scope
+  // keeps session polling from eating the sign-in (auth) budget.
+  const budget = rateGate(context, "auth-session", clientIp(context.request));
+  if (budget) return budget;
   // Same property-id rule as /api/session and /api/dashboard-settings: an
   // id the app never uses must not become a seat-lookup key.
   const asked = new URL(context.request.url).searchParams.get("p") ?? "local";

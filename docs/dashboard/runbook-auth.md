@@ -85,7 +85,7 @@ Common verify errors:
 
 A successful verify sets the `bdash_session` cookie with `HttpOnly`, `Secure`, `SameSite=Strict`, and `Max-Age=604800` (7 days). The cookie is required. A plain HTTP page will not receive it in a normal browser.
 
-Auth routes also pass through the edge rate budget (`VANT_EDGE_RATE_PER_MIN`). A refused budget answers 429 with `E_EDGE_THROTTLED`. Wait and retry, or raise the limit deliberately.
+Auth routes also pass through the edge rate budget (`VANT_EDGE_RATE_PER_MIN`). `GET /api/auth/session` spends its own `auth-session` scope before any store read. A refused budget answers 429 with `E_EDGE_THROTTLED`. Wait and retry, or raise the limit deliberately.
 
 ## Accounts and roles
 
