@@ -4,6 +4,7 @@ import {
   actions as stateActions,
 } from "./state";
 import { sealEnvelope, openEnvelope, sealSignature } from "./lib/seal";
+import { allowedPodEndpoint, isLocalPodHost } from "./lib/profile";
 import { withBuildStamp } from "./lib/build";
 import {
   TRAVEL_WIRE_EVENT,
@@ -236,7 +237,18 @@ async function routeExec(tool: string, args: Record<string, unknown> = {}): Prom
  * names what it allows, and a typed refusal is never a fake answer).
  */
 async function execDoorDirect(tool: string, args: Record<string, unknown> = {}): Promise<unknown> {
-  const base = getState().podEndpoint.replace(/\/+$/, "");
+  const base = getState().podEndpoint.trim().replace(/\/+$/, "");
+  // The Bearer token rides this call: plain http:// is allowed only for a
+  // loopback or private-LAN pod. Any other http:// address is refused
+  // before a fetch, so the token never crosses the network in cleartext.
+  if (!allowedPodEndpoint(base)) {
+    let protocol = "";
+    try { protocol = new URL(base).protocol; } catch { protocol = ""; }
+    if (protocol === "http:") {
+      throw new ApiError("Plain http:// only works for a pod on your local network. Use https:// for any other address.", "refused");
+    }
+    throw new ApiError("Enter a valid pod address that starts with http:// or https://, then try again.", "shape");
+  }
   const head: Record<string, string> = { "Content-Type": "application/json" };
   const t = token();
   if (t) head.Authorization = `Bearer ${t}`;
@@ -959,20 +971,6 @@ async function openSealedAnswer(replyCt: string, key: string, nonce: string): Pr
   }
   const result = (parsed as { result?: unknown }).result;
   return result === undefined ? parsed : result;
-}
-
-/** True only for a loopback or private-LAN host (the plain-http reach law).
- *  Exact host shapes, never a prefix match: `localhost.evil.example`,
- *  `127.0.0.1.attacker.example`, and `10.example.com` are public names. */
-function isLocalPodHost(hostname: string): boolean {
-  const host = hostname.toLowerCase();
-  if (host === "localhost" || host === "[::1]" || host === "0.0.0.0") return true;
-  const parts = host.split(".");
-  if (parts.length !== 4) return false;
-  const octets = parts.map((part) => (/^\d{1,3}$/.test(part) ? Number(part) : NaN));
-  if (octets.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return false;
-  const [a, b] = octets;
-  return a === 127 || a === 10 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31);
 }
 
 /**

@@ -61,13 +61,14 @@ Without `BOLETE_KV`, account routes return 503 `E_STORE_UNCONFIGURED`. The login
 
 ## Sign-in code behavior
 
-`POST /api/auth/request-otp` takes `{ email }`. It returns a 6 digit single-use code valid for 10 minutes. The code is stored hashed with a per-code salt. The address has a 60 second cooldown. A failed send releases the code and cooldown, so the user can retry at once.
+`POST /api/auth/request-otp` takes `{ email }`. It returns a 6 digit single-use code valid for 10 minutes. The code is stored hashed with a per-code salt. The address has a 60 second cooldown. A failed send releases the code and cooldown, so the user can retry at once. Auth request bodies are capped at 1 MiB of UTF-8 bytes.
 
 Common request errors:
 
 - `E_BAD_BODY` 400: body is not JSON with an `email` string.
+- `E_BODY_TOO_LARGE` 413: the request body is over 1 MiB.
 - `E_EMAIL_INVALID` 400: address shape failed.
-- `E_OTP_COOLDOWN` 429: a code was sent to this address within 60 seconds.
+- `E_OTP_COOLDOWN` 429: a code was sent to this address within 60 seconds. The answer carries a `Retry-After` header and `retryAfterSeconds` in the body naming the remaining wait.
 - `E_STORE_UNCONFIGURED` 503: `BOLETE_KV` is missing.
 - `E_EMAIL_UNCONFIGURED` 503: neither sender setup is present.
 - `E_EMAIL_DELIVERY` 502: the sender refused or did not answer.
@@ -77,6 +78,7 @@ Common request errors:
 Common verify errors:
 
 - `E_BAD_BODY` 400: body is not JSON with an `email` string and `code` string.
+- `E_BODY_TOO_LARGE` 413: the request body is over 1 MiB.
 - `E_EMAIL_INVALID` 400: address shape failed.
 - `E_OTP_MISMATCH` 401: wrong code. Further wrong tries reduce the attempt budget.
 - `E_OTP_BURNED` 401: too many wrong tries. Request a new code.
@@ -85,7 +87,7 @@ Common verify errors:
 
 A successful verify sets the `bdash_session` cookie with `HttpOnly`, `Secure`, `SameSite=Strict`, and `Max-Age=604800` (7 days). The cookie is required. A plain HTTP page will not receive it in a normal browser.
 
-Auth routes also pass through the edge rate budget (`VANT_EDGE_RATE_PER_MIN`). `GET /api/auth/session` spends its own `auth-session` scope before any store read. A refused budget answers 429 with `E_EDGE_THROTTLED`. Wait and retry, or raise the limit deliberately.
+Auth routes also pass through the edge rate budget (`VANT_EDGE_RATE_PER_MIN`). `GET /api/auth/session` spends its own `auth-session` scope before any store read. Seat bind and release (`POST` and `DELETE /api/session`) spend a separate `session` scope before any store read or pod check. A refused budget answers 429 with `E_EDGE_THROTTLED`, `Retry-After`, and `retryAfterSeconds`. Wait and retry, or raise the limit deliberately. JSON answers from these routes carry `Cache-Control: no-store`.
 
 ## Accounts and roles
 
@@ -111,7 +113,7 @@ To disable an account:
 3. Find the row by its email hash.
 4. Choose **Disable account** and confirm.
 
-To re-enable it, choose **Enable account** on the same row. The account sessions that existed before a disable may still be dead or expired depending on their cookie and session TTL. Ask the person to sign in again after re-enable.
+To re-enable it, choose **Enable account** on the same row. A disable records a session cutoff, so every session minted at or before the last disable stays dead after the account is active again. The person must sign in again.
 
 ## Guest seats
 

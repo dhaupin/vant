@@ -85,6 +85,23 @@ Measured before: `VANT_MCP_REQUIRE_KEY=true`, eight wrong keys, then the CORRECT
 
 Pins: `tests/brute-force-lockout.test.js` 6/6 - B1/B3/B3b/B4 fail against the pre-fix tree (B1 with "not a function", B3 with "the correct key was ACCEPTED during a lockout", B4 with "the flood was never blocked"), B2/B5 are the controls that hold both ways (the pure compare is unchanged; one failure does not over-lock).
 
+## [0.8.6] - one law for tokens, bodies, seats, and saved answers
+
+### Round 355: dashboard hardening across the edge, the profile, and the modules
+
+A full audit of `web/dashboard` found about twenty smaller gaps that the Round 353 sweep left open. Each fix carries a pin that fails against the tree before it.
+
+- **Edge tokens and session bind:** `functions/lib/bridge.ts` checks every token that can ride an Authorization header (printable non-space ASCII, at most 512 characters). A malformed `vg_session_<property>` cookie now means "no token", so the bridge answers 401 instead of throwing out of `Headers.set` as a 500. `POST` and `DELETE /api/session` spend the per-IP `session` scope before any store read or pod check.
+- **Guest token proof:** `verifyGuestToken` now requires a real answer. A 200 must be a JSON object with `result` and no `error`. A 403 counts only for a JSON-RPC error with a safe `E_*` reasonCode (a plain `BLOCKED_IP` 403 is not proof). A 429 counts only for `reasonCode: "E_GUEST_THROTTLED"`.
+- **Request body cap:** new `functions/lib/body.ts` gives every JSON route (request-otp, verify-otp, session bind, users set-status, lander PUT, dashboard-settings PUT, relay) one 1 MiB UTF-8 byte cap. A declared `Content-Length` over the cap is refused early. A streamed body is cancelled when it crosses the cap. The answer is 413 `E_BODY_TOO_LARGE`. Compliance evidence reads in `lib/compliance.ts` use the same streamed cap and cancel on overflow (`E_ADAPTER_RESPONSE_TOO_LARGE`).
+- **Rate gates and headers:** `rateGate` accepts only a strict positive integer in `VANT_EDGE_RATE_PER_MIN`; `0`, a negative, and `Infinity` fall back to 120. Relay POSTs spend the `relay` scope. Lander and dashboard-settings saves spend `lander` and `dashboard-settings`. JSON answers and the manual session and verify responses carry `Cache-Control: no-store`.
+- **Relay browser lane:** the browser lane refuses `relay.hop` with an ack carrying `E_RELAY_UNKNOWN_EVENT`. A hop makes the edge fetch another public origin, so it needs the signed relay lane. A hop fetch failure returns a fixed sentence instead of the fetch error text.
+- **OTP, email, and disable:** a cooldown refusal answers 429 `E_OTP_COOLDOWN` with a `Retry-After` header and `retryAfterSeconds` naming the remaining wait. The Resend refusal names only the HTTP status, never the provider response body. Disabling an account records `sessionsInvalidBefore`; sessions minted at or before that cutoff stay dead when the account is active again.
+- **Profile and direct-door law:** `src/lib/profile.ts` exports `isLocalPodHost`, `allowedPodEndpoint`, and `validateProfilePayload`. Every profile loader (device and PRF unlock) validates the decrypted payload. `fromHex` rejects non-hex text. `setPodEndpoint`, `readPodEndpoint`, and `mergeProfileBack` accept only an address the direct call will use. Onboarding, Settings, and `execDoorDirect` refuse a plain `http://` address outside a loopback or private-LAN host before any probe or token send.
+- **UI race and shape guards:** a `/?tour=1` replay link is no longer rewritten to the remembered route (`routeToRestore` takes the query string). Brains search and the Guests roster use ticket guards so stale answers cannot land, and Refresh is disabled while a revoke is in flight or a load is showing. Carriers normalizers refuse bad shapes with `UNREADABLE_CARRIER_ANSWER` and require plain base64 PNG. Pairing refuses non-string values. Out-of-range timestamps read as missing.
+- Pins: `web/dashboard/test/hardening-r355-edge.test.ts`, `hardening-r355-ui-core.test.ts`, `hardening-r355-modules-b.test.tsx`, plus extended `carriers-module.test.tsx`, `brains-notes.test.tsx`, and `guests-module.test.tsx`.
+- Docs: `docs/dashboard/enterprise.md`, `runbook-auth.md`, `runbook-relay.md`, `runbook-connect.md`, and `web/dashboard/functions/README.md`.
+
 ## [0.8.6] - two dashboard edge notes closed
 
 ### Round 354: the pod's Retry-After crosses the bridge, and the session probe has a budget

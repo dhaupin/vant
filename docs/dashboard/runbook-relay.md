@@ -87,7 +87,7 @@ The browser lane applies when the request has no `X-Signature-256` header and ca
 - A Bearer `vopcap_` operator seat token.
 - A server-bound pod token resolved from the account session cookie for `?p=<property>`.
 
-The browser lane passes the request through the pod bridge with the server-side token. It needs no gate secret, and no credential rides inside the envelope. It serves the bridge families: `relay.sync`, `relay.lost`, `relay.call`, `relay.travel`, and `relay.ride` from a paired browser. A ride body must be `{ ct }`, a sealed AES-256-GCM envelope made with the end-to-end channel key. The relay only carries the sealed ride. The pod opens it.
+The browser lane passes the request through the pod bridge with the server-side token. It needs no gate secret, and no credential rides inside the envelope. It serves the bridge families: `relay.sync`, `relay.lost`, `relay.call`, `relay.travel`, and `relay.ride` from a paired browser. It refuses `relay.hop` with an ack carrying `E_RELAY_UNKNOWN_EVENT`, because a hop makes the edge fetch another public origin and needs the signed relay lane. A ride body must be `{ ct }`, a sealed AES-256-GCM envelope made with the end-to-end channel key. The relay only carries the sealed ride. The pod opens it.
 
 Typical browser lane failures are seat failures, not relay gate failures. Read [Dashboard Runbook: Sign-in and Seats](/vant/dashboard/runbook-auth) for `E_NO_SESSION`, `E_ACCOUNT_DISABLED`, and guest or operator seat refusals.
 
@@ -98,11 +98,11 @@ The relay lane applies to external webhook senders: requests with the `X-Signatu
 1. **Header law**: `X-Signature-256: <HMAC-SHA256 hex of the raw body bytes, keyed by the gate key>`. The header is checked against the exact raw bytes before JSON parsing.
 2. **Sealed payload**: `payload = { ct, seal: { sig, ts } }`, where `sig` is `HMAC-SHA256` hex over the `ct` string keyed by the gate key, and `ts` is within 10 minutes. A complete valid seal skips the header law. A present but invalid seal refuses like a missigned header.
 
-The relay lane accepts `relay.hop`, `relay.sync`, `relay.lost`, `relay.call`, and `relay.travel`. It refuses `relay.ride` with an ack reply carrying `E_RELAY_UNKNOWN_EVENT`, because only a paired browser may ride. Sign for the pod's own webhook transport instead when you need a ride from a non-browser sender.
+The relay lane accepts `relay.hop`, `relay.sync`, `relay.lost`, `relay.call`, and `relay.travel`. It is the only lane that accepts `relay.hop`; the browser lane refuses it. It refuses `relay.ride` with an ack reply carrying `E_RELAY_UNKNOWN_EVENT`, because only a paired browser may ride. Sign for the pod's own webhook transport instead when you need a ride from a non-browser sender.
 
 The edge is stateless. It checks the seal timestamp window but keeps no cross-request replay cache. The pod's own transport adds the byte-identical replay gate on its own route. A 409 replay refusal belongs to that transport, not to the edge function.
 
-`GET /api/r/relay` (or any other non-POST method) answers 405 `E_METHOD_NOT_ALLOWED` with `allow: POST`. A 404 answer on `POST /api/r/relay` means the relay posture is off.
+`GET /api/r/relay` (or any other non-POST method) answers 405 `E_METHOD_NOT_ALLOWED` with `allow: POST`. A 404 answer on `POST /api/r/relay` means the relay posture is off. Every relay POST spends the per-client-IP `relay` edge budget (`VANT_EDGE_RATE_PER_MIN`) before any body read or hop fetch; a spent budget answers 429 `E_EDGE_THROTTLED` with `Retry-After`.
 
 ## Ack replies and transport statuses
 
@@ -113,13 +113,14 @@ Transport refusals use HTTP statuses:
 - 404: relay posture is off.
 - 405: wrong method.
 - 413: body over 1 MiB of UTF-8 bytes, or a declared `Content-Length` over the cap.
+- 429: the `relay` edge rate budget for this client address is spent (`E_EDGE_THROTTLED`, with `Retry-After` and `retryAfterSeconds`).
 - 503: relay is on but has no usable gate key.
 
 Application refusals ride inside a 200 ack as `{ received, event, handlers, dispatched, reply: { ok: false, code, error } }`.
 
 | Reply code | Meaning | Fix |
 |------------|---------|-----|
-| `E_RELAY_UNKNOWN_EVENT` | Event is not accepted on this lane, including a relay-lane ride | Use an allowed event, or sign for the pod webhook for a ride |
+| `E_RELAY_UNKNOWN_EVENT` | Event is not accepted on this lane, including a relay-lane ride or a browser-lane `relay.hop` | Use an allowed event, or sign for the pod webhook for a ride or a hop from outside the browser |
 | `E_RELAY_BAD_ORIGIN` | Hop origin is not a full public HTTPS origin, or it is a private, loopback, link-local, or metadata address | Use a public HTTPS origin with a valid host name |
 | `E_RELAY_BAD_PATH` | Hop path does not start with `/` or is not a clean URL path | Send a rooted clean path |
 | `E_RELAY_NEEDS_ENVELOPE` | Required payload shape is missing, or `ct` is not an AES-256-GCM envelope | Send the documented payload shape with an envelope made with the e2e channel key |

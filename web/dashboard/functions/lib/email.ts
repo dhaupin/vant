@@ -93,8 +93,14 @@ async function sendViaResend(apiKey: string, from: string, m: OTPMessage, text: 
     throw new EmailDeliveryError("The email sender could not be reached. Check the connection and try again.");
   }
   if (!res.ok) {
-    const detail = (await res.text().catch(() => "")).slice(0, 200);
-    throw new EmailDeliveryError(`The email sender refused the request (HTTP ${res.status}${detail ? ": " + detail : ""}).`);
+    // Never echo the provider's response body to an anonymous caller: it is
+    // upstream text and only the status is the deployment's own answer.
+    try {
+      await res.body?.cancel();
+    } catch {
+      // body already consumed or closed
+    }
+    throw new EmailDeliveryError(`The email sender refused the request (HTTP ${res.status}).`);
   }
 }
 

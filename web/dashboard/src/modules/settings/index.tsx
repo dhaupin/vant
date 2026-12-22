@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { actions, useApp, useAppRaw } from "../../state";
 import { readToolsCount } from "../onboarding";
 import { useOperatorSeat } from "../../frame/conn";
@@ -10,7 +10,7 @@ import { ConfirmationModal } from "./confirm";
 import { readCapsBody, readRelayPosture } from "./relay-posture";
 import { DOOR_DENIED_COPY, DOOR_DOWN_COPY, classifyDoorFailure, readHealthBody } from "./door-probe";
 import { relayCaps, E2E_LAW, ApiError, timeoutSignal, type RelayCaps as ApiRelayCaps } from "../../api";
-import { exportProfile, importProfile } from "../../lib/profile";
+import { exportProfile, importProfile, isLocalPodHost } from "../../lib/profile";
 
 /**
  * Relay posture (prd-relay.md 4.0 - "participate as a relay" lives in
@@ -117,9 +117,18 @@ function PodEndpointCard() {
     | { kind: "bad"; why: string }
   >({ kind: "idle" });
 
+  // One probe at a time: the ticket drops a stale answer after a newer check
+  // or unmount. Enter calls the same guard as the button.
+  const checkSeq = useRef(0);
+  useEffect(() => () => {
+    checkSeq.current += 1;
+  }, []);
+
   const verify = () => {
+    if (state.kind === "checking") return;
     const ep = draft.trim().replace(/\/+$/, "");
     if (!ep) {
+      checkSeq.current += 1;
       actions.setPodEndpoint("");
       setState({ kind: "bad", why: "Cleared. Connections now use this site's shared connection." });
       return;
@@ -128,20 +137,34 @@ function PodEndpointCard() {
     try {
       parsed = new URL(ep);
     } catch {
+      checkSeq.current += 1;
       setState({ kind: "bad", why: "Enter the full address, starting with http:// or https://." });
       return;
     }
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      checkSeq.current += 1;
       setState({ kind: "bad", why: "Use http:// or https:// for the pod address." });
       return;
     }
+    // The same reach law the state and the direct call enforce: a plain http
+    // address is for a loopback or private-LAN pod only, never a public host.
+    if (parsed.protocol === "http:" && !isLocalPodHost(parsed.hostname)) {
+      checkSeq.current += 1;
+      setState({
+        kind: "bad",
+        why: "Plain http:// only works for a pod on your local network. Use https:// for any other address. Nothing was saved.",
+      });
+      return;
+    }
     const origin = parsed.origin;
+    const seq = ++checkSeq.current;
     setState({ kind: "checking" });
     fetch(origin + "/health", { signal: timeoutSignal(8_000) })
       // A 200 with HTML (a non-pod host) reads as null here, so it lands on
       // "does not look like a Vant pod" and never in the door-failure catch.
       .then((r) => readHealthBody(r))
       .then(async (health) => {
+        if (checkSeq.current !== seq) return;
         if (!health || health.status !== "ok") {
           setState({ kind: "bad", why: "This address answered, but it does not look like a Vant pod. Nothing was saved." });
           return;
@@ -149,6 +172,7 @@ function PodEndpointCard() {
         try {
           const t = await fetch(origin + "/mcp/tools", { signal: timeoutSignal(8_000) });
           const j: unknown = await t.json().catch(() => null);
+          if (checkSeq.current !== seq) return;
           const n = readToolsCount(t.ok, j);
           if (n === null) {
             setState({ kind: "bad", why: "The pod health check worked, but its actions list did not answer correctly. Nothing was saved." });
@@ -157,13 +181,16 @@ function PodEndpointCard() {
           actions.setPodEndpoint(origin);
           setState({ kind: "ok", origin, tools: n });
         } catch {
+          if (checkSeq.current !== seq) return;
           setState({ kind: "bad", why: "The pod health check worked, but this browser cannot reach its actions list. Check the pod's cross-origin rules." });
         }
       })
       .catch(async () => {
+        if (checkSeq.current !== seq) return;
         // One bare "Failed to fetch" covers two different causes. Ask which
         // one this is before naming it (door refused the origin vs no answer).
         const failure = await classifyDoorFailure(origin);
+        if (checkSeq.current !== seq) return;
         setState({ kind: "bad", why: failure === "denied" ? DOOR_DENIED_COPY : DOOR_DOWN_COPY });
       });
   };
@@ -179,7 +206,12 @@ function PodEndpointCard() {
             type="url"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter") verify(); }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                verify();
+              }
+            }}
             placeholder="http://localhost:3457"
             className="w-full rounded-md border border-line bg-surface px-2 py-1 font-mono text-xs"
           />
@@ -339,23 +371,36 @@ function ChainEditor() {
     | { kind: "bad"; why: string }
   >({ kind: "idle" });
 
+  // One check at a time, same rule as the pod address card: Enter and click
+  // share the guard, and only the newest answer may add a hop.
+  const addSeq = useRef(0);
+  useEffect(() => () => {
+    addSeq.current += 1;
+  }, []);
+
   const add = async () => {
+    if (state.kind === "checking") return;
     const origin = draft.trim().replace(/\/+$/, "");
     if (!origin) {
+      addSeq.current += 1;
       setState({ kind: "bad", why: "Enter a relay address." });
       return;
     }
     if (!/^https:\/\//.test(origin)) {
+      addSeq.current += 1;
       setState({ kind: "bad", why: "Use an HTTPS address. Relays cannot use HTTP." });
       return;
     }
+    const seq = ++addSeq.current;
     setState({ kind: "checking" });
     try {
       const caps: ApiRelayCaps = await relayCaps(origin);
+      if (addSeq.current !== seq) return;
       actions.addHop({ origin: origin.replace(/\/+$/, ""), flavor: caps.flavor, e2e: caps.e2e ?? E2E_LAW });
       setState({ kind: "added", origin: origin.replace(/\/+$/, ""), flavor: caps.flavor, e2e: caps.e2e ?? E2E_LAW });
       setDraft("");
     } catch (e) {
+      if (addSeq.current !== seq) return;
       const why = e instanceof ApiError ? e.message : "No answer from this address.";
       setState({ kind: "bad", why });
     }
@@ -372,7 +417,12 @@ function ChainEditor() {
             type="url"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter") void add(); }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                void add();
+              }
+            }}
             placeholder="https://relay.example.com"
             className="w-full rounded-md border border-line bg-surface px-2 py-1 font-mono text-xs"
           />

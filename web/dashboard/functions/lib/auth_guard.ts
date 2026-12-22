@@ -34,7 +34,10 @@ export type AdminGate =
   | { ok: false; response: Response };
 
 const typed = (payload: unknown, status: number): Response =>
-  new Response(JSON.stringify(payload), { status, headers: { "Content-Type": "application/json" } });
+  new Response(JSON.stringify(payload), {
+    status,
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+  });
 
 export async function ensureAdmin(context: PagesContext): Promise<AdminGate> {
   let store;

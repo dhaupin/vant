@@ -83,6 +83,7 @@ export const onRequestDelete: Handler = async (context: PagesContext) => {
     status: 200,
     headers: {
       "Content-Type": "application/json",
+      "Cache-Control": "no-store",
       "Set-Cookie": `${SESSION_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`,
     },
   });

@@ -121,11 +121,12 @@ A healthy forwarded answer carries the pod's health JSON. A missing origin retur
 
 ## Step 4: Check the direct pod address lane
 
-A user can connect the browser straight to a pod. Onboarding saves the address only after two live checks from the browser: `GET <origin>/health` must return `status: "ok"`, then `GET <origin>/mcp/tools` must return a JSON object with a tools array. An invalid URL, a non-http(s) scheme, or a failed check leaves the saved address unchanged.
+A user can connect the browser straight to a pod. Onboarding saves the address only after two live checks from the browser: `GET <origin>/health` must return `status: "ok"`, then `GET <origin>/mcp/tools` must return a JSON object with a tools array. An invalid URL, a non-http(s) scheme, a plain `http://` address outside a loopback or private-LAN host, or a failed check leaves the saved address unchanged. The direct call applies the same rule before it sends a token, so a public `http://` address never receives a bearer token in cleartext.
 
 When the direct lane fails, read the exact message from Onboarding or Settings:
 
 - `Enter a valid URL with http:// or https://` or `Use an http:// or https:// address.`: the text is not a valid HTTP origin. Enter the origin only, with no path, query, or fragment.
+- `Plain http:// only works for a pod on your local network. Use https:// for any other address.`: a plain `http://` address must be a loopback or private-LAN host. Use `https://` for any public address. Nothing is saved.
 - `Something answered, but it is not a Vant pod.`: `/health` did not return `status: "ok"`. The address points at another service or the pod is unhealthy.
 - `The pod health check passed, but its action list did not load from this browser.`: `/mcp/tools` failed or did not return a tools array. CORS may block the read. `mcp.requireKey` does not block this read; it gates `/mcp/exec` and `/mcp/events`.
 - `This browser cannot reach that address.`: no answer arrived. The pod is down, the address is wrong, or the browser blocked the request.

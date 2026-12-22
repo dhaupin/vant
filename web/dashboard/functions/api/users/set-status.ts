@@ -3,6 +3,7 @@ import { storeFor } from "../../lib/kv";
 import { makeLedger } from "../../lib/ledger";
 import { ensureAdmin } from "../../lib/auth_guard";
 import { clientIp, json, rateGate } from "../../lib/bridge";
+import { bodyTooLargeResponse, readJsonBody } from "../../lib/body";
 
 /**
  * POST /api/users/set-status  {emailHash, status: active|disabled}
@@ -29,13 +30,18 @@ export const onRequestPost: Handler = async (context: PagesContext) => {
 
   let emailHash = "";
   let status = "";
-  try {
-    const body = (await context.request.json()) as { emailHash?: unknown; status?: unknown };
-    if (typeof body.emailHash === "string") emailHash = body.emailHash.trim().toLowerCase();
-    if (typeof body.status === "string") status = body.status;
-  } catch {
+  const parsed = await readJsonBody(context.request);
+  if (!parsed.ok) {
+    return parsed.tooLarge
+      ? bodyTooLargeResponse()
+      : json({ error: "E_BAD_BODY", detail: "Send a JSON body with emailHash and status." }, 400);
+  }
+  if (!parsed.value || typeof parsed.value !== "object" || Array.isArray(parsed.value)) {
     return json({ error: "E_BAD_BODY", detail: "Send a JSON body with emailHash and status." }, 400);
   }
+  const body = parsed.value as { emailHash?: unknown; status?: unknown };
+  if (typeof body.emailHash === "string") emailHash = body.emailHash.trim().toLowerCase();
+  if (typeof body.status === "string") status = body.status;
   if (status !== "active" && status !== "disabled") {
     return json({ error: "E_BAD_STATUS", detail: "Status must be active or disabled." }, 400);
   }

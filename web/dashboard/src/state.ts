@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import type { SovereignProfile } from "./lib/profile";
+import { allowedPodEndpoint, type SovereignProfile } from "./lib/profile";
 
 /**
  * The frontend's own state, keyed per attached property (prd-web.md 3.4).
@@ -97,7 +97,7 @@ let state: AppState = {
   help: readRawPref("bolete-help") !== "0",
   relayUsage: readRawPref("bolete-relay-usage") === "1",
   relayEndpoint: readRawPref("bolete-relay-endpoint") ?? "",
-  podEndpoint: readRawPref("bolete-pod-endpoint") ?? "",
+  podEndpoint: readPodEndpoint(),
   chain: readChain("bolete-chain"),
   channelKeys: {},
   deviceProfile: null,
@@ -159,6 +159,13 @@ function readRawPref(key: string): string | null {
   }
 }
 
+/** Only a stored pod address that still passes the reach law is restored:
+ *  https anywhere, http only on a loopback or private-LAN host. */
+function readPodEndpoint(): string {
+  const raw = readRawPref("bolete-pod-endpoint");
+  return raw ? (allowedPodEndpoint(raw) ?? "") : "";
+}
+
 export function readPropertyFromUrl(): string {
   try {
     const p = new URLSearchParams(window.location.search).get("p");
@@ -195,21 +202,41 @@ export const getState = () => state;
  * never overwrites a live surface of this tab), hops dedupe by origin,
  * and a reach upgrade is one-way. Returns whether anything landed.
  */
+const PROFILE_PROPERTY_RE = /^[a-z0-9-]{1,40}$/;
+
 function mergeProfileBack(p: SovereignProfile): number {
+  if (!p || typeof p !== "object" || Array.isArray(p)) return 0;
   const tokens = { ...state.tokens };
   let tok = 0;
-  for (const [prop, tk] of Object.entries(p.tokens ?? {})) {
-    if (!tokens[prop] && typeof tk === "string") { tokens[prop] = tk; actions.setToken(prop, tk); tok++; }
+  const savedTokens = p.tokens && typeof p.tokens === "object" && !Array.isArray(p.tokens) ? p.tokens : {};
+  for (const [prop, tk] of Object.entries(savedTokens)) {
+    // Same law as the profile shape: a token is a vguest_ identity under a
+    // real property id. Anything else never becomes a live tab token.
+    if (!PROFILE_PROPERTY_RE.test(prop)) continue;
+    if (!tokens[prop] && typeof tk === "string" && tk.startsWith("vguest_")) {
+      tokens[prop] = tk; actions.setToken(prop, tk); tok++;
+    }
   }
   let keys = 0;
-  for (const [prop, ck] of Object.entries(p.channelKeys ?? {})) {
-    if (!state.channelKeys[prop] && typeof ck === "string") { actions.bindChannelKey(prop, ck); keys++; }
+  const savedKeys = p.channelKeys && typeof p.channelKeys === "object" && !Array.isArray(p.channelKeys) ? p.channelKeys : {};
+  for (const [prop, ck] of Object.entries(savedKeys)) {
+    if (!PROFILE_PROPERTY_RE.test(prop)) continue;
+    if (!state.channelKeys[prop] && typeof ck === "string" && ck.length >= 32) { actions.bindChannelKey(prop, ck); keys++; }
   }
-  for (const h of p.chain ?? []) actions.addHop({ origin: h.origin, flavor: h.flavor, e2e: h.e2e });
-  if (p.relayUsage && !state.relayUsage) actions.setRelayUsage(true);
+  // A tampered or old record must not throw on a non-array chain: each hop
+  // goes through addHop, which keeps only https origins with string caps.
+  const savedChain = Array.isArray(p.chain) ? p.chain : [];
+  for (const h of savedChain) {
+    if (!h || typeof h !== "object" || Array.isArray(h)) continue;
+    const rec = h as Record<string, unknown>;
+    if (typeof rec.origin !== "string" || typeof rec.flavor !== "string" || typeof rec.e2e !== "string") continue;
+    actions.addHop({ origin: rec.origin, flavor: rec.flavor, e2e: rec.e2e });
+  }
+  if (p.relayUsage === true && !state.relayUsage) actions.setRelayUsage(true);
   // (wave 19.25) the door origin rides the profile too — an upgrade that
   // never clobbers a live one (same one-way law as the reach choice).
-  if (p.podEndpoint && !state.podEndpoint) actions.setPodEndpoint(p.podEndpoint);
+  const endpoint = allowedPodEndpoint(p.podEndpoint);
+  if (endpoint && !state.podEndpoint) actions.setPodEndpoint(endpoint);
   return tok + keys;
 }
 
@@ -355,20 +382,25 @@ export const actions = {
    *  law (binds only empty seats; hop dedupe — identical to the device
    *  lane's restore). Refuses untuned when no binding exists. */
   async restorePrfProfile(): Promise<boolean> {
-    const { loadProfileFromPrfDevice, indexeddbKV } = await import("./lib/profile-store");
-    const p = await loadProfileFromPrfDevice(indexeddbKV());
-    if (!p) {
+    try {
+      const { loadProfileFromPrfDevice, indexeddbKV } = await import("./lib/profile-store");
+      const p = await loadProfileFromPrfDevice(indexeddbKV());
+      if (!p) {
+        set({ deviceProfile: null });
+        return false;
+      }
+      const landed = mergeProfileBack(p);
+      set({ deviceProfile: {
+        sealed: true,
+        tokens: Object.keys(p.tokens ?? {}).length,
+        keys: Object.keys(p.channelKeys ?? {}).length,
+        hops: (p.chain ?? []).length,
+      } });
+      return landed > 0;
+    } catch {
       set({ deviceProfile: null });
       return false;
     }
-    const landed = mergeProfileBack(p);
-    set({ deviceProfile: {
-      sealed: true,
-      tokens: Object.keys(p.tokens ?? {}).length,
-      keys: Object.keys(p.channelKeys ?? {}).length,
-      hops: (p.chain ?? []).length,
-    } });
-    return landed > 0;
   },
   /** forget THIS device's stored profile entirely (explicit housekeeping). */
   async forgetDeviceProfile() {
@@ -438,9 +470,20 @@ export const actions = {
    *  the door's /health + /mcp/tools before it lands (no blind origins).
    *  Non-sensitive route pref; the door's own gates stay the authority. */
   setPodEndpoint(url: string) {
-    set({ podEndpoint: url });
+    if (url === "") {
+      set({ podEndpoint: "" });
+      try {
+        localStorage.setItem("bolete-pod-endpoint", "");
+      } catch { /* private mode: session-only preference */ }
+      return;
+    }
+    // Only a valid reach-law address is stored: https anywhere, http only
+    // on a loopback or private-LAN host. A refused address changes nothing.
+    const clean = allowedPodEndpoint(url);
+    if (!clean) return;
+    set({ podEndpoint: clean });
     try {
-      localStorage.setItem("bolete-pod-endpoint", url);
+      localStorage.setItem("bolete-pod-endpoint", clean);
     } catch { /* private mode: session-only preference */ }
   },
   /** the web/relay endpoint this dashboard RUNS WITH (owner's corrected

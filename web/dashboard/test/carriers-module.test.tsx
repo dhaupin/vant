@@ -37,9 +37,16 @@ vi.mock("../src/frame/conn", async (importOriginal) => {
 
 import Carriers, {
   LaneRow,
+  UNREADABLE_CARRIER_ANSWER,
   isValidBase64,
   laneAvailabilityText,
+  ledgerStateFromAnswer,
   needsSharePayload,
+  normalizeAudit,
+  normalizeShare,
+  normalizeStamp,
+  normalizeStatus,
+  rosterStateFromAnswer,
   shareGate,
   shareLaneOptions,
 } from "../src/modules/carriers";
@@ -179,5 +186,171 @@ describe("Share preview gate", () => {
     const second = gate.start();
     expect(gate.current(first)).toBe(false);
     expect(gate.current(second)).toBe(true);
+  });
+});
+
+describe("Carrier answer shape gate", () => {
+  it("turns a returned refusal into a refused state naming the pod code", () => {
+    expect(rosterStateFromAnswer({ error: "E_GUEST_ADMIN", reason: "guest roster is admin-only" })).toEqual({
+      s: "refused",
+      why: "guest roster is admin-only (E_GUEST_ADMIN)",
+      kind: "refused",
+    });
+    expect(ledgerStateFromAnswer({ error: "E_TRAVELER_LEDGER" })).toEqual({
+      s: "refused",
+      why: "The pod refused this call (E_TRAVELER_LEDGER).",
+      kind: "refused",
+    });
+    expect(normalizeAudit({ error: "The pod is busy" })).toEqual({
+      ok: false,
+      reason: "The pod is busy",
+    });
+  });
+
+  it("refuses a malformed roster instead of casting it and crashing the render", () => {
+    for (const bad of [
+      null,
+      "lanes",
+      [],
+      {},
+      { lanes: null, plates: [] },
+      { lanes: [{ kind: "builtin" }] },
+      { lanes: [null] },
+      { lanes: [], plates: "nope" },
+      { lanes: [], plates: [{ id: "" }] },
+    ]) {
+      expect(rosterStateFromAnswer(bad), JSON.stringify(bad)).toEqual({
+        s: "refused",
+        why: UNREADABLE_CARRIER_ANSWER,
+        kind: "refused",
+      });
+    }
+  });
+
+  it("keeps a valid roster and only well-typed optional fields (control)", () => {
+    expect(
+      rosterStateFromAnswer({
+        lanes: [
+          { id: "qr", kind: "builtin", carries: "full-object", available: true, family: "raster", note: "QR", extra: 1 },
+          { id: "gdscript", kind: "builtin", carries: "code-gdscript", available: false, blocker: "no runner" },
+        ],
+        plates: [{ id: "plc-press", kind: "plate", carries: "id-pointer", frame: { prefix: "PLC:", suffix: ":END" } }],
+      }),
+    ).toEqual({
+      s: "up",
+      r: {
+        lanes: [
+          { id: "qr", kind: "builtin", carries: "full-object", available: true, family: "raster", note: "QR" },
+          { id: "gdscript", kind: "builtin", carries: "code-gdscript", available: false, blocker: "no runner" },
+        ],
+        plates: [{ id: "plc-press", kind: "plate", carries: "id-pointer", frame: { prefix: "PLC:", suffix: ":END" } }],
+      },
+    });
+    expect(rosterStateFromAnswer({ lanes: [], plates: [{ id: "my-plate", carries: "id-pointer" }] })).toEqual({
+      s: "up",
+      r: { lanes: [], plates: [{ id: "my-plate", kind: "plate", carries: "id-pointer" }] },
+    });
+    expect(rosterStateFromAnswer({ lanes: [] })).toEqual({ s: "up", r: { lanes: [], plates: [] } });
+  });
+
+  it("refuses a malformed ledger and keeps valid ids (control)", () => {
+    for (const bad of [null, {}, { ids: null }, { ids: "abc" }, { ids: ["abc", 5] }, { ids: [""] }]) {
+      expect(ledgerStateFromAnswer(bad), JSON.stringify(bad)).toEqual({
+        s: "refused",
+        why: UNREADABLE_CARRIER_ANSWER,
+        kind: "refused",
+      });
+    }
+    expect(ledgerStateFromAnswer({ ids: [], count: 0 })).toEqual({ s: "up", r: { ids: [], count: 0 } });
+    expect(ledgerStateFromAnswer({ ids: ["abc", "def", "abc"] })).toEqual({
+      s: "up",
+      r: { ids: ["abc", "def"], count: 2 },
+    });
+    expect(ledgerStateFromAnswer({ ids: ["abc"], count: 9 })).toEqual({ s: "up", r: { ids: ["abc"], count: 9 } });
+  });
+
+  it("gates traveler_stamp answers: honest miss, valid raster, refusal, and bad shapes", () => {
+    expect(normalizeStamp({ found: false, id: "a".repeat(64) }, "x")).toEqual({ ok: true, value: { found: false } });
+    const good = {
+      found: true,
+      id: "a".repeat(64),
+      kind: "qr",
+      frame: "VANT:1:" + "a".repeat(64),
+      png: "iVBORw0KGgo=",
+      moduleCount: 21,
+    };
+    expect(normalizeStamp(good, "x")).toEqual({ ok: true, value: good });
+    expect(normalizeStamp({ error: "E_GUEST_ADMIN" }, "x")).toEqual({
+      ok: false,
+      reason: "The pod refused this call (E_GUEST_ADMIN).",
+    });
+    for (const bad of [{}, { found: true }, { found: "no", png: "iVBORw0KGgo=" }, { found: true, png: "not base64!" }, { found: true, png: 42 }]) {
+      expect(normalizeStamp(bad, "x"), JSON.stringify(bad)).toEqual({ ok: false, reason: UNREADABLE_CARRIER_ANSWER });
+    }
+    expect(normalizeStamp({ found: true, id: "abc" }, "fallback")).toEqual({
+      ok: true,
+      value: { found: true, id: "abc" },
+    });
+  });
+
+  it("gates traveler_status answers and keeps the door's station rows", () => {
+    const raw = {
+      id: "abc",
+      seen: true,
+      seq: 2,
+      stations: [{ seq: 1, by: "alice", op: "station:press", ts: 10, signer: null }],
+      ledgerRows: 1,
+    };
+    expect(normalizeStatus(raw)).toEqual({
+      ok: true,
+      value: {
+        id: "abc",
+        seen: true,
+        seq: 2,
+        stations: [{ by: "alice", op: "station:press" }],
+        ledgerRows: 1,
+      },
+    });
+    expect(normalizeStatus({ id: "abc", seen: 3 })).toEqual({ ok: true, value: { id: "abc", seen: 3 } });
+    for (const bad of [null, {}, { stations: "nope", seq: 1 }, { stations: ["alice"], seq: 1 }]) {
+      expect(normalizeStatus(bad), JSON.stringify(bad)).toEqual({ ok: false, reason: UNREADABLE_CARRIER_ANSWER });
+    }
+    expect(normalizeStatus({ error: "STORAGE_NOT_FOUND", reason: "traveler not found" })).toEqual({
+      ok: false,
+      reason: "traveler not found (STORAGE_NOT_FOUND)",
+    });
+  });
+
+  it("gates traveler_audit answers", () => {
+    expect(normalizeAudit({ id: "abc", report: { steps: [] } })).toEqual({
+      ok: true,
+      value: { id: "abc", report: { steps: [] } },
+    });
+    expect(normalizeAudit({ id: "abc" })).toEqual({ ok: false, reason: UNREADABLE_CARRIER_ANSWER });
+    expect(normalizeAudit({ report: undefined })).toEqual({ ok: false, reason: UNREADABLE_CARRIER_ANSWER });
+    expect(normalizeAudit({ error: "E_FORBIDDEN", code: "E_FORBIDDEN" })).toEqual({
+      ok: false,
+      reason: "The pod refused this call (E_FORBIDDEN).",
+    });
+  });
+
+  it("gates carrier_encode answers: png bytes must be plain base64", () => {
+    expect(
+      normalizeShare({ carrier: "png", address: "a".repeat(64), png: "iVBORw0KGgo=", moduleCount: 21 }),
+    ).toEqual({
+      ok: true,
+      value: { carrier: "png", address: "a".repeat(64), png: "iVBORw0KGgo=", moduleCount: 21 },
+    });
+    expect(normalizeShare({ artifact: "VANT:1:abc", address: "a".repeat(64) })).toEqual({
+      ok: true,
+      value: { artifact: "VANT:1:abc", address: "a".repeat(64) },
+    });
+    for (const bad of [null, {}, { carrier: "png" }, { png: 7, artifact: "x" }, { artifact: "x", png: "bad png!" }, { artifact: 5 }]) {
+      expect(normalizeShare(bad), JSON.stringify(bad)).toEqual({ ok: false, reason: UNREADABLE_CARRIER_ANSWER });
+    }
+    expect(normalizeShare({ error: "E_CARRIER_SHAPE", reason: "unknown lane" })).toEqual({
+      ok: false,
+      reason: "unknown lane (E_CARRIER_SHAPE)",
+    });
   });
 });

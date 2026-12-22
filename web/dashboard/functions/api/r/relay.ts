@@ -1,6 +1,7 @@
 import type { Handler, PagesContext } from "../../types";
-import { clientIp, forward as podBridgeForward, podTokenFor } from "../../lib/bridge";
+import { clientIp, forward as podBridgeForward, podTokenFor, rateGate } from "../../lib/bridge";
 import { methods } from "../../lib/methods";
+import { BODY_LIMIT_BYTES, readBodyText } from "../../lib/body";
 import {
     CAPS_VERSION,
     SIGNATURE_HEADER,
@@ -47,7 +48,6 @@ import { TRAVEL_WIRE_EVENT, travelerShape } from "../../lib/traveler-contract.cj
  * forward's answer rides the SAME post's ack back (reply.raw verbatim).
  */
 
-const BODY_LIMIT = 1024 * 1024;     // the doors' shared 1 MiB cap
 const FRESHNESS_WINDOW_MS = 10 * 60 * 1000;
 // (repo lint gate) built from char codes to avoid the no-control-regex
 // rule — the same convention lib/vaf.js uses for its control-char scan;
@@ -287,6 +287,11 @@ export const onRequestPost: Handler = async (context) => {
         return new Response(JSON.stringify({ error: "Not Found" }), { status: 404 });
     }
 
+    // 1b. edge budget: every relay POST spends its own per-IP scope before
+    // any body read, pod bridge call or hop fetch.
+    const budget = rateGate(context, "relay", clientIp(context.request));
+    if (budget) return budget;
+
     // 2a. THE BROWSER LANE (pass-237 doctrine: clients hand INTENT,
     //     never credentials). A request bearing the SAME identity the
     //     pod bridge already forwards (Bearer vguest_* or a bound session
@@ -325,18 +330,14 @@ export const onRequestPost: Handler = async (context) => {
     }
 
     // body cap (the doors' shared posture) + raw bytes for the signature.
-    // Refuse a declared oversize before reading it, then count UTF-8 BYTES:
-    // raw.length counts UTF-16 code units, so a multi-byte body carried up
-    // to 4 MiB past a 1 MiB code-unit check.
-    const declared = Number(context.request.headers.get("content-length") ?? "");
-    if (Number.isFinite(declared) && declared > BODY_LIMIT) {
+    // The shared reader checks a declared oversize early and counts UTF-8
+    // BYTES while streaming, so a missing Content-Length cannot force a
+    // multi-MB read before the check.
+    const bodyRead = await readBodyText(context.request, BODY_LIMIT_BYTES);
+    if (!bodyRead.ok) {
         return plain(TRANSPORT_STATUS.TOO_LARGE, { error: "The request body is too large. The limit is 1 MiB." });
     }
-    const raw = await context.request.text();
-    if (raw.length > BODY_LIMIT
-        || (raw.length > BODY_LIMIT / 4 && new TextEncoder().encode(raw).byteLength > BODY_LIMIT)) {
-        return plain(TRANSPORT_STATUS.TOO_LARGE, { error: "The request body is too large. The limit is 1 MiB." });
-    }
+    const raw = bodyRead.text;
 
     // 3. THE GATE (RELAY LANE only; the browser lane is intent-borne):
     // two credential lanes - the header law AND (r/2 SEALED lane) the seal
@@ -420,6 +421,23 @@ export const onRequestPost: Handler = async (context) => {
             handlers: 0,
             dispatched: 0,
             reply: { ok: false, code: CODES.UNKNOWN_EVENT, error: "This relay accepts relay.hop, relay.sync, relay.lost, relay.call, and relay.travel on the relay lane, plus relay.ride from a paired browser." },
+        });
+    }
+
+    // A hop makes this edge fetch an arbitrary public origin, so it is not a
+    // bridge family: the browser lane (no signature, prefix-shaped seat
+    // token) must not reach it. Only the signed/sealed relay lane may hop.
+    if (incomingEvent === EVENTS.hop && browserLane) {
+        return ack({
+            received: true,
+            event: incomingEvent,
+            handlers: 0,
+            dispatched: 0,
+            reply: {
+                ok: false,
+                code: CODES.UNKNOWN_EVENT,
+                error: "A relay.hop makes this relay fetch another public origin, so it needs the signed relay lane (X-Signature-256 or a sealed payload). The browser lane carries relay.sync, relay.lost, relay.call, relay.travel, and relay.ride.",
+            },
         });
     }
 
@@ -607,9 +625,10 @@ export const onRequestPost: Handler = async (context) => {
             return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
                 reply: { ok: false, code: CODES.UPST, error: "The hop target answered with a body over the size cap.", ms: Date.now() - t0 } });
         }
-    } catch (e) {
+    } catch {
+        // Fixed sentence: a fetch error message can name DNS or network detail.
         return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
-            reply: { ok: false, code: CODES.UPST, error: "The hop target could not be reached: " + (e instanceof Error ? e.message : "unknown"), ms: Date.now() - t0 } });
+            reply: { ok: false, code: CODES.UPST, error: "The hop target could not be reached.", ms: Date.now() - t0 } });
     }
     return ack({
         received: true,

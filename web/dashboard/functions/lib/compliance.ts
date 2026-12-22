@@ -189,6 +189,64 @@ type ToolCall =
 
 const UNREADABLE_ANSWER = "The pod sent an evidence answer this adapter could not read.";
 
+type CappedText =
+  | { ok: true; text: string }
+  | { ok: false; reason: "too_large" | "unreadable" };
+
+/** Read a pod answer while counting bytes against the export cap. An
+ *  oversized declared length refuses before any read; a streamed body is
+ *  cancelled the moment it crosses the cap instead of being buffered whole. */
+async function readCappedText(res: Response, maxBytes: number): Promise<CappedText> {
+  const declaredRaw = res.headers?.get?.("content-length") ?? null;
+  if (declaredRaw !== null && /^\d+$/.test(declaredRaw.trim()) && Number(declaredRaw) > maxBytes) {
+    try {
+      await res.body?.cancel();
+    } catch {
+      // body already closed
+    }
+    return { ok: false, reason: "too_large" };
+  }
+  if (!res.body || typeof res.body.getReader !== "function") {
+    try {
+      const text = await res.text();
+      return new TextEncoder().encode(text).byteLength > maxBytes
+        ? { ok: false, reason: "too_large" }
+        : { ok: true, text };
+    } catch {
+      return { ok: false, reason: "unreadable" };
+    }
+  }
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value || value.byteLength === 0) continue;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        try {
+          await reader.cancel();
+        } catch {
+          // stream already closed
+        }
+        return { ok: false, reason: "too_large" };
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return { ok: false, reason: "unreadable" };
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return { ok: true, text: new TextDecoder().decode(bytes) };
+}
+
 async function callReadTool(
   origin: string,
   token: string,
@@ -227,21 +285,18 @@ async function callReadTool(
     return fail(502, CODES.UNREACHABLE, "The pod did not answer the evidence query.", "upstream");
   }
 
-  let text: string;
-  try {
-    text = await res.text();
-  } catch {
-    return fail(502, CODES.UNREACHABLE, "The pod answer could not be read.", "upstream");
+  const reading = await readCappedText(res, EGRESS.maxResponseBytes);
+  if (!reading.ok) {
+    return reading.reason === "too_large"
+      ? fail(
+          502,
+          CODES.RESPONSE_TOO_LARGE,
+          "The pod answer exceeded the evidence export size limit.",
+          "upstream",
+        )
+      : fail(502, CODES.UNREACHABLE, "The pod answer could not be read.", "upstream");
   }
-
-  if (new TextEncoder().encode(text).length > EGRESS.maxResponseBytes) {
-    return fail(
-      502,
-      CODES.RESPONSE_TOO_LARGE,
-      "The pod answer exceeded the evidence export size limit.",
-      "upstream",
-    );
-  }
+  const text = reading.text;
 
   if (!res.ok) {
     let code: string | null = null;

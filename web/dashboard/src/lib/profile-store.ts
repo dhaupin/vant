@@ -19,7 +19,7 @@
  * the pinned tests); the store refuses to operate without a KV.
  */
 
-import type { SovereignProfile } from "./profile";
+import { validateProfilePayload, type SovereignProfile } from "./profile";
 
 const DB_NAME = "bolete-sovereign";
 const STORE_NAME = "profile";
@@ -58,11 +58,12 @@ function toHex(bytes: Uint8Array): string {
 
 function fromHex(hex: string): Uint8Array {
   if (hex.length % 2 !== 0) throw new Error("E_PROFILE_STORE: the saved record has an invalid hex field");
+  // Every byte must be two hex digits: Number.parseInt("1g", 16) reads 1 and
+  // would let a damaged record pass as a shorter value.
+  if (!/^[0-9a-fA-F]*$/.test(hex)) throw new Error("E_PROFILE_STORE: the saved record contains a non-hex byte");
   const out = new Uint8Array(hex.length / 2);
   for (let i = 0; i < out.length; i++) {
-    const v = Number.parseInt(hex.slice(i * 2, i * 2 + 2), 16);
-    if (Number.isNaN(v)) throw new Error("E_PROFILE_STORE: the saved record contains a non-hex byte");
-    out[i] = v;
+    out[i] = Number.parseInt(hex.slice(i * 2, i * 2 + 2), 16);
   }
   return out;
 }
@@ -195,11 +196,12 @@ export async function loadProfileFromDevice(kv: ProfileKV): Promise<SovereignPro
   }
   let parsed: unknown;
   try { parsed = JSON.parse(opened); } catch { throw new Error("E_PROFILE_STORE: the saved profile is not valid JSON"); }
-  const p = parsed as SovereignProfile;
-  if (!p || p.kind !== "bolete-profile") {
-    throw new Error("E_PROFILE_STORE: the saved data is not a bolete profile");
+  try {
+    return validateProfilePayload(parsed);
+  } catch (e) {
+    const why = e instanceof Error ? e.message.replace(/^E_PROFILE_SHAPE:\s*/, "") : "the saved data is not a bolete profile";
+    throw new Error("E_PROFILE_STORE: " + why);
   }
-  return p;
 }
 
 /** Forget THIS device's copy entirely (the user's explicit housekeeping). */
@@ -274,9 +276,12 @@ export async function unlockWithPrf(opts: {
   }
   let parsed: unknown;
   try { parsed = JSON.parse(opened); } catch { throw new Error("E_PROFILE_PRF: the unlocked profile is not valid JSON"); }
-  const p = parsed as SovereignProfile;
-  if (!p || p.kind !== "bolete-profile") throw new Error("E_PROFILE_PRF: the unlocked data is not a bolete profile");
-  return p;
+  try {
+    return validateProfilePayload(parsed);
+  } catch (e) {
+    const why = e instanceof Error ? e.message.replace(/^E_PROFILE_SHAPE:\s*/, "") : "the unlocked data is not a bolete profile";
+    throw new Error("E_PROFILE_PRF: " + why);
+  }
 }
 
 // -- unlock lane (b), the BIND half: a real stored PRF seal -----------------
@@ -457,9 +462,12 @@ export async function loadProfileFromPrfDevice(kv: ProfileKV): Promise<Sovereign
   }
   let parsed: unknown;
   try { parsed = JSON.parse(opened); } catch { throw new Error("E_PROFILE_PRF: the unlocked profile is not valid JSON"); }
-  const p = parsed as SovereignProfile;
-  if (!p || p.kind !== "bolete-profile") throw new Error("E_PROFILE_PRF: the unlocked data is not a bolete profile");
-  return p;
+  try {
+    return validateProfilePayload(parsed);
+  } catch (e) {
+    const why = e instanceof Error ? e.message.replace(/^E_PROFILE_SHAPE:\s*/, "") : "the unlocked data is not a bolete profile";
+    throw new Error("E_PROFILE_PRF: " + why);
+  }
 }
 
 /** Forget the PRF binding record (the credential itself is browser-held). */

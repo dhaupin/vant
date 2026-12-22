@@ -82,7 +82,11 @@ export async function readLineage(id: string): Promise<TravelerStatusOut> {
 function when(ts: number | undefined): string {
   const n = Number(ts);
   if (!Number.isFinite(n) || n <= 0) return "—";
-  return new Date(n).toISOString().replace(/\.000Z$/, "Z");
+  const d = new Date(n);
+  // Number.isFinite accepts values beyond the Date range (|n| > 8.64e15)
+  // where toISOString throws RangeError; a bent ts must not crash the view.
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toISOString().replace(/\.000Z$/, "Z");
 }
 
 export type LineageEntry = { seq: number; row?: LineageRow };

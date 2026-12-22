@@ -66,7 +66,12 @@ function text(value: unknown): string {
 
 function timeText(value: unknown): string | null {
   if (typeof value === "string" && value.trim()) return value.trim();
-  if (typeof value === "number" && Number.isFinite(value)) return new Date(value).toISOString();
+  if (typeof value === "number" && Number.isFinite(value)) {
+    const d = new Date(value);
+    // A finite number can still be outside the Date range (|n| > 8.64e15);
+    // toISOString throws RangeError there, so one bent row must not fail the list.
+    return Number.isNaN(d.getTime()) ? null : d.toISOString();
+  }
   return null;
 }
 

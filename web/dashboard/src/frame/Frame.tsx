@@ -241,13 +241,17 @@ function RouteMemory({ property }: { property: string }) {
   const router = useRouter();
   const location = useLocation();
   const boot = useMemo(
-    () => ({ path: location.pathname, state: loadUiState(property) }),
+    () => ({
+      path: location.pathname,
+      search: typeof window !== "undefined" ? window.location.search : "",
+      state: loadUiState(property),
+    }),
     // boot-only per property: re-running on every navigation would loop
     // // eslint-disable-next-line react-hooks/exhaustive-deps
     [property],
   );
   useEffect(() => {
-    const target = routeToRestore(boot.state, boot.path, MODULES.map((m) => m.route));
+    const target = routeToRestore(boot.state, boot.path, MODULES.map((m) => m.route), boot.search);
     if (!target) return;
     const search = new URLSearchParams(window.location.search);
     search.set("p", property);

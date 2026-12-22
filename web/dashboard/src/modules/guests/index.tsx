@@ -76,6 +76,26 @@ export function guestSummaryText(rows: Guest[], now: number = Date.now()): strin
   );
 }
 
+/** One gate for the roster's async loads: only the newest `start()` ticket
+ *  may paint its rows, so a slow refresh that answers after a revoke's
+ *  reload cannot bring a removed guest back; `cancel()` (unmount) makes
+ *  pending loads stale. */
+export function rosterGate() {
+  let latest = 0;
+  return {
+    start(): number {
+      latest += 1;
+      return latest;
+    },
+    current(ticket: number): boolean {
+      return ticket === latest;
+    },
+    cancel(): void {
+      latest += 1;
+    },
+  };
+}
+
 export default function Guests() {
   const [rosterVersion, setRosterVersion] = useState(0);
   const open = useDoorOpen();
@@ -152,14 +172,22 @@ function Roster({ version }: { version: number }) {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [revokedName, setRevokedName] = useState("");
+  const loadGate = useRef<ReturnType<typeof rosterGate> | null>(null);
+  const gateNow = (loadGate.current ??= rosterGate());
+  useEffect(() => () => gateNow.cancel(), [gateNow]);
 
   const load = async () => {
+    const ticket = gateNow.start();
     setState("loading");
     try {
       const r = await callGuests<{ guests?: Guest[] }>("guest_list", {});
+      // an older load that answers after a newer one must not paint its rows
+      if (!gateNow.current(ticket)) return;
       setRows(Array.isArray(r?.guests) ? r.guests : []);
+      setRefusal(null);
       setState("ok");
     } catch (err) {
+      if (!gateNow.current(ticket)) return;
       setRefusal(err instanceof ApiError ? err : { message: "The pod did not answer." });
       setState("refused");
     }
@@ -190,6 +218,8 @@ function Roster({ version }: { version: number }) {
       setConfirmId(null);
     }
   };
+
+  const refreshDisabled = busyId !== null || state === "loading";
 
   if (state === "refused") {
     return (
@@ -224,7 +254,12 @@ function Roster({ version }: { version: number }) {
           </p>
         </div>
         <Help text="Reads the guest list from the pod again, including any new or revoked guests.">
-          <button type="button" onClick={() => void load()} className="text-xs text-ink-soft underline hover:text-ink">
+          <button
+            type="button"
+            onClick={() => void load()}
+            disabled={refreshDisabled}
+            className="text-xs text-ink-soft underline hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
+          >
             Refresh list
           </button>
         </Help>

@@ -7,6 +7,7 @@ import {
 } from "../../lib/accounts";
 import { makeLedger, verdictKind } from "../../lib/ledger";
 import { clientIp, json, rateGate } from "../../lib/bridge";
+import { bodyTooLargeResponse, readJsonBody } from "../../lib/body";
 import { PROVIDER_ENV_KEYS } from "../../lib/provider";
 
 /**
@@ -40,13 +41,18 @@ export const onRequestPost: Handler = async (context: PagesContext) => {
 
   let email = "";
   let code = "";
-  try {
-    const body = (await context.request.json()) as { email?: unknown; code?: unknown };
-    if (typeof body.email === "string") email = body.email;
-    if (typeof body.code === "string") code = body.code;
-  } catch {
+  const parsed = await readJsonBody(context.request);
+  if (!parsed.ok) {
+    return parsed.tooLarge
+      ? bodyTooLargeResponse()
+      : json({ error: "E_BAD_BODY", detail: "Send a JSON body with an email address and sign-in code." }, 400);
+  }
+  if (!parsed.value || typeof parsed.value !== "object" || Array.isArray(parsed.value)) {
     return json({ error: "E_BAD_BODY", detail: "Send a JSON body with an email address and sign-in code." }, 400);
   }
+  const body = parsed.value as { email?: unknown; code?: unknown };
+  if (typeof body.email === "string") email = body.email;
+  if (typeof body.code === "string") code = body.code;
 
   let store;
   try {
@@ -72,6 +78,7 @@ export const onRequestPost: Handler = async (context: PagesContext) => {
           status: 200,
           headers: {
             "Content-Type": "application/json",
+            "Cache-Control": "no-store",
             "Set-Cookie": setCookieFor(verdict.sessionId),
           },
         },

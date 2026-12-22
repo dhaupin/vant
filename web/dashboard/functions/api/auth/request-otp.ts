@@ -5,9 +5,10 @@ import {
   sendOtpEmail,
 } from "../../lib/email";
 import { StoreUnavailableError, storeFor } from "../../lib/kv";
-import { OTP_TTL_SECONDS, makeAccounts } from "../../lib/accounts";
+import { OTP_TTL_SECONDS, REQUEST_COOLDOWN_SECONDS, makeAccounts } from "../../lib/accounts";
 import { makeLedger, verdictKind } from "../../lib/ledger";
 import { clientIp, json, rateGate } from "../../lib/bridge";
+import { bodyTooLargeResponse, readJsonBody } from "../../lib/body";
 
 /**
  * POST /api/auth/request-otp  {email}
@@ -22,12 +23,17 @@ export const onRequestPost: Handler = async (context: PagesContext) => {
   if (budget) return budget;
 
   let email = "";
-  try {
-    const body = (await context.request.json()) as { email?: unknown };
-    if (typeof body.email === "string") email = body.email;
-  } catch {
+  const parsed = await readJsonBody(context.request);
+  if (!parsed.ok) {
+    return parsed.tooLarge
+      ? bodyTooLargeResponse()
+      : json({ error: "E_BAD_BODY", detail: "Send a JSON body with an email address." }, 400);
+  }
+  if (!parsed.value || typeof parsed.value !== "object" || Array.isArray(parsed.value)) {
     return json({ error: "E_BAD_BODY", detail: "Send a JSON body with an email address." }, 400);
   }
+  const body = parsed.value as { email?: unknown };
+  if (typeof body.email === "string") email = body.email;
 
   let store;
   try {
@@ -49,9 +55,20 @@ export const onRequestPost: Handler = async (context: PagesContext) => {
   }
   if (verdict.verdict === "cooldown") {
     await ledger.append(verdictKind(verdict));
+    // A 429 names its own wait: the remaining cooldown seconds, in the
+    // Retry-After header and in the body (same shape as the edge rateGate).
+    const wait =
+      Number.isFinite(verdict.retryAfterSeconds) && verdict.retryAfterSeconds > 0
+        ? Math.max(1, Math.ceil(verdict.retryAfterSeconds))
+        : REQUEST_COOLDOWN_SECONDS;
     return json(
-      { error: "E_OTP_COOLDOWN", detail: "A sign-in code was sent to this address recently. Wait a moment before asking for another." },
+      {
+        error: "E_OTP_COOLDOWN",
+        detail: "A sign-in code was sent to this address recently. Wait a moment before asking for another.",
+        retryAfterSeconds: wait,
+      },
       429,
+      { "Retry-After": String(wait) },
     );
   }
 

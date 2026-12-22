@@ -7,6 +7,7 @@ import {
 } from "./accounts";
 import { storeFor } from "./kv";
 import { makeLedger } from "./ledger";
+import { bodyTooLargeResponse, readJsonBody } from "./body";
 
 /**
  * The bridge (prd-web.md 3.1 + 3.6): the Worker forwards and streams -
@@ -17,6 +18,13 @@ import { makeLedger } from "./ledger";
 
 const ROUTE_RE = /^[a-z0-9-]{1,40}$/;
 const OPERATOR_TOKEN_RE = /^vopcap_[a-f0-9]{6,32}_[a-f0-9]{24,128}$/;
+/** A token that can ride an HTTP header: printable non-space ASCII, bounded. */
+const HEADER_TOKEN_RE = /^[!-~]+$/;
+
+function headerSafeToken(raw: unknown): string | null {
+  if (typeof raw !== "string" || raw.length === 0 || raw.length > 512) return null;
+  return HEADER_TOKEN_RE.test(raw) ? raw : null;
+}
 
 function positiveSeconds(raw: unknown, fallback: number): number {
   if (typeof raw !== "string" || !/^\d+$/.test(raw.trim())) return fallback;
@@ -112,7 +120,7 @@ export async function podTokenFor(
   // "Bearer " spelling dropped a valid "bearer <tok>" header, so the pod
   // received the call with no credential at all.
   const scheme = /^Bearer[ \t]+(.+)$/i.exec((auth ?? "").trim());
-  const bearer = scheme ? scheme[1].trim() : "";
+  const bearer = scheme ? headerSafeToken(scheme[1].trim()) ?? "" : "";
   const cookies = parseCookies(request);
   const sessionId = cookies[SESSION_COOKIE];
   if (sessionId && sessionId.startsWith("bsess_")) {
@@ -144,8 +152,10 @@ export async function podTokenFor(
     return bearer;
   }
   if (!ROUTE_RE.test(property)) return null;
-  const raw = cookies[cookieFor(property)];
-  return raw || null;
+  // A cookie is untrusted request data: a percent-decoded value with control
+  // characters (vg_session_local=a%0d%0a...) must mean "no token", never a
+  // Headers.set throw (HTTP 500 with a stack) inside the bridge.
+  return headerSafeToken(cookies[cookieFor(property)]);
 }
 
 function emailSalt(context: PagesContext): string {
@@ -200,10 +210,32 @@ async function verifyOperatorToken(
   }
 }
 
+/** The JSON-RPC error shape the pod door sends: `jsonrpc: "2.0"` with an
+ *  error object. Only a safe E_* reasonCode is ever read from it. */
+function rpcRefusal(body: unknown): { isRpc: boolean; reasonCode: string | null } {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return { isRpc: false, reasonCode: null };
+  }
+  const rec = body as { jsonrpc?: unknown; error?: unknown };
+  if (rec.jsonrpc !== "2.0" || !rec.error || typeof rec.error !== "object" || Array.isArray(rec.error)) {
+    return { isRpc: false, reasonCode: null };
+  }
+  const reason = (rec.error as { reasonCode?: unknown }).reasonCode;
+  return {
+    isRpc: true,
+    reasonCode: typeof reason === "string" && /^E_[A-Z0-9_]{2,63}$/.test(reason) ? reason : null,
+  };
+}
+
 /** Verify a guest token against the pod with a safe read call. A pod 401
- *  means the token is invalid/expired/revoked; a JSON 200, 403, or 429 (valid
- *  token, tool not allowed for its allowlist) prove the pod accepted the
- *  identity. A non-JSON 200 (a proxy page) is not proof of anything. */
+ *  means the token is invalid/expired/revoked. A 200 is proof only when the
+ *  body is a JSON object with a `result` key and no `error` (a proxy HTML
+ *  page proves nothing). A 403 counts only when it is the JSON-RPC guest
+ *  gate refusal (a safe reasonCode such as E_GUEST_ADMIN: the pod resolved
+ *  the guest, then refused the tool); a plain 403 (for example BLOCKED_IP)
+ *  is not proof. A 429 counts only for the JSON-RPC guest budget refusal
+ *  (reasonCode E_GUEST_THROTTLED, checked after the guest resolves); the
+ *  door-wide limiter 429 runs before identity and carries no reasonCode. */
 async function verifyGuestToken(
   origin: string,
   token: string,
@@ -219,15 +251,29 @@ async function verifyGuestToken(
       signal: AbortSignal.timeout(5_000),
     });
     if (res.status === 401) return { ok: false, kind: "refused" };
-    if (res.status === 403 || res.status === 429) return { ok: true };
-    if (res.status === 200) {
-      let body: unknown = null;
+    let body: unknown = null;
+    if (res.status === 200 || res.status === 403 || res.status === 429) {
       try {
         body = await res.json();
       } catch {
         body = null;
       }
-      if (body && typeof body === "object" && !Array.isArray(body)) return { ok: true };
+    }
+    if (res.status === 403) {
+      const refusal = rpcRefusal(body);
+      return refusal.isRpc && refusal.reasonCode !== null
+        ? { ok: true }
+        : { ok: false, kind: "unreachable" };
+    }
+    if (res.status === 429) {
+      const refusal = rpcRefusal(body);
+      return refusal.reasonCode === "E_GUEST_THROTTLED"
+        ? { ok: true }
+        : { ok: false, kind: "unreachable" };
+    }
+    if (res.status === 200 && body && typeof body === "object" && !Array.isArray(body)) {
+      const rec = body as { error?: unknown; result?: unknown };
+      if (rec.error === undefined && "result" in rec) return { ok: true };
     }
     return { ok: false, kind: "unreachable" };
   } catch {
@@ -250,25 +296,34 @@ export async function establishSession(
   env: PagesContext["env"],
   property: string,
 ): Promise<Response> {
+  const ctx = { request, env, params: {} } as unknown as PagesContext;
+  // Every bind spends an edge budget before any store read or pod verify:
+  // an anonymous caller must not drive unbounded JSON parsing or pod checks.
+  const budget = rateGate(ctx, "session", clientIp(request));
+  if (budget) return budget;
   if (!ROUTE_RE.test(property)) {
     return json({ error: "The property id is not valid." }, 400);
   }
   let token = "";
   let seat: "guest" | "operator" = "guest";
-  try {
-    const body = (await request.json()) as { token?: unknown; seat?: unknown };
-    if (typeof body.token === "string") token = body.token.trim();
-    if (body.seat !== undefined && body.seat !== "guest" && body.seat !== "operator") {
-      return json({ error: "E_BAD_BODY", detail: "Seat must be guest or operator." }, 400);
-    }
-    if (body.seat === "operator") seat = "operator";
-  } catch {
+  const parsed = await readJsonBody(request);
+  if (!parsed.ok) {
+    return parsed.tooLarge
+      ? bodyTooLargeResponse()
+      : json({ error: "Send a valid JSON body." }, 400);
+  }
+  if (!parsed.value || typeof parsed.value !== "object" || Array.isArray(parsed.value)) {
     return json({ error: "Send a valid JSON body." }, 400);
   }
+  const body = parsed.value as { token?: unknown; seat?: unknown };
+  if (typeof body.token === "string") token = body.token.trim();
+  if (body.seat !== undefined && body.seat !== "guest" && body.seat !== "operator") {
+    return json({ error: "E_BAD_BODY", detail: "Seat must be guest or operator." }, 400);
+  }
+  if (body.seat === "operator") seat = "operator";
 
   const cookies = parseCookies(request);
   const sessionId = cookies[SESSION_COOKIE];
-  const ctx = { request, env, params: {} } as unknown as PagesContext;
 
   if (seat === "operator") {
     if (token.length === 0 || token.length > 512 || !OPERATOR_TOKEN_RE.test(token)) {
@@ -372,7 +427,7 @@ export async function establishSession(
     return json({ ok: true, bound: true, operator: true });
   }
 
-  if (!token.startsWith("vguest_") || token.length > 512) {
+  if (!token.startsWith("vguest_") || token.length > 512 || !HEADER_TOKEN_RE.test(token)) {
     return json({ error: "That is not a guest token." }, 400);
   }
 
@@ -451,6 +506,7 @@ export async function establishSession(
     status: 200,
     headers: {
       "Content-Type": "application/json",
+      "Cache-Control": "no-store",
       "Set-Cookie":
         `${cookieFor(property)}=${encodeURIComponent(token)}` +
         `; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=86400`,
@@ -463,10 +519,12 @@ export async function clearSession(
   env: PagesContext["env"],
   property: string,
 ): Promise<Response> {
+  const ctx = { request, env, params: {} } as unknown as PagesContext;
+  const budget = rateGate(ctx, "session", clientIp(request));
+  if (budget) return budget;
   if (!ROUTE_RE.test(property)) {
     return json({ error: "The property id is not valid." }, 400);
   }
-  const ctx = { request, env, params: {} } as unknown as PagesContext;
   let released: "guest" | "operator" | null = null;
   const sessionId = dashSessionId(request);
   if (sessionId && sessionId.startsWith("bsess_")) {
@@ -487,6 +545,7 @@ export async function clearSession(
     status: 200,
     headers: {
       "Content-Type": "application/json",
+      "Cache-Control": "no-store",
       "Set-Cookie": `${cookieFor(property)}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`,
     },
   });
@@ -499,9 +558,10 @@ const RATE_PER_MIN_DEFAULT = 120;
 const RATE_BUCKET_CAP = 5_000;
 
 export function rateGate(context: PagesContext, scope: string, ip: string): Response | null {
-  const limitSetting = context.env["VANT_EDGE_RATE_PER_MIN"];
-  const limit =
-    typeof limitSetting === "string" && limitSetting !== "" ? Number(limitSetting) || RATE_PER_MIN_DEFAULT : RATE_PER_MIN_DEFAULT;
+  // Strict positive integer or the default: "0", "-5" and "Infinity" are not
+  // valid budgets (Infinity would disable the gate, a negative would throttle
+  // the first call).
+  const limit = positiveSeconds(context.env["VANT_EDGE_RATE_PER_MIN"], RATE_PER_MIN_DEFAULT);
   const nowMs = Date.now();
   const now = Math.floor(nowMs / 60000);
   // Never key on an unverified client cookie: rotating it would buy a new budget.
@@ -629,7 +689,10 @@ export async function bridgeOptions(context: PagesContext, request: Request): Pr
   const token = await podTokenFor(context, request, property);
   const headers = new Headers();
   headers.set("Accept", request.headers.get("Accept") ?? "*/*");
-  if (token) headers.set("Authorization", `Bearer ${token}`);
+  // Defense in depth: a token that cannot ride a header means no credential
+  // (the pod answers 401), never a Headers.set throw out of bridgeOptions.
+  const safeToken = headerSafeToken(token);
+  if (safeToken) headers.set("Authorization", `Bearer ${safeToken}`);
   const isStream = path === "/mcp/events";
   if (isStream) headers.set("Accept", "text/event-stream");
   if (request.method === "POST") {
@@ -738,7 +801,7 @@ function streamResponse(upstream: Response): Response {
 export function json(payload: unknown, status = 200, extraHeaders: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(payload), {
     status,
-    headers: { "Content-Type": "application/json", ...extraHeaders },
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...extraHeaders },
   });
 }
 
