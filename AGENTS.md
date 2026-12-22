@@ -4121,3 +4121,19 @@ Fix: `getLedger()` asks `store.has()` before calling a null read absent, and ref
 - **A documented exit code that no path can produce is a lie the tests cannot see.** `metrics-report`'s header stated `0/1/2`; only 0 and 1 were reachable. When a module documents an exit-code table, drive EVERY row once - the "2" row here needed a directory, not a mock.
 - **`null` from a storage read means two things, and every consumer must split them.** Round 185d fixed the read-then-write consumers (escrow, islands). The readers that treat null as "fresh" were called harmless then; this one was not harmless, because the empty answer is a VERDICT the operator acts on. Re-grep `read(` consumers whenever the storage contract changes.
 - **A probe that leaves a directory behind is a landmine for the next run.** The pins create `.audit.json` as a directory inside their own scratch brain and `rmSync` it in a `finally` - a suite that forgot would make every later audit read in that brain refuse, and the failure would look like a product bug.
+
+### Round 355b: the wall that was red because I exported my own probe env
+Round 355's first wall came back `886 passed / 2 failed` (`audit-round33-gaterest` R33-T2 "no advisory at all", `slate.test.js` "baseline roster row did not come back"). Both reproduce on the PREVIOUS commit and both are GREEN in a clean shell:
+
+```
+env | grep -c VANT_    ->  0     # the fix
+audit-round33-gaterest ->  8 passed, 0 failed
+slate.test.js          -> 10 passed, 0 failed
+```
+
+Cause: the probe step did `export VANT_BRAIN=probe-355 VANT_GATE_QUIET=1 VANT_BRAIN_QUIET=1` in this persistent shell and never unset them, so the wall inherited a pinned brain (slate's real-tree baseline was polluted, and `slate` compares the live `models/` tree), a quiet gate (R33-T2 grades the one-time advisory, and `VANT_GATE_QUIET` suppresses it), and residue brains under `models/private` from the probes themselves.
+
+**The law, restated because I broke it again: a probe that needs a scratch brain must use `env VANT_BRAIN=x node …` (per-command), never `export`.** And before believing a wall failure, run `env | grep -c VANT_` — a non-zero answer means the wall graded my shell, not the tree. Reap probe brains (`models/private/probe-*`) in the same step that minted them.
+
+### Round 355c: an existence probe must not spend the operator's one advisory
+While chasing the phantom, one real refinement: `audit.getLedger()`'s absent-vs-unreadable check used `store.has(...)`, which runs `_checkReadSafe` and therefore the capability gate - and the gate prints its "sandbox is not configured" advisory ONCE and latches it. A ledger existence probe at boot would spend the advisory before the operator's own command, which then prints nothing. `lib/primitives.existsSync` is the ungated probe (it already owns `fs`, so the fs census does not move), and the ledger check uses it.
