@@ -128,7 +128,7 @@ Common guest bind errors:
 - 400 `E_GUEST_REFUSED`: the pod rejected the token. Mint a new one with `vant guest issue --name <name>`.
 - 503 `E_GUEST_VERIFY_FAILED`: the pod did not answer, or `VANT_PROPERTY_<ID>_ORIGIN` is not configured. The detail names the missing origin key.
 - 403 `E_ACCOUNT_DISABLED`: the account session belongs to a disabled account.
-- 401 `E_NO_SESSION` on admin-only routes: sign in again.
+- 401 `E_NO_SESSION`: no live account session, or the session ended before the seat could be saved. Sign in again.
 
 Useful pod commands:
 
@@ -170,7 +170,7 @@ Binding rules:
 Bind errors:
 
 - 400 `E_OPERATOR_TOKEN_INVALID`: token is empty, over 512 characters, or does not match the `vopcap_` shape. A `vguest_` token or the pod master key does not work here.
-- 401 `E_NO_SESSION`: no live account session. Sign in again.
+- 401 `E_NO_SESSION`: no live account session, or the session ended during the pod's token check. Sign in again.
 - 403 `E_ACCOUNT_DISABLED`: the account is disabled.
 - 403 `E_FORBIDDEN`: the account role is viewer. Only admins can bind an operator seat.
 - 503 `E_OPERATOR_VERIFY_FAILED`: the pod did not answer the check, or the property origin is missing. Check the pod and `VANT_PROPERTY_<ID>_ORIGIN`.

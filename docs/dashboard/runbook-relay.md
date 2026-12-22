@@ -30,7 +30,7 @@ The dashboard never opens channel keys by itself. It holds no channel key in its
 | 401 "The signature is invalid" | Wrong gate key, or the body was changed after signing | Re-sign the exact raw bytes with the current gate key |
 | 401 "The envelope timestamp is outside the allowed time window" | `ts` or seal `ts` is older or newer than 10 minutes | Fix clock skew and send a fresh envelope |
 | 401 "The seal signature is invalid" | Seal covers the wrong bytes or wrong key | Compute `HMAC-SHA256(gateKey, ct)` over the `ct` string exactly |
-| 413 "The request body is too large" | Body is over 1 MiB | Send a smaller envelope |
+| 413 "The request body is too large" | Body is over 1 MiB of UTF-8 bytes, or its declared `Content-Length` is over the cap | Send a smaller envelope |
 | 404 from the relay page or endpoint | Relay is off, or this deploy is not a relay | Enable the relay or point Settings at the correct relay origin |
 | Settings relay check says "This address answered, but it is not a relay." | The origin has no r/2 capabilities route | Check the origin points to a relay deployment, not a dashboard or pod root |
 | Settings relay check says "not compatible" | Relay is not r/2, or it allows unencrypted traffic | Use an r/2 relay whose caps say `e2e: envelope-required` |
@@ -102,7 +102,7 @@ The relay lane accepts `relay.hop`, `relay.sync`, `relay.lost`, `relay.call`, an
 
 The edge is stateless. It checks the seal timestamp window but keeps no cross-request replay cache. The pod's own transport adds the byte-identical replay gate on its own route. A 409 replay refusal belongs to that transport, not to the edge function.
 
-`GET /api/r/relay` answers 405 `E_METHOD_NOT_ALLOWED` with `allow: POST`. A 404 answer means the relay posture is off.
+`GET /api/r/relay` (or any other non-POST method) answers 405 `E_METHOD_NOT_ALLOWED` with `allow: POST`. A 404 answer on `POST /api/r/relay` means the relay posture is off.
 
 ## Ack replies and transport statuses
 
@@ -112,7 +112,7 @@ Transport refusals use HTTP statuses:
 - 401: unsigned, missigned, stale, or invalid seal.
 - 404: relay posture is off.
 - 405: wrong method.
-- 413: body over 1 MiB.
+- 413: body over 1 MiB of UTF-8 bytes, or a declared `Content-Length` over the cap.
 - 503: relay is on but has no usable gate key.
 
 Application refusals ride inside a 200 ack as `{ received, event, handlers, dispatched, reply: { ok: false, code, error } }`.
@@ -124,7 +124,7 @@ Application refusals ride inside a 200 ack as `{ received, event, handlers, disp
 | `E_RELAY_BAD_PATH` | Hop path does not start with `/` or is not a clean URL path | Send a rooted clean path |
 | `E_RELAY_NEEDS_ENVELOPE` | Required payload shape is missing, or `ct` is not an AES-256-GCM envelope | Send the documented payload shape with an envelope made with the e2e channel key |
 | `E_RELAY_POD_AUTH` | The pod door answered 401: it requires a valid pod credential, and the call carried none or carried an invalid one | Send a valid guest or seat token in the `Authorization` header (relay lane), or bind a seat again in Settings (browser lane) |
-| `E_RELAY_UPST` | Any other upstream refusal, failure, unreachable target, or body over the size cap; the message names the pod's own reason code (for example `E_OPERATOR_TOOL_DENIED` or `E_GUEST_ADMIN`) when the pod sent one | Check the target, the tool, and the seat for the call |
+| `E_RELAY_UPST` | Any other refusal or failure: an edge refusal (`E_EDGE_THROTTLED`, `E_BRIDGE_BREAKER`, `E_BRIDGE_UNREACHABLE`, or a missing property origin), a hop target that answered with a redirect (the relay does not follow redirects), an unreachable target or body over the size cap, or a pod refusal. The message names the pod's own reason code (for example `E_OPERATOR_TOOL_DENIED` or `E_GUEST_ADMIN`) when the pod sent one; the pod's free text is never echoed | Read the message: fix the edge budget, breaker, or origin, use a hop target that does not redirect, or check the tool and the seat for the call |
 | `E_RIDE_OFFLINE` | Pod ride dispatch ran before relay posture and channel key were ready | Arm the pod relay posture and channel key, then restart |
 | `E_RIDE_DECODE` | Wrong or stale channel key, or bent inner payload | Re-pair or re-envelope with the current key |
 | `E_RIDE_REPLAY` | Inner nonce was already spent in the TTL window | Use a fresh nonce per ride |
@@ -192,7 +192,7 @@ Provider mode is additive and optional. Its values are read at request time from
 | `VANT_RELAY_PROVIDER_SLOTS_PER_USER` | `1` | Advertised per-account slot ceiling |
 | `VANT_RELAY_PROVIDER_GRACE_HOURS` | `48` | Advertised reap grace in hours |
 
-When provider mode is off, the `provider` key is absent entirely. `storeReady` in the provider block reflects whether `BOLETE_KV` is attached. Provider mode currently reports capability data only. The dashboard functions mount no slot registration API. The env names `VANT_RELAY_MAIL_CONNECTORS`, `EMAIL_ADMIN_TO`, `PURELYMAIL_SMTP_USER`, and `PURELYMAIL_SMTP_APP_PASSWORD` are declared in the provider module, but no dashboard route reads them yet. Leave them unset.
+When provider mode is off, the `provider` key is absent entirely. `storeReady` in the provider block reflects whether `BOLETE_KV` is attached with the methods the store needs (`get`, `put`, `delete`, `list`). Provider mode currently reports capability data only. The dashboard functions mount no slot registration API. The env names `VANT_RELAY_MAIL_CONNECTORS`, `EMAIL_ADMIN_TO`, `PURELYMAIL_SMTP_USER`, and `PURELYMAIL_SMTP_APP_PASSWORD` are declared in the provider module, but no dashboard route reads them yet. Leave them unset.
 
 ## Rotate keys or turn the relay off
 

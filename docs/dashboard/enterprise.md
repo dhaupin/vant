@@ -85,7 +85,7 @@ Create a KV namespace and bind it to the Pages project as `BOLETE_KV`. When neit
 
 | Name | Default | What it does |
 |------|---------|--------------|
-| `VANT_EDGE_RATE_PER_MIN` | `120` | Per-client-IP, per-scope request budget. Scopes include bridge traffic per property, auth, users, and audit. Exceeding it returns 429 `E_EDGE_THROTTLED` with `retryAfterSeconds` and a `Retry-After` header. |
+| `VANT_EDGE_RATE_PER_MIN` | `120` | Per-client-IP, per-scope request budget. The client address is Cloudflare's `CF-Connecting-IP` only; a caller-supplied `X-Forwarded-For` is ignored. Scopes include bridge traffic per property, auth, users, audit, and compliance export. Exceeding it returns 429 `E_EDGE_THROTTLED` with `retryAfterSeconds` and a `Retry-After` header. |
 | `VANT_BRIDGE_TIMEOUT_MS` | `10000` | Timeout for non-stream bridge calls. The SSE stream route does not use this timeout. |
 | `VANT_OPERATOR_SEAT_TTL_SECONDS` | `3600` | Absolute lifetime of a bound operator seat. |
 | `VANT_OPERATOR_SEAT_IDLE_SECONDS` | `1800` | Idle timeout for a bound operator seat. |
@@ -111,7 +111,7 @@ These routes are optional. When `VANT_RELAY_ENABLED` is not `1` or `true`, `GET 
 
 Provider mode currently advertises capability data only. The folder mounts no slot or registration API. The env table in `functions/lib/provider.ts` also declares `VANT_RELAY_MAIL_CONNECTORS`, `EMAIL_ADMIN_TO`, `PURELYMAIL_SMTP_USER`, and `PURELYMAIL_SMTP_APP_PASSWORD`; no route in this folder reads them yet, so leave them unset.
 
-The browser relay lane accepts a guest token (`vguest_`) or an operator seat token (`vopcap_`), including a server-bound session seat. It forwards `relay.hop`, `relay.sync`, `relay.lost`, `relay.call`, `relay.travel`, and `relay.ride` through the pod bridge. The relay lane for external senders requires `VANT_RELAY_GATE_KEY` as `X-Signature-256` over the raw body, or a complete sealed payload. The relay lane accepts `relay.hop`, `relay.sync`, `relay.lost`, `relay.call`, and `relay.travel`, and refuses `relay.ride`. The edge holds no channel key; rides open at the pod. Hop targets must be HTTPS origins. Private and metadata IP literals are refused, and names are checked by reachability at fetch time. Request bodies are capped at 1 MiB and envelopes must fall inside a 10-minute freshness window. `GET /api/r/relay` returns 405.
+The browser relay lane accepts a guest token (`vguest_`) or an operator seat token (`vopcap_`), including a server-bound session seat. It forwards `relay.hop`, `relay.sync`, `relay.lost`, `relay.call`, `relay.travel`, and `relay.ride` through the pod bridge. The relay lane for external senders requires `VANT_RELAY_GATE_KEY` as `X-Signature-256` over the raw body, or a complete sealed payload. The relay lane accepts `relay.hop`, `relay.sync`, `relay.lost`, `relay.call`, and `relay.travel`, and refuses `relay.ride`. The edge holds no channel key; rides open at the pod. Hop targets must be HTTPS origins. Private and metadata IP literals are refused, including IPv4 addresses wrapped in IPv6 forms, and hop targets that answer with a redirect are refused, not followed. Names are checked by reachability at fetch time. Request bodies are capped at 1 MiB of UTF-8 bytes and envelopes must fall inside a 10-minute freshness window. A non-POST method on `/api/r/relay` returns 405 `E_METHOD_NOT_ALLOWED`.
 
 See [Relay](/vant/operations/relay) and the [Relay Playbook](/vant/operations/relay-playbook) for the r/2 contract and the standalone relay.
 
@@ -129,13 +129,13 @@ The dashboard has its own account layer in `BOLETE_KV`. Dashboard accounts are s
 A pod seat is separate from the dashboard role. There are two kinds:
 
 - A **guest seat** is a `vguest_` token. On a signed-in account it is verified against the pod with a safe read and stored server-side with the session. Without an account session it stays in this tab's session storage and clears when the tab closes. The bridge also has a raw-token fallback cookie (`vg_session_<property>`) for binds made without an account session.
-- An **operator seat** is a short-lived `vopcap_` token minted on the pod host with `vant guest seat --name dashboard`. Only an active admin account can bind one, and only after the server verifies it against the pod with a safe `guest_list` call. The token is stored server-side only. It expires after 1 hour and idles out after 30 minutes by default, both tunable with the env vars above. It is released by `DELETE /api/session?p=<id>`, by expiry, by idle timeout, when the account loses admin or is disabled, or when a later guest bind replaces it. A live operator seat takes precedence over a stale carried guest Bearer; an explicit non-guest Bearer still wins.
+- An **operator seat** is a short-lived `vopcap_` token minted on the pod host with `vant guest seat --name dashboard`. Only an active admin account can bind one, and only after the server verifies it against the pod with a safe `guest_list` call. A bind is never reported as saved if the session ends during that check (401 `E_NO_SESSION`). The token is stored server-side only. It expires after 1 hour and idles out after 30 minutes by default, both tunable with the env vars above. It is released by `DELETE /api/session?p=<id>`, by expiry, by idle timeout, when the account loses admin or is disabled, or when a later guest bind replaces it. A live operator seat takes precedence over a stale carried guest Bearer; an explicit non-guest Bearer still wins.
 
 The pod enforces the operator seat allowlist in `lib/operator-seat.js`. The allowlist covers dashboard lanes such as guest and pairing administration, safe `vant_config_get` keys, brain notes and search, memory, chat, forum, carriers and travelers, market, escrow, teams, consensus, nodes, and some status and workspace tools. Host config writes, sudo, and arbitrary tools are refused with 403 `E_OPERATOR_TOOL_DENIED`. See [Multi-Guest Auth](/vant/security/multi-guest-auth) for guest roles, trust levels, budgets, response caps, tenant isolation, and revocation.
 
 ## Audit and observability
 
-The dashboard keeps its own audit ledger in `BOLETE_KV` under the `aud:` prefix. Rows expire after 14 days. Keys are ordered by zero-padded timestamp so listing returns newest first. Rows hold a kind and safe detail only: no emails, no tokens, and no session ids. A ledger write failure never fails the request it observes. Recorded kinds cover OTP requests, cooldowns, verifies, failures and burns, session creation and destruction, account disable and activate, seat binds, refusals and releases, bridge refusals, and bridge unreachable events.
+The dashboard keeps its own audit ledger in `BOLETE_KV` under the `aud:` prefix. Rows expire after 14 days. Keys are ordered by zero-padded timestamp so listing returns newest first. Rows hold a kind and safe detail only: no emails, no tokens, and no session ids. Reads skip corrupt rows and rows that are not ledger events. A ledger write failure never fails the request it observes. Recorded kinds cover OTP requests, cooldowns, verifies, failures and burns, session creation and destruction, account disable and activate, seat binds, refusals and releases, bridge refusals, and bridge unreachable events.
 
 `GET /api/audit?limit=N` is admin-only. `limit` is clamped to 1 to 200 and defaults to 50. The Audit page also shows edge breaker states and the pod audit ledger through `vant_audit_list`.
 
@@ -198,7 +198,7 @@ The dashboard deploys as static assets plus Pages Functions in one Pages project
 
 To roll back, redeploy a known-good commit from the Pages project. The static build and Functions deploy together, and the deploy stamp changes with them. Reload open clients after the rollback so their shell and `/api/build` agree.
 
-Schema changes in `BOLETE_KV` are bounded to the documented keys: `acct:`, `code:`, `throttle:`, `sess:`, `meta:bootstrap-admin`, `aud:`, and `dashboard:settings`. Missing or corrupt rows are read as defaults or skipped, not repaired by guesswork. Sessions and OTP rows carry native TTLs, and the audit ledger ages out after 14 days.
+Schema changes in `BOLETE_KV` are bounded to the documented keys: `acct:`, `code:`, `throttle:`, `sess:`, `meta:bootstrap-admin`, `aud:`, and `dashboard:settings`. Missing or corrupt rows are read as defaults or skipped (a corrupt OTP row counts as expired and a corrupt session row as no session), not repaired by guesswork. Sessions and OTP rows carry native TTLs, and the audit ledger ages out after 14 days.
 
 ## Related
 

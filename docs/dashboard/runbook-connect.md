@@ -153,7 +153,7 @@ Operator seat checks:
 
 - Mint with `vant guest seat --name dashboard`. The token starts with `vopcap_`. The default lifetime is 1 hour; the pod allows at most 24 hours.
 - Bind it in Settings while signed in as an active admin account. The server verifies it against the pod with `guest_list` before storing it.
-- Refusals: `E_OPERATOR_TOKEN_INVALID` (400) for a wrong prefix or shape, `E_NO_SESSION` (401) for no live account session, `E_FORBIDDEN` (403) for a viewer account, `E_ACCOUNT_DISABLED` (403) for a disabled account, `E_OPERATOR_REFUSED` (400) when the pod rejects the token, and `E_OPERATOR_VERIFY_FAILED` (503) when the pod cannot be checked or the property origin is missing.
+- Refusals: `E_OPERATOR_TOKEN_INVALID` (400) for a wrong prefix or shape, `E_NO_SESSION` (401) for no live account session or a session that ends during the pod's token check, `E_FORBIDDEN` (403) for a viewer account, `E_ACCOUNT_DISABLED` (403) for a disabled account, `E_OPERATOR_REFUSED` (400) when the pod rejects the token, and `E_OPERATOR_VERIFY_FAILED` (503) when the pod cannot be checked or the property origin is missing.
 - The seat expires, idles out after 30 minutes by default, drops when the account is disabled or loses admin, and is released by `DELETE /api/session?p=<id>`. A later guest bind replaces it. A seat refusal is not a broken connection; mint a new seat and bind it again.
 - If the pod answers 403 `E_OPERATOR_TOOL_DENIED`, the seat is valid but the tool is outside the pod's operator allowlist. Use the pod CLI or another authorized path for that tool.
 
@@ -179,7 +179,7 @@ Recovery:
 
 The breaker is per Worker isolate. A different isolate can show a different count until it sees traffic. The pod's own circuit breaker and QoS layer are separate and stay authoritative. See [QoS](/vant/operations/qos).
 
-A `429` with `E_EDGE_THROTTLED` is the edge rate limit, not the breaker. The response includes `retryAfterSeconds` and `Retry-After`. The default budget is 120 requests per minute per client IP and scope. Scopes include bridge traffic for a property, auth, users, and audit. Auth routes share the `auth` scope. Wait for the window to roll over or raise `VANT_EDGE_RATE_PER_MIN` deliberately.
+A `429` with `E_EDGE_THROTTLED` is the edge rate limit, not the breaker. The response includes `retryAfterSeconds` and `Retry-After`. The default budget is 120 requests per minute per client IP and scope. The client address is Cloudflare's `CF-Connecting-IP`; a caller-supplied `X-Forwarded-For` is ignored, and requests without the header share one `local` bucket. Scopes include bridge traffic for a property, auth, users, audit, and compliance export. Auth routes share the `auth` scope. Wait for the window to roll over or raise `VANT_EDGE_RATE_PER_MIN` deliberately.
 
 A `429` from the pod itself, with `E_GUEST_THROTTLED` or a pod rate code, is the pod's budget. See [Multi-Guest Auth](/vant/security/multi-guest-auth).
 
