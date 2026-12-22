@@ -33,6 +33,10 @@
  *   B9 (round 346) an IDENTITY TOKEN in the key header never counts: the door
  *      validates vguest_/vopcap_/vant_ on its own path, and counting them meant
  *      a dashboard seat token blocked the operator's host after six calls.
+ *   R1 (round 347) the REST door blocks too: repeated wrong keys answer 401,
+ *      then the CORRECT key answers 403 `BLOCKED_IP` with a retry hint. Round
+ *      344 wired both doors and only the MCP one was pinned.
+ *   R2 (control) a keyless REST request answers 401 and blocks nothing.
  *   B7 (round 346) the block lifts: `vaf.clearBlocked` (the `vant vaf unblock`
  *      verb the refusal names) makes the correct key work again, and the suite
  *      ALWAYS clears its own block - the store lives under models/.locks-global,
@@ -277,6 +281,38 @@ async function main() {
         }
         if (srv && typeof srv.close === 'function') await new Promise((r) => srv.close(r));
         else if (srv && srv.server && typeof srv.server.close === 'function') await new Promise((r) => srv.server.close(r));
+    }
+
+    // ------------------------------------------------------------------- R1/R2
+    const { Server } = require(path.join(ROOT, 'lib', 'server'));
+    const rest = new Server({ port: 0, face: 'r347-lockout', allowInsecure: true, authRequired: true });
+    await rest.listen();
+    const restPort = rest.address().port;
+    try {
+        await test('R2 (control): a keyless REST request answers 401 and blocks nothing', async () => {
+            for (let i = 0; i < 8; i++) {
+                const r = await req(restPort, 'POST', '/call', { tool: 'vant_version', args: {} });
+                assert.strictEqual(r.status, 401, 'keyless REST answered ' + r.status + ': ' + r.body.slice(0, 160));
+            }
+        });
+
+        await test('R1: the REST door blocks after repeated wrong keys - the correct key is refused with BLOCKED_IP', async () => {
+            let last = null;
+            for (let i = 0; i < 8; i++) {
+                last = await req(restPort, 'POST', '/call', { tool: 'vant_version', args: {} }, { 'x-api-key': 'rest-flood-' + i });
+                if (last.status === 403) break;
+            }
+            assert.strictEqual(last.status, 403,
+                'the REST flood was never blocked (last status ' + last.status + '): ' + last.body.slice(0, 200));
+            assert.strictEqual(last.json && last.json.code, 'BLOCKED_IP', 'blocked body: ' + last.body.slice(0, 240));
+            assert.ok(/vant vaf unblock/.test(last.body), 'the refusal does not name the escape hatch: ' + last.body.slice(0, 240));
+            const withRight = await req(restPort, 'POST', '/call', { tool: 'vant_version', args: {} }, { 'x-api-key': GOOD });
+            assert.strictEqual(withRight.status, 403,
+                'a BLOCKED address authenticated on the REST door (' + withRight.status + '): ' + withRight.body.slice(0, 200));
+        });
+    } finally {
+        await rest.stop();
+        clearLoopbackBlocks();
     }
 
     console.log('\n' + passed + ' passed, ' + failed + ' failed');

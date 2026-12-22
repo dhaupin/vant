@@ -3957,3 +3957,14 @@ Laws:
 - **When you edit a file the docs cite by line, re-resolve the citation in the same commit.** `grep -rnoE '(lib|bin|scripts)/[a-z0-9/._-]+\.js:[0-9]+' docs/` then check each target line is non-blank. The threat-model pin only grades its own page; the other security docs are ungraded and drifted.
 - **A sweep is cheap; do it rather than fixing the one the wall named.** Three citations were broken by two different rounds, and only one of them had a gate.
 - The durable fix (a `file#symbol` citation form the gate resolves by name) is a real improvement, but it changes a published doc dialect; noted, not done in a repair commit.
+
+## Discovery: 2026-12-21 - Round 347 (the REST door's refusal could not name its own escape hatch)
+
+Round 344 wired the lockout into both doors and pinned only the MCP one. Pinning the REST door found the other half: it answered `403 BLOCKED_IP` with **"This operation is not permitted."** - the message I had carefully built with `(operator: vant vaf unblock <ip>)` never reached the wire.
+
+Cause: `BLOCKED_IP` was a **literal** (round 122's `LITERAL_HTTP_STATUS`), and a literal gets the STATUS-CLASS sentence. Only a `CODES` entry reaches `DOOR_MESSAGES`, where a code can own its wording. Round 112 wrote the rule down ("if a literal ever needs its own sentence, add it to CODES and DOOR_MESSAGES together, not a forked catalogue") and this is the first case that needed it.
+
+Laws:
+- **A door that maps a code to a fixed sentence discards the thrower's message.** If the wording matters (an escape hatch, a wait, a specific cause), the code must live in `CODES` + `DOOR_MESSAGES`; a literal answers a category, never a cause. Check which door you are testing: the MCP door answers the raw `error.message`, the REST door answers the catalogue.
+- **Pin every door that got the same wiring.** Round 344 changed four call sites and pinned one. The unpinned door was the one with the defect - the same lesson as round 191's `install-lock` (pin the ENTRY POINT, not the module).
+- **Adding a CODES entry is four edits**: `CODES`, the status map, `DOOR_MESSAGES`, and a regeneration (`node scripts/gen-error-status.js` writes `errors.md`, `errors.json` and the dashboard's `error-status.ts`). `tests/error-status-table.test.js` E2 stays total over `CODES` and T13 fails on a stale browser mirror.

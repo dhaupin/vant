@@ -4,6 +4,16 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - a refusal that cannot name its own escape hatch
+
+### Round 347: the REST door's block answered a generic sentence (T1069-VANT-X2CXE)
+
+Round 344 wired the lockout into both doors but only the MCP one was pinned. Pinning the REST door found the body half: the door answered `403 BLOCKED_IP` with the class fallback **"This operation is not permitted."** - the message carrying `(operator: vant vaf unblock <ip>)` never reached the wire, because `BLOCKED_IP` was a LITERAL (round 112: a literal falls back to its status sentence, a `CODES` entry gets its own).
+
+- `BLOCKED_IP` joined `errors.CODES` and `DOOR_MESSAGES`: *"Too many failed authentication attempts from this address. The operator can lift the block with: `vant vaf unblock <ip>`"*. The status stays 403 in both the code table and the literal map, and `docs/reference/errors.{md,json}` + the dashboard's `error-status.ts` are regenerated.
+- `docs/reference/cli.md` names the `unblock` verb, and the MCP door's raw body still carries the concrete address.
+- Pins: `tests/brute-force-lockout.test.js` now 12/12 - R1 drives the REAL REST door (`Server` with `authRequired`, eight wrong keys, then the correct key -> `403 BLOCKED_IP` naming the escape), R2 is the keyless control. Round 344's suite pinned the MCP door only, which is how the generic body survived.
+
 ## [0.8.6] - the lockout that locked out the operator
 
 ### Round 346: the wall caught the lockout punishing the wrong callers (T1068-VANT-FQ54F)
