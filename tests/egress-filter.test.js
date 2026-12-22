@@ -314,6 +314,74 @@ async function main() {
         }
     });
 
+    // ------------------------------------------------- three tables, one set
+    await test('E19 the three credential tables carry the same shapes (a JWT was in none of them)', () => {
+        // T1058. `lib/egress-filter.js` (what an outbound embed request passes),
+        // `scripts/scan-leaks.js` (what a clone passes) and `lib/stone-secrets.js`
+        // (what a seal passes) are three copies of one table, and they had
+        // drifted to three different sets: the stone scan refused a provider key,
+        // an npm token and a Bearer credential that the egress filter had never
+        // learned, and none of the three knew a JWT.
+        const ids = (file) => {
+            const text = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+            const out = new Set();
+            const re = /id:\s*'([a-z0-9-]+)'/g;
+            let m;
+            while ((m = re.exec(text)) !== null) out.add(m[1]);
+            return out;
+        };
+        const scanner = ids('scripts/scan-leaks.js');
+        const stone = ids('lib/stone-secrets.js');
+        const egressIds = new Set(egress.PATTERN_IDS);
+        // Two documented differences, each with its reason:
+        //   high-entropy-token - an egress-only heuristic, not a shape
+        //   home-path          - a warn shape for a repo/egress; a stone IS the
+        //                        operator's own brain, where their home path is theirs
+        const only = (drop) => new Set([...egressIds].filter((id) => !drop.includes(id)));
+        const diff = (a, b) => [...a].filter((id) => !b.has(id)).sort();
+        const pairs = [
+            ['scan-leaks.js', scanner, only(['high-entropy-token'])],
+            ['stone-secrets.js', stone, only(['high-entropy-token', 'home-path'])]
+        ];
+        for (const [name, got, want] of pairs) {
+            assert.deepStrictEqual(diff(want, got), [], name + ' is missing: ' + diff(want, got).join(','));
+            assert.deepStrictEqual(diff(got, want), [], name + ' has shapes the egress table lacks: ' + diff(got, want).join(','));
+        }
+        for (const id of ['jwt', 'provider-key', 'npm-token', 'bearer-token']) {
+            assert.ok(egressIds.has(id), 'the egress table lost "' + id + '"');
+        }
+    });
+
+    await test('E20 a JWT is a credential in all three (and the entropy heuristic alone misses it)', () => {
+        // Three short segments: no run reaches the entropy floor's 32 chars, so
+        // before T1058 this token passed every scanner in the tree - in a log
+        // line, in an embed request body, and into a stone.
+        const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.abc123DEFghiJKL456mnoPQR789';
+        assert.deepStrictEqual(egress.scan('token ' + jwt).categories.map((c) => c.id), ['jwt']);
+        const red = egress.filterText('token ' + jwt, { mode: 'redact', audit: false });
+        assert.ok(red.text.includes('[REDACTED:jwt]') && !red.text.includes('eyJhbGci'), 'not redacted: ' + red.text);
+        assert.ok(require('../lib/redact').text('token ' + jwt).includes('[REDACTED:jwt]'), 'the logger did not mask it');
+        const stone = require('../lib/stone-secrets');
+        const found = stone.scanText('token ' + jwt).map((f) => f.kind);
+        assert.ok(found.includes('jwt'), 'the seal-time scan did not see it: ' + JSON.stringify(found));
+    });
+
+    await test('E21 the shapes the stone scan already knew now reach the egress table', () => {
+        const cases = {
+            'provider-key': 'key sk-proj-Ab3xK9mQ2pL7vR4tZz9Yy8Xx7Ww6Vv',
+            'npm-token': 'npm_' + 'a'.repeat(36),
+            'bearer-token': 'Bearer ' + 'a'.repeat(40)
+        };
+        for (const [id, text] of Object.entries(cases)) {
+            const got = egress.scan(text).categories.map((c) => c.id);
+            assert.ok(got.includes(id), id + ' was not seen: ' + JSON.stringify(got));
+        }
+        // Control: an honest sentence and a git sha are not credentials.
+        for (const clean of ['the quick brown fox', 'commit ' + 'a'.repeat(40)]) {
+            assert.strictEqual(egress.scan(clean).total, 0, 'a clean line was flagged: ' + clean);
+        }
+    });
+
     if (savedKey === undefined) delete process.env.OPENAI_API_KEY;
     else process.env.OPENAI_API_KEY = savedKey;
     egress.setAuditSink(null);

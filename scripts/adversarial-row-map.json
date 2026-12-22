@@ -819,6 +819,14 @@
         "at": "2026-12-21",
         "why": "no shipped pack attacks the legal text lookup; the module reads one markdown file and returns coded objects. T1057 pins the input half: a hostile section label answers VALIDATION_FAILED instead of a raw RegExp throw, the label is escaped (data, never a pattern), and the section boundary no longer collides (\u00a71 must not match \u00a710) - tests/validator-input-truth.test.js L1-L5"
       }
+    },
+    "lib/stone-secrets.js": {
+      "class": "crypto",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-21",
+        "why": "no shipped pack attacks the seal-time credential scan; it reads the plaintext a stone would carry and refuses on a known shape. T1058 pins the table parity (egress/scanner/stone carry one set) and the JWT shape across all three: tests/egress-filter.test.js E19-E21, tests/stone-secrets* pins the refusal"
+      }
     }
   }
 }

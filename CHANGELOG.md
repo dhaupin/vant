@@ -4,6 +4,24 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - three copies of the credential table, three different sets, and no JWT in any of them
+
+### Round 337: one credential table, three wires (T1058-VANT-J7M5V)
+
+Three modules scan for credentials and each kept its own copy of the pattern table. Measured, before this round:
+
+```
+lib/egress-filter.js   7 shapes + the entropy heuristic   (what an outbound embed body passes)
+scripts/scan-leaks.js  7 shapes                            (what a clone passes)
+lib/stone-secrets.js   9 shapes                            (what a seal passes)
+```
+
+The drift ran both ways. The seal-time scan refused a provider key (`sk-...`), an npm token (`npm_...`) and a `Bearer` credential that the egress filter had **never learned**, so a prompt carrying one left for the provider unmasked while the same bytes would have refused a stone. And a **JWT was in none of the three**: its three dot-separated base64url segments are each under the entropy heuristic's 32-character floor, so `eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.<sig>` passed every scanner in the tree - a log line, an embed request body and a stone alike.
+
+The three tables now carry one set (with two documented exceptions: the entropy heuristic is an egress-only measurement, and `home-path` is a repo/egress concern rather than a stone's own brain), `jwt` was added to all three, and the parity pin is now bidirectional across all three files - the old pin only asked whether the scanner's ids existed in the egress table, which is why a shape the stone scan had refused for months could stay invisible on the wire.
+
+Pins: `tests/egress-filter.test.js` E19 (three-way parity), E20 (a JWT is caught and masked by all three, and the entropy heuristic alone misses it), E21 (the three shapes the stone scan already knew reach the egress table). All three fail against the pre-fix tables.
+
 ## [0.8.6] - two validators let their own arguments switch them off
 
 ### Round 336: the legal lookup and the word-stacking threshold (T1057-VANT-9QT3C)
