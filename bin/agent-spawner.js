@@ -241,7 +241,7 @@ const opts = process.argv.slice(3);
                 break;
             }
             default:
-            // (vant#821) a REFUSAL must not answer 0: a script that typed the
+            // (T1027) a REFUSAL must not answer 0: a script that typed the
             // verb wrong read SUCCESS. Help is a successful request, so
             // -h/--help/help still exits 0.
             console.log(`

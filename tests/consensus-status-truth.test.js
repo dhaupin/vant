@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * (vant#828) `consensus.getStatus()` reported its guarantees as LITERALS.
+ * (T1035) `consensus.getStatus()` reported its guarantees as LITERALS.
  *
  * Pre-fix:
  *
@@ -86,7 +86,7 @@ const tag = 'st-' + Date.now().toString(36) + '-' + process.pid;
     pin('C4 the row names OPERATIONS, not a grant set it never had', () => {
         const s = consensus.getStatus();
         assert.ok(Array.isArray(s.operations) && s.operations.includes('vote'), 'operations is not a list: ' + JSON.stringify(s.operations));
-        assert.ok(!('capabilities' in s), 'getStatus still advertises capabilities: the module has no grant system (vant#829)');
+        assert.ok(!('capabilities' in s), 'getStatus still advertises capabilities: the module has no grant system (T1036)');
         assert.ok(!('middleware' in s), 'getStatus still carries the meaningless middleware count');
     });
 

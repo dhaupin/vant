@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * (vant#816) The bounds census, closed: three tables that only ever grew, and
+ * (T1023) The bounds census, closed: three tables that only ever grew, and
  * the last call with no deadline.
  *
  * `scripts/scan-bounds.js` named these on every run since round 74, and
@@ -66,7 +66,7 @@ async function pin(name, fn) {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 (async () => {
-    console.log('\n🧱 BOUNDS CLOSED (vant#816)\n');
+    console.log('\n🧱 BOUNDS CLOSED (T1023)\n');
 
     await pin('B1 the deadline scan reports no gap at all', async () => {
         const { scan, staleAllowEntries } = require(path.join(ROOT, 'scripts', 'scan-deadlines.js'));
@@ -172,7 +172,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         assert.ok(blockRow.count > 5, 'the block row lost its count: ' + JSON.stringify(blockRow));
     });
 
-    // ---- Round 304 (vant#818): the remaining growth gaps -------------------
+    // ---- Round 304 (T1024): the remaining growth gaps -------------------
     await pin('D1 the evolution record is a ring, and says what it dropped', async () => {
         const brain = require(path.join(ROOT, 'lib', 'brain.js'));
         brain.startEvolutionSession('pin-evolution');

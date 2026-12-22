@@ -32,7 +32,7 @@ async function _drain() {
     }
 }
 function ok(name, fn) {
-    // (vant#830) async bodies are queued: a dropped rejection used to report
+    // (T1037) async bodies are queued: a dropped rejection used to report
     // SUCCESS, and eight pins in this suite were written that way.
     if (fn && fn.constructor && fn.constructor.name === 'AsyncFunction') { _queue.push([name, fn]); return; }
     try {
@@ -151,7 +151,7 @@ function makeStubs(opt = {}) {
     return {
         gates: {
             trust, escrow, consensus, resolution,
-            // (vant#830) the agents seam: a FORGED crew ledger names ids the real
+            // (T1037) the agents seam: a FORGED crew ledger names ids the real
             // module never spawned, so a real delegate refuses 'Agent not found'.
             agents: {
                 delegate: async (agentId) => { delegated.push(agentId); return { ok: true }; },
@@ -211,7 +211,7 @@ ok('crew assembly: budget=garbage refuse typed (E_SCENARIO_BUDGET)', () => {
 });
 
 ok('task cost: negative/zero/garbage/over-pool refuse typed (E_SCENARIO_COST) before gates', async () => {
-    // (vant#830) this pin passed for months WITHOUT RUNNING: it was an async
+    // (T1037) this pin passed for months WITHOUT RUNNING: it was an async
     // body handed to a sync runner, so the rejection was dropped. It also named
     // a crew that does not exist, so the CREW gate answered first and the cost
     // path was never reached. A real crew is forged now, and the invariant the
@@ -276,7 +276,7 @@ ok('U3.2 drill: one quarantined member refused while the remaining quorum closes
     {
         const r = await scenarioMod.runScenarioTask({ gates: stubs.gates, crew: name, task: 'drill: audit the pinned ledger', ledgerFile: LEDGER });
         assert.strictEqual(r.ok, true, 'remaining quorum passes (got ' + JSON.stringify(r).slice(0, 200) + ')');
-        // (vant#830) asserted through the INJECTED agents seam: the leader is the
+        // (T1037) asserted through the INJECTED agents seam: the leader is the
         // first non-quarantined member and the quarantined peer is never delegated
         // to. This used to need a Module._load patch because the module had no
         // seam; the seam is what makes the assertion readable.

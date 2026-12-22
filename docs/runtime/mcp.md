@@ -127,7 +127,7 @@ curl -X POST http://127.0.0.1:3457/mcp/exec \
 
 Do not put a credential in a URL query string. Both HTTP doors refuse credential-shaped query parameters (`token`, `api_key`, `key`, `secret`, `password`, `signature`, and similar names) before routing.
 
-The MCP door applies a per-client request limiter (default 240 requests per 30-second window; `VANT_MCP_RATE_LIMIT` overrides it, and `VANT_MCP_TRUST_PROXY=1` makes the limiter use a trusted proxy header). Repeated failed key attempts are not wired to the `Auth` lockout helper at this door; the rate limiter is the bound in front of it.
+The MCP door applies a per-client request limiter (default 240 requests per 30-second window; `VANT_MCP_RATE_LIMIT` overrides it). The client identity is `vaf.getClientAddress`: the SOCKET peer unless the deployment opts into a trusted proxy with `VANT_TRUST_PROXY=1` (`VANT_MCP_TRUST_PROXY` is its alias), because a forwarded header is client-supplied and keying a budget on it bounds nothing. Repeated failed key attempts are counted at this door and at the REST door: past the threshold the address is blocked for five minutes and every credential - including the correct one - answers `403 BLOCKED_IP` until the operator lifts it with `vant vaf unblock <ip>`.
 
 ## Configuration
 
@@ -139,7 +139,8 @@ The MCP door applies a per-client request limiter (default 240 requests per 30-s
 | `VANT_AUTH_KEY` | unset | Canonical auth key |
 | `VANT_API_KEY`, `VANT_MCP_API_KEY` | unset | Deprecated aliases for `VANT_AUTH_KEY` |
 | `VANT_MCP_RATE_LIMIT` | `240` per 30 s | Per-client request budget; `0` disables |
-| `VANT_MCP_TRUST_PROXY` | unset | Set to `1`/`true` to trust proxy forwarding headers |
+| `VANT_MCP_TRUST_PROXY` | unset | Alias of `VANT_TRUST_PROXY` (kept for existing deployments) |
+| `VANT_TRUST_PROXY` | unset | Set to `1`/`true` only behind a trusted proxy; the client identity is then the left-most `x-forwarded-for` hop. Default: the socket peer |
 | `VANT_TOOL_TIER` | `core` | Expose `core`, `extended`, or `all` |
 | `VANT_MCP_SERVE_WEB` | unset | Directory of a built frontend served at `/` by the door |
 

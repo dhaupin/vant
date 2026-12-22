@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * (vant#823) The last two unbounded containers: a journal that grew forever and
+ * (T1029) The last two unbounded containers: a journal that grew forever and
  * a nonce tracker that grew with the number of salts.
  *
  * `scripts/scan-bounds.js` carried them as KNOWN GAPS (reviewed, still

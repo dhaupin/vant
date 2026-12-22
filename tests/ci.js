@@ -195,7 +195,7 @@ async function testLib(name, options = {}) {
 // "hung" and fails.
 const SERVER_BINS = new Set(['mcp', 'watch', 'server']);
 
-// (vant#830 follow-up) Bins whose documented DEFAULT writes into the TRACKED
+// (T1037 follow-up) Bins whose documented DEFAULT writes into the TRACKED
 // tree. A smoke run must not dirty a checkout: `snapshot` files a stone into
 // `models/public/<brain>/boot/`, which git tracks, so every battery run rewrote
 // a 1.8 MB tracked artifact - and before round 320 the payload was every brain
@@ -244,7 +244,7 @@ const SEED_ARGS = { migrate: ['--apply'] };
 const BIN_BUDGETS = { 'test-all': 30000, qc: 30000 };
 
 /**
- * (vant#827) Bins whose no-argument run exits non-zero BY POSTURE in a fresh
+ * (T1033) Bins whose no-argument run exits non-zero BY POSTURE in a fresh
  * tree. Graded as a SKIP with the reason, never as a pass: a silent pass hides
  * a real failure behind a plausible-looking one. An entry that starts exiting 0
  * is not an error (the skip simply stops firing); an entry whose bin starts
@@ -262,7 +262,7 @@ const POSTURE_NONZERO = {
 };
 
 /**
- * (vant#827) Grade a NON-ZERO self-exit. Pure, so a pin grades the rule the
+ * (T1033) Grade a NON-ZERO self-exit. Pure, so a pin grades the rule the
  * battery applies (tests/ci-smoke-verdict.test.js).
  *
  * The defect this replaces: `if (result.out.trim() && !/Error|failed/.test(err))
@@ -284,7 +284,7 @@ function classifySmokeExit(name, result) {
     const detail = detailLine(combined, SECURITY_REFUSALS);
     return { verdict: 'skip', detail: `sandbox gate refused (deny-by-default working; exit ${result.code}): ${detail.slice(0, 160)}` };
   }
-  // (vant#830 follow-up) A usage screen is identified by its CONTENT. #827
+  // (T1037 follow-up) A usage screen is identified by its CONTENT. #827
   // narrowed this to the literal word "usage", which turned every bin that
   // prints `Available: run, eval, list, status` and exits 1 into a battery
   // failure - `ci` and `ceiling` were red on the tip for exactly that. The list

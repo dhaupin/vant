@@ -267,7 +267,7 @@ async function run() {
     } else if (args.brain && !args.brains) {
         args.brains = [args.brain];
     } else if (!args.brains) {
-        // (vant#830 follow-up) A bare `vant snapshot` used to capture EVERY
+        // (T1037 follow-up) A bare `vant snapshot` used to capture EVERY
         // brain in the tree ("ALL minds + shared state") and file the result in
         // the brain's boot dir - `models/public/<brain>/boot/`, which is the
         // TRACKED OS template and a publicly-known password. The smoke battery

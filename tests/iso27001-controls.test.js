@@ -87,7 +87,7 @@ function clause(id, title, fn) {
         });
 }
 
-// (vant#830) An ASYNC body handed to a sync runner returns a promise the
+// (T1037) An ASYNC body handed to a sync runner returns a promise the
 // try/catch never sees, so the pin reports SUCCESS. Async pins are DEFERRED and
 // drained in declaration order before the summary.
 const _queue = [];

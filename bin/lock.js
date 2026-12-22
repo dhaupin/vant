@@ -123,7 +123,7 @@ function _writeTokenRecord(agentId, token) {
     _checkWrite();
     const file = _tokenFile();
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    // (vant#827) the OWNERSHIP PROOF: a truncated record is a lease that no
+    // (T1033) the OWNERSHIP PROOF: a truncated record is a lease that no
     // later `vant lock` can verify, and the token is gone with it.
     require('../lib/primitives').atomicWriteFile(file, JSON.stringify({ agentId: agentId || null, token }, null, 2) + '\n', { mode: 0o600 });
     // mode only applies on create; an existing file keeps whatever it had.

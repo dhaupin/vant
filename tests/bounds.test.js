@@ -224,17 +224,17 @@ test('the CLI exits 0 on this tree', () => {
 
 // ---------- 6. the known gaps are pinned, with their cap ----------
 test('the known gaps are pinned by name (a fix must delete its row)', () => {
-    // 2 -> 0 (vant#823): the encrypt tracker REFUSES a new pinned-salt pair past
+    // 2 -> 0 (T1029): the encrypt tracker REFUSES a new pinned-salt pair past
     // 4096 rather than evicting one (an evicted counter reads as 0 and reuses a
     // nonce), and the kernel journal is a WINDOW over a continuous sequence
     // (`_baseSeq` + `census().dropped`) rather than a renumbering compaction.
     // Pinned by tests/bounds-last-two.test.js B1-B6.
     const expected = [].sort();
-    // 9 -> 7 (vant#816): lib/vaf.js failedAttempts now releases its row on a
+    // 9 -> 7 (T1023): lib/vaf.js failedAttempts now releases its row on a
     // block and holds a 20,000 ceiling, and lib/sudo.js _grants drops a row
     // that holds no scopes. Pinned by tests/bounds-closed.test.js B2-B4.
     //
-    // 7 -> 2 (vant#818): the evolution record and the delegation history are
+    // 7 -> 2 (T1024): the evolution record and the delegation history are
     // rings that count what they drop, the spend-rate table releases an id
     // whose window has aged out and holds a 5,000-agent ceiling, and the
     // consensus audit fallback keeps its last 500 rows. Pinned by D1-D4.

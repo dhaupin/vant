@@ -369,7 +369,7 @@ async function enterAmnesiaMode() {
     // amnesia state marker). Two problems: the lie made an operator believe
     // their dates were gone mid-recovery, and it papered over "we could not
     // boot" as if a reset was intentional. Say what actually happens.
-    // (vant#825) A failed boot is a report about the run, not data: stderr, so a
+    // (T1031) A failed boot is a report about the run, not data: stderr, so a
     // caller piping stdout gets nothing rather than a banner.
     console.error('\n⚠ All boot sources failed!');
     console.error('============================================');

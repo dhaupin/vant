@@ -89,7 +89,7 @@ Uses lib/secret for password management:
         return;
     }
     
-    // (vant#824) A FLAG IS NOT A STONE. `vant brain-unlock --passwrd x` used to
+    // (T1030) A FLAG IS NOT A STONE. `vant brain-unlock --passwrd x` used to
     // treat "--passwrd" as the horcrux path and answer "File not found", which
     // reads like a missing backup rather than a typo'd option.
     if (args[0] && String(args[0]).startsWith('-')) {

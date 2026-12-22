@@ -73,7 +73,7 @@ async function _drain() {
     }
 }
 function test(name, fn) {
-    // (vant#830) an ASYNC body returns a promise; calling it in a try/catch
+    // (T1037) an ASYNC body returns a promise; calling it in a try/catch
     // drops the rejection and the pin reports SUCCESS. Queue it and await below.
     if (fn && fn.constructor && fn.constructor.name === 'AsyncFunction') { _queue.push([name, fn]); return; }
     try {
@@ -436,7 +436,7 @@ test('L13 CONTROL: a returned code in neither table is still a 500', () => {
         'an unknown returned code mapped below 500');
 });
 
-// (vant#830) The property this pin defends is "a LIVE tool refusal carries a
+// (T1037) The property this pin defends is "a LIVE tool refusal carries a
 // code the table maps below 500", not "the handler answers E_TASK_ABSENT". The
 // SPECIMEN changed when the payload/schema gate landed: `work_assign` with no
 // task now refuses BEFORE the handler with MCP_INPUT_INVALID (isError, 400), so

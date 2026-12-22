@@ -35,7 +35,7 @@ const TEST_FILES = {
     'test.txt': 'Just plain text intent',
 };
 
-// Temp dir for file tests. PER PROCESS (vant#821): the fixed path made two
+// Temp dir for file tests. PER PROCESS (T1027): the fixed path made two
 // concurrent runs write, read and DELETE each other's fixtures, so
 // `vant format-test` failed under any parallelism (measured: 7 of 8 parallel
 // runs exited 1, 1 of 1 alone exited 0) and its own suite read as broken.

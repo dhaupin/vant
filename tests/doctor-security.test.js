@@ -58,6 +58,8 @@ function healthyFacts() {
         // (vant#591) encryption on, key present, a sampled file sealed
         brainEncryption: { enabled: true, keyPresent: true, sealed: true, sampled: 'models/private/vant/identity.md' },
         uncapped: {},
+        // (round 350, T1072) the mesh posture: strict, and no peers to accept
+        crew: { mode: 'required', peers: 0 },
         knownGaps: { present: true, rows: 12 }
     };
 }
@@ -74,8 +76,8 @@ console.log('\n\ud83e\ude7a DOCTOR --SECURITY PINS\n');
 
 // ------------------------------------------------------------ the catalogue ---
 
-pin('D1 the catalogue is 11 checks, each with a unique id, a severity and what it reads', () => {
-    assert.strictEqual(doctor.CHECKS.length, 11, 'CHECKS.length: ' + doctor.CHECKS.length);
+pin('D1 the catalogue is 12 checks, each with a unique id, a severity and what it reads', () => {
+    assert.strictEqual(doctor.CHECKS.length, 12, 'CHECKS.length: ' + doctor.CHECKS.length);
     const ids = doctor.CHECKS.map((c) => c.id);
     assert.deepStrictEqual([...new Set(ids)], ids, 'duplicate check id');
     for (const c of doctor.CHECKS) {
@@ -240,15 +242,61 @@ pin('D16 an unreadable input is unknown, and unknown is NEVER ok', () => {
     delete f.sandbox;
     delete f.uncapped;
     delete f.knownGaps;
+    delete f.crew;
     const rows = doctor.evaluate(f);
     const unknowns = rows.filter((r) => r.status === 'unknown').map((r) => r.id);
     assert.deepStrictEqual(unknowns.sort(), [
-        'audit-chain', 'auth-door', 'known-gaps-page', 'rest-bind-exposure',
+        'audit-chain', 'auth-door', 'crew-signatures', 'known-gaps-page', 'rest-bind-exposure',
         'rest-plaintext', 'sandbox-posture', 'uncapped-surfaces'
     ].sort());
     const s = doctor.summarise(rows);
     assert.strictEqual(s.status, 'unknown');
     assert.strictEqual(s.exitCode, 2, 'unknown must exit 2 so a script can tell it from fail');
+});
+
+// ------------------------------------------------ crew-signatures (round 350) ---
+//
+// `docs/security/known-gaps.md` states the gap in prose; D1's catalogue only
+// counted that the page exists. These pin the POSTURE: strict is a pass, an
+// open deprecation window is a warn, and the default is only a gap once there
+// are peers to accept (a fresh install must not be told it is exposed).
+
+pin('C1 required refuses an unpinned peer: a pass, whatever the peer count', () => {
+    for (const peers of [0, 3]) {
+        const r = byId(doctor.evaluate(Object.assign(healthyFacts(), { crew: { mode: 'required', peers } })), 'crew-signatures');
+        assert.strictEqual(r.status, 'ok', 'required with ' + peers + ' peer(s): ' + JSON.stringify(r));
+        assert.strictEqual(r.severity, 'high');
+    }
+});
+
+pin('C2 auto WITH peers is a warn that names the fix', () => {
+    const r = byId(doctor.evaluate(Object.assign(healthyFacts(), { crew: { mode: 'auto', peers: 2 } })), 'crew-signatures');
+    assert.strictEqual(r.status, 'warn', JSON.stringify(r));
+    assert.ok(/2 peer/.test(r.detail), 'the row does not name the peer count: ' + r.detail);
+    assert.ok(/VANT_CREW_SIGNATURES=required/.test(r.remedy), 'the remedy does not name the fix: ' + r.remedy);
+});
+
+pin('C3 auto with NO peers is a pass - a fresh install is not exposed', () => {
+    const r = byId(doctor.evaluate(Object.assign(healthyFacts(), { crew: { mode: 'auto', peers: 0 } })), 'crew-signatures');
+    assert.strictEqual(r.status, 'ok', 'the default posture on a single install must not read as a gap: ' + JSON.stringify(r));
+    assert.ok(/no registered peers/.test(r.detail), 'the pass does not explain itself: ' + r.detail);
+    assert.ok(/VANT_CREW_SIGNATURES=required/.test(r.detail), 'the pass does not name the mesh posture: ' + r.detail);
+});
+
+pin('C4 legacy checks no asymmetric signature: a warn naming the deprecation window', () => {
+    const r = byId(doctor.evaluate(Object.assign(healthyFacts(), { crew: { mode: 'legacy', peers: 0 } })), 'crew-signatures');
+    assert.strictEqual(r.status, 'warn', JSON.stringify(r));
+    assert.ok(/no ed25519 signature/.test(r.detail), r.detail);
+});
+
+pin('C5 an unreadable or unrecognised posture is unknown, never a pass', () => {
+    const missing = byId(doctor.evaluate(Object.assign(healthyFacts(), { crew: undefined })), 'crew-signatures');
+    assert.strictEqual(missing.status, 'unknown', JSON.stringify(missing));
+    const broken = byId(doctor.evaluate(Object.assign(healthyFacts(), { crew: { error: 'E_STATE_READ' } })), 'crew-signatures');
+    assert.strictEqual(broken.status, 'unknown', JSON.stringify(broken));
+    assert.ok(/E_STATE_READ/.test(broken.detail), broken.detail);
+    const odd = byId(doctor.evaluate(Object.assign(healthyFacts(), { crew: { mode: 'strict', peers: 1 } })), 'crew-signatures');
+    assert.strictEqual(odd.status, 'unknown', 'an unknown mode string must not be graded as a pass: ' + JSON.stringify(odd));
 });
 
 pin('D17 the ranking is fail > unknown > warn > ok', () => {
@@ -305,7 +353,7 @@ pin('D20 a path that is a directory is not a secret file (statSync says so)', ()
 pin('D21 run() on THIS tree answers the documented shape and a real verdict', () => {
     const report = doctor.run();
     assert.strictEqual(report.schema, 'vant.doctor-security/1');
-    assert.strictEqual(report.total, 11);
+    assert.strictEqual(report.total, 12);
     assert.ok(['ok', 'warn', 'unknown', 'fail'].includes(report.status));
     assert.strictEqual(report.exitCode,
         report.status === 'fail' ? 1 : (report.status === 'unknown' ? 2 : 0),

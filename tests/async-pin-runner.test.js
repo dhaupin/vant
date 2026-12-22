@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * (vant#830) A PIN THAT CANNOT FAIL.
+ * (T1037) A PIN THAT CANNOT FAIL.
  *
  * The house pin-runner shape is
  *

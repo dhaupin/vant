@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * (vant#829) Two promises consensus made and did not keep.
+ * (T1036) Two promises consensus made and did not keep.
  *
  * 1. THE INERT GATE. `_capabilities` was a hardcoded Set and
  *    `_checkCapability('create'|'vote'|'resolve')` guarded three writes with a

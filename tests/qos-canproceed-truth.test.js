@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * (vant#826) `qos_canProceed` answered a different question than it asked.
+ * (T1032) `qos_canProceed` answered a different question than it asked.
  *
  * The tool advertised "Check rate limit" with a `key` and a `limit`, and its
  * handler was:

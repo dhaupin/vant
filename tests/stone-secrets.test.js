@@ -19,7 +19,7 @@ const secrets = require('../lib/stone-secrets');
 const transform = require('../lib/transform');
 
 const results = [];
-// (vant#830) async bodies are deferred and drained in order (a sync runner
+// (T1037) async bodies are deferred and drained in order (a sync runner
 // drops the rejection and reports SUCCESS)
 const _queue = [];
 async function _drain() {

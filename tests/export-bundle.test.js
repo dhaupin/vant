@@ -38,7 +38,7 @@ async function _drain() {
     }
 }
 function ok(name, fn) {
-    // (vant#830) an async body returns a promise; calling it in a try/catch
+    // (T1037) an async body returns a promise; calling it in a try/catch
     // drops the rejection and the pin reports SUCCESS. Queue it, await below.
     if (fn && fn.constructor && fn.constructor.name === 'AsyncFunction') { _queue.push([name, fn]); return; }
     try {
@@ -68,7 +68,7 @@ async function main() {
     // ------------------------------------------------------------------
 
     let digest = null;
-    // (vant#830 follow-up) `bundle` was never declared: the pins assigned an
+    // (T1037 follow-up) `bundle` was never declared: the pins assigned an
     // implicit global, which `'use strict'` refuses with a ReferenceError - and
     // because `ok()` only QUEUES, the suite reported "0 passed, 0 failed" and
     // exited 0. The wall's zero-test backstop was the only receipt.
@@ -238,7 +238,7 @@ async function main() {
         assert.strictEqual(r.code, 'E_BUNDLE_OUT');
     });
 
-    // (vant#830 follow-up) `ok()` only QUEUES a pin; without this drain the
+    // (T1037 follow-up) `ok()` only QUEUES a pin; without this drain the
     // suite ran zero assertions and still exited 0 - the wall's
     // "self-reported zero tests (exit 0)" backstop is the only thing that ever
     // noticed, and it took the runner (not the suite) to say so.

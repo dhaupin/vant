@@ -414,6 +414,14 @@ jobs:
           node scripts/dashboard-issues.js --check
           node tests/dashboard-issues.test.js
 
+      - name: Issue references resolve (every vant#NNN is a real issue)
+        # (round 345) Fifteen comments cited issues that were never created, and
+        # one number was free when it was cited and later taken by an unrelated
+        # issue - so the pointer resolved to the WRONG record. Offline: the
+        # committed baseline is the receipt. Refresh with
+        # `node scripts/check-issue-refs.js --update` (needs the API).
+        run: npm run lint:issue-refs
+
       - name: Surface census gates (doc coverage, stateful helpers, locks, struct feeds)
         # The rest of `check:battery`'s local half: an MCP tool or bin with no
         # docs, a throwaway helper on a stateful class, a lock path that bypasses

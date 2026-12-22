@@ -110,7 +110,10 @@ async function main() {
         assert.ok(Number.isFinite(Number(state.until)), 'until missing: ' + JSON.stringify(state));
         const mw = vaf.middleware();
         const res = mkRes();
-        const req = { headers: { 'x-forwarded-for': ip }, path: '/r122-vaf-blocked' };
+        // (round 348) the client is the SOCKET peer now: a forwarded header is
+        // client-supplied and is ignored unless VANT_TRUST_PROXY opts in, so the
+        // fixture must name its address the way a real connection does.
+        const req = { headers: {}, socket: { remoteAddress: ip }, path: '/r122-vaf-blocked' };
         let nextCalled = 0;
         mw(req, res, () => { nextCalled++; });
         assert.strictEqual(nextCalled, 0, 'a blocked IP was admitted to next()');
@@ -133,7 +136,7 @@ async function main() {
         assert.strictEqual(vaf.isBlocked(ip).blocked, false, 'the control IP is blocked by residue');
         const mw = vaf.middleware();
         const res = mkRes();
-        const req = { headers: { 'x-forwarded-for': ip }, path: '/r122-vaf-ok' };
+        const req = { headers: {}, socket: { remoteAddress: ip }, path: '/r122-vaf-ok' };
         let nextCalled = 0;
         mw(req, res, () => { nextCalled++; });
         assert.strictEqual(nextCalled, 1, 'the non-blocked request was refused: ' + JSON.stringify(res.body));

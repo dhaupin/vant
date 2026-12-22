@@ -145,7 +145,7 @@ console.log('\n=== deadline scan pins ===\n');
             .map((r) => r.file + ' :: ' + r.expr.trim()).sort();
         // (vant#814) Three of the four gaps closed: the remote brain read rides
         // lib/network.fetchJson (deadline + wall) and the embedder POSTs carry
-        // AbortSignal.timeout. (vant#816) The last one closed too: the git CLI
+        // AbortSignal.timeout. (T1023) The last one closed too: the git CLI
         // fallback carries `timeout: 15000`. The healthy state is an EMPTY list,
         // so the assertion is "no gap", not "these four".
         assert.deepStrictEqual(gaps, [], 'the gap list moved: ' + gaps.join(' | '));

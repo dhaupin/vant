@@ -98,7 +98,7 @@ Two headings below are limit notes, not catalog surfaces: **Agent isolation** ex
 | STRIDE | Threat | Answer |
 |---|---|---|
 | S | A script or an alias runs a different verb than the operator reads. | The command table refuses an unknown verb; there is no fuzzy match (`bin/vant.js:73`). |
-| T | A path or a value from the shell is taken as trusted because it came from the CLI. | Every value still passes VAF and the capability gate (`lib/vaf.js:950`, `lib/gate.js:169`). |
+| T | A path or a value from the shell is taken as trusted because it came from the CLI. | Every value still passes VAF and the capability gate (`lib/vaf.js:958`, `lib/gate.js:169`). |
 | R | A destructive verb leaves no record. | Audit rows carry the action and the caller; `vant audit verify` grades the chain. |
 | I | A command prints a secret it read from config. | Secrets print as `<set>`; the env inventory gate names every variable a module reads. |
 | D | A command reads a whole corpus into memory with no cap. | F1 |

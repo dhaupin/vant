@@ -87,7 +87,8 @@ Provider tokens are registered so `vant config list env` reports them as known v
 | `VANT_MCP_API_KEY` | No | API key for MCP authentication (registered as `mcp.apiKey`); the door auth resolver also treats it as a deprecated alias for `VANT_AUTH_KEY`. |
 | `VANT_MCP_SERVE_WEB` | No | Directory of a built dashboard for Mode B static serving (`mcp.serveWeb`). |
 | `VANT_MCP_RATE_LIMIT` | No | Per-client MCP door rate limit. |
-| `VANT_MCP_TRUST_PROXY` | No | Trust proxy forwarding headers for rate-limit identity. |
+| `VANT_MCP_TRUST_PROXY` | No | Alias of `VANT_TRUST_PROXY` (kept for existing deployments). |
+| `VANT_TRUST_PROXY` | No | Trust proxy forwarding headers for the client identity (rate limits, blocks). Unset: the socket peer. Set `1`/`true` ONLY behind a proxy that overwrites the header. |
 
 ### REST server and health
 

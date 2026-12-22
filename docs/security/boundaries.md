@@ -51,7 +51,7 @@ flowchart LR
 
 | Crossing | Direction | What crosses | Control | Enforced at |
 |---|---|---|---|---|
-| Operator to CLI | local process | a command line, env and file paths | The operator is the principal; a write still passes VAF and the capability gate | `lib/vaf.js:950`, `lib/gate.js:169` |
+| Operator to CLI | local process | a command line, env and file paths | The operator is the principal; a write still passes VAF and the capability gate | `lib/vaf.js:958`, `lib/gate.js:169` |
 | Browser tab to REST door | inbound HTTP | a JSON body and a query string | `x-api-key` on a keyed door, then QoS, then escrow on a mutating verb | `lib/server.js:909` |
 | Browser tab to MCP door | inbound HTTP | a tool name and its arguments | `mcp.requireKey` accepts `x-api-key` or `Bearer`, then the guest classifier, then the payload gate | `lib/mcp.js:7745`, `lib/guests.js:538`, `lib/tool-payload.js:422` |
 | Guest to tool surface | in-process, after door auth | a role, a tool and a payload | Per-guest tool allow-list, write budget and response cap | `lib/guests.js:538`, `lib/guests.js:785`, `lib/guests.js:821` |

@@ -340,7 +340,7 @@ async function cleanTmp() {
         skipped++;
     }
 
-    // (vant#830 follow-up) The atomic-write crash residue. `atomicWriteFile`
+    // (T1037 follow-up) The atomic-write crash residue. `atomicWriteFile`
     // writes `.<basename>.<uuid>.tmp` beside its target and renames it onto the
     // target; a SIGKILL between the write and the rename leaves the temp behind
     // (documented in lib/primitives.js) and NOTHING else ever removes it, so a

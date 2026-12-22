@@ -45,7 +45,7 @@ const path = require('path');
 // trade counter. camelCase, snake_case and acronym runs all split into words.
 const CUE_WORDS = new Set([
     'budget', 'cap', 'limit', 'max', 'min', 'ttl', 'timeout', 'threshold', 'quota',
-    // (vant#820) the rate family: `maxPerMinute || envInt(...)` hid a freeze
+    // (T1026) the rate family: `maxPerMinute || envInt(...)` hid a freeze
     // because "Minute" is not a cue word, and the fallback was a CALL.
     'window', 'rate', 'depth', 'age'
 ]);

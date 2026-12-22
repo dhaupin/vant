@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * (vant#827) The smoke battery graded "printed something" as a usage screen.
+ * (T1033) The smoke battery graded "printed something" as a usage screen.
  *
  * `tests/ci.js` classified a NON-ZERO self-exit with:
  *
@@ -78,7 +78,7 @@ pin('V5 a posture bin that prints a usage screen still passes (the screen wins)'
     assert.strictEqual(classify(name, R(1, 'Usage: vant ' + name)).verdict, 'pass');
 });
 
-// (vant#830 follow-up) #827 identified a usage screen by the literal word
+// (T1037 follow-up) #827 identified a usage screen by the literal word
 // "usage", so `compute`/`format`/`canvas` - which print `Available: run, eval,
 // list, status` and exit 1 for a bare no-arg - were graded FAILURES, and `ci`
 // plus `ceiling` were red on the tip. The screen is content, not vocabulary.

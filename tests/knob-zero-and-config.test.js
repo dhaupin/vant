@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * (vant#820) A rate knob's zero, and a config key nothing consulted.
+ * (T1026) A rate knob's zero, and a config key nothing consulted.
  *
  * `lib/qos.js`'s RateLimiter resolved its three knobs with
  * `(options && options.maxPerMinute) || envInt(process.env..., 60)`, so:

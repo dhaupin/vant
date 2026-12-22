@@ -180,7 +180,7 @@ function getRemoteUrl() {
 function pull() {
     const url = getRemoteUrl();
     if (!url) {
-        console.error(describeMissingConfig());   // (vant#825) a refusal belongs on stderr
+        console.error(describeMissingConfig());   // (T1031) a refusal belongs on stderr
         return { success: false, error: 'No config' };
     }
     
@@ -286,7 +286,7 @@ function push(message = 'Vant update') {
     vaf.check(message, {type: "string", name: "message", maxLength: 200});
     const url = getRemoteUrl();
     if (!url) {
-        console.error(describeMissingConfig());   // (vant#825) a refusal belongs on stderr
+        console.error(describeMissingConfig());   // (T1031) a refusal belongs on stderr
         return { success: false, error: 'No config' };
     }
     

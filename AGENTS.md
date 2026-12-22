@@ -3887,6 +3887,136 @@ Laws:
 - **A stale pin is trued to the PROPERTY, not to the new words.** R40-S1 asserted the literal `Health: WARNINGS`; the property is "a verdict line that is not OK". R40-S3 asserted `health=OK`; the property is "health is not the failing step, sync is", case-insensitively. Grade the property and the next wording change is free.
 - **Triage with the base, not with opinion.** Four of the five looked like my regressions; two were. The worktree took four minutes and settled all five.
 
+## Discovery: 2026-12-21 - Round 343 (six issues were done and open; the queue was the bug)
+
+Walked the open queue against the tree before starting new work. The handoff issue's top two ranked lanes were **already landed** (#809 LRU, #810 monotonic QoS), and four more had shipped without a close. That is a real cost: the next agent reads the queue, sees "cache eviction is FIFO", and spends a round re-fixing a fixed thing.
+
+Measured each claim, then closed six with the measurement inline (#782, #783, #790, #798, #809, #810) and commented on the two that are partly done (#789: the 403-deferral half landed, the write coalescer is still absent; #792: all six concrete boxes pinned, the "human read" is not an agent's to take).
+
+Laws:
+- **A landed lane with an open issue is a false negative for every reader.** The receipt belongs on the issue, not only in the CHANGELOG: the queue is the surface the next agent trusts.
+- **Verify the ACCEPTANCE, not the vibe.** #809's pin recipe (`read hot, write cold past the ceiling, assert the cold one left`) took ten seconds and settled it; #810 turned out stronger than the issue asked (a monotonic-aware clock guard that REFUSES while wall and monotonic disagree, not just `performance.now()`).
+- **A partly-done issue is the most dangerous kind to close.** #789 reads like one bug and is two: the classifier+consumer landed, the coalescer did not. Closing it would have buried the open half; the comment splits it explicitly.
+- **`GITHUB_TOKEN` works again in this sandbox** (it answered 401 for several rounds). Try the plain token first, fall back to the git credential helper only if it 401s.
+
+## Discovery: 2026-12-21 - Round 344 (the brute-force lockout that nothing called)
+
+Two defenses for guessing a key existed, both durable, both pinned, both **called by nothing**. `lib/auth.js`'s per-identity lockout (`recordFailedAttempt` → a persisted `lockoutUntil`) and `lib/vaf.js`'s per-IP block (5-minute penalty, persisted) had zero callers outside their own modules. Every door asked `validateApiKey()`, a pure compare, once per request.
+
+Measured before the fix (`VANT_MCP_REQUIRE_KEY=true`, eight wrong keys, then the CORRECT key): `200`. `vaf.isBlocked(ip).blocked === false`. The auth lockout ledger empty. And `API.getAuthStatus().locked` reported `true` while every attempt was still compared - `_lockedAt` was **never assigned by anything**, so the window half of that expression could not be true, and the counter half (`_authFailures >= max`) latched forever with no reset.
+
+The fix, three shapes:
+- `Auth.validateAttempt(apiKey, identifier)` - the seam: block checked BEFORE the compare (a blocked address learns nothing from guessing right), a refusal counted on the existing ledger, and **no identifier means no counting** so every single-argument caller is untouched.
+- The doors (`lib/server.js` REST, `lib/mcp.js` events tap + `/mcp/exec`) pass `req.socket.remoteAddress` and answer `403 BLOCKED_IP` with `Retry-After`.
+- `API.authenticate` enforces its own lockout (`locked_out` + `retryAfterSeconds`) with a window that self-heals and a counter a good key clears; `lockoutDuration: 0` is "no window" (presence-checked, not `||`).
+
+Laws:
+- **A defense with no caller is a library, not a control.** Grep every exported security helper for a call site outside its own module. `recordFailedAttempt`, `isBlocked` and the auth lockout all read as live in the source and enforced nothing on the wire. Same family as round 195's `install-lock` (a module that shipped passing 10 pins while no entry point called it) - and the tell is identical: the header describes the enforcement, the tests grade the module, and no door names it.
+- **A status field that names a policy must be derived from the code that enforces it.** `locked` was an expression over state nothing wrote. One `_isLockedOut()` now answers both the gate and the reader, so they cannot disagree - the round-119 law (`statusCode` mirrored the table instead of reading it) in a new costume.
+- **Count at the door, because only the door knows the client.** `validateApiKey` cannot count: it has no identity. Adding an OPTIONAL identifier keeps the blast radius at the four call sites that have one, and the two controls (B2: the pure compare never blocks; B5: one failure does not over-lock) are what prove the change did not widen.
+- **A block that cannot be cleaned up is a DoS you shipped.** `vaf.reset()` deliberately keeps blocks (they are persistent), so the pin uses a per-run scratch brain (`r344-brute-<pid>`) and the block expires in five minutes rather than poisoning the next run.
+- Discrimination was proven by restoring the four pre-fix lib files: B1 died on `not a function`, B3 on "the correct key was ACCEPTED during a lockout", B3b on "the falsy default replaced an explicit 0", B4 on "the flood was never blocked (last status 401)". B2/B5 held both ways.
+
+## Discovery: 2026-12-21 - Round 345 (a citation that does not resolve is a rumour)
+
+Swept every `vant#NNN` reference in `lib/`, `bin/`, `tests/`, `scripts/`, `docs/` against the API: **211 distinct numbers, 15 phantom** (`#816`-`#830`). Recent rounds guessed an issue number instead of allocating one - the "allocate, never guess" law broken in the place nobody reads, because a comment is not graded by anything.
+
+One was worse than phantom: `#815` was FREE when a comment cited it, and this session later took that number for the lockout issue, so the pointer silently resolved to the **wrong** record. A dangling ref fails loudly if you check it; a ref that resolves to the wrong thing never does.
+
+The fix and the gate:
+- Every phantom ref now names the **task key** of the round that introduced it (`git log -S "vant#816" --reverse | head -1` -> the commit subject's `T####`). A key is the durable record: it resolves in `labs/TASKS.md` forever and cannot be taken by an unrelated issue later.
+- `scripts/check-issue-refs.js` + `tests/issue-refs.test.js` (4 pins) + `npm run lint:issue-refs` in the `ci` job. OFFLINE it grades against `labs/issue-refs.json` (195 verified numbers); `--update` refreshes from the API. Both directions: an unverified ref AND a stale baseline entry fail, so the list cannot rot.
+
+Laws:
+- **A pointer is a claim, and a claim must resolve.** Code comments cite issues constantly in this tree; nothing read them. The same class as a doc that names a test that does not exist (`check-claims-tests` caught that one) - the missing half was the issue side.
+- **A free number is not a reserved number.** Citing `vant#815` "because it is the next one" is not allocation; whoever files next takes it. Allocate through `scripts/task-ids.js`, or cite the key you already hold.
+- **A gate that must reach the network needs an offline twin.** The baseline is the receipt: CI grades the tree without an API call, and `--update` is the only path that needs a token. A gate that could only run with credentials would be skipped in exactly the sandbox where it matters.
+- **The pin must not trip its own gate.** The suite's fixtures build phantom numbers at runtime (`String(900000 + pid % 1000)`) and read a real number from the baseline, because a phantom spelled out in the pin's prose is a finding about the pin. Same lesson as round 186h's `--json` and round 192's fixture-naming.
+- Dated history (`CHANGELOG.md`, `AGENTS.md`) is out of scope on purpose: an era entry keeps its era wording, and a ref there records a decision as it was made, not a live pointer.
+
+## Discovery: 2026-12-21 - Round 346 (the lockout locked out the operator, and a delete the merge undid)
+
+Round 344 wired the brute-force lockout into the doors. The wall then reddened **three** suites with `BLOCKED_IP` - the gate was punishing callers that are not guesses:
+
+- **A keyless POST counted.** A health probe sending no credential is not an attempt; eight of them blocked the pod's own loopback address (`live-fire-regressions`: "no key must 401, got 403").
+- **An identity token counted.** The doors accept `vguest_` / `vopcap_` / `vant_` in the SAME header and validate them on their own path. A dashboard seat token in `x-api-key` therefore counted as six wrong keys and blocked the operator's host (`guest-policy` 4 red, `operator-seat-capability` 13 red). Only a guess at the SHARED key counts.
+- **`clearBlocked` could not delete.** `_saveBlockedIPs` merges live peer blocks off disk, so the removal was read straight back and rewritten: the CLI printed "Unblocked 127.0.0.1" while the store still held the row. The save now takes a `removed` tombstone set for that write.
+
+Laws:
+- **A lockout keyed on an address punishes everyone behind that address.** On a loopback pod the attacker and the operator are the same host, so the gate must count only a GUESS (a presented value that claims to be the shared key), never a missing credential and never another credential family. The test: "would a legitimate client send exactly this and be refused?"
+- **A merge-based save cannot express a deletion.** Any read-merge-write that adopts peer rows will resurrect what you deleted unless the delete travels with the write. Grep for `_save*` functions that read disk before writing when you add a removal path.
+- **A refusal must name a hatch the operator can actually pull.** `403 BLOCKED_IP` now says `(operator: vant vaf unblock <ip>)`, `vaf.clearBlocked` is the API and `vant vaf unblock` the verb - round 85's law, and the reason `installLock.forceReclaim()` got a CLI.
+- **A pin that floods a shared store must lift what it blocks, at BOTH ends.** The block store is the repo-root `.circuit-vaf.json`, shared by every suite in the wall - the first version cleared nothing (`getStatus().state.blockedIPs` is a COUNT, not a map) and left four addresses blocked for the rest of the run. Clear on entry AND in `finally`, and verify the store is empty afterwards.
+- **A wall red can be the previous round's own fix.** Three suites failed on a defect introduced 40 minutes earlier; the base-worktree triage reflex (round 342) says "is this mine?" before "is this flaky?".
+
+## Discovery: 2026-12-21 - Round 346b (a doc citation is a line number, and every lib edit moves it)
+
+The wall's last red after round 346 was not a code defect: `threat-model.test.js` T1 refuses a `file:line` citation that lands on a blank line, and my `lib/vaf.js` edit (a 5-line tombstone set in `_saveBlockedIPs`, plus `clearBlocked`) shifted `lib/vaf.js:950` -> `958`. The same shift silently broke a second citation in `docs/security/boundaries.md`, which no gate reads; a full sweep of `docs/` for `file:line` citations then found a third, stale one in `docs/security/crypto-export.md` (an RSA floor pointing at `lib/encrypt.js:883`, a blank line - pre-existing drift from the bounds round).
+
+Laws:
+- **When you edit a file the docs cite by line, re-resolve the citation in the same commit.** `grep -rnoE '(lib|bin|scripts)/[a-z0-9/._-]+\.js:[0-9]+' docs/` then check each target line is non-blank. The threat-model pin only grades its own page; the other security docs are ungraded and drifted.
+- **A sweep is cheap; do it rather than fixing the one the wall named.** Three citations were broken by two different rounds, and only one of them had a gate.
+- The durable fix (a `file#symbol` citation form the gate resolves by name) is a real improvement, but it changes a published doc dialect; noted, not done in a repair commit.
+
+## Discovery: 2026-12-21 - Round 347 (the REST door's refusal could not name its own escape hatch)
+
+Round 344 wired the lockout into both doors and pinned only the MCP one. Pinning the REST door found the other half: it answered `403 BLOCKED_IP` with **"This operation is not permitted."** - the message I had carefully built with `(operator: vant vaf unblock <ip>)` never reached the wire.
+
+Cause: `BLOCKED_IP` was a **literal** (round 122's `LITERAL_HTTP_STATUS`), and a literal gets the STATUS-CLASS sentence. Only a `CODES` entry reaches `DOOR_MESSAGES`, where a code can own its wording. Round 112 wrote the rule down ("if a literal ever needs its own sentence, add it to CODES and DOOR_MESSAGES together, not a forked catalogue") and this is the first case that needed it.
+
+Laws:
+- **A door that maps a code to a fixed sentence discards the thrower's message.** If the wording matters (an escape hatch, a wait, a specific cause), the code must live in `CODES` + `DOOR_MESSAGES`; a literal answers a category, never a cause. Check which door you are testing: the MCP door answers the raw `error.message`, the REST door answers the catalogue.
+- **Pin every door that got the same wiring.** Round 344 changed four call sites and pinned one. The unpinned door was the one with the defect - the same lesson as round 191's `install-lock` (pin the ENTRY POINT, not the module).
+- **Adding a CODES entry is four edits**: `CODES`, the status map, `DOOR_MESSAGES`, and a regeneration (`node scripts/gen-error-status.js` writes `errors.md`, `errors.json` and the dashboard's `error-status.ts`). `tests/error-status-table.test.js` E2 stays total over `CODES` and T13 fails on a stale browser mirror.
+
+## Discovery: 2026-12-21 - Round 348 (the middleware believed the client about who it was)
+
+`lib/vaf.js getClientIP` returned `x-forwarded-for || x-real-ip || socket.remoteAddress`. On any deployment that does not strip the header, a caller therefore chose its own rate-limit bucket (the budget bounded nothing) and could aim a block at a third party's address. The MCP door's limiter had learned exactly this in round 20 and made it an explicit opt-in (`VANT_MCP_TRUST_PROXY`); the embedded middleware never did, so two surfaces answered "who is the client?" differently.
+
+Now `vaf.getClientAddress(req)` is the ONE decision - the socket peer unless `VANT_TRUST_PROXY` opts in, with the MCP name kept as an alias - and `lib/mcp.js` calls it.
+
+Laws:
+- **A forwarded header is a claim, not an identity.** Anything keyed on it (a budget, a block, an audit row) is attacker-chosen until the deployment says a trusted proxy overwrites it. The safe default is the socket peer; the opt-in is a deployment fact, never a convenience.
+- **Two surfaces answering one question will disagree.** The limiter had the safe rule and the middleware did not, for 300 rounds, because the rule was inline in one of them. Hoist it into a named helper and pin the OTHER surface calling it (a shape pin: the limiter's body must contain `getClientAddress` and must not read the header itself - strip comments first, the history comment mentions the header).
+- **A doc claim is part of the change.** `docs/runtime/mcp.md` still said the door was "not wired to the Auth lockout" three rounds after it was wired; the same page now names the block, the 403 and `vant vaf unblock <ip>`, and a pin reads the page.
+- **`const V = require('./vaf')` at line 4449 is not in scope inside `start()`.** My first version called `V.getClientAddress(req)` inside the door's limiter and threw `ReferenceError: V is not defined` on every rate-limited request - the door hung instead of answering, and the stdio suite (which drives the same code) timed out with no output at all. A `timeout` that kills a suite loses the piped buffer: write the suite's output to a FILE when a hang is suspected, or the hang looks like silence.
+- **A fixture that names its client through the mechanism you are removing will fail, and that is correct.** `vaf-blocked-contract` B2/B3 passed the address in `x-forwarded-for`; the property they grade (a blocked address answers 403 + Retry-After + a matching hint) is unchanged, so the fix is the fixture, not the assertion.
+
+### Round 348b: the shim the wall refused, and a pin that matched its own comment
+
+Two reds from the wall, both mine:
+- **`no-legacy-bloat` refuses a `@deprecated` shim in `lib/`.** I kept `getClientIP` as a deprecated alias "for the embedded middleware's callers"; the house has no in-tree callers to keep alive (the middleware is the only one), so the alias was deleted and the middleware calls `getClientAddress`. The law the gate enforces: a compatibility shim with no consumer is legacy weight, not kindness.
+- **A shape pin that matched a NAME failed on the rename it was written for.** P5 asserted `/V\.getClientAddress\(req\)/`; the lazy-require fix changed the call to `vafMod.getClientAddress(req)`, so the pin graded the binding instead of the decision. Grade the call (`getClientAddress(req)`), not the identifier in front of it - and re-run the pin after EVERY edit to the file it scans, because it passed standalone and failed in the wall for exactly that reason.
+
+## Discovery: 2026-12-21 - Round 349 (a block was a count, not a name)
+
+Three rounds made the brute-force lockout real (round 344), gave it an escape hatch (346) and named it on both doors (347). The operator's own view was still missing: `getStatus().state.blockedIPs` is a **count**, and `vant health` carried no row, so a pod refusing its own dashboard could only be diagnosed from the refusals themselves. `vaf.blockedList()` is the data, `vant vaf blocked` the CLI, and `vaf-blocks` a health row (`warn` naming address/wait/reason, `ok` with none, `unknown` when unreadable).
+
+Laws:
+- **A count is not an operator surface.** "blockedIPs: 1" cannot be acted on; the escape hatch needs a NAME. When a refusal names a command, the surface where the operator looks first must be able to produce that command's argument.
+- **A deliberate lockout is a `warn`, not a `fail`.** The health verdict ranks `fail > unknown > warn > ok`; a 5-minute block is a fact about a client, not a broken install, and it must not turn `vant health` red (exit 0 is correct, pinned).
+- **Two surfaces, one reader.** The report (`health-report.collect`) and the deep probe (`health._probes`, the `/health?deep=1` lane the bot uses) both format `vaf.blockedList()`; neither re-derives the rule. Adding a row to only one leaves half the doors blind - and the two lists are separate code paths, so the pins cover BOTH (L2 report, L3 deep probe).
+- **A row added to a report with a documented table is a doc change.** `docs/operations/health.md` lists every row id; a new row that the page omits is the same class as a CLI verb with no `docs/reference/cli.md` row (`lint:coverage` catches the verb, nothing catches the row - so write it).
+
+### Round 349b: a row needs a SECTION, and the pin that says so
+
+`audit-round27-statshonest` R27-4 refused my new row: "every emitted check id is sectioned (no fallback heading)". `lib/health-human.js` maps check ids to headings, and a row the map does not know falls under "Additional checks:" - so a new probe is a three-part change: the reader, the report row, AND the section map. The human renderer now draws `🚧 Lockout guard:` beside the security chain, which is also where the operator wants it (a live block is their own door refusing a client).
+
+Law: **a new health row is three edits, not one** - `health-report.collect` (or `health._probes`), `health-human`'s section map, and `docs/operations/health.md`. The census pin catches the second; nothing catches the third.
+
+## Discovery: 2026-12-21 - Round 350 (a page stated the gap; the doctor only counted the page)
+
+`docs/security/known-gaps.md` row 23 says "unpinned mesh peers are accepted in auto mode", and `vant doctor --security`'s only relation to that page was `known-gaps-page`, a check that counts the page's TABLE ROWS. So the doctor knew the gap was documented and never graded whether THIS install was in it: an operator running a mesh on the default posture had no row telling them their door accepts a peer whose key nobody pinned.
+
+The new `crew-signatures` check (high) grades the posture, not the prose: `required` is a pass; `auto` **with registered peers** is a warn naming the count and the fix; `auto` with no peers is a pass that still states the mesh posture; `legacy` is a warn (no ed25519 signature is checked at all); an unreadable or unrecognised value is `unknown`.
+
+Laws:
+- **"The gap is documented" is not "the install is graded".** A `known-gaps-page` row that counts rows is a doc-existence check; the posture check is a different question with a different answer, and both are worth having.
+- **Do not cry wolf on the default.** `auto` is only a gap once there are peers to accept, so a fresh install reads `ok` with the caveat in the detail. A check that warns on every install is a check operators learn to skip (the R25 law, applied to doctor).
+- **Grade the posture where the operator can act.** The facts are the mode (`crewBus.status().signatures`, else the env knob) and the registry's canonical peer count - the two things `VANT_CREW_SIGNATURES=required` and key pinning actually change.
+- **A catalogue pin is a count you own.** D1 (`CHECKS.length`), D16 (the unknown set for a stripped facts object) and D21 (`report.total`) all moved with the new check; the pins' INTENT (every check that cannot read its input is `unknown`) is unchanged, which is why updating them was honest rather than weakening.
+- **`node-registry` has `unregister`, not `remove`.** Calling a non-existent method on a module object throws into whatever swallowed it - mine was a `2>/dev/null`, so my own test peer stayed registered and made `vant doctor` warn on this tree. Read the export list before cleaning residue.
+
 ## Discovery: 2026-12-22 - Round 343 (the compliance adapter boundary, its vendored contract and its pack scripts)
 
 Round 343 (T1065-VANT-28CM4) added the read-only adapter proof behind ADR 0011: the dashboard stays a viewer, packs are declarative data outside `packs/`, and the pod keeps the authority for enforcement, permissions, and audit. The contract and script rules future agents need:
@@ -3895,3 +4025,4 @@ Round 343 (T1065-VANT-28CM4) added the read-only adapter proof behind ADR 0011: 
 - **Pack scripts pair with a sync pin.** Root `compliance:lint` runs `packstruct lint compliance-packs/ --deep` and `compliance:sync` runs `node compliance-packs/sync.mjs`. The sync checks each manifest with the contract `validatePack`, then writes `web/dashboard/functions/lib/compliance-packs.json` and its `.sha256` pin; `node compliance-packs/sync.mjs --check` fails when a pack changes without a re-sync. Keep evidence packs in `compliance-packs/`, not in the crashtest `packs/` directory.
 - **Two validators, two jobs.** `packstruct lint --deep` checks the manifest and probes the data-only `evidence.mjs` module. `validatePack` in the adapter contract adds the read-only tool allowlist, JSON-only values, duplicate-id, and query-count checks with `E_PACK_SHAPE`. A pack that passes one still needs the other.
 - **Keep the server side secret-holding and fail-closed.** `/api/compliance/export` resolves the token and origin from Pages settings and the session, runs only `/mcp/exec` allow-listed read-class tools, caps the answer, records `adapter.export` or `adapter.refused` (no tokens or PII), and returns a self-attested digest-stamped export. Never send a pod origin or token to the browser and never treat an export as a certificate.
+

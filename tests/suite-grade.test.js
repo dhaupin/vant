@@ -107,7 +107,7 @@ test('G6: the wall actually calls this helper for both verdicts', () => {
 });
 
 // ---------------------------------------------------------------------------
-// G5 (vant#830 follow-up): a suite that QUEUES pins must drain the queue.
+// G5 (T1037 follow-up): a suite that QUEUES pins must drain the queue.
 //
 // `export-bundle.test.js` defined `async function _drain()` and never called
 // it: `ok()` only pushed onto a queue, so the suite ran ZERO assertions and

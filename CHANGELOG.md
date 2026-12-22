@@ -4,6 +4,87 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - the gap the page stated and the doctor did not grade
+
+### Round 350: a documented posture with no row (T1072-VANT-QM7RD)
+
+`docs/security/known-gaps.md` states "unpinned mesh peers are accepted in auto mode", and `vant doctor --security`'s only relation to it was `known-gaps-page` - a row that COUNTS the page's table rows. So an operator running a real mesh had nothing telling them the door they run accepts a peer whose key nobody pinned.
+
+- New check `crew-signatures` (high): `required` is a pass; `auto` with registered peers is a warn naming the count and the fix; `auto` with no peers is a pass that still states the mesh posture (a fresh install must not be told it is exposed); `legacy` is a warn because no ed25519 signature is checked at all; an unreadable or unrecognised posture is `unknown`, never a pass.
+- The facts come from `crewBus.status().signatures` (or the env knob) and the node registry's canonical peer list.
+- Pins: `tests/doctor-security.test.js` C1-C5 (the strict pass, the peer warn, the fresh-install control, the legacy window, the unknown shapes), plus D1/D16/D21 moved to the 12-check catalogue.
+- Docs: the check table and the known-gaps row now name the row.
+
+## [0.8.6] - the lockout the operator could not see
+
+### Round 349: a block was a count, not a name (T1071-VANT-GX4PR)
+
+Rounds 344-347 made the brute-force lockout real, named it on both doors and gave it an escape hatch (`vant vaf unblock <ip>`). The operator's own view was still missing: `vaf.getStatus().state.blockedIPs` is a COUNT, and `vant health` - the first stop - carried no row at all, so a pod refusing its own dashboard could only be diagnosed from the refusals.
+
+- `vaf.blockedList()` answers the live blocks as data (`ip`, `until`, `reason`, `secondsLeft`), dropping expired rows the way `isBlocked` does.
+- `vant vaf blocked` lists them (address, wait, reason, and the lift command); `vant health` gains a `vaf-blocks` row - `warn` naming the address and the wait (a deliberate lockout is not a broken install), `ok` with none, `unknown` when the store cannot be read - and the deep probe (`/health?deep=1`, the bot) carries the same row.
+- `docs/operations/health.md` names the row and `docs/reference/cli.md` the verb.
+- Pins: `tests/vaf-block-visibility.test.js` (4) - the data, the report row (warn and its `ok` control), the deep probe, and the CLI in a real child process. L2 and L4 fail against the pre-fix tree (verified by reverting only the enforcement seam).
+
+## [0.8.6] - the middleware believed the client about who it was
+
+### Round 348: a spoofed header chose the client identity (T1070-VANT-2QPWE)
+
+`lib/vaf.js` resolved the client from `x-forwarded-for` FIRST, so on any deployment that did not strip the header a caller could mint a fresh rate-limit bucket per request (the budget bounded nothing) and aim a block at a third party's address. The MCP door's limiter had learned this in round 20 and opted in explicitly (`VANT_MCP_TRUST_PROXY`); the embedded middleware never did, and the two surfaces had two answers to one question.
+
+- `vaf.getClientAddress(req)` is now the ONE decision: the SOCKET peer unless the deployment opts into a trusted proxy (`VANT_TRUST_PROXY=1`, with `VANT_MCP_TRUST_PROXY` kept as its alias so existing deployments keep their behaviour). `lib/mcp.js`'s limiter calls the same helper, so the surfaces cannot drift.
+- `docs/runtime/mcp.md` claimed the door was "not wired to the `Auth` lockout" - false since round 344 - and now states the block, the 403 and `vant vaf unblock <ip>`.
+- Pins: `tests/proxy-trust-address.test.js` (6) - a spoofed header is ignored, a block on the socket address still refuses the REAL middleware, the opt-in trusts the left-most hop, the alias works, the limiter asks the shared helper, and the page tells the truth. `tests/vaf-blocked-contract.test.js` names its address on the socket (its fixture used the header, which is the mechanism this round removed).
+- Found while wiring it: `V` was not in scope inside the door's limiter (`require('./vaf')` lives in another function), so the first version threw `ReferenceError: V is not defined` on every rate-limited request and hung the door - caught by the neighbour batch, not by a pin.
+
+## [0.8.6] - a refusal that cannot name its own escape hatch
+
+### Round 347: the REST door's block answered a generic sentence (T1069-VANT-X2CXE)
+
+Round 344 wired the lockout into both doors but only the MCP one was pinned. Pinning the REST door found the body half: the door answered `403 BLOCKED_IP` with the class fallback **"This operation is not permitted."** - the message carrying `(operator: vant vaf unblock <ip>)` never reached the wire, because `BLOCKED_IP` was a LITERAL (round 112: a literal falls back to its status sentence, a `CODES` entry gets its own).
+
+- `BLOCKED_IP` joined `errors.CODES` and `DOOR_MESSAGES`: *"Too many failed authentication attempts from this address. The operator can lift the block with: `vant vaf unblock <ip>`"*. The status stays 403 in both the code table and the literal map, and `docs/reference/errors.{md,json}` + the dashboard's `error-status.ts` are regenerated.
+- `docs/reference/cli.md` names the `unblock` verb, and the MCP door's raw body still carries the concrete address.
+- Pins: `tests/brute-force-lockout.test.js` now 12/12 - R1 drives the REAL REST door (`Server` with `authRequired`, eight wrong keys, then the correct key -> `403 BLOCKED_IP` naming the escape), R2 is the keyless control. Round 344's suite pinned the MCP door only, which is how the generic body survived.
+
+## [0.8.6] - the lockout that locked out the operator
+
+### Round 346: the wall caught the lockout punishing the wrong callers (T1068-VANT-FQ54F)
+
+Round 344 wired the brute-force lockout into the doors. The full wall then reddened three suites (`guest-policy`, `live-fire-regressions`, `operator-seat-capability`) with `BLOCKED_IP`, and the reason was the new gate counting callers that are not guesses:
+
+- **A MISSING credential counted.** A keyless POST is a health probe, not an attempt; eight of them blocked the pod's own loopback address for five minutes (`live-fire-regressions`: "no key must 401, got 403").
+- **An IDENTITY TOKEN counted.** The doors accept `vguest_` / `vopcap_` / `vant_` tokens in the same header and validate them on their own path, so a dashboard seat token in `x-api-key` counted as six wrong keys and blocked the operator's host (`guest-policy`, `operator-seat-capability`). Only a guess at the SHARED key counts now.
+- **`clearBlocked` could not delete.** `_saveBlockedIPs` merges live peer blocks from disk, so the removal was read straight back and rewritten: `vant vaf unblock 127.0.0.1` printed "Unblocked" while the store still held the row. The save takes a `removed` tombstone set for that write.
+- `vaf.clearBlocked(ip)` is the operator escape hatch, `vant vaf unblock <ip>` is the verb, and the `403 BLOCKED_IP` refusal NAMES it (a refusal whose escape exists only in the source is a dead end, round 85).
+
+The pin grew to 10: B6 (a keyless request never counts), B8 (a disk-only peer block is lifted AND stays lifted), B9 (identity tokens never block), plus B7 (the block lifts and the correct key works again). The suite lifts every block it creates at BOTH ends - the store is the repo-root `.circuit-vaf.json`, shared by every suite in the wall, which is exactly how this round was found.
+
+## [0.8.6] - a citation that does not resolve is a rumour
+
+### Round 345: fifteen comments cited issues that never existed (T1067-VANT-K3PFY)
+
+A code comment citing `vant#NNN` is a pointer to the decision record behind a change. Swept every reference in `lib/`, `bin/`, `tests/`, `scripts/` and `docs/` against the API: **211 distinct numbers, 15 of them phantom** (`#816`-`#830`, all cited by recent rounds that guessed instead of allocating). One was worse than phantom: `#815` was FREE when a comment cited it, and this session later took that number for an unrelated issue, so the pointer resolved to the **wrong** record.
+
+- Every phantom reference now names the **task key** of the round that introduced it (`#816/#817` -> `T1023`, `#818` -> `T1024`, ... `#830` -> `T1037`), which is the durable decision record: the key resolves in `labs/TASKS.md` forever, and it cannot be taken by an unrelated issue later.
+- `scripts/check-issue-refs.js` is the gate: OFFLINE it compares every reference against `labs/issue-refs.json` (195 verified numbers) and fails an unverified one AND a stale baseline entry; `--update` refreshes the baseline from the API and reports what does not resolve. `npm run lint:issue-refs`, wired into the `ci` job beside the surface census.
+
+Pins: `tests/issue-refs.test.js` 4/4 - R2 is the discriminating one (a made-up number in a fixture tree fails and the finding names the file), R3 proves the baseline cannot rot, R4 refuses a truncated baseline. The pin builds its own phantom numbers at runtime so the gate does not flag the pin.
+
+## [0.8.6] - the brute-force lockout nothing called
+
+### Round 344: a lockout that was reported and never enforced (T1066-VANT-ATHPM)
+
+`lib/auth.js` kept a durable per-identity lockout and `lib/vaf.js` kept a per-IP block with a five-minute penalty, both persisted, both pinned. **Neither was called by a door.** `lib/server.js` and `lib/mcp.js` asked `validateApiKey()` - a pure compare - once per request and moved on, so a wrong key was refused per-request and forgotten: an address could guess at wire speed forever, and `API.getAuthStatus().locked` reported a lockout that did not exist (`_lockedAt` was never assigned by anything, so the window half of that expression could not be true and the counter half latched permanently).
+
+Measured before: `VANT_MCP_REQUIRE_KEY=true`, eight wrong keys, then the CORRECT key -> `200`, with `vaf.isBlocked(ip).blocked === false` and the auth lockout ledger empty.
+
+- `Auth.validateAttempt(apiKey, identifier)` is the seam the doors ask: the block is checked BEFORE the compare (a blocked address learns nothing from guessing right), a refusal is counted on the ledger `recordFailedAttempt` already keeps, and no identifier means no counting - every single-argument caller is unchanged.
+- `lib/server.js` (REST) and `lib/mcp.js` (the events tap and `/mcp/exec`) pass the client address and answer `403 BLOCKED_IP` with `Retry-After` once the block lands.
+- `API.authenticate` now ENFORCES its lockout (`locked_out` with `retryAfterSeconds`), and the window expires: `getAuthStatus().locked` is one expression that self-heals, and a good key clears the counter. `lockoutDuration: 0` is "no window" (presence-checked, not `||`), and `maxAuthFailures: 0` still locks on the first refusal.
+
+Pins: `tests/brute-force-lockout.test.js` 6/6 - B1/B3/B3b/B4 fail against the pre-fix tree (B1 with "not a function", B3 with "the correct key was ACCEPTED during a lockout", B4 with "the flood was never blocked"), B2/B5 are the controls that hold both ways (the pure compare is unchanged; one failure does not over-lock).
+
 ## [0.8.6] - a pod 401 on the relay lane now names the missing credential
 
 ### Round 351: every pod refusal on the relay lane wore the same upstream code
