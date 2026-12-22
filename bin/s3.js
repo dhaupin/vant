@@ -98,13 +98,17 @@ async function main() {
         const local = mod.get('file', { basePath: path.resolve(__dirname, '..', 'models') });
         const dir = has('--push') ? 'push' : 'pull';
 
-        // Write gate: push writes remote via store.write (gate inside), pull
-        // writes local files through FileStorage.write (gate inside). Both
-        // fail loudly when the sandbox denies canWrite — checked up front so
-        // the refusal happens before any transfer starts.
+        // (T1061) The write gate used to PROVE itself by writing: it created and
+        // deleted `models/.remote-cli-gate-probe` before every transfer. That made
+        // `--dry-run` mutate the tree it promises not to touch, and a crash between
+        // the write and the delete left the probe file behind in the models root.
+        // Ask the gate instead of testing it by writing; only `--pull` writes
+        // locally (push writes remote, and the store gates that itself).
+        // Both directions ask canWrite up front (push sends the whole brain
+        // offsite and the remote store gates its own write; pull writes locally).
+        // The refusal is early and named, which is what the probe was for.
         try {
-            await local.write('.remote-cli-gate-probe', 'gate');
-            local.delete('.remote-cli-gate-probe');
+            require('../lib/gate').requireCapability('canWrite', { scope: 's3-' + dir });
         } catch (e) {
             console.error('❌ write gate refused (' + dir + '): ' + e.message);
             process.exit(1);

@@ -3843,3 +3843,15 @@ A `--json` request that cannot be honoured is a usage error now: banner to stder
 Laws: when a bin advertises a machine-readable mode, grade the mode, not the flag's presence in the source - run it and parse stdout. And a usage screen is only a success for a caller who asked for help; the same bytes with `--json` on the command line are a refusal, and a refusal with exit 0 is the verdict-surface class this tree keeps finding.
 
 Method note: the first sweep (by FILE name, `bin/<name>.js --json`) reported `mesh-status` as an unknown command, which is correct - the routed verb is `vant mesh` (`mesh: 'mesh-status.js'`). Sweep by ROUTE, not by file, or the sweep invents findings about names no user types.
+
+## Discovery: 2026-12-21 - Round 340 (a dry run that writes, and a gate that proved itself by mutating the tree)
+
+`vant s3 --push --dry-run` printed `DRY RUN — no data will be transferred` and then wrote `models/.remote-cli-gate-probe` and deleted it, because the write gate proved itself by writing. Counted with a preload that wraps `FileStorage.prototype.write`/`delete` on the REAL CLI: **writes=2** for `--push --dry-run`, **writes=2** for `--pull --dry-run`.
+
+Three lessons, one shape:
+
+- **A gate you test by doing the thing is a gate that does the thing.** `gate.requireCapability('canWrite')` answers without touching the disk (untouched stub allows with one advisory, a configured sandbox refuses typed), so the probe was never needed - and the probe's own failure mode (a crash between the write and the delete leaving the file behind, a read-only tree refusing a dry run it could have planned) came with it.
+- **`--dry-run` is a promise about the TREE, not only about the network.** "No data will be transferred" was true; the tree still changed. Grade the property the flag names against the resource the user cares about.
+- **Count the write, do not read the code.** The source looked like a harmless probe; the pin wraps the storage prototype in a child process and counts. Same method as round 293's lock census: find the unit of work and count it.
+
+Also a harness fact worth keeping: `node -r <preload> bin/vant.js s3 ...` does NOT instrument the work, because `bin/vant.js` SPAWNS `bin/s3.js` as a child and the preload does not cross the process boundary. Run the bin directly when a preload has to observe it.

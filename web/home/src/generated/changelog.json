@@ -1,8 +1,20 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 216,
+  "_headingCount": 217,
   "entries": [
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "a dry run that writes, and a gate that proved itself by mutating the tree",
+      "sections": [
+        {
+          "name": "Round 340: `vant s3 --dry-run` no longer writes (T1061-VANT-M4T7B)",
+          "items": []
+        }
+      ]
+    },
     {
       "kind": "release",
       "version": "0.8.6",

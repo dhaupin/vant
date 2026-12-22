@@ -4,6 +4,23 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - a dry run that writes, and a gate that proved itself by mutating the tree
+
+### Round 340: `vant s3 --dry-run` no longer writes (T1061-VANT-M4T7B)
+
+`vant s3 --push --dry-run` printed `DRY RUN — no data will be transferred` and then created and deleted `models/.remote-cli-gate-probe` inside the local models tree, because the write gate proved itself by writing:
+
+```js
+await local.write('.remote-cli-gate-probe', 'gate');   // the "gate"
+local.delete('.remote-cli-gate-probe');
+```
+
+Measured with a preload that counts `FileStorage.write`/`delete` on the real CLI: **writes=2** for `--push --dry-run` and **writes=2** for `--pull --dry-run`. Two consequences beyond the promise: a crash between the write and the delete leaves the probe file in the models root, and a tree whose root is read-only refuses a *dry run* it could have planned.
+
+The gate is asked now (`gate.requireCapability('canWrite', { scope: 's3-<dir>' })`), which is the round-11 policy - the untouched stub allows with one advisory, a configured sandbox refuses typed - so nothing has to be written to find out. Both directions still refuse up front under a lock with the same named message and exit 1, which is what the probe was for.
+
+Pins: `tests/s3-dryrun-truth.test.js` S1/S2 count the writes through the real CLI (pre-fix: 2 each), S3 is the locked-sandbox control (holds both ways), S4 asserts no probe residue.
+
 ## [0.8.6] - a machine-output request answered with prose and a success code
 
 ### Round 339: `--json` with no verb is a usage error (T1060-VANT-K8W2D)
