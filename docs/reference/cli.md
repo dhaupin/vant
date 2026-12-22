@@ -564,7 +564,7 @@ vant conform --verify evidence.zip
 |---------|-------------|
 | `vant metrics` | Metrics registry dashboard (unknown subcommand is usage 2) |
 | `vant cron` | Cron job scheduler |
-| `vant clean` | Unified cleanup (logs, tmp, cache, prune) |
+| `vant clean` | Unified cleanup (logs, tmp, cache, prune, marked scratch brains) |
 | `vant config` | Configuration get/set/list and `egress` model-provider filter |
 | `vant tools` | MCP tool tiers: `list [--tier]`, `enable [--grant] <name>`, `disable <name>` (each audited) |
 | `vant validate` | Validation: `--check` prints schema, audit, and circuit results but exits 0/1 from the schema verdict only; `--schema` prints only the schema verdict; `--ledger` prints the last 10 audit entries (a torn ledger names `audit.recoverLedger()`); `--circuits` prints circuit breakers as JSON |
@@ -615,6 +615,7 @@ vant clean tmp                 # scratch dirs, vant-* files in the OS temp dir,
                                # than clean.tmpAgeHours (default 24h)
 vant clean cache
 vant clean prune
+vant clean brains               # only brains carrying the harness's .vant-scratch marker
 vant clean all
 
 vant config get <key>

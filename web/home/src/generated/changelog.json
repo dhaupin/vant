@@ -1,8 +1,20 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 211,
+  "_headingCount": 212,
   "entries": [
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "`vant clean` accepted any word and reaped nothing, and the harness's residue was permanent",
+      "sections": [
+        {
+          "name": "Round 335: the clean target set and the scratch residue (T1056-VANT-4WZ8R)",
+          "items": []
+        }
+      ]
+    },
     {
       "kind": "release",
       "version": "0.8.6",

@@ -153,6 +153,7 @@ Usage:
   vant clean tmp                  Clean temp files only
   vant clean cache                Clean cache only
   vant clean prune                Run prune only
+  vant clean brains               Reap MARKED scratch brains (tests/demos)
   vant clean all                  Clean everything
 
 Config (env):
@@ -425,7 +426,6 @@ async function runPrune() {
     
     try {
         const prune = require('../lib/prune');
-        const brain = require('../lib/brain');
         
         const result = await prune.prune({ 
             dryRun: flags.dryRun,
@@ -446,9 +446,87 @@ async function runPrune() {
     }
 }
 
+/**
+ * (T1056) Reap the harness's throwaway brains.
+ *
+ * `tests/scratch-brain.js` and `tests/run-all.js` mint a brain per suite and
+ * reap it on exit - but a SIGKILLed suite, a killed CI job or a crashed
+ * `node tests/x.test.js` leaves the directory behind forever, and nothing in
+ * the product ever removed one. Measured on a working tree before this round:
+ * 31 brain directories under models/private, none of them the operator's.
+ *
+ * The MARKER is the only signal. The house law (round "brain-pin-safety") is
+ * explicit: scratch-ness is a file the harness writes, never a name pattern the
+ * product infers - `pin-*` could be a real brain, and deleting by name is how a
+ * cleanup eats an operator's memory. So an unmarked directory survives whatever
+ * it is called, and every skip is reported with its reason.
+ *
+ * Two refusals beyond the marker: the ACTIVE brain is never reaped (a marked
+ * brain can be pinned with VANT_BRAIN or be the current pointer), and neither is
+ * a brain the STACK names - reaping one would leave models/state.json pointing
+ * at a directory that no longer exists (the dangling-pointer law, #112).
+ */
+async function cleanBrains() {
+    const brain = require('../lib/brain');
+    const modelsRoot = path.resolve(__dirname, '..', 'models');
+    const roots = [path.join(modelsRoot, 'private'), path.join(modelsRoot, 'public')];
+
+    let active = null;
+    try { active = brain.getCurrentBrain(); } catch (e) { active = null; }
+    const envPinned = process.env.VANT_BRAIN && process.env.VANT_BRAIN !== '1' ? process.env.VANT_BRAIN : null;
+    let stack = [];
+    try { stack = (brain.getStack && brain.getStack()) || []; } catch (e) { stack = []; }
+
+    let cleaned = 0;
+    let skipped = 0;
+    for (const root of roots) {
+        let entries;
+        try { entries = fs.readdirSync(root, { withFileTypes: true }); } catch (e) { continue; }
+        for (const entry of entries) {
+            if (!entry.isDirectory()) continue;
+            const name = entry.name;
+            const dir = path.join(root, name);
+            const marked = fs.existsSync(path.join(dir, '.vant-scratch'));
+            if (!marked) {
+                skipped++;
+                if (flags.verbose) console.log(`  [KEEP] ${name} (${path.basename(root)}): not a scratch brain`);
+                continue;
+            }
+            if (name === active || name === envPinned) {
+                skipped++;
+                console.log(`  [KEEP] ${name}: the active brain`);
+                continue;
+            }
+            if (stack.indexOf(name) !== -1) {
+                skipped++;
+                console.log(`  [KEEP] ${name}: the stack names it (switch away first)`);
+                continue;
+            }
+            dry(`Reaping scratch brain ${name} (${path.basename(root)})`);
+            if (!flags.dryRun) {
+                try { fs.rmSync(dir, { recursive: true, force: true }); cleaned++; }
+                catch (e) { skipped++; console.log(`  [ERROR] ${name}: ${e.message}`); }
+            } else {
+                cleaned++;
+            }
+        }
+    }
+    return { cleaned, skipped };
+}
+
+// The target set is CLOSED. A mistyped verb used to print the banner, clean
+// nothing and exit 0 - the verdict-surface class (a refusal must not answer 0),
+// which is the same shape `vant config`/`vant prune` were fixed for.
+const CLEAN_TARGETS = ['all', 'logs', 'tmp', 'cache', 'prune', 'brains'];
+
 // Main
 async function run() {
     const target = targets[0] || 'all';
+    if (CLEAN_TARGETS.indexOf(target) === -1) {
+        console.error(`[clean] unknown target: ${target}`);
+        console.error(`  valid targets: ${CLEAN_TARGETS.join(', ')}`);
+        process.exit(2);
+    }
     
     console.log('╔══════════════════════════════════════════╗');
     console.log('║         Vant Clean                      ║');
@@ -489,6 +567,14 @@ async function run() {
         totalCleaned += result.cleaned;
     }
     
+    if (target === 'all' || target === 'brains') {
+        console.log('\n--- Reaping Scratch Brains ---');
+        const result = await cleanBrains();
+        console.log(`  Reaped: ${result.cleaned}, Kept: ${result.skipped}`);
+        totalCleaned += result.cleaned;
+        totalSkipped += result.skipped;
+    }
+
     if (target === 'all' || target === 'prune') {
         console.log('\n--- Running Prune ---');
         const result = await runPrune();

@@ -4,6 +4,22 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - `vant clean` accepted any word and reaped nothing, and the harness's residue was permanent
+
+### Round 335: the clean target set and the scratch residue (T1056-VANT-4WZ8R)
+
+`bin/clean.js` read `targets[0] || 'all'` and every branch tested `target === 'x'`, so a mistyped verb printed the banner, cleaned nothing and exited **0**:
+
+```
+vant clean frobnicate  ->  "Total cleaned: 0"  exit 0
+```
+
+That is the verdict-surface class the house already declared (a refusal must not answer 0) - `vant config`, `vant prune` and `vant bump` were each fixed for it; `clean` was the one door left. The target set is now a named list (`CLEAN_TARGETS`) and an unknown word exits **2** naming the valid set.
+
+The same file gained the target nothing ever provided: `vant clean brains`. `tests/scratch-brain.js` and `tests/run-all.js` mint a brain per suite and reap it on exit, but a SIGKILLed suite, a killed CI job or a crashed single-suite run leaves the directory behind forever - **31 brain directories** measured under `models/private` in a working tree, none of them the operator's. The reaper keys on the `.vant-scratch` **marker** the harness writes and never on a name pattern (the brain-pin-safety law: `pin-*` could be a real brain), so a scratch-looking name without the mark survives; it also refuses the active brain and any brain the stack names, because reaping one would leave `models/state.json` pointing at a directory that no longer exists (#112's dangling-pointer law). `--dry-run` prints the plan and deletes nothing.
+
+Pins: `tests/clean-brains.test.js` C1-C7 in a throwaway repo-shaped tree (bin + lib copied, `node_modules` symlinked, its own `models/`), so the host's brains are never in reach. Five fail against the pre-fix CLI; C2b/C3/C6 are the controls (an unmarked brain survives, a lookalike name survives, a preview deletes nothing).
+
 ## [0.8.6] - a guest seat was answered the host's brain inventory, and a read named the wrong brain
 
 ### Round 334: the guest seat's brain inventory (T1055-VANT-2KQ4M)
