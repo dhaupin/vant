@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { actions, getState, useApp, type DashRole } from "../state";
+import { actions, getState, readPropertyFromUrl, useApp, type DashRole } from "../state";
 import { Help } from "./Tooltip";
 import { Lander } from "./Lander";
 import { AppLink } from "./AppLink";
@@ -113,12 +113,11 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   return children;
 }
 
-function getProperty(): string {
-  try {
-    return new URLSearchParams(window.location.search).get("p") ?? "local";
-  } catch {
-    return "local";
-  }
+/** The ?p= property the gate probes and rehydrates. The SAME strict charset
+ *  as state.property and the router: an invalid value (for example ?p=Work)
+ *  is "local" everywhere, never a raw key that probes the wrong property. */
+export function getProperty(): string {
+  return readPropertyFromUrl();
 }
 
 /** True only on /onboarding (trailing slash allowed); other routes stay gated. */

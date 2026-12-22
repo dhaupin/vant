@@ -40,6 +40,7 @@ import Carriers, {
   isValidBase64,
   laneAvailabilityText,
   needsSharePayload,
+  shareGate,
   shareLaneOptions,
 } from "../src/modules/carriers";
 
@@ -160,5 +161,23 @@ describe("Share payload helpers", () => {
     expect(isValidBase64("not base64!")).toBe(false);
     expect(isValidBase64("A")).toBe(false);
     expect(isValidBase64("AA=A")).toBe(false);
+  });
+});
+
+describe("Share preview gate", () => {
+  it("drops an in-flight answer when the lane, address, or payload changes", () => {
+    const gate = shareGate();
+    const first = gate.start();
+    expect(gate.current(first)).toBe(true);
+    gate.edit();
+    expect(gate.current(first)).toBe(false);
+  });
+
+  it("keeps only the newest build's answer when a second build starts", () => {
+    const gate = shareGate();
+    const first = gate.start();
+    const second = gate.start();
+    expect(gate.current(first)).toBe(false);
+    expect(gate.current(second)).toBe(true);
   });
 });

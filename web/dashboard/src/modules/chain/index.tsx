@@ -45,7 +45,21 @@ export type CapsState =
   | { s: "stub" }
   | { s: "unreachable" }
   | { s: "off" } // 404: not a relay — a record, not a crash
+  | { s: "refused"; why: string } // answered, but the relay was refused or unreadable — never "not a relay"
   | { s: "on"; caps: RelayCaps };
+
+/** Classify a failed caps read. Only a 404 is "not a relay"; a network
+ *  failure is "unreachable"; any other answer (HTTP error, unreadable caps,
+ *  an unsupported relay version, encryption not required) is a REFUSAL that
+ *  keeps the reason — a 500 must never read as "this server is not a relay". */
+export function capsFailure(e: unknown): CapsState {
+  if (e instanceof ApiError) {
+    if (e.status === 404) return { s: "off" };
+    if (e.kind === "network") return { s: "unreachable" };
+    return { s: "refused", why: e.message };
+  }
+  return { s: "unreachable" };
+}
 
 /** The public caps read of a relay origin (state-machine, not a dead promise). */
 export function HopRow({
@@ -82,6 +96,11 @@ export function HopRow({
       {state.s === "off" ? (
         <p className="mt-1 text-xs text-ink-soft">
           Not a relay. This server does not run a relay endpoint, so it is not part of this chain.
+        </p>
+      ) : null}
+      {state.s === "refused" ? (
+        <p className="mt-1 text-xs text-err" data-testid="hop-refused">
+          {state.why}
         </p>
       ) : null}
       {state.s === "on" ? (
@@ -279,9 +298,7 @@ export default function Chain() {
     setSelf({ s: "stub" });
     relayCaps(window.location.origin)
       .then((caps) => setSelf({ s: "on", caps }))
-      .catch((e: ApiError) =>
-        setSelf(e.status === 404 ? { s: "off" } : e.kind === "network" ? { s: "unreachable" } : { s: "off" }),
-      );
+      .catch((e: unknown) => setSelf(capsFailure(e)));
   }, []);
 
   const readPeer = useCallback(() => {
@@ -292,9 +309,7 @@ export default function Chain() {
     setPeer({ s: "stub" });
     relayCaps(endpoint)
       .then((caps) => setPeer({ s: "on", caps }))
-      .catch((e: ApiError) =>
-        setPeer(e.status === 404 ? { s: "off" } : e.kind === "network" ? { s: "unreachable" } : { s: "off" }),
-      );
+      .catch((e: unknown) => setPeer(capsFailure(e)));
   }, [endpoint]);
 
   useEffect(() => {

@@ -88,31 +88,28 @@ function when(ts: number | undefined): string {
 export type LineageEntry = { seq: number; row?: LineageRow };
 
 /**
- * Merge the recorded landings and the named gaps into ONE ordered walk over
- * seq 1..maxSeq. A seq that is neither is not invented (the door only names
- * gaps inside its own ceiling), so nothing appears that the pod did not say.
+ * Merge the recorded landings and the named gaps into ONE ordered walk. A
+ * seq that is neither is not invented (the door only names gaps inside its
+ * own ceiling), so nothing appears that the pod did not say. The walk is
+ * built from the named keys sorted ascending, never by counting up to
+ * maxSeq: a bogus huge maxSeq in a door answer must not freeze the page.
  */
 export function lineageEntries(L: LineageBlock): LineageEntry[] {
   const rows = Array.isArray(L.rows) ? L.rows : [];
-  const gaps = (Array.isArray(L.gaps) ? L.gaps : []).map(Number).filter((n) => n > 0);
   const bySeq = new Map<number, LineageRow>();
   for (const r of rows) {
     const s = Number(r.seq);
-    if (s > 0) bySeq.set(s, r);
+    if (Number.isInteger(s) && s > 0) bySeq.set(s, r);
   }
-  const gapSet = new Set(gaps);
-  const maxSeq = Math.max(
-    Number(L.maxSeq) || 0,
-    ...Array.from(bySeq.keys()),
-    ...gaps,
-    0,
-  );
-  const out: LineageEntry[] = [];
-  for (let s = 1; s <= maxSeq; s++) {
-    if (bySeq.has(s)) out.push({ seq: s, row: bySeq.get(s) });
-    else if (gapSet.has(s)) out.push({ seq: s });
+  const keys = new Set<number>(bySeq.keys());
+  for (const raw of Array.isArray(L.gaps) ? L.gaps : []) {
+    const gap = Number(raw);
+    if (Number.isInteger(gap) && gap > 0) keys.add(gap);
   }
-  return out;
+  return [...keys].sort((a, b) => a - b).map((seq) => {
+    const row = bySeq.get(seq);
+    return row ? { seq, row } : { seq };
+  });
 }
 
 function Stat({ k, v, title, tone }: { k: React.ReactNode; v: string; title?: string; tone?: "err" }) {
@@ -178,7 +175,9 @@ export function LineageView({ status, raw }: { status: TravelerStatusOut; raw?: 
   const entries = lineageEntries(L);
   const stations = Array.isArray(status?.stations) ? status.stations : [];
   const id = typeof status?.id === "string" && status.id ? status.id : null;
-  const maxSeq = Math.max(Number(L.maxSeq) || 0, ...entries.map((e) => e.seq), 0);
+  const highestNamed = entries.reduce((max, e) => (e.seq > max ? e.seq : max), 0);
+  const reportedMax = Number(L.maxSeq);
+  const maxSeq = Math.max(Number.isFinite(reportedMax) ? reportedMax : 0, highestNamed, 0);
   const empty = L.empty === true || rows.length === 0;
 
   return (

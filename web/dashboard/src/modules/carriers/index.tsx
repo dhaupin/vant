@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   carrierEncode,
   carrierLaneList,
@@ -303,6 +303,25 @@ function countLabel(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;
 }
 
+/** One gate for the share preview's async answers: `edit()` (lane, address,
+ *  or payload changed) and `start()` (a new build) both move the counter, so
+ *  an answer is shown only while its ticket is still the newest. */
+export function shareGate() {
+  let latest = 0;
+  return {
+    edit(): void {
+      latest += 1;
+    },
+    start(): number {
+      latest += 1;
+      return latest;
+    },
+    current(ticket: number): boolean {
+      return ticket === latest;
+    },
+  };
+}
+
 function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
   const laneOptions = shareLaneOptions(roster);
   const [lane, setLane] = useState<string>("");
@@ -315,6 +334,8 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
     | { s: "share"; r: ShareOut }
     | { s: "refused"; why: string }
   >({ s: "idle" });
+  const gate = useRef<ReturnType<typeof shareGate> | null>(null);
+  const gateNow = (gate.current ??= shareGate());
   const payloadNeed = needsSharePayload(lane);
   const base64Valid = payloadNeed !== "base64" || isValidBase64(base64);
   const canBuild =
@@ -324,6 +345,7 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
 
   const enc = useCallback(() => {
     if (!laneOptions.some((l) => l.id === lane)) return;
+    const ticket = gateNow.start();
     setSt({ s: "stub" });
     const opts =
       payloadNeed === "code"
@@ -332,9 +354,15 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
           ? { base64: base64.replace(/\s+/g, "") }
           : undefined;
     carrierEncode(addr, lane, opts)
-      .then((raw) => setSt({ s: "share", r: raw as ShareOut }))
-      .catch((e: ApiError) => setSt({ s: "refused", why: e.message }));
-  }, [addr, base64, code, lane, laneOptions, payloadNeed]);
+      .then((raw) => {
+        // an edit or a newer build while this ran makes the answer stale:
+        // never paint an old lane's preview under the current lane
+        if (gateNow.current(ticket)) setSt({ s: "share", r: raw as ShareOut });
+      })
+      .catch((e: ApiError) => {
+        if (gateNow.current(ticket)) setSt({ s: "refused", why: e.message });
+      });
+  }, [addr, base64, code, lane, laneOptions, payloadNeed, gateNow]);
 
   const rosterPlates = roster?.plates ?? [];
   const plate = rosterPlates.find((pl) => pl.id === lane);
@@ -348,6 +376,7 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
             id="share-lane"
             value={lane}
             onChange={(e) => {
+              gateNow.edit();
               setLane(e.target.value);
               setSt({ s: "idle" });
             }}
@@ -368,6 +397,7 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
             id="share-address"
             value={addr}
             onChange={(e) => {
+              gateNow.edit();
               setAddr(e.target.value);
               setSt({ s: "idle" });
             }}
@@ -385,6 +415,7 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
             id="share-code"
             value={code}
             onChange={(e) => {
+              gateNow.edit();
               setCode(e.target.value);
               setSt({ s: "idle" });
             }}
@@ -405,6 +436,7 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
             id="share-base64"
             value={base64}
             onChange={(e) => {
+              gateNow.edit();
               setBase64(e.target.value);
               setSt({ s: "idle" });
             }}
@@ -427,7 +459,7 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
         <button
           type="button"
           onClick={enc}
-          disabled={!canBuild}
+          disabled={!canBuild || st.s === "stub"}
           className="mt-2 w-full rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-40 sm:w-auto"
         >
           Build share preview

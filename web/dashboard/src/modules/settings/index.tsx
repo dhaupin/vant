@@ -7,8 +7,8 @@ import { Help } from "../../frame/Tooltip";
 import { AppLink } from "../../frame/AppLink";
 import { clearUiState } from "../../frame/uistate";
 import { ConfirmationModal } from "./confirm";
-import { readRelayPosture } from "./relay-posture";
-import { DOOR_DENIED_COPY, DOOR_DOWN_COPY, classifyDoorFailure } from "./door-probe";
+import { readCapsBody, readRelayPosture } from "./relay-posture";
+import { DOOR_DENIED_COPY, DOOR_DOWN_COPY, classifyDoorFailure, readHealthBody } from "./door-probe";
 import { relayCaps, E2E_LAW, ApiError, timeoutSignal, type RelayCaps as ApiRelayCaps } from "../../api";
 import { exportProfile, importProfile } from "../../lib/profile";
 
@@ -138,7 +138,9 @@ function PodEndpointCard() {
     const origin = parsed.origin;
     setState({ kind: "checking" });
     fetch(origin + "/health", { signal: timeoutSignal(8_000) })
-      .then((r) => (r.ok ? r.json().then((j: { status?: unknown }) => j) : undefined))
+      // A 200 with HTML (a non-pod host) reads as null here, so it lands on
+      // "does not look like a Vant pod" and never in the door-failure catch.
+      .then((r) => readHealthBody(r))
       .then(async (health) => {
         if (!health || health.status !== "ok") {
           setState({ kind: "bad", why: "This address answered, but it does not look like a Vant pod. Nothing was saved." });
@@ -247,17 +249,21 @@ function RelayEndpoint() {
     }
     setState({ kind: "checking" });
     fetch(parsed.origin + "/api/r/capabilities", { signal: timeoutSignal(8_000) })
-      .then((r) => {
+      .then(async (r) => {
         if (r.status === 404) {
           setState({ kind: "bad", why: "This address answered, but it is not a relay." });
-          return undefined;
+          return;
         }
-        if (r.ok) return r.json().then((c: RelayCaps) => c);
-        setState({ kind: "bad", why: `The relay answered with an error (HTTP ${r.status}).` });
-        return undefined;
-      })
-      .then((caps) => {
-        if (!caps) return;
+        if (!r.ok) {
+          setState({ kind: "bad", why: `The relay answered with an error (HTTP ${r.status}).` });
+          return;
+        }
+        const caps = (await readCapsBody(r)) as RelayCaps | null;
+        if (!caps) {
+          // answered, but not with a caps page: a "no answer" line would be false
+          setState({ kind: "bad", why: "This relay answered, but its capabilities reply could not be read. Nothing was saved." });
+          return;
+        }
         if (caps.relay !== "r/2" || caps.e2e !== "envelope-required") {
           setState({ kind: "bad", why: "This relay is not compatible. This dashboard needs relay r/2 and requires encryption." });
           return;

@@ -51,6 +51,7 @@ const {
   permissionResultText,
   toolRefusalText,
   createdIdOf,
+  loadTickets,
 } = await import("../src/modules/organizations");
 
 const TEAM_TOOLS = [
@@ -479,5 +480,16 @@ describe("Organizations module rendering", () => {
       />,
     );
     expect(refusedHtml).toMatch(/Could not load assignments: (?:<!-- -->)?E_DENIED: not allowed/);
+  });
+});
+
+describe("Hierarchy load tickets", () => {
+  it("keeps only the newest hierarchy load live when reads overlap", () => {
+    const tickets = loadTickets();
+    const first = tickets.start();
+    expect(tickets.live(first)).toBe(true);
+    const second = tickets.start();
+    expect(tickets.live(first)).toBe(false);
+    expect(tickets.live(second)).toBe(true);
   });
 });

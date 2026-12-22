@@ -31,6 +31,19 @@ export const DOOR_DOWN_COPY =
 
 type Probe = (input: string, init: RequestInit) => Promise<unknown>;
 
+/**
+ * Read a pod's /health reply WITHOUT letting a non-JSON or non-object body
+ * (for example an HTML page on a non-pod host) reject into the door-failure
+ * classifier. null means "answered, but not a Vant health page"; the caller
+ * says "does not look like a Vant pod" instead of "the pod refused this site".
+ */
+export async function readHealthBody(res: Response): Promise<{ status?: unknown } | null> {
+  if (!res.ok) return null;
+  const body = (await res.json().catch(() => null)) as unknown;
+  if (!body || typeof body !== "object" || Array.isArray(body)) return null;
+  return body as { status?: unknown };
+}
+
 /** Classify a failed cross-origin door read. Defaults to the page's fetch. */
 export async function classifyDoorFailure(
   origin: string,

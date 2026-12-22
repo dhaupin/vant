@@ -28,6 +28,18 @@ export type RelayPostureVerdict<T> =
   | { kind: "off" }
   | { kind: "down" };
 
+/**
+ * Read a relay's /api/r/capabilities reply as an object. A 200 with a
+ * non-JSON or non-object body (an HTML fallback page, a bare array) answers
+ * null so the caller can say "answered, but the caps reply could not be
+ * read" instead of filing it under "no answer from this relay".
+ */
+export async function readCapsBody(res: Response): Promise<Record<string, unknown> | null> {
+  const body = (await res.json().catch(() => null)) as unknown;
+  if (!body || typeof body !== "object" || Array.isArray(body)) return null;
+  return body as Record<string, unknown>;
+}
+
 export async function readRelayPosture<
   T extends object = Record<string, unknown>,
 >(
@@ -42,8 +54,8 @@ export async function readRelayPosture<
   }
   if (res.status === 404) return { kind: "off" };
   if (!res.ok) return { kind: "down" };
-  const body = (await res.json().catch(() => null)) as T | null;
-  if (!body || typeof body !== "object" || Array.isArray(body)) return { kind: "down" };
+  const body = (await readCapsBody(res)) as T | null;
+  if (!body) return { kind: "down" };
   if (typeof (body as { relay?: unknown }).relay !== "string") return { kind: "down" };
   return { kind: "on", caps: body };
 }

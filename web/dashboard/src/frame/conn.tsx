@@ -36,17 +36,45 @@ export function useOperatorSeat(): boolean {
   return !!account && account.role === "admin" && bound && operator;
 }
 
+/** The cache key for the per-seat tool list. The seat revision rides the
+ *  key so swapping a pasted token or seat status refetches at once instead
+ *  of showing the previous seat's allowlist for up to staleTime. */
+export function toolsQueryKey(input: {
+  property: string;
+  token: boolean;
+  account: boolean;
+  bound: boolean;
+  operator: boolean;
+  seatRevision: number;
+}): readonly [string, string, "tokened" | "bound" | "anon", "seat" | "noseat", number] {
+  return [
+    "tools",
+    input.property,
+    input.token ? "tokened" : input.account && input.bound ? "bound" : "anon",
+    input.operator ? "seat" : "noseat",
+    input.seatRevision,
+  ];
+}
+
 export function useToolsQuery() {
   const property = useApp((s) => s.property);
   const token = useApp((s) => s.tokens[s.property] ?? null);
   const account = useApp((s) => s.account);
   const bound = useApp((s) => s.boundFor.includes(s.property));
   const operator = useApp((s) => s.operatorFor.includes(s.property));
+  const seatRevision = useApp((s) => s.seatRevision);
   // authed = pasted token OR a live account session (pod tokens bound
   // SERVER-SIDE ride the HttpOnly cookie; prd-web.md 3.5)
   const authed = !!token || (!!account && bound);
   return useQuery({
-    queryKey: ["tools", property, token ? "tokened" : account && bound ? "bound" : "anon", operator ? "seat" : "noseat"],
+    queryKey: toolsQueryKey({
+      property,
+      token: !!token,
+      account: !!account,
+      bound,
+      operator,
+      seatRevision,
+    }),
     queryFn: tools,
     enabled: authed,
     staleTime: 60_000,

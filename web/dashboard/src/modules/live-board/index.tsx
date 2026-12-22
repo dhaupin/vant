@@ -11,7 +11,6 @@ import { useDoorOpen, useOperatorSeat } from "../../frame/conn";
 import { LiveBoardTour, liveBoardTourSteps, readTourDone, writeTourDone } from "./tour";
 import {
   LIVE_BOARD_KNOWN_FAMILIES,
-  LIVE_BOARD_SEARCH_MAX,
   liveBoardCopyUrl,
   liveBoardQueryFromSearch,
   normalizeLiveBoardQuery,
@@ -672,7 +671,7 @@ export default function LiveBoard() {
   const chooseSearch = (next: string) => {
     setActiveViewId("");
     setViewNote("");
-    const clean = next.replace(/[\r\n]+/g, " ").slice(0, LIVE_BOARD_SEARCH_MAX);
+    const clean = normalizeLiveBoardSearch(next);
     const nextQuery = { ...query, q: clean };
     setQuery(nextQuery);
     setCopyNote("");

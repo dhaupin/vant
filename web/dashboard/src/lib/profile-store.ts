@@ -74,14 +74,38 @@ export function indexeddbKV(): ProfileKV {
   if (!idb) throw new Error("E_PROFILE_STORE: device storage (IndexedDB) is not available here; this feature needs a browser");
   const withDb = (mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest): Promise<unknown> =>
     new Promise((resolve, reject) => {
+      const refused = () => reject(new Error("E_PROFILE_STORE: the device storage refused this action"));
       const open = idb!.open(DB_NAME, 1);
       open.onupgradeneeded = () => { open.result.createObjectStore(STORE_NAME); };
       open.onerror = () => reject(new Error("E_PROFILE_STORE: the device storage could not be opened"));
+      open.onblocked = () =>
+        reject(new Error("E_PROFILE_STORE: the device storage is blocked by another open tab; close it and try again"));
       open.onsuccess = () => {
-        const tx = open.result.transaction(STORE_NAME, mode);
-        const req = run(tx.objectStore(STORE_NAME));
-        req.onsuccess = () => resolve(mode === "readonly" ? (req.result ?? null) : undefined);
-        req.onerror = () => reject(new Error("E_PROFILE_STORE: the device storage refused this action"));
+        const db = open.result;
+        let tx: IDBTransaction;
+        let req: IDBRequest;
+        try {
+          tx = db.transaction(STORE_NAME, mode);
+          req = run(tx.objectStore(STORE_NAME));
+        } catch {
+          // a throw inside this callback would leave the promise pending
+          // FOREVER: the caller would hang instead of getting a refusal
+          try { db.close(); } catch { /* already closed */ }
+          refused();
+          return;
+        }
+        const done = () => { try { db.close(); } catch { /* already closed */ } };
+        tx.onabort = () => { done(); refused(); };
+        tx.onerror = () => { done(); refused(); };
+        if (mode === "readonly") {
+          req.onsuccess = () => { done(); resolve(req.result ?? null); };
+          req.onerror = () => { done(); refused(); };
+        } else {
+          // a write is saved only when its transaction COMMITS: request
+          // success alone can still be rolled back (quota, disk, abort)
+          tx.oncomplete = () => { done(); resolve(undefined); };
+          req.onerror = () => { done(); refused(); };
+        }
       };
     });
   return {
@@ -389,16 +413,28 @@ export async function bindPrfProfile(
   return binding;
 }
 
+/** A credential id is base64url; a salt is whole hex bytes. Checking the
+ *  encodings here keeps a corrupt record on the typed E_PROFILE_PRF path
+ *  instead of a raw atob/hex error from the unlock half. */
+function validPrfBinding(b: unknown): b is StoredPrfBinding {
+  if (!b || typeof b !== "object" || Array.isArray(b)) return false;
+  const rec = b as Partial<StoredPrfBinding>;
+  if (rec.kind !== "bolete-prf-binding" || typeof rec.ct !== "string") return false;
+  if (typeof rec.credentialId !== "string" || !/^[A-Za-z0-9_-]+$/.test(rec.credentialId)) return false;
+  // base64url cannot decode a 1-mod-4 length
+  if (rec.credentialId.length % 4 === 1) return false;
+  if (typeof rec.salt !== "string" || !/^(?:[0-9a-f]{2})+$/i.test(rec.salt)) return false;
+  return true;
+}
+
 /** Read the stored binding record honestly (null = none bound yet). */
 export async function readPrfBinding(kv: ProfileKV): Promise<StoredPrfBinding | null> {
   const raw = await kv.get(PRF_RECORD_ID);
   if (!raw) return null;
-  const b = raw as StoredPrfBinding;
-  if (!b || typeof b !== "object" || b.kind !== "bolete-prf-binding" || typeof b.ct !== "string"
-    || typeof b.credentialId !== "string" || typeof b.salt !== "string") {
+  if (!validPrfBinding(raw)) {
     throw new Error("E_PROFILE_PRF: the saved passkey binding record is not valid — refusing to open it");
   }
-  return b;
+  return raw;
 }
 
 /**

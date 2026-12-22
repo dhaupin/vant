@@ -46,6 +46,38 @@ describe("work_assign answer summary", () => {
     expect(view.bad).toBe(false);
     expect(view.text).toContain("Work sent to the agent.");
   });
+
+  it("reads a returned { code, error } refusal without ok:false as a refusal, never a success", () => {
+    // The shared result rule (action-result.ts): any returned code or error is
+    // a refusal, even when the answer leaves out ok:false.
+    const coded = workAnswerView({
+      workId: "work_bad",
+      code: "E_AGENT_ABSENT",
+      error: "No agent with id ghost in the crew roster",
+    });
+    expect(coded.bad).toBe(true);
+    expect(coded.text).toContain("E_AGENT_ABSENT");
+    expect(coded.text).not.toContain("Work sent");
+
+    const plain = workAnswerView({ error: "the pod refused this task" });
+    expect(plain.bad).toBe(true);
+    expect(plain.text).toContain("the pod refused this task");
+    expect(plain.text).not.toContain("Work sent");
+
+    const refusedNoText = workAnswerView({ ok: false });
+    expect(refusedNoText.bad).toBe(true);
+    expect(refusedNoText.text).not.toContain("Work sent");
+
+    // control: a real success answer is still a success
+    const ok = workAnswerView({
+      ok: true,
+      workId: "work_ok",
+      agentId: "agent_a",
+      reason: "auto-picked",
+    });
+    expect(ok.bad).toBe(false);
+    expect(ok.text).toContain("Work sent to agent_a. Work ID: work_ok.");
+  });
 });
 
 describe("work assignment review-to-confirm flow", () => {

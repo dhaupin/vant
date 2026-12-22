@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { exec, ApiError } from "../../api";
 import { Refusal, isPermissionError } from "../../frame/Refusal";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery } from "../../frame/conn";
@@ -957,7 +957,23 @@ export default function Organizations() {
   return <OrganizationsBody caps={caps} />;
 }
 
+/** Newest-wins tickets for the hierarchy loads: a slow earlier read must
+ *  not overwrite a newer tree, its failures, or clear its loading flag. */
+export function loadTickets() {
+  let latest = 0;
+  return {
+    start(): number {
+      latest += 1;
+      return latest;
+    },
+    live(ticket: number): boolean {
+      return ticket === latest;
+    },
+  };
+}
+
 function OrganizationsBody({ caps }: { caps: string[] }) {
+  const tickets = useRef<ReturnType<typeof loadTickets> | null>(null);
   const [orgs, setOrgs] = useState<OrgRecord[]>([]);
   const [depts, setDepts] = useState<DeptRecord[]>([]);
   const [teams, setTeams] = useState<TeamRecord[]>([]);
@@ -990,6 +1006,8 @@ function OrganizationsBody({ caps }: { caps: string[] }) {
   const [deptFilter, setDeptFilter] = useState("");
 
   const loadHierarchy = useCallback(async () => {
+    const gate = (tickets.current ??= loadTickets());
+    const mine = gate.start();
     setLoading(true);
     setFailure(null);
     setRolesFailure(null);
@@ -1004,6 +1022,7 @@ function OrganizationsBody({ caps }: { caps: string[] }) {
           ? exec("teams_listAssignments", {})
           : Promise.resolve({ assignments: [] }),
       ]);
+      if (!gate.live(mine)) return;
       const missing = [
         !canListOrgs ? "teams_listOrgs" : "",
         !canListDepts ? "teams_listDepts" : "",
@@ -1048,6 +1067,7 @@ function OrganizationsBody({ caps }: { caps: string[] }) {
       setTeams(extractList<TeamRecord>(teamsRaw, "teams"));
       setLoaded(true);
     } catch (err) {
+      if (!gate.live(mine)) return;
       setOrgs([]);
       setDepts([]);
       setTeams([]);
@@ -1056,7 +1076,7 @@ function OrganizationsBody({ caps }: { caps: string[] }) {
       setLoaded(false);
       setFailure(asFailure(err));
     } finally {
-      setLoading(false);
+      if (gate.live(mine)) setLoading(false);
     }
   }, [canListOrgs, canListDepts, canListTeams, canListRoles, canListAssignments]);
 

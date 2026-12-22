@@ -32,7 +32,14 @@ export function validLiveBoardStatus(value: string | null | undefined): string {
 /** Plain search text: no control characters, one line, bounded length. */
 export function normalizeLiveBoardSearch(value: string | null | undefined): string {
   if (typeof value !== "string") return "";
-  const clean = value.replace(/\s+/g, " ").trim().slice(0, LIVE_BOARD_SEARCH_MAX);
+  // C0, DEL, and C1 controls collapse to spaces (a tab or newline included),
+  // so the search box and the copied link never carry terminal/control bytes.
+  const clean = value
+    // eslint-disable-next-line no-control-regex -- matching C0/DEL/C1 controls is the point of this sanitiser
+    .replace(/[\u0000-\u001f\u007f-\u009f]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, LIVE_BOARD_SEARCH_MAX);
   return clean;
 }
 

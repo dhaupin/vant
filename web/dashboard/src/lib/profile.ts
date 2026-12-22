@@ -46,6 +46,11 @@ function assertPassphrase(passphrase: string): string {
   return passphrase;
 }
 
+/** A plain JSON record (not null, not an array). */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
 /** shape law: the DECRYPTED payload must be this version's profile, or refuse. */
 function assertProfileShape(raw: string): SovereignProfile {
   let parsed: unknown;
@@ -57,7 +62,7 @@ function assertProfileShape(raw: string): SovereignProfile {
   if (p.v !== 1) {
     throw new Error(`E_PROFILE_SHAPE: profile version ${String(p.v)} is not supported by this app (expected v1) — refusing, no downgrade`);
   }
-  if (typeof p.tokens !== "object" || typeof p.channelKeys !== "object" || !Array.isArray(p.chain)) {
+  if (!isRecord(p.tokens) || !isRecord(p.channelKeys) || !Array.isArray(p.chain)) {
     throw new Error("E_PROFILE_SHAPE: the profile is missing its connection, key, or saved token data");
   }
   for (const [k, tk] of Object.entries(p.tokens)) {
@@ -71,12 +76,44 @@ function assertProfileShape(raw: string): SovereignProfile {
     }
   }
   for (const hop of p.chain) {
-    if (!hop || typeof hop.origin !== "string" || !/^https:\/\//.test(hop.origin)) {
+    if (!isRecord(hop)) {
+      throw new Error("E_PROFILE_SHAPE: a saved connection in the chain is not a hop record");
+    }
+    let hopOk = false;
+    if (typeof hop.origin === "string") {
+      try {
+        hopOk = new URL(hop.origin).protocol === "https:";
+      } catch {
+        hopOk = false;
+      }
+    }
+    if (!hopOk) {
       throw new Error("E_PROFILE_SHAPE: a saved connection in the chain does not use an https address");
     }
+    if (
+      typeof hop.id !== "string" || hop.id.length === 0 ||
+      typeof hop.flavor !== "string" ||
+      typeof hop.e2e !== "string"
+    ) {
+      throw new Error("E_PROFILE_SHAPE: a saved connection in the chain is missing its id, flavor, or e2e law");
+    }
+    if (hop.added !== undefined && (typeof hop.added !== "number" || !Number.isFinite(hop.added))) {
+      throw new Error("E_PROFILE_SHAPE: a saved connection in the chain has an invalid added time");
+    }
   }
-  if (p.podEndpoint !== undefined && (typeof p.podEndpoint !== "string" || !/^[a-z]+:\/\//.test(p.podEndpoint))) {
-    throw new Error("E_PROFILE_SHAPE: the saved pod address in the profile is not a valid web address");
+  if (p.podEndpoint !== undefined) {
+    let endpointOk = false;
+    if (typeof p.podEndpoint === "string") {
+      try {
+        const parsed = new URL(p.podEndpoint);
+        endpointOk = parsed.protocol === "http:" || parsed.protocol === "https:";
+      } catch {
+        endpointOk = false;
+      }
+    }
+    if (!endpointOk) {
+      throw new Error("E_PROFILE_SHAPE: the saved pod address in the profile is not a valid web address");
+    }
   }
   return p;
 }

@@ -71,6 +71,10 @@ export interface AppState {
    *  answered, named plainly ('sealed-ride-e2e' | 'own-edge-bridge' |
    *  'direct' | a fail-over story). Memory-only, read by /chain. */
   lastRoute: string | null;
+  /** bumps whenever the pod credential or seat status changes (token swap,
+   *  account probe, bind, release, sign-out). Per-seat cached reads key on
+   *  it so a new seat never shows the previous seat's tool list. */
+  seatRevision: number;
 }
 
 /** a chain hop: the user's verified read of one origin's caps (P6b). */
@@ -99,21 +103,49 @@ let state: AppState = {
   deviceProfile: null,
   podWebhook: readRawPref("bolete-pod-webhook") ?? "",
   lastRoute: null,
+  seatRevision: 0,
 };
+
+function isHttpsOrigin(value: string): boolean {
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "https:" && !!parsed.hostname;
+  } catch {
+    return false;
+  }
+}
+
+/** Shape-gate persisted chain hops (localStorage or a restored profile):
+ *  only complete https entries with the five known fields survive, so a
+ *  corrupt row never renders "[object Object]" or "undefined" in /chain. */
+export function sanitizeChain(raw: unknown): ChainHop[] {
+  if (!Array.isArray(raw)) return [];
+  const hops: ChainHop[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const rec = item as Record<string, unknown>;
+    if (typeof rec.id !== "string" || !rec.id || rec.id.length > 64) continue;
+    if (typeof rec.origin !== "string" || !rec.origin || rec.origin.length > 512) continue;
+    if (typeof rec.flavor !== "string" || !rec.flavor) continue;
+    if (typeof rec.e2e !== "string" || !rec.e2e) continue;
+    if (typeof rec.added !== "number" || !Number.isFinite(rec.added)) continue;
+    if (!isHttpsOrigin(rec.origin)) continue;
+    hops.push({
+      id: rec.id,
+      origin: rec.origin,
+      flavor: rec.flavor,
+      e2e: rec.e2e,
+      added: rec.added,
+    });
+    if (hops.length >= 16) break;
+  }
+  return hops;
+}
 
 /** the persisted chain read (non-sensitive: origins + caps metadata only). */
 function readChain(key: string): ChainHop[] {
   try {
-    const raw = JSON.parse(localStorage.getItem(key) || "[]") as unknown;
-    if (!Array.isArray(raw)) return [];
-    return raw
-      .filter(
-        (h): h is ChainHop =>
-          !!h && typeof (h as ChainHop).origin === "string"
-          && typeof (h as ChainHop).id === "string"
-          && /^https:\/\//.test((h as ChainHop).origin),
-      )
-      .slice(0, 16);
+    return sanitizeChain(JSON.parse(localStorage.getItem(key) || "[]") as unknown);
   } catch {
     return [];
   }
@@ -186,7 +218,7 @@ export const actions = {
     const tokens = { ...state.tokens };
     if (token) tokens[property] = token;
     else delete tokens[property];
-    set({ tokens });
+    set({ tokens, seatRevision: state.seatRevision + 1 });
     // sessionStorage persistence (prd-web.md 3.5 still honored: never
     // localStorage, never a shared disk cache — one tab, one scope, wiped
     // at tab close). Live-caught on the Freebuff preview: a full page load
@@ -353,12 +385,16 @@ export const actions = {
   /** add a verified hop (its caps verdict arrived from the origin's own
    *  PUBLIC capabilities page in api.relayCaps — a record, not a guess). */
   addHop(caps: { origin: string; flavor: string; e2e: string }): void {
-    if (!/^https:\/\//.test(caps.origin) || state.chain.some((h) => h.origin === caps.origin)) return;
+    const origin = typeof caps?.origin === "string" ? caps.origin.trim() : "";
+    const flavor = typeof caps?.flavor === "string" ? caps.flavor : "";
+    const e2e = typeof caps?.e2e === "string" ? caps.e2e : "";
+    if (!origin || !flavor || !e2e || !isHttpsOrigin(origin)) return;
+    if (state.chain.some((h) => h.origin === origin)) return;
     const hop: ChainHop = {
       id: "hop-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8),
-      origin: caps.origin,
-      flavor: caps.flavor,
-      e2e: caps.e2e,
+      origin,
+      flavor,
+      e2e,
       added: Date.now(),
     };
     const chain = [...state.chain, hop];
@@ -443,8 +479,8 @@ export const actions = {
     if (fromUrl !== state.property) set({ property: fromUrl });
   },
   /** account session probed/verified (P2; the server owns the truth) */
-  setAccount(account: { role: DashRole }, boundFor: string[], operatorFor: string[] = []) {
-    set({ account, boundFor, operatorFor });
+    setAccount(account: { role: DashRole }, boundFor: string[], operatorFor: string[] = []) {
+    set({ account, boundFor, operatorFor, seatRevision: state.seatRevision + 1 });
   },
   markBound(property: string, operator = false) {
     if (!state.account) return;
@@ -456,10 +492,11 @@ export const actions = {
         ? state.operatorFor
         : [...state.operatorFor, property]
       : state.operatorFor.filter((p) => p !== property);
-    set({ boundFor, operatorFor });
+    if (boundFor === state.boundFor && operatorFor === state.operatorFor) return;
+    set({ boundFor, operatorFor, seatRevision: state.seatRevision + 1 });
   },
   /** release/clear ONE property's pod seat (server-bound and/or carried in
-   *  this tab) without touching other properties or their channel keys. */
+   * this tab) without touching other properties or their channel keys. */
   clearSeat(property: string) {
     const tokens = { ...state.tokens };
     delete tokens[property];
@@ -467,6 +504,7 @@ export const actions = {
       tokens,
       boundFor: state.boundFor.filter((p) => p !== property),
       operatorFor: state.operatorFor.filter((p) => p !== property),
+      seatRevision: state.seatRevision + 1,
     });
     try {
       sessionStorage.removeItem("bolete-token-" + property);
@@ -477,7 +515,14 @@ export const actions = {
     *  resurrect a signed-out tab: the rehydrate would beat the empty
     *  probe). Keys are wiped by suffix so every property clears. */
   clearAccount() {
-    set({ account: null, boundFor: [], operatorFor: [], tokens: {}, channelKeys: {} });
+    set({
+      account: null,
+      boundFor: [],
+      operatorFor: [],
+      tokens: {},
+      channelKeys: {},
+      seatRevision: state.seatRevision + 1,
+    });
     try {
       const kill: string[] = [];
       for (let i = 0; i < sessionStorage.length; i++) {
