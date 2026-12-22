@@ -3886,3 +3886,15 @@ Laws:
 - **A tarball rule has two halves and they must agree.** `package.json files` shipped one doc while the verifier's family default forbade the whole directory; `--allowed <full file>` is the narrow exemption, and the workflow-binding pin now grades the allowed list both ways so the rehearsal cannot certify a tarball the lane refuses.
 - **A stale pin is trued to the PROPERTY, not to the new words.** R40-S1 asserted the literal `Health: WARNINGS`; the property is "a verdict line that is not OK". R40-S3 asserted `health=OK`; the property is "health is not the failing step, sync is", case-insensitively. Grade the property and the next wording change is free.
 - **Triage with the base, not with opinion.** Four of the five looked like my regressions; two were. The worktree took four minutes and settled all five.
+
+## Discovery: 2026-12-21 - Round 343 (six issues were done and open; the queue was the bug)
+
+Walked the open queue against the tree before starting new work. The handoff issue's top two ranked lanes were **already landed** (#809 LRU, #810 monotonic QoS), and four more had shipped without a close. That is a real cost: the next agent reads the queue, sees "cache eviction is FIFO", and spends a round re-fixing a fixed thing.
+
+Measured each claim, then closed six with the measurement inline (#782, #783, #790, #798, #809, #810) and commented on the two that are partly done (#789: the 403-deferral half landed, the write coalescer is still absent; #792: all six concrete boxes pinned, the "human read" is not an agent's to take).
+
+Laws:
+- **A landed lane with an open issue is a false negative for every reader.** The receipt belongs on the issue, not only in the CHANGELOG: the queue is the surface the next agent trusts.
+- **Verify the ACCEPTANCE, not the vibe.** #809's pin recipe (`read hot, write cold past the ceiling, assert the cold one left`) took ten seconds and settled it; #810 turned out stronger than the issue asked (a monotonic-aware clock guard that REFUSES while wall and monotonic disagree, not just `performance.now()`).
+- **A partly-done issue is the most dangerous kind to close.** #789 reads like one bug and is two: the classifier+consumer landed, the coalescer did not. Closing it would have buried the open half; the comment splits it explicitly.
+- **`GITHUB_TOKEN` works again in this sandbox** (it answered 401 for several rounds). Try the plain token first, fall back to the git credential helper only if it 401s.
