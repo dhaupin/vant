@@ -75,11 +75,19 @@ function parseArgs(argv) {
     else if (a === '--changelog') opts.changelog = argv[++i] || opts.changelog
     else if (a.startsWith('--changelog=')) opts.changelog = a.slice('--changelog='.length)
     else if (/^v?\d+\.\d+\.\d+$/.test(a)) opts.version = a.replace(/^v/, '')
+    else if (a === '-h' || a === '--help') opts.help = true
+    else {
+      // (round 354, T1076) Every unrecognized token used to be dropped in
+      // silence, so `--fulll` (a typo) printed the CAPPED body while the
+      // operator believed they had asked for the full extraction - and this
+      // script writes the release body. An argument this script cannot honour
+      // is a refusal, not a no-op.
+      opts.unknown = a
+    }
   }
   // The cut is selected BY VERSION: the version the workflow passes, or the
   // package truth when the caller names none. One truth, two readers.
   if (!opts.version) opts.version = require(path.join(repoRoot, 'package.json')).version
-  return opts
   return opts
 }
 
@@ -210,6 +218,14 @@ function summarise(parts, fullBytes) {
 
 function main() {
   const opts = parseArgs(process.argv.slice(2))
+  if (opts.help) {
+    process.stdout.write('usage: node scripts/release-notes.js [version] [--full] [--full-out=<file>] [--changelog=<file>]\n')
+    return
+  }
+  if (opts.unknown) {
+    process.stderr.write('release-notes: unknown argument `' + opts.unknown + '` - this script honours [version], --full, --full-out=<file> and --changelog=<file>; refusing rather than printing a body that ignores it\n')
+    process.exit(2)
+  }
   let text
   try {
     text = fs.readFileSync(opts.changelog, 'utf8')

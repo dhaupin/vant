@@ -4,6 +4,19 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - the argument the release script dropped
+
+### Round 354: an unknown flag silently produced a capped release body (T1076-VANT-RM8C1)
+
+`scripts/release-notes.js` writes the release body, and its argument loop ended in an implicit drop: every token it did not recognise was ignored. Measured on the tree before this change:
+
+- `node scripts/release-notes.js --fulll` (a typo) -> **exit 0 with the CAPPED extraction**, while the operator believed they had asked for the full one. A release body silently missing content, and the exit code agreeing with the wrong answer.
+- The parser also carried a dead duplicate `return opts`.
+
+Fixed: an unrecognized argument is a refusal (exit 2) that names it and lists what the script honours; `--help` prints the usage and exits 0; the dead `return` is gone.
+
+Pins: `tests/release-notes-args.test.js` A1-A5 (A1 fails against the pre-fix script; A2-A5 keep `--help`, `--full`, a version positional and `--full-out=` working).
+
 ## [0.8.6] - the share index that was a table lookup
 
 ### Round 353: Shamir refused nothing it could not represent, and had no pins (T1075-VANT-KR4W2)

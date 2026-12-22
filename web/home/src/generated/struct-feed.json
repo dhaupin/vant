@@ -2,11 +2,11 @@
   "source": "crashtest",
   "ok": true,
   "version": "crashledger/1",
-  "generatedAt": "2026-12-13",
+  "generatedAt": "2026-12-22",
   "counts": {
     "packs": 27,
-    "rows": 338,
-    "refused": 155,
+    "rows": 354,
+    "refused": 171,
     "skipped": 183,
     "exploited": 0
   },
@@ -14,7 +14,7 @@
     {
       "id": "contract-table",
       "level": "info",
-      "message": "Contract table held: 27 packs, 338 rows — 155 REFUSED, 183 honest skips, 0 EXPLOITED. Measured live by tests/crashtest-packs.test.js (two-cycle deterministic)."
+      "message": "Contract table held: 27 packs, 354 rows — 171 REFUSED, 183 honest skips, 0 EXPLOITED. Measured live by tests/crashtest-packs.test.js (two-cycle deterministic)."
     }
   ],
   "sourceHref": "https://www.npmjs.com/package/crashtest",

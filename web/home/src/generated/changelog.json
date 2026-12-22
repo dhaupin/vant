@@ -1,8 +1,23 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 229,
+  "_headingCount": 230,
   "entries": [
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the argument the release script dropped",
+      "sections": [
+        {
+          "name": "Round 354: an unknown flag silently produced a capped release body (T1076-VANT-RM8C1)",
+          "items": [
+            "`node scripts/release-notes.js --fulll` (a typo) -> **exit 0 with the CAPPED extraction**, while the operator believed they had asked for the full one. A release body silently missing content, and the exit code agreeing with the wrong answer.",
+            "The parser also carried a dead duplicate `return opts`."
+          ]
+        }
+      ]
+    },
     {
       "kind": "release",
       "version": "0.8.6",

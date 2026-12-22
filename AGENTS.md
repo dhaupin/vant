@@ -4084,3 +4084,23 @@ The module carried no integrity check, and said so nowhere. That is CORRECT desi
 - **`String(x)` in a crypto API is a silent payload substitution.** `splitBytes({a:1})` splitting `[object Object]` is the same class as round 352's barcode: the function answers a value for input it cannot represent.
 - **A duplicate parameter is a named refusal, not a deep math error.** `E_SHAMIR_DIV_ZERO` from inside the field told the caller nothing; `E_SHAMIR_SHAPE: two points share x = 1` tells them which share to drop.
 - **Discrimination needs the pre-fix module in a COPY.** `git show HEAD:lib/shamir.js > /tmp/…/lib/shamir.js` plus a copy of `lib/` and the suite: 3 of 8 pins flip, 5 hold (the controls and the no-integrity property). Reverting in place would have left the tree in a state a later suite could read.
+
+## Discovery: 2026-12-21 - Round 354 (the sweep that found nothing, and the sweep that found one)
+
+Two mechanical sweeps, both cheap, one clean and one with a hit.
+
+### Sweep 1: does every `--json` CLI print parseable JSON on success?
+105 candidates (every `bin/*.js` and `scripts/*.js` whose text mentions `--json`), run with `--json` alone in a scratch brain: 64 parse, 39 skip (usage or refusal), 2 look like failures and are not:
+- `scripts/nonconformity.js --json` with no verb prints usage and exits 0 - the round-25 law says help with no verb is a success, and `--json` is a subcommand flag.
+- `scripts/tool-contract.js --json` prints the human summary; its `--json` is only honoured with `--probe`, where it prints a deliberately PREFIXED `PROBE-JSON` line (lib/mcp.js prints load notices on stdout, so an unprefixed blob would not be findable).
+Recording a clean sweep is the point: the next round can skip this class.
+
+### Sweep 2: does any `scripts/*.js` refuse and exit 0?
+Seven hits, six false positives (the regex matched "missing"/"requires" inside their normal output), one real: `scripts/release-notes.js` dropped every token it did not recognise. `--fulll` (a typo) printed the CAPPED body and exited 0 - and this script writes the release body, so a typo silently shipped a truncated release. The parser also carried a dead duplicate `return opts`. Unknown args now refuse with exit 2 naming the argument, `--help` exits 0, and the dead line is gone.
+
+### Laws learned
+- **A parser that ends in "else: ignore" is a silent-wrong-answer generator when its output is a product.** The release body is a product; `--full` versus capped is a 20x size difference nobody would notice in a green run. The round-25 rule ("a CLI that refuses must not answer 0") has a sibling: a CLI that cannot honour an argument must not pretend it did.
+- **Sweep `scripts/`, not only `bin/`.** Round 25 swept the 137 bins; `scripts/` was never swept and is where the release/gate tooling lives.
+- **`tests/_child.js spawnCollect` REJECTS on a non-zero exit** (the Error carries `.code`, `.stdout`, `.stderr`). A pin that wants to grade a refusal must catch, not read `r.status` - my first version read `r.status` and got `undefined` for every case, which would have looked like a product failure.
+- **A `--json` sweep must run with a scratch brain** (`VANT_BRAIN`): several of these CLIs write, and the census is about stdout, not about their side effects.
+- **A top-level `await` in a CJS test file is `ERR_AMBIGUOUS_MODULE_SYNTAX`.** Wrap the pins in one async IIFE; the runner treats the file as CJS and node refuses to guess.
