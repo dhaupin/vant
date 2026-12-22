@@ -11,10 +11,11 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
  * surface); the assertions here are about the ROUTE law, not the bridge.
  */
 
+const POD_RIDE_CT = "aa".repeat(16) + ":" + "bb".repeat(12) + ":" + "cc".repeat(16) + ":ff";
 const forwardMock = vi.fn(async (_context: unknown, _req: Request) => {
   return new Response(JSON.stringify({
     jsonrpc: "2.0", id: 1,
-    result: { ok: true, rode: true, ct: "aa".repeat(16) + ":" + "bb".repeat(12) + ":" + "cc".repeat(16) + ":ff" },
+    result: { ok: true, rode: true, ct: POD_RIDE_CT },
   }), { status: 200 });
 });
 
@@ -90,15 +91,43 @@ describe("edge relay.ride — the browser lane and its refusals", () => {
       { Authorization: "Bearer vguest_test" },
       { VANT_RELAY_ENABLED: "1", VANT_RELAY_GATE_KEY: "k".repeat(32) },
     ));
-    const ack = (await res.json()) as { dispatched?: number; reply?: { ok?: boolean; answer?: { result?: { rode?: boolean; ct?: string } } } };
+    const ack = (await res.json()) as { dispatched?: number; reply?: { ok?: boolean; rode?: boolean; ct?: string; family?: string; answer?: unknown } };
     expect(forwardMock).toHaveBeenCalledTimes(1);
     const fwd = forwardMock.mock.calls[0][1] as Request;
     const fwdBody = (await fwd.json()) as { tool?: string; args?: { ct?: string } };
     expect(fwdBody.tool).toBe("relay_ride");
     expect(fwdBody.args?.ct).toBe(ct); // the seal rides VERBATIM — no edge mangling
     expect(ack.dispatched).toBe(1);
+    // the client's sealedExec reads rode/ct at the top of reply (the same
+    // ack the pod's own /relay gives a rider) — never behind answer
     expect(ack.reply?.ok).toBe(true);
-    expect(ack.reply?.answer?.result?.rode).toBe(true);
+    expect(ack.reply?.rode).toBe(true);
+    expect(ack.reply?.ct).toBe(POD_RIDE_CT);
+    expect(ack.reply?.family).toBeUndefined();
+    expect(ack.reply?.answer).toBeUndefined();
+  });
+
+  it("R2c: a pod relay_ride typed E_RIDE_* refusal stays at the top of reply (the client can surface its code)", async () => {
+    vi.resetModules();
+    forwardMock.mockClear();
+    forwardMock.mockResolvedValueOnce(new Response(JSON.stringify({
+      jsonrpc: "2.0", id: 1,
+      result: { ok: false, code: "E_RIDE_DECODE", error: "sealed ride could not be opened", isError: true },
+    }), { status: 200 }));
+    const mod = await import("../functions/api/r/relay");
+    const h = mod.onRequestPost as RelayHandler;
+    const ct = "11".repeat(16) + ":" + "22".repeat(12) + ":" + "33".repeat(16) + ":aabbcc";
+    const res = await h(ctx(
+      { event: "relay.ride", ts: Date.now(), nonce: "n", payload: { ct }, v: { major: 2 } },
+      { Authorization: "Bearer vguest_test" },
+      { VANT_RELAY_ENABLED: "1", VANT_RELAY_GATE_KEY: "k".repeat(32) },
+    ));
+    const ack = (await res.json()) as { dispatched?: number; reply?: { ok?: boolean; code?: string; error?: string } };
+    expect(res.status).toBe(200);
+    expect(ack.dispatched).toBe(1);
+    expect(ack.reply?.ok).toBe(false);
+    expect(ack.reply?.code).toBe("E_RIDE_DECODE");
+    expect(ack.reply?.error).toContain("could not be opened");
   });
 
   it("R3a: a RELAY-lane ride with a BAD hmac never reaches an ack (transport 401, the gate IS the lane)", async () => {

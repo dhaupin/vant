@@ -4,6 +4,17 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - a pod 401 on the relay lane now names the missing credential
+
+### Round 351: every pod refusal on the relay lane wore the same upstream code
+
+A translated door call on the dashboard relay (`relay.call`, `relay.sync`, `relay.lost`, `relay.travel`, and the browser-lane `relay.ride`) reported every pod refusal as `E_RELAY_UPST`. A pod door 401 means the call carried no valid pod credential; callers could not tell that from an unreachable or broken pod. The browser-lane ride ack also hid the pod's ride answer behind the generic `answer` wrapper, so a paired browser could not read `rode` or a typed `E_RIDE_*` refusal at the top of `reply`.
+
+- `web/kit/contracts/relay-contract.js` adds `CODES.POD_AUTH` (`E_RELAY_POD_AUTH`); the vendored copies and `.sha256` pins are regenerated.
+- `web/dashboard/functions/api/r/relay.ts`: `forwardDoorCalls` returns the last upstream status, and `forwardRefusal` answers a pod 401 with `E_RELAY_POD_AUTH` and a message that names the 401 and asks for a guest or seat token (or a seat bound again in Settings). Other refusals keep `E_RELAY_UPST`; the hop path is unchanged. The browser-lane `relay.ride` ack lifts the pod's ride result (`ok`, `rode`, `ct`, or a typed `E_RIDE_*` refusal) to the top of `reply`.
+- Docs: `docs/dashboard/runbook-relay.md` lists `E_RELAY_POD_AUTH` and narrows `E_RELAY_UPST`. `docs/dashboard/hobbyist.md` and `docs/dashboard/runbook-connect.md` state that `mcp.requireKey` does not block the direct `/mcp/tools` probe; it gates `/mcp/exec` and `/mcp/events`.
+- Pins: `web/dashboard/test/relay-credential.test.ts` adds three cases (relay.call 401, a 503 control, relay.sync 401); `web/dashboard/test/edge-ride.test.ts` checks the flattened ride ack and a typed `E_RIDE_DECODE` refusal; `tests/live-fire-regressions.test.js` pins `GET /mcp/tools` as 200 with a tools array while `VANT_MCP_REQUIRE_KEY=true`.
+
 ## [0.8.6] - the dashboard stays a viewer, and packs list evidence instead of policy
 
 ### Round 343: read-only compliance adapters, declarative evidence packs, and the viewer contract (T1065-VANT-28CM4)

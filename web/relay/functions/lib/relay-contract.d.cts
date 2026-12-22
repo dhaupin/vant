@@ -33,6 +33,7 @@ export declare const CODES: {
     readonly BAD_PATH: string;
     readonly NEEDS_ENVELOPE: string;
     readonly UPST: string;
+    readonly POD_AUTH: string;
     readonly RIDE_OFFLINE: string;
     readonly RIDE_DECODE: string;
     readonly RIDE_REPLAY: string;

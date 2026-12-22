@@ -127,7 +127,7 @@ When the direct lane fails, read the exact message from Onboarding or Settings:
 
 - `Enter a valid URL with http:// or https://` or `Use an http:// or https:// address.`: the text is not a valid HTTP origin. Enter the origin only, with no path, query, or fragment.
 - `Something answered, but it is not a Vant pod.`: `/health` did not return `status: "ok"`. The address points at another service or the pod is unhealthy.
-- `The pod health check passed, but its action list did not load from this browser.`: `/mcp/tools` failed or did not return a tools array. The pod may require auth, or CORS may block the read.
+- `The pod health check passed, but its action list did not load from this browser.`: `/mcp/tools` failed or did not return a tools array. CORS may block the read. `mcp.requireKey` does not block this read; it gates `/mcp/exec` and `/mcp/events`.
 - `This browser cannot reach that address.`: no answer arrived. The pod is down, the address is wrong, or the browser blocked the request.
 
 Two browser rules explain most direct-lane failures:

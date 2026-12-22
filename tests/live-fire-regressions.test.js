@@ -42,7 +42,8 @@
  *      allows consented (by-design; pinned after a fresh-cwd probe
  *      mistook the refusal for a bug)
  *  15. MCP REQUIRE_KEY over real HTTP: no/wrong key 401, valid key +
- *      Bearer 200, /tools + /health 200, hostile Host 403 even with key
+ *      Bearer 200, /tools + /mcp/tools + /health 200, hostile Host 403
+ *      even with key
  *
  * Run: node tests/live-fire-regressions.test.js
  */
@@ -506,6 +507,14 @@ async function main() {
         assert(health.status === 200, '/health alias must 200, got ' + health.status);
         const rebinding = await mcp2Post({ 'Content-Type': 'application/json', Host: 'evil.example.com', 'x-api-key': 'pin-mcp-key-42' }, EXEC_BODY);
         assert(rebinding.status === 403, 'hostile Host must 403 even with a valid key, got ' + rebinding.status);
+    });
+
+    await test('MCP REQUIRE_KEY: /mcp/tools stays open (200, tools array) without a key', async () => {
+        const res = await mcp2Get('/mcp/tools');
+        assert(res.status === 200, '/mcp/tools must stay 200 while requireKey is on, got ' + res.status);
+        let body = null;
+        try { body = JSON.parse(res.body); } catch (e) { body = null; }
+        assert(body && Array.isArray(body.tools) && body.tools.length > 0, '/mcp/tools must return a non-empty tools array, got: ' + res.body.slice(0, 80));
     });
 
     child2.kill('SIGTERM');

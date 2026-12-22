@@ -131,6 +131,8 @@ const CODES = Object.freeze({
     BAD_PATH: 'E_RELAY_BAD_PATH',
     NEEDS_ENVELOPE: 'E_RELAY_NEEDS_ENVELOPE',
     UPST: 'E_RELAY_UPST',
+    // the pod door answered 401: the relay caller must carry a pod credential
+    POD_AUTH: 'E_RELAY_POD_AUTH',
     // the ride (pod-as-endpoint) family
     RIDE_OFFLINE: 'E_RIDE_OFFLINE',
     RIDE_DECODE: 'E_RIDE_DECODE',

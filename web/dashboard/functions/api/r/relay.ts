@@ -145,13 +145,14 @@ interface CrewEnvelope {
  *  translated door call crosses to the pod's /api/mcp/exec with the
  *  SERVER-side delegated bearer — the browser never holds a credential
  *  (pass-237 doctrine). The LAST forward's body is the answer: ok rides
- *  2xx + no error object; anything else is typed UPST, and the FIRST
- *  refused call stops the family there. */
+ *  2xx + no error object; a pod 401 is typed POD_AUTH (a pod credential is
+ *  required), any other refusal is typed UPST, and the FIRST refused call
+ *  stops the family there. */
 async function forwardDoorCalls(
     context: PagesContext,
     doorCalls: Array<{ tool: string; args: unknown }>,
     browserToken = "",
-): Promise<{ ok: boolean; parsed: unknown; ms: number; err: string }> {
+): Promise<{ ok: boolean; parsed: unknown; ms: number; err: string; status: number }> {
     const tBridge = Date.now();
     let lastUp: Response | null = null;
     let lastErr = "";
@@ -209,7 +210,23 @@ async function forwardDoorCalls(
         parsed,
         ms: Date.now() - tBridge,
         err: doorOk ? "" : (lastErr || "The pod did not accept the bridge call."),
+        status: lastUp ? lastUp.status : 0,
     };
+}
+
+/** Shape a refused forward for the ack. A pod 401 is its own typed reason
+ *  (the pod requires a credential) instead of the generic upstream failure,
+ *  so the relay caller can tell what to fix. */
+function forwardRefusal(fwd: { err: string; ms: number; status: number }): { ok: false; code: string; error: string; ms: number } {
+    if (fwd.status === 401) {
+        return {
+            ok: false,
+            code: CODES.POD_AUTH,
+            error: "The pod refused the call with 401: it requires a valid pod credential. Send a guest or seat token in the Authorization header, or bind a seat again in Settings.",
+            ms: fwd.ms,
+        };
+    }
+    return { ok: false, code: CODES.UPST, error: fwd.err, ms: fwd.ms };
 }
 
 export const onRequestPost: Handler = async (context) => {
@@ -393,7 +410,7 @@ export const onRequestPost: Handler = async (context) => {
         }], browserToken);
         if (!fwd.ok) {
             return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
-                reply: { ok: false, code: CODES.UPST, error: fwd.err, ms: fwd.ms } });
+                reply: forwardRefusal(fwd) });
         }
         return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 1,
             reply: { ok: true, family: incomingEvent, answer: fwd.parsed, ms: fwd.ms } });
@@ -431,7 +448,19 @@ export const onRequestPost: Handler = async (context) => {
         const fwd = await forwardDoorCalls(context, doorCalls, browserToken);
         if (!fwd.ok) {
             return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
-                reply: { ok: false, code: CODES.UPST, error: fwd.err, ms: fwd.ms } });
+                reply: forwardRefusal(fwd) });
+        }
+        // Sealed ride: the client reads reply.ok / reply.code and opens reply.ct.
+        // Keep the pod's ride ack ({ ok, rode, ct } or a typed E_RIDE_* refusal)
+        // at the top of reply, never behind the generic family/answer wrapper.
+        if (incomingEvent === EVENTS.ride) {
+            const ride = (fwd.parsed as { result?: unknown } | null)?.result;
+            if (ride && typeof ride === "object" && !Array.isArray(ride)) {
+                return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 1,
+                    reply: { ...(ride as Record<string, unknown>), ms: fwd.ms } });
+            }
+            return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
+                reply: { ok: false, code: CODES.UPST, error: "The pod's ride answer could not be read.", ms: fwd.ms } });
         }
         return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 1,
             reply: { ok: true, family: incomingEvent, answer: fwd.parsed, ms: fwd.ms } });
