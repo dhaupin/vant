@@ -12,9 +12,7 @@ import {
   EXPORT_SCHEMA,
   READ_ONLY_TOOLS,
   canonicalJson,
-  flattenQueries,
   validatePack,
-  validatePackPair,
 } from "../functions/lib/adapter-contract.cjs";
 import { loadedPacks } from "../functions/lib/compliance";
 import type { PagesContext } from "../functions/types";
@@ -101,17 +99,17 @@ afterEach(() => {
 describe("compliance pack contract", () => {
   it("accepts the shipped declarative pack and maps its controls to read-only tools", async () => {
     const { packJson, manifest } = await sourcePack();
-    const checked = validatePackPair(packJson, manifest);
+    const checked = validatePack(manifest);
     expect(checked.ok).toBe(true);
     if (!checked.ok) return;
-    expect(checked.pack.id).toBe("iso27001-baseline");
+    expect(checked.pack.id).toBe(packJson.name);
     expect(checked.pack.controls).toHaveLength(3);
-    const queries = flattenQueries(checked.pack);
+    const queries = checked.pack.controls.flatMap((control) => control.queries);
     expect(queries).toHaveLength(5);
-    for (const { query } of queries) {
+    for (const query of queries) {
       expect(READ_ONLY_TOOLS).toContain(query.tool);
     }
-    expect(queries.map((item) => item.query.tool)).toEqual([
+    expect(queries.map((query) => query.tool)).toEqual([
       "vant_vaf_status",
       "qos_status",
       "vant_health",
@@ -122,16 +120,17 @@ describe("compliance pack contract", () => {
 
   it("ships the same pack data in the bundle the dashboard functions import", async () => {
     const { packJson, manifest } = await sourcePack();
+    const checked = validatePack(manifest);
+    if (!checked.ok) throw new Error(checked.error);
     const expected = {
-      contract: CONTRACT_VERSION,
-      packs: [{ id: packJson.name, version: packJson.version, manifest }],
+      packs: [{ version: packJson.version, manifest: checked.pack }],
     };
     const bundled = fs.readFileSync(BUNDLE_FILE, "utf8");
     expect(bundled).toBe(JSON.stringify(expected, null, 2) + "\n");
     const sha = crypto.createHash("sha256").update(bundled).digest("hex");
     const pin = fs.readFileSync(BUNDLE_PIN, "utf8").trim().split(/\s+/)[0];
     expect(pin).toBe(sha);
-    expect(loadedPacks().map((pack) => pack.id)).toEqual(["iso27001-baseline"]);
+    expect(loadedPacks().map((pack) => pack.manifest.id)).toEqual(["iso27001-baseline"]);
   });
 
   it("refuses non-declarative or out-of-contract packs with E_PACK_SHAPE", async () => {
@@ -139,6 +138,7 @@ describe("compliance pack contract", () => {
     const cases: Array<[string, (draft: JsonRecord) => void, RegExp]> = [
       ["wrong schema", (draft) => { draft.schema = "vant-compliance-pack/2"; }, /schema/],
       ["unknown top-level field", (draft) => { draft.run = "code"; }, /unexpected field/],
+      ["removed retention field", (draft) => { draft.retentionDays = 90; }, /unexpected field/],
       ["control command field", (draft) => {
         (draft.controls as JsonRecord[])[0].handler = "exec";
       }, /unexpected field/],
@@ -199,7 +199,6 @@ describe("GET /api/compliance", () => {
     const body = JSON.parse(raw) as JsonRecord;
     expect(body.contract).toBe(CONTRACT_VERSION);
     expect((body.adapter as JsonRecord).id).toBe("readonly-evidence");
-    expect(body.notice).toMatch(/do not enforce policy/);
     const packs = body.packs as JsonRecord[];
     expect(packs).toHaveLength(1);
     expect(packs[0].id).toBe("iso27001-baseline");

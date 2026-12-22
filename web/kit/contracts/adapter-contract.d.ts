@@ -3,7 +3,6 @@
 export declare const CONTRACT_VERSION: string;
 export declare const PACK_SCHEMA: string;
 export declare const EXPORT_SCHEMA: string;
-export declare const ADAPTER_ENDPOINTS: readonly string[];
 export declare const READ_ONLY_TOOLS: readonly string[];
 export declare const EGRESS: {
   readonly maxQueriesPerExport: number;
@@ -18,7 +17,6 @@ export declare const CODES: {
   readonly PACK_ID_INVALID: string;
   readonly PACK_UNKNOWN: string;
   readonly PACK_SHAPE: string;
-  readonly TOOL_REFUSED: string;
   readonly UPSTREAM_REFUSED: string;
   readonly UPSTREAM_ERROR: string;
   readonly UPSTREAM_SHAPE: string;
@@ -59,8 +57,6 @@ export interface CompliancePack {
   title: string;
   description: string;
   standard: { id: string; name: string; scope: string };
-  retentionDays: number;
-  notice: string;
   controls: EvidenceControl[];
 }
 export type PackValidation =
@@ -68,6 +64,4 @@ export type PackValidation =
   | { ok: false; code: string; error: string };
 
 export declare function validatePack(pack: unknown): PackValidation;
-export declare function validatePackPair(packJson: unknown, evidence: unknown): PackValidation;
-export declare function flattenQueries(pack: CompliancePack): Array<{ controlId: string; query: EvidenceQuery }>;
 export declare function canonicalJson(value: unknown): string;

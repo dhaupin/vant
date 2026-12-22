@@ -7,9 +7,7 @@ import {
   CODES,
   EGRESS,
   EXPORT_SCHEMA,
-  READ_ONLY_TOOLS,
   canonicalJson,
-  flattenQueries,
   validatePack,
   type CompliancePack,
   type EvidenceQuery,
@@ -44,7 +42,6 @@ export interface ComplianceCatalogPack {
   title: string;
   description: string;
   standard: { id: string; name: string; scope: string };
-  retentionDays: number;
   controls: Array<{
     id: string;
     title: string;
@@ -57,23 +54,17 @@ export interface ComplianceCatalogPayload {
   contract: string;
   adapter: typeof ADAPTER;
   packs: ComplianceCatalogPack[];
-  notice: string;
 }
 
 interface LoadedPack {
-  id: string;
   version: string;
   manifest: CompliancePack;
 }
 
 interface BundledPackRaw {
-  id?: unknown;
   version?: unknown;
   manifest?: unknown;
 }
-
-const NOTICE =
-  "Declarative packs list read-only pod evidence queries. They do not enforce policy or certify compliance.";
 
 const SAFE_CODE = /^[A-Z][A-Z0-9_]{1,63}$/;
 const PROPERTY_PATTERN = /^[a-z0-9-]{1,40}$/;
@@ -118,14 +109,12 @@ export function loadedPacks(): LoadedPack[] {
   const out: LoadedPack[] = [];
   for (const raw of rawPacks) {
     if (!isRecord(raw)) throw new PackShapeError("a bundled compliance pack entry is not an object");
-    const id = typeof raw.id === "string" ? raw.id : "";
-    const version = typeof raw.version === "string" ? raw.version : "";
+    if (typeof raw.version !== "string" || !raw.version) {
+      throw new PackShapeError("a bundled compliance pack entry has no version");
+    }
     const checked = validatePack(raw.manifest);
     if (!checked.ok) throw new PackShapeError(checked.error);
-    if (!id || checked.pack.id !== id) {
-      throw new PackShapeError("a bundled compliance pack id does not match its manifest");
-    }
-    out.push({ id, version, manifest: checked.pack });
+    out.push({ version: raw.version, manifest: checked.pack });
   }
   cachedPacks = out;
   return out;
@@ -142,7 +131,6 @@ export function complianceCatalog(): ComplianceCatalogPayload {
       title: manifest.title,
       description: manifest.description,
       standard: manifest.standard,
-      retentionDays: manifest.retentionDays,
       controls: manifest.controls.map((control) => ({
         id: control.id,
         title: control.title,
@@ -150,7 +138,6 @@ export function complianceCatalog(): ComplianceCatalogPayload {
         queries: control.queries.map((query) => ({ id: query.id, tool: query.tool })),
       })),
     })),
-    notice: NOTICE,
   };
 }
 
@@ -193,11 +180,29 @@ type ToolCall =
       kind: "refused" | "upstream";
     };
 
+const UNREADABLE_ANSWER = "The pod sent an evidence answer this adapter could not read.";
+
 async function callReadTool(
   origin: string,
   token: string,
   query: EvidenceQuery,
 ): Promise<ToolCall> {
+  const fail = (
+    status: number,
+    code: string,
+    detail: string,
+    kind: "refused" | "upstream",
+  ): ToolCall => ({ ok: false, status, code, detail, kind });
+  const refused = (code: string | null): ToolCall =>
+    fail(
+      403,
+      CODES.UPSTREAM_REFUSED,
+      code
+        ? `The pod refused the evidence query (${code}).`
+        : "The pod refused the evidence query for this seat.",
+      "refused",
+    );
+
   const endpoint = ADAPTER.endpoints[0] ?? "/mcp/exec";
   let res: Response;
   try {
@@ -212,36 +217,23 @@ async function callReadTool(
       retries: EGRESS.retries,
     });
   } catch {
-    return {
-      ok: false,
-      status: 502,
-      code: CODES.UNREACHABLE,
-      detail: "The pod did not answer the evidence query.",
-      kind: "upstream",
-    };
+    return fail(502, CODES.UNREACHABLE, "The pod did not answer the evidence query.", "upstream");
   }
 
   let text: string;
   try {
     text = await res.text();
   } catch {
-    return {
-      ok: false,
-      status: 502,
-      code: CODES.UNREACHABLE,
-      detail: "The pod answer could not be read.",
-      kind: "upstream",
-    };
+    return fail(502, CODES.UNREACHABLE, "The pod answer could not be read.", "upstream");
   }
 
   if (new TextEncoder().encode(text).length > EGRESS.maxResponseBytes) {
-    return {
-      ok: false,
-      status: 502,
-      code: CODES.RESPONSE_TOO_LARGE,
-      detail: "The pod answer exceeded the evidence export size limit.",
-      kind: "upstream",
-    };
+    return fail(
+      502,
+      CODES.RESPONSE_TOO_LARGE,
+      "The pod answer exceeded the evidence export size limit.",
+      "upstream",
+    );
   }
 
   if (!res.ok) {
@@ -251,71 +243,25 @@ async function callReadTool(
     } catch {
       code = null;
     }
-    if (res.status === 401 || res.status === 403) {
-      return {
-        ok: false,
-        status: 403,
-        code: CODES.UPSTREAM_REFUSED,
-        detail: code
-          ? `The pod refused the evidence query (${code}).`
-          : "The pod refused the evidence query for this seat.",
-        kind: "refused",
-      };
-    }
-    return {
-      ok: false,
-      status: 502,
-      code: CODES.UPSTREAM_ERROR,
-      detail: `The pod answered the evidence query with HTTP ${res.status}.`,
-      kind: res.status >= 500 ? "upstream" : "refused",
-    };
+    if (res.status === 401 || res.status === 403) return refused(code);
+    return fail(
+      502,
+      CODES.UPSTREAM_ERROR,
+      `The pod answered the evidence query with HTTP ${res.status}.`,
+      res.status >= 500 ? "upstream" : "refused",
+    );
   }
 
   let body: unknown;
   try {
     body = JSON.parse(text);
   } catch {
-    return {
-      ok: false,
-      status: 502,
-      code: CODES.UPSTREAM_SHAPE,
-      detail: "The pod sent an evidence answer this adapter could not read.",
-      kind: "upstream",
-    };
+    return fail(502, CODES.UPSTREAM_SHAPE, UNREADABLE_ANSWER, "upstream");
   }
 
-  if (!isRecord(body)) {
-    return {
-      ok: false,
-      status: 502,
-      code: CODES.UPSTREAM_SHAPE,
-      detail: "The pod sent an evidence answer this adapter could not read.",
-      kind: "upstream",
-    };
-  }
-
-  if (body.error !== undefined) {
-    const code = safeUpstreamCode(body);
-    return {
-      ok: false,
-      status: 403,
-      code: CODES.UPSTREAM_REFUSED,
-      detail: code
-        ? `The pod refused the evidence query (${code}).`
-        : "The pod refused the evidence query for this seat.",
-      kind: "refused",
-    };
-  }
-
-  if (!("result" in body)) {
-    return {
-      ok: false,
-      status: 502,
-      code: CODES.UPSTREAM_SHAPE,
-      detail: "The pod sent an evidence answer this adapter could not read.",
-      kind: "upstream",
-    };
-  }
+  if (!isRecord(body)) return fail(502, CODES.UPSTREAM_SHAPE, UNREADABLE_ANSWER, "upstream");
+  if (body.error !== undefined) return refused(safeUpstreamCode(body));
+  if (!("result" in body)) return fail(502, CODES.UPSTREAM_SHAPE, UNREADABLE_ANSWER, "upstream");
 
   return { ok: true, result: body.result };
 }
@@ -333,7 +279,7 @@ async function sha256Hex(input: string): Promise<string> {
  *
  * Runs only the read-only allowlisted queries a pack declares. Fails
  * closed with a typed code on a bad id, missing origin or token, open
- * breaker, refused tool, oversized or unreadable answer, or pod refusal.
+ * breaker, oversized or unreadable answer, or pod refusal.
  */
 export async function exportEvidence(context: PagesContext): Promise<Response> {
   const request = context.request;
@@ -367,7 +313,7 @@ export async function exportEvidence(context: PagesContext): Promise<Response> {
 
   let pack: LoadedPack | undefined;
   try {
-    pack = loadedPacks().find((entry) => entry.id === packId);
+    pack = loadedPacks().find((entry) => entry.manifest.id === packId);
   } catch (error) {
     ledgerNote(context, "adapter.refused", {
       property,
@@ -399,52 +345,54 @@ export async function exportEvidence(context: PagesContext): Promise<Response> {
     return refuse(503, CODES.BREAKER, gate.reason ?? "The edge breaker is open for this property.");
   }
 
-  const queries = flattenQueries(pack.manifest);
-  if (queries.length > EGRESS.maxQueriesPerExport) {
-    return refuse(500, CODES.PACK_SHAPE, "The pack has more queries than the adapter allows.");
-  }
-
-  const collected: Array<{ controlId: string; query: EvidenceQuery; result: unknown }> = [];
-  for (const { controlId, query } of queries) {
-    if (!READ_ONLY_TOOLS.includes(query.tool)) {
-      return refuse(500, CODES.TOOL_REFUSED, "A pack named a tool outside the read-only allowlist.", {
-        query: query.id,
-      });
-    }
-    const call = await callReadTool(origin, token, query);
-    if (!call.ok) {
-      breakerNote(property, call.kind === "refused");
-      return refuse(call.status, call.code, call.detail, { query: query.id, tool: query.tool });
-    }
-    collected.push({ controlId, query, result: call.result });
-  }
-  breakerNote(property, true);
-
-  const controls = pack.manifest.controls.map((control) => ({
-    id: control.id,
-    title: control.title,
-    objective: control.objective,
-    queries: collected
-      .filter((item) => item.controlId === control.id)
-      .map(({ query, result }) => ({
+  const controls: Array<{
+    id: string;
+    title: string;
+    objective: string;
+    queries: Array<{
+      id: string;
+      tool: string;
+      args: Record<string, unknown>;
+      ok: true;
+      evidence: unknown;
+    }>;
+  }> = [];
+  let queryCount = 0;
+  for (const control of pack.manifest.controls) {
+    const queries: Array<{
+      id: string;
+      tool: string;
+      args: Record<string, unknown>;
+      ok: true;
+      evidence: unknown;
+    }> = [];
+    for (const query of control.queries) {
+      const call = await callReadTool(origin, token, query);
+      if (!call.ok) {
+        breakerNote(property, call.kind === "refused");
+        return refuse(call.status, call.code, call.detail, { query: query.id, tool: query.tool });
+      }
+      queryCount += 1;
+      queries.push({
         id: query.id,
         tool: query.tool,
         args: query.args,
         ok: true,
-        evidence: result,
-      })),
-  }));
+        evidence: call.result,
+      });
+    }
+    controls.push({ id: control.id, title: control.title, objective: control.objective, queries });
+  }
+  breakerNote(property, true);
 
   const unsigned = {
     contract: CONTRACT_VERSION,
     schema: EXPORT_SCHEMA,
     pack: {
-      id: pack.id,
+      id: pack.manifest.id,
       version: pack.version,
       title: pack.manifest.title,
       standard: pack.manifest.standard,
-      retentionDays: pack.manifest.retentionDays,
-      notice: pack.manifest.notice,
     },
     property,
     generatedAt: new Date().toISOString(),
@@ -454,10 +402,10 @@ export async function exportEvidence(context: PagesContext): Promise<Response> {
   };
   const digest = await sha256Hex(canonicalJson(unsigned));
   ledgerNote(context, "adapter.export", {
-    pack: pack.id,
+    pack: pack.manifest.id,
     property,
     controls: controls.length,
-    queries: queries.length,
+    queries: queryCount,
   });
   return json({ ...unsigned, digest: `sha256:${digest}` }, 200, { "Cache-Control": "no-store" });
 }

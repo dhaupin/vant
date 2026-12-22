@@ -6,7 +6,6 @@
  * permissions, policy and audit. This contract only names:
  *
  *   - the contract and export schema versions;
- *   - the one endpoint an adapter may call (`/mcp/exec`);
  *   - the read-only pod tools an evidence pack may name;
  *   - the egress limits for one export;
  *   - the typed refusal codes;
@@ -22,9 +21,6 @@
 const CONTRACT_VERSION = 'vant-adapters/1';
 const PACK_SCHEMA = 'vant-compliance-pack/1';
 const EXPORT_SCHEMA = 'vant-evidence-export/1';
-
-/** The only upstream endpoint an adapter in this contract may call. */
-const ADAPTER_ENDPOINTS = Object.freeze(['/mcp/exec']);
 
 /**
  * Read-only pod tools an evidence pack may name. A tool here must be
@@ -55,7 +51,6 @@ const CODES = Object.freeze({
   PACK_ID_INVALID: 'E_PACK_ID_INVALID',
   PACK_UNKNOWN: 'E_PACK_UNKNOWN',
   PACK_SHAPE: 'E_PACK_SHAPE',
-  TOOL_REFUSED: 'E_ADAPTER_TOOL_REFUSED',
   UPSTREAM_REFUSED: 'E_ADAPTER_UPSTREAM_REFUSED',
   UPSTREAM_ERROR: 'E_ADAPTER_UPSTREAM_ERROR',
   UPSTREAM_SHAPE: 'E_ADAPTER_UPSTREAM_SHAPE',
@@ -70,17 +65,16 @@ const ADAPTER = Object.freeze({
   version: '1.0.0',
   kind: 'read-only',
   scopes: Object.freeze(['read']),
-  endpoints: ADAPTER_ENDPOINTS,
+  endpoints: Object.freeze(['/mcp/exec']),
   tools: READ_ONLY_TOOLS,
   egress: EGRESS,
   audit: true,
 });
 
-const PACK_KEYS = ['schema', 'id', 'title', 'description', 'standard', 'retentionDays', 'notice', 'controls'];
+const PACK_KEYS = ['schema', 'id', 'title', 'description', 'standard', 'controls'];
 const STANDARD_KEYS = ['id', 'name', 'scope'];
 const CONTROL_KEYS = ['id', 'title', 'objective', 'queries'];
 const QUERY_KEYS = ['id', 'tool', 'args'];
-const PACK_JSON_KEYS = ['schemaVersion', 'name', 'description', 'version', 'entry', 'implements', 'requires'];
 const MAX_CONTROLS = 32;
 const MAX_JSON_DEPTH = 4;
 
@@ -151,10 +145,6 @@ function validatePack(pack) {
   if (!isKebab(pack.id, 64)) return fail('the pack id must be kebab-case, up to 64 characters');
   if (!isBoundedText(pack.title, 200)) return fail('the pack title must be 1 to 200 characters');
   if (!isBoundedText(pack.description, 2000)) return fail('the pack description must be 1 to 2000 characters');
-  if (!isBoundedText(pack.notice, 1000)) return fail('the pack notice must be 1 to 1000 characters');
-  if (!Number.isInteger(pack.retentionDays) || pack.retentionDays < 1 || pack.retentionDays > 3650) {
-    return fail('retentionDays must be a whole number from 1 to 3650');
-  }
   if (!isPlainObject(pack.standard)) return fail('the pack standard must be an object');
   const standardExtra = firstUnknownKey(pack.standard, STANDARD_KEYS);
   if (standardExtra) return fail(`unexpected field "${standardExtra}" in the pack standard`);
@@ -219,57 +209,19 @@ function validatePack(pack) {
       title: pack.title,
       description: pack.description,
       standard: { id: pack.standard.id, name: pack.standard.name, scope: pack.standard.scope },
-      retentionDays: pack.retentionDays,
-      notice: pack.notice,
       controls,
     },
   };
-}
-
-/**
- * Validate a packstruct manifest (pack.json) together with the manifest
- * its entry default-exports. Names, version and entry must agree.
- */
-function validatePackPair(packJson, evidence) {
-  const checked = validatePack(evidence);
-  if (!checked.ok) return checked;
-  const fail = (error) => ({ ok: false, code: CODES.PACK_SHAPE, error });
-  if (!isPlainObject(packJson)) return fail('pack.json is not an object');
-  const extra = firstUnknownKey(packJson, PACK_JSON_KEYS);
-  if (extra) return fail(`unexpected field "${extra}" in pack.json`);
-  if (packJson.schemaVersion !== 1) return fail('pack.json schemaVersion must be 1');
-  if (!isKebab(packJson.name, 64)) return fail('pack.json name must be kebab-case');
-  if (packJson.name !== checked.pack.id) return fail('pack.json name and the manifest id must match');
-  if (!isBoundedText(packJson.description, 500)) return fail('pack.json description must be 1 to 500 characters');
-  if (typeof packJson.version !== 'string' || !/^\d+\.\d+(?:\.\d+)?$/.test(packJson.version)) {
-    return fail('pack.json version must be MAJOR.MINOR or MAJOR.MINOR.PATCH');
-  }
-  if (typeof packJson.entry !== 'string' || !packJson.entry || packJson.entry.startsWith('/') || packJson.entry.includes('..')) {
-    return fail('pack.json entry must name a file inside the pack directory');
-  }
-  return checked;
-}
-
-/** Flatten a validated pack's controls into ordered evidence queries. */
-function flattenQueries(pack) {
-  const out = [];
-  for (const control of pack.controls) {
-    for (const query of control.queries) out.push({ controlId: control.id, query });
-  }
-  return out;
 }
 
 module.exports = {
   CONTRACT_VERSION,
   PACK_SCHEMA,
   EXPORT_SCHEMA,
-  ADAPTER_ENDPOINTS,
   READ_ONLY_TOOLS,
   EGRESS,
   CODES,
   ADAPTER,
   validatePack,
-  validatePackPair,
-  flattenQueries,
   canonicalJson,
 };

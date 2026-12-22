@@ -7,29 +7,17 @@ const plain = (html: string) => html.replace(/<!-- -->/g, "");
 
 const catalog = {
   contract: "vant-adapters/1",
-  adapter: {
-    id: "readonly-evidence",
-    version: "1.0.0",
-    kind: "read-only",
-    scopes: ["read"],
-    endpoints: ["/mcp/exec"],
-    tools: ["vant_vaf_status", "qos_status", "vant_health"],
-    egress: { maxQueriesPerExport: 8, maxResponseBytes: 65536, timeoutMs: 8000, retries: 0 },
-    audit: true,
-  },
+  adapter: { id: "readonly-evidence", version: "1.0.0" },
   packs: [
     {
       id: "iso27001-baseline",
       version: "0.1.0",
       title: "ISO/IEC 27001:2022 baseline evidence",
-      description: "Selected Annex A controls mapped to read-only Vant pod evidence.",
-      standard: { id: "ISO/IEC 27001:2022", name: "Information security management systems", scope: "Selected controls" },
-      retentionDays: 90,
+      standard: { id: "ISO/IEC 27001:2022" },
       controls: [
         {
           id: "A.8.16",
           title: "Monitoring activities",
-          objective: "Monitor systems.",
           queries: [
             { id: "vaf-posture", tool: "vant_vaf_status" },
             { id: "qos-posture", tool: "qos_status" },
@@ -38,23 +26,10 @@ const catalog = {
       ],
     },
   ],
-  notice: "Declarative packs list read-only pod evidence queries. They do not enforce policy or certify compliance.",
 };
 
 const report = {
-  contract: "vant-adapters/1",
-  schema: "vant-evidence-export/1",
-  pack: {
-    id: "iso27001-baseline",
-    version: "0.1.0",
-    title: "ISO/IEC 27001:2022 baseline evidence",
-    standard: { id: "ISO/IEC 27001:2022", name: "Information security management systems", scope: "Selected controls" },
-    retentionDays: 90,
-    notice: "This pack lists evidence queries only.",
-  },
-  property: "work",
-  generatedAt: "2026-12-21T12:00:00.000Z",
-  controls: [{ id: "A.8.16", title: "Monitoring activities", objective: "Monitor systems.", queries: [] }],
+  controls: [{ id: "A.8.16" }],
   attestation: "Self-attested evidence read from the pod through allow-listed read-only tools. This export is not a compliance certificate.",
   digest: "sha256:" + "a".repeat(64),
 };

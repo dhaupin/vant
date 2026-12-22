@@ -1123,40 +1123,19 @@ export function travelerLine(t: Traveler): string {
 export const ComplianceCatalogOut = z
   .object({
     contract: z.string(),
-    adapter: z
-      .object({
-        id: z.string(),
-        version: z.string(),
-        kind: z.string(),
-        scopes: z.array(z.string()),
-        endpoints: z.array(z.string()),
-        tools: z.array(z.string()),
-        egress: z
-          .object({
-            maxQueriesPerExport: z.number(),
-            maxResponseBytes: z.number(),
-            timeoutMs: z.number(),
-            retries: z.number(),
-          })
-          .passthrough(),
-        audit: z.boolean(),
-      })
-      .passthrough(),
+    adapter: z.object({ id: z.string(), version: z.string() }).passthrough(),
     packs: z.array(
       z
         .object({
           id: z.string(),
           version: z.string(),
           title: z.string(),
-          description: z.string(),
-          standard: z.object({ id: z.string(), name: z.string(), scope: z.string() }),
-          retentionDays: z.number(),
+          standard: z.object({ id: z.string() }).passthrough(),
           controls: z.array(
             z
               .object({
                 id: z.string(),
                 title: z.string(),
-                objective: z.string(),
                 queries: z.array(z.object({ id: z.string(), tool: z.string() }).passthrough()),
               })
               .passthrough(),
@@ -1164,7 +1143,6 @@ export const ComplianceCatalogOut = z
         })
         .passthrough(),
     ),
-    notice: z.string(),
   })
   .passthrough();
 export type ComplianceCatalog = z.infer<typeof ComplianceCatalogOut>;
@@ -1172,40 +1150,7 @@ export type ComplianceCatalog = z.infer<typeof ComplianceCatalogOut>;
 /** GET /api/compliance/export - one self-attested evidence export. */
 export const ComplianceExportOut = z
   .object({
-    contract: z.string(),
-    schema: z.string(),
-    pack: z
-      .object({
-        id: z.string(),
-        version: z.string(),
-        title: z.string(),
-        standard: z.object({ id: z.string(), name: z.string(), scope: z.string() }),
-        retentionDays: z.number(),
-        notice: z.string(),
-      })
-      .passthrough(),
-    property: z.string(),
-    generatedAt: z.string(),
-    controls: z.array(
-      z
-        .object({
-          id: z.string(),
-          title: z.string(),
-          objective: z.string(),
-          queries: z.array(
-            z
-              .object({
-                id: z.string(),
-                tool: z.string(),
-                args: z.record(z.string(), z.unknown()),
-                ok: z.boolean(),
-                evidence: z.unknown(),
-              })
-              .passthrough(),
-          ),
-        })
-        .passthrough(),
-    ),
+    controls: z.array(z.unknown()),
     attestation: z.string(),
     digest: z.string(),
   })

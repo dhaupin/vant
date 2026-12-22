@@ -143,12 +143,12 @@ export function ConnectionsCards({
   );
 }
 
-export type ComplianceCatalogState =
+type ComplianceCatalogState =
   | { s: "loading" }
   | { s: "ok"; catalog: ComplianceCatalog }
   | { s: "down"; msg: string };
 
-export type ComplianceExportState =
+type ComplianceExportState =
   | { s: "idle" }
   | { s: "loading"; pack: string }
   | { s: "ok"; pack: string; report: ComplianceEvidenceExport }
@@ -158,13 +158,6 @@ function errorText(error: unknown): string {
   if (error instanceof ApiError) return error.message;
   if (error instanceof Error && error.message) return error.message;
   return "The dashboard did not answer.";
-}
-
-function queryCount(catalog: ComplianceCatalog): number {
-  return catalog.packs.reduce(
-    (total, pack) => total + pack.controls.reduce((sum, control) => sum + control.queries.length, 0),
-    0,
-  );
 }
 
 export function ComplianceCards({
@@ -217,13 +210,12 @@ export function ComplianceCards({
       {catalogState.s === "ok" ? (
         <>
           <p className="mt-3 text-xs text-ink-soft">
-            {catalogState.catalog.notice} Contract: {" "}
-            <span className="font-mono">{catalogState.catalog.contract}</span>. Adapter:{" "}
+            Contract: <span className="font-mono">{catalogState.catalog.contract}</span>.
+            Adapter:{" "}
             <span className="font-mono">
               {catalogState.catalog.adapter.id} {catalogState.catalog.adapter.version}
             </span>
-            . Packs: {catalogState.catalog.packs.length}. Declared queries:{" "}
-            {queryCount(catalogState.catalog)}.
+            .
           </p>
 
           {catalogState.catalog.packs.length === 0 ? (
@@ -237,7 +229,7 @@ export function ComplianceCards({
                       <p className="font-medium">{pack.title}</p>
                       <p className="mt-0.5 text-xs text-ink-soft">
                         <span className="break-all font-mono">{pack.id}</span> {pack.version} ·{" "}
-                        {pack.standard.id} · retention {pack.retentionDays} days
+                        {pack.standard.id}
                       </p>
                     </div>
                     {operatorSeat ? (

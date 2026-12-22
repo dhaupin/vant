@@ -10,21 +10,24 @@
  *   node compliance-packs/sync.mjs          # write the bundled copy + pin
  *   node compliance-packs/sync.mjs --check  # fail on drift (CI / tests)
  *
- * Pack manifests stay the source of truth in compliance-packs/public/<name>/
- * and are validated by `packstruct lint compliance-packs/ --deep` plus the
- * adapter contract validator in web/dashboard/test/compliance.test.ts.
+ * Pack manifests stay the source of truth in compliance-packs/public/<name>/.
+ * Each manifest is checked with the adapter contract validator
+ * (web/kit/contracts/adapter-contract.js) before it enters the bundle.
  */
 import crypto from "node:crypto";
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+
+const require = createRequire(import.meta.url);
+const { validatePack } = require("../web/kit/contracts/adapter-contract.js");
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(HERE, "public");
 const TARGET = path.resolve(HERE, "..", "web", "dashboard", "functions", "lib", "compliance-packs.json");
 const PIN = TARGET + ".sha256";
 const TARGET_LABEL = "web/dashboard/functions/lib/compliance-packs.json";
-const CONTRACT = "vant-adapters/1";
 const check = process.argv.includes("--check");
 
 const packs = [];
@@ -32,19 +35,33 @@ for (const name of fs.readdirSync(PUBLIC_DIR).sort()) {
   const dir = path.join(PUBLIC_DIR, name);
   if (!fs.statSync(dir).isDirectory()) continue;
   const packJson = JSON.parse(fs.readFileSync(path.join(dir, "pack.json"), "utf8"));
-  const entry = path.join(dir, String(packJson.entry || ""));
+  if (packJson.schemaVersion !== 1) throw new Error(`${name}: pack.json schemaVersion must be 1`);
+  if (packJson.name !== name) throw new Error(`${name}: pack.json name must match the directory`);
+  if (typeof packJson.version !== "string" || !/^\d+\.\d+(?:\.\d+)?$/.test(packJson.version)) {
+    throw new Error(`${name}: pack.json version must be MAJOR.MINOR or MAJOR.MINOR.PATCH`);
+  }
+  if (
+    typeof packJson.entry !== "string" ||
+    !packJson.entry ||
+    packJson.entry.startsWith("/") ||
+    packJson.entry.includes("..")
+  ) {
+    throw new Error(`${name}: pack.json entry must name a file inside the pack directory`);
+  }
+  const entry = path.resolve(dir, packJson.entry);
+  if (!entry.startsWith(dir + path.sep)) {
+    throw new Error(`${name}: pack.json entry must stay inside the pack directory`);
+  }
   const mod = await import(pathToFileURL(entry).href);
-  const manifest = mod.default;
-  if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) {
-    throw new Error(`${name}: the pack entry must default-export a manifest object`);
+  const checked = validatePack(mod.default);
+  if (!checked.ok) throw new Error(`${name}: ${checked.error}`);
+  if (checked.pack.id !== name) {
+    throw new Error(`${name}: the directory and manifest id must match`);
   }
-  if (packJson.name !== name || manifest.id !== name) {
-    throw new Error(`${name}: the directory, pack.json name and manifest id must match`);
-  }
-  packs.push({ id: name, version: String(packJson.version), manifest });
+  packs.push({ version: packJson.version, manifest: checked.pack });
 }
 
-const body = JSON.stringify({ contract: CONTRACT, packs }, null, 2) + "\n";
+const body = JSON.stringify({ packs }, null, 2) + "\n";
 const sha = crypto.createHash("sha256").update(body).digest("hex");
 
 if (check) {

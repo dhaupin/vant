@@ -18,9 +18,6 @@ export default {
     name: "Information security management systems",
     scope: "Selected Annex A controls mapped to Vant pod evidence",
   },
-  retentionDays: 90,
-  notice:
-    "This pack lists evidence queries only. It does not enforce policy, and an export does not certify compliance.",
   controls: [
     {
       id: "A.8.16",

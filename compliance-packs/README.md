@@ -5,7 +5,7 @@ This directory holds **declarative compliance and evidence packs**. They are sep
 A pack is data only:
 
 - `public/<name>/pack.json` is the packstruct manifest (`schemaVersion: 1`, `name`, `description`, `version`, `entry`).
-- `public/<name>/evidence.mjs` default-exports the manifest with schema `vant-compliance-pack/1`: a scope, retention days, and controls mapped to allow-listed read-only pod evidence queries.
+- `public/<name>/evidence.mjs` default-exports the manifest with schema `vant-compliance-pack/1`: a standard, a scope, and controls mapped to allow-listed read-only pod evidence queries.
 
 A pack never enforces policy. The pod keeps authority for enforcement, permissions, and audit. An evidence export is self-attested, not a compliance certificate.
 
@@ -17,10 +17,10 @@ node compliance-packs/sync.mjs          # bundle packs into the dashboard functi
 node compliance-packs/sync.mjs --check  # fail on drift
 ```
 
-The sync writes `web/dashboard/functions/lib/compliance-packs.json` and its `.sha256` pin. The dashboard serves them through `GET /api/compliance` and the read-only `GET /api/compliance/export?pack=<id>` route. The contract lives in `web/kit/contracts/adapter-contract.js`.
+The sync checks every manifest with the contract validator, then writes `web/dashboard/functions/lib/compliance-packs.json` and its `.sha256` pin. The dashboard serves them through `GET /api/compliance` and the read-only `GET /api/compliance/export?pack=<id>` route. The contract lives in `web/kit/contracts/adapter-contract.js`.
 
 ## Add a pack
 
 1. Make `public/<kebab-name>/` with `pack.json` and a data-only `evidence.mjs`.
 2. Use only tools on the contract's read-only allowlist and at most 8 queries per pack.
-3. Run the packstruct lint, the dashboard compliance tests, and the sync script.
+3. Run the packstruct lint, the dashboard compliance tests, and the sync script. The sync refuses a manifest that fails the contract validator.
