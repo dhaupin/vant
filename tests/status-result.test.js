@@ -60,7 +60,7 @@ const { statusForResult, classifyRows } = require(path.join(ROOT, 'lib', 'status
 
 let passed = 0, failed = 0;
 const failures = [];
-// (vant#830) async bodies are deferred and drained in declaration order
+// (T1037) async bodies are deferred and drained in declaration order
 const _queue = [];
 async function _drain() {
     for (const [name, fn] of _queue) {

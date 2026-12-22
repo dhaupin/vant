@@ -159,7 +159,7 @@ const OPTIONAL_AT_RUNTIME = {
 // NOT shipped. Each entry is a documented gap in the surface, not a packaging
 // slip, and G7 fails if the module appears (so the entry cannot rot silently).
 const KNOWN_ABSENT_REQUIRES = {
-    // (vant#819) `run.js` is a DEV-ONLY entry point (it boots the repo from
+    // (T1025) `run.js` is a DEV-ONLY entry point (it boots the repo from
     // source); the published tarball does not carry it. bin/build-test.js
     // requires it behind an existsSync guard so the check survives the public
     // release shape - the specifier stays LITERAL on purpose, because the

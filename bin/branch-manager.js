@@ -296,7 +296,7 @@ Usage:
   vant branch pr      # Show PR command
   vant branch diff     # Show remote diff
                 `);
-                // (vant#821) a refusal must not answer 0 (help still may).
+                // (T1027) a refusal must not answer 0 (help still may).
                 const asked = (process.argv.slice(2)[0] || '').toLowerCase();
                 if (!['-h', '--help', 'help', ''].includes(asked)) process.exit(2);
         }

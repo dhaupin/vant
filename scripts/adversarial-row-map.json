@@ -92,7 +92,7 @@
     },
     "lib/branch.js": {
       "class": "not-sensitive",
-      "why": "vant#816 added a 15s deadline to the git CLI fallback (execFileSync, argv array, no shell - the injection class was fixed in round 60). The module runs git on the operator's own repo with no untrusted input and holds no authority; the change only bounds a call that could otherwise hang. Pinned by tests/bounds-closed.test.js B5 and tests/deadlines.test.js D8"
+      "why": "T1023 added a 15s deadline to the git CLI fallback (execFileSync, argv array, no shell - the injection class was fixed in round 60). The module runs git on the operator's own repo with no untrusted input and holds no authority; the change only bounds a call that could otherwise hang. Pinned by tests/bounds-closed.test.js B5 and tests/deadlines.test.js D8"
     },
     "lib/cache.js": {
       "class": "storage",
@@ -536,7 +536,7 @@
       "noRow": {
         "reviewedBy": "round-317",
         "at": "2026-12-21",
-        "why": "No pack names this module. Its refusals are pinned directly instead: tests/scenario-crew.test.js pins the typed refusals on the task path (E_SCENARIO_TASK for an empty/oversize/absent description, E_SCENARIO_COST before any escrow draw, E_SCENARIO_ABSENT before any escrow read, E_SCENARIO_QUARANTINED with the stage recorded) and, since vant#830, that a NON-STRING task/crew is treated as absent rather than coerced to 'null'/'[object Object]'."
+        "why": "No pack names this module. Its refusals are pinned directly instead: tests/scenario-crew.test.js pins the typed refusals on the task path (E_SCENARIO_TASK for an empty/oversize/absent description, E_SCENARIO_COST before any escrow draw, E_SCENARIO_ABSENT before any escrow read, E_SCENARIO_QUARANTINED with the stage recorded) and, since T1037, that a NON-STRING task/crew is treated as absent rather than coerced to 'null'/'[object Object]'."
       }
     },
     "lib/schema.js": {
@@ -655,7 +655,7 @@
       "noRow": {
         "reviewedBy": "agent-safety",
         "at": "2026-12-21",
-        "why": "vant#816 drops an EMPTY grant row (a bookkeeping leak), not a live grant: can() still answers true for an unexpired scope, and the escalation whitelist and the lock are untouched. Pinned both ways by tests/bounds-closed.test.js B4/B4c"
+        "why": "T1023 drops an EMPTY grant row (a bookkeeping leak), not a live grant: can() still answers true for an unexpired scope, and the escalation whitelist and the lock are untouched. Pinned both ways by tests/bounds-closed.test.js B4/B4c"
       }
     },
     "lib/system.js": {
@@ -728,7 +728,7 @@
     },
     "lib/transform.js": {
       "class": "not-sensitive",
-      "why": "vant#818 capped a DIAGNOSTIC ring (_delegationHistory keeps its last 1000 rows and counts the drops). The module's authority surfaces (plate rendering, the brain transforms) are untouched by this change; the delegation ledger itself was pinned in tests/delegation-ledger.test.js and the ring by tests/bounds-closed.test.js D2"
+      "why": "T1024 capped a DIAGNOSTIC ring (_delegationHistory keeps its last 1000 rows and counts the drops). The module's authority surfaces (plate rendering, the brain transforms) are untouched by this change; the delegation ledger itself was pinned in tests/delegation-ledger.test.js and the ring by tests/bounds-closed.test.js D2"
     },
     "lib/traveler.js": {
       "class": "transport",
@@ -766,7 +766,7 @@
       "noRow": {
         "reviewedBy": "agent-safety",
         "at": "2026-12-21",
-        "why": "vant#816/#817 changed the failed-attempt table's lifetime and the request log's write pattern, not the validation decisions this module's gap row is about. Pinned by tests/bounds-closed.test.js B2/B3/V1-V3 (a block releases its row, the table holds a ceiling, a flood is not quadratic)"
+        "why": "T1023/#817 changed the failed-attempt table's lifetime and the request log's write pattern, not the validation decisions this module's gap row is about. Pinned by tests/bounds-closed.test.js B2/B3/V1-V3 (a block releases its row, the table holds a ceiling, a flood is not quadratic)"
       }
     },
     "lib/version.js": {
@@ -784,7 +784,7 @@
     },
     "lib/watch.js": {
       "class": "not-sensitive",
-      "why": "vant#815 changed only two zero-defaults (maxFailures, maxRetries keep a caller 0). The module watches its own process health and runs a caller-supplied recovery callback; it opens no socket, reads no untrusted input and holds no authority, so there is nothing for a pack to attack. Pinned by tests/zero-defaults-adjudicated.test.js Z7"
+      "why": "T1022 changed only two zero-defaults (maxFailures, maxRetries keep a caller 0). The module watches its own process health and runs a caller-supplied recovery callback; it opens no socket, reads no untrusted input and holds no authority, so there is nothing for a pack to attack. Pinned by tests/zero-defaults-adjudicated.test.js Z7"
     },
     "lib/webhooks.js": {
       "class": "transport",

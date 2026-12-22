@@ -185,7 +185,7 @@ test('#190 EW8 mcp help names the requireKey config + header shape', () => {
     if (!out.includes('X-API-Key')) throw new Error('mcp help does not show the header shape');
 });
 
-// ---- vant#830 follow-up: a RESTORE must preserve the MODE -----------------
+// ---- T1037 follow-up: a RESTORE must preserve the MODE -----------------
 // `vant qc` writes round-trips into the brain it resolves and restores the
 // config bytes afterwards. The restore went through atomicWriteFile with no
 // mode, so a 0600 secret-bearing config.json came back 0644 - the battery

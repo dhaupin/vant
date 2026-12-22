@@ -931,7 +931,7 @@ function showHelp(command) {
 // Get command from args
 const args = process.argv.slice(2);
 
-// (vant#824) A FLAG IS NOT A COMMAND. `vant help --json` answered
+// (T1030) A FLAG IS NOT A COMMAND. `vant help --json` answered
 // "No help entry for: vant --json", which reads like a missing topic rather
 // than an option this door does not take. Help takes a NAME; a leading dash is
 // a usage refusal on stderr with exit 2 (the round-25 rule: a refusal must not

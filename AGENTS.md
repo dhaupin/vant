@@ -3916,3 +3916,20 @@ Laws:
 - **Count at the door, because only the door knows the client.** `validateApiKey` cannot count: it has no identity. Adding an OPTIONAL identifier keeps the blast radius at the four call sites that have one, and the two controls (B2: the pure compare never blocks; B5: one failure does not over-lock) are what prove the change did not widen.
 - **A block that cannot be cleaned up is a DoS you shipped.** `vaf.reset()` deliberately keeps blocks (they are persistent), so the pin uses a per-run scratch brain (`r344-brute-<pid>`) and the block expires in five minutes rather than poisoning the next run.
 - Discrimination was proven by restoring the four pre-fix lib files: B1 died on `not a function`, B3 on "the correct key was ACCEPTED during a lockout", B3b on "the falsy default replaced an explicit 0", B4 on "the flood was never blocked (last status 401)". B2/B5 held both ways.
+
+## Discovery: 2026-12-21 - Round 345 (a citation that does not resolve is a rumour)
+
+Swept every `vant#NNN` reference in `lib/`, `bin/`, `tests/`, `scripts/`, `docs/` against the API: **211 distinct numbers, 15 phantom** (`#816`-`#830`). Recent rounds guessed an issue number instead of allocating one - the "allocate, never guess" law broken in the place nobody reads, because a comment is not graded by anything.
+
+One was worse than phantom: `#815` was FREE when a comment cited it, and this session later took that number for the lockout issue, so the pointer silently resolved to the **wrong** record. A dangling ref fails loudly if you check it; a ref that resolves to the wrong thing never does.
+
+The fix and the gate:
+- Every phantom ref now names the **task key** of the round that introduced it (`git log -S "vant#816" --reverse | head -1` -> the commit subject's `T####`). A key is the durable record: it resolves in `labs/TASKS.md` forever and cannot be taken by an unrelated issue later.
+- `scripts/check-issue-refs.js` + `tests/issue-refs.test.js` (4 pins) + `npm run lint:issue-refs` in the `ci` job. OFFLINE it grades against `labs/issue-refs.json` (195 verified numbers); `--update` refreshes from the API. Both directions: an unverified ref AND a stale baseline entry fail, so the list cannot rot.
+
+Laws:
+- **A pointer is a claim, and a claim must resolve.** Code comments cite issues constantly in this tree; nothing read them. The same class as a doc that names a test that does not exist (`check-claims-tests` caught that one) - the missing half was the issue side.
+- **A free number is not a reserved number.** Citing `vant#815` "because it is the next one" is not allocation; whoever files next takes it. Allocate through `scripts/task-ids.js`, or cite the key you already hold.
+- **A gate that must reach the network needs an offline twin.** The baseline is the receipt: CI grades the tree without an API call, and `--update` is the only path that needs a token. A gate that could only run with credentials would be skipped in exactly the sandbox where it matters.
+- **The pin must not trip its own gate.** The suite's fixtures build phantom numbers at runtime (`String(900000 + pid % 1000)`) and read a real number from the baseline, because a phantom spelled out in the pin's prose is a finding about the pin. Same lesson as round 186h's `--json` and round 192's fixture-naming.
+- Dated history (`CHANGELOG.md`, `AGENTS.md`) is out of scope on purpose: an era entry keeps its era wording, and a ref there records a decision as it was made, not a live pointer.

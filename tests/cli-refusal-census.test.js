@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * (vant#821) The refusal-exit census: EVERY bin, not the ten doors I looked at.
+ * (T1027) The refusal-exit census: EVERY bin, not the ten doors I looked at.
  *
  * Round 25 found eight operator doors that printed "Unknown action: <x>" and
  * fell off the end of the file - exit 0, so a script that typed the verb wrong
@@ -21,12 +21,12 @@
  *   3. the bins that legitimately take a POSITIONAL value first (a search term,
  *      a file, a brain name) are named in POSITIONAL_FIRST with the reason, and
  *      a stale entry fails - a reviewed allowlist, not a skip;
- *   5. (vant#825) a REFUSAL never lands on stdout. A usage screen for an
+ *   5. (T1031) a REFUSAL never lands on stdout. A usage screen for an
  *      invalid flag is a house-wide convention question (75 of 145 bins print
  *      one there) and is NOT graded here; what IS graded is the refusal
  *      SENTENCE: "Unknown action:", "not configured", "Missing <x>". A caller
  *      doing `vant registry > out.json` used to get the refusal in the file.
- *   4. (vant#824) an unknown FLAG is never consumed as a VALUE. A bin that
+ *   4. (T1030) an unknown FLAG is never consumed as a VALUE. A bin that
  *      reads a path (or a name) from its first positional slot used to take
  *      `--verbose` as a file name and answer "File not found: --verbose" -
  *      which reads like a missing file, not a typo'd option. Measured: three

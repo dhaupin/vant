@@ -4,6 +4,17 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - a citation that does not resolve is a rumour
+
+### Round 345: fifteen comments cited issues that never existed (T1067-VANT-K3PFY)
+
+A code comment citing `vant#NNN` is a pointer to the decision record behind a change. Swept every reference in `lib/`, `bin/`, `tests/`, `scripts/` and `docs/` against the API: **211 distinct numbers, 15 of them phantom** (`#816`-`#830`, all cited by recent rounds that guessed instead of allocating). One was worse than phantom: `#815` was FREE when a comment cited it, and this session later took that number for an unrelated issue, so the pointer resolved to the **wrong** record.
+
+- Every phantom reference now names the **task key** of the round that introduced it (`#816/#817` -> `T1023`, `#818` -> `T1024`, ... `#830` -> `T1037`), which is the durable decision record: the key resolves in `labs/TASKS.md` forever, and it cannot be taken by an unrelated issue later.
+- `scripts/check-issue-refs.js` is the gate: OFFLINE it compares every reference against `labs/issue-refs.json` (195 verified numbers) and fails an unverified one AND a stale baseline entry; `--update` refreshes the baseline from the API and reports what does not resolve. `npm run lint:issue-refs`, wired into the `ci` job beside the surface census.
+
+Pins: `tests/issue-refs.test.js` 4/4 - R2 is the discriminating one (a made-up number in a fixture tree fails and the finding names the file), R3 proves the baseline cannot rot, R4 refuses a truncated baseline. The pin builds its own phantom numbers at runtime so the gate does not flag the pin.
+
 ## [0.8.6] - the brute-force lockout nothing called
 
 ### Round 344: a lockout that was reported and never enforced (T1066-VANT-ATHPM)

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * (vant#827) `vant docs-build` rewrote TRACKED docs pages with `writeFileSync`.
+ * (T1033) `vant docs-build` rewrote TRACKED docs pages with `writeFileSync`.
  *
  * `writeFileSync` opens with 'w' - TRUNCATING first - then writes. Any SIGKILL
  * between the two leaves the page EMPTY. Measured on this tree: after one wall
@@ -34,7 +34,7 @@ const PAGE = path.join(ROOT, 'docs', 'reference', 'schema.md');
 
 let passed = 0;
 let failed = 0;
-// (vant#830) ASYNC: a sync runner calls fn(), gets a rejected promise and
+// (T1037) ASYNC: a sync runner calls fn(), gets a rejected promise and
 // reports SUCCESS. Every call site awaits this.
 async function pin(name, fn) {
     try {
@@ -61,7 +61,7 @@ pin('D3 control: a full run stamps every page and leaves no temp file behind', (
     assert.strictEqual(r.status, 0, 'docs-build failed: ' + (r.stderr || '').slice(0, 200));
     assert.ok(/Updated 8 files/.test(r.stdout), 'the run did not stamp the eight frontmatter pages: ' + r.stdout.slice(0, 200));
     assert.strictEqual(fs.statSync(PAGE).size, before.length, 'a full run changed a page it should only re-stamp');
-    // (vant#830) a DELTA, not an absolute: an interrupted run of ANY kind can
+    // (T1037) a DELTA, not an absolute: an interrupted run of ANY kind can
     // leave a stale temp in docs/ (a SIGKILL mid-write is exactly what this file
     // proves cannot corrupt the page), so the pin grades what THIS run adds.
     const now = fs.readdirSync(path.dirname(PAGE)).filter(f => /^\..*\.tmp$/.test(f));
@@ -117,7 +117,7 @@ function killProbe(strategy) {
         }
         fs.writeFileSync(PAGE, original);
         assert.ok(sizes.length > 20, 'the sweep did not run');
-        // (vant#830) the kill probes leave the primitive's OWN documented residue:
+        // (T1037) the kill probes leave the primitive's OWN documented residue:
         // `atomicWriteFile` is temp+fsync+rename, so a SIGKILL between the write
         // and the rename leaves the hidden temp (and never a partial page, which
         // is the property). The suite owns what it spilled - a probe that litters
@@ -129,7 +129,7 @@ function killProbe(strategy) {
         }
     });
 
-    // (vant#830) This pin used to ASSERT that six SIGKILLs catch writeFileSync
+    // (T1037) This pin used to ASSERT that six SIGKILLs catch writeFileSync
     // mid-write. That is a race: when the machine is fast the kill lands after
     // the write and the pin fails for the harness's reason, not the code's (it
     // failed the first time it ever executed, once the runner stopped dropping

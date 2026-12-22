@@ -292,7 +292,7 @@ test('T14 this tree: the measured counts, and the one real gap by name', () => {
     // `timeout: REMOTE_FETCH_TIMEOUT_MS` to network.fetchJson, and the OpenAI
     // embedder's per-call `AbortSignal.timeout(this.timeoutMs)` - two sites
     // that used to carry no deadline at all.
-    // 116 (vant#816): the git CLI fallback in lib/branch.js carries
+    // 116 (T1023): the git CLI fallback in lib/branch.js carries
     // `timeout: 15000`, the last gap the deadline scan reported.
     // 117 (T1043): `_fetchRemote` now chooses between two options objects (the
     // literal-loopback door opts out of the DOMAIN check only), so the same

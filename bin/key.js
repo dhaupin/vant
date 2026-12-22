@@ -110,7 +110,7 @@ if (subcmd === 'split') {
         for (const share of result.shares) {
             const parsed = escrow.parseShare(share);
             const file = path.join(flags.out, 'share-' + parsed.index + '.key');
-            // (vant#827) a SECRET SHARE: a kill between writeFileSync's
+            // (T1033) a SECRET SHARE: a kill between writeFileSync's
             // truncate and its write leaves a partial share, and a share that
             // does not parse is a key nobody can ever reassemble. mode is passed
             // through, because the primitive creates the temp file 0600.
@@ -144,7 +144,7 @@ if (subcmd === 'split') {
             ' of ' + result.total + ' shares (threshold ' + result.threshold + ')');
         if (flags.out) {
             fs.mkdirSync(path.dirname(path.resolve(flags.out)), { recursive: true });
-            // (vant#827) same law: a truncated key file is a lost key
+            // (T1033) same law: a truncated key file is a lost key
             require('../lib/primitives').atomicWriteFile(flags.out, result.keyHex + '\n', { mode: 0o600 });
             fs.chmodSync(flags.out, 0o600);
             console.log('  key: ' + flags.out + ' (mode 0600)');

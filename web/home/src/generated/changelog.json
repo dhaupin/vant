@@ -1,8 +1,23 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 220,
+  "_headingCount": 221,
   "entries": [
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "a citation that does not resolve is a rumour",
+      "sections": [
+        {
+          "name": "Round 345: fifteen comments cited issues that never existed (T1067-VANT-K3PFY)",
+          "items": [
+            "Every phantom reference now names the **task key** of the round that introduced it (`#816/#817` -> `T1023`, `#818` -> `T1024`, ... `#830` -> `T1037`), which is the durable decision record: the key resolves in `labs/TASKS.md` forever, and it cannot be taken by an unrelated issue later.",
+            "`scripts/check-issue-refs.js` is the gate: OFFLINE it compares every reference against `labs/issue-refs.json` (195 verified numbers) and fails an unverified one AND a stale baseline entry; `--update` refreshes the baseline from the API and reports what does not resolve. `npm run lint:issue-refs`, wired into the `ci` job beside the surface census."
+          ]
+        }
+      ]
+    },
     {
       "kind": "release",
       "version": "0.8.6",

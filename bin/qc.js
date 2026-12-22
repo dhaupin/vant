@@ -73,7 +73,7 @@ function configFileSnapshot(file) {
         existed = fs.existsSync(file);
         if (existed) {
             content = fs.readFileSync(file, 'utf8');
-            // (vant#830 follow-up) A restore must preserve the MODE. This file
+            // (T1037 follow-up) A restore must preserve the MODE. This file
             // can hold raw secrets and `saveBrainConfig` pins it 0600; restoring
             // it through atomicWriteFile with no mode recreated it 0644, so every
             // `vant qc` silently DOWNGRADED a credential file's permissions -
@@ -87,7 +87,7 @@ function configFileSnapshot(file) {
     }
     cleanup(() => {
         try {
-            // (vant#827) a RESTORE is an in-place rewrite of a file the run
+            // (T1033) a RESTORE is an in-place rewrite of a file the run
             // modified: a kill mid-write leaves the operator's config truncated,
             // which is worse than the key the check was about.
             if (existed) require('../lib/primitives').atomicWriteFile(file, content, mode ? { mode } : {});

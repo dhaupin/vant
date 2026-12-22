@@ -18,7 +18,7 @@ const fs = require('fs');
 const { execSync } = require('child_process');
 
 const DIR = path.join(__dirname, '..');
-// (vant#830 follow-up) wave 20 (cff2a8c5, vant#277) renamed the repo-root
+// (T1037 follow-up) wave 20 (cff2a8c5, vant#277) renamed the repo-root
 // `test/` to `tests/` and this path was missed: every mode (`vant test`,
 // `vant test core`, `vant test full`) resolved a directory that does not exist,
 // so `full` found no suites at all and `smoke`/`core` reported their five

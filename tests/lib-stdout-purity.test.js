@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * (vant#822) A library must not print to stdout at load: it is the CLI's data channel.
+ * (T1028) A library must not print to stdout at load: it is the CLI's data channel.
  *
  * `lib/compute.js` logged `[COMPUTE] Loaded connector: <lang>` for every
  * connector at module load, on STDOUT. Seven of them, on every CLI that loads

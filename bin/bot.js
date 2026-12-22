@@ -45,7 +45,7 @@ async function main() {
     // Telegram client first, so the operator got an empty stdout and a
     // "[ERROR] Bot failed" line instead of the usage screen. House convention:
     // usage on STDOUT, exit 1.
-    // (vant#821) `--help` is a SUCCESSFUL request: a bare invocation is a
+    // (T1027) `--help` is a SUCCESSFUL request: a bare invocation is a
     // misconfiguration (exit 1), but asking how to use the verb is not, and a
     // script that probes `vant bot --help` must not read a failure.
     const asked = (process.argv[2] || '').toLowerCase();

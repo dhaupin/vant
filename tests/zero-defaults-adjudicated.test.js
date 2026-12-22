@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * (vant#815) The deferred zero-defaults, adjudicated.
+ * (T1022) The deferred zero-defaults, adjudicated.
  *
  * `scripts/scan-zero-defaults.js` has carried a `deferred` table since round 74:
  * sites where `x || DEFAULT` swallows a caller's zero. Ten of them were not
@@ -55,7 +55,7 @@ function pin(name, fn) {
     }
 }
 
-console.log('\n0️⃣  ZERO DEFAULTS ADJUDICATED (vant#815)\n');
+console.log('\n0️⃣  ZERO DEFAULTS ADJUDICATED (T1022)\n');
 
 pin('Z1 cache maxSize 0 caches nothing', () => {
     const c = new Cache({ maxSize: 0 });

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * (round 344, vant#818) THE BRUTE-FORCE LOCKOUT THAT NOTHING CALLED.
+ * (round 344, vant#815) THE BRUTE-FORCE LOCKOUT THAT NOTHING CALLED.
  *
  * `lib/auth.js` kept a durable per-identity lockout (`recordFailedAttempt`,
  * persisted, pinned) and `lib/vaf.js` kept a per-IP block with a 5-minute

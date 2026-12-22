@@ -140,7 +140,7 @@ test('the deferred list is pinned (a new offender cannot join it silently)', () 
     const deferred = allowed.filter((r) => r.decision === 'deferred');
     // 37 -> 36 (vant#588): lib/connectors/node.js stopped reading `timeout ||`
     // - the ceilings are parsed by _positiveInt, so the deferred entry retired.
-    // 36 -> 26 (vant#815): ten rows were adjudicated rather than deferred -
+    // 36 -> 26 (T1022): ten rows were adjudicated rather than deferred -
     // every one of them a cap, a lifetime, a depth, a session ttl or an id
     // budget whose zero is the STRICTEST setting, so `||` flipped it back to
     // the permissive default. They are `??` now and their rows are retired.
@@ -179,7 +179,7 @@ test('escrow keeps `defaultBudget: 0` (the fail-open the issue names)', () => {
     }
 });
 
-// (vant#820) THE RATE FAMILY AND THE CALL FORM. The scanner's cue vocabulary
+// (T1026) THE RATE FAMILY AND THE CALL FORM. The scanner's cue vocabulary
 // lacked `window`/`rate`, and a numeric HELPER CALL after `||` was invisible
 // (the regex only knew literals, booleans and identifiers). Both are why
 // `maxPerMinute || envInt(process.env.VANT_QOS_MAX_PER_MINUTE, 60)` - a freeze

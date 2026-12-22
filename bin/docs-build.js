@@ -74,7 +74,7 @@ function updateDocsVersion(version) {
       content = content.replace(/^---\n/, `---\nversion: ${version}\n`);
     }
     
-    // (vant#827) ATOMIC: this rewrites TRACKED files in place. `writeFileSync`
+    // (T1033) ATOMIC: this rewrites TRACKED files in place. `writeFileSync`
     // opens with 'w' (truncate) and then writes, so a SIGKILL between the two -
     // a smoke watchdog deadline, a `timeout`, a killed CI shard - leaves the
     // page EMPTY. Measured: docs/reference/schema.md at 0 bytes after one
