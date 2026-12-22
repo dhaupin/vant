@@ -160,12 +160,11 @@ export function catalogResponse(): Response {
 function safeUpstreamCode(body: unknown): string | null {
   if (!isRecord(body)) return null;
   const err = body.error;
-  if (typeof err === "string" && SAFE_CODE.test(err)) return err;
-  if (isRecord(err)) {
-    if (typeof err.code === "string" && SAFE_CODE.test(err.code)) return err.code;
-    if (isRecord(err.data) && typeof err.data.code === "string" && SAFE_CODE.test(err.data.code)) {
-      return err.data.code;
-    }
+  if (typeof err === "string") return SAFE_CODE.test(err) ? err : null;
+  if (!isRecord(err)) return null;
+  const data = isRecord(err.data) ? err.data : {};
+  for (const candidate of [err.reasonCode, err.code, data.reasonCode, data.code]) {
+    if (typeof candidate === "string" && SAFE_CODE.test(candidate)) return candidate;
   }
   return null;
 }

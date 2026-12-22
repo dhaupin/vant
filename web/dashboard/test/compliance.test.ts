@@ -105,14 +105,13 @@ describe("compliance pack contract", () => {
     expect(checked.pack.id).toBe(packJson.name);
     expect(checked.pack.controls).toHaveLength(3);
     const queries = checked.pack.controls.flatMap((control) => control.queries);
-    expect(queries).toHaveLength(5);
+    expect(queries).toHaveLength(4);
     for (const query of queries) {
       expect(READ_ONLY_TOOLS).toContain(query.tool);
     }
     expect(queries.map((query) => query.tool)).toEqual([
       "vant_vaf_status",
       "qos_status",
-      "vant_health",
       "vant_audit_list",
       "guest_list",
     ]);
@@ -210,7 +209,6 @@ describe("GET /api/compliance", () => {
     expect((packs[0].controls as JsonRecord[])[0].queries).toEqual([
       { id: "vaf-posture", tool: "vant_vaf_status" },
       { id: "qos-posture", tool: "qos_status" },
-      { id: "pod-health", tool: "vant_health" },
     ]);
   });
 });
@@ -240,7 +238,7 @@ describe("GET /api/compliance/export", () => {
     expect(raw).not.toContain("test-token-value");
     expect(raw).not.toContain("pod.example");
 
-    expect(calls).toHaveLength(5);
+    expect(calls).toHaveLength(4);
     for (const call of calls) {
       expect(call.url).toBe("https://pod.example/mcp/exec");
       expect(call.headers.get("Authorization")).toBe("Bearer test-token-value");
@@ -251,11 +249,10 @@ describe("GET /api/compliance/export", () => {
     expect(calls.map((call) => call.body.tool)).toEqual([
       "vant_vaf_status",
       "qos_status",
-      "vant_health",
       "vant_audit_list",
       "guest_list",
     ]);
-    expect(calls[3].body.args).toEqual({ limit: 25 });
+    expect(calls[2].body.args).toEqual({ limit: 25 });
 
     const firstQuery = ((body.controls as JsonRecord[])[0].queries as JsonRecord[])[0];
     expect(firstQuery).toMatchObject({ id: "vaf-posture", tool: "vant_vaf_status", ok: true });
@@ -347,8 +344,37 @@ describe("GET /api/compliance/export", () => {
     );
     expect(rpcRefusal.res.status).toBe(403);
     expect(rpcRefusal.body.error).toBe(CODES.UPSTREAM_REFUSED);
+    expect(String(rpcRefusal.body.detail)).toContain("PERMISSION_DENIED");
     expect(JSON.stringify(rpcRefusal.body)).not.toContain("keep this private");
     expect(JSON.stringify(rpcRefusal.body)).not.toContain("token-value");
+
+    const podRefusal = (status: number, message: string, reasonCode: string) => () =>
+      new Response(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          error: { code: -32600, message, reasonCode },
+          id: null,
+        }),
+        { status },
+      );
+
+    const realPodRefusal = await run(
+      "case-pod",
+      podRefusal(403, "guest management is admin-only — a guest can never manage guests", "E_GUEST_ADMIN"),
+    );
+    expect(realPodRefusal.res.status).toBe(403);
+    expect(realPodRefusal.body.error).toBe(CODES.UPSTREAM_REFUSED);
+    expect(String(realPodRefusal.body.detail)).toContain("E_GUEST_ADMIN");
+    expect(JSON.stringify(realPodRefusal.body)).not.toContain("guest management is admin-only");
+
+    const operatorRefusal = await run(
+      "case-operator",
+      podRefusal(200, 'operator seat does not allow "vant_health"', "E_OPERATOR_TOOL_DENIED"),
+    );
+    expect(operatorRefusal.res.status).toBe(403);
+    expect(operatorRefusal.body.error).toBe(CODES.UPSTREAM_REFUSED);
+    expect(String(operatorRefusal.body.detail)).toContain("E_OPERATOR_TOOL_DENIED");
+    expect(JSON.stringify(operatorRefusal.body)).not.toContain("operator seat does not allow");
 
     const badShape = await run("case-shape", () => new Response("not json", { status: 200 }));
     expect(badShape.res.status).toBe(502);

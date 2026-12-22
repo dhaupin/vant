@@ -22,5 +22,5 @@ The sync checks every manifest with the contract validator, then writes `web/das
 ## Add a pack
 
 1. Make `public/<kebab-name>/` with `pack.json` and a data-only `evidence.mjs`.
-2. Use only tools on the contract's read-only allowlist and at most 8 queries per pack.
+2. Use only tools that are on the contract's read-only allowlist and allowed by the operator seat (for example, not `vant_health`), because the dashboard export runs with an operator seat. Keep at most 8 queries per pack.
 3. Run the packstruct lint, the dashboard compliance tests, and the sync script. The sync refuses a manifest that fails the contract validator.

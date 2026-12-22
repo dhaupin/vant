@@ -3,9 +3,11 @@
  *
  * This file is the default-export entry that `packstruct lint --deep`
  * probes. It maps selected ISO/IEC 27001:2022 Annex A controls to
- * allow-listed read-only pod evidence queries. The pod remains the
- * authority for enforcement and audit, and an export of this evidence
- * is self-attested, not a compliance certificate.
+ * allow-listed read-only pod evidence queries. Every query names a tool
+ * the operator seat allows, because the dashboard export control runs
+ * with an operator seat. The pod remains the authority for enforcement
+ * and audit, and an export of this evidence is self-attested, not a
+ * compliance certificate.
  */
 export default {
   schema: "vant-compliance-pack/1",
@@ -27,7 +29,6 @@ export default {
       queries: [
         { id: "vaf-posture", tool: "vant_vaf_status", args: {} },
         { id: "qos-posture", tool: "qos_status", args: {} },
-        { id: "pod-health", tool: "vant_health", args: {} },
       ],
     },
     {

@@ -27,11 +27,6 @@
                 "id": "qos-posture",
                 "tool": "qos_status",
                 "args": {}
-              },
-              {
-                "id": "pod-health",
-                "tool": "vant_health",
-                "args": {}
               }
             ]
           },
