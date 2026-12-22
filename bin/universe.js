@@ -36,8 +36,9 @@ const universeFlag = uiIdx !== -1 ? args[uiIdx + 1] : undefined;
 const positionals = args.filter((a, i) =>
     !a.startsWith('-') && (i === 0 || args[i - 1] !== '--universe'));
 
-if (args.includes('-h') || args.includes('--help') || positionals.length === 0) {
-    console.log(`Vant Universe — genesis snapshots + stored scenario manifests (U1/U2, prd-universe.md)
+const _wantsHelp = args.includes('-h') || args.includes('--help');
+if (_wantsHelp || positionals.length === 0) {
+    const usage = ` — genesis snapshots + stored scenario manifests (U1/U2, prd-universe.md)
 
 Usage:
   vant universe snapshot <name> [--json]        Derive world snapshot (seed, cells, fingerprint)
@@ -61,7 +62,13 @@ Options:
   --json                   Machine-readable output
 
 Exit codes: 0 ok · 1 typed lib error (code on stderr) · 2 usage error
-`);
+`;
+    // (T1060) A machine-output request that cannot be honoured is a USAGE ERROR,
+    // not a success: `--json` with no verb used to print this banner on stdout
+    // and exit 0, so `vant <verb> --json | jq` parsed prose and a script read
+    // the failure as success. `-h`/`--help` still answers on stdout with 0.
+    if (jsonOut && !_wantsHelp) { console.error(usage); process.exit(2); }
+    console.log(usage);
     process.exit(0);
 }
 

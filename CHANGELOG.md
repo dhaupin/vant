@@ -4,6 +4,24 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - a machine-output request answered with prose and a success code
+
+### Round 339: `--json` with no verb is a usage error (T1060-VANT-K8W2D)
+
+A sweep of every routed verb whose bin advertises `--json` (29 routes, each run as `vant <verb> --json`) found three that answered with their usage banner on **stdout** and exit **0**:
+
+```
+vant export   --json  ->  "Vant Export - Provenance / Compliance Bundle ..."   rc=0
+vant universe --json  ->  "Vant Universe - genesis snapshots ..."              rc=0
+vant scenario --json  ->  "Vant Scenario - governance playbook ..."            rc=0
+```
+
+A script doing `vant universe --json | jq` parsed prose, and the exit status told it the request had succeeded - the round-186h class (a documented machine-readable mode that is not machine-readable) wearing a success code. Each of the three bins even documents the contract it broke, in its own banner: `Exit codes: 0 ok · 1 typed lib error (code on stderr) · 2 usage error`.
+
+A `--json` request that cannot be honoured is now a usage error: the banner goes to **stderr** and the process exits **2**, so a parser sees an empty stream instead of prose. `-h`/`--help` and a bare invocation are still the help door (stdout, exit 0) - that convention is pinned by `cli-smoke` for every CLI and did not move.
+
+Pins: `tests/cli-json-mode-truth.test.js` J1-J3 (all three bins refuse; `universe status --json` still answers JSON), J4 the help-door control, J5 a structural guard so a new `--json` bin cannot reintroduce the shape.
+
 ## [0.8.6] - the READ canon lived in two files, and the guest schema advertised its vocabulary twice
 
 ### Round 338: one vocabulary per concept (T1059-VANT-Q2P4N)

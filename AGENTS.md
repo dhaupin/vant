@@ -3833,3 +3833,13 @@ A mechanical hunt for one shape - a string table that exists in more than one pl
 Laws: a duplicated table is only dangerous when it decides something, so hunt by content and then judge by role. And when two copies are currently identical, the pin that matters is the STRUCTURAL one (no third copy; the enum IS the list) - the behavioural pins are controls, and the header must say so rather than claiming a discrimination the tree cannot show. The mechanical hunt is worth keeping: `sort(contents) -> files` over array literals found this class in seconds, twice in two rounds.
 
 Not unified, deliberately: `lib/tmp.js` keeps its own smaller space-API vocabulary (`read/get/list/ls/load/peek` + `put/clear/cacheGet/...`) because its domain is the tmp space, not operations. The structural guard measures overlap (ten or more canon verbs) rather than the first four words, so a legitimate smaller vocabulary is not flagged.
+
+## Discovery: 2026-12-21 - Round 339 (a machine-output request answered with prose and a success code)
+
+A sweep of every routed verb whose bin advertises `--json` - parse `bin/vant.js`'s route map, run `vant <verb> --json`, then `JSON.parse` stdout - found three that answered with their usage banner on stdout and exit 0: `export`, `universe`, `scenario`. A script doing `vant universe --json | jq` parsed prose, and the exit status said the request had succeeded. Each of the three bins documents the contract it broke in its own banner: `Exit codes: 0 ok · 1 typed lib error · 2 usage error`.
+
+A `--json` request that cannot be honoured is a usage error now: banner to stderr, exit 2, so a parser sees an empty stream rather than prose. The help door did not move - `-h`/`--help` and a bare invocation stay stdout + exit 0, because that is a successful request for help and `cli-smoke` pins it for every CLI. The distinction is the whole fix: **"I asked for help" and "I asked for data" are different requests, and only one of them can be answered by a banner.**
+
+Laws: when a bin advertises a machine-readable mode, grade the mode, not the flag's presence in the source - run it and parse stdout. And a usage screen is only a success for a caller who asked for help; the same bytes with `--json` on the command line are a refusal, and a refusal with exit 0 is the verdict-surface class this tree keeps finding.
+
+Method note: the first sweep (by FILE name, `bin/<name>.js --json`) reported `mesh-status` as an unknown command, which is correct - the routed verb is `vant mesh` (`mesh: 'mesh-status.js'`). Sweep by ROUTE, not by file, or the sweep invents findings about names no user types.

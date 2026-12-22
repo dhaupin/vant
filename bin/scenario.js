@@ -41,8 +41,9 @@ for (let i = 0; i < args.length; i++) {
     positionals.push(args[i]);
 }
 
-if (args.includes('-h') || args.includes('--help') || positionals.length === 0) {
-    console.log(`Vant Scenario — governance playbook (U3, prd-universe.md)
+const _wantsHelp = args.includes('-h') || args.includes('--help');
+if (_wantsHelp || positionals.length === 0) {
+    const usage = ` — governance playbook (U3, prd-universe.md)
 
 Usage:
   vant scenario crew <name> [--agents N] [--budget N] [--json]
@@ -59,7 +60,13 @@ The gates are real:
   • task closeout → QUORUM vote (complete/incomplete); no single-agent bless
 
 Exit codes: 0 ok · 1 typed lib error (code on stderr) · 2 usage error
-`);
+`;
+    // (T1060) A machine-output request that cannot be honoured is a USAGE ERROR,
+    // not a success: `--json` with no verb used to print this banner on stdout
+    // and exit 0, so `vant <verb> --json | jq` parsed prose and a script read
+    // the failure as success. `-h`/`--help` still answers on stdout with 0.
+    if (jsonOut && !_wantsHelp) { console.error(usage); process.exit(2); }
+    console.log(usage);
     process.exit(0);
 }
 
