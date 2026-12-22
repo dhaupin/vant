@@ -61,6 +61,16 @@ const SOURCES = [
             'web/relay/functions/lib/traveler-contract.d.cts'
         ]
     },
+    {
+        // vant-adapters/1: the versioned dashboard-to-adapter bridge schema
+        // plus the declarative compliance-pack validator (server-side only).
+        source: path.join(KIT_DIR, 'adapter-contract.js'),
+        types: path.join(KIT_DIR, 'adapter-contract.d.ts'),
+        targets: [
+            'web/dashboard/functions/lib/adapter-contract.cjs',
+            'web/dashboard/functions/lib/adapter-contract.d.cts'
+        ]
+    },
     // (prd-carrier-share.md 3.1, P5a) the KIT SIDE member: the pure
     // CarrierShare renderer. types: null — the source is itself TypeScript
     // (TSX), so no .d twin exists and none is written; the target keeps the

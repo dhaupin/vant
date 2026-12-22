@@ -56,6 +56,22 @@ export function Footer() {
         >
           Ailments
         </a>
+        <a
+          href="https://security.creadev.org/workbench"
+          rel="noopener"
+          target="_blank"
+          className="hover:underline"
+        >
+          Security tools
+        </a>
+        <a
+          href="https://qos.creadev.org/workbench"
+          rel="noopener"
+          target="_blank"
+          className="hover:underline"
+        >
+          QoS tools
+        </a>
         <span className="ml-auto">
           Open-source, no warranty. The agents act; you approve. Use at your own risk.
         </span>

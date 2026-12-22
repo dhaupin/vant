@@ -18,6 +18,15 @@ This folder ships the Cloudflare Pages **Worker functions** that make the dashbo
 
 The bridge resolves the property from `?p=<id>` (default `local`) and looks up `VANT_PROPERTY_<ID>_ORIGIN`. The upstream path keeps other query parameters but strips `p` and `h`. The bridge forwards the caller's `Authorization` value or uses the server-side bound token. It sets `Content-Type: application/json` on POSTs so the pod accepts the body. `VANT_EDGE_RATE_PER_MIN` (default 120) limits requests per client IP and scope. `VANT_BRIDGE_TIMEOUT_MS` (default 10000) bounds non-stream upstream calls. A per-property breaker opens after 5 consecutive failures for 15 seconds, then allows a half-open probe; 4xx answers count as a reachable pod.
 
+### Compliance evidence routes
+
+These routes serve the read-only adapter proof (ADR 0011, contract `vant-adapters/1`). The pod remains the authority for data, permissions, policy, and audit. Packs are declarative data in `compliance-packs/`; a bundled copy with a `.sha256` pin ships as `functions/lib/compliance-packs.json` and is refreshed with `node compliance-packs/sync.mjs`.
+
+| Route | Auth | What it does |
+|-------|------|--------------|
+| `GET /api/compliance` | Public | Lists installed declarative packs, their controls and standard mapping, and the read-only adapter capabilities. Never returns pod origins, tokens, or secrets. |
+| `GET /api/compliance/export?pack=<id>&p=<id>` | Pod token or bound seat, like the bridge routes | Runs only the pack's allow-listed read-only evidence queries through the pod's `/mcp/exec` endpoint with the resolved pod token. Enforces the edge rate limit, the per-property breaker, the query cap (8), the response cap (64 KiB), the 8 second timeout, and the read-only tool allowlist. Returns a self-attested export with a `sha256:` digest over canonical JSON and `Cache-Control: no-store`. GET only; never writes policy. Typed refusals: `E_ADAPTER_PROPERTY_INVALID` 400, `E_PACK_ID_INVALID` 400, `E_PACK_UNKNOWN` 404, `E_ADAPTER_PROPERTY_UNCONFIGURED` 503, `E_ADAPTER_NO_TOKEN` 401, `E_BRIDGE_BREAKER` 503, `E_PACK_SHAPE` 500, `E_ADAPTER_TOOL_REFUSED` 500, `E_ADAPTER_UPSTREAM_REFUSED` 403, `E_ADAPTER_UPSTREAM_ERROR` 502, `E_ADAPTER_UPSTREAM_SHAPE` 502, `E_ADAPTER_RESPONSE_TOO_LARGE` 502, `E_ADAPTER_UNREACHABLE` 502. |
+
 ### Dashboard account and session routes
 
 The account layer uses the `BOLETE_KV` binding. Missing bindings or settings return typed errors, never fake successes. The first verified account bootstraps as admin; later accounts are viewers. `BOLETE_ADMIN_ACCOUNT` pins a deterministic admin instead of relying on that race.
@@ -94,7 +103,7 @@ Provider mode currently reports capability data only; this folder mounts no slot
 
 - Bindings and settings live in Pages settings only. The repo ships no Wrangler file. Missing pieces return typed states (503), never fake successes.
 - Tokens bound to an account session live on the server side only. The browser holds the opaque session id in an HttpOnly cookie. Tokens are forwarded upstream and never logged.
-- Ledger rows contain a kind and safe detail only: no emails, tokens, or session ids. Writes are best-effort by design; a ledger failure never fails the request it observes. Rows expire after two weeks in KV.
+- Ledger rows contain a kind and safe detail only: no emails, tokens, or session ids. Writes are best-effort by design; a ledger failure never fails the request it observes. Rows expire after two weeks in KV. The compliance adapter records `adapter.export` and `adapter.refused` rows with the pack id, property id, status, and code only.
 - An active bound operator seat wins over an old tab's guest token. A later guest bind clears the operator seat. Viewer accounts never see operator controls, and the server enforces the same rule.
 - No atomic KV operations exist in this shape. When `BOLETE_ADMIN_ACCOUNT` is unset, concurrent first verifies resolve last-writer-wins to one bootstrap admin, as stated in the PRD. Set `BOLETE_ADMIN_ACCOUNT` for a deterministic admin.
 

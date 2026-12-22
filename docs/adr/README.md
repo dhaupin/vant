@@ -27,6 +27,7 @@ These records cover security choices that `lib/` already enforces. Each one cite
 | 0008 | [Ingested content crosses a door as an explicit carrier](0008-taint-carrier-at-the-door.md) | accepted | Outside content carries its provenance in a shape that survives JSON, and a tainted value cannot authorise. |
 | 0009 | [A freshness decision that cannot be trusted refuses](0009-fail-closed-clock.md) | accepted | The guard samples wall against monotonic time before it answers, and a jump or a future stamp refuses. |
 | 0010 | [A skipped test carries a name, a reason and a clock](0010-quarantine-with-a-clock.md) | accepted | A quarantine needs an owner, a reason and an expiry, and the gate that checks them runs in CI. |
+| 0011 | [The dashboard stays a viewer and adapters export evidence from the pod](0011-dashboard-viewer-server-adapters.md) | accepted | Server-side read-only adapters and declarative evidence packs sit behind a versioned contract, and the pod keeps authority. |
 
 ## How to add a record
 

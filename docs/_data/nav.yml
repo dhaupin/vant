@@ -405,6 +405,8 @@
     url: /vant/adr/0009-fail-closed-clock
   - title: 0010 Quarantine with a clock
     url: /vant/adr/0010-quarantine-with-a-clock
+  - title: 0011 Dashboard viewer and server adapters
+    url: /vant/adr/0011-dashboard-viewer-server-adapters
   - title: Template
     url: /vant/adr/template
 

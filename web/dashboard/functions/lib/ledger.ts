@@ -33,7 +33,9 @@ export type LedgerKind =
   | "auth.seat.guest.bound"
   | "auth.seat.guest.refused"
   | "bridge.refused"
-  | "bridge.unreachable";
+  | "bridge.unreachable"
+  | "adapter.export"
+  | "adapter.refused";
 
 export interface LedgerEvent {
   at: number;

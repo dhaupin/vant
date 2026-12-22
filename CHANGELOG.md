@@ -4,6 +4,20 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - the dashboard stays a viewer, and packs list evidence instead of policy
+
+### Round 343: read-only compliance adapters, declarative evidence packs, and the viewer contract (T1065-VANT-28CM4)
+
+The dashboard now has a server-side adapter boundary (ADR 0011) without becoming a policy engine:
+
+- **Versioned contract.** `web/kit/contracts/adapter-contract.js` defines `vant-adapters/1`: one upstream endpoint (`/mcp/exec`), a fixed read-only tool allowlist, egress limits (8 queries, 64 KiB response cap, 8 second timeout, no retries), typed refusal codes, and a declarative pack validator. `scripts/vendor-relay-kit.js` vendors a byte-identical copy into `web/dashboard/functions/lib/adapter-contract.cjs` with `.sha256` pins, like the traveler contract.
+- **Declarative packs.** `compliance-packs/public/iso27001-baseline/` maps three ISO/IEC 27001:2022 Annex A controls to five read-only evidence queries. It lives outside the crashtest `packs/` directory. `packstruct lint compliance-packs/ --deep` passes, the contract validator refuses functions, unknown fields, write tools, duplicate ids, and excess queries with `E_PACK_SHAPE`, and `compliance-packs/sync.mjs` writes the bundle plus its `.sha256` pin. Root scripts `compliance:lint` and `compliance:sync` run both.
+- **Read-only routes.** `GET /api/compliance` lists installed packs and adapter capabilities without origins or tokens. `GET /api/compliance/export?pack=<id>&p=<property>` resolves the pod token and origin server-side, runs only allow-listed read-only tools, enforces the edge rate limit, the per-property breaker, and the egress caps, records `adapter.export` or `adapter.refused` in the ledger, and returns a self-attested export with a `sha256:` digest over canonical JSON and `Cache-Control: no-store`. Failures are typed refusals.
+- **Viewer card and links.** The Connections module shows installed packs, their controls, the tools each uses, and an operator-seat export control; non-operator seats see why export is unavailable. VAF, QoS, and the footer link to the published `@creadev.org/security@0.3.5` and `@creadev.org/qos@0.3.5` workbenches, which the dashboard adapter also uses server-side.
+- **Docs.** ADR 0011 records the boundary, the ADR index and nav count eleven records, and `docs/dashboard/modules.md` and `web/dashboard/functions/README.md` describe the routes and seat rules.
+
+Pins: `web/dashboard/test/compliance.test.ts` (10) covers contract validation, pack/bundle parity, catalog, export digest, read-only calls, typed refusals, breaker, and rate limit; `web/dashboard/test/compliance-module.test.tsx` (3) covers the card states. Checks: dashboard typecheck, Vitest, production build, ADR/test gates, vendor and pack sync checks, packstruct lint, changelog parity, docs gates, and browser review of the Connections card and footer at desktop and mobile widths.
+
 ## [0.8.6] - the wall's five reds: two were mine, three were stale exams
 
 ### Round 342: the wall goes green on a reused checkout (T1063-VANT-B5H8W, T1064-VANT-Y3N6P)

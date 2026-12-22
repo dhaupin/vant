@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "name": "iso27001-baseline",
+  "description": "Declarative evidence map for selected ISO/IEC 27001:2022 controls. It names read-only pod evidence queries and never enforces policy.",
+  "version": "0.1.0",
+  "entry": "evidence.mjs"
+}

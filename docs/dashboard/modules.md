@@ -409,9 +409,10 @@ For setup paths by audience, start with [Dashboard](/vant/dashboard/), [Dashboar
 
 - Route: `/connections`
 - Reads: `vant_remote_listProviders`, `vant_connector_list`, and `vant_sync_status`. Shows remote providers, connectors, and sync status with provider count.
-- Writes: none on this page. Connection and sync writes stay in the Tools explorer with review and confirm.
-- Seat: read-only page for an operator seat; non-operator seats see a gate or notice. Writes named here need an operator seat on Tools.
-- Help markers: each section heading, empty state, and refresh.
+- Compliance evidence: `GET /api/compliance` lists the installed declarative packs from `compliance-packs/` and the `vant-adapters/1` adapter capabilities. `GET /api/compliance/export?pack=<id>` runs the pack's allow-listed read-only evidence queries with the active pod seat and returns a digest-stamped export. A pack never enforces policy, and an export is self-attested, not a compliance certificate.
+- Writes: none on this page. Connection and sync writes stay in the Tools explorer with review and confirm. Evidence export is read-only and never changes policy.
+- Seat: read-only page for an operator seat; non-operator seats see a gate or notice. Evidence export needs an admin account with an operator seat. Writes named here need an operator seat on Tools.
+- Help markers: each section heading, empty state, refresh, the compliance card, the export button, and the export result.
 
 ### Files
 

@@ -385,6 +385,27 @@ function QosBody() {
           in the pod host configuration, then refresh this page.
         </p>
       </section>
+
+      <section className="mt-6 min-w-0 rounded-lg border border-line bg-surface p-4 text-sm">
+        <h2 className="font-semibold">
+          <Help text="The Creadev QoS library is published on npm as @creadev.org/qos. Its workbench runs retry, timeout, circuit breaker, bulkhead, and throttling examples in your browser.">
+            Shared open-source QoS tools
+          </Help>
+        </h2>
+        <p className="mt-1 text-ink-soft">
+          The Creadev QoS library packages retry, timeout, circuit breaker, bulkhead,
+          and throttling primitives on their own.{" "}
+          <a
+            href="https://qos.creadev.org/workbench"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-accent hover:underline"
+          >
+            Open the Creadev QoS workbench
+          </a>{" "}
+          to try them in your browser.
+        </p>
+      </section>
     </div>
   );
 }
