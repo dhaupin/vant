@@ -4,6 +4,17 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - the middleware believed the client about who it was
+
+### Round 348: a spoofed header chose the client identity (T1070-VANT-2QPWE)
+
+`lib/vaf.js` resolved the client from `x-forwarded-for` FIRST, so on any deployment that did not strip the header a caller could mint a fresh rate-limit bucket per request (the budget bounded nothing) and aim a block at a third party's address. The MCP door's limiter had learned this in round 20 and opted in explicitly (`VANT_MCP_TRUST_PROXY`); the embedded middleware never did, and the two surfaces had two answers to one question.
+
+- `vaf.getClientAddress(req)` is now the ONE decision: the SOCKET peer unless the deployment opts into a trusted proxy (`VANT_TRUST_PROXY=1`, with `VANT_MCP_TRUST_PROXY` kept as its alias so existing deployments keep their behaviour). `lib/mcp.js`'s limiter calls the same helper, so the surfaces cannot drift.
+- `docs/runtime/mcp.md` claimed the door was "not wired to the `Auth` lockout" - false since round 344 - and now states the block, the 403 and `vant vaf unblock <ip>`.
+- Pins: `tests/proxy-trust-address.test.js` (6) - a spoofed header is ignored, a block on the socket address still refuses the REAL middleware, the opt-in trusts the left-most hop, the alias works, the limiter asks the shared helper, and the page tells the truth. `tests/vaf-blocked-contract.test.js` names its address on the socket (its fixture used the header, which is the mechanism this round removed).
+- Found while wiring it: `V` was not in scope inside the door's limiter (`require('./vaf')` lives in another function), so the first version threw `ReferenceError: V is not defined` on every rate-limited request and hung the door - caught by the neighbour batch, not by a pin.
+
 ## [0.8.6] - a refusal that cannot name its own escape hatch
 
 ### Round 347: the REST door's block answered a generic sentence (T1069-VANT-X2CXE)
