@@ -3820,3 +3820,16 @@ The existing parity pin (E14) asked only whether the scanner's ids existed in th
 Laws: when the same table lives in N places, pin the SET, not the subset, and pin it in every direction. And check the heuristic's floor before trusting it for a shape: a dotted token never produces a long enough run, so "the entropy check covers it" is false for exactly the credentials that are split into segments.
 
 Also worth knowing: `lib/egress-filter.js` has ONE production wire (`lib/embedders/openai.js` `filterBody`). It is not dead, but it is not the request-layer wall either - `lib/network.js` does not call it. A future round that expects every outbound request to pass the credential filter should start by measuring that.
+
+## Discovery: 2026-12-21 - Round 338 (the READ canon lived in two files; the schema re-typed its own vocabulary)
+
+A mechanical hunt for one shape - a string table that exists in more than one place - produced fourteen candidates across `lib/` (an array literal of three or more quoted strings, grouped by sorted contents, reported when it appears in two files). Two of them decide a verdict, and those are the ones that matter:
+
+- `lib/rls.js` and `lib/system.js` each declared the same sixteen-verb READ canon. They were **identical** the day this was written, and that is exactly the state that hides the next drift: one verb added to one copy makes `vant rls allow <verb>` and `vant system allow <verb>` disagree about the same word, and round 9 exists because a verdict surface that fails open on an unclassified verb is not a gate.
+- `lib/mcp.js`'s `guest_issue` schema re-typed `guests.ROLES` and `guests.TRUST_LEVELS` as enum literals. A role added to the door would be refused by the schema that advertises it (or advertised and then silently downgraded by `issue()`'s `ROLE_CAPS[role] ? role : 'human'` fallback).
+
+`lib/op-vocab.js` owns the canon now (`READ_OPS`, `WRITE_OPS`, `classify`, `isRead`), both surfaces require it, and the schema derives both enums. The surfaces keep their DIFFERENT defaults on purpose - rls maps an unknown word to the stricter WRITE mode, system refuses it - which is a decision, not a drift, and the pin grades both so a "unification" cannot quietly pick one.
+
+Laws: a duplicated table is only dangerous when it decides something, so hunt by content and then judge by role. And when two copies are currently identical, the pin that matters is the STRUCTURAL one (no third copy; the enum IS the list) - the behavioural pins are controls, and the header must say so rather than claiming a discrimination the tree cannot show. The mechanical hunt is worth keeping: `sort(contents) -> files` over array literals found this class in seconds, twice in two rounds.
+
+Not unified, deliberately: `lib/tmp.js` keeps its own smaller space-API vocabulary (`read/get/list/ls/load/peek` + `put/clear/cacheGet/...`) because its domain is the tmp space, not operations. The structural guard measures overlap (ten or more canon verbs) rather than the first four words, so a legitimate smaller vocabulary is not flagged.

@@ -60,6 +60,10 @@ const BASELINE_UNREACHED = [
     'lib/adapters/mycelium.js',
     'lib/adapters/sidecar.js',
     'lib/adapters/synmergia-leisure.js',
+    // T1059: a pure vocabulary (two frozen string lists + a classify function).
+    // Nothing to attack: the value IS the list, and the pins that matter are
+    // shape guards (tests/vocabulary-drift.test.js V1-V6).
+    'lib/op-vocab.js',
     'lib/audit-report.js',
     'lib/boost.js',
     'lib/brain-checksums.js',

@@ -4,6 +4,25 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - the READ canon lived in two files, and the guest schema advertised its vocabulary twice
+
+### Round 338: one vocabulary per concept (T1059-VANT-Q2P4N)
+
+A mechanical hunt for string tables that exist in more than one place (fourteen candidates across `lib/`) found two that decide a verdict:
+
+```
+lib/rls.js     READ_OPS  (16 verbs)  -> which habitat MODE a word gets
+lib/system.js  READ_OPS  (16 verbs)  -> whether a word is KNOWN at all
+lib/mcp.js     guest_issue schema: enum ['observer','human','agent'] and ['high','medium','low','none']
+lib/guests.js  ROLES, TRUST_LEVELS   -> what the door actually accepts
+```
+
+The two canons were identical the day this was written, which is the state that hides the next drift: a verb added to one and not the other makes `vant rls allow <verb>` and `vant system allow <verb>` disagree about the same word, and round 9 exists because a verdict surface that fails OPEN on an unclassified verb is not a gate. The schema enums were the same hazard in the other direction - a role added to `lib/guests.js` would be refused by the schema that advertises it.
+
+`lib/op-vocab.js` now owns the canon (`READ_OPS`, `WRITE_OPS`, `classify`, `isRead`), both surfaces require it, and the `guest_issue` schema derives both enums from `guests.ROLES` / `guests.TRUST_LEVELS`. The two surfaces keep their DIFFERENT defaults on purpose - rls maps an unknown word to the stricter WRITE mode, system refuses it - and the pin grades both.
+
+Pins: `tests/vocabulary-drift.test.js` V1-V6. Only V6 (the structural guard against a third copy) fails against the pre-fix tree, and the header says so: the rest are controls proving the unification moved no verdict.
+
 ## [0.8.6] - three copies of the credential table, three different sets, and no JWT in any of them
 
 ### Round 337: one credential table, three wires (T1058-VANT-J7M5V)

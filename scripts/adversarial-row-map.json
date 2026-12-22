@@ -827,6 +827,14 @@
         "at": "2026-12-21",
         "why": "no shipped pack attacks the seal-time credential scan; it reads the plaintext a stone would carry and refuses on a known shape. T1058 pins the table parity (egress/scanner/stone carry one set) and the JWT shape across all three: tests/egress-filter.test.js E19-E21, tests/stone-secrets* pins the refusal"
       }
+    },
+    "lib/op-vocab.js": {
+      "class": "authz",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-21",
+        "why": "a pure vocabulary (frozen READ_OPS/WRITE_OPS + classify). No pack attacks a string list; the verdict surfaces that consume it are the surfaces, and round 9 already has a crashtest home (packs/public/vant-verdict-surfaces). T1059 pins the shared decisions and keeps a third copy from appearing: tests/vocabulary-drift.test.js V1-V6"
+      }
     }
   }
 }

@@ -1,8 +1,20 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 214,
+  "_headingCount": 215,
   "entries": [
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the READ canon lived in two files, and the guest schema advertised its vocabulary twice",
+      "sections": [
+        {
+          "name": "Round 338: one vocabulary per concept (T1059-VANT-Q2P4N)",
+          "items": []
+        }
+      ]
+    },
     {
       "kind": "release",
       "version": "0.8.6",
