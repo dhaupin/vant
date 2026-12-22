@@ -4,6 +4,33 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - two validators let their own arguments switch them off
+
+### Round 336: the legal lookup and the word-stacking threshold (T1057-VANT-9QT3C)
+
+Both functions are public `lib/` exports with no in-tree caller, which is why neither defect had ever been exercised. Both are reachable by any library consumer, and by the model-output law any future tool that forwards a model's text to them is forwarding untrusted input.
+
+`legal.getLegalText(section)` interpolated the section straight into a `RegExp`:
+
+```
+getLegalText('(')  ->  THREW SyntaxError: Invalid regular expression: ... Unterminated group
+getLegalText('.*') ->  read as a wildcard
+getLegalText('1')  ->  could return §10's text (the trailing [\s\w]* absorbed the next digit)
+```
+
+A lookup whose every other answer is a coded object threw a raw compiler error at its caller, and the prefix collision is the quieter half: a caller asking for one section could be handed another's text. The label is escaped now (it is data, never a pattern), bounded to 32 characters, refused `VALIDATION_FAILED` when it is not a non-empty string, and the heading is matched to the end of its own line so `§1` cannot match `§10` - and so the returned body is the section's, not a fragment of it.
+
+`vaf.checkWordStacking(content, minRepeats)` interpolated the threshold into a quantifier, so a malformed value compiled into a pattern that cannot match:
+
+```
+checkWordStacking('docker docker docker', 'abc')  ->  {blocked:false}   // {NaN,}
+checkWordStacking('docker docker docker', 0)      ->  {blocked:false}   // {-1,}
+```
+
+The validator answered "not blocked" for the exact input it exists to block, and no error was raised. The threshold is a floor now: a non-integer falls back to the documented default and a value below it cannot weaken the check.
+
+Pins: `tests/validator-input-truth.test.js` L1-L5 (against a fixture LEGAL.md in a throwaway tree - the shipped document has no § headings) and V1-V2. Five fail against the pre-fix modules; L5 and V2 are the controls.
+
 ## [0.8.6] - `vant clean` accepted any word and reaped nothing, and the harness's residue was permanent
 
 ### Round 335: the clean target set and the scratch residue (T1056-VANT-4WZ8R)
