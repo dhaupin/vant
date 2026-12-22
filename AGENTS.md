@@ -3997,3 +3997,9 @@ Laws:
 - **A deliberate lockout is a `warn`, not a `fail`.** The health verdict ranks `fail > unknown > warn > ok`; a 5-minute block is a fact about a client, not a broken install, and it must not turn `vant health` red (exit 0 is correct, pinned).
 - **Two surfaces, one reader.** The report (`health-report.collect`) and the deep probe (`health._probes`, the `/health?deep=1` lane the bot uses) both format `vaf.blockedList()`; neither re-derives the rule. Adding a row to only one leaves half the doors blind - and the two lists are separate code paths, so the pins cover BOTH (L2 report, L3 deep probe).
 - **A row added to a report with a documented table is a doc change.** `docs/operations/health.md` lists every row id; a new row that the page omits is the same class as a CLI verb with no `docs/reference/cli.md` row (`lint:coverage` catches the verb, nothing catches the row - so write it).
+
+### Round 349b: a row needs a SECTION, and the pin that says so
+
+`audit-round27-statshonest` R27-4 refused my new row: "every emitted check id is sectioned (no fallback heading)". `lib/health-human.js` maps check ids to headings, and a row the map does not know falls under "Additional checks:" - so a new probe is a three-part change: the reader, the report row, AND the section map. The human renderer now draws `🚧 Lockout guard:` beside the security chain, which is also where the operator wants it (a live block is their own door refusing a client).
+
+Law: **a new health row is three edits, not one** - `health-report.collect` (or `health._probes`), `health-human`'s section map, and `docs/operations/health.md`. The census pin catches the second; nothing catches the third.
