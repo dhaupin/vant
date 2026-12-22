@@ -1,8 +1,20 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 217,
+  "_headingCount": 218,
   "entries": [
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "a destructive CLI that ignored a flag it did not know",
+      "sections": [
+        {
+          "name": "Round 341: `vant clean --ls` cleaned everything (T1062-VANT-R9F3X)",
+          "items": []
+        }
+      ]
+    },
     {
       "kind": "release",
       "version": "0.8.6",

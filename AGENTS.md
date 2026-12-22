@@ -3855,3 +3855,14 @@ Three lessons, one shape:
 - **Count the write, do not read the code.** The source looked like a harmless probe; the pin wraps the storage prototype in a child process and counts. Same method as round 293's lock census: find the unit of work and count it.
 
 Also a harness fact worth keeping: `node -r <preload> bin/vant.js s3 ...` does NOT instrument the work, because `bin/vant.js` SPAWNS `bin/s3.js` as a child and the preload does not cross the process boundary. Run the bin directly when a preload has to observe it.
+
+## Discovery: 2026-12-21 - Round 341 (a destructive CLI that ignored a flag it did not know)
+
+`vant clean` validated its POSITIONAL target and never its flags, so any `-`-prefixed token it did not know was silently dropped and the run fell through to the default target - `all`. `vant clean --ls` (a typo of `--list`, or the flag other tools use) **deleted caches, logs and tmp**: four mutations measured by wrapping `FileStorage.write`/`delete` on the real CLI. `vant clean --dryrun` (the missing hyphen) ran a real clean.
+
+Round 25 fixed this shape for unknown VERBS; this is the other axis, and `vant erase` had already set the precedent (`E_ERASE_FLAG`). `clean` now refuses by name: stderr, exit 2, nothing planned.
+
+Laws:
+- **A destructive default needs a closed flag vocabulary.** Positional validation is not argument validation: `args.filter(a => !a.startsWith('-'))` throws the flags away, so every typo becomes "no flags", and "no flags" is the most destructive mode there is.
+- **Sweep the axis you just fixed, in the other direction.** Round 25 swept verbs; the flags sat next to them unexamined for 300 rounds. When a class lands, ask what its sibling is.
+- The empirical sweep that found this: run each read-mode or destructive bin with a bogus flag in a scratch brain and COUNT `FileStorage` mutations through a preload. `prune` previews without `--force`, `erase`/`mirror`/`backup`/`brain` refuse at the verb, `islands-boot`/`resume` ignore a stray flag and write nothing - only `clean` performed the default.

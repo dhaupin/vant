@@ -129,6 +129,23 @@ if (args.includes('--list-cron') || args.includes('--list')) {
     process.exit(0);
 }
 
+// (T1062) An UNRECOGNISED flag used to be ignored, so `vant clean --ls` (a typo
+// of --list, or a habit from other tools) fell through to the DEFAULT target and
+// deleted caches/logs/tmp. A destructive CLI refuses a token it does not know,
+// by name, before anything is planned - the same rule round 25 applied to
+// unknown VERBS. `-h`/`--help` is a successful request and stays exit 0.
+const KNOWN_FLAGS = new Set([
+    '--auto', '--dry-run', '--force', '--help', '--install', '--list', '--list-cron',
+    '--remove-cron', '--setup-cron', '--uninstall', '--verbose',
+    '-a', '-d', '-f', '-h', '-v'
+]);
+const unknownFlags = args.filter((a) => a.startsWith('-') && !KNOWN_FLAGS.has(a));
+if (unknownFlags.length > 0) {
+    console.error('[clean] unknown flag: ' + unknownFlags.join(', '));
+    console.error('  run `vant clean --help` for the accepted flags (nothing was cleaned)');
+    process.exit(2);
+}
+
 // Parse flags
 const flags = {
     dryRun: args.includes('--dry-run') || args.includes('-d'),
@@ -177,18 +194,6 @@ function dry(msg) {
         console.log('[DRY-RUN] ' + msg);
     } else {
         log(msg);
-    }
-}
-
-// Get files in directory
-function getFiles(dir, ext) {
-    try {
-        if (!fs.existsSync(dir)) return [];
-        return fs.readdirSync(dir)
-            .filter(f => f.endsWith(ext))
-            .map(f => path.join(dir, f));
-    } catch (e) {
-        return [];
     }
 }
 

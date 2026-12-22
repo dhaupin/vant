@@ -4,6 +4,25 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - a destructive CLI that ignored a flag it did not know
+
+### Round 341: `vant clean --ls` cleaned everything (T1062-VANT-R9F3X)
+
+`vant clean` read its flag set with `args.includes(...)` and validated only its POSITIONAL target. Any unrecognised `-`-prefixed token was therefore ignored, and the run fell through to the default target - `all`:
+
+```
+vant clean --ls       -> cleaned everything (4 deletes: .cache.json, cache.json, .search-index.json, ...)
+vant clean --dryrun   -> a REAL clean (the missing hyphen in --dry-run)
+```
+
+Measured with a preload that counts `FileStorage.write`/`delete` on the real CLI: **4 mutations** from a call the operator meant as a listing. Round 25 fixed this shape for unknown VERBS (`default:` fell out of a switch and exited 0); this is the other axis, and `vant erase` already refuses unknown flags with a typed `E_ERASE_FLAG`, so the vocabulary existed.
+
+`bin/clean.js` now refuses any flag it does not know: stderr names the token, exit 2, and nothing is planned or deleted. Every documented flag still works, `-h`/`--help` still exits 0.
+
+A static sweep of the other flag-reading bins found no second destructive default: `prune` previews without `--force`, `erase`/`mirror`/`backup`/`brain` refuse at the verb, and the two that ignore a stray flag (`islands-boot`, `resume`) perform no writes.
+
+Pins: `tests/clean-unknown-flag.test.js` C1/C2 (measured mutations: pre-fix 4, post-fix 0), C3 the real-flag control, C4 the refusal names the token.
+
 ## [0.8.6] - a dry run that writes, and a gate that proved itself by mutating the tree
 
 ### Round 340: `vant s3 --dry-run` no longer writes (T1061-VANT-M4T7B)
