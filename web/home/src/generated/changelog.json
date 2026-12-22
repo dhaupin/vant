@@ -1,8 +1,20 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 230,
+  "_headingCount": 231,
   "entries": [
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the ledger that read as empty",
+      "sections": [
+        {
+          "name": "Round 355: a present-but-unreadable audit ledger reported \"0 rows, BLIND, exit 0\" (T1077-VANT-MT4K9)",
+          "items": []
+        }
+      ]
+    },
     {
       "kind": "release",
       "version": "0.8.6",

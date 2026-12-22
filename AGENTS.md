@@ -4104,3 +4104,20 @@ Seven hits, six false positives (the regex matched "missing"/"requires" inside t
 - **`tests/_child.js spawnCollect` REJECTS on a non-zero exit** (the Error carries `.code`, `.stdout`, `.stderr`). A pin that wants to grade a refusal must catch, not read `r.status` - my first version read `r.status` and got `undefined` for every case, which would have looked like a product failure.
 - **A `--json` sweep must run with a scratch brain** (`VANT_BRAIN`): several of these CLIs write, and the census is about stdout, not about their side effects.
 - **A top-level `await` in a CJS test file is `ERR_AMBIGUOUS_MODULE_SYNTAX`.** Wrap the pins in one async IIFE; the runner treats the file as CJS and node refuses to guess.
+
+## Discovery: 2026-12-21 - Round 355 (the ledger that read as empty, and a window that measured nothing)
+
+Two findings in the evidence-reporting lane, both "a refusal answered as a value".
+
+### F1 (high for the lane): a present-but-unreadable audit ledger reported 0 rows, BLIND, exit 0
+`FileStorage.read` answers `null` for a DIRECTORY as well as for an absent path (the Files-UI fix, round 183). `audit.getLedger()` treated every null as "no ledger", so with `.audit.json` a directory (a botched restore, an unreadable trail) the posture report printed `rows 0 / verdict BLIND / rc=0` - while `lib/metrics-report.js`'s own header promises exit **2** for exactly that case ("the ledger exists but could not be read (a refusal, never an absence)"). The exit code was unreachable, so a scrape could not tell "nothing happened" from "the evidence is gone".
+
+Fix: `getLedger()` asks `store.has()` before calling a null read absent, and refuses `E_AUDIT_LEDGER_CORRUPT` naming the path. An ABSENT ledger still answers an empty trail. This is round 185d's law (escrow, islands) applied to the one store that IS the evidence substrate - the law was written down and two stores were fixed, and the third was missed because nobody re-grepped `read(...)` consumers for the null-means-two-things shape.
+
+### F2 (medium): `parseWindow` refused `0d` but accepted a zero-length instant window
+`--since 9999-01-01` (a typo, or a clock-skewed instant) parsed to `seconds: 0` and produced an empty report whose verdict read "a control that stopped running". The duration form already refused `0d` as "not a positive duration"; the instant form now refuses the same condition with the same code.
+
+### Laws learned
+- **A documented exit code that no path can produce is a lie the tests cannot see.** `metrics-report`'s header stated `0/1/2`; only 0 and 1 were reachable. When a module documents an exit-code table, drive EVERY row once - the "2" row here needed a directory, not a mock.
+- **`null` from a storage read means two things, and every consumer must split them.** Round 185d fixed the read-then-write consumers (escrow, islands). The readers that treat null as "fresh" were called harmless then; this one was not harmless, because the empty answer is a VERDICT the operator acts on. Re-grep `read(` consumers whenever the storage contract changes.
+- **A probe that leaves a directory behind is a landmine for the next run.** The pins create `.audit.json` as a directory inside their own scratch brain and `rmSync` it in a `finally` - a suite that forgot would make every later audit read in that brain refuse, and the failure would look like a product bug.

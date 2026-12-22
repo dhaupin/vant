@@ -85,6 +85,16 @@ pin('M1b a bad window is REFUSED with E_METRICS_WINDOW, not widened to "all"', (
     assert.strictEqual(codeOf(() => pm.parseWindow('-7d', NOW)), 'E_METRICS_WINDOW');
 });
 
+pin('M1c an ISO instant at or after the report instant is refused, like 0d', () => {
+    // The duration form already refused a zero-length window; the instant form
+    // accepted one, so a future date produced an empty report whose verdict
+    // read "a control that stopped running" instead of a refusal.
+    assert.strictEqual(codeOf(() => pm.parseWindow('9999-01-01T00:00:00Z', NOW)), 'E_METRICS_WINDOW');
+    assert.strictEqual(codeOf(() => pm.parseWindow('2026-12-11T12:00:00.000Z', NOW)), 'E_METRICS_WINDOW', 'the instant equal to until');
+    // controls: a past instant still parses, one second before until included
+    assert.strictEqual(pm.parseWindow('2026-12-11T11:59:59.000Z', NOW).seconds, 1);
+});
+
 // ---- M2 ------------------------------------------------------------------
 pin('M2 the window filter is exact: the row before `since` is excluded', () => {
     const r = report24();

@@ -4,6 +4,26 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - the ledger that read as empty
+
+### Round 355: a present-but-unreadable audit ledger reported "0 rows, BLIND, exit 0" (T1077-VANT-MT4K9)
+
+`FileStorage.read` answers `null` for a directory as well as for an absent path (the Files-UI fix), and `audit.getLedger()` treated every `null` as "no ledger". With `.audit.json` a directory (an unreadable trail, a botched restore), the posture report printed:
+
+```
+rows     0
+verdict  BLIND  <- zero refusals is a control that stopped running, not success
+rc=0
+```
+
+while `lib/metrics-report.js`'s own header promises exit `2` for exactly that case ("the ledger exists but could not be read (a refusal, never an absence)"). That exit code was unreachable, so a scripted scrape could not tell "nothing happened" from "the evidence is gone" - round 185d's law (ask `has()` before calling a null read absent) applied to the one store that is the evidence substrate.
+
+Fixed: `getLedger()` asks the store whether the path exists before treating a null read as absent, and refuses `E_AUDIT_LEDGER_CORRUPT` naming the path. An ABSENT ledger still answers an empty trail (control).
+
+Also: `posture-metrics.parseWindow` refused `0d` as "not a positive duration" but ACCEPTED an ISO instant at or after the report instant, so `--since 9999-01-01` produced a zero-length window and a `BLIND` verdict instead of a refusal. Both forms now refuse a non-positive window.
+
+Pins: `tests/audit-ledger-unreadable.test.js` U1-U3 (U1/U2 fail against the pre-fix module) and `posture-metrics` M1c.
+
 ## [0.8.6] - the argument the release script dropped
 
 ### Round 354: an unknown flag silently produced a capped release body (T1076-VANT-RM8C1)
