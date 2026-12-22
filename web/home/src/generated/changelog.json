@@ -1,8 +1,25 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 225,
+  "_headingCount": 226,
   "entries": [
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the gap the page stated and the doctor did not grade",
+      "sections": [
+        {
+          "name": "Round 350: a documented posture with no row (T1072-VANT-QM7RD)",
+          "items": [
+            "New check `crew-signatures` (high): `required` is a pass; `auto` with registered peers is a warn naming the count and the fix; `auto` with no peers is a pass that still states the mesh posture (a fresh install must not be told it is exposed); `legacy` is a warn because no ed25519 signature is checked at all; an unreadable or unrecognised posture is `unknown`, never a pass.",
+            "The facts come from `crewBus.status().signatures` (or the env knob) and the node registry's canonical peer list.",
+            "Pins: `tests/doctor-security.test.js` C1-C5 (the strict pass, the peer warn, the fresh-install control, the legacy window, the unknown shapes), plus D1/D16/D21 moved to the 12-check catalogue.",
+            "Docs: the check table and the known-gaps row now name the row."
+          ]
+        }
+      ]
+    },
     {
       "kind": "release",
       "version": "0.8.6",

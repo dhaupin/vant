@@ -59,6 +59,7 @@ Doctor does not call the sidecar: this door opens no sockets by design, so a liv
 | `sandbox-posture` | medium | `sandbox.capabilityPosture()` | Not a fail: allow-by-default is a warning, because it is the documented default |
 | `uncapped-surfaces` | low | `limits.UNCAPPED` | Not a fail: names the payload surfaces that carry no cap |
 | `brain-at-rest` | high | `VANT_STORAGE_ENCRYPT`, `VANT_STORAGE_KEY`, the prefix of one brain file | Encryption is requested without a key, or encryption is on while a brain file is still plaintext |
+| `crew-signatures` | high | `crewBus.status().signatures` (or `VANT_CREW_SIGNATURES`) and the registered peers | Not reachable: `auto` is a warning once peers are registered (a peer with no pinned key can speak with the shared HMAC secret), `legacy` is a warning because no ed25519 signature is checked, and an unrecognised value is `unknown`. `required` is the pass |
 | `known-gaps-page` | low | row count of `docs/security/known-gaps.md` | Not reachable: a missing or shortened page is `unknown` or `warn` |
 
 Seven rows can reach `fail`: `rest-bind-exposure`, `rest-plaintext`, `auth-door`, `secret-file-permissions`, `audit-chain`, `audit-anchor` and `brain-at-rest`. The rest are findings on a working install, which is why they answer `warn`: turning them into failures would fail every first boot, the same call `lib/health-verdict.js` documents for `vant health`.

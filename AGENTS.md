@@ -4003,3 +4003,16 @@ Laws:
 `audit-round27-statshonest` R27-4 refused my new row: "every emitted check id is sectioned (no fallback heading)". `lib/health-human.js` maps check ids to headings, and a row the map does not know falls under "Additional checks:" - so a new probe is a three-part change: the reader, the report row, AND the section map. The human renderer now draws `🚧 Lockout guard:` beside the security chain, which is also where the operator wants it (a live block is their own door refusing a client).
 
 Law: **a new health row is three edits, not one** - `health-report.collect` (or `health._probes`), `health-human`'s section map, and `docs/operations/health.md`. The census pin catches the second; nothing catches the third.
+
+## Discovery: 2026-12-21 - Round 350 (a page stated the gap; the doctor only counted the page)
+
+`docs/security/known-gaps.md` row 23 says "unpinned mesh peers are accepted in auto mode", and `vant doctor --security`'s only relation to that page was `known-gaps-page`, a check that counts the page's TABLE ROWS. So the doctor knew the gap was documented and never graded whether THIS install was in it: an operator running a mesh on the default posture had no row telling them their door accepts a peer whose key nobody pinned.
+
+The new `crew-signatures` check (high) grades the posture, not the prose: `required` is a pass; `auto` **with registered peers** is a warn naming the count and the fix; `auto` with no peers is a pass that still states the mesh posture; `legacy` is a warn (no ed25519 signature is checked at all); an unreadable or unrecognised value is `unknown`.
+
+Laws:
+- **"The gap is documented" is not "the install is graded".** A `known-gaps-page` row that counts rows is a doc-existence check; the posture check is a different question with a different answer, and both are worth having.
+- **Do not cry wolf on the default.** `auto` is only a gap once there are peers to accept, so a fresh install reads `ok` with the caveat in the detail. A check that warns on every install is a check operators learn to skip (the R25 law, applied to doctor).
+- **Grade the posture where the operator can act.** The facts are the mode (`crewBus.status().signatures`, else the env knob) and the registry's canonical peer count - the two things `VANT_CREW_SIGNATURES=required` and key pinning actually change.
+- **A catalogue pin is a count you own.** D1 (`CHECKS.length`), D16 (the unknown set for a stripped facts object) and D21 (`report.total`) all moved with the new check; the pins' INTENT (every check that cannot read its input is `unknown`) is unchanged, which is why updating them was honest rather than weakening.
+- **`node-registry` has `unregister`, not `remove`.** Calling a non-existent method on a module object throws into whatever swallowed it - mine was a `2>/dev/null`, so my own test peer stayed registered and made `vant doctor` warn on this tree. Read the export list before cleaning residue.

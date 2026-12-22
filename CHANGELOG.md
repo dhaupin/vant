@@ -4,6 +4,17 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - the gap the page stated and the doctor did not grade
+
+### Round 350: a documented posture with no row (T1072-VANT-QM7RD)
+
+`docs/security/known-gaps.md` states "unpinned mesh peers are accepted in auto mode", and `vant doctor --security`'s only relation to it was `known-gaps-page` - a row that COUNTS the page's table rows. So an operator running a real mesh had nothing telling them the door they run accepts a peer whose key nobody pinned.
+
+- New check `crew-signatures` (high): `required` is a pass; `auto` with registered peers is a warn naming the count and the fix; `auto` with no peers is a pass that still states the mesh posture (a fresh install must not be told it is exposed); `legacy` is a warn because no ed25519 signature is checked at all; an unreadable or unrecognised posture is `unknown`, never a pass.
+- The facts come from `crewBus.status().signatures` (or the env knob) and the node registry's canonical peer list.
+- Pins: `tests/doctor-security.test.js` C1-C5 (the strict pass, the peer warn, the fresh-install control, the legacy window, the unknown shapes), plus D1/D16/D21 moved to the 12-check catalogue.
+- Docs: the check table and the known-gaps row now name the row.
+
 ## [0.8.6] - the lockout the operator could not see
 
 ### Round 349: a block was a count, not a name (T1071-VANT-GX4PR)
