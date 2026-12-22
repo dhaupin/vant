@@ -1,8 +1,24 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 219,
+  "_headingCount": 220,
   "entries": [
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the brute-force lockout nothing called",
+      "sections": [
+        {
+          "name": "Round 344: a lockout that was reported and never enforced (T1066-VANT-ATHPM)",
+          "items": [
+            "`Auth.validateAttempt(apiKey, identifier)` is the seam the doors ask: the block is checked BEFORE the compare (a blocked address learns nothing from guessing right), a refusal is counted on the ledger `recordFailedAttempt` already keeps, and no identifier means no counting - every single-argument caller is unchanged.",
+            "`lib/server.js` (REST) and `lib/mcp.js` (the events tap and `/mcp/exec`) pass the client address and answer `403 BLOCKED_IP` with `Retry-After` once the block lands.",
+            "`API.authenticate` now ENFORCES its lockout (`locked_out` with `retryAfterSeconds`), and the window expires: `getAuthStatus().locked` is one expression that self-heals, and a good key clears the counter. `lockoutDuration: 0` is \"no window\" (presence-checked, not `||`), and `maxAuthFailures: 0` still locks on the first refusal."
+          ]
+        }
+      ]
+    },
     {
       "kind": "release",
       "version": "0.8.6",

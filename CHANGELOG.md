@@ -4,6 +4,20 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - the brute-force lockout nothing called
+
+### Round 344: a lockout that was reported and never enforced (T1066-VANT-ATHPM)
+
+`lib/auth.js` kept a durable per-identity lockout and `lib/vaf.js` kept a per-IP block with a five-minute penalty, both persisted, both pinned. **Neither was called by a door.** `lib/server.js` and `lib/mcp.js` asked `validateApiKey()` - a pure compare - once per request and moved on, so a wrong key was refused per-request and forgotten: an address could guess at wire speed forever, and `API.getAuthStatus().locked` reported a lockout that did not exist (`_lockedAt` was never assigned by anything, so the window half of that expression could not be true and the counter half latched permanently).
+
+Measured before: `VANT_MCP_REQUIRE_KEY=true`, eight wrong keys, then the CORRECT key -> `200`, with `vaf.isBlocked(ip).blocked === false` and the auth lockout ledger empty.
+
+- `Auth.validateAttempt(apiKey, identifier)` is the seam the doors ask: the block is checked BEFORE the compare (a blocked address learns nothing from guessing right), a refusal is counted on the ledger `recordFailedAttempt` already keeps, and no identifier means no counting - every single-argument caller is unchanged.
+- `lib/server.js` (REST) and `lib/mcp.js` (the events tap and `/mcp/exec`) pass the client address and answer `403 BLOCKED_IP` with `Retry-After` once the block lands.
+- `API.authenticate` now ENFORCES its lockout (`locked_out` with `retryAfterSeconds`), and the window expires: `getAuthStatus().locked` is one expression that self-heals, and a good key clears the counter. `lockoutDuration: 0` is "no window" (presence-checked, not `||`), and `maxAuthFailures: 0` still locks on the first refusal.
+
+Pins: `tests/brute-force-lockout.test.js` 6/6 - B1/B3/B3b/B4 fail against the pre-fix tree (B1 with "not a function", B3 with "the correct key was ACCEPTED during a lockout", B4 with "the flood was never blocked"), B2/B5 are the controls that hold both ways (the pure compare is unchanged; one failure does not over-lock).
+
 ## [0.8.6] - the wall's five reds: two were mine, three were stale exams
 
 ### Round 342: the wall goes green on a reused checkout (T1063-VANT-B5H8W, T1064-VANT-Y3N6P)

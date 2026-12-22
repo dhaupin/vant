@@ -121,7 +121,7 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canWrite` | gate.check | `bin/watch.js:39` | `function _checkWrite() { require('../lib/gate').requireCapability('canWrite', { scope: 'watch-cli' }); }` |
 | `canSpawn` | sandbox.can | `lib/agents/core.js:92` | `if (sb && typeof sb.can === 'function' && !sb.can('canSpawn')) {` |
 | `canRead` | gate.check | `lib/agents/internal.js:431` | `const capability = require('../gate').checkCapability('canRead', { scope: 'agents' });` |
-| `canWrite (write tools)` | mcp.classifier | `lib/api.js:715` | `capability = require('./mcp')._isMcpWriteMethod(r.tool) ? 'write' : 'read';` |
+| `canWrite (write tools)` | mcp.classifier | `lib/api.js:752` | `capability = require('./mcp')._isMcpWriteMethod(r.tool) ? 'write' : 'read';` |
 | `canWrite` | gate.check | `lib/audit.js:47` | `const verdict = require('./gate').checkCapability('canWrite', { scope: 'audit' });` |
 | `canRead` | gate.check | `lib/audit.js:60` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'audit' });` |
 | `canWrite` | gate.check | `lib/boot.js:550` | `const check = gate.checkCapability('canWrite', { scope: 'boot' }) \|\| {};` |
@@ -159,7 +159,7 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canWrite` | gate.check | `lib/security.js:56` | `const verdict = require('./gate').checkCapability('canWrite', { scope: 'security' });` |
 | `canRead` | sandbox.method | `lib/server.js:100` | `if (!sb \|\| !sb.canRead()) {` |
 | `canWrite` | sandbox.method | `lib/server.js:107` | `if (!sb \|\| !sb.canWrite()) {` |
-| `canWrite (write tools)` | mcp.classifier | `lib/server.js:1049` | `try { return require('./mcp')._isMcpWriteMethod(toolName) ? 'write' : 'read'; } catch (e) { return 'write'; }` |
+| `canWrite (write tools)` | mcp.classifier | `lib/server.js:1060` | `try { return require('./mcp')._isMcpWriteMethod(toolName) ? 'write' : 'read'; } catch (e) { return 'write'; }` |
 | `canExec` | sandbox.can | `lib/shell.js:195` | `if (sb && typeof sb.can === 'function' && !sb.can('canExec')) {` |
 | `canExec` | sandbox.can | `lib/shell.js:305` | `if (sb && typeof sb.can === 'function' && !sb.can('canExec')) {` |
 | `canRead` | gate.check | `lib/stego.js:38` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'stego' });` |

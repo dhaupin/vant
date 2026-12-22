@@ -3898,3 +3898,21 @@ Laws:
 - **Verify the ACCEPTANCE, not the vibe.** #809's pin recipe (`read hot, write cold past the ceiling, assert the cold one left`) took ten seconds and settled it; #810 turned out stronger than the issue asked (a monotonic-aware clock guard that REFUSES while wall and monotonic disagree, not just `performance.now()`).
 - **A partly-done issue is the most dangerous kind to close.** #789 reads like one bug and is two: the classifier+consumer landed, the coalescer did not. Closing it would have buried the open half; the comment splits it explicitly.
 - **`GITHUB_TOKEN` works again in this sandbox** (it answered 401 for several rounds). Try the plain token first, fall back to the git credential helper only if it 401s.
+
+## Discovery: 2026-12-21 - Round 344 (the brute-force lockout that nothing called)
+
+Two defenses for guessing a key existed, both durable, both pinned, both **called by nothing**. `lib/auth.js`'s per-identity lockout (`recordFailedAttempt` → a persisted `lockoutUntil`) and `lib/vaf.js`'s per-IP block (5-minute penalty, persisted) had zero callers outside their own modules. Every door asked `validateApiKey()`, a pure compare, once per request.
+
+Measured before the fix (`VANT_MCP_REQUIRE_KEY=true`, eight wrong keys, then the CORRECT key): `200`. `vaf.isBlocked(ip).blocked === false`. The auth lockout ledger empty. And `API.getAuthStatus().locked` reported `true` while every attempt was still compared - `_lockedAt` was **never assigned by anything**, so the window half of that expression could not be true, and the counter half (`_authFailures >= max`) latched forever with no reset.
+
+The fix, three shapes:
+- `Auth.validateAttempt(apiKey, identifier)` - the seam: block checked BEFORE the compare (a blocked address learns nothing from guessing right), a refusal counted on the existing ledger, and **no identifier means no counting** so every single-argument caller is untouched.
+- The doors (`lib/server.js` REST, `lib/mcp.js` events tap + `/mcp/exec`) pass `req.socket.remoteAddress` and answer `403 BLOCKED_IP` with `Retry-After`.
+- `API.authenticate` enforces its own lockout (`locked_out` + `retryAfterSeconds`) with a window that self-heals and a counter a good key clears; `lockoutDuration: 0` is "no window" (presence-checked, not `||`).
+
+Laws:
+- **A defense with no caller is a library, not a control.** Grep every exported security helper for a call site outside its own module. `recordFailedAttempt`, `isBlocked` and the auth lockout all read as live in the source and enforced nothing on the wire. Same family as round 195's `install-lock` (a module that shipped passing 10 pins while no entry point called it) - and the tell is identical: the header describes the enforcement, the tests grade the module, and no door names it.
+- **A status field that names a policy must be derived from the code that enforces it.** `locked` was an expression over state nothing wrote. One `_isLockedOut()` now answers both the gate and the reader, so they cannot disagree - the round-119 law (`statusCode` mirrored the table instead of reading it) in a new costume.
+- **Count at the door, because only the door knows the client.** `validateApiKey` cannot count: it has no identity. Adding an OPTIONAL identifier keeps the blast radius at the four call sites that have one, and the two controls (B2: the pure compare never blocks; B5: one failure does not over-lock) are what prove the change did not widen.
+- **A block that cannot be cleaned up is a DoS you shipped.** `vaf.reset()` deliberately keeps blocks (they are persistent), so the pin uses a per-run scratch brain (`r344-brute-<pid>`) and the block expires in five minutes rather than poisoning the next run.
+- Discrimination was proven by restoring the four pre-fix lib files: B1 died on `not a function`, B3 on "the correct key was ACCEPTED during a lockout", B3b on "the falsy default replaced an explicit 0", B4 on "the flood was never blocked (last status 401)". B2/B5 held both ways.
