@@ -3987,3 +3987,13 @@ Laws:
 Two reds from the wall, both mine:
 - **`no-legacy-bloat` refuses a `@deprecated` shim in `lib/`.** I kept `getClientIP` as a deprecated alias "for the embedded middleware's callers"; the house has no in-tree callers to keep alive (the middleware is the only one), so the alias was deleted and the middleware calls `getClientAddress`. The law the gate enforces: a compatibility shim with no consumer is legacy weight, not kindness.
 - **A shape pin that matched a NAME failed on the rename it was written for.** P5 asserted `/V\.getClientAddress\(req\)/`; the lazy-require fix changed the call to `vafMod.getClientAddress(req)`, so the pin graded the binding instead of the decision. Grade the call (`getClientAddress(req)`), not the identifier in front of it - and re-run the pin after EVERY edit to the file it scans, because it passed standalone and failed in the wall for exactly that reason.
+
+## Discovery: 2026-12-21 - Round 349 (a block was a count, not a name)
+
+Three rounds made the brute-force lockout real (round 344), gave it an escape hatch (346) and named it on both doors (347). The operator's own view was still missing: `getStatus().state.blockedIPs` is a **count**, and `vant health` carried no row, so a pod refusing its own dashboard could only be diagnosed from the refusals themselves. `vaf.blockedList()` is the data, `vant vaf blocked` the CLI, and `vaf-blocks` a health row (`warn` naming address/wait/reason, `ok` with none, `unknown` when unreadable).
+
+Laws:
+- **A count is not an operator surface.** "blockedIPs: 1" cannot be acted on; the escape hatch needs a NAME. When a refusal names a command, the surface where the operator looks first must be able to produce that command's argument.
+- **A deliberate lockout is a `warn`, not a `fail`.** The health verdict ranks `fail > unknown > warn > ok`; a 5-minute block is a fact about a client, not a broken install, and it must not turn `vant health` red (exit 0 is correct, pinned).
+- **Two surfaces, one reader.** The report (`health-report.collect`) and the deep probe (`health._probes`, the `/health?deep=1` lane the bot uses) both format `vaf.blockedList()`; neither re-derives the rule. Adding a row to only one leaves half the doors blind - and the two lists are separate code paths, so the pins cover BOTH (L2 report, L3 deep probe).
+- **A row added to a report with a documented table is a doc change.** `docs/operations/health.md` lists every row id; a new row that the page omits is the same class as a CLI verb with no `docs/reference/cli.md` row (`lint:coverage` catches the verb, nothing catches the row - so write it).

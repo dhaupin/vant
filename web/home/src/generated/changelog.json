@@ -1,8 +1,25 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 224,
+  "_headingCount": 225,
   "entries": [
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the lockout the operator could not see",
+      "sections": [
+        {
+          "name": "Round 349: a block was a count, not a name (T1071-VANT-GX4PR)",
+          "items": [
+            "`vaf.blockedList()` answers the live blocks as data (`ip`, `until`, `reason`, `secondsLeft`), dropping expired rows the way `isBlocked` does.",
+            "`vant vaf blocked` lists them (address, wait, reason, and the lift command); `vant health` gains a `vaf-blocks` row - `warn` naming the address and the wait (a deliberate lockout is not a broken install), `ok` with none, `unknown` when the store cannot be read - and the deep probe (`/health?deep=1`, the bot) carries the same row.",
+            "`docs/operations/health.md` names the row and `docs/reference/cli.md` the verb.",
+            "Pins: `tests/vaf-block-visibility.test.js` (4) - the data, the report row (warn and its `ok` control), the deep probe, and the CLI in a real child process. L2 and L4 fail against the pre-fix tree (verified by reverting only the enforcement seam)."
+          ]
+        }
+      ]
+    },
     {
       "kind": "release",
       "version": "0.8.6",

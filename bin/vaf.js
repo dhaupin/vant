@@ -17,6 +17,7 @@
  *   vant vaf check <file|json|text>      # Show each check's verdict
  *   vant vaf audit                       # Audit VAF's own posture
  *   vant vaf rules                       # Print the effective rule set
+ *   vant vaf blocked                     # List live brute-force blocks (address, wait, reason)
  *   vant vaf unblock <ip>                # Lift a brute-force block (operator escape)
  */
 
@@ -34,6 +35,7 @@ Usage:
   vant vaf validate <file|json|text>   Validate data (file, JSON or raw text)
   vant vaf check <file|json|text>      Show each check's verdict
   vant vaf audit                       Audit VAF's own posture
+  vant vaf blocked                     List live brute-force blocks
   vant vaf unblock <ip>                Lift a brute-force block on an address
   vant vaf rules                       Print the effective rule set
 
@@ -198,6 +200,23 @@ function run() {
         const failed = rows.filter(([, ok]) => !ok).length;
         console.log(failed ? `AUDIT REFUSED: ${failed} of ${rows.length} invariant(s) failed` : `AUDIT PASSED: ${rows.length} invariant(s)`);
         process.exit(failed ? 1 : 0);
+    }
+
+    if (subcmd === 'blocked') {
+        // (round 349, T1071) the operator's view of the block store: an address,
+        // the wait and the reason. `vaf status` prints a COUNT, which cannot be
+        // acted on - the escape hatch needs a name.
+        const list = typeof vaf.blockedList === 'function' ? vaf.blockedList() : [];
+        if (!list.length) {
+            console.log('No active blocks.');
+            return;
+        }
+        console.log(`Active blocks (${list.length}):`);
+        for (const b of list) {
+            console.log(`  ${b.ip}  ${b.secondsLeft}s left  until ${new Date(b.until).toISOString()}  (${b.reason})`);
+        }
+        console.log('Lift one with: vant vaf unblock <ip>');
+        return;
     }
 
     if (subcmd === 'unblock') {

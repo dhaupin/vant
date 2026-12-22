@@ -490,7 +490,7 @@ vant telegram
 | Command | Description |
 |---------|-------------|
 | `vant sandbox` | Sandbox status and counters (`status`/`list` are real; `create`/`destroy`/`info` are placeholder output) |
-| `vant vaf` | Input validation checks (`validate`, `check`, `audit`, `rules`, and `unblock <ip>` to lift a brute-force block) |
+| `vant vaf` | Input validation checks (`validate`, `check`, `audit`, `rules`, `blocked` to list live brute-force blocks with their wait and reason, and `unblock <ip>` to lift one) |
 | `vant sudo` | Privilege elevation and metrics |
 | `vant secret` | List, get, and clear per-process secret types and their env vars |
 | `vant encrypt` | Generate IDs, hash data, and encrypt or decrypt argument text |

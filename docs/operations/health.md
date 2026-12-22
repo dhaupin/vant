@@ -33,6 +33,7 @@ description: What `vant health` checks, the --json contract, strict mode, the ca
 | `escrow-budget` | Is the escrow ledger readable, and are its budget rows well-formed and within their limits? |
 | `chain-witness` | Did every settled MCP tool call in this process ride the security chain? |
 | `keys` | Are purpose keys separated, so one secret is not serving more than one purpose? |
+| `vaf-blocks` | Is any address locked out by the brute-force guard right now? A live block is a `warn` naming the address, the wait and the reason, because a deliberate lockout is not a broken install; lift it with `vant vaf unblock <ip>` (list them with `vant vaf blocked`). An unreadable block store is `unknown`, never `ok`. |
 
 ## State write refusals
 

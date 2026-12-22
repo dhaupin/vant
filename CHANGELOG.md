@@ -4,6 +4,17 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - the lockout the operator could not see
+
+### Round 349: a block was a count, not a name (T1071-VANT-GX4PR)
+
+Rounds 344-347 made the brute-force lockout real, named it on both doors and gave it an escape hatch (`vant vaf unblock <ip>`). The operator's own view was still missing: `vaf.getStatus().state.blockedIPs` is a COUNT, and `vant health` - the first stop - carried no row at all, so a pod refusing its own dashboard could only be diagnosed from the refusals.
+
+- `vaf.blockedList()` answers the live blocks as data (`ip`, `until`, `reason`, `secondsLeft`), dropping expired rows the way `isBlocked` does.
+- `vant vaf blocked` lists them (address, wait, reason, and the lift command); `vant health` gains a `vaf-blocks` row - `warn` naming the address and the wait (a deliberate lockout is not a broken install), `ok` with none, `unknown` when the store cannot be read - and the deep probe (`/health?deep=1`, the bot) carries the same row.
+- `docs/operations/health.md` names the row and `docs/reference/cli.md` the verb.
+- Pins: `tests/vaf-block-visibility.test.js` (4) - the data, the report row (warn and its `ok` control), the deep probe, and the CLI in a real child process. L2 and L4 fail against the pre-fix tree (verified by reverting only the enforcement seam).
+
 ## [0.8.6] - the middleware believed the client about who it was
 
 ### Round 348: a spoofed header chose the client identity (T1070-VANT-2QPWE)
