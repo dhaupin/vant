@@ -49,7 +49,7 @@ No proprietary or closed algorithm appears in this table. Every row is a publish
 | GCM nonce budget per pinned salt | 1,048,576 messages | `lib/encrypt.js:226` |
 | Password hash output | 64 bytes | `lib/encrypt.js:753` |
 | Token lifetime clamp | 1000 ms to 7 days | `lib/encrypt.js:371` |
-| Minimum RSA key size | 2048 bits | `lib/encrypt.js:883` |
+| Minimum RSA key size | 2048 bits | `lib/encrypt.js:905` |
 | Audit head secret floor | 16 characters | `lib/audit.js:644` |
 | Private key file mode | 0600 | `lib/agent-keys.js:143` |
 

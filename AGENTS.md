@@ -3948,3 +3948,12 @@ Laws:
 - **A refusal must name a hatch the operator can actually pull.** `403 BLOCKED_IP` now says `(operator: vant vaf unblock <ip>)`, `vaf.clearBlocked` is the API and `vant vaf unblock` the verb - round 85's law, and the reason `installLock.forceReclaim()` got a CLI.
 - **A pin that floods a shared store must lift what it blocks, at BOTH ends.** The block store is the repo-root `.circuit-vaf.json`, shared by every suite in the wall - the first version cleared nothing (`getStatus().state.blockedIPs` is a COUNT, not a map) and left four addresses blocked for the rest of the run. Clear on entry AND in `finally`, and verify the store is empty afterwards.
 - **A wall red can be the previous round's own fix.** Three suites failed on a defect introduced 40 minutes earlier; the base-worktree triage reflex (round 342) says "is this mine?" before "is this flaky?".
+
+## Discovery: 2026-12-21 - Round 346b (a doc citation is a line number, and every lib edit moves it)
+
+The wall's last red after round 346 was not a code defect: `threat-model.test.js` T1 refuses a `file:line` citation that lands on a blank line, and my `lib/vaf.js` edit (a 5-line tombstone set in `_saveBlockedIPs`, plus `clearBlocked`) shifted `lib/vaf.js:950` -> `958`. The same shift silently broke a second citation in `docs/security/boundaries.md`, which no gate reads; a full sweep of `docs/` for `file:line` citations then found a third, stale one in `docs/security/crypto-export.md` (an RSA floor pointing at `lib/encrypt.js:883`, a blank line - pre-existing drift from the bounds round).
+
+Laws:
+- **When you edit a file the docs cite by line, re-resolve the citation in the same commit.** `grep -rnoE '(lib|bin|scripts)/[a-z0-9/._-]+\.js:[0-9]+' docs/` then check each target line is non-blank. The threat-model pin only grades its own page; the other security docs are ungraded and drifted.
+- **A sweep is cheap; do it rather than fixing the one the wall named.** Three citations were broken by two different rounds, and only one of them had a gate.
+- The durable fix (a `file#symbol` citation form the gate resolves by name) is a real improvement, but it changes a published doc dialect; noted, not done in a repair commit.
