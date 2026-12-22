@@ -1,8 +1,25 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 227,
+  "_headingCount": 228,
   "entries": [
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the address that two barcodes shared",
+      "sections": [
+        {
+          "name": "Round 352: the barcode decoder dropped the indicator, and the signature collided (T1074-VANT-BN3Q7)",
+          "items": [
+            "`parseBarcode` stripped every non-digit and took `substring(1, 6)` without ever reading the indicator, so `1-31814-04200-8` and `2-31814-04200-8` produced ONE `_key` and ONE signature - two barcodes, one address.",
+            "`1abc31814xyz04200z8` parsed as `31814` (junk stripped), and `parseBarcode(12345)` threw a raw `TypeError`.",
+            "`reconstruct('abc_def_ghi')` answered `{ isValid: true, barcode: '1-NaN-NaN-NaN' }`.",
+            "The geometric signature quantized depth to 5 decimals while one sequence step is 6.18e-6, so **38% of adjacent barcodes collided**: 124 unique signatures of 200 (1236 of 2000)."
+          ]
+        }
+      ]
+    },
     {
       "kind": "release",
       "version": "0.8.6",

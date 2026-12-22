@@ -4029,3 +4029,31 @@ Laws:
 - **A decoder is the half of the law the encoder does not cover.** `packAddress` validated; `unpackAddress` did not. When one function of a pair validates and its inverse does not, the inverse is where the corrupt input lands - the same shape as round 25's `stego.parseBootstrap` and round 299's `decodeSvg` crash.
 - **A deferred finding names the change that would close it.** "Outside this change's file set" was true of the pass that recorded it and false of every pass since; the sweep should date a `KNOWN` entry and fail an entry older than N rounds (not done - a candidate).
 - `tests/fuzz-parsers.test.js` F6d-F6f are the behavioural pins: every bad value (`'abc'`, `NaN`, `-1`, `1.5`, `1e18`, `null`, `undefined`) refuses, the pack/unpack round trip still works, and the LAST valid cell (`totalCapacity()-1`) still decodes - a validation that also rejected the boundary would pass the refusal pins and break every real address.
+
+## Discovery: 2026-12-21 - Round 352 (the address that two barcodes shared, and a signature that was 62% unique)
+
+Started as a performance pass and became a correctness one. The IO census (`fs.readFileSync` wrapped, calls-per-operation counted) came back clean - `brain.read` is 2 reads (the dual-mode private miss + public hit), `mcp.execute(brain_list)` is 0.01 after the first, `vaf.check` and `escrow.canSpend` are 0, `audit.log` is a flat 5.8ms per append from 50 to 8000 rows (the fsync, not the ledger). The CLI costs 300 fs calls of which 126 are one corpus walk. Nothing pathological, so the round went looking at the *parsers* instead, and found two defects in one module.
+
+### The decoder dropped a field the format has (`lib/geometry/projection.js`)
+`parseBarcode` stripped every non-digit and then took `substring(1, 6)`, so the INDICATOR digit was read past and discarded:
+
+```
+1-31814-04200-8  -> facility 31814   _key 31814_04200_8
+2-31814-04200-8  -> facility 31814   _key 31814_04200_8   <-- same address
+1abc31814xyz04200z8 -> facility 31814  (junk stripped, accepted)
+parseBarcode(12345) -> raw TypeError
+reconstruct('abc_def_ghi') -> { isValid: true, barcode: '1-NaN-NaN-NaN' }
+```
+
+Two barcodes, one address - in the module whose own header says "every unique barcode gets unique key" and which ships `verifyUniqueness()` to prove it. The first instinct was to require the indicator to be `1` (the docstring's example format). That was wrong, and the tree said so: `tests/geometry-parity.test.js` mints `9-…` codes, and `docs/advanced/nsc9-spec.md` says `9` is the automation indicator. **The indicator is a field, not a constant** - so it is parsed and carried into `_key` (`I_FACILITY_SEQUENCE_CHECKSUM`) rather than validated against a guessed value.
+
+### The signature was 62% unique (`lib/geometry/icosahedral.js`)
+`getFingerprint` wrote depth with `toFixed(5)` while one sequence step moves depth by 6.18e-6, so adjacent barcodes rounded into the same bucket: measured **124 unique of 200** (1236 of 2000). At 8 decimals the full range resolves: **100000 of 100000**. The comment said "never repeats" and "guaranteed uniqueness"; both are now the measured claim, and `verifyUniqueness` reports `keysUnique`/`uniqueKeys`/`collisions` beside `allUnique` so a verdict says WHICH claim failed.
+
+### Laws learned
+- **A field the code reads past is a field the identity loses.** The indicator was not "validated wrong" - it was never read. Grep a parser for the offsets it uses (`substring(1, 6)`) and check the format's own docstring against them: a `substring` starting at 1 is a claim that byte 0 does not matter.
+- **Do not harden a format against the example in its comment; read the tree's own producers.** The docstring's `1-XXXXX` looked like a fixed marker. Two independent files disagreed (`geometry-parity` mints `9-`, the NSC-9 spec reserves `9`), and pinning the fix to `1` would have broken a legitimate code. Ask what the SUITE mints before deciding a field is constant.
+- **Quantization is a resolution claim, and "unique" is a resolution claim too.** `toFixed(5)` on a value whose step is 6e-6 is a coin flip, not a guarantee. Measure uniqueness over the FULL input range (100000 sequences here), not a handful of samples: 200 adjacent codes hid 38% of the loss in the first 200 and the 2000-case showed it was 38% throughout.
+- **A verdict with one number cannot say which claim failed.** `verifyUniqueness` reported `allUnique: false` and nothing else, so the operator could not tell a storage-key collision (fatal) from a signature-bucket collision (a precision note). Two claims, two fields.
+- **A performance pass that finds nothing is a receipt, not a failure.** The IO census is deterministic (counts, not timings) and cheap; recording "the hot paths are clean and here are the numbers" is what makes the NEXT round skip them.
+- **A 3-part key becoming 4 parts is a format change: check for persisted data.** Here `models/private/canvas` held no records, so the address change orphans nothing; had it, the migration would have been part of the round.

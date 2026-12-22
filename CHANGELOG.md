@@ -4,6 +4,21 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - the address that two barcodes shared
+
+### Round 352: the barcode decoder dropped the indicator, and the signature collided (T1074-VANT-BN3Q7)
+
+`lib/geometry/projection.js` documents the format as `<indicator>-<facility>-<sequence>-<checksum>` and claims "every unique barcode gets unique key", with `verifyUniqueness()` shipped to prove it. Measured on the tree before this change:
+
+- `parseBarcode` stripped every non-digit and took `substring(1, 6)` without ever reading the indicator, so `1-31814-04200-8` and `2-31814-04200-8` produced ONE `_key` and ONE signature - two barcodes, one address.
+- `1abc31814xyz04200z8` parsed as `31814` (junk stripped), and `parseBarcode(12345)` threw a raw `TypeError`.
+- `reconstruct('abc_def_ghi')` answered `{ isValid: true, barcode: '1-NaN-NaN-NaN' }`.
+- The geometric signature quantized depth to 5 decimals while one sequence step is 6.18e-6, so **38% of adjacent barcodes collided**: 124 unique signatures of 200 (1236 of 2000).
+
+Fixed: the indicator is parsed and carried in `_key` (`I_FACILITY_SEQUENCE_CHECKSUM`), the shape is validated (`^\d{12}$` after separators, anything else is a typed `VAF_INPUT_INVALID`), a non-string is a typed refusal, `reconstruct` refuses a key that is not four in-range digit groups, the signature writes depth at 8 decimals (measured 100000/100000 unique across the full sequence range), and `verifyUniqueness` now reports `keysUnique`/`uniqueKeys`/`collisions` beside `allUnique` so a verdict names which claim failed.
+
+Pins: `tests/barcode-projection-truth.test.js` B1-B14 (B1, B3, B7, B8, B13 fail against the pre-fix modules). Docs: `docs/memory/geometry.md` states the format and the identity-vs-signature distinction.
+
 ## [0.8.6] - the excuse that outlived the finding
 
 ### Round 351: the fuzzer's one open finding, closed (T1073-VANT-WK5N9)
