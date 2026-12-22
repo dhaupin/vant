@@ -513,11 +513,11 @@ export function rateGate(context: PagesContext, scope: string, ip: string): Resp
 }
 
 export function clientIp(request: Request): string {
-  return (
-    request.headers.get("CF-Connecting-IP") ??
-    request.headers.get("X-Forwarded-For")?.split(",")[0]?.trim() ??
-    "local"
-  );
+  // Cloudflare sets CF-Connecting-IP on every Pages request. A forwarded
+  // header is a claim the caller chooses (T1070), so X-Forwarded-For and
+  // X-Real-IP are never read: without the proxy header every caller shares
+  // the "local" bucket instead of buying a new one per spoofed address.
+  return request.headers.get("CF-Connecting-IP")?.trim() || "local";
 }
 
 // ---- per-property circuit breaker (prd-web.md 3.6) ----

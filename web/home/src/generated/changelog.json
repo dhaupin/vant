@@ -1,7 +1,7 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 228,
+  "_headingCount": 229,
   "entries": [
     {
       "kind": "release",
@@ -114,6 +114,21 @@
             "`Auth.validateAttempt(apiKey, identifier)` is the seam the doors ask: the block is checked BEFORE the compare (a blocked address learns nothing from guessing right), a refusal is counted on the ledger `recordFailedAttempt` already keeps, and no identifier means no counting - every single-argument caller is unchanged.",
             "`lib/server.js` (REST) and `lib/mcp.js` (the events tap and `/mcp/exec`) pass the client address and answer `403 BLOCKED_IP` with `Retry-After` once the block lands.",
             "`API.authenticate` now ENFORCES its lockout (`locked_out` with `retryAfterSeconds`), and the window expires: `getAuthStatus().locked` is one expression that self-heals, and a good key clears the counter. `lockoutDuration: 0` is \"no window\" (presence-checked, not `||`), and `maxAuthFailures: 0` still locks on the first refusal."
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the dashboard edge believed the caller's forwarded address",
+      "sections": [
+        {
+          "name": "Round 352: a spoofed X-Forwarded-For bought a fresh rate-limit bucket",
+          "items": [
+            "`clientIp` now reads only `CF-Connecting-IP` (set by Cloudflare on Pages requests) and falls back to `local`; `X-Forwarded-For` and `X-Real-IP` are never read.",
+            "Pins: `web/dashboard/test/bridge.test.ts` checks the header precedence and that two requests with different spoofed `X-Forwarded-For` values share one bucket and get 429 on the second call."
           ]
         }
       ]

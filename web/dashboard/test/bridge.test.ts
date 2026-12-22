@@ -4,6 +4,7 @@ import {
   breakerNote,
   breakerStates,
   bridgeOptions,
+  clientIp,
   podTokenFor,
   rateGate,
   type PagesContext,
@@ -56,6 +57,36 @@ describe("bridge audit fixes", () => {
     const withJunk = await bridgeOptions(ctx, new Request("https://dash.example/api/mcp/exec", { method: "POST" }));
     // junk env falls back to the 10s default rather than NaN
     expect(withJunk.init.signal).toBeDefined();
+  });
+
+  it("clientIp trusts only Cloudflare's header, never a caller-supplied forwarded address", () => {
+    const withCf = new Request("https://dash.example/api/ping", {
+      headers: { "CF-Connecting-IP": " 203.0.113.7 ", "X-Forwarded-For": "198.51.100.1" },
+    });
+    expect(clientIp(withCf)).toBe("203.0.113.7");
+    const spoofA = new Request("https://dash.example/api/ping", {
+      headers: { "X-Forwarded-For": "198.51.100.1", "X-Real-IP": "198.51.100.2" },
+    });
+    const spoofB = new Request("https://dash.example/api/ping", {
+      headers: { "X-Forwarded-For": "198.51.100.99" },
+    });
+    expect(clientIp(spoofA)).toBe("local");
+    expect(clientIp(spoofB)).toBe("local");
+  });
+
+  it("rateGate keys on the proxy header: a spoofed X-Forwarded-For cannot buy a fresh budget", () => {
+    const ctx = fakeContext({ VANT_EDGE_RATE_PER_MIN: "1" });
+    const first = new Request("https://dash.example/api/auth/request-otp", {
+      method: "POST",
+      headers: { "X-Forwarded-For": "198.51.100.1" },
+    });
+    const second = new Request("https://dash.example/api/auth/request-otp", {
+      method: "POST",
+      headers: { "X-Forwarded-For": "198.51.100.99" },
+    });
+    expect(rateGate(ctx, "rate-xff-spoof", clientIp(first))).toBeNull();
+    const refused = rateGate(ctx, "rate-xff-spoof", clientIp(second));
+    expect(refused?.status).toBe(429);
   });
 
   it("rateGate answers 429 with Retry-After and retryAfterSeconds", async () => {

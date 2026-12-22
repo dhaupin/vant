@@ -85,6 +85,15 @@ Measured before: `VANT_MCP_REQUIRE_KEY=true`, eight wrong keys, then the CORRECT
 
 Pins: `tests/brute-force-lockout.test.js` 6/6 - B1/B3/B3b/B4 fail against the pre-fix tree (B1 with "not a function", B3 with "the correct key was ACCEPTED during a lockout", B4 with "the flood was never blocked"), B2/B5 are the controls that hold both ways (the pure compare is unchanged; one failure does not over-lock).
 
+## [0.8.6] - the dashboard edge believed the caller's forwarded address
+
+### Round 352: a spoofed X-Forwarded-For bought a fresh rate-limit bucket
+
+`web/dashboard/functions/lib/bridge.ts` `clientIp` preferred `CF-Connecting-IP`, then fell back to the left-most `X-Forwarded-For` hop. On any host that does not overwrite the Cloudflare header, a caller could choose its own key for every rate gate on the edge (`auth`, `compliance-export`, `audit`, `users`, and the bridge forward), so the per-minute budget bounded nothing. Round 348/T1070 fixed the same class in the pod middleware: a forwarded header is a claim, not an identity.
+
+- `clientIp` now reads only `CF-Connecting-IP` (set by Cloudflare on Pages requests) and falls back to `local`; `X-Forwarded-For` and `X-Real-IP` are never read.
+- Pins: `web/dashboard/test/bridge.test.ts` checks the header precedence and that two requests with different spoofed `X-Forwarded-For` values share one bucket and get 429 on the second call.
+
 ## [0.8.6] - a pod 401 on the relay lane now names the missing credential
 
 ### Round 351: every pod refusal on the relay lane wore the same upstream code
