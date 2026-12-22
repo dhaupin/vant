@@ -4,6 +4,20 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - the share index that was a table lookup
+
+### Round 353: Shamir refused nothing it could not represent, and had no pins (T1075-VANT-KR4W2)
+
+A coverage census (which `lib/` modules no suite requires by name) found three: `lib/shamir.js` (179 lines of crypto), `lib/metrics-report.js`, `lib/operator-capabilities.js`. `lib/shamir.js` is the ONE field implementation behind key escrow and horcrux shards, and it had **zero pins**. Walking it measured:
+
+- `combineBytes([{ x: 1.5, ...}])` returned a **wrong secret** with no error; `x: null` the same; `x: '1'` returned the **right** one (a string indexes the log/exp tables by accident).
+- `splitBytes({ a: 1 })` split the literal text `[object Object]`; `splitBytes(12345)` split `'12345'`; `splitBytes(Buffer.alloc(0))` split nothing and returned zero-length shares.
+- `x = 0` was accepted (the share at x = 0 IS the secret), and a duplicate `x` surfaced as `E_SHAMIR_DIV_ZERO` from deep inside the field.
+
+Fixed: `splitBytes` refuses a secret that is not a Buffer or a non-empty string, `combineBytes` refuses a non-integer/out-of-range `x`, `x = 0`, and a duplicate `x` - all typed `E_SHAMIR_SHAPE`. The header now states the property both callers already rely on: this module carries **no integrity check**, so a caller verifies (key-escrow checksums every share and pins the set id; horcrux-census re-hashes the payload).
+
+Pins: `tests/shamir-truth.test.js` S1-S8 - any-three-of-five in both fields, the below-threshold answer varies per split (randomness is live), the fields are not interchangeable, 255 shares and threshold=total, the refusals (S5/S6/S7 fail against the pre-fix module), and the documented absence of tamper detection.
+
 ## [0.8.6] - the address that two barcodes shared
 
 ### Round 352: the barcode decoder dropped the indicator, and the signature collided (T1074-VANT-BN3Q7)

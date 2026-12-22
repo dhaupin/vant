@@ -4057,3 +4057,30 @@ Two barcodes, one address - in the module whose own header says "every unique ba
 - **A verdict with one number cannot say which claim failed.** `verifyUniqueness` reported `allUnique: false` and nothing else, so the operator could not tell a storage-key collision (fatal) from a signature-bucket collision (a precision note). Two claims, two fields.
 - **A performance pass that finds nothing is a receipt, not a failure.** The IO census is deterministic (counts, not timings) and cheap; recording "the hot paths are clean and here are the numbers" is what makes the NEXT round skip them.
 - **A 3-part key becoming 4 parts is a format change: check for persisted data.** Here `models/private/canvas` held no records, so the address change orphans nothing; had it, the migration would have been part of the round.
+
+## Discovery: 2026-12-21 - Round 353 (the crypto module no suite named)
+
+### The scanner: which `lib/` module does no suite require?
+Fifteen seconds of work and it named three modules: `lib/shamir.js` (179 lines), `lib/metrics-report.js` (108), `lib/operator-capabilities.js` (57). Not "coverage %" - just "does any test file mention this module", which is the cheap version of the question and enough to find a module that nothing exercises. `lib/shamir.js` is the ONE field implementation behind key escrow and horcrux shards, and it had zero pins.
+
+### What walking it found (all measured before the fix)
+```
+combineBytes([{x: 1.5, ...}])  -> a WRONG secret, no error
+combineBytes([{x: null,...}])  -> a WRONG secret, no error
+combineBytes([{x: '1', ...}])  -> the RIGHT secret   (a string indexes log[]/exp[] by accident)
+splitBytes({a: 1})             -> split the literal text '[object Object]'
+splitBytes(12345)              -> split '12345'
+splitBytes(Buffer.alloc(0))    -> zero-length shares, "successfully"
+```
+`x` is a field element used as a table index; the secret is bytes. Neither can be coerced, and the module coerced both. In a secret-sharing library the failure mode is the worst one: a caller cannot tell "wrong shares" from "corrupt index", and the wrong key looks like a key.
+
+### The honest contract that was missing from the header
+The module carried no integrity check, and said so nowhere. That is CORRECT design (information-theoretic secrecy and tamper detection are different problems) and both callers already verify (`key-escrow` checksums every share and pins the set id; `horcrux-census` re-hashes the payload). But an unstated invariant is a future caller's trap, so it is now in the header AND pinned (S8) - a pin that asserts the ABSENCE of a feature is what stops someone "fixing" it by adding a MAC that invalidates written shares.
+
+### Laws learned
+- **"No test mentions this module" is a coverage signal that costs one grep.** Not a percentage, not a report: a list of files no suite requires. Two of the three it found are small; the third was crypto.
+- **A table index is a type boundary.** `log[a]` with `a = 1.5` is `undefined`, and `undefined` propagates through arithmetic as a silent wrong answer rather than a throw. Any function that indexes a table with a caller value must validate the value's type AND range first.
+- **A coercion that "works" is worse than one that crashes.** `x: '1'` produced the CORRECT secret, which is exactly why nobody noticed the missing check: the happy path hid it. Test the neighbours of the happy path (`'1'`, `1.5`, `null`), not just obviously-bad input.
+- **`String(x)` in a crypto API is a silent payload substitution.** `splitBytes({a:1})` splitting `[object Object]` is the same class as round 352's barcode: the function answers a value for input it cannot represent.
+- **A duplicate parameter is a named refusal, not a deep math error.** `E_SHAMIR_DIV_ZERO` from inside the field told the caller nothing; `E_SHAMIR_SHAPE: two points share x = 1` tells them which share to drop.
+- **Discrimination needs the pre-fix module in a COPY.** `git show HEAD:lib/shamir.js > /tmp/…/lib/shamir.js` plus a copy of `lib/` and the suite: 3 of 8 pins flip, 5 hold (the controls and the no-integrity property). Reverting in place would have left the tree in a state a later suite could read.
