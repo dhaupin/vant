@@ -11,9 +11,13 @@
  *   F3  the seed matters: a different seed still produces 0 unreviewed
  *   F4  a raw TypeError is classified `untyped`, not `typed`
  *   F5  a throw with a code is classified `typed` (the control for F4)
- *   F6  fold.unpackAddress("abc") is `silent`, and it is in KNOWN
- *   F7  every KNOWN entry is still produced by the sweep (no dead baseline)
- *   F8  removing a KNOWN entry makes the finding unreviewed (the ratchet bites)
+ *   F6  fold.unpackAddress refuses a bad address with E_FOLD_OVERFLOW (the
+ *       finding this sweep used to record, fixed in round 351), and the
+ *       encoder/decoder still round-trip
+ *   F7  no dead KNOWN entry: an unreproduced key is flagged, a reproduced one
+ *       is not
+ *   F8  the ratchet bites: a finding with no excuse is unreviewed, the same
+ *       finding with an entry is reviewed
  *   F9  every parser accepts at least one valid corpus case (a parser that
  *       refused everything would otherwise look perfect)
  *   F10 the CLI exits 0 on the tree, 2 on usage, 2 on an unknown parser
@@ -87,32 +91,97 @@ async function main() {
     ok('F5 a throw with a code is `typed`', typed.cls === 'typed' && typed.code === 'E_FIXTURE_INPUT',
         'got ' + typed.cls + '/' + typed.code);
 
-    // F6 - the measured finding on this tree.
+    // F6 - the finding this sweep used to record, now FIXED (round 351, T1073).
+    // `unpackAddress` answered a non-finite or negative face for "abc"/NaN/-1;
+    // it refuses with E_FOLD_OVERFLOW, so the KNOWN excuse is gone and the
+    // parser is a typed refusal like every other decoder here.
     const foldParser = fuzz.makeParsers().find((p) => p.name === 'fold-address');
     const silent = fuzz.classify(foldParser, 'abc');
-    ok('F6 fold.unpackAddress("abc") is `silent`', silent.cls === 'silent', 'got ' + silent.cls);
-    ok('F6b the finding is recorded in KNOWN',
-        !!fuzz.KNOWN['fold-address|silent|' + silent.detail], 'detail ' + silent.detail);
+    ok('F6 fold.unpackAddress("abc") is `typed`', silent.cls === 'typed' && silent.code === 'E_FOLD_OVERFLOW',
+        'got ' + silent.cls + '/' + silent.code);
+    ok('F6b the fixed finding is no longer recorded in KNOWN',
+        Object.keys(fuzz.KNOWN).length === 0, 'KNOWN: ' + Object.keys(fuzz.KNOWN).join(', '));
     const negative = fuzz.classify(foldParser, -1);
-    ok('F6c a negative packed index does not throw', negative.cls === 'silent' || negative.cls === 'ok',
-        'got ' + negative.cls);
+    ok('F6c a negative packed index is refused, not answered', negative.cls === 'typed' && negative.code === 'E_FOLD_OVERFLOW',
+        'got ' + negative.cls + '/' + negative.code);
+    // F6d/F6e - the behavioural half, through the module itself: the decoder
+    // refuses what it cannot represent and still round-trips a real cell.
+    const geometryFold = require(path.join(ROOT, 'lib', 'geometry', 'fold.js'));
+    for (const bad of ['abc', NaN, -1, 1.5, 1e18, null, undefined]) {
+        let code = null;
+        try { geometryFold.unpackAddress(bad); } catch (e) { code = e && e.code; }
+        ok('F6d unpackAddress(' + String(bad) + ') refuses with E_FOLD_OVERFLOW', code === 'E_FOLD_OVERFLOW', 'code ' + code);
+    }
+    const packed = geometryFold.packAddress(3, 100);
+    const back = geometryFold.unpackAddress(packed);
+    ok('F6e packAddress/unpackAddress still round-trips',
+        back.face === 3 && back.localCell === 100, JSON.stringify(back));
+    const lastCell = geometryFold.unpackAddress(geometryFold.totalCapacity() - 1);
+    ok('F6f the last valid cell still decodes', lastCell.face === 19, JSON.stringify(lastCell));
 
     // F7 - a KNOWN entry that the sweep no longer produces is a dead baseline:
-    // someone fixed the code and left the excuse behind.
-    const produced = new Set(base.findings.map((f) => f.parser + '|' + f.cls + '|' + f.detail));
-    const dead = Object.keys(fuzz.KNOWN).filter((k) => !produced.has(k));
-    ok('F7 every KNOWN entry is still produced', dead.length === 0, 'dead: ' + dead.join(', '));
+    // someone fixed the code and left the excuse behind. The live table is
+    // empty, so the DIRECTION is proved with a synthetic entry: an unreproduced
+    // key is flagged, a reproduced one is not, and `--check` reads the same
+    // verdict (F7b runs the CLI against a doctored script copy).
+    ok('F7 the live KNOWN table has no dead entry', fuzz.staleKnown(base).length === 0,
+        'dead: ' + fuzz.staleKnown(base).join(', '));
+    {
+        const savedKnown = Object.assign({}, fuzz.KNOWN);
+        try {
+            fuzz.KNOWN['no-such-parser|silent|nothing'] = 'synthetic: a fixed finding left behind';
+            const stale = fuzz.staleKnown(base);
+            ok('F7a staleKnown flags an entry the sweep does not produce',
+                stale.length === 1 && stale[0] === 'no-such-parser|silent|nothing', 'stale: ' + stale.join(', '));
+            delete fuzz.KNOWN['no-such-parser|silent|nothing'];
+            if (base.findings.length) {
+                const k = base.findings[0].parser + '|' + base.findings[0].cls + '|' + base.findings[0].detail;
+                fuzz.KNOWN[k] = 'synthetic: a produced finding';
+                ok('F7b a PRODUCED entry is not stale', fuzz.staleKnown(base).length === 0, 'flagged a live one');
+            } else {
+                ok('F7b a PRODUCED entry is not stale (no findings to synthesise: vacuously true)', true, '');
+            }
+        } finally {
+            for (const k of Object.keys(fuzz.KNOWN)) delete fuzz.KNOWN[k];
+            Object.assign(fuzz.KNOWN, savedKnown);
+        }
+    }
 
-    // F8 - the ratchet bites: with the excuse removed, the same finding is open.
-    const saved = Object.assign({}, fuzz.KNOWN);
-    try {
-        for (const k of Object.keys(fuzz.KNOWN)) delete fuzz.KNOWN[k];
-        const opened = fuzz.unreviewed(fuzz.sweep({ cases: 40 }));
-        ok('F8 removing a KNOWN entry opens the finding', opened.length > 0,
-            'still clean: the sweep would hide a real regression');
-    } finally {
-        for (const k of Object.keys(fuzz.KNOWN)) delete fuzz.KNOWN[k];
-        Object.assign(fuzz.KNOWN, saved);
+    // F8 - the ratchet bites: a finding with no excuse is unreviewed. Proved
+    // with a synthetic finding (the sweep on this tree is clean now, so
+    // "delete every entry and look" would grade nothing).
+    {
+        const synthetic = { findings: [{ parser: 'fixture', cls: 'silent', detail: 'x' }] };
+        const saved = Object.assign({}, fuzz.KNOWN);
+        try {
+            for (const k of Object.keys(fuzz.KNOWN)) delete fuzz.KNOWN[k];
+            ok('F8 a finding with no KNOWN entry is unreviewed', fuzz.unreviewed(synthetic).length === 1, 'reviewed a finding with no excuse');
+            fuzz.KNOWN['fixture|silent|x'] = 'synthetic: excused';
+            ok('F8b the same finding WITH an entry is reviewed', fuzz.unreviewed(synthetic).length === 0, 'an excused finding read as open');
+        } finally {
+            for (const k of Object.keys(fuzz.KNOWN)) delete fuzz.KNOWN[k];
+            Object.assign(fuzz.KNOWN, saved);
+        }
+    }
+
+    // F14 - the CLI reads the stale direction too (round 351): a recorded
+    // finding that no longer reproduces must fail `--check`, not be ignored.
+    {
+        const saved = Object.assign({}, fuzz.KNOWN);
+        const out = [];
+        const realLog = console.log;
+        try {
+            fuzz.KNOWN['bogus-parser|silent|never-produces'] = 'synthetic: a stale excuse';
+            console.log = (...a) => out.push(a.join(' '));
+            const rc = fuzz.main(['--check', '--cases', '20']);
+            ok('F14a --check exits 1 on a stale KNOWN entry', rc === 1, 'rc ' + rc);
+            ok('F14b the refusal names the stale key',
+                out.join('\n').includes('bogus-parser|silent|never-produces'), 'output: ' + out.join(' | ').slice(-200));
+        } finally {
+            console.log = realLog;
+            for (const k of Object.keys(fuzz.KNOWN)) delete fuzz.KNOWN[k];
+            Object.assign(fuzz.KNOWN, saved);
+        }
     }
 
     // F9 - every parser accepts valid input somewhere in its budget.

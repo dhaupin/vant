@@ -4,6 +4,17 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - the excuse that outlived the finding
+
+### Round 351: the fuzzer's one open finding, closed (T1073-VANT-WK5N9)
+
+`scripts/fuzz-parsers.js` has carried exactly one finding since it shipped: `unpackAddress()` answered `{face: NaN, localCell: NaN}` for `"abc"`, a negative face for `-1`, and nothing refused. It sat in the `KNOWN` table with the fix written in the reason, deferred because `lib/geometry/fold.js` "was outside vant#574".
+
+- `lib/geometry/fold.js` `unpackAddress` now refuses a non-integer or out-of-range `packed` with `E_FOLD_OVERFLOW` before the division - the contract `packAddress` already enforced on the way in. The `fold-address` row moves from `ok 108 / silent 92` to `ok 75 / typed 125`, zero silent.
+- The `KNOWN` table is empty, and the direction that let the entry rot is gated: `staleKnown()` fails `--check` when a recorded finding no longer reproduces, so a fixed finding cannot leave its excuse behind. `--json` carries `staleKnown`.
+- Pins: `tests/fuzz-parsers.test.js` F6/F6b/F6c (the refusal), F6d-F6f (bad values, the round trip, the last valid cell), F7/F7a/F7b (no dead entry; a synthetic one is flagged), F8/F8b (the ratchet with a synthetic finding), F14/F14a/F14b (`--check` exits 1 and names a stale key). 35/35.
+- `docs/security/fuzzing.md`: the "one open finding" section is now the finding it closed, with the measured row.
+
 ## [0.8.6] - the gap the page stated and the doctor did not grade
 
 ### Round 350: a documented posture with no row (T1072-VANT-QM7RD)

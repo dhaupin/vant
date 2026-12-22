@@ -4016,3 +4016,16 @@ Laws:
 - **Grade the posture where the operator can act.** The facts are the mode (`crewBus.status().signatures`, else the env knob) and the registry's canonical peer count - the two things `VANT_CREW_SIGNATURES=required` and key pinning actually change.
 - **A catalogue pin is a count you own.** D1 (`CHECKS.length`), D16 (the unknown set for a stripped facts object) and D21 (`report.total`) all moved with the new check; the pins' INTENT (every check that cannot read its input is `unknown`) is unchanged, which is why updating them was honest rather than weakening.
 - **`node-registry` has `unregister`, not `remove`.** Calling a non-existent method on a module object throws into whatever swallowed it - mine was a `2>/dev/null`, so my own test peer stayed registered and made `vant doctor` warn on this tree. Read the export list before cleaning residue.
+
+## Discovery: 2026-12-21 - Round 351 (the excuse outlived the finding)
+
+`scripts/fuzz-parsers.js` had carried exactly ONE finding since it shipped: `unpackAddress()` answered `{face: NaN, localCell: NaN}` for `"abc"`, a negative face for `-1`, and refused nothing. It sat in the `KNOWN` table with the fix written out in the reason and a deferral attached ("`lib/geometry/fold.js` is outside vant#574"). A deferral is honest once; left in place it becomes the reason nobody looks. `packAddress` already enforced the contract on the way IN, so the decoder was the half of one law that was never written.
+
+Fixed: `unpackAddress` refuses a non-integer or out-of-range `packed` with `E_FOLD_OVERFLOW` before the division. The measured row moved `ok 108 / silent 92` -> `ok 75 / typed 125`, and the `KNOWN` table is empty.
+
+Laws:
+- **A `KNOWN` list needs BOTH directions gated.** The sweep failed on a NEW finding and the suite pinned "every entry is still produced" (F7), but the script's own `--check` ignored a stale entry - so the table could rot while CI stayed green, which is exactly what happened. `staleKnown()` now fails `--check` and `--json` carries it.
+- **Grade the direction with a synthetic case when the tree is clean.** Once the finding is fixed, "delete every entry and look for an unreviewed finding" grades nothing. F7a/F8 build a synthetic finding and a synthetic excuse so both verdicts are still measured.
+- **A decoder is the half of the law the encoder does not cover.** `packAddress` validated; `unpackAddress` did not. When one function of a pair validates and its inverse does not, the inverse is where the corrupt input lands - the same shape as round 25's `stego.parseBootstrap` and round 299's `decodeSvg` crash.
+- **A deferred finding names the change that would close it.** "Outside this change's file set" was true of the pass that recorded it and false of every pass since; the sweep should date a `KNOWN` entry and fail an entry older than N rounds (not done - a candidate).
+- `tests/fuzz-parsers.test.js` F6d-F6f are the behavioural pins: every bad value (`'abc'`, `NaN`, `-1`, `1.5`, `1e18`, `null`, `undefined`) refuses, the pack/unpack round trip still works, and the LAST valid cell (`totalCapacity()-1`) still decodes - a validation that also rejected the boundary would pass the refusal pins and break every real address.

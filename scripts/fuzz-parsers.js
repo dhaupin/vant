@@ -212,10 +212,12 @@ function makeParsers() {
 
 // A finding that is measured on the tree today and is NOT in this change's
 // power to fix (lib/ is not this script's file set). Recorded, not hidden.
-const KNOWN = {
-    'fold-address|silent|non-finite-face':
-        'unpackAddress() does not validate its argument: "abc", NaN and -1 all return a non-finite or negative face instead of a typed refusal. Fix: reject a non-integer or out-of-range `packed` with E_FOLD_OVERFLOW before the division. lib/geometry/fold.js is outside vant#574.',
-};
+//
+// Empty since round 351 (T1073): the one entry here was `fold-address`, and
+// `unpackAddress` now refuses a non-integer or out-of-range address with
+// E_FOLD_OVERFLOW. An entry that no longer reproduces is a dead excuse, so
+// `staleKnown()` fails `--check` rather than letting the table rot.
+const KNOWN = {};
 
 // ── seeded mutation ───────────────────────────────────────────────────────────
 
@@ -382,6 +384,18 @@ function sweep(opts = {}) {
     return { seed, cases, per, typed, ok, findings: [...findings.values()].sort((a, b) => a.parser.localeCompare(b.parser) || a.detail.localeCompare(b.detail)) };
 }
 
+/**
+ * KNOWN entries the sweep no longer produces (round 351).
+ *
+ * The other direction of the ratchet: a recorded finding that was FIXED and
+ * left in the table is an excuse that hides the next finding with the same
+ * shape, so a stale entry fails `--check` instead of being silently ignored.
+ */
+function staleKnown(result) {
+    const produced = new Set(((result && result.findings) || []).map((f) => f.parser + '|' + f.cls + '|' + f.detail));
+    return Object.keys(KNOWN).filter((k) => !produced.has(k));
+}
+
 /** Findings not recorded in KNOWN. */
 function unreviewed(result) {
     return result.findings.filter((f) => !KNOWN[f.parser + '|' + f.cls + '|' + f.detail]);
@@ -446,15 +460,25 @@ function main(argv) {
     }
 
     if (args.json) {
-        console.log(JSON.stringify({ ...result, unreviewed: unreviewed(result).map((f) => f.parser + '|' + f.cls + '|' + f.detail) }, null, 2));
+        console.log(JSON.stringify({
+            ...result,
+            unreviewed: unreviewed(result).map((f) => f.parser + '|' + f.cls + '|' + f.detail),
+            staleKnown: staleKnown(result)
+        }, null, 2));
     } else {
         print(result);
+        const stale = staleKnown(result);
+        if (stale.length) {
+            console.log('  STALE KNOWN entr(y/ies) - the finding no longer reproduces, so the excuse must go:');
+            for (const k of stale) console.log('    ' + k);
+        }
     }
     const open = unreviewed(result);
-    return open.length > 0 ? 1 : 0;
+    const stale = staleKnown(result);
+    return open.length > 0 || stale.length > 0 ? 1 : 0;
 }
 
-module.exports = { makeParsers, makeRng, makeCase, classify, sweep, unreviewed, KNOWN, DEFAULT_SEED, DEFAULT_CASES, SLOW_MS };
+module.exports = { makeParsers, makeRng, makeCase, classify, sweep, unreviewed, staleKnown, main, KNOWN, DEFAULT_SEED, DEFAULT_CASES, SLOW_MS };
 
 if (require.main === module) {
     process.exitCode = main(process.argv.slice(2));
