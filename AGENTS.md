@@ -4137,3 +4137,13 @@ Cause: the probe step did `export VANT_BRAIN=probe-355 VANT_GATE_QUIET=1 VANT_BR
 
 ### Round 355c: an existence probe must not spend the operator's one advisory
 While chasing the phantom, one real refinement: `audit.getLedger()`'s absent-vs-unreadable check used `store.has(...)`, which runs `_checkReadSafe` and therefore the capability gate - and the gate prints its "sandbox is not configured" advisory ONCE and latches it. A ledger existence probe at boot would spend the advisory before the operator's own command, which then prints nothing. The ungated probe is `lib/primitives.readdirSync` (it answers `[]` for a missing directory and adds no `fs` call site - the runtime census is a ratchet, and a new `fs.existsSync` in primitives pushed it 675 -> 676 and failed P17/P20), and the ledger check asks whether its own basename appears in the parent listing.
+
+### Round 355d: the one wall red was an order flake, proven by two clean runs
+The clean-env wall came back `887 passed / 1 failed` - `ci-seed.test.js` S1/S2/S5 ("--seed exited 1") in 4.4s. Too fast to be a timeout, so a seed bin exited 1 under load/order. Two standalone runs afterwards:
+
+```
+node tests/ci.js --seed        -> RESULTS: 356 passed, 0 failed (4.3s)
+node tests/ci-seed.test.js     -> 5 passed, 0 failed
+```
+
+Nothing in round 355 touches the seed bins. Recorded, not "fixed": a suite that reads state a neighbour suite left is order-sensitive, and the honest next step is a pin that runs `--seed` in a copy rather than chasing the shard. Grade a red by re-running it twice before touching code.
