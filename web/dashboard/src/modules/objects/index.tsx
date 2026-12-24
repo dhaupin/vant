@@ -10,6 +10,7 @@ import {
 } from "../../frame/conn";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
 import { Help } from "../../frame/Tooltip";
+import { FieldLabel } from "../../frame/FieldLabel";
 
 /**
  * Module: objects (catalog #34, route /objects; prd-web.md 4.4 B).
@@ -475,10 +476,11 @@ export function ObjectChassis({
 
       {canAttach ? (
         <div className="mt-3 flex min-w-0 flex-wrap items-end gap-2">
-          <label className="text-xs text-ink-soft">
-            <Help text="Choose the kind of target this port points to, such as agent, tool, or file. The target field takes the matching ID or address.">
-              Port type
-            </Help>
+          <FieldLabel
+            className="text-xs text-ink-soft"
+            label={<>Port type</>}
+            help="Choose the kind of target this port points to, such as agent, tool, or file. The target field takes the matching ID or address."
+          >
             <select
               value={portType}
               onChange={(e) => setPortType(e.target.value)}
@@ -490,11 +492,12 @@ export function ObjectChassis({
                 </option>
               ))}
             </select>
-          </label>
-          <label className="min-w-0 flex-1 text-xs text-ink-soft">
-            <Help text="The target this port points to, such as an agent ID, a notes path, or a URL. The pod checks the target when you attach it.">
-              Target
-            </Help>
+          </FieldLabel>
+          <FieldLabel
+            className="min-w-0 flex-1 text-xs text-ink-soft"
+            label={<>Target</>}
+            help="The target this port points to, such as an agent ID, a notes path, or a URL. The pod checks the target when you attach it."
+          >
             <input
               value={portTarget}
               onChange={(e) => setPortTarget(e.target.value)}
@@ -505,7 +508,7 @@ export function ObjectChassis({
               spellCheck={false}
               className="mt-1 w-full min-w-0 rounded border border-line bg-paper px-2 py-1 font-mono text-xs text-ink"
             />
-          </label>
+          </FieldLabel>
           <Help text="Add this type:target reference as a port on the object. The pod stores it or returns its refusal.">
             <button
               type="button"
@@ -611,10 +614,12 @@ function DefineFormPanel({ onDefined }: { onDefined: (notice: string) => void })
         added or removed later.
       </p>
       <div className="mt-3 grid min-w-0 gap-2 sm:grid-cols-3">
-        <label className="min-w-0 text-xs text-ink-soft" htmlFor="object-id">
-          <Help text="Permanent object ID. Use 2 to 48 lowercase letters, numbers, or dashes, starting with a letter.">
-            Object ID
-          </Help>
+        <FieldLabel
+          className="min-w-0 text-xs text-ink-soft"
+          htmlFor="object-id"
+          label={<>Object ID</>}
+          help="Permanent object ID. Use 2 to 48 lowercase letters, numbers, or dashes, starting with a letter."
+        >
           <input
             id="object-id"
             value={id}
@@ -623,11 +628,13 @@ function DefineFormPanel({ onDefined }: { onDefined: (notice: string) => void })
             spellCheck={false}
             className="mt-1 w-full min-w-0 rounded border border-line bg-paper px-2 py-1 font-mono text-xs text-ink"
           />
-        </label>
-        <label className="min-w-0 text-xs text-ink-soft" htmlFor="object-kind">
-          <Help text="A short category for this object, such as service or team. Kind is shown as a badge and is stored by the pod.">
-            Kind
-          </Help>
+        </FieldLabel>
+        <FieldLabel
+          className="min-w-0 text-xs text-ink-soft"
+          htmlFor="object-kind"
+          label={<>Kind</>}
+          help="A short category for this object, such as service or team. Kind is shown as a badge and is stored by the pod."
+        >
           <input
             id="object-kind"
             value={kind}
@@ -636,11 +643,13 @@ function DefineFormPanel({ onDefined }: { onDefined: (notice: string) => void })
             spellCheck={false}
             className="mt-1 w-full min-w-0 rounded border border-line bg-paper px-2 py-1 text-xs text-ink"
           />
-        </label>
-        <label className="min-w-0 text-xs text-ink-soft" htmlFor="object-title">
-          <Help text="The display name for this object. Use a short human-readable title.">
-            Title
-          </Help>
+        </FieldLabel>
+        <FieldLabel
+          className="min-w-0 text-xs text-ink-soft"
+          htmlFor="object-title"
+          label={<>Title</>}
+          help="The display name for this object. Use a short human-readable title."
+        >
           <input
             id="object-title"
             value={title}
@@ -648,12 +657,14 @@ function DefineFormPanel({ onDefined }: { onDefined: (notice: string) => void })
             placeholder="Dispatch backbone"
             className="mt-1 w-full min-w-0 rounded border border-line bg-paper px-2 py-1 text-xs text-ink"
           />
-        </label>
+        </FieldLabel>
       </div>
-      <label className="mt-2 block min-w-0 text-xs text-ink-soft" htmlFor="object-attaches">
-        <Help text="Optional list of ports, one type:target reference per line, for example agent:agent-1. Each line must include a type and a target; duplicates are ignored.">
-          Ports (optional, one type:target per line)
-        </Help>
+      <FieldLabel
+        className="mt-2 block min-w-0 text-xs text-ink-soft"
+        htmlFor="object-attaches"
+        label={<>Ports (optional, one type:target per line)</>}
+        help="Optional list of ports, one type:target reference per line, for example agent:agent-1. Each line must include a type and a target; duplicates are ignored."
+      >
         <textarea
           id="object-attaches"
           value={attaches}
@@ -663,7 +674,7 @@ function DefineFormPanel({ onDefined }: { onDefined: (notice: string) => void })
           spellCheck={false}
           className="mt-1 w-full min-w-0 rounded border border-line bg-paper px-2 py-1 font-mono text-xs text-ink"
         />
-      </label>
+      </FieldLabel>
       <Help text="Send the new object definition to the pod. The pod checks the ID and ports and returns its answer or a typed refusal.">
         <button
           type="button"

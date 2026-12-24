@@ -45,7 +45,7 @@ Hooks are registered IN PROCESS, in code, with lib/webhooks.js:
 Outbound sends use webhooks.send(url, payload) / webhooks.sendWebhook(...).
 `;
 
-if (args.includes('--help') || args.includes('-h') || !action) {
+if (args.includes('--help') || args.includes('-h') || action === 'help' || !action) {
     console.log(USAGE);
     process.exit(0);
 }

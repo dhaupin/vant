@@ -25,7 +25,7 @@ The dashboard talks to the pod's MCP door. Start it from your Vant install:
 vant mcp
 ```
 
-The default door is `http://localhost:3457` (`127.0.0.1:3457`). The `vant all` command starts the full runtime and also serves the REST sidecar on port 3456. Use whichever fits your install. For door authentication, limits, and TLS guidance, see [MCP Server](/vant/runtime/mcp).
+The default door is `http://localhost:3457` (`127.0.0.1:3457`). The `vant headless` command starts the combined pod: the MCP door and a health-only REST listener on port 3456. Use whichever fits your install. For door authentication, limits, and TLS guidance, see [MCP Server](/vant/runtime/mcp).
 
 Check that the door is up before you open the dashboard:
 
@@ -33,7 +33,7 @@ Check that the door is up before you open the dashboard:
 curl -s http://127.0.0.1:3457/health
 ```
 
-The health answer should report `ok`. If you set `VANT_MCP_REQUIRE_KEY=true`, the door also needs a credential on every request.
+The health answer should report `ok`. If you set `VANT_MCP_REQUIRE_KEY=true`, `POST /mcp/exec` and `GET /mcp/events` need a credential. `GET /health` and `GET /mcp/tools` stay readable.
 
 ## Step 2: open the dashboard
 
@@ -97,9 +97,11 @@ The sidebar starts with three categories: Observe, Work, and Ops. Open a categor
 
 ## Help markers
 
-Bolete ships a help layer. Small `?` markers sit beside fields, filters, summaries, action buttons, and confirmation dialogs. Hover a marker on desktop, or tap it on a touch screen, to read what the control does and what its answer means.
+Bolete ships a help layer. Small `?` markers sit beside fields, filters, summaries, and action buttons. Hover a marker on desktop, or tap it on a touch screen, to read what the control does and what its answer means.
 
 The **Help markers** switch in Settings turns the markers on and off. The switch itself is a personal display preference and is saved in the browser. Turning markers off does not remove page copy or refusal messages. If a marker is missing on a page you use, report it as a documentation bug so the help copy can be added.
+
+Every module page also has a **Docs for this page** link at the top right of the main column. It opens the matching module section in the docs.
 
 ## Safe local defaults
 
@@ -117,7 +119,7 @@ The page has no usable seat for the active property. Open `/onboarding` or Setti
 
 ### The pod address check fails
 
-Check that `vant mcp` is running and that `curl http://127.0.0.1:3457/health` answers. The dashboard checks both `/health` and `/mcp/tools`. If the door requires a key, the browser probe will be refused until that is handled. An `https` page can reach `http://localhost` in most browsers but cannot reach another plain `http` address on your network.
+Check that `vant mcp` is running and that `curl http://127.0.0.1:3457/health` answers. The dashboard checks both `/health` and `/mcp/tools`, which stay readable when the door requires a key. Other calls still need a valid seat. An `https` page can reach `http://localhost` in most browsers but cannot reach another plain `http` address on your network.
 
 ### The site connection shows a missing property
 

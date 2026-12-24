@@ -187,6 +187,9 @@ h1 em { font-style: normal; color: var(--accent); }
 .cta-card { background: color-mix(in srgb, var(--bg-card) 88%, transparent); border: 1px solid var(--border); border-radius: 14px; padding: 18px; backdrop-filter: blur(6px); min-width: 0; }
 .cta-card h2 { font-size: 0.98rem; margin-bottom: 2px; color: var(--ink); }
 .cta-card p { font-size: 0.88rem; color: var(--text-muted); margin-bottom: 12px; }
+.cta-card pre.term { padding-right: 52px; font-size: 0.82rem; }
+.cta-card pre.term code { min-width: 0; max-width: none; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cta-card pre.term .copy-btn { top: auto; bottom: 8px; }
 .btn { display: inline-block; background: var(--accent); color: #fff; font-weight: 600; padding: 10px 18px; border-radius: 10px; border: none; font-size: 0.93rem; cursor: pointer; }
 .btn:hover { text-decoration: none; filter: brightness(1.06); }
 .btn.outline { background: transparent; color: var(--link); border: 1px solid var(--border); }
@@ -481,7 +484,7 @@ img, svg, canvas, video { max-width: 100%; }
 .cl-badge-rel { color: var(--accent); border-color: var(--accent); }
 .cl-date { font-family: ui-monospace, Menlo, monospace; font-size: 0.8rem; color: var(--text-muted); }
 .cl-title { font-size: 0.95rem; color: var(--text-muted); }
-.cl-sec { margin-bottom: 14px; max-width: 60rem; }
+.cl-sec { margin-bottom: 14px; max-width: 60rem; overflow-wrap: anywhere; }
 .cl-sec-name { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: var(--accent); margin-bottom: 4px; }
 .cl-sec ul { padding-left: 1.2rem; color: var(--text-muted); font-size: 0.9rem; }
 .cl-sec li { margin-bottom: 7px; }

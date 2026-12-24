@@ -15,7 +15,7 @@ const system = require('../lib/system');
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'status';
 
-if (subcmd === '-h' || subcmd === '--help') {
+if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
     console.log(`
 Vant System CLI - System diagnostics
 

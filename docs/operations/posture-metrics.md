@@ -59,7 +59,7 @@ The posture also depends on the pins behind each module. `npm run lint:coverage-
 | `lib/sandbox.js` | 21.6% | 19.6% |
 | `lib/mcp.js` | 9.5% | 7.5% |
 
-The floor is the recorded measurement less two points, so a refactor that removes a covered path fails instead of passing quietly. A floor looser than that allowance is refused as `FLOOR_TOO_LOOSE`. The gate, the metric and the current numbers are on [the coverage floor page](/testing/coverage-floor).
+The floor is the recorded measurement less two points, so a refactor that removes a covered path fails instead of passing quietly. A floor looser than that allowance is refused as `FLOOR_TOO_LOOSE`. The gate, the metric and the current numbers are on [the coverage floor page](/vant/testing/coverage-floor).
 
 ## JSON shape
 

@@ -189,15 +189,16 @@ describe("Chain module — the READ (registry #20)", () => {
     expect(typeof Chain).toBe("function");
   });
 
-  it("names the relay hop as ACTIVE when the sealed route is in use", () => {
+  it("names this site's relay hop as ACTIVE when the sealed route is in use", () => {
     actions.setRelayUsage(true);
     actions.bindChannelKey("local", "k".repeat(32));
     actions.setRelayEndpoint("https://relay.example.com");
     actions.markRoute("sealed-ride-e2e");
     const html = renderToString(<Chain />);
     const routeHops = html.slice(html.indexOf("Route hops"));
-    expect(routeHops).toContain("Your relay hop");
-    expect(routeHops.indexOf("ACTIVE hop")).toBeGreaterThan(routeHops.indexOf("Your relay hop"));
+    expect(routeHops).toContain("Saved relay origin (local record)");
+    expect(routeHops).toContain("relay (/api/r/relay)");
+    expect(routeHops.indexOf("ACTIVE hop")).toBeGreaterThan(routeHops.indexOf("relay (/api/r/relay)"));
     expect(routeHops.indexOf("ACTIVE hop")).toBeLessThan(routeHops.indexOf("Pod link (direct connection)"));
     expect(html.match(/ACTIVE hop/g)).toHaveLength(1);
     expect(html).toContain("through the relay chain");

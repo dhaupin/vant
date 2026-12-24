@@ -35,6 +35,18 @@ const version = require('../lib/version');
 
 const CONFIG_FILE = 'config.ini';
 const ENV_FILE = '.env';
+const _args = process.argv.slice(2);
+if (_args.includes('-h') || _args.includes('--help')) {
+    console.log(`Usage: vant init [--yes] [-h|--help]
+
+First Five Minutes wizard. Writes config.ini, an .env skeleton, a persisted
+operator grant, and a cheat sheet. --yes uses non-interactive defaults; a
+non-terminal stdin also uses those defaults.
+
+Secrets are never collected: set GITHUB_TOKEN and other secrets in the
+environment. config.ini records only a placeholder.`);
+    process.exit(0);
+}
 const YES = process.argv.includes('--yes');
 // A piped or redirected stdin has no terminal to answer on: readline resolves
 // every prompt as EOF, so the interactive path printed one question and exited

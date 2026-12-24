@@ -129,7 +129,7 @@ The nonconformity row is the ISO 9001 8.7 / 10.2 evidence the carrier system alr
 
 ## Tabletop cadence
 
-One paper exercise per quarter, on a scratch tree, never on a live install. The record is a page, not a memory: scenario, questions, expected answers, what surprised the operator, and the follow-ups it produced. The first one is archived at [Tabletop, December 2026](../../labs/archives/docs/tabletop-2026-12.md).
+One paper exercise per quarter, on a scratch tree, never on a live install. The record is a page, not a memory: scenario, questions, expected answers, what surprised the operator, and the follow-ups it produced. The first one is archived at [Tabletop, December 2026](https://github.com/dhaupin/vant/blob/axolotl/labs/archives/docs/tabletop-2026-12.md).
 
 Nothing in this repository schedules the exercise. That is a named gap, not a silent one: the cadence is a quarterly habit until a scheduler owns it.
 

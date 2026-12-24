@@ -6,10 +6,10 @@
  * (scope, registry, quarantine, one vote) stays OWNER-side — this CLI
  * only carries the node's configured bus + agentId.
  *
- * Prerequisite: the node is configured + the sync dispatchers installed:
+ * Prerequisite: the node is configured and the sync dispatchers installed.
+ * `vant genesis create|join` wires this boot flow; to do it directly:
  *   crewBus.configure({ name, port, secret, agentId });
  *   require('../lib/agora-sync').install(crewBus.default);
- * (A future `vant genesis` pass wires this boot flow into config.)
  *
  * Usage:
  *   vant agora nodes                          # the mesh roster as this node sees it
@@ -37,7 +37,9 @@ The topic OWNER runs its full local gate stack (scope, registry vetting,
 quarantine, one vote) and acks the verdict. Merges re-derive status
 locally — the wire can never declare a topic passed.
 
-Node setup (until \`vant genesis\` lands):
+Node setup:
+  vant genesis create or vant genesis join sets up the bus and installs
+  agora-sync. To wire a node directly:
   crewBus.configure({ name, port, secret, agentId });
   require('./lib/agora-sync').install(crewBus.default);
 `);

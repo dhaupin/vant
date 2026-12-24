@@ -16,7 +16,7 @@ const rls = require('../lib/rls');
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'context';
 
-if (subcmd === '-h' || subcmd === '--help') {
+if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
     console.log(`
 Vant RLS CLI - Row-level security context
 
@@ -80,7 +80,7 @@ function run() {
         const habitat = rls.getHabitat();
         console.log(JSON.stringify(habitat, null, 2));
     } else {
-        console.log('Available: init, workspace, context, allow, habitats');
+        console.log('Available: init, workspace, get-workspace, context, allow, habitats');
         process.exit(1);
     }
 }

@@ -19,6 +19,7 @@ import {
 } from "../../lib/action-result";
 import { plainActionResult, plainDetail } from "../../lib/plain-display";
 import { SkillMarketPanel } from "./skill-actions";
+import { FieldLabel } from "../../frame/FieldLabel";
 
 /**
  * Module: market (catalog #10, P2 depth). Wired to the door's REAL set
@@ -635,17 +636,18 @@ function GetListingPanel() {
       </Help>
       <p className="mt-1 text-xs text-ink-soft">Read one listing by its ID.</p>
       <div className="mt-3 flex flex-wrap items-end gap-2">
-        <label className="min-w-0 flex-1 text-xs text-ink-soft">
-          <Help text="The listing id, usually starting with listing_. Required.">
-            <span>Listing ID</span>
-          </Help>
+        <FieldLabel
+          className="min-w-0 flex-1 text-xs text-ink-soft"
+          label={<><span>Listing ID</span></>}
+          help="The listing id, usually starting with listing_. Required."
+        >
           <input
             value={id}
             onChange={(event) => setId(event.target.value)}
             placeholder="listing_..."
             className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink"
           />
-        </label>
+        </FieldLabel>
         <Help text="Ask the pod for the listing record with this id.">
           <button
             type="button"
@@ -722,17 +724,18 @@ function TradeLookupPanel() {
         <h3 className="text-xs font-semibold">Look up a trade</h3>
       </Help>
       <div className="mt-1 flex flex-wrap items-end gap-2">
-        <label className="min-w-0 flex-1 text-xs text-ink-soft">
-          <Help text="The trade id, usually starting with trade_. Required.">
-            <span>Trade ID</span>
-          </Help>
+        <FieldLabel
+          className="min-w-0 flex-1 text-xs text-ink-soft"
+          label={<><span>Trade ID</span></>}
+          help="The trade id, usually starting with trade_. Required."
+        >
           <input
             value={tradeId}
             onChange={(event) => setTradeId(event.target.value)}
             placeholder="trade_..."
             className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink"
           />
-        </label>
+        </FieldLabel>
         <Help text="Ask the pod for the trade record with this id.">
           <button
             type="button"
@@ -1005,50 +1008,54 @@ function BidPanel() {
         the page sends <code>context.consentGiven: true</code> with the bid.
       </p>
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
-        <label className="text-xs text-ink-soft sm:col-span-2">
-          <Help text="What you want in trade. Required.">
-            <span>Title</span>
-          </Help>
+        <FieldLabel
+          className="text-xs text-ink-soft sm:col-span-2"
+          label={<><span>Title</span></>}
+          help="What you want in trade. Required."
+        >
           <input
             value={title}
             onChange={(e) => set(setTitle)(e.target.value)}
             placeholder="What do you want?"
             className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink"
           />
-        </label>
-        <label className="text-xs text-ink-soft">
-          <Help text="Comma-separated tags such as geometry or haiku. Optional.">
-            <span>Tags (comma-separated, optional)</span>
-          </Help>
+        </FieldLabel>
+        <FieldLabel
+          className="text-xs text-ink-soft"
+          label={<><span>Tags (comma-separated, optional)</span></>}
+          help="Comma-separated tags such as geometry or haiku. Optional."
+        >
           <input
             value={tags}
             onChange={(e) => set(setTags)(e.target.value)}
             placeholder="geometry, haiku"
             className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink"
           />
-        </label>
-        <label className="text-xs text-ink-soft">
-          <Help text="What you offer in return, such as favor:review. Optional.">
-            <span>Reward (optional)</span>
-          </Help>
+        </FieldLabel>
+        <FieldLabel
+          className="text-xs text-ink-soft"
+          label={<><span>Reward (optional)</span></>}
+          help="What you offer in return, such as favor:review. Optional."
+        >
           <input
             value={reward}
             onChange={(e) => set(setReward)(e.target.value)}
             placeholder="favor:review"
             className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink"
           />
-        </label>
-        <label className="text-xs text-ink-soft sm:col-span-2">
-          <Help text="Extra context that helps another agent answer the bid. Optional.">
-            <span>Description (optional)</span>
-          </Help>
+        </FieldLabel>
+        <FieldLabel
+          className="text-xs text-ink-soft sm:col-span-2"
+          label={<><span>Description (optional)</span></>}
+          help="Extra context that helps another agent answer the bid. Optional."
+        >
           <input
             value={description}
             onChange={(e) => set(setDescription)(e.target.value)}
             placeholder="More context"
             className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink"
           />
-        </label>
+        </FieldLabel>
       </div>
       <p className="mt-2 rounded border border-err/40 bg-err/10 p-2 text-xs text-err">
         This changes the market. Review it, then confirm.
@@ -1107,10 +1114,11 @@ function TradePanel() {
         escrow, trust, and governance.
       </p>
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
-        <label className="text-xs text-ink-soft">
-          <Help text="The listing to buy. Required.">
-            <span>Listing ID</span>
-          </Help>
+        <FieldLabel
+          className="text-xs text-ink-soft"
+          label={<><span>Listing ID</span></>}
+          help="The listing to buy. Required."
+        >
           <input
             value={listingId}
             onChange={(e) => {
@@ -1120,11 +1128,12 @@ function TradePanel() {
             placeholder="listing_..."
             className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink"
           />
-        </label>
-        <label className="text-xs text-ink-soft">
-          <Help text="Agent or buyer id that receives the item. Required.">
-            <span>Buyer ID</span>
-          </Help>
+        </FieldLabel>
+        <FieldLabel
+          className="text-xs text-ink-soft"
+          label={<><span>Buyer ID</span></>}
+          help="Agent or buyer id that receives the item. Required."
+        >
           <input
             value={buyerId}
             onChange={(e) => {
@@ -1134,7 +1143,7 @@ function TradePanel() {
             placeholder="agent or buyer id"
             className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink"
           />
-        </label>
+        </FieldLabel>
       </div>
       <p className="mt-2 rounded border border-err/40 bg-err/10 p-2 text-xs text-err">
         This moves funds through escrow and changes the market. Review it, then confirm.
@@ -1192,10 +1201,11 @@ function CancelTradePanel() {
         agent is the buyer or the seller.
       </p>
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
-        <label className="text-xs text-ink-soft">
-          <Help text="The trade to cancel. Required.">
-            <span>Trade ID</span>
-          </Help>
+        <FieldLabel
+          className="text-xs text-ink-soft"
+          label={<><span>Trade ID</span></>}
+          help="The trade to cancel. Required."
+        >
           <input
             value={tradeId}
             onChange={(e) => {
@@ -1205,11 +1215,12 @@ function CancelTradePanel() {
             placeholder="trade_..."
             className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink"
           />
-        </label>
-        <label className="text-xs text-ink-soft">
-          <Help text="Agent id of the buyer or seller who is cancelling. Required. The pod checks that this agent is on the trade.">
-            <span>Agent ID (buyer or seller)</span>
-          </Help>
+        </FieldLabel>
+        <FieldLabel
+          className="text-xs text-ink-soft"
+          label={<><span>Agent ID (buyer or seller)</span></>}
+          help="Agent id of the buyer or seller who is cancelling. Required. The pod checks that this agent is on the trade."
+        >
           <input
             value={agentId}
             onChange={(e) => {
@@ -1219,7 +1230,7 @@ function CancelTradePanel() {
             placeholder="agent id"
             className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink"
           />
-        </label>
+        </FieldLabel>
       </div>
       <p className="mt-2 rounded border border-err/40 bg-err/10 p-2 text-xs text-err">
         This cancels the trade and releases its escrow hold. Review it, then confirm.
@@ -1273,10 +1284,11 @@ function RawArgsPanel({ name, isWrite }: { name: string; isWrite: boolean }) {
 
   return (
     <div className="mt-2">
-      <label className="block text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
-        <Help text="Arguments for this pod action as a JSON object. The page adds context.consentGiven: true for market writes.">
-          <span>Action values (JSON)</span>
-        </Help>
+      <FieldLabel
+        className="block text-[10px] font-semibold uppercase tracking-wider text-ink-soft"
+        label={<><span>Action values (JSON)</span></>}
+        help="Arguments for this pod action as a JSON object. The page adds context.consentGiven: true for market writes."
+      >
         <textarea
           rows={3}
           value={args}
@@ -1289,7 +1301,7 @@ function RawArgsPanel({ name, isWrite }: { name: string; isWrite: boolean }) {
           spellCheck={false}
           className="mt-1 w-full rounded border border-line bg-paper p-2 font-mono text-xs"
         />
-      </label>
+      </FieldLabel>
       <p className="mt-1 text-[10px] text-ink-soft">
         Enter the values this action expects as a JSON object, then run it.
       </p>

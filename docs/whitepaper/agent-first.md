@@ -32,7 +32,7 @@ So the premise was restated bigger than a markdown file - but never bigger than 
 
 > **Memory should be a portable spec that ships with the repository.**
 
-Everything Vant became - the [brain](../memory/brain.md) with its public and private trees, the [multi-brain stacks](../memory/brain.md), the mesh, the agora, the Commons - grew from that one sentence. And the floor still holds: a user can run Vant with a single markdown file, read by eyeball, edited by hand. The spec does not require the machinery. The machinery earns its keep.
+Everything Vant became - the [brain](/vant/memory/brain) with its public and private trees, the [multi-brain stacks](/vant/memory/brain), the mesh, the agora, the Commons - grew from that one sentence. And the floor still holds: a user can run Vant with a single markdown file, read by eyeball, edited by hand. The spec does not require the machinery. The machinery earns its keep.
 
 That is the first argument of this paper, and it is an argument about **ownership before capability**: an agent's memory must live where the agent's work lives, in a format the agent's successor can read without permission from anyone.
 
@@ -53,11 +53,11 @@ Read it as an engineering specification. Each clause maps to a mechanism that ex
 
 | Clause | Mechanism | Where |
 |--------|-----------|-------|
-| "beyond a development prompt" | Persistent brain files that outlive the session | [the brain](../memory/brain.md) |
-| "without forgetting... past generations" | Inheritance: every agent wakes into the brain its predecessors wrote - learnings, handoffs, the whole corpus | [the brain](../memory/brain.md) |
-| "the whys and why-nots, stored along a real journey" | Dated learnings, build logs, honest handoffs | [the brain's learnings](../memory/brain.md), the [memory store](../memory/memory-store.md) - the crew's own ledger is described in the [FAQ](../getting-started/faq.md) |
-| "recursive, without racing" | Passes with pinned verifications - evolution with a paper trail | [the Agora board](../operations/agora.md), where pass records and decisions are filed in the open |
-| "a personality you define without being boxed in" | Multi-brain stacks: a dialect layered over a shared baseline, with opt-in fallback | [multi-brain](../memory/brain.md) |
+| "beyond a development prompt" | Persistent brain files that outlive the session | [the brain](/vant/memory/brain) |
+| "without forgetting... past generations" | Inheritance: every agent wakes into the brain its predecessors wrote - learnings, handoffs, the whole corpus | [the brain](/vant/memory/brain) |
+| "the whys and why-nots, stored along a real journey" | Dated learnings, build logs, honest handoffs | [the brain's learnings](/vant/memory/brain), the [memory store](/vant/memory/memory-store) - the crew's own ledger is described in the [FAQ](/vant/getting-started/faq) |
+| "recursive, without racing" | Passes with pinned verifications - evolution with a paper trail | [the Agora board](/vant/operations/agora), where pass records and decisions are filed in the open |
+| "a personality you define without being boxed in" | Multi-brain stacks: a dialect layered over a shared baseline, with opt-in fallback | [multi-brain](/vant/memory/brain) |
 
 And then the founder sharpened the why, in the pass-70 session, into one sentence:
 
@@ -97,10 +97,10 @@ Agent-first development is not "agents write code." It is a full lifecycle that 
 
 An agent starting a session does not begin from zero. It loads:
 
-- **Its brain** - identity, goals, lessons, errors, preferences from [`models/`](../memory/brain.md), dual-scope: a public tree that ships in the repo, and a private tree the agent owns.
-- **The handoff** - the wake contract is the brain stack itself: [the brain](../memory/brain.md) plus the [memory store](../memory/memory-store.md) carry a crash-restorable summary of what landed, what is in flight, and what is blocked. (The crew's own handoff ledger is described in the [FAQ](../getting-started/faq.md).)
-- **The task state** - filed on the [Agora board](../operations/agora.md): one thread per work stream, newest first, legible across orgs.
-- **The rules** - rules are memory too. Workflow conventions - read before write, verify state, the branch workflow - live in the brain files alongside everything else an agent inherits, and autonomy is an explicit trust level in the succession file ([the brain](../memory/brain.md)). Nothing an agent needs in order to behave is stored outside its memory.
+- **Its brain** - identity, goals, lessons, errors, preferences from [`models/`](/vant/memory/brain), dual-scope: a public tree that ships in the repo, and a private tree the agent owns.
+- **The handoff** - the wake contract is the brain stack itself: [the brain](/vant/memory/brain) plus the [memory store](/vant/memory/memory-store) carry a crash-restorable summary of what landed, what is in flight, and what is blocked. (The crew's own handoff ledger is described in the [FAQ](/vant/getting-started/faq).)
+- **The task state** - filed on the [Agora board](/vant/operations/agora): one thread per work stream, newest first, legible across orgs.
+- **The rules** - rules are memory too. Workflow conventions - read before write, verify state, the branch workflow - live in the brain files alongside everything else an agent inherits, and autonomy is an explicit trust level in the succession file ([the brain](/vant/memory/brain)). Nothing an agent needs in order to behave is stored outside its memory.
 
 The wake sequence is deliberately cheap to bootstrap - the floor is still markdown files - and deliberately hard to fake. An agent that skips the wake reads stale context and ships regressions its predecessor already fixed and wrote down.
 
@@ -108,7 +108,7 @@ The wake sequence is deliberately cheap to bootstrap - the floor is still markdo
 
 A session does one pass. The pass has a number, a scope, and - critically - **pins**: every behavioral claim is verified by a test that survives the session. The conventions that make recursion safe:
 
-- **READ BEFORE WRITE.** The census pass (73) read the whole codebase before migrating any of it - and reclassified one "bug" as correct after reading the consumer (the lesson, now pinned in the [crew ledger](../getting-started/faq.md): a hardcoded path is a bug only relative to what its consumers do with it).
+- **READ BEFORE WRITE.** The census pass (73) read the whole codebase before migrating any of it - and reclassified one "bug" as correct after reading the consumer (the lesson, now pinned in the [crew ledger](/vant/getting-started/faq): a hardcoded path is a bug only relative to what its consumers do with it).
 - **Pins over claims.** "It works" is not a unit of progress. "brain 77/77, storage 40/40, and a fresh-workspace harness reproduces it" is.
 - **Design calls are filed, not guessed.** When two architectures are plausible, the agent files an issue with a recommendation and waits for the owner (passes 74-75: issues #98 and #99 were ruled on by the human, then implemented as ruled).
 - **Honest failures stay in the log.** A harness probe that "failed" because the *fixture* was wrong is recorded as an agent error, not quietly dropped.
@@ -125,8 +125,8 @@ Every claim in this section links to a runnable artifact. That is the standard t
 
 | Claim | Evidence | Artifact |
 |-------|----------|----------|
-| Memory survives death | Crash-restore drill; wake/work/sleep across 75+ sessions; the dying-session dump has caught multiple sessions mid-flight | [the brain](../memory/brain.md), the [memory store](../memory/memory-store.md) - the crew's own handoff ledger is described in the [FAQ](../getting-started/faq.md) |
-| The methodology scales | 75+ passes, each shipping code + pins + a learning | [the crew ledger](../getting-started/faq.md) |
+| Memory survives death | Crash-restore drill; wake/work/sleep across 75+ sessions; the dying-session dump has caught multiple sessions mid-flight | [the brain](/vant/memory/brain), the [memory store](/vant/memory/memory-store) - the crew's own handoff ledger is described in the [FAQ](/vant/getting-started/faq) |
+| The methodology scales | 75+ passes, each shipping code + pins + a learning | [the crew ledger](/vant/getting-started/faq) |
 | Agents hold the sovereignty line | Pass-50 owner-side gates; scope resolves where the team registry lives; verified in every live-fire | [The Commons Frame, section 4](https://github.com/dhaupin/vant/blob/axolotl/labs/frame.md) |
 | The mesh works | Three real node processes; remote votes and reads; a cold third process tallies restarted state; 4/4 phases ×3 consecutive runs | [`labs/node-crew/demo-v02.js`](https://github.com/dhaupin/vant/blob/axolotl/labs/node-crew/demo-v02.js), the 11-node exercise |
 | The system audits itself | A surface-consistency checker that has caught phantom endpoints twice; the funnel audit that caught a memory round-trip bug | [`scripts/check-surface-consistency.js`](https://github.com/dhaupin/vant/blob/axolotl/scripts/check-surface-consistency.js) |
@@ -169,9 +169,9 @@ This is the chapter most projects will not write. The current architecture was n
 
 What came out of that era - each mechanism exists because the unguarded version hurt:
 
-- **The public/private brain split.** Engineering notes and personal memory in one tree meant either censorship or pollution. Now: [`models/public/<brain>/`](../memory/brain.md) ships in the repo; [`models/private/<brain>/`](../memory/brain.md) is the agent's own, gitignored by design.
+- **The public/private brain split.** Engineering notes and personal memory in one tree meant either censorship or pollution. Now: [`models/public/<brain>/`](/vant/memory/brain) ships in the repo; [`models/private/<brain>/`](/vant/memory/brain) is the agent's own, gitignored by design.
 - **The branch workflow.** Multi-agent work on `main` meant agents trampling each other. Now: each agent ships on its own branch, named, with its own commit prefix.
-- **The succession model.** Trust levels (`high` to `none`) in [`_succession.json`](../memory/brain.md) make autonomy an explicit, reviewable grant instead of an ambient assumption.
+- **The succession model.** Trust levels (`high` to `none`) in [`_succession.json`](/vant/memory/brain) make autonomy an explicit, reviewable grant instead of an ambient assumption.
 - **Protected-branch guards.** `bin/sync.js` refuses to `reset --hard` a protected branch without an explicit opt-in - because the unguarded version destroyed branch work. Twice.
 - **Per-brain state.** Even the sudo escalation audit trail - the record of when an agent escalated its own authority - follows the agent's brain, not a global file (issue #98, ruled by the owner: *"the agent's history is its memory"*).
 

@@ -213,6 +213,7 @@ const BOOTSTRAP = [
         { name: 'capability: --gh without --tag -> exit 2, named', args: ['--gh'], env: { GH_TOKEN: '', GITHUB_REPOSITORY: '' }, check: (r) => r.status === 2 && /needs --tag vX\.Y\.Z/.test(r.stderr), hint: 'tag refusal' },
         { name: 'capability: --gh without GITHUB_REPOSITORY -> exit 2, named', args: ['--gh', '--tag', `v${VERSION}`], env: { GH_TOKEN: '', GITHUB_REPOSITORY: '' }, check: (r) => r.status === 2 && /--gh needs GITHUB_REPOSITORY/.test(r.stderr), hint: 'repo refusal' },
         { name: 'capability: --pack without a tarball path -> exit 2, named', args: ['--pack'], check: (r) => r.status === 2 && /--pack needs a tarball path/.test(r.stderr), hint: 'tarball refusal' },
+        { name: 'capability: --allow-missing-npm-attestation without --npm -> exit 2, named', args: ['--pack', honestTgz, '--allow-missing-npm-attestation'], check: (r) => r.status === 2 && /is a --npm modifier; pass --npm/.test(r.stderr), hint: 'modifier refusal' },
     ];
     for (const c of caps) {
         const r = run(LADDER, c.args, c.env);
@@ -293,8 +294,10 @@ const BOOTSTRAP = [
     //    a hang).
     const registryCases = [
         { mode: 'noattest', want: 1, re: /carries no provenance attestations - the OIDC trust chain did not stamp this cut/, name: 'registry: unattested cut -> exit 1, named' },
+        { mode: 'noattest', extraArgs: ['--allow-missing-npm-attestation'], want: 0, re: /NOTE: published .+ carries no npm registry provenance attestation[\s\S]*VERIFIED: everything it checked is checked\./, name: 'registry: unattested cut + explicit manual-first flag -> VERIFIED (exit 0)' },
         { mode: 'honest', want: 0, re: /VERIFIED: everything it checked is checked\./, name: 'registry: honest packument + honest bytes -> VERIFIED (exit 0)' },
         { mode: 'tampered', want: 1, re: /served tarball integrity .+ != registry metadata/, name: 'registry: tampered served tar -> exit 1, integrity named' },
+        { mode: 'tampered', extraArgs: ['--allow-missing-npm-attestation'], want: 1, re: /served tarball integrity .+ != registry metadata/, name: 'registry: explicit flag still refuses tampered served bytes -> exit 1' },
     ];
     let patch = null;
     try {
@@ -343,7 +346,7 @@ const BOOTSTRAP = [
         fs.writeFileSync(patched, patch);
         for (const c of registryCases) {
             try {
-                const r = run(patched, ['--npm', ...LADDER_ARGS], {
+                const r = run(patched, ['--npm', ...(c.extraArgs || []), ...LADDER_ARGS], {
                     BATTERY_SEED: honestTgz,
                     BATTERY_MODE: c.mode,
                     npm_config_offline: 'true',
@@ -465,36 +468,61 @@ const BOOTSTRAP = [
             if (!served || !served.run) throw new Error('the served step is gone');
             const stub = fs.mkdtempSync(path.join(os.tmpdir(), 'release-verify-npmstub-'));
             fs.mkdirSync(path.join(stub, 'bin'), { recursive: true });
-            // The stub answers the two shapes the gate discriminates between:
-            // E404 (the name has never been published) and a network failure
-            // (NOT the name's absence - the gate must not claim it is free).
+            // The stub answers the shapes the gate discriminates between:
+            // E404 (the name has never been published), a network failure
+            // (NOT the name's absence), served, and a version that appears
+            // on the second view (registry read-replica lag).
             fs.writeFileSync(path.join(stub, 'bin', 'npm'), [
                 '#!/bin/bash',
+                'if [ "$NPM_MODE" = "lag" ]; then',
+                '  n="$(cat "$NPM_COUNT_FILE" 2>/dev/null || echo 0)"',
+                '  n="$((n + 1))"; echo "$n" > "$NPM_COUNT_FILE"',
+                '  if [ "$n" -ge 2 ]; then echo "0.0.0-stub"; exit 0; fi',
+                '  exit 1',
+                'fi',
                 'case "$NPM_MODE" in',
                 '  absent) echo "npm error code E404" >&2; exit 1 ;;',
                 '  netfail) echo "npm error network request failed, reason: ETIMEDOUT" >&2; exit 1 ;;',
                 '  served) echo "0.0.0-stub"; exit 0 ;;',
                 'esac', 'exit 1', ''].join('\n'), { mode: 0o755 });
+            fs.writeFileSync(path.join(stub, 'bin', 'sleep'), '#!/bin/bash\necho sleep >> "$SLEEP_LOG"\n', { mode: 0o755 });
             const stepPath = path.join(stub, 'served.sh');
             fs.writeFileSync(stepPath, served.run);
             const cases = [
                 { label: 'package absent + publishable -> named refusal, exit 1', mode: 'absent', publishable: 'true', wantStatus: 1, want: /npm\/cli#8544/ },
-                { label: 'package absent + manual-first -> note only, exit 0', mode: 'absent', publishable: 'false', wantStatus: 0, want: /manual-first cut/ },
+                { label: 'package absent + manual-first -> registry wait, named refusal, exit 1', mode: 'absent', publishable: 'false', wantStatus: 1, want: /never served vant-os@.+ after 300s - publish it by hand before pushing/ },
                 { label: 'network failure -> no false refusal, exit 0', mode: 'netfail', publishable: 'true', wantStatus: 0, want: /not served/ },
                 { label: 'already served -> served=true, exit 0', mode: 'served', publishable: 'true', wantStatus: 0, want: /already-served/ },
+                { label: 'manual-first registry lag -> waits, then served=true, exit 0', mode: 'lag', publishable: 'false', wantStatus: 0, want: /appeared on the registry/ },
+                { label: 'manual-first already served -> note and served=true, exit 0', mode: 'served', publishable: 'false', wantStatus: 0, want: /manual-first cut/ },
             ];
             for (const c of cases) {
                 const outFile = path.join(stub, `out-${c.mode}-${c.publishable}.txt`);
                 fs.writeFileSync(outFile, '');
+                const sleepLog = path.join(stub, `sleep-${c.mode}-${c.publishable}.txt`);
+                fs.writeFileSync(sleepLog, '');
+                const countFile = path.join(stub, 'npm-count.txt');
+                if (fs.existsSync(countFile)) fs.unlinkSync(countFile);
                 const r = spawnSync('bash', [stepPath], {
                     cwd: ROOT, encoding: 'utf8', timeout: 30000,
-                    env: { ...process.env, PATH: path.join(stub, 'bin') + path.delimiter + process.env.PATH, NPM_MODE: c.mode, PUBLISHABLE: c.publishable, GITHUB_OUTPUT: outFile },
+                    env: { ...process.env, PATH: path.join(stub, 'bin') + path.delimiter + process.env.PATH, NPM_MODE: c.mode, PUBLISHABLE: c.publishable, GITHUB_OUTPUT: outFile, SLEEP_LOG: sleepLog, NPM_COUNT_FILE: countFile },
                 });
                 const told = `${r.stdout}\n${r.stderr}`;
                 if (r.status !== c.wantStatus) throw new Error(`${c.label}: exit ${r.status}, wanted ${c.wantStatus}: ${told.trim().slice(-200)}`);
                 if (!c.want.test(told)) throw new Error(`${c.label}: expected surface missing: ${told.trim().slice(-200)}`);
-                if (c.mode === 'served' && !/served=true/.test(fs.readFileSync(outFile, 'utf8'))) {
+                const gotOut = fs.readFileSync(outFile, 'utf8');
+                if ((c.mode === 'served' || c.mode === 'lag') && !/served=true/.test(gotOut)) {
                     throw new Error(`${c.label}: the served output was not written`);
+                }
+                if (c.mode === 'netfail' && !/served=false/.test(gotOut)) {
+                    throw new Error(`${c.label}: the not-served output was not written`);
+                }
+                if (c.mode === 'lag' && !/sleep/.test(fs.readFileSync(sleepLog, 'utf8'))) {
+                    throw new Error(`${c.label}: the wait never slept`);
+                }
+                if (c.mode === 'absent' && c.publishable === 'false') {
+                    const waits = fs.readFileSync(sleepLog, 'utf8').trim().split('\n').filter(Boolean).length;
+                    if (waits !== 60) throw new Error(`${c.label}: expected 60 waits, saw ${waits}`);
                 }
             }
             fs.rmSync(stub, { recursive: true, force: true });

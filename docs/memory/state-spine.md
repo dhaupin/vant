@@ -93,13 +93,13 @@ stateStore.persist({
 // Root hash is now in the state:saved event, the audit entry, and the
 // anchor ledger.
 
-// 2. Diff two roots: which paths changed.
-const diff = tree.diff(oldRoot, newRoot); // changed paths; no phantom diffs
+// 2. Diff two trees: which paths changed.
+const diff = otherTree.diff(tree); // changed paths; no phantom diffs
 
 // 3. Snapshot / restore a scope deterministically.
-const snap = tree.snapshot('/trust');        // pre-order node list
-const tree2 = new StateTree().apply(snap, { verifyScopeRoot: true });
-tree2.rootHash() === tree.rootHash();        // true - deterministic
+const snap = tree.snapshot('/trust'); // { scope, rootHash, nodes, truncated }
+const restored = new StateTree().apply(snap); // { applied, verified, scopeRootHash }
+restored.verified;                             // true - deterministic
 
 // 4. Compare across processes/restarts: string comparison, nothing else.
 const disk = stateStore.treeFor('state/trust.json'); // present: {tree, rootHash}
@@ -150,7 +150,7 @@ spine.writeSharedFact(cellStore, fact, ['/world/w1', '/raid/doc']);
 
 | Want | Do |
 |------|-----|
-| Compare two brain sets | `brain-verify.verify()` from `lib/state/brain-verify.js` (root hash over the corpus files) |
+| Compare two brain sets | `new BrainVerifier(brainDir).verify()` (`BrainVerifier` from `lib/state/brain-verify.js`, root hash over the corpus files) |
 | Read-back integrity | the #166 brain verify runs on horcrux restore/snapshot paths |
 | Durable mesh | `new MeshTree({ dir })` -> deltas ride the SnapshottedLog; recovery honors E_LOG_DENIED, never silent reinterpret |
 | Hot-path reads | `stateStore.treeHot.metrics()` - hits/misses/evictions of the tree-tier disk cache |
@@ -166,7 +166,7 @@ spine.writeSharedFact(cellStore, fact, ['/world/w1', '/raid/doc']);
 
 ## Status and pointers
 
-The tier-tracking ledger is `labs/WIRING.md` ("is it wired" is a status column, not a checklist); the engine-parity harness that pins these modules is `tests/engine-parity-spine.test.js` (state core, world/clock, mesh, RAID + storage tier suites). Layered on top you will find: [Federation](/vant/multi-agent/federation) uses the tree for cross-node presence/authority; [horcrux](/vant/memory/horcrux) rides brain-verify for its export/verify contract.
+The tier-tracking ledger is `labs/WIRING.md` ("is it wired" is a status column, not a checklist); the `public/vant-spine` pack rows pin these modules (state core, world/clock, mesh, RAID + storage tier suites). Layered on top you will find: [Federation](/vant/multi-agent/federation) uses the tree for cross-node presence/authority; [horcrux](/vant/memory/horcrux) rides brain-verify for its export/verify contract.
 
 ## Related
 

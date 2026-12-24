@@ -16,16 +16,16 @@ const _pos = require('../lib/cli-args').positionals;
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'status';
 
-if (subcmd === '-h' || subcmd === '--help') {
+if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
     console.log(`
 Vant Sandbox CLI - Sandbox management
 
 Usage:
   vant sandbox status               Show sandbox status
-  vant sandbox create              Create sandbox
-  vant sandbox destroy <id>        Destroy sandbox
-  vant sandbox list                List sandboxes
-  vant sandbox info <id>           Show sandbox info
+  vant sandbox list                 Show sandbox counters and capabilities
+  vant sandbox create               Placeholder: prints intent, creates nothing
+  vant sandbox destroy <id>         Placeholder: prints intent, destroys nothing
+  vant sandbox info <id>            Placeholder: prints intent, shows no stored info
 `);
     process.exit(0);
 }
@@ -33,7 +33,7 @@ Usage:
 function run() {
     const sandbox = require('../lib/sandbox');
     
-    if (subcmd === 'status' || subcmd === 'stat' || subcmd === 'info') {
+    if (subcmd === 'status' || subcmd === 'stat') {
         const caps = sandbox.generateCaps();
         console.log('Sandbox status:');
         console.log('  Enabled: true');

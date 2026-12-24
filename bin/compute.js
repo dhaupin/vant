@@ -10,12 +10,10 @@
  *   vant compute status              # Show compute status
  */
 
-const compute = require('../lib/compute');
-
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'help';
 
-if (subcmd === '-h' || subcmd === '--help') {
+if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
     console.log(`
 Vant Compute CLI - Multi-language runner
 
@@ -32,6 +30,8 @@ Examples:
     process.exit(0);
 }
 
+const compute = require('../lib/compute');
+
 async function run() {
     if (subcmd === 'list' || subcmd === 'ls') {
         const connectors = compute.list();
@@ -43,14 +43,14 @@ async function run() {
         const lang = args[1];
         const code = args.slice(2).join(' ');
         if (!lang || !code) {
-            console.error('Usage: vant compute run <lang> <code>');
+            console.error('Usage: vant compute <run|eval> <lang> <code>');
             process.exit(2);
         }
-        const result = await compute.run(lang, code);
-        console.log(result);
+        const result = await compute.evaluate(code, { lang });
+        console.log(typeof result === 'string' ? result : JSON.stringify(result, null, 2));
     } else {
-        console.log('Available: run, eval, list, status');
-        process.exit(1);
+        console.error('Unknown subcommand: ' + subcmd + ' (try: run, eval, list, status)');
+        process.exit(2);
     }
 }
 

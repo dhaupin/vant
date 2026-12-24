@@ -148,7 +148,7 @@ async function runTests(mode = 'smoke') {
 const args = process.argv.slice(2);
 // (pass 92) -h/--help documents the modes instead of 'Unknown mode' + exit 1.
 if (args[0] === '-h' || args[0] === '--help') {
-    console.log('Usage: node bin/test-core.js [mode]');
+    console.log('Usage: vant test [smoke|core|full]');
     console.log('');
     console.log('Modes:');
     for (const m of Object.keys(TEST_MODES)) {

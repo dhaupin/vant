@@ -4,7 +4,7 @@ permalink: /dashboard/tool-map
 layout: default
 title: Dashboard Tool Coverage Map
 nav_order: 309
-description: Every pod door tool and where the Bolete dashboard exposes it: guided pages, the Tools explorer, or the CLI only.
+description: "Every pod door tool and where the Bolete dashboard exposes it: guided pages, the Tools explorer, or the CLI only."
 ---
 
 # Dashboard tool coverage map

@@ -30,6 +30,7 @@
  * Run: node tests/release-workflow.test.js
  */
 
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
@@ -165,6 +166,136 @@ test('verify-only dispatch keeps its path (the G6 guard must not close it)', () 
     const publishJob = wf.slice(wf.indexOf('\n  publish:'), wf.indexOf('\n  release:'));
     assert(/if: github\.event_name == 'push' \|\| inputs\.mode != 'verify-only'/.test(publishJob),
         'publish must still skip in verify-only mode - the guard lives inside the publish job, not in its if:');
+});
+
+test('manual-first served cut attests the registry tarball and attaches provenance', () => {
+    const YAML = require('yaml');
+    const parsed = YAML.parse(wf);
+    const pub = (parsed.jobs.publish.steps || []);
+    const byName = (name) => pub.find((s) => s.name === name);
+    const pack = byName('pack the exact tarball for attestation');
+    assert(pack, 'the pack-for-attestation step is gone');
+    assert(!pack.if, 'the pack step must run for every publish that passes the gate, including a served manual-first cut');
+    assert(pack.env && pack.env.SERVED === '${{ steps.served.outputs.served }}',
+        'the pack step must know whether the version is already served');
+    assert(/npm pack "vant-os@\$BLOCK_VERSION" --pack-destination/.test(pack.run || ''),
+        'a served cut must pack the exact tarball from the registry, not just the local tree');
+    assert(/npm pack --pack-destination/.test(pack.run || ''), 'the lane-publish path must still pack the local tree');
+
+    for (const name of [
+        'install cosign (keyless)',
+        'SBOM for the tarball',
+        'SLSA build provenance for the tarball',
+        'cosign sign-blob (bundle beside the tarball)',
+        'digest the provenance artifact for the handoff',
+    ]) {
+        const step = byName(name);
+        assert(step, `missing publish step: ${name}`);
+        assert(!step.if, `${name} must run for every publish that passes the gate, including a served manual-first cut`);
+    }
+    const upload = pub.find((s) => /actions\/upload-artifact/.test(s.uses || ''));
+    assert(upload && !upload.if, 'upload-artifact must run for every publish that passes the gate');
+    const served = pub.find((s) => s.id === 'served');
+    assert(served && /seq 1 60/.test(served.run || '') && /sleep 5/.test(served.run || '') && /\$PUBLISHABLE" = "false"/.test(served.run || ''),
+        'the served step must wait for the manual-first hand publish (60 x 5s) instead of skipping provenance on registry lag');
+    assert(!/cosign attest-blob/.test(wf), 'the unused cosign attest-blob call should stay removed');
+
+    const npmGate = byName('provenance gate - a cut without registry attestations fails');
+    assert(npmGate, 'the npm registry provenance gate is gone');
+    assert(/steps\.gate\.outputs\.publishable == 'true' && steps\.served\.outputs\.served == 'false'/.test(npmGate.if || ''),
+        'the npm registry attestation gate must apply to lane publishes, never to the manual-first hand publish');
+
+    const rel = (parsed.jobs.release.steps || []);
+    const attach = rel.find((s) => s.name === 'attach provenance, SBOM and cosign bundle to the release');
+    assert(attach && /\$TAR\.provenance\.json/.test(attach.run || '') && /\$TAR\.sbom\.json/.test(attach.run || '') && /\$TAR\.sigstore\.json/.test(attach.run || ''),
+        'the release must still attach all three provenance files');
+    assert(rel.some((s) => /needs\.publish\.outputs\.provenanceDigest != ''/.test(s.if || '')),
+        'the release provenance digest handoff check must remain');
+});
+
+test('the SBOM step binds the tarball sha512 for vant verify', () => {
+    const YAML = require('yaml');
+    const os = require('os');
+    const { spawnSync } = require('child_process');
+    const parsed = YAML.parse(wf);
+    const step = (parsed.jobs.publish.steps || []).find((s) => s.name === 'SBOM for the tarball');
+    assert(step && step.run, 'the SBOM step is gone');
+    const stub = fs.mkdtempSync(path.join(os.tmpdir(), 'release-wf-sbom-'));
+    try {
+        fs.mkdirSync(path.join(stub, 'bin'), { recursive: true });
+        fs.mkdirSync(path.join(stub, 'runner', 'provenance'), { recursive: true });
+        fs.writeFileSync(path.join(stub, 'bin', 'npm'),
+            '#!/bin/bash\nprintf \'%s\' \'{"bomFormat":"CycloneDX","metadata":{"component":{"name":"vant-os","version":"0.8.6"}}}\'\n',
+            { mode: 0o755 });
+        const tar = path.join(stub, 'runner', 'provenance', 'vant-os-0.8.6.tgz');
+        fs.writeFileSync(tar, 'release tarball bytes');
+        const r = spawnSync('bash', ['-c', step.run], {
+            cwd: path.resolve(__dirname, '..'), encoding: 'utf8', timeout: 30000,
+            env: {
+                ...process.env,
+                PATH: path.join(stub, 'bin') + path.delimiter + process.env.PATH,
+                RUNNER_TEMP: path.join(stub, 'runner'),
+                BLOCK_VERSION: '0.8.6',
+            },
+        });
+        assert(r.status === 0, `SBOM step failed: ${(r.stderr || r.stdout).trim().slice(-200)}`);
+        const doc = JSON.parse(fs.readFileSync(tar + '.sbom.json', 'utf8'));
+        const want = crypto.createHash('sha512').update('release tarball bytes').digest('hex');
+        const rv = require(path.join(__dirname, '..', 'lib', 'release-verify.js'));
+        assert(rv.sbomDigests(doc).some((d) => d.hex === want), 'the generated SBOM must declare the tarball sha512');
+    } finally {
+        fs.rmSync(stub, { recursive: true, force: true });
+    }
+});
+
+test('verify passes the manual-first exception only for MANUAL_FIRST_VERSION', () => {
+    const YAML = require('yaml');
+    const os = require('os');
+    const { spawnSync } = require('child_process');
+    const parsed = YAML.parse(wf);
+    const step = (parsed.jobs.verify.steps || []).find((s) => s.name === 'the post-publish trust ladder (npm + GH release)');
+    assert(step && step.run, 'the verify trust-ladder step is gone');
+    assert(parsed.env && parsed.env.MANUAL_FIRST_VERSION === '0.8.6', 'the workflow must define MANUAL_FIRST_VERSION 0.8.6');
+    const manualDefs = wf.match(/^\s*MANUAL_FIRST_VERSION:/gm) || [];
+    assert(manualDefs.length === 1, 'MANUAL_FIRST_VERSION must be defined once at workflow level');
+
+    const stub = fs.mkdtempSync(path.join(os.tmpdir(), 'release-wf-npmstub-'));
+    try {
+        fs.mkdirSync(path.join(stub, 'bin'), { recursive: true });
+        fs.writeFileSync(path.join(stub, 'bin', 'node'), [
+            '#!/bin/bash',
+            'if [ "$1" = "-p" ]; then printf "%s\\n" "$STUB_VERSION"; exit 0; fi',
+            'printf "%s\\n" "$*" >> "$ARGS_LOG"',
+            'exit 0', ''].join('\n'), { mode: 0o755 });
+        const runFor = (version) => {
+            const log = path.join(stub, `args-${version}.txt`);
+            fs.writeFileSync(log, '');
+            const r = spawnSync('bash', ['-c', step.run], {
+                cwd: path.resolve(__dirname, '..'), encoding: 'utf8', timeout: 30000,
+                env: {
+                    ...process.env,
+                    PATH: path.join(stub, 'bin') + path.delimiter + process.env.PATH,
+                    STUB_VERSION: version,
+                    ARGS_LOG: log,
+                    MANUAL_FIRST_VERSION: parsed.env.MANUAL_FIRST_VERSION,
+                    GH_TOKEN: '',
+                    GITHUB_REPOSITORY: 'dhaupin/vant',
+                },
+            });
+            assert(r.status === 0, `verify step shell failed for ${version}: ${(r.stderr || r.stdout).trim().slice(-200)}`);
+            return fs.readFileSync(log, 'utf8').trim().split('\n').filter(Boolean);
+        };
+        const manual = runFor('0.8.6');
+        const later = runFor('1.0.0');
+        assert(manual.some((l) => /verify-release\.cjs --npm/.test(l) && /--allow-missing-npm-attestation/.test(l)),
+            '0.8.6 verify must pass --allow-missing-npm-attestation to the npm ladder');
+        assert(later.some((l) => /verify-release\.cjs --npm/.test(l)), 'the npm ladder must still run for later cuts');
+        assert(!later.some((l) => /--allow-missing-npm-attestation/.test(l)),
+            'a lane-published version must never receive the manual-first exception flag');
+        assert(manual.some((l) => /verify-release\.cjs --gh --tag v0\.8\.6/.test(l)), 'the gh ladder must still run for 0.8.6');
+    } finally {
+        fs.rmSync(stub, { recursive: true, force: true });
+    }
 });
 
 console.log(`\nPassed: ${results.passed}\nFailed: ${results.failed}`);

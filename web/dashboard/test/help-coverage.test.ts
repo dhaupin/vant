@@ -4,8 +4,9 @@ import { describe, expect, it } from "vitest";
 
 /**
  * Help and confirmation coverage pins. Every dashboard module must carry the
- * shared Help marker somewhere in its pages, and every confirmation dialog
- * that uses the shared Modal must explain its effect through `detail`.
+ * shared Help marker somewhere in its pages, every confirmation dialog that
+ * uses the shared Modal must explain its effect through `detail`, and help
+ * copy must stay non-empty and free of em and en dashes.
  */
 
 const MODULES_DIR = path.resolve(__dirname, "../src/modules");
@@ -27,6 +28,35 @@ function moduleDirs(): string[] {
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
     .sort();
+}
+
+/** Literal help copy passed through shared help props and help fields. */
+function helpPropCopies(text: string): string[] {
+  const out: string[] = [];
+  for (const match of text.matchAll(/\bhelp\s*(?:=|:)\s*(?:"([^"]*)"|`([^`]*)`)/g)) {
+    out.push(match[1] ?? match[2] ?? "");
+  }
+  return out;
+}
+
+/** Literal strings inside a Help tag, including ternaries and templates. */
+function helpTagCopies(text: string): string[] {
+  const out: string[] = [];
+  for (const tag of text.matchAll(/<Help\b[\s\S]*?>/g)) {
+    for (const match of tag[0].matchAll(/(?:"([^"]*)"|`([^`]*)`)/g)) {
+      out.push(match[1] ?? match[2] ?? "");
+    }
+  }
+  return out;
+}
+
+/** Literal detail prop copy used by shared panels and Modal dialogs. */
+function detailPropCopies(text: string): string[] {
+  const out: string[] = [];
+  for (const match of text.matchAll(/\bdetail\s*=\s*(?:"([^"]*)"|`([^`]*)`)/g)) {
+    out.push(match[1] ?? match[2] ?? "");
+  }
+  return out;
 }
 
 describe("dashboard help coverage", () => {
@@ -51,6 +81,17 @@ describe("dashboard help coverage", () => {
       }
     }
     expect(broken).toEqual([]);
+  });
+
+  it("gives every Help tag a text prop", () => {
+    const bad: string[] = [];
+    for (const file of [...tsxFiles(MODULES_DIR), ...tsxFiles(FRAME_DIR)]) {
+      const text = fs.readFileSync(file, "utf8");
+      for (const tag of text.matchAll(/<Help\b[\s\S]*?>/g)) {
+        if (!/\btext\s*=/.test(tag[0])) bad.push(path.relative(path.resolve(MODULES_DIR, ".."), file));
+      }
+    }
+    expect(bad).toEqual([]);
   });
 
   it("explains every shared Modal confirmation with detail copy", () => {
@@ -79,25 +120,24 @@ describe("dashboard help coverage", () => {
     expect(missing).toEqual([]);
   });
 
-  it("never renders an empty Help text", () => {
+  it("never renders an empty Help text, help prop, or detail prop", () => {
     const bad: string[] = [];
     for (const file of [...tsxFiles(MODULES_DIR), ...tsxFiles(FRAME_DIR)]) {
       const text = fs.readFileSync(file, "utf8");
-      if (/<Help\b[^>]*\btext=(?:"\s*"|\{\s*(?:""|''|``)\s*\})/.test(text)) {
-        bad.push(path.relative(path.resolve(MODULES_DIR, ".."), file));
-      }
+      const emptyProps = [...helpPropCopies(text), ...helpTagCopies(text), ...detailPropCopies(text)].some(
+        (copy) => copy.trim().length === 0,
+      );
+      if (emptyProps) bad.push(path.relative(path.resolve(MODULES_DIR, ".."), file));
     }
     expect(bad).toEqual([]);
   });
 
-  it("keeps help copy free of em and en dashes", () => {
+  it("keeps Help text, help prop, and detail copy free of em and en dashes", () => {
     const bad: string[] = [];
     for (const file of [...tsxFiles(MODULES_DIR), ...tsxFiles(FRAME_DIR)]) {
       const text = fs.readFileSync(file, "utf8");
-      for (const match of text.matchAll(/<Help\b[^>]*?\btext=(?:"([^"]*)"|\{`([^`]*)`\})/g)) {
-        const copy = match[1] ?? match[2] ?? "";
-        if (/[\u2013\u2014]/.test(copy)) bad.push(path.basename(file));
-      }
+      const copies = [...helpPropCopies(text), ...helpTagCopies(text), ...detailPropCopies(text)];
+      if (copies.some((copy) => /[\u2013\u2014]/.test(copy))) bad.push(path.basename(file));
     }
     expect(bad).toEqual([]);
   });

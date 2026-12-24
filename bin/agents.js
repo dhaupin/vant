@@ -18,14 +18,14 @@
  *
  * Usage:
  *   vant agents list                        List agents
- *   vant agents spawn <name> [--role r] [--brain b]   Spawn an agent
+ *   vant agents spawn <name> [--role r] [--brain b] [--parent id]   Spawn an agent
  *   vant agents kill <id>                   Terminate an agent
  *   vant agents info <id>                   Show one agent record
  *   vant agents status                      Registry status
  *   vant agents prune                       Drop stale idle agents
  *
- * Operational limits: max 4 concurrent agents (crew of 4), spawn rate limit
- * 10/min (config agents.spawnRateLimit), agents share brain context.
+ * Operational limits: agents.maxAgents (VANT_AGENTS_MAX, default 10) and
+ * agents.spawnRateLimit (VANT_AGENTS_SPAWN_RATE, default 10/min).
  */
 
 const args = process.argv.slice(2).filter(a => a !== '-h' && a !== '--help');
@@ -33,18 +33,19 @@ const subcmd = args[0] || 'list';
 
 function usage() {
     console.log(`
-Vant Agents CLI — real subcommands over lib/agents
+Vant Agents CLI - real subcommands over lib/agents
 
 Usage:
   vant agents list                              List agents
-  vant agents spawn <name> [--role r] [--brain b]   Spawn an agent
+  vant agents spawn <name> [--role r] [--brain b] [--parent id]   Spawn an agent
   vant agents kill <id>                         Terminate an agent
   vant agents info <id>                         Show one agent record
   vant agents status                            Registry status
   vant agents prune                             Drop stale idle agents
 
-Limits: max 4 concurrent agents (crew of 4); spawn rate 10/min
-(agents.spawnRateLimit); agents share brain context.
+Limits: agents.maxAgents (VANT_AGENTS_MAX, default 10) concurrent agents;
+agents.spawnRateLimit (VANT_AGENTS_SPAWN_RATE, default 10/min). Agents share
+brain context.
 
 Grants: spawn/kill self-grant caps in-process (operator intent). For a
 grant that persists across processes run: vant org grant
@@ -53,7 +54,7 @@ grant that persists across processes run: vant org grant
 
 // Subcommand-level --help (prime #107): previously only args[0] was guarded,
 // so `vant agents spawn --help` tried to spawn an agent named "--help".
-if (args[0] === '-h' || args[0] === '--help' || process.argv.includes('--help') || process.argv.includes('-h')) {
+if (args[0] === '-h' || args[0] === '--help' || args[0] === 'help' || process.argv.includes('--help') || process.argv.includes('-h')) {
     usage();
     process.exit(0);
 }
@@ -111,7 +112,7 @@ async function run() {
         case 'create':
         case 'new': {
             const name = args[1];
-            if (!name || name.startsWith('--')) { console.error('Usage: vant agents spawn <name> [--role r] [--brain b]'); process.exit(2); }
+            if (!name || name.startsWith('--')) { console.error('Usage: vant agents spawn <name> [--role r] [--brain b] [--parent id]'); process.exit(2); }
             const role = flagValue('--role');
             const brain = flagValue('--brain');
             const parent = flagValue('--parent');

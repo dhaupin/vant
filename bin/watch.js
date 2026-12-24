@@ -8,17 +8,22 @@ const vaf = require("../lib/vaf");
 
 // -h/--help
 const args = process.argv.slice(2);
-if (args[0] === '-h' || args[0] === '--help') {
-    console.log("'Usage: vant watch [options]'");
+if (args.includes('-h') || args.includes('--help') || args[0] === 'help') {
+    console.log(`Usage: vant watch [--interval <seconds>] [--daemon]
+
+Poll GitHub for new commits on an interval (default: 60 seconds).
+
+Options:
+  --interval <seconds>  Poll interval in seconds
+  --daemon              Write .vant-watch.pid while running
+  -h, --help            Show this help`);
     process.exit(0);
 }
 /**
  * Vant Watch
  * Monitor GitHub for changes
  * 
- * Usage: vant watch
- *        vant watch --interval 30
- *        vant watch --daemon  (run in background)
+ * Usage: vant watch [--interval <seconds>] [--daemon]
  */
 
 const { execSync } = require('child_process');
@@ -163,7 +168,7 @@ function main() { _checkRead();
 ╚═══════════════════════════════════════╝
 
 Watching for changes every ${interval} seconds...
-(Ctrl+C to stop, or --daemon to run in background)
+(Ctrl+C to stop; --daemon writes .vant-watch.pid)
 `);
     
     const local = getCurrentCommit();

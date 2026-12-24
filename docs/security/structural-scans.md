@@ -40,10 +40,10 @@ One measured bypass is printed every run: `lib/context.js` runs `execSync('git d
 
 ### What is a ratchet, not a gate
 
-`fs`. At this cut **98 files** under `lib/` call the `fs` built-in directly, at **675 call sites**. A gate that is red on every run for 98 files is a gate that gets disabled in a week, and routing state IO through `lib/storage/*` is its own piece of work. So the census is a ceiling, not a verdict on today's tree:
+`fs`. At this cut **97 files** under `lib/` call the `fs` built-in directly, at **675 call sites**. A gate that is red on every run for 97 files is a gate that gets disabled in a week, and routing state IO through `lib/storage/*` is its own piece of work. So the census is a ceiling, not a verdict on today's tree:
 
 - `scripts/runtime-fs-baseline.json` records `files` and `calls`.
-- A tree above either number fails with `E_FS_CENSUS_GROWTH`. This is the issue's own example made mechanical: the present 98 files pass, a 99th `require('fs')` does not, and the finding names the file and line.
+- A tree above either number fails with `E_FS_CENSUS_GROWTH`. This is the issue's own example made mechanical: the present 97 files pass, a 98th `require('fs')` does not, and the finding names the file and line.
 - A tree at or below the ceiling passes and prints the headroom.
 - `--stamp-fs` lowers the ceiling, and only in the commit that earned it: it refuses to raise it, so growth can never be stamped away.
 - A missing or unreadable baseline fails the repo run (`E_FS_BASELINE_MISSING`), so deleting the file cannot disarm the check.

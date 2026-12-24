@@ -9,7 +9,7 @@ nav_order: 44
 
 # Sudo & Escalation
 
-Vant is deny-by-default. Dangerous capabilities (write, network, exec, spawn) are refused until a **time-bounded, audited escalation** grants them. Sandbox capability checks (`sandbox.can('canWrite')`, or the equivalent `canWrite()` helpers) consult sudo when a task exists, so grants apply everywhere consistently, lib and CLI alike.
+The static capability table and an explicitly configured sandbox are deny-by-default. Dangerous capabilities (write, network, exec, spawn) are refused until a **time-bounded, audited escalation** grants them. An untouched default sandbox allows with one advisory until it is configured. Sandbox capability checks (`sandbox.can('canWrite')`, or the equivalent `canWrite()` helpers) consult sudo when a task exists, so grants apply everywhere consistently, lib and CLI alike.
 
 ## The model
 
@@ -65,7 +65,7 @@ Tombstone coverage is FAIL-CLOSED in both directions (audit round 4, R4-3; pins 
 
 ## CLI write gates
 
-CLIs that perform destructive or write operations check write capability before acting (`vant clean`, `vant snapshot`, `vant compress --adaptive`, `vant succession log`, `vant bump --yes`). Dry-run modes stay ungated. Inside a granted process tree they run normally; ungranted, they refuse with `Write capability required`.
+CLIs that perform destructive or write operations check write capability before acting (`vant clean`, `vant snapshot`, `vant compress --adaptive`, `vant succession log`, `vant bump --yes`). An untouched default sandbox allows with one advisory. An explicitly locked-down sandbox refuses with `CAPABILITY_NOT_ALLOWED`. Dry-run modes stay ungated.
 
 ## Audit trail
 

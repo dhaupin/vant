@@ -21,7 +21,7 @@ Two more shapes read as consent. A sandbox module that failed to load fell into 
 
 ## Decision
 
-- A process with no sandbox at all allows. An untouched default stub allows with one advisory per message per minute. The absent case is the standalone posture: `npx vant` must work without a sandbox.
+- A process with no sandbox at all allows. An untouched default stub allows with one advisory per message per minute. The absent case is the standalone posture: `node bin/vant.js` (or a linked `vant`) must work without a sandbox.
 - A sandbox that is present but cannot be asked refuses with `GATE_SANDBOX_UNAVAILABLE`, and the refusal names the cause. Presence without a verdict is not absence.
 - A rate limiter that answers nothing is not a permission: an injected limiter without `check()`, that throws, or that answers no verdict refuses, and the refusal sticks for the process. The built-in limiter is a per-key sliding window with no dependency on `qos`.
 - The one warning is keyed by message, not by scope, so one invocation prints one sentence.

@@ -3,7 +3,7 @@
   "page": "docs/security/trust.md",
   "permalink": "/security/trust",
   "title": "Trust page",
-  "description": "Every trust claim with the mechanism that enforces it, the test that grades it, the gate that runs that test, and the record that proves it.",
+  "description": "Every trust claim with the mechanism that enforces it, the test that grades it, the gate command that checks it, and the record that proves it.",
   "nav_order": 132,
   "rows": [
     {
@@ -26,7 +26,7 @@
     },
     {
       "id": "T3",
-      "claim": "Every workflow names its token scope, and only the release lane writes.",
+      "claim": "Every workflow names its token scope, and each write scope is allowed only for a named job.",
       "mechanism": ".github/workflows/test.yml",
       "test": "tests/workflow-permissions.test.js",
       "pins": ["F1", "F2"],
@@ -62,7 +62,7 @@
     },
     {
       "id": "T7",
-      "claim": "Every crew envelope is signed by the node that sends it, so one compromised node cannot forge a peer.",
+      "claim": "Every pinned crew peer signs its envelope, so one compromised pinned node cannot forge a peer; unpinned peers stay in the auto window unless VANT_CREW_SIGNATURES is required.",
       "mechanism": "lib/crew-bus.js",
       "test": "tests/crew-bus-identity.test.js",
       "pins": ["M1", "M2"],

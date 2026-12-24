@@ -19,12 +19,13 @@
 const args = process.argv.slice(2);
 const audit = require('../lib/audit');
 
-if (args.includes('-h') || args.includes('--help')) {
+if (args.includes('-h') || args.includes('--help') || args[0] === 'help') {
     console.log(`
-Vant Audit Ledger Inspector — models/audit-rotate/ archive (pass 118)
+Vant Audit Ledger Inspector - models/audit-rotate/ archive
 
 Usage:
   vant audit-ledger                  List archives (summary)
+  vant audit-ledger --json           Machine-readable archive list
   vant audit-ledger --all            Dump all archived entries (JSON array)
   vant audit-ledger <audit-N.json>   Dump one archive (JSON array)
   vant audit-ledger --all --action fatal --limit 20

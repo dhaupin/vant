@@ -8,7 +8,7 @@ import { useApp } from "../state";
  * sole headless-primitive source (prd-web.md 2.6, owner round 3). Copy
  * sits NEXT TO the thing it explains. Gated by the settings toggle.
  */
-export function Help({ text, children }: { text: string; children: React.ReactNode }) {
+export function Help({ text, children }: { text: string; children?: React.ReactNode }) {
   const help = useApp((s) => s.help);
   // touch parity, take two (mobile report, brain.creadev.org): the original
   // fix relied on Base UI's own touch handling inside the trigger, which on
@@ -20,50 +20,37 @@ export function Help({ text, children }: { text: string; children: React.ReactNo
   // the call order never changes between renders.
   const [tapOpen, setTapOpen] = useState(false);
   if (!help) {
-    return children;
+    return children ?? null;
   }
   const touch =
     typeof window !== "undefined" &&
     typeof window.matchMedia === "function" &&
     window.matchMedia("(hover: none)").matches;
-  return (
+  const trigger = (
     <Tooltip.Root
       open={touch ? tapOpen : undefined}
       onOpenChange={touch ? (open: boolean) => setTapOpen(open) : undefined}
     >
       <Tooltip.Trigger
-        render={(props: React.ComponentProps<"span">) => (
-          <span
+        render={(props: React.ComponentProps<"button">) => (
+          <button
             {...props}
-            role={"button"}
-            tabIndex={0}
+            type="button"
             aria-expanded={touch && tapOpen ? true : undefined}
             aria-label={`Help: ${text.slice(0, 60)}`}
-            className="inline-flex min-w-0 max-w-full cursor-help touch-manipulation select-none items-baseline gap-1 align-baseline"
+            className="inline-grid size-4 shrink-0 cursor-help touch-manipulation select-none place-items-center self-baseline rounded-full border border-accent/50 p-0 text-[9px] font-semibold leading-none text-accent align-baseline"
             onClick={
               touch
-                ? (e: React.MouseEvent<HTMLSpanElement>) => {
+                ? (e: React.MouseEvent<HTMLButtonElement>) => {
                     e.preventDefault();
                     e.stopPropagation();
                     setTapOpen((open) => !open);
                   }
                 : props.onClick
             }
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                props.onClick?.(e as unknown as React.MouseEvent<HTMLSpanElement>);
-              }
-            }}
           >
-            {children}
-            <span
-              aria-hidden
-              className="grid size-4 place-items-center rounded-full border border-accent/50 text-[9px] font-semibold leading-none text-accent"
-            >
-              ?
-            </span>
-          </span>
+            <span aria-hidden>?</span>
+          </button>
         )}
       />
       <Tooltip.Portal>
@@ -74,6 +61,13 @@ export function Help({ text, children }: { text: string; children: React.ReactNo
         </Tooltip.Positioner>
       </Tooltip.Portal>
     </Tooltip.Root>
+  );
+  if (children === undefined || children === null) return trigger;
+  return (
+    <span className="inline-flex min-w-0 max-w-full items-baseline gap-1 align-baseline">
+      {children}
+      {trigger}
+    </span>
   );
 }
 

@@ -2,22 +2,29 @@
  * Vant Loader (Node.js)
  * Load brain (default: models/private - agent's brain)
  * 
- * All args should have both long (--arg) and short (-a) forms.
- * 
- * Usage: vant load [-h|--help] [-v|--version <ver>] [-l|--latest]
- * 
- * Config: Supports .ini, .yaml, .json, .md (via format.js)
+ * Usage: vant load [name] [-h|--help]
+ *
+ * Loads .yaml, .yml, .json, .md, and .txt brain files. With no name,
+ * uses CONFIG MODEL_PATH or the active brain's private path. A name loads
+ * models/<name> (for example public or private).
  */
 
 // -h/--help: show help and exit
 const args = process.argv.slice(2);
-if (args[0] === '-h' || args[0] === '--help') {
-    console.log('Usage: vant load [-h|--help] [-v|--version <ver>] [-l|--latest]');
+if (args[0] === '-h' || args[0] === '--help' || args[0] === 'help') {
+    console.log('Usage: vant load [name] [-h|--help]');
+    console.log('');
+    console.log('  Loads brain files (.md, .json, .yaml, .yml, .txt) from the active brain.');
+    console.log('  Pass a name such as public or private to load models/<name>.');
+    console.log('  CONFIG MODEL_PATH sets the default path when no name is given.');
     console.log('');
     console.log('  -h, --help     Show this help');
-    console.log('  -v, --version Load specific version');
-    console.log('  -l, --latest  Force latest');
     process.exit(0);
+}
+if (args.length > 0 && String(args[0]).startsWith('-')) {
+    console.error('Unknown option: ' + args[0]);
+    console.error('Usage: vant load [name] [-h|--help]');
+    process.exit(2);
 }
 
 const vaf = require("../lib/vaf");

@@ -15,16 +15,16 @@ const format = require('../lib/format');
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'help';
 
-if (subcmd === '-h' || subcmd === '--help') {
+if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
     console.log(`
 Vant Format CLI - Format detection and conversion
 
 Usage:
   vant format detect <string>      Detect format (json, yaml, markdown, text)
   vant format parse <string>       Parse string to object
-  vant format serialize <obj>      Serialize object to string
-  vant format detect-path <file>  Detect format from file extension
-  vant format pipeline <file>    Full pipeline (detect → parse → serialize)
+  vant format serialize <obj>      Serialize JSON object to string
+  vant format detect-path <file>   Detect format from file extension
+  vant format pipeline <file>      Full pipeline (detect, parse, serialize)
 `);
     process.exit(0);
 }
@@ -76,8 +76,8 @@ function run() {
         const result = format.prepare(content);
         console.log(JSON.stringify(result, null, 2));
     } else {
-        console.log('Available: detect, parse, serialize, detect-path, pipeline');
-        process.exit(1);
+        console.error('Unknown subcommand: ' + subcmd + ' (try: detect, parse, serialize, detect-path, pipeline)');
+        process.exit(2);
     }
 }
 

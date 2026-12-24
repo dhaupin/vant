@@ -274,7 +274,7 @@ require('../lib/sandbox').defaultSandbox.setCapabilities({
         }
 
         default: {
-            console.log(`Vant Market CLI — knowledge trading + paid skills
+            console.log(`Vant Market CLI - knowledge trading + paid skills
 
 Knowledge trade:
   vant market list <type> <title>      List knowledge
@@ -285,12 +285,13 @@ Knowledge trade:
 
 Paid skills (delivery-confirmed; gated: market.skillsEnabled):
   vant market skill-list <title> [--price N] [--kind text|code] [--desc <t>]
+                                 [--seller <agentId>] [--supply N|Infinity]
                                  List a skill (payload comes at DELIVERY)
-  vant market skill-buy <id> [--buyer <agentId>]
+  vant market skill-buy <id> [--buyer <agentId>] [--workspace <name>]
                                  Buy: escrow HOLD, no debit until you confirm
   vant market skill-deliver <tradeId> <payload|-> [--seller <agentId>]
                                  Seller delivers the payload (hash recorded)
-  vant market skill-settle <tradeId> confirm|refute
+  vant market skill-settle <tradeId> confirm|refute [--buyer <agentId>]
                                  Buyer settles: confirm debits + rep-up;
                                  refute releases the hold (no debit) + rep-down
   vant market skill-status <listingId>
@@ -300,7 +301,7 @@ Paid skills (delivery-confirmed; gated: market.skillsEnabled):
                                  evidence rules; no debit, no trust penalty)
   vant market skill-gate [on|off]  Show/toggle the marketplace gate
 
-Exit codes: 0 ok · 1 typed lib error · 2 usage · 3 skill gate off`);
+Exit codes: 0 ok | 1 typed lib error | 2 usage | 3 skill gate off`);
             // (round 18) This block DOCUMENTS rc 2 for usage and returned 0.
             // (round 20) A help request prints this same block and exits 0 -
             // cli-smoke's standing contract; round 18's blanket rc 2 broke it.

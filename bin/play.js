@@ -31,7 +31,7 @@ function parseArgs(argv) {
         if (a === '--role') { out.role = argv[++i]; continue; }
         if (a === '--principal') { out.principal = argv[++i]; continue; }
         if (a === '--log') { out.log = argv[++i]; continue; }
-        if (a === '--help' || a === '-h') { out.help = true; continue; }
+        if (a === '--help' || a === '-h' || a === 'help') { out.help = true; continue; }
         out.unknown = (out.unknown || []).concat(a);
     }
     return out;
@@ -46,6 +46,7 @@ function usage() {
     console.log('  --steps      turns to run (default 5)');
     console.log('  --want       what to pursue (default: the want-list head)');
     console.log('  --verb       restrict the act to one verb');
+    console.log('  --role       UI control role to pursue (for example button)');
     console.log('  --principal  which body this session drives (default: the local seat)');
     console.log('  --log        session log path (default: .vant/world/<host>-<ts>.jsonl)');
     console.log('  --json       print the whole result as JSON');

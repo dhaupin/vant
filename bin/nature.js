@@ -13,13 +13,13 @@ const args = process.argv.slice(2);
 const subcmd = args[0] || 'status';
 const asJson = args.includes('--json');
 
-if (subcmd === '-h' || subcmd === '--help') {
+if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
     console.log(`
 Vant Nature CLI - the hit-and-miss engine
 
 Usage:
   vant nature status [--json]       Flywheel momentum, threshold, last spark
-  vant nature config                The engine knobs (nature.*, entropy.cosmic)
+  vant nature config [--json]       The engine knobs (nature.*, entropy.cosmic)
   vant nature info                  What the engine is and where it lives
 `);
     process.exit(0);

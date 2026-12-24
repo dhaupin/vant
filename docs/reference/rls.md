@@ -96,8 +96,8 @@ The RLS subject for an agent is built by `habitat.agentContext(agentId)` (also `
 
 ## Surfaces
 
-- **MCP tools**: `vant_habitat_status`, `vant_habitat_listWorkspaces`, `vant_habitat_createWorkspace`, `vant_habitat_setWorkspace`, `vant_habitat_addRole`, `vant_habitat_getUserRoles`, `vant_habitat_setPolicy`, `vant_habitat_getBoundaries`, `vant_habitat_can`, `vant_habitat_check`, `vant_habitat_agentContext`, `vant_habitat_mintToken`, `vant_habitat_verifyToken`, `vant_habitat_revokeToken` (see [MCP tools](mcp-tools.md)).
-- **CLI**: `vant habitat status|list|init|use|roles|grant|policy|boundaries|can|identity|token` and `vant rls init|workspace|get-workspace|context|allow|habitats` (see [CLI](cli.md)).
+- **MCP tools**: `vant_habitat_status`, `vant_habitat_listWorkspaces`, `vant_habitat_createWorkspace`, `vant_habitat_setWorkspace`, `vant_habitat_addRole`, `vant_habitat_getUserRoles`, `vant_habitat_setPolicy`, `vant_habitat_getBoundaries`, `vant_habitat_can`, `vant_habitat_check`, `vant_habitat_agentContext`, `vant_habitat_mintToken`, `vant_habitat_verifyToken`, `vant_habitat_revokeToken` (see [MCP tools](/vant/reference/mcp-tools)).
+- **CLI**: `vant habitat status|list|init|use|roles|grant|policy|boundaries|can|identity|token` and `vant rls init|workspace|get-workspace|context|allow|habitats` (see [CLI](/vant/reference/cli)).
 
 ## Island boundaries (enforced at load)
 
@@ -149,5 +149,5 @@ Operator grants follow the same discipline (pass 88): `orgchart.operatorCapabili
 
 ## Related
 
-- [Habitat](/vant/memory/geometry) - multi-replica brain RLS semantics
+- [Sandbox](/vant/security/sandbox) - capability flags minted from workspace roles
 - [Escrow](/vant/reference/escrow) - workspace-RQS on escrow draws

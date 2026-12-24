@@ -13,24 +13,10 @@
  *   vant stego upload -i|--input <file> [-p|--provider <name>]
  */
 
-// -h/--help
+// -h/--help and `help`: show help and exit before any lib or gate loads.
 const args = process.argv.slice(2);
-if (args.includes('-h') || args.includes('--help')) {
-    console.log('Usage: vant stego <command> [-h|--help] [options]');
-    console.log('');
-    console.log('Commands:');
-    console.log('  snapshot     Hide brain in image');
-    console.log('  recover      Extract brain from image');
-    console.log('  capacity     Show image capacity');
-    console.log('  upload       Upload to provider');
-    console.log('');
-    console.log('Options:');
-    console.log('  -h, --help     Show this help');
-    console.log('  -i, --input    Input file');
-    console.log('  -o, --output   Output file');
-    console.log('  -e, --encrypt  Encryption password');
-    console.log('  -d, --decrypt  Decryption password');
-    console.log('  -p, --provider Provider (github)');
+if (args.includes('-h') || args.includes('--help') || args[0] === 'help') {
+    help();
     process.exit(0);
 }
 
@@ -73,7 +59,7 @@ async function snapshot(args) {
     
     if (!fs.existsSync(input)) {
         console.error(`Input image not found: ${input}`);
-        console.error('Usage: node bin/stego.js snapshot --input=avatar.png --output=brain.png [--encrypt=password]');
+        console.error('Usage: vant stego snapshot --input=avatar.png --output=brain.png [--encrypt=password]');
         process.exit(1);
     }
     
@@ -101,7 +87,7 @@ async function recover(args) {
     const output = argValue(args, 'output', 'o');
     
     if (!input) {
-        console.error('Usage: node bin/stego.js recover --input=brain.png [--decrypt=password] [--output=brain.json]');
+        console.error('Usage: vant stego recover --input=brain.png [--decrypt=password] [--output=brain.json]');
         process.exit(2);
     }
     
@@ -133,7 +119,7 @@ function capacity(args) {
     const input = argValue(args, 'image', 'i') || argValue(args, 'input', 'i');
     
     if (!input) {
-        console.error('Usage: node bin/stego.js capacity --image=avatar.png');
+        console.error('Usage: vant stego capacity --image=avatar.png');
         process.exit(2);
     }
     
@@ -152,7 +138,7 @@ async function upload(args) {
     const provider = args.find(a => a.startsWith('--provider='))?.slice(11);
     
     if (!input) {
-        console.error('Usage: node bin/stego.js upload --input=avatar.png [--provider=github]');
+        console.error('Usage: vant stego upload --input=avatar.png [--provider=github]');
         process.exit(2);
     }
     
@@ -189,33 +175,34 @@ function help() {
     console.log(`
 Vant Stego CLI v0.8.6
 
-Usage: node bin/stego.js <command> [options]
+Usage: vant stego <command> [options]
 
 Commands:
   snapshot          Encode brain into image
-  recover          Decode brain from image
-  capacity         Show image capacity
-  upload           Upload as profile picture
+  recover           Decode brain from image
+  capacity          Show image capacity
+  upload            Upload as profile picture
 
 Options:
-  --input=<file>      Input image (default: avatar.png)
+  --input=<file>      Input image (snapshot default: avatar.png)
   --output=<file>     Output file
+  --image=<file>      Input image for capacity (alias: --input)
   --encrypt=<pass>    Encrypt with password
-  --decrypt=<pass>   Decrypt with password
-  --provider=<name>  Git provider (github, gitlab, bitbucket)
+  --decrypt=<pass>    Decrypt with password
+  --provider=<name>   Git provider (github, gitlab, bitbucket)
 
 Examples:
   # Encode brain into image
-  node bin/stego.js snapshot --input=avatar.png --output=brain.png
+  vant stego snapshot --input=avatar.png --output=brain.png
 
   # Encode with encryption
-  node bin/stego.js snapshot --input=avatar.png --output=brain.png --encrypt=secret123
+  vant stego snapshot --input=avatar.png --output=brain.png --encrypt=secret123
 
   # Decode brain from image
-  node bin/stego.js recover --input=brain.png --output=brain.json
+  vant stego recover --input=brain.png --output=brain.json
 
   # Check capacity
-  node bin/stego.js capacity --image=avatar.png
+  vant stego capacity --image=avatar.png
 `);
 }
 

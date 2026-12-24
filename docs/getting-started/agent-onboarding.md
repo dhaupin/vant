@@ -38,7 +38,9 @@ Mnemonic that saves a lost afternoon: **don't confuse the roster for the head.**
 
 ## Step 0: Fresh install? Make the first five minutes work
 
-A clone that has never been booted has no `config.ini`, no `.env`, and no operator grant, so every write bounces. One command fixes all three, and it never waits on a prompt when there is no terminal to answer on:
+If the `vant` command is missing, install it from npm with `npm install -g vant-os`, run commands inside the container image `dhaupin/vant:0.8.6`, or clone the repo and run `npm ci` plus `npm link`. The npm package named `vant` is an unrelated Vue UI library.
+
+A fresh install that has never been booted has no `config.ini`, no `.env`, and no operator grant, so every write bounces. One command fixes all three, and it never waits on a prompt when there is no terminal to answer on:
 
 ```bash
 vant init --yes      # or: vant init < /dev/null (a piped stdin runs the same defaults)
@@ -76,9 +78,10 @@ vant migrate --apply
 
 ## Step 2: Wake
 
-Load your brain files. The wake sequence is: identity first, then goals, then lessons and errors from previous sessions.
+Load your brain files in the canonical order from the [Resume Contract](/vant/memory/resume-contract): identity, start, goals, lessons, preferences, errors, then the proof from the canonical stone. `vant resume` resolves each path against this install, verifies the stone, and prints what you must re-derive instead of trusting (git state, test results, open ledger rows). `vant resume --check` exits 1 unless every canonical read exists and the stone verifies.
 
 ```bash
+vant resume             # Ordered wake reads, stone proof, and what to re-derive
 vant onboard summary    # Brain counts, files, and succession state
 vant onboard files      # List the brain files
 vant onboard read identity.md
@@ -213,5 +216,7 @@ The layered model is deliberate: capabilities are part of the keeper layer, so t
 
 - [Agent Contributors](/vant/advanced/agent-contributors) - the full-value contributor workflow this page operationalizes
 - [Migration](/vant/getting-started/migration) - the layout migration you must check every wake
+- [Resume Contract](/vant/memory/resume-contract) - the ordered wake reads and the checks behind them
 - [The Brain](/vant/memory/brain) - what "load your brain" actually loads
+- [Memory](/vant/memory/) - the memory hub, including [Stego](/vant/memory/stego) and the [RAG tutorial](/vant/memory/rag)
 - [Succession and trust levels](/vant/multi-agent/succession) - how autonomy levels and trust work

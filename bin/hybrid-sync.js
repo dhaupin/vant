@@ -5,13 +5,13 @@
  *
  * All args should have both long (--arg) and short (-a) forms.
  *
- * Usage: vant hybrid-sync [-h|--help] [-p|--public] [-r|--private] [--set <repo> <public|private>]
+ * Usage: vant hybrid [-h|--help] [-p|--public] [-r|--private] [--set <repo> <public|private>]
  */
 
 // -h/--help: show help and exit
 const args = process.argv.slice(2);
-if (args[0] === '-h' || args[0] === '--help') {
-    console.log('Usage: vant hybrid-sync [-h|--help] [-p|--public] [-r|--private] [--set <repo> <public|private>]');
+if (args[0] === '-h' || args[0] === '--help' || args[0] === 'help') {
+    console.log('Usage: vant hybrid [-h|--help] [-p|--public] [-r|--private] [--set <repo> <public|private>]');
     console.log('');
     console.log('  -h, --help    Show this help');
     console.log('  -p, --public  Push public repos only');
@@ -30,7 +30,7 @@ const argsSet = new Set(args);
 const anyKnown = ['-p', '--public', '-r', '--private', '--set'].some(f => argsSet.has(f));
 if (!anyKnown && args.length > 0) {
     console.error('Unknown argument(s): ' + args.join(' '));
-    console.error('Usage: vant hybrid-sync [--public|--private|--set <repo> <public|private>]');
+    console.error('Usage: vant hybrid [--public|--private|--set <repo> <public|private>]');
     process.exit(2);
 }
 const action = argsSet.has('-p') || argsSet.has('--public') ? 'public'
@@ -71,7 +71,7 @@ Private Repos: ${summary.privateRepos.join(', ') || 'none'}
         const repo = idx >= 0 ? args[idx + 1] : null;
         const privacy = idx >= 0 ? args[idx + 2] : null;
         if (!repo || !privacy) {
-            console.error('Usage: vant hybrid-sync --set <repo> <public|private>');
+            console.error('Usage: vant hybrid --set <repo> <public|private>');
             process.exit(2);
         }
         if (!['public', 'private'].includes(privacy)) {
@@ -84,7 +84,7 @@ Private Repos: ${summary.privateRepos.join(', ') || 'none'}
         process.exit(0);
     }
 
-    console.log('Usage: vant hybrid-sync [--public|--private|--set <repo> <public|private>]');
+    console.log('Usage: vant hybrid [--public|--private|--set <repo> <public|private>]');
     process.exit(2);
 }
 

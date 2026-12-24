@@ -12,8 +12,14 @@ const _pos = require('../lib/cli-args').positionals;
 
 // -h/--help
 const args = process.argv.slice(2);
-if (args[0] === '-h' || args[0] === '--help') {
-    console.log("Usage: vant rate [-h|--help] [-s|--status] [reset <clientId>]");
+if (args[0] === '-h' || args[0] === '--help' || args[0] === 'help') {
+    console.log(`Usage: vant rate [-h|--help] [-s|--status] [reset <clientId>]
+
+Show the local QoS rate limiter status (default), or reset one client.
+
+Commands:
+  status, s, -s, --status   Show limiter status
+  reset <clientId>, r       Reset limiter state for one client`);
     process.exit(0);
 }
 
@@ -51,6 +57,6 @@ switch (cmd) {
     default:
         // (round 18) A usage line is a refusal, not a result: an unknown verb
         // exited 0, so a typo read as success to any script.
-        console.error('Usage: vant rate [status|reset <clientId>]');
+        console.error('Usage: vant rate [-s|--status] [reset <clientId>]');
         process.exit(2);
 }

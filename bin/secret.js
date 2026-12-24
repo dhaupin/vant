@@ -6,9 +6,9 @@
  * Usage:
  *   vant secret list               # List secret types
  *   vant secret get <type>         # Get a secret (brain, github, etc.)
- *   vant secret set <type> <val>  # Set a secret
- *   vant secret clear <type>      # Clear a secret
- *   vant secret clear --all        # Clear all secrets
+ *   vant secret set <type> <val>  # Refused: the store is per-process memory only
+ *   vant secret clear <type>      # Clear this process's cache only
+ *   vant secret clear --all       # Clear this process's cache only
  *   vant secret info <type>       # Show secret info
  * 
  * Examples:
@@ -99,17 +99,20 @@ async function main() {
         return;
     }
     
-    if (subcmd === '-h' || subcmd === '--help') {
+    if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
         console.log(`
 Vant Secret CLI - Manage secrets/passwords
 
 Usage:
-  vant secret list                List secret types
-  vant secret get <type>          Get a secret
-  vant secret set <type> <val>   Set a secret
-  vant secret clear <type>       Clear a secret
-  vant secret clear --all         Clear all secrets
-  vant secret info <type>        Show secret info
+  vant secret list                List secret types and their env keys
+  vant secret get <type>          Get a secret from this process
+  vant secret set <type> <val>    Refused: the store is per-process memory only
+  vant secret clear <type>        Clear this process's cache only
+  vant secret clear --all         Clear this process's cache only
+  vant secret info <type>         Show secret info
+
+Set always refuses: lib/secret keeps values in process memory only. Export
+the type's env key (vant secret list) or use vant config set for config keys.
 
 Secret types:
   brain       - Brain/horcrux encryption

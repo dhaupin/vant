@@ -98,7 +98,7 @@ The CLI prints text written by agents, guests, and remote peers: message bodies,
 | `ESC ] 0 ; ...` | Retitle the window or tab |
 | `ESC ] 8 ; ...` | Render a clickable hyperlink (OSC 8) |
 
-`lib/term.js` strips these at every print site that shows untrusted text (`msg read`, `forum list`, `search`, `onboard read`, `brain list`, `rerank --verbose`, `canvas`). It sanitizes the **value**, never the output stream, because Vant's own color comes from `lib/theme` and stripping the pipe would strip that too.
+`lib/term.js` strips these in the CLI paths that show untrusted text: `msg read`, `forum list`, `search`, `onboard read`, `canvas`, the content preview in `rerank --verbose`, and the `brain` import, imports, adopt, and merge output. It sanitizes the **value**, never the output stream, because Vant's own color comes from `lib/theme` and stripping the pipe would strip that too. MCP refusal text uses the same sanitizer.
 
 `--raw` is the explicit opt-out, and it warns once on stderr, never on stdout where a `--json` payload has to stay parseable. An unterminated escape sequence consumes the rest of the string rather than being emitted: fail closed.
 

@@ -198,7 +198,7 @@ function ChannelRail({ channels, active, onOpen }: { channels: string[]; active:
           </li>
         ) : null}
       </ul>
-      <label className="mt-3 block text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
+      <div className="mt-3 block text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
         <Help text="Enter a channel name using letters, numbers, and dashes. Opening a channel does not create it on the pod; the first message or read reaches the pod.">Open a channel</Help>
         <div className="mt-1 flex gap-1.5">
           <input
@@ -226,7 +226,7 @@ function ChannelRail({ channels, active, onOpen }: { channels: string[]; active:
             </button>
           </Help>
         </div>
-      </label>
+      </div>
       <p
         id="channel-name-error"
         role={nameError ? "alert" : undefined}

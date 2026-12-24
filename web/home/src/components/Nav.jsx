@@ -55,11 +55,11 @@ const MENU_SECTIONS = [
     },
     {
         head: 'The install',
-        items: [WALK[2], WALK[3], WALK[4], WALK[5], WALK[6], WALK[7], WALK[11]],
+        items: [WALK[2], WALK[3], WALK[4], WALK[5], WALK[6], WALK[7]],
     },
     {
         head: 'The family',
-        items: [WALK[8], WALK[9], WALK[10]],
+        items: [WALK[8], WALK[9], WALK[10], WALK[11]],
     },
     {
         head: 'More',

@@ -3,7 +3,7 @@
  * Guests CLI — the per-identity multi-guest auth door (H1 of #185, pass 211).
  *
  * Usage:
- *   vant guest issue --name <name> [--role human|agent|observer] [--tools a,b] [--tools a,b]
+ *   vant guest issue --name <name> [--role human|agent|observer] [--tools a,b]
  *                    [--scope org:|dept:|team:|agent:<x>] [--trust high|medium|low|none]
  *                    [--expires <spec>] [--brain <name>]
  *   vant guest list                              Roster (no secrets, ever)
@@ -29,7 +29,8 @@ Guests — per-identity multi-guest auth for the MCP door (#185 H1).
 Usage:
   vant guest issue --name <name> [--role human|agent|observer]
       [--scope org:|dept:|team:|agent:<x>] [--trust high|medium|low|none]
-      [--expires 7d] [--brain <name>]
+      [--expires 7d] [--tools a,b] [--brain <name>]
+      --tools narrows the role's tools; it can never widen them.
   vant guest list                       Roster (raw tokens never shown)
   vant guest revoke <id|name>           Revoke (denylist: dead now + forever)
   vant guest pair --code <code>         Redeem the headless pairing code

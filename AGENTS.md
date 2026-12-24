@@ -4147,3 +4147,14 @@ node tests/ci-seed.test.js     -> 5 passed, 0 failed
 ```
 
 Nothing in round 355 touches the seed bins. Recorded, not "fixed": a suite that reads state a neighbour suite left is order-sensitive, and the honest next step is a pin that runs `--seed` in a copy rather than chasing the shard. Grade a red by re-running it twice before touching code.
+
+## Discovery: 2026-12-24 - 0.8.6 release prep (manual-first lane and help truth)
+
+The 0.8.6 release prep names `vant-os` on npm and `dhaupin/vant:0.8.6` on Docker Hub on every install surface, and the release lane waits for the manually published tarball before it attests provenance. The same pass keeps dashboard help triggers outside form labels and makes every module page link to its docs section.
+
+Laws:
+- **A manual-first release must prove the tarball exists before the tag.** The `served` step polls the registry; an absent package after the wait fails the job, because provenance and SBOM on an unpublished version certify nothing.
+- **An SBOM without the tarball hash cannot pass `vant verify`.** `npm sbom` names the component but not its archive digest, so the workflow stamps the tarball SHA-512 into `metadata.component.hashes`.
+- **A copy control is part of the command, not the layout.** The home terminal copy text walks all JSX children, because a span-wrapped `vant` binary was dropped and copied ` init`.
+- **Help markers stay siblings of form controls.** `FieldLabel` and `CheckboxLabel` render the help button beside the input and keep the label-to-control id link, so a label never nests a second button.
+- **Wall triage starts on the base.** A red suite can belong to the base or to checkout residue; run it alone on a clean base before editing.

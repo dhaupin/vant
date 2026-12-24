@@ -39,7 +39,7 @@ The default theme runs in `cli` mode; an `mcp` mode exists for the MCP result-sh
 ## Usage
 
 ```javascript
-const theme = require('vant/lib/theme');
+const theme = require('vant-os/lib/theme');
 
 console.log(theme.vant);     // VANT (cyan bold)
 console.log(theme.ok);       // ✓

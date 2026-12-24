@@ -17,16 +17,16 @@ These records cover security choices that `lib/` already enforces. Each one cite
 
 | Number | Title | Status | Decision in one line |
 |---|---|---|---|
-| 0001 | [A capability gate that cannot answer refuses](0001-fail-closed-capability-gate.md) | accepted | A sandbox that is absent allows with a warning, and a sandbox that is present but unusable refuses. |
-| 0002 | [A delegated capability set never exceeds its parent](0002-delegation-attenuation.md) | accepted | A capability request is the intersection with the parent set, or a refusal when the parent cannot be named. |
-| 0003 | [Untrusted content informs and never authorises](0003-taint-authority.md) | accepted | Ingested content carries a taint record, and a tainted value cannot authorise a privileged call. |
-| 0004 | [A redirect hop passes the wall again](0004-network-wall-per-hop.md) | accepted | A permission for one URL is not a permission for the next one. |
-| 0005 | [The audit head is chained, signed and anchored](0005-audit-head-mac-and-anchor.md) | accepted | Rows chain by `seq` and `prev`, the head carries a MAC, and an offsite sink holds the head. |
-| 0006 | [One version number, and claims derive from it](0006-one-version-truth.md) | accepted | `package.json` is the only hand-written version, and every living claim is checked against it. |
-| 0007 | [Key material is separated by purpose](0007-key-separation-by-purpose.md) | accepted | Encryption derives a fresh key per message, envelopes sign with the node secret, ballots use Ed25519, and one shared pair is named as a gap. |
-| 0008 | [Ingested content crosses a door as an explicit carrier](0008-taint-carrier-at-the-door.md) | accepted | Outside content carries its provenance in a shape that survives JSON, and a tainted value cannot authorise. |
-| 0009 | [A freshness decision that cannot be trusted refuses](0009-fail-closed-clock.md) | accepted | The guard samples wall against monotonic time before it answers, and a jump or a future stamp refuses. |
-| 0010 | [A skipped test carries a name, a reason and a clock](0010-quarantine-with-a-clock.md) | accepted | A quarantine needs an owner, a reason and an expiry, and the gate that checks them runs in CI. |
+| 0001 | [A capability gate that cannot answer refuses](/vant/adr/0001-fail-closed-capability-gate) | accepted | A sandbox that is absent allows with a warning, and a sandbox that is present but unusable refuses. |
+| 0002 | [A delegated capability set never exceeds its parent](/vant/adr/0002-delegation-attenuation) | accepted | A capability request is the intersection with the parent set, or a refusal when the parent cannot be named. |
+| 0003 | [Untrusted content informs and never authorises](/vant/adr/0003-taint-authority) | accepted | Ingested content carries a taint record, and a tainted value cannot authorise a privileged call. |
+| 0004 | [A redirect hop passes the wall again](/vant/adr/0004-network-wall-per-hop) | accepted | A permission for one URL is not a permission for the next one. |
+| 0005 | [The audit head is chained, signed and anchored](/vant/adr/0005-audit-head-mac-and-anchor) | accepted | Rows chain by `seq` and `prev`, the head carries a MAC, and an offsite sink holds the head. |
+| 0006 | [One version number, and claims derive from it](/vant/adr/0006-one-version-truth) | accepted | `package.json` is the only hand-written version, and every living claim is checked against it. |
+| 0007 | [Key material is separated by purpose](/vant/adr/0007-key-separation-by-purpose) | accepted | Encryption derives a fresh key per message, envelopes sign with the node secret, ballots use Ed25519, and one shared pair is named as a gap. |
+| 0008 | [Ingested content crosses a door as an explicit carrier](/vant/adr/0008-taint-carrier-at-the-door) | accepted | Outside content carries its provenance in a shape that survives JSON, and a tainted value cannot authorise. |
+| 0009 | [A freshness decision that cannot be trusted refuses](/vant/adr/0009-fail-closed-clock) | accepted | The guard samples wall against monotonic time before it answers, and a jump or a future stamp refuses. |
+| 0010 | [A skipped test carries a name, a reason and a clock](/vant/adr/0010-quarantine-with-a-clock) | accepted | A quarantine needs an owner, a reason and an expiry, and the gate that checks them runs in CI. |
 
 ## How to add a record
 

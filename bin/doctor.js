@@ -43,10 +43,12 @@ function myceliumPin() {
     }
 }
 
-const USAGE = `Usage: vant doctor --security [--json]
+const USAGE = `Usage: vant doctor [--security] [--json]
 
-Grades the hardening posture of THIS install. Exit 0 = ok/warn,
-1 = fail, 2 = unknown (a check could not read its input).`;
+Grades the hardening posture of THIS install with ${CHECKS.length} checks.
+--security is accepted and optional; a bare \`vant doctor\` runs the same checks.
+Exit 0 = ok/warn, 1 = fail, 2 = unknown (a check could not read its input),
+3 = usage error.`;
 
 const SYMBOL = { ok: '\u2713', warn: '!', fail: '\u2717', unknown: '?' };
 
@@ -65,7 +67,7 @@ function main(argv) {
 
     const unknownArg = args.find((a) => a !== '--json' && a !== '--security');
     if (unknownArg) {
-        console.error('vant doctor: unknown argument "' + unknownArg + '" (use --security [--json])');
+        console.error('vant doctor: unknown argument "' + unknownArg + '" (known: --security, --json, -h/--help)');
         console.error(USAGE);
         return 3;
     }

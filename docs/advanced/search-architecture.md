@@ -7,6 +7,8 @@ description: The search architecture - corpus loading, embeddings, and the hybri
 nav_order: 91
 ---
 
+# Search Architecture
+
 > **v0.8.6+**: How search connects your memory islands.
 
 ## The Problem

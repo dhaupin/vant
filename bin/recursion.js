@@ -11,7 +11,7 @@ const args = process.argv.slice(2);
 const action = args[0];
 
 // Show help
-if (args.includes('--help') || args.includes('-h') || !action) {
+if (args.includes('--help') || args.includes('-h') || action === 'help' || !action) {
     console.log(`
 Vant Recursion - Recursion engine
 
@@ -19,6 +19,7 @@ USAGE:
   vant recursion run <depth>    # Run recursion
   vant recursion unwind          # Unwind stack
   vant recursion status          # Show status
+  vant recursion list            # List recursion levels
 
 EXAMPLES:
   vant recursion run 10

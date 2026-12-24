@@ -17,7 +17,8 @@ For connection setup, see [Setup](/vant/getting-started/setup). For guest tokens
 
 ## Top bar and frame
 
-- The brand mark returns to the root sidebar. The module menu opens a category, then the modules in that category. Depth stops at two.
+- The brand mark returns to the root sidebar. The module menu opens a category, then the modules in that category. Each category shows its primary rows first, then the rest under More in title order. Depth stops at two.
+- Each module page shows a **Docs for this page** link at the top right of the main column. It opens the matching section in the [Dashboard Modules](/vant/dashboard/modules) docs.
 - The property switcher changes the active pod (`?p=<id>`) and keeps the current page. It shows only properties attached to the site.
 - **Search** (Ctrl K) opens the command palette. It searches pages, common actions, and door tools. Each result shows its route and the permission it needs. Common actions include Workbench, Tools, Settings, Audit, Connect, Status, and replaying the live board tour.
 - The account menu shows the account role, the active pod, and the seat state. It links to Settings and Connect. It also holds **Sign out** for an account or **Forget tab token** for a tab-only guest seat. Both ask for confirmation first.
@@ -51,7 +52,7 @@ See [Streams and Upgrades](/vant/security/streams) for the pod event tap contrac
 
 ## Audit
 
-The Audit page (`/audit`) has four sections. The app audit inbox is admin-only and holds this site's own sign-in and connection events for two weeks. Admins can search it, filter by kind, and choose 50, 100, or 200 returned events. Edge breakers show the connection state per property. The pod audit ledger reads `vant_audit_list`, with search, action filter, limit, saved filters per property and seat, and CSV or JSON export of the shown rows. Export runs in the browser and adds no data. Other audit actions stay in shared tool panels.
+The Audit page (`/audit`) has five sections. The app audit inbox is admin-only and holds this site's own sign-in and connection events for two weeks. Admins can search it, filter by kind, and choose 50, 100, or 200 returned events. Edge breakers show the connection state per property. An operator seat also sees the browser action trail, a local list of up to 50 tool calls from this browser with Refresh and Clear trail; it holds no arguments or results. The pod audit ledger reads `vant_audit_list`, with search, action filter, limit, saved filters per property and seat, and CSV or JSON export of the shown rows. Export runs in the browser and adds no data. Other audit actions stay in shared tool panels.
 
 ## Seat and role rules
 
@@ -79,7 +80,7 @@ Pages render what the door answers. A guest sees write-class controls gated or r
 | Chain | `/chain` | The connection route, active hop, and probe results for the active property. |
 | Era | `/era` | The current era, past eras, steps, and succession. |
 | Trust | `/trust` | Trust scores, permission checks, and lineage records. |
-| Nature | `/nature` | Recent needs, moods, leisure, and tempo activity. |
+| Nature | `/nature` | Entropy flywheel, leisure wants, tempo windows, identity, awareness, and recent nature activity. |
 | Origins | `/origins` | Boot layers, universe source, world session, and succession. |
 | Context | `/context` | Prompt context state, context layers, and the island roster. |
 
@@ -113,7 +114,7 @@ Pages render what the door answers. A guest sees write-class controls gated or r
 | Pairing | `/pairing` | Create and redeem a pairing voucher for a guest token and encryption key. |
 | Budgets | `/budgets` | Budgets, daily caps, and escrow limits. |
 | Config | `/config` | A fixed list of safe, non-secret settings to read. Writes stay on the pod host. |
-| Audit | `/audit` | Searchable app audit inbox, edge connection breakers, the pod audit ledger with search, saved filters, and CSV or JSON export, and other audit actions. |
+| Audit | `/audit` | Searchable app audit inbox, edge connection breakers, the operator browser action trail, the pod audit ledger with search, saved filters, and CSV or JSON export, and other audit actions. |
 | Carriers | `/carriers` | Lanes, packets, stamps, sharing, and plates. |
 | Connect | `/onboarding` | The three-step setup flow: connection, guest token, and open board. |
 | Security | `/security` | Safety checks, guest access, security events, and nodes. |
@@ -124,13 +125,15 @@ Pages render what the door answers. A guest sees write-class controls gated or r
 | RLS | `/rls` | Workspace access rules and identity checks. |
 | Tools | `/tools` | Every pod action the door exposes, grouped by family, with review and confirm for writes. |
 | Connections | `/connections` | Remote providers, connectors, and sync status. |
-| Files | `/files` | Browse models and tmp files, and edit tmp scratch files with an operator seat. |
+| Files | `/files` | Read models and tmp files, and edit tmp scratch files. Operator seat only. |
 
 ## Help and accessibility
 
-Bolete has one help primitive: the `Help` component in `web/dashboard/src/frame/Tooltip.tsx`. It wraps a label, heading, filter, field, card, or action and adds a small `?` marker beside it. On hover, or on tap on touch screens, it shows plain text from the same code that implements the feature. Every module page carries markers on its headings, fields, filters, summary cards, action panels, review steps, and confirmation dialogs, including the shared modal details for sign-out and account status changes.
+Bolete has one help primitive: the `Help` component in `web/dashboard/src/frame/Tooltip.tsx`. It wraps a label, heading, filter, field, card, or action and adds a small `?` marker beside it. On hover, or on tap on touch screens, it shows plain text from the same code that implements the feature. Every module folder and module entry page carries at least one marker, and pages add markers on their headings, fields, filters, summary cards, action panels, and review steps where the meaning is not obvious. Shared confirmation dialogs pass `detail` copy, including the sign-out and account status dialogs. The coverage test in `web/dashboard/test/help-coverage.test.ts` pins the minimum marker, non-empty copy, dash-free help copy, and dialog detail rules.
 
-The **Help markers** toggle in Settings shows or hides the markers. Turning it off changes nothing else and does not remove page copy or refusal messages. The preference is saved in browser storage as `bolete-help`. The **Help and tours** card in Settings can replay the live board tour or reset the remembered view for the active pod. The live board tour opens on the first connected visit; its completion is stored under `bolete-tour-live-board-v1`.
+Every module page carries a **Docs for this page** link in the main column. It opens the matching section in the [Dashboard Modules](/vant/dashboard/modules) docs. The route mapping lives in `web/dashboard/src/frame/module-docs.ts`; `web/dashboard/test/module-docs.test.ts` pins every registry module.
+
+The **Help markers** toggle in Settings shows or hides the markers. Turning it off changes nothing else and does not remove page copy or refusal messages. The preference is saved in browser storage as `bolete-help`. The **Help and tours** card in Settings can replay the live board tour or reset the remembered category, page, and per-module view for the active pod. The live board tour opens on the first connected visit; its completion is stored under `bolete-tour-live-board-v1`.
 
 A skip link jumps to the main content. On narrow screens, Escape closes the module drawer. Overlays keep Tab inside the panel and return focus to the opener. Public pages include Terms, Privacy, and the 404 and error pages. They use the same skip link and footer as the main frame.
 

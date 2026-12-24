@@ -5,6 +5,23 @@
  * Run with: node bin/format-test.js
  */
 
+const _args = process.argv.slice(2);
+if (_args.includes('-h') || _args.includes('--help')) {
+    console.log(`
+Vant Format Test Suite - format.js checks
+
+Usage:
+  vant format-test
+
+Writes temporary fixtures under .agent_tmp/format-test-<pid> and removes them after the run.
+Exits 0 when all checks pass, 1 otherwise.
+
+Options:
+  -h, --help   Show this help
+`);
+    process.exit(0);
+}
+
 const fs = require('fs');
 const path = require('path');
 

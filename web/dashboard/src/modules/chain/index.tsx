@@ -13,6 +13,7 @@ import { actions, useApp } from "../../state";
 import { Refusal } from "../../frame/Refusal";
 import { AppLink } from "../../frame/AppLink";
 import { Help } from "../../frame/Tooltip";
+import { FieldLabel } from "../../frame/FieldLabel";
 
 /**
  * Module: chain (#20, prd-carrier-share.md 3.2 P5b, from prd-relay.md 3.3
@@ -273,7 +274,7 @@ export default function Chain() {
   const [peer, setPeer] = useState<CapsState>({ s: "stub" });
   const [propCount, setPropCount] = useState<number | null>(null);
   const failover = typeof route === "string" && route.startsWith("failover");
-  const relayActive = !podEndpoint && usage && !!boundKey && !!endpoint && !failover;
+  const relayActive = !podEndpoint && usage && !!boundKey && !failover;
 
   const readSelf = useCallback(() => {
     setSelf({ s: "stub" });
@@ -336,11 +337,11 @@ export default function Chain() {
           </span>
         </p>
         <p className="mt-1 text-sm">
-          Relay address:{" "}
+          Saved relay origin:{" "}
           {endpoint ? (
             <span className="break-all font-mono text-ink">{endpoint}</span>
           ) : (
-            <span className="text-ink-soft">none — only the direct pod link</span>
+            <span className="text-ink-soft">none saved</span>
           )}
         </p>
         <p className="mt-1 text-xs text-ink-soft">
@@ -380,7 +381,6 @@ export default function Chain() {
                 label={String(i + 1) + ". " + hop.origin}
                 note={"what this hop supports · " + hop.flavor + " · " + hop.e2e}
                 state={{ s: "on", caps: { relay: "r/2", flavor: hop.flavor, e2e: hop.e2e } }}
-                active={relayActive && hop.origin === endpoint}
               />
             ))}
           </div>
@@ -389,15 +389,23 @@ export default function Chain() {
 
       <section className="mt-6">
         <h2 className="text-base font-semibold">
-          <Help text="Lists the active route hops: your relay when set, then the direct pod link. The active badge marks the hop that currently carries calls.">Route hops{propCount !== null ? ` (${propCount} propert${propCount === 1 ? "y" : "ies"})` : ""}</Help>
+          <Help text="Lists the route hops: the saved relay record when set, this site's relay while it carries calls, then the direct pod link. The active badge marks the hop that currently carries calls.">Route hops{propCount !== null ? ` (${propCount} propert${propCount === 1 ? "y" : "ies"})` : ""}</Help>
         </h2>
         <div className="mt-2 space-y-2">
           {endpoint ? (
             <HopRow
-              label="Your relay hop (/web/relay)"
+              label="Saved relay origin (local record)"
               note={CORE_RUNG}
               state={peer}
-              active={relayActive}
+              active={false}
+            />
+          ) : null}
+          {relayActive ? (
+            <HopRow
+              label="This site's relay (/api/r/relay)"
+              note={CORE_RUNG}
+              state={self}
+              active
             />
           ) : null}
           <HopRow
@@ -438,8 +446,12 @@ export default function Chain() {
           encryption key from Pairing signs the request, so no gate key is
           needed. Errors are shown as the pod sent them.
         </p>
-        <label className="mt-2 block max-w-md text-xs text-ink-soft" htmlFor="pod-webhook">
-          <Help text="The pod's webhook base address, for example http://127.0.0.1:3467. Plain http is allowed only for local network addresses; use https elsewhere.">Pod webhook address</Help>
+        <FieldLabel
+          className="mt-2 block max-w-md text-xs text-ink-soft"
+          htmlFor="pod-webhook"
+          label={<>Pod webhook address</>}
+          help="The pod's webhook base address, for example http://127.0.0.1:3467. Plain http is allowed only for local network addresses; use https elsewhere."
+        >
           <input
             id="pod-webhook"
             value={podWebhook}
@@ -448,7 +460,7 @@ export default function Chain() {
             spellCheck={false}
             className="mt-1 w-full rounded border border-line bg-surface px-2 py-1 font-mono text-xs"
           />
-        </label>
+        </FieldLabel>
         <div className="mt-2">
           <CruiseCard base={podWebhook} />
         </div>

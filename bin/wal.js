@@ -19,16 +19,18 @@ const args = process.argv.slice(2);
 const has = (f) => args.includes(f);
 const argAfter = (f) => { const i = args.indexOf(f); return i >= 0 ? args[i + 1] : null; };
 
-if (has('-h') || has('--help') || args.length === 0) {
-    console.log(`Vant WAL — storage crash-recovery journal
+if (has('-h') || has('--help') || has('help') || args.length === 0) {
+    console.log(`Vant WAL - storage crash-recovery journal
 
 Usage:
-  vant wal --status <basePath>    Journal state (records, pending intents)
-  vant wal --drill <basePath>     Reopen → replay → verify → report
-  vant wal --reset <basePath>     Drop the journal (abandons pending intents!)
+  vant wal --status <basePath>             Journal state (records, pending intents)
+  vant wal --drill <basePath>              Reopen, replay, verify, report
+  vant wal --reset <basePath> --yes        Drop the journal after confirmation
 
 The store basePath is the root the FileStorage was constructed with
-(defaults to the repo root; brain stores live under models/private/<brain>).`);
+(defaults to the repo root; brain stores live under models/private/<brain>).
+--reset abandons pending intents. Inspect --status first; without --yes the
+command refuses and exits 1.`);
     process.exit(0);
 }
 
@@ -150,7 +152,7 @@ function main() {
         process.exit(ok ? 0 : 1);
     }
 
-    console.log('Usage: vant wal --status|--drill|--reset <basePath>');
+    console.log('Usage: vant wal --status|--drill|--reset <basePath> [--yes]');
     process.exit(2);
 }
 

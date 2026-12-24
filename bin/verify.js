@@ -28,7 +28,7 @@ function parse(argv) {
     for (let i = 0; i < argv.length; i++) {
         const arg = argv[i];
         if (arg === '--json') { out.json = true; continue; }
-        if (arg === '-h' || arg === '--help') { out.help = true; continue; }
+        if (arg === '-h' || arg === '--help' || arg === 'help') { out.help = true; continue; }
         if (arg === '--provenance' || arg === '--sbom' || arg === '--bundle' || arg === '--identity') {
             const value = argv[i + 1];
             if (!value || value.startsWith('--')) return { error: arg + ' needs a value' };

@@ -4,7 +4,7 @@ permalink: /dashboard/enterprise
 layout: default
 title: Dashboard for Enterprises
 nav_order: 303
-description: Deploy and operate the Bolete dashboard on Cloudflare Pages: build settings, environment variables, accounts, operator seats, audit, relay mount, headers, and rollback.
+description: "Deploy and operate the Bolete dashboard on Cloudflare Pages: build settings, environment variables, accounts, operator seats, audit, relay mount, headers, and rollback."
 ---
 
 # Bolete for enterprises
@@ -111,7 +111,7 @@ These routes are optional. When `VANT_RELAY_ENABLED` is not `1` or `true`, `GET 
 
 Provider mode currently advertises capability data only. The folder mounts no slot or registration API. The env table in `functions/lib/provider.ts` also declares `VANT_RELAY_MAIL_CONNECTORS`, `EMAIL_ADMIN_TO`, `PURELYMAIL_SMTP_USER`, and `PURELYMAIL_SMTP_APP_PASSWORD`; no route in this folder reads them yet, so leave them unset.
 
-The browser relay lane accepts a guest token (`vguest_`) or an operator seat token (`vopcap_`), including a server-bound session seat. It forwards `relay.hop`, `relay.sync`, `relay.lost`, `relay.call`, `relay.travel`, and `relay.ride` through the pod bridge. The relay lane for external senders requires `VANT_RELAY_GATE_KEY` as `X-Signature-256` over the raw body, or a complete sealed payload. The relay lane accepts `relay.hop`, `relay.sync`, `relay.lost`, `relay.call`, and `relay.travel`, and refuses `relay.ride`. The edge holds no channel key; rides open at the pod. Hop targets must be HTTPS origins. Private and metadata IP literals are refused, and names are checked by reachability at fetch time. Request bodies are capped at 1 MiB and envelopes must fall inside a 10-minute freshness window. `GET /api/r/relay` returns 405.
+The browser relay lane accepts a guest token (`vguest_`) or an operator seat token (`vopcap_`), including a server-bound session seat. It forwards `relay.sync`, `relay.lost`, `relay.call`, `relay.travel`, and `relay.ride` through the pod bridge. `relay.hop` is forwarded by the edge with its own HTTPS and IP guards. A signed relay lane for external senders requires `VANT_RELAY_GATE_KEY` as `X-Signature-256` over the raw body, or a complete sealed payload. That signed lane accepts `relay.hop`, `relay.sync`, `relay.lost`, `relay.call`, and `relay.travel`, and refuses `relay.ride`. The edge holds no channel key; rides open at the pod. Hop targets must be HTTPS origins. Private and metadata IP literals are refused, and names are checked by reachability at fetch time. Request bodies are capped at 1 MiB and envelopes must fall inside a 10-minute freshness window. `GET /api/r/relay` returns 405.
 
 See [Relay](/vant/operations/relay) and the [Relay Playbook](/vant/operations/relay-playbook) for the r/2 contract and the standalone relay.
 
@@ -198,7 +198,7 @@ The dashboard deploys as static assets plus Pages Functions in one Pages project
 
 To roll back, redeploy a known-good commit from the Pages project. The static build and Functions deploy together, and the deploy stamp changes with them. Reload open clients after the rollback so their shell and `/api/build` agree.
 
-Schema changes in `BOLETE_KV` are bounded to the documented keys: `acct:`, `code:`, `throttle:`, `sess:`, `meta:bootstrap-admin`, `aud:`, and `dashboard:settings`. Missing or corrupt rows are read as defaults or skipped, not repaired by guesswork. Sessions and OTP rows carry native TTLs, and the audit ledger ages out after 14 days.
+Schema changes in `BOLETE_KV` are bounded to the documented keys: `acct:`, `code:`, `throttle:`, `sess:`, `meta:bootstrap-admin`, `aud:`, `lander:content`, and `dashboard:settings`. Missing or corrupt rows are read as defaults or skipped, not repaired by guesswork. Sessions and OTP rows carry native TTLs, and the audit ledger ages out after 14 days.
 
 ## Related
 

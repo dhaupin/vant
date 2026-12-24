@@ -52,10 +52,11 @@ export {
 } from "./ledger-tools";
 
 /**
- * Module: audit (/audit). Four sections:
+ * Module: audit (/audit). Five sections:
  *   inbox/    events this dashboard recorded about itself via GET /api/audit.
  *             Admin-only; other roles see the 403 refusal.
  *   breakers/ per-property connection breakers from the edge.
+ *   trail/    browser action trail, operator-only and local to this browser.
  *   pod/      the active pod brain's audit ledger through vant_audit_list,
  *             with counts, search, filters and clear refusals.
  *   actions/  other registered audit tools in shared call panels.
@@ -372,13 +373,13 @@ export default function Audit() {
 
   return (
     <div>
-      <Help text="Audit has four sections: this app's own event inbox, the connection breakers, the pod audit ledger, and other audit actions. Each section shows the real answer; empty stays empty.">
+      <Help text="Audit has five sections: this app's own event inbox, the connection breakers, the browser dashboard action trail (operator seat only), the pod audit ledger, and other audit actions. Each section shows the real answer; empty stays empty.">
         <h1 className="text-lg font-semibold">Audit</h1>
       </Help>
       <p className="mt-1 text-sm text-ink-soft">
-        See what this app recorded, the pod's event history, and connection
-        breakers. Each section shows the pod's own answer. An empty list stays
-        empty.
+        See what this app recorded, the browser action trail, the pod's event
+        history, and connection breakers. Each section shows the pod's own
+        answer. An empty list stays empty.
       </p>
 
       <Inbox account={account} />
@@ -996,7 +997,7 @@ function Inbox({ account }: { account: { role: "admin" | "viewer" } | null }) {
 
   return (
     <div className="mt-6 rounded-lg border border-line bg-surface p-4" data-testid="audit-inbox">
-      <Help text="Events this app recorded about itself: sign-in attempts, sessions, and connection errors. They stay for two weeks and hold no personal data, only role and kind. Admin only: other roles see an error, not an empty list.">
+      <Help text="Events this app recorded about itself: sign-in attempts, sessions, and connection errors. They stay for two weeks and hold no emails, tokens, or session ids; details carry only event context such as role, property, reason, or status. Admin only: other roles see an error, not an empty list.">
         <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-soft">Audit events from this app</p>
       </Help>
       {state.s === "loading" ? (

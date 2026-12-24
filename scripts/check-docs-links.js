@@ -77,6 +77,10 @@ for (const f of files) {
                 if (fs.existsSync(p + '.md') || fs.existsSync(path.join(p, 'index.md')) || fs.existsSync(p)) continue;
                 note('broken-relative', 'rel', f, lineNo, m[1]);
             }
+            // Catch markdown links written without the closing bracket, e.g. [Text(/vant/page)
+            for (const m of parts[s].matchAll(/\[[^\]\n]*\(\/vant\/[^)\s]*\)/g)) {
+                note('malformed-link', 'malformed markdown link', f, lineNo, m[0]);
+            }
         }
     }
 }

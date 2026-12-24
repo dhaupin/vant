@@ -3,9 +3,10 @@
  * Vant Config CLI
  *
  * Usage:
- *   vant config get <key>
+ *   vant config get <key> [--reveal]
  *   vant config set <key> <value>
- *   vant config list
+ *   vant config list [env]
+ *   vant config egress <allow|redact|block> [provider]
  */
 
 const config = require('../lib/config');
@@ -193,12 +194,15 @@ async function main() {
             break;
 
         default:
-            console.log('Usage: vant config get <key> [--reveal]');
-            console.log('       vant config set <key> <value>');
-            console.log('       vant config list');
-            console.log('  --reveal prints a secret key in plain text; it needs an interactive terminal');
-            console.log('       vant config list env   # registry view of VANT_* env vars');
-            console.log('       vant config egress <allow|redact|block> [provider]   # model-provider egress filter');
+            console.log('Usage:');
+            console.log('  vant config get <key> [--reveal]      Read one key (secrets masked)');
+            console.log('  vant config set <key> <value>         Set a key (persists to the active brain)');
+            console.log('  vant config list                      List config (secrets redacted)');
+            console.log('  vant config list env                  Registry view of VANT_* env vars');
+            console.log('  vant config egress <allow|redact|block> [provider]');
+            console.log('                                        Set the model-provider egress filter');
+            console.log('');
+            console.log('  --reveal prints a secret key in plain text; it needs an interactive terminal.');
             // An unknown subcommand is a USAGE error, not a successful help
             // print: `vant config typo && next-step` must not proceed.
             if (args[0] && !/^(-h|--help|help)$/.test(args[0])) process.exit(2);

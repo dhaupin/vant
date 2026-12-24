@@ -22,7 +22,7 @@ const args = process.argv.slice(2);
 const action = args[0];
 
 // Show help
-if (args.includes('--help') || args.includes('-h') || !action) {
+if (args.includes('--help') || args.includes('-h') || action === 'help' || !action) {
     console.log(`
 Vant Memory - Unified memory CLI
 
@@ -37,7 +37,7 @@ USAGE:
   vant memory resolve <key> --keep current|attempted|merged [--value <json>]
                                     Resolve a refused write (recorded in the audit chain)
   vant memory provenance <id|key>   Show where a row came from (source, trust, session)
-  vant memory distrust <pattern>    Quarantine rows by source (glob, * allowed)
+  vant memory distrust <pattern> [--by <who>]  Quarantine rows by source (glob, * allowed)
   vant memory list                  Show stats
   vant memory clear                 Clear all
 

@@ -20,17 +20,17 @@ Every parameter below was read from the code on this pass. Line numbers can move
 | Purpose | Algorithm | Where |
 |---|---|---|
 | Content digest | SHA-256 | `lib/hash.js:56` |
-| Keyed digest | HMAC-SHA-256 | `lib/hash.js:96`, `lib/encrypt.js:820` |
-| Message encryption | AES-256-GCM | `lib/encrypt.js:29`, `lib/encrypt.js:608` |
+| Keyed digest | HMAC-SHA-256 | `lib/hash.js:96`, `lib/encrypt.js:842` |
+| Message encryption | AES-256-GCM | `lib/encrypt.js:29`, `lib/encrypt.js:630` |
 | Key derivation from a password | scrypt (N=16384, r=8, p=1) for new records; PBKDF2-HMAC-SHA-256, 100,000 for pre-v2 records | `lib/encrypt.js:69`, `lib/encrypt.js:80` |
-| Password hashing | PBKDF2-HMAC-SHA-256, 64-byte output | `lib/encrypt.js:753`, `lib/encrypt.js:779` |
-| Auth token signing | HMAC-SHA-256 | `lib/encrypt.js:355`, `lib/encrypt.js:388` |
+| Password hashing | PBKDF2-HMAC-SHA-256, 64-byte output | `lib/encrypt.js:765`, `lib/encrypt.js:775` |
+| Auth token signing | HMAC-SHA-256 | `lib/encrypt.js:370`, `lib/encrypt.js:393` |
 | Crew envelope signing | HMAC-SHA-256 | `lib/crew-bus.js:594` |
 | Webhook signature check | HMAC-SHA-256, timing safe | `lib/webhooks.js:538` |
 | Audit head MAC | HMAC-SHA-256 | `lib/audit.js:670` |
 | Ballot and key rotation signatures | Ed25519 | `lib/agent-keys.js:211`, `lib/agent-keys.js:222` |
-| Asymmetric encryption | RSA-OAEP-SHA-256 | `lib/encrypt.js:905`, `lib/encrypt.js:926` |
-| RSA signatures | RSA with SHA-256 | `lib/encrypt.js:947` |
+| Asymmetric encryption | RSA-OAEP-SHA-256 | `lib/encrypt.js:919`, `lib/encrypt.js:941` |
+| RSA signatures | RSA with SHA-256 | `lib/encrypt.js:962` |
 | Image checksum | CRC32, not cryptographic | `lib/hash.js:74` |
 
 No proprietary or closed algorithm appears in this table. Every row is a published standard, and every row is implemented by the Node.js core `crypto` module or by `zlib` for the CRC32 row.
@@ -47,8 +47,8 @@ No proprietary or closed algorithm appears in this table. Every row is a publish
 | Salt length | 16 bytes, random per message | `lib/encrypt.js:31`, `lib/encrypt.js:561` |
 | Nonce length | 12 bytes, or 16 bytes for a legacy record | `lib/encrypt.js:40`, `lib/encrypt.js:41`, `lib/encrypt.js:565` |
 | GCM nonce budget per pinned salt | 1,048,576 messages | `lib/encrypt.js:226` |
-| Password hash output | 64 bytes | `lib/encrypt.js:753` |
-| Token lifetime clamp | 1000 ms to 7 days | `lib/encrypt.js:371` |
+| Password hash output | 64 bytes | `lib/encrypt.js:765` |
+| Token lifetime clamp | 1000 ms to 7 days | `lib/encrypt.js:386` |
 | Minimum RSA key size | 2048 bits | `lib/encrypt.js:905` |
 | Audit head secret floor | 16 characters | `lib/audit.js:644` |
 | Private key file mode | 0600 | `lib/agent-keys.js:143` |
@@ -61,8 +61,8 @@ These are properties the code does not have. They are listed so an operator is n
 
 - **The GCM auth tag length is not pinned.** The code never calls `setAuthTagLength`, so it takes the Node.js default of 16 bytes. A future default change would move it without a code change.
 - **The KDF cost is not a config key.** The write cost is the named `KDF` constant (scrypt N=16384, r=8, p=1), with a floor asserted by a test so a later edit cannot quietly lower it. An operator cannot tune it - that is deliberate, because a knob that lowers the cost is a way to make the floor quiet.
-- **The audit head MAC was keyed on the public payload, and old records still are.** `lib/encrypt.js:820` defines `hmacSign(data, key)`. Until round 78, `lib/audit.js` and `lib/audit-anchor.js` passed the two arguments swapped, so the MAC was keyed on the payload and the secret was the message, and a low-entropy `VANT_TOKEN_SECRET` could be tested offline against a record. Both call sites now key with the secret. Both still ACCEPT a record written the old way, so an upgrade does not report a forgery. A legacy record keeps the weak keying until it is replaced.
-- **RSA signature padding is not pinned.** `lib/encrypt.js:947` calls `createSign('SHA256')` and takes the Node.js default padding for that call.
+- **The audit head MAC was keyed on the public payload, and old records still are.** `lib/encrypt.js:842` defines `hmacSign(data, key)`. Until round 78, `lib/audit.js` and `lib/audit-anchor.js` passed the two arguments swapped, so the MAC was keyed on the payload and the secret was the message, and a low-entropy `VANT_TOKEN_SECRET` could be tested offline against a record. Both call sites now key with the secret. Both still ACCEPT a record written the old way, so an upgrade does not report a forgery. A legacy record keeps the weak keying until it is replaced.
+- **RSA signature padding is not pinned.** `lib/encrypt.js:962` defines `rsaSign`, which calls `createSign('SHA256')` at line 969 and takes the Node.js default padding for that call.
 - **The `algorithm` option is accepted and ignored.** `lib/encrypt.js` hardcodes `aes-256-gcm` while several callers pass `{ algorithm: 'aes-256-gcm' }`. The record names its cipher in field 0, and a reader dispatches on that name; this build opens one AEAD and refuses any other name with `E_DECRYPT_ALGORITHM`. A caller must not read the option as crypto agility.
 - **One AEAD ships, and the record names it.** The record keeps its four fields. Field 0 names the KDF, its parameters, the salt, the cipher, and the `aad-v1` marker that binds field 0 into the auth tag. Older records without a cipher name are read as `aes-256-gcm`; an unknown name refuses instead of falling back. The r/2 relay hop envelope is the one exception: its shape is a frozen `web/kit` contract (32-hex salt first), so the wire writes the legacy record by name.
 - **The nonce budget only covers a pinned salt.** With the default random salt, the KDF derives a new key per message, so the bound is per message and the counter stays at zero. That is sound, but it means the counter is not a fleet-wide limit.

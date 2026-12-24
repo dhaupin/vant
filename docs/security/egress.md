@@ -18,12 +18,12 @@ nothing in the pipeline noticed before this filter.
 `lib/egress-filter.js` resolves one verdict per provider:
 
 ```text
-explicit override > VANT_EGRESS_MODE > egress.<provider> > redact
+explicit override > VANT_EGRESS_MODE > egress.<provider> > egress.mode > redact
 ```
 
 | Mode | Behaviour |
 |---|---|
-| `allow` | Scan and record, change nothing |
+| `allow` | Send the body unchanged, do not scan it, and write no audit row |
 | `redact` | Replace each match with `[REDACTED:<category>]` |
 | `block` | Refuse a known credential with `E_EGRESS_BLOCKED` |
 
@@ -214,7 +214,7 @@ it is graded, reported by `network.tlsPolicy()`, and rotated live.
 
 ## Pins
 
-`tests/egress-filter.test.js` (14 pins). Reverting only the embedder wiring
+`tests/egress-filter.test.js` (21 pins). Reverting only the embedder wiring
 turns the planted-token pin, the AWS-key pin and the typed-refusal pin red.
 
 `tests/tls-policy.test.js` (8 pins, #663). On the pre-fix tree (`10b3824e`) T3

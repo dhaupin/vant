@@ -3,6 +3,7 @@ import { exec } from "../../api";
 import { useOperatorSeat } from "../../frame/conn";
 import { Help } from "../../frame/Tooltip";
 import { actionErrorText, actionResult, type ActionResult } from "../../lib/action-result";
+import { FieldLabel } from "../../frame/FieldLabel";
 
 /**
  * Guided C3 brain files and backups controls (the five remaining vant_brain_*
@@ -250,10 +251,11 @@ export function BrainAdminPanel({
 
       {active ? (
         <>
-          <label className={FIELD_LABEL}>
-            <Help text="Choose the brain admin action. The fields below change to match it.">
-              <span>Action</span>
-            </Help>
+          <FieldLabel
+            className={FIELD_LABEL}
+            label={<><span>Action</span></>}
+            help="Choose the brain admin action. The fields below change to match it."
+          >
             <select
               value={active.action}
               onChange={(event) => {
@@ -270,25 +272,27 @@ export function BrainAdminPanel({
                 </option>
               ))}
             </select>
-          </label>
+          </FieldLabel>
 
           {needsFilePath ? (
             <>
-              <label className={FIELD_LABEL}>
-                <Help text={active.action === "backup" ? "Repo-relative path for the backup image file. Required." : "Path to the backup image to restore from. Required."}>
-                  <span>{active.action === "backup" ? "Backup image path (repo-relative)" : "Backup image path"}</span>
-                </Help>
+              <FieldLabel
+                className={FIELD_LABEL}
+                label={<><span>{active.action === "backup" ? "Backup image path (repo-relative)" : "Backup image path"}</span></>}
+                help={active.action === "backup" ? "Repo-relative path for the backup image file. Required." : "Path to the backup image to restore from. Required."}
+              >
                 <input
                   value={fields.path ?? ""}
                   onChange={(event) => setField("path", event.target.value)}
                   placeholder="backups/brain.img"
                   className={FIELD_INPUT}
                 />
-              </label>
-              <label className={FIELD_LABEL}>
-                <Help text="Optional password for the backup image. Leave blank to use VANT_BRAIN_PASSWORD from the pod environment.">
-                  <span>Password (optional; defaults to VANT_BRAIN_PASSWORD)</span>
-                </Help>
+              </FieldLabel>
+              <FieldLabel
+                className={FIELD_LABEL}
+                label={<><span>Password (optional; defaults to VANT_BRAIN_PASSWORD)</span></>}
+                help="Optional password for the backup image. Leave blank to use VANT_BRAIN_PASSWORD from the pod environment."
+              >
                 <input
                   type="password"
                   value={fields.password ?? ""}
@@ -297,7 +301,7 @@ export function BrainAdminPanel({
                   autoComplete="off"
                   className={FIELD_INPUT}
                 />
-              </label>
+              </FieldLabel>
             </>
           ) : null}
 

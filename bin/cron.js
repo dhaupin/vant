@@ -15,17 +15,18 @@
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'list';
 
-if (subcmd === '-h' || subcmd === '--help') {
+if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
     console.log(`
 Vant Cron CLI - Cron job management
 
 Usage:
   vant cron list              List cron jobs, with each job's authority
-  vant cron add <spec> <cmd>  Add interval job
+  vant cron add <spec> <cmd>  Add interval job (this process only)
   vant cron remove <id>       Remove cron job
   vant cron run <id>          Run job immediately
-  vant cron grant <id>        Renew a job's grant
-  vant cron status            Show cron daemon status
+  vant cron grant <id> [--for 30d] [--by <who>] [--capability <cap>]
+                              Renew a job's grant
+  vant cron status            Show scheduler status (this process)
 
 Spec format (INTERVALS):
   30s    = every 30 seconds
@@ -39,6 +40,9 @@ past the expiry refuses instead of running. Renew it with:
   vant cron grant <id> --for 30d --by <you>
 A renewal can only NARROW the set, never widen it. --for takes 30d / 12h / 45m /
 90s.
+
+Jobs live in THIS process only: they end when the command exits. For a durable
+schedule use lib/cron.js schedule() in a long-lived process, or a crontab entry.
 `);
     process.exit(0);
 }

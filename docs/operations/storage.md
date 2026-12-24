@@ -74,7 +74,7 @@ brain.write('learnings', 'lesson-1', '# New Learning\n\nContent here');
 brain.append('learnings', 'lesson-1', '- New lesson\n');
 ```
 
-There is no `brain.getIdentity()` or `brain.getVersion()` on the storage class - identity lives in the brain files themselves (read them with `lib/brain.js` `read('identity')`) and versioning is the CLI's (`vant load --version`, brain.json's version field).
+The `BrainStorage` class has no `getIdentity()` or `getVersion()` methods. Identity lives in the brain files: read it with `lib/brain.js` `read('identity')` or `getIdentity()`. `lib/brain.js` `getVersion()` answers the runtime version, not a brain format version.
 
 ### Get Version
 

@@ -171,18 +171,37 @@ test('#190 EW8 root help names the auth posture of every network door', () => {
     for (const key of ['server', 'mcp', 'loopback']) {
         if (!new RegExp(key).test(out)) throw new Error(`posture block missing "${key}"`);
     }
+    if (!out.includes('VANT_AUTH_KEY')) throw new Error('posture block missing canonical VANT_AUTH_KEY');
+    if (/VANT_SERVER_AUTH_REQUIRED for VANT_API_KEY/.test(out)) {
+        throw new Error('posture block still names VANT_API_KEY as the active key');
+    }
 });
 
-test('#190 EW8 server help names VANT_SERVER_AUTH_REQUIRED + VANT_API_KEY', () => {
+test('#190 EW8 server help names VANT_SERVER_AUTH_REQUIRED + VANT_AUTH_KEY', () => {
     const out = cli('vant.js', ['server', '--help']);
     if (!out.includes('VANT_SERVER_AUTH_REQUIRED')) throw new Error('server help does not name VANT_SERVER_AUTH_REQUIRED');
-    if (!out.includes('VANT_API_KEY')) throw new Error('server help does not name VANT_API_KEY');
+    if (!out.includes('VANT_AUTH_KEY')) throw new Error('server help does not name canonical VANT_AUTH_KEY');
+    if (!out.includes('VANT_API_KEY')) throw new Error('server help does not note deprecated VANT_API_KEY alias');
+    if (!out.includes('VANT_MCP_API_KEY')) throw new Error('server help does not note deprecated VANT_MCP_API_KEY alias');
+    if (!out.includes('VANT_SERVER_CORS_ORIGINS')) throw new Error('server help does not name VANT_SERVER_CORS_ORIGINS');
+    if (!out.includes('x-api-key')) throw new Error('server help does not name the x-api-key header');
+    if (!out.includes('GET /tools')) throw new Error('server help does not describe GET /tools');
+    if (/VANT_API_KEY=mykey/.test(out)) throw new Error('server help example still sets deprecated VANT_API_KEY');
 });
 
-test('#190 EW8 mcp help names the requireKey config + header shape', () => {
+test('#190 EW8 mcp help names the requireKey config, canonical key, + header shape', () => {
     const out = cli('mcp.js', ['--help']);
     if (!out.includes('mcp.requireKey')) throw new Error('mcp help does not name mcp.requireKey');
+    if (!out.includes('VANT_AUTH_KEY')) throw new Error('mcp help does not name canonical VANT_AUTH_KEY');
+    if (!out.includes('VANT_API_KEY')) throw new Error('mcp help does not note deprecated VANT_API_KEY alias');
+    if (!out.includes('VANT_MCP_API_KEY')) throw new Error('mcp help does not note deprecated VANT_MCP_API_KEY alias');
+    if (!out.includes('VANT_MCP_BIND')) throw new Error('mcp help does not name VANT_MCP_BIND');
+    if (!out.includes('VANT_TOOL_TIER')) throw new Error('mcp help does not name VANT_TOOL_TIER');
     if (!out.includes('X-API-Key')) throw new Error('mcp help does not show the header shape');
+    if (!out.includes('Read one JSON or YAML request')) throw new Error('mcp help does not describe one-shot stdio');
+    if (!out.includes('/mcp/exec') || !out.includes('/mcp/events')) {
+        throw new Error('mcp help does not name the exec and events endpoints');
+    }
 });
 
 // ---- T1037 follow-up: a RESTORE must preserve the MODE -----------------

@@ -46,7 +46,7 @@ A compromise of the passphrase does not yield the MAC key, and a route-secret ho
 
 ## Evidence
 
-- `lib/encrypt.js` line 69: the scrypt KDF parameters (N=16384, r=8, p=1); line 142 derives with scrypt for new records, line 590 calls it, and line 80 keeps the PBKDF2-SHA-256 100,000-iteration legacy path.
+- `lib/encrypt.js` line 69: the scrypt KDF parameters (N=16384, r=8, p=1); line 142 derives with scrypt for new records, line 612 calls it, and line 80 keeps the PBKDF2-SHA-256 100,000-iteration legacy path.
 - `lib/crew-bus.js` line 435: `_signEnvelope` signs the canonical unsigned bytes with the node's identity key; line 452 `_verifyInbound` refuses unsigned, forged and revoked envelopes for a pinned peer; line 588 refuses a node with no route secret (`E_CREW_NO_SECRET` at line 591); line 594 HMAC-signs the route envelope with the shared secret.
 - `lib/keys.js` line 225: `assertSeparated` refuses one material under two purposes; line 157 `fromEnv` reads the two env purpose keys; `lib/config.js` line 978 defines `assertKeySeparation`, which `lib/vant.js` line 456 and `lib/boot.js` line 149 call before state moves.
 - `tests/crew-bus-identity.test.js`: M1, M2 and M4 pin the pinned-peer dispatch, unsigned-forgery refusal and required mode; M12 pins the sender signature.

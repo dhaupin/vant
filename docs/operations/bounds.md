@@ -20,7 +20,7 @@ nav_order: 122
 
 A write is admitted only when both ceilings accept it. Whichever trips first evicts.
 
-In the constructor, `maxBytes` and `maxPools` use `??`, not `||`. An explicit `0` is a value and is not replaced by the default: a zero `maxBytes` refuses every write, and a zero `maxPools` keeps no buffer. Both are fail-closed readings of an operator who asked for nothing, never a silent fall back to the default. The entry ceiling and `defaultTTL` still use `||`, so an explicit `0` there becomes the default.
+In the constructor, `maxSize`, `maxBytes`, `maxPools`, and `defaultTTL` use `??`, not `||`. An explicit `0` is a value and is not replaced by the default: a zero `maxSize` or `maxBytes` refuses every write, a zero `maxPools` keeps no buffer, and a zero `defaultTTL` expires an entry at once. Each is the fail-closed reading of an operator who asked for nothing, never a silent fall back to the default.
 
 The unit is the length of the string that sits in memory, or the length of the JSON text for a value that is not a string. That is the same unit the 10 MB per-value check uses. For ASCII this is also the byte count. For text with wide characters it undercounts, so treat it as a lower bound on memory, not a byte meter.
 
@@ -72,7 +72,7 @@ const b = cache.bounds();
 
 ## Changing a ceiling
 
-`configure({ maxBytes: n })` and `configure({ maxSize: n })` take effect at once for a positive value. A tighter ceiling evicts down to the new limit in the same call, so a caller that lowers the ceiling for a low-memory lane does not keep the old bytes until the next write. The current `configure()` path checks truthiness, so `0` is ignored there; pass `0` to the constructor to refuse every write or pool.
+`configure({ maxBytes: n })` and `configure({ maxSize: n })` take effect at once for any defined value. A tighter ceiling evicts down to the new limit in the same call, so a caller that lowers the ceiling for a low-memory lane does not keep the old bytes until the next write. `configure()` checks `!== undefined`, so `0` is honored there too and trims immediately; a zero ceiling refuses every write or pool.
 
 ## What this page does not bound
 
@@ -82,4 +82,4 @@ const b = cache.bounds();
 
 ## Pins
 
-`tests/cache-bounds.test.js` holds the pins. B1 and B2 measure the ceiling and the eviction census, B3 the refusal, B4 the accounting on remove, expiry and clear, B5 the compressed size, B6 the live `configure`, and B7 the pool map. B8 and B9 are controls: the entry ceiling with its FIFO order, and the 10 MB per-value refusal, both unchanged.
+`tests/cache-bounds.test.js` holds the pins. B1 and B2 measure the ceiling and the eviction census, B3 the refusal, B4 the accounting on remove, expiry and clear, B5 the compressed size, B6 the live `configure`, and B7 the pool map. B8 and B9 are controls: the entry ceiling with its LRU order, and the 10 MB per-value refusal, both unchanged.

@@ -36,9 +36,9 @@ const universeFlag = uiIdx !== -1 ? args[uiIdx + 1] : undefined;
 const positionals = args.filter((a, i) =>
     !a.startsWith('-') && (i === 0 || args[i - 1] !== '--universe'));
 
-const _wantsHelp = args.includes('-h') || args.includes('--help');
+const _wantsHelp = args.includes('-h') || args.includes('--help') || args[0] === 'help';
 if (_wantsHelp || positionals.length === 0) {
-    const usage = ` — genesis snapshots + stored scenario manifests (U1/U2, prd-universe.md)
+    const usage = `Vant Universe - genesis snapshots + stored scenario manifests (U1/U2, prd-universe.md)
 
 Usage:
   vant universe snapshot <name> [--json]        Derive world snapshot (seed, cells, fingerprint)

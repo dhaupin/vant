@@ -48,6 +48,8 @@ Context + User Query
 
 ## Step 1: Query Brain
 
+These examples run from a Vant source checkout and import `./lib/...` directly.
+
 ```javascript
 const search = require('./lib/search');
 
@@ -85,7 +87,12 @@ relevant information, say so.
 
 ## Step 3: Call AI
 
+The example uses the OpenAI SDK. Set `OPENAI_API_KEY` in the environment first.
+
 ```javascript
+const OpenAI = require('openai');
+const openai = new OpenAI();
+
 async function askWithRAG(question) {
     // 1. Get context
     const context = await queryBrain(question);
@@ -108,7 +115,6 @@ async function askWithRAG(question) {
 
 ```javascript
 const vant = require('./lib/vant');
-const search = require('./lib/search');
 
 async function ragAgent(question) {
     // Initialize
@@ -123,6 +129,8 @@ async function ragAgent(question) {
         memories: result.memories
     };
 }
+
+ragAgent('How does authentication work?').then(console.log).catch(console.error);
 ```
 
 ## Hybrid Search

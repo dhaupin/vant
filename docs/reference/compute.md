@@ -33,7 +33,7 @@ Shortcuts pass the language through: `compute.python(...)`, `compute.julia(...)`
 ## Usage
 
 ```javascript
-const compute = require('vant/lib/compute');
+const compute = require('vant-os/lib/compute');
 
 // Call a function with args in a language
 const result = await compute.invoke('numpy.linalg.eig', { matrix: [[1,2],[3,4]] }, 'python');

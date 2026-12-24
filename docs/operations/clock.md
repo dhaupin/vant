@@ -13,7 +13,7 @@ nav_order: 74
 
 ## The problem
 
-Vant reads `Date.now()` in **1011 executed places across 148 modules** (measured on 2026-12-21; `node tests/clock.test.js` prints the live number). Wall time is correct for an absolute stamp and wrong for a duration, because a wall clock can move:
+Vant reads `Date.now()` in **1014 executed places across 147 modules** (measured on 2026-12-22; `node tests/clock.test.js` prints the live number). Wall time is correct for an absolute stamp and wrong for a duration, because a wall clock can move:
 
 - an NTP correction steps it;
 - a suspended VM resumes with a stale clock;
@@ -33,7 +33,7 @@ Both are one `settimeofday` away. `lib/clock.js` and `lib/clock-guard.js` exist 
 `lib/clock.js` is the one place that answers "now":
 
 ```js
-const clock = require('./clock');
+const clock = require('./lib/clock');
 clock.nowWall();            // epoch ms - absolute stamps ONLY
 clock.nowMono();            // ms, monotonic - durations ONLY
 clock.deadlineIn(30_000);   // a monotonic deadline
@@ -58,7 +58,7 @@ Five seconds is wider than an ordinary NTP correction and narrower than any repl
 ## The guard
 
 ```js
-const { createGuard } = require('./clock-guard');
+const { createGuard } = require('./lib/clock-guard');
 const guard = createGuard({ emit: (row) => bus.emit(row.event, row) });
 
 guard.observe();                      // sample wall + mono
@@ -116,26 +116,26 @@ The 5s budget and the 60s settle are the only two constants; both are in `lib/cl
 
 ## The opt-out census
 
-Measured on 2026-12-17, executed `Date.now()` calls outside `lib/vendor` (comments and prose are not counted):
+Measured on 2026-12-22, executed `Date.now()` calls outside `lib/vendor` (comments and prose are not counted):
 
-**1039 sites in 147 modules.** The worst offenders:
+**1014 sites in 147 modules.** The worst offenders:
 
 | Module | Sites | Why it is not a defect by itself |
 |---|---|---|
-| `lib/escrow.js` | 70 | mostly `timestamp:` on bus events and store rows (wall stamps - correct) |
+| `lib/escrow.js` | 69 | mostly `timestamp:` on bus events and store rows (wall stamps - correct) |
 | `lib/cron.js` | 35 | schedule arithmetic (wall by design) |
-| `lib/network.js` | 29 | retry/backoff bookkeeping and `isExpired()` |
-| `lib/qos.js` | 0 | moved to `clock.nowMono()` for every duration in vant#810 - the census row is kept at zero so a new wall-clock duration shows up as a diff |
+| `lib/network.js` | 31 | retry/backoff bookkeeping and `isExpired()` |
+| `lib/brain.js` | 28 | row stamps |
 | `lib/teams.js` | 27 | row stamps |
-| `lib/brain.js` | 26 | row stamps |
 | `lib/audit.js` | 25 | ledger stamps (must stay wall) |
+| `lib/agents/work.js` | 24 | work-item timestamps |
 | `lib/api.js` | 24 | relays, ride nonce TTL |
-| `lib/agents/work.js` | 23 | work-item timestamps |
 | `lib/consensus.js` | 22 | vote windows |
 | `lib/msg.js` | 22 | row stamps |
 | `lib/lock.js` | 19 | stale-lock age (file mtime - wall by design, see below) |
 | `lib/sudo.js` | 19 | grant TTL expiry (the decision asks the guard) |
 | `lib/memory.js` | 18 | memory row TTL (the decision asks the guard) |
+| `lib/qos.js` | 0 | moved to `clock.nowMono()` for every duration in vant#810 - the census row is kept at zero so a new wall-clock duration shows up as a diff |
 
 Two families are **not** defects and should not be "fixed":
 
@@ -144,6 +144,6 @@ Two families are **not** defects and should not be "fixed":
 
 ## What is still not wired
 
-- **No timer samples the shared guard.** `require('./clock-guard').shared()` exists, but no subsystem calls `observe()` on it. Each caller module keeps its own guard, and its decision samples the clocks when it runs.
+- **No timer samples the shared guard.** `require('./lib/clock-guard').shared()` exists, but no subsystem calls `observe()` on it. Each caller module keeps its own guard, and its decision samples the clocks when it runs.
 - **No `security:clock` row reaches the ledger or event wiring.** The caller guards call `createGuard()` without an emitter. The row shape is built and pinned, but nothing subscribes it to `lib/event-wiring.js` or `lib/audit.js` yet.
 - **The other callers still compute ages in wall time.** `lib/qos.js` moved its windows, breaker timeouts and uptimes to `clock.nowMono()` (vant#810), so its guard is now defence in depth rather than the only protection. `sudo`, `api`, `escrow`, `persistent-grants`, `habitat`, `memory` and `network` still ask the guard and then use wall arithmetic; moving each to monotonic deadlines is the remaining work, and `lib/qos.js` is the shape to copy (a `_now()` helper, wall stamps only where a value must survive the process, and a clamped elapsed for a row loaded from disk).

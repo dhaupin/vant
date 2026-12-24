@@ -56,7 +56,7 @@ const x = doThing()
 ```markdown
 # Example
 ```bash
-npm install vant
+npm install -g vant-os
 ```
 
 | Check | Issue |

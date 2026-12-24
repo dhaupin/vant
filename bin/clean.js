@@ -11,7 +11,7 @@
  *   vant clean cache            # Clean cache only
  *   vant clean prune            # Run prune only
  *   vant clean all              # Clean everything
- *   vant clean --auto           # Auto-clean based on config
+ *   vant clean --setup-cron     # Schedule in-process clean jobs
  */
 
 const args = process.argv.slice(2);
@@ -162,23 +162,26 @@ if (args.includes('-h') || args.includes('--help')) {
 Vant Clean CLI - Unified cleanup
 
 Usage:
-  vant clean                       Clean everything (logs, tmp, cache)
-  vant clean --dry-run            Preview without making changes
-  vant clean --force              Skip confirmation
-  vant clean --auto               Auto-clean based on config settings
+  vant clean                       Clean logs, tmp, cache, prune, and marked scratch brains using config settings
+  vant clean --dry-run            Preview without making changes (alias: -d)
+  vant clean --verbose            Show extra detail (alias: -v)
   vant clean logs                 Clean log files only
   vant clean tmp                  Clean temp files only
   vant clean cache                Clean cache only
   vant clean prune                Run prune only
   vant clean brains               Reap MARKED scratch brains (tests/demos)
   vant clean all                  Clean everything
+  vant clean --setup-cron         Schedule clean jobs in this process (alias: --install)
+  vant clean --remove-cron        Remove clean jobs from this process (alias: --uninstall)
+  vant clean --list-cron          List clean jobs in this process (alias: --list)
 
 Config (env):
   VANT_CLEAN_LOGS=true           Enable log cleaning (default: true)
   VANT_CLEAN_TMP=true            Enable tmp cleaning (default: true)
   VANT_CLEAN_CACHE=true          Enable cache cleaning (default: true)
-  VANT_CLEAN_MAX_LOG_MB=10      Max log file size MB
-  VANT_CLEAN_MAX_LOG_AGE_DAYS=7 Max log age in days
+  VANT_CLEAN_MAX_LOG_MB=10       Max log file size MB
+  VANT_CLEAN_MAX_LOG_AGE_DAYS=7  Max log age in days
+  VANT_CLEAN_TMP_AGE_HOURS=24    Max temp file age in hours
 `);
     process.exit(0);
 }

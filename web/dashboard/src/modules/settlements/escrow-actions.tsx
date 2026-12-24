@@ -3,6 +3,7 @@ import { exec } from "../../api";
 import { useOperatorSeat } from "../../frame/conn";
 import { actionErrorText, actionResult, type ActionResult } from "../../lib/action-result";
 import { Help } from "../../frame/Tooltip";
+import { FieldLabel } from "../../frame/FieldLabel";
 
 /**
  * Shared operator-only escrow controls for /budgets and /settlements.
@@ -430,10 +431,11 @@ export function EscrowActions({
         Read or change escrow budgets, holds, and workspace pools. The pod checks
         each call and returns its answer.
       </p>
-      <label className={FIELD_LABEL}>
-        <Help text="Choose which escrow action to run. Read actions run at once; actions that change budgets or holds ask you to review and confirm first. Only tools the pod lists for this seat appear here.">
-          Action
-        </Help>
+      <FieldLabel
+        className={FIELD_LABEL}
+        label={<>Action</>}
+        help="Choose which escrow action to run. Read actions run at once; actions that change budgets or holds ask you to review and confirm first. Only tools the pod lists for this seat appear here."
+      >
         <select
           value={active.action}
           onChange={(event) => {
@@ -450,19 +452,21 @@ export function EscrowActions({
             </option>
           ))}
         </select>
-      </label>
+      </FieldLabel>
       {FIELD_DEFS[active.action].map((field) => (
-        <label key={field.key} className={FIELD_LABEL}>
-          <Help text={fieldHelp(field.key, field.label)}>
-            {field.label}
-          </Help>
+        <FieldLabel
+          key={field.key}
+          className={FIELD_LABEL}
+          label={<>{field.label}</>}
+          help={fieldHelp(field.key, field.label)}
+        >
           <input
             value={fields[field.key] ?? ""}
             onChange={(event) => setField(field.key, event.target.value)}
             placeholder={field.placeholder}
             className={FIELD_INPUT}
           />
-        </label>
+        </FieldLabel>
       ))}
       {active.confirm ? (
         <p className="mt-3 rounded border border-err/40 bg-err/10 p-2 text-xs text-err">

@@ -13,7 +13,7 @@
  * Wire-in: `vant qc` routes through bin/vant.js; the release path runs it
  * after the door pins (tests/runner.js keeps its own lighter door batch).
  *
- * Run: node bin/qc.js [--json]
+ * Run: vant qc [--json]
  */
 
 'use strict';
@@ -31,7 +31,7 @@ const asJson = process.argv.includes('--json');
 // must be reachable. Round 18's stray-arg guard counted `--help` itself and
 // exited 2, breaking cli-smoke's standing "--help exits 0 with usage"
 // contract for this bin.
-const _strayArgs = process.argv.slice(2).filter(a => a !== '--json' && a !== '-h' && a !== '--help');
+const _strayArgs = process.argv.slice(2).filter(a => a !== '--json' && a !== '-h' && a !== '--help' && a !== 'help');
 if (_strayArgs.length) {
     console.error('Unknown argument(s): ' + _strayArgs.join(' '));
     console.error('Usage: vant qc [--json]');
@@ -171,9 +171,9 @@ function main() {
     // The cli-smoke contract (tests/cli-smoke.test.js: '--help exits 0
     // with usage') holds under ANY env now; the battery runs only when
     // actually asked for.
-    if (process.argv.slice(2).some(a => a === '-h' || a === '--help')) {
-        console.log(`\n\uD83E\uDDED VANt QC — first-user battery (issue #181)\n
-Usage: vant qc [--json] [-h|--help]\n
+    if (process.argv.slice(2).some(a => a === '-h' || a === '--help' || a === 'help')) {
+        console.log(`\nVant QC - first-user battery (issue #181)\n
+Usage: vant qc [--json] [-h|--help|help]\n
   (no args)  run the full first-user battery (memory/governance/forum/
              encrypt/horcrux/universe/escrow/config probes, fresh CLI
              subprocesses, cleanup janitor on exit)

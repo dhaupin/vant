@@ -298,21 +298,24 @@ Boot Vant from zero local state by fetching a stego image.
 The agent becomes truly transient - no .env needed if config is embedded!
 
 Usage:
-  node bin/boot.js --image <url|path> [--decrypt <password>]
+  vant boot --image <url|path> [--decrypt <password>] [--force]
+  vant boot [--decrypt <password>]      Auto-boot from local backup or .env DEFAULT_BOOT_URL
 
 Options:
-  --image=<url|path>    Image URL or local file path (required)
-  --decrypt=<pass>     Decryption password (if encrypted)
+  --image <url|path>   Image URL or local file path (space or = form)
+  --decrypt <pass>     Decryption password (if encrypted)
+  --force              Do not fall back to another source on failure
+  -h, --help           Show this help
 
 Examples:
   # From GitHub raw URL
-  node bin/boot.js --image=https://raw.githubusercontent.com/user/repo/main/brain.png
+  vant boot --image=https://raw.githubusercontent.com/user/repo/main/brain.png
 
   # From local file
-  node bin/boot.js --image=./brain.png
+  vant boot --image=./brain.png
 
   # Encrypted
-  node bin/boot.js --image=./brain.png --decrypt=secret123
+  vant boot --image=./brain.png --decrypt=secret123
 
 Security:
   - Only HTTPS allowed for remote URLs
@@ -394,7 +397,7 @@ async function enterAmnesiaMode() {
 async function main() { _checkRead(); 
     const isHelp = args.includes('--help') || args.includes('-h');
     
-    if (isHelp && !imageArg) {
+    if (isHelp) {
         help();
         process.exit(0);
     }

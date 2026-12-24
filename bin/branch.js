@@ -3,10 +3,12 @@
  * Vant Branch - Branch operations
  * 
  * Usage:
- *   vant branch list                # List branches
- *   vant branch create <name>      # Create branch
- *   vant branch switch <name>      # Switch branch
- *   vant branch delete <name>      # Delete branch
+ *   vant git-branch list                # List branches
+ *   vant git-branch create <name>      # Create branch
+ *   vant git-branch switch <name>      # Switch branch
+ *   vant git-branch delete <name>      # Delete branch
+ *
+ * `vant branch` is the brain branch manager (bin/branch-manager.js).
  */
 
 const args = process.argv.slice(2);
@@ -15,18 +17,18 @@ const action = args[0];
 // Show help
 if (args.includes('--help') || args.includes('-h') || !action) {
     console.log(`
-Vant Branch - Branch operations
+Vant Git Branch - repo branch operations
 
 USAGE:
-  vant branch list                  # List branches
-  vant branch create <name>        # Create branch
-  vant branch switch <name>       # Switch branch
-  vant branch delete <name>       # Delete branch
+  vant git-branch list                  # List branches
+  vant git-branch create <name>        # Create branch
+  vant git-branch switch <name>         # Switch branch
+  vant git-branch delete <name>         # Delete branch
 
 EXAMPLES:
-  vant branch list
-  vant branch create feature-1
-  vant branch switch feature-1
+  vant git-branch list
+  vant git-branch create feature-1
+  vant git-branch switch feature-1
 `);
     process.exit(0);
 }
@@ -58,7 +60,7 @@ function main() {
             case 'create':
                 const createName = args[1];
                 if (!createName) {
-                    console.error('Usage: vant branch create <name>');
+                    console.error('Usage: vant git-branch create <name>');
                     process.exit(2);
                 }
                 if (!isValidRefName(createName)) {
@@ -81,7 +83,7 @@ function main() {
             case 'checkout':
                 const switchName = args[1];
                 if (!switchName) {
-                    console.error('Usage: vant branch switch <name>');
+                    console.error('Usage: vant git-branch switch <name>');
                     process.exit(2);
                 }
                 if (!isValidRefName(switchName)) {
@@ -101,7 +103,7 @@ function main() {
             case 'del':
                 const deleteName = args[1];
                 if (!deleteName) {
-                    console.error('Usage: vant branch delete <name>');
+                    console.error('Usage: vant git-branch delete <name>');
                     process.exit(2);
                 }
                 if (!isValidRefName(deleteName)) {
@@ -118,8 +120,8 @@ function main() {
                 break;
                 
             default:
-                console.error('Unknown action:', action);   // (T1031) a refusal belongs on stderr, not in the caller's pipe
-                console.error('Run: vant branch --help');
+                console.error('Unknown action:', action);   // (vant#825) a refusal belongs on stderr, not in the caller's pipe
+                console.error('Run: vant git-branch --help');
                 process.exit(2);
         }
     } catch(e) {

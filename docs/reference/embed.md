@@ -30,7 +30,7 @@ Also exported: `getProvider()`, `getStatus()`, `project2d(vectors, seed?)` (the 
 ## Usage
 
 ```javascript
-const embed = require('vant/lib/embed');
+const embed = require('vant-os/lib/embed');
 
 // Single embedding
 const vec = await embed.generate('natural language query');

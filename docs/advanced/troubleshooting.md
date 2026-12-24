@@ -145,7 +145,7 @@ Error: Request timed out
 
 **Fix**:
 - Set `VANT_HTTP_TIMEOUT_MS` (default 15000) or `VANT_GIT_TIMEOUT_MS` (default 60000) for HTTP and git timeouts
-- `POLLING_INTERVAL` is a template default with no current runtime reader; for watch/node polling use `vant watch --interval <seconds>` or `vant node --poll-interval <sec>`
+- `POLLING_INTERVAL` is a template default with no current runtime reader. Use `vant watch --interval <seconds>` for watch polling. `vant node` starts polling with `--enable-polling` (or `-P`) plus either `VANT_AGREE_AUTO_SYNC=true` or typing `AGREE` when prompted; `--poll-interval <sec>` sets the interval.
 - Check firewall/network
 - Use different network
 

@@ -117,6 +117,7 @@ const islands = require('./lib/islands');
 
 islands.createIsland('herbalism', {
     type: 'lazy',
+    source: 'storage',
     triggers: ['herb', 'plant', 'medicine']
 });
 

@@ -87,7 +87,7 @@ vant boot --image=https://raw.githubusercontent.com/user/repo/main/<agent>-p_<pw
 
 When `vant boot` cannot find any usable boot source (no `--image`, every source in the auto-boot order fails), it enters **Amnesia Mode**: an explicit on-screen banner ("VANT AMNESIA MODE") that records an amnesia state marker and exits 1 WITHOUT the booted brain.
 
-Important, verified against the code (`bin/boot.js enterAmnesiaMode`): **the brain tree is NOT modified - nothing is wiped.** An older build printed "Cleaning brain and starting fresh" but never deleted anything; the current wording says exactly what happens. Recovery is manual:
+Important, verified against the code (`bin/boot.js enterAmnesiaMode`): **no brain file is deleted or wiped.** Amnesia Mode writes an amnesia state marker under the brain's state directory. An older build printed "Cleaning brain and starting fresh" but never deleted anything; the current wording says exactly what happens. Recovery is manual:
 
 ```bash
 vant horcrux restore <svg> <password>

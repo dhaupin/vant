@@ -21,7 +21,7 @@ const args = process.argv.slice(2);
 const subcmd = args[0] || 'status';
 const sudo = require('../lib/sudo');
 
-if (subcmd === '-h' || subcmd === '--help') {
+if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
     console.log(`
 Vant Sudo CLI - Privilege management
 

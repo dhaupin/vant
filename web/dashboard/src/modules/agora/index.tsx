@@ -12,6 +12,7 @@ import {
   type MeshSelf,
   type SyncStatusModel,
 } from "../nodes";
+import { FieldLabel } from "../../frame/FieldLabel";
 
 /**
  * Module: agora (/agora, prd-web.md C7).
@@ -484,10 +485,11 @@ function ActionForm({
       </Help>
       <p className="mt-1 text-xs text-ink-soft">{description}</p>
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
-        <label className="block text-xs font-medium text-ink-soft">
-          <Help text="Name of the peer node to contact on the crew bus. Required.">
-            <span>Peer node</span>
-          </Help>
+        <FieldLabel
+          className="block text-xs font-medium text-ink-soft"
+          label={<><span>Peer node</span></>}
+          help="Name of the peer node to contact on the crew bus. Required."
+        >
           <input
             value={node}
             onChange={(e) => {
@@ -498,11 +500,12 @@ function ActionForm({
             spellCheck={false}
             className="mt-1 w-full rounded border border-line bg-paper px-2 py-1 text-sm text-ink"
           />
-        </label>
-        <label className="block text-xs font-medium text-ink-soft">
-          <Help text="Consensus topic to pull, push, or vote on. Required.">
-            <span>Topic</span>
-          </Help>
+        </FieldLabel>
+        <FieldLabel
+          className="block text-xs font-medium text-ink-soft"
+          label={<><span>Topic</span></>}
+          help="Consensus topic to pull, push, or vote on. Required."
+        >
           <input
             value={topic}
             onChange={(e) => {
@@ -513,12 +516,13 @@ function ActionForm({
             spellCheck={false}
             className="mt-1 w-full rounded border border-line bg-paper px-2 py-1 text-sm text-ink"
           />
-        </label>
+        </FieldLabel>
         {showOutcome ? (
-          <label className="block text-xs font-medium text-ink-soft">
-            <Help text="The ballot choice to cast, such as yes or no. Required.">
-              <span>Ballot outcome</span>
-            </Help>
+          <FieldLabel
+            className="block text-xs font-medium text-ink-soft"
+            label={<><span>Ballot outcome</span></>}
+            help="The ballot choice to cast, such as yes or no. Required."
+          >
             <input
               value={outcome}
               onChange={(e) => {
@@ -529,13 +533,14 @@ function ActionForm({
               spellCheck={false}
               className="mt-1 w-full rounded border border-line bg-paper px-2 py-1 text-sm text-ink"
             />
-          </label>
+          </FieldLabel>
         ) : null}
         {showAgentId ? (
-          <label className="block text-xs font-medium text-ink-soft">
-            <Help text="Agent that casts the ballot. Optional; leave empty to use this node's agent.">
-              <span>Agent ID (optional)</span>
-            </Help>
+          <FieldLabel
+            className="block text-xs font-medium text-ink-soft"
+            label={<><span>Agent ID (optional)</span></>}
+            help="Agent that casts the ballot. Optional; leave empty to use this node's agent."
+          >
             <input
               value={agentId}
               onChange={(e) => {
@@ -546,7 +551,7 @@ function ActionForm({
               spellCheck={false}
               className="mt-1 w-full rounded border border-line bg-paper px-2 py-1 text-sm text-ink"
             />
-          </label>
+          </FieldLabel>
         ) : null}
       </div>
       {!built.ok && (node.trim() || topic.trim() || (showOutcome && outcome.trim())) ? (

@@ -20,12 +20,12 @@
  *   --password to override.
  *
  * Usage:
- *   node bin/snapshot.js                       # default: axolotl-p_axolotl2026.svg
+ *   vant snapshot                              # default: axolotl-p_axolotl2026.svg
  *                                              # password from env or secret.js
- *   node bin/snapshot.js --agent nova          # nova-p_<pw>.svg
- *   node bin/snapshot.js --output <path>       # custom output path
- *   node bin/snapshot.js --password <pw>       # explicit (don't echo)
- *   node bin/snapshot.js --no-verify           # skip round-trip check
+ *   vant snapshot --agent nova                 # nova-p_<pw>.svg
+ *   vant snapshot --output <path>              # custom output path
+ *   vant snapshot --password <pw>              # explicit (don't echo)
+ *   vant snapshot --no-verify                  # skip round-trip check
  *
  * Side-effects (next to the .svg):
  *   - <file>.manifest.json — timestamp, git context, format, size
@@ -93,6 +93,28 @@ function safeWritePlan(outputRel) {
     };
 }
 
+function help() {
+    console.log(`
+Vant Brain Snapshot - verifiable stego-SVG brain snapshot
+
+Usage:
+  vant snapshot [options]
+
+Options:
+  -o, --output <path>   Output file inside the repo (default: models/public/<brain>/boot/<agent>-p_<pw>.svg)
+  -a, --agent <name>    Agent name in the default filename (default: axolotl)
+  -p, --password <pw>   Explicit password (default: VANT_BRAIN_PASSWORD, then the agent convention or lib/secret)
+  --brain <name>        Brain for the default output path; also scopes the payload to that brain
+  --brains <a,b>        Seal only these brains (use --brains all for every brain)
+  --no-verify           Skip round-trip verification
+  --force               Accept a guessed active brain on purpose
+  -h, --help            Show this help
+
+Writes <file>.manifest.json and <file>.sha256 beside the .svg.
+By default the stone contains the active brain only; --brain also scopes the payload.
+`);
+}
+
 function parseArgs(argv) {
     const args = {
         output: null,
@@ -112,8 +134,8 @@ function parseArgs(argv) {
         // those brains (the output --brain only moves the file). No filter =
         // full-install capture today's behavior; a multi-brain capture warns.
         else if (argv[i] === '--brains') args.brains = String(argv[++i] || '').split(',').map((s) => s.trim()).filter(Boolean);
-        else if (argv[i] === '-h' || argv[i] === '--help') {
-            console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(0, 30).join('\n'));
+        else if (argv[i] === '-h' || argv[i] === '--help' || argv[i] === 'help') {
+            help();
             process.exit(0);
         }
         else args.unknown = args.unknown || argv[i];
@@ -122,7 +144,7 @@ function parseArgs(argv) {
         // A flag-only CLI that ignores a stray positional TAKES A SNAPSHOT for
         // it: `vant snapshot zzz-bogus` wrote a stone and exited 0.
         console.error(`Unknown argument: ${args.unknown}`);
-        console.error('Usage: vant snapshot [--output <file>] [--brain <name>] [--brains a,b] [--password <pw>] [--no-verify] [--force]');
+        console.error('Usage: vant snapshot [--output <file>] [--agent <name>] [--brain <name>] [--brains a,b] [--password <pw>] [--no-verify] [--force]');
         process.exit(2);
     }
     return args;
@@ -423,7 +445,7 @@ async function run() {
     console.log('   Stored:  ', output + '.sha256');
 
     console.log('\n=== Snapshot complete ===');
-    console.log('To restore: node bin/horcrux.js restore', output);
+    console.log('To restore: vant horcrux restore', output);
 }
 
 run().catch(e => {

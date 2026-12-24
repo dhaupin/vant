@@ -3,7 +3,7 @@ version: 0.8.6
 permalink: /essential/architecture
 layout: default
 title: Architecture
-description: The architecture map - the memory-first agent OS: kernel, processes, transports, governance, and doors, with the lib modules that make each layer real.
+description: "The architecture map - the memory-first agent OS: kernel, processes, transports, governance, and doors, with the lib modules that make each layer real."
 nav_order: 37
 ---
 
@@ -85,7 +85,7 @@ Start → Check layout + health → Load brain → Think/Learn → Commit → Pu
 | qos.js | Rate limit and breaker | rate limiter and circuit breaker state |
 | search.js | Search | queryBrain(), hybrid(), semantic(), rerank() |
 | state-store.js | Protocol-state persistence | hydrate(), persist(), persistMerged() |
-| state/tree.js | Content-addressed state tree (#145) | get(), put(), rootHash(), diff() |
+| state/tree.js | Content-addressed state tree (#145) | StateTree methods: get(), put(), rootHash(), diff(), snapshot(), apply() |
 
 ### Models Structure
 

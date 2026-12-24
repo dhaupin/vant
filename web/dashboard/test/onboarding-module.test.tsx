@@ -157,6 +157,8 @@ describe("onboarding page", () => {
     expect(html).toContain('data-testid="setup-complete"');
     expect(html).toContain('data-testid="direct-connection"');
     expect(html).toContain("Start the MCP door and enter its address");
+    expect(html).toContain("vant headless");
+    expect(html).not.toContain("vant all");
     expect(html).toContain("Pod address saved:");
   });
 });

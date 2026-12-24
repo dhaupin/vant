@@ -34,7 +34,7 @@ All listeners bind to `127.0.0.1` by default. The Docker image overrides the bin
 | 3468 | Health and metrics HTTP | `lib/health.js start()` | `VANT_HEALTH_PORT`, `VANT_HEALTH_BIND` |
 | 4890 | Mesh crew bus default | `lib/genesis.js` | Per-call `port` option |
 
-Plaintext HTTP is allowed on loopback binds. A non-loopback bind without TLS refuses to start unless `--insecure` or `VANT_SERVER_INSECURE=1` is set on purpose. For a remote host, keep the port on loopback and use a TLS reverse proxy, or provide `VANT_SERVER_CERT` and `VANT_SERVER_KEY`.
+Plaintext HTTP is allowed on loopback binds. The REST sidecar refuses a non-loopback bind without TLS unless `--insecure` or `VANT_SERVER_INSECURE=1` is set on purpose; provide `VANT_SERVER_CERT` and `VANT_SERVER_KEY` for native TLS. The MCP door has no TLS listener and does not refuse a non-loopback bind: it serves plaintext and relaxes only the Host check; the Origin check, rate limiter, and auth gate still apply. For a remote host, keep the doors on loopback and use a TLS reverse proxy (or bind only the REST sidecar with TLS).
 
 Firewall example for a local-only install:
 
@@ -60,7 +60,7 @@ GitHub API limits apply to sync and update checks:
 
 Use a fine-grained token with only the repository access you need. For a private brain repository, `Contents: read/write` is the core permission. Add pull request permissions only if your workflow opens pull requests. Keep the token in the environment or `.env`, never in `config.ini`, a commit, or a log.
 
-Vant does not poll GitHub by default. `vant sync` is manual. `vant node` polling requires explicit opt-in with `VANT_AGREE_AUTO_SYNC=true` and prints a warning about automated use. Prefer a scheduled sync job when you need periodic updates.
+Vant does not poll GitHub by default. `vant sync` is manual. `vant node` polling requires explicit opt-in with `--enable-polling` plus `VANT_AGREE_AUTO_SYNC=true` or the typed `AGREE` prompt, and prints a warning about automated use. Prefer a scheduled sync job when you need periodic updates.
 
 ## What is stored and what is sent
 
@@ -91,7 +91,7 @@ This table lists the variables operators use most. The full declared registry is
 | `VANT_BRAIN` | Select the active brain for this process |
 | `VANT_MODE` | Force mode: `cli`, `mcp`, or `headless` |
 | `VANT_LOG_LEVEL` | Log level |
-| `VANT_TOOL_TIER` | Expose `core`, `extended`, or `all` on the MCP door |
+| `VANT_TOOL_TIER` | Expose `core`, `extended`, or `all` on the MCP tool surface |
 | `VANT_AGENT_ID` | Agent identity for isolation and lease checks |
 | `VANT_AGENTS_MAX` | Agent roster quota (default 10) |
 
@@ -113,13 +113,13 @@ This table lists the variables operators use most. The full declared registry is
 
 | Variable | Purpose |
 |----------|---------|
-| `VANT_AUTH_KEY` | Canonical shared auth key for the HTTP doors |
+| `VANT_AUTH_KEY` | Canonical shared auth key for the HTTP REST and MCP doors |
 | `VANT_API_KEY`, `VANT_MCP_API_KEY` | Deprecated aliases for `VANT_AUTH_KEY` |
 | `VANT_MCP_PORT`, `VANT_MCP_BIND` | MCP door port and bind address |
-| `VANT_MCP_REQUIRE_KEY` | Require a credential on `/mcp/exec` and `/mcp/events` |
-| `VANT_MCP_RATE_LIMIT` | Per-client MCP request budget |
-| `VANT_MCP_TRUST_PROXY` | Trust proxy forwarding headers for the limiter |
-| `VANT_MCP_SERVE_WEB` | Serve a built frontend from the MCP door |
+| `VANT_MCP_REQUIRE_KEY` | Require a credential (`1` or `true`) on `/mcp/exec` and `/mcp/events` |
+| `VANT_MCP_RATE_LIMIT` | Per-client MCP request budget: requests per 30-second window (default 240; `0` disables) |
+| `VANT_MCP_TRUST_PROXY` | Trust the first `X-Forwarded-For` hop for the limiter when set to `1`, `true`, `yes`, or `on` |
+| `VANT_MCP_SERVE_WEB` | Frontend directory that contains `dist/index.html`; the MCP door serves that `dist/` directory at `/` |
 | `VANT_SERVER_PORT`, `VANT_SERVER_BIND` | REST sidecar port and bind address |
 | `VANT_SERVER_CERT`, `VANT_SERVER_KEY` | TLS certificate and key for the REST sidecar |
 | `VANT_SERVER_INSECURE` | Allow plaintext HTTP on a non-loopback bind |
@@ -137,21 +137,22 @@ This table lists the variables operators use most. The full declared registry is
 | `VANT_STORAGE_KEY` | Key for at-rest storage and brain encryption |
 | `VANT_STORAGE_ENCRYPT` | Enable at-rest encryption for storage and brain files |
 | `VANT_MSG_ENCRYPTED` | Message encryption (default on) |
-| `VANT_KEYCHAIN` | Use the OS keychain for the auth key |
+| `VANT_KEYCHAIN` | Set to `1` or `true` to read the auth key from the OS keychain after `VANT_AUTH_KEY` |
 | `VANT_CA_BUNDLE` | Extra CA bundle for TLS verification |
 | `VANT_GCM_NONCE_BUDGET` | Pinned-salt GCM nonce budget (default 1,048,576) |
-| `VANT_GUESTS_READ_BUDGET` | Guest read requests per minute (default 120; 0 disables) |
-| `VANT_GUESTS_WRITE_BUDGET` | Guest write requests per minute (default 60; 0 disables) |
+| `VANT_GUESTS_READ_BUDGET` | Guest read requests per window (default 120; 0 disables) |
+| `VANT_GUESTS_WRITE_BUDGET` | Guest write requests per window (default 60; 0 disables) |
+| `VANT_GUESTS_READ_WINDOW_MS` | Fixed window in milliseconds for guest read and write budgets (default 60000) |
 | `VANT_GUESTS_MAX_RESPONSE_BYTES` | Guest response cap in bytes (default 262144; 0 disables) |
 | `VANT_GUESTS_MAX` | Maximum guest identities in the ledger (default 100) |
 | `VANT_CREW_SIGNATURES` | Mesh envelope signature posture: `auto`, `required`, or `legacy` |
 
 ## Limitations
 
-- The CLI has no multi-user login. The operator shell is the trusted principal. Use guest tokens and operator seat tokens for the HTTP doors.
+- The CLI has no multi-user login. The operator shell is the trusted principal. Use guest tokens and operator seat tokens on the MCP door.
 - Multi-brain installs exist, but one process runs one crew runtime.
 - External providers and connectors are optional. Each has its own credentials and data handling.
-- The MCP door has no built-in TLS listener. Use a reverse proxy or the REST sidecar's TLS options.
+- The MCP door has no built-in TLS listener. Use a TLS reverse proxy; the REST sidecar's `--cert` and `--key` options protect only the REST sidecar.
 - `vant secret set` does not persist values. Use environment variables or `vant config set` for token-shaped keys.
 
 ## Related

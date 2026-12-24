@@ -114,7 +114,7 @@ For comparison, the old path used PBKDF2-SHA256 with 100,000 iterations, ~14.7 m
 vant-kdf-v2$scrypt$16384$8$1$<salt hex>$<cipher>$aad-v1:<iv hex>:<authTag hex>:<ciphertext hex>
 ```
 
-A record written after vant#595 names its cipher in field 0 (`aes-256-gcm` today). A record without that part is read as `aes-256-gcm`, so older data still opens; an unknown cipher refuses with `E_DECRYPT_ALGORITHM`. The full rule, and the older shapes, are in [crypto-agility.md](crypto-agility.md).
+A record written after vant#595 names its cipher in field 0 (`aes-256-gcm` today). A record without that part is read as `aes-256-gcm`, so older data still opens; an unknown cipher refuses with `E_DECRYPT_ALGORITHM`. The full rule, and the older shapes, are in [crypto-agility.md](/vant/security/crypto-agility).
 
 ### Field 0 is authenticated
 

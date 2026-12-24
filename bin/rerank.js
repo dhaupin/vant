@@ -20,7 +20,7 @@ const term = require(path.join(DIR, 'lib', 'term'));
 
 // -h/--help
 const args = process.argv.slice(2);
-if (args.includes('-h') || args.includes('--help')) {
+if (args.includes('-h') || args.includes('--help') || args[0] === 'help') {
     console.log('Usage: vant rerank [-h|--help] <query> [options]');
     console.log('       vant rerank compress [options]');
     console.log('       vant rerank refine <query> [options]');
@@ -55,8 +55,10 @@ const hasVerbose = args.includes('-v') || args.includes('--verbose');
 
 // Options parsing
 const getOption = (short, long, defaultVal) => {
-    const idx = args.indexOf(short);
-    if (idx >= 0 && args[idx + 1]) return args[idx + 1];
+    for (const key of [short, long]) {
+        const idx = args.indexOf(key);
+        if (idx >= 0 && args[idx + 1]) return args[idx + 1];
+    }
     const lidx = args.findIndex(a => a.startsWith(long + '='));
     if (lidx >= 0) return args[lidx].split('=')[1];
     return defaultVal;

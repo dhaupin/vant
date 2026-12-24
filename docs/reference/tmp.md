@@ -14,13 +14,13 @@ Scratch-file spaces for an agent install: files under the models root (optional 
 ## Constructor and module surface
 
 ```javascript
-const tmp = require('vant/lib/tmp');
+const tmp = require('vant-os/lib/tmp');
 
 // Per-space instance
 const space = new tmp.TmpSpace(options);
 ```
 
-The module export is an object, not a constructor (`new (require('vant/lib/tmp'))()` throws). Use `tmp.TmpSpace` for an instance, or the module-level helpers below.
+The module export is an object, not a constructor (`new (require('vant-os/lib/tmp'))()` throws). Use `tmp.TmpSpace` for an instance, or the module-level helpers below.
 
 ## Methods
 
@@ -61,7 +61,7 @@ A `new tmp.TmpSpace(options)` instance exposes the file methods without the lead
 ## Usage
 
 ```javascript
-const tmp = require('vant/lib/tmp');
+const tmp = require('vant-os/lib/tmp');
 
 // Write / read / drop in the shared handoff space
 await tmp.put('shared', 'session-cache', JSON.stringify(data));

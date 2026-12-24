@@ -3,13 +3,13 @@
  * Vant Transform CLI
  *
  * Usage:
- *   node bin/transform.js gather           # Gather basic data
- *   node bin/transform.js full            # Gather EVERYTHING (full state)
- *   node bin/transform.js horcrux <svg> <pass>   # Create horcrux (SVG embed)
- *   node bin/transform.js backup          # Full backup to JSON
- *   node bin/transform.js extract <svg> <pass>   # Decode horcrux, print data
- *   node bin/transform.js restore <svg> <pass>   # Decode + full restore
- *   node bin/transform.js status         # Show security status
+ *   vant transform gather [--brains <a,b>]           # Gather basic data
+ *   vant transform full [--brains <a,b>]             # Gather EVERYTHING (full state)
+ *   vant transform horcrux <svg> <pass> [--brains <a,b>] [--allow-secrets]
+ *   vant transform backup [--brains <a,b>]           # Full backup to JSON
+ *   vant transform extract <horcrux.svg|horcrux.json> [pass]
+ *   vant transform restore <horcrux.svg|horcrux.json> [pass]
+ *   vant transform status                            # Show security status
  *
  * (pass 30) extract/restore use the REAL lib API: transform.fromHorcrux()
  * (handles .svg stego + .json, filename p_<pw>, VANT_BRAIN_PASSWORD) +
@@ -24,21 +24,23 @@ const transform = require('../lib/transform');
 const args = process.argv.slice(2);
 // (pass 92) -h/--help prints the subcommands instead of falling into the
 // dispatch switch as an unknown command and exiting 1.
-if (args[0] === '-h' || args[0] === '--help') {
-    console.log('Usage: node bin/transform.js <command>');
+if (args[0] === '-h' || args[0] === '--help' || args[0] === 'help') {
+    console.log('Usage: vant transform <command>');
     console.log('');
     console.log('  gather [--brains <a,b>]            Gather basic data');
     console.log('  full [--brains <a,b>]              Gather EVERYTHING (full state)');
-    console.log('  horcrux <svg> <pass> [--brains <a,b>]  Create horcrux (SVG embed)');
+    console.log('  horcrux <svg> <pass> [--brains <a,b>] [--allow-secrets]  Create horcrux (SVG embed)');
     console.log('  backup [--brains <a,b>]            Full backup to JSON');
     console.log('');
-    console.log('  --brains <a,b>: issue #219 payload scope — captures ONLY those');
+    console.log('  --brains <a,b>: issue #219 payload scope - captures ONLY those');
     console.log('  brains. Without it, the gather bundles ALL brains in the install');
     console.log('  (file bodies included), not just those in state.json.');
+    console.log('  --allow-secrets: horcrux only; override the seal scan that refuses');
+    console.log('  live credentials. Use only for a deliberate private stone.');
     console.log('');
-    console.log('  extract <svg> <pass>   Decode horcrux, print data');
-    console.log('  restore <svg> <pass>   Decode + full restore');
-    console.log('  status                 Show security status');
+    console.log('  extract <horcrux.svg|horcrux.json> [password]   Decode horcrux, print data');
+    console.log('  restore <horcrux.svg|horcrux.json> [password]   Decode + full restore');
+    console.log('  status                                           Show security status');
     process.exit(0);
 }
 const command = args[0];
@@ -92,7 +94,7 @@ async function main() {
             const password = args[2];
             if (!password) {
                 console.log('❌ Password required');
-                console.log('Usage: vant transform horcrux <path> <password>');
+                console.log('Usage: vant transform horcrux <path> <password> [--brains <a,b>] [--allow-secrets]');
                 console.log('   Or set VANT_BRAIN_PASSWORD env var');
                 process.exit(2);
             }
@@ -192,13 +194,13 @@ async function main() {
             console.log('Vant Transform CLI');
             console.log('');
             console.log('Usage:');
-            console.log('  node bin/transform.js gather                       # Gather basic data');
-            console.log('  node bin/transform.js full                         # Gather EVERYTHING');
-            console.log('  node bin/transform.js horcrux <svg> <pass>         # Create horcrux (SVG embed)');
-            console.log('  node bin/transform.js backup                       # Full backup to JSON');
-            console.log('  node bin/transform.js extract <file> [pass]        # Decode horcrux, print data');
-            console.log('  node bin/transform.js restore <file> [pass]        # Decode + full restore');
-            console.log('  node bin/transform.js status                       # Show security status');
+            console.log('  vant transform gather                       # Gather basic data');
+            console.log('  vant transform full                         # Gather EVERYTHING');
+            console.log('  vant transform horcrux <svg> <pass> [--brains <a,b>] [--allow-secrets]  # Create horcrux (SVG embed)');
+            console.log('  vant transform backup                       # Full backup to JSON');
+            console.log('  vant transform extract <horcrux.svg|horcrux.json> [pass]  # Decode horcrux, print data');
+            console.log('  vant transform restore <horcrux.svg|horcrux.json> [pass]  # Decode + full restore');
+            console.log('  vant transform status                       # Show security status');
             process.exit(1);
     }
 }

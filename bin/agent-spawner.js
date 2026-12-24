@@ -4,11 +4,11 @@
  * CLI for multi-agent management via MCP or direct library.
  * 
  * Usage:
- *   node bin/agent-spawner.js spawn --name Claude --role Assistant
- *   node bin/agent-spawner.js list
- *   node bin/agent-spawner.js delegate <agentId> <task>
- *   node bin/agent-spawner.js kill <agentId>
- *   node bin/agent-spawner.js mcp     # Start MCP server
+ *   vant spawn spawn --name Claude --role Assistant
+ *   vant spawn list
+ *   vant spawn delegate <agentId> <task>
+ *   vant spawn kill <agentId>
+ *   vant spawn mcp     # Start MCP server
  */
 
 const path = require('path');
@@ -125,7 +125,7 @@ async function startMCP(options = {}) {
     if (!mcp) throw new Error('No MCP module');
     
     console.log(`[mcp] Starting server on port ${port}...`);
-    const result = await mcp.start();
+    const result = await mcp.start({ port });
     console.log(`[mcp] Server running on port ${result.port}`);
     console.log(`[mcp] Tools: ${mcp.listTools().length}`);
     return result;
@@ -164,6 +164,38 @@ async function emitEvent(event, data = {}) {
 // CLI
 const cmd = process.argv[2];
 const opts = process.argv.slice(3);
+
+function usage() {
+    console.log(`
+Agent Spawner CLI - Multi-agent management
+
+Usage:
+  vant spawn spawn --name <name> [--role <role>]    Spawn new agent
+  vant spawn list                                   List active agents
+  vant spawn delegate <id> <task>                   Delegate task to agent
+  vant spawn fork                                   Fork current agent
+  vant spawn kill <id>                              Kill agent
+  vant spawn get <id>                               Get agent info
+  vant spawn mcp [port]                             Start MCP server (default port 3100)
+  vant spawn tools                                  List MCP tools
+  vant spawn emit <event> [data]                    Emit event
+
+Notes:
+  - Agent quota comes from agents.maxAgents config (default 10)
+  - Agents share brain context
+`);
+}
+
+if (!cmd || cmd === '-h' || cmd === '--help' || cmd === 'help') {
+    usage();
+    process.exit(0);
+}
+const KNOWN_COMMANDS = new Set(['spawn', 'list', 'delegate', 'fork', 'kill', 'get', 'mcp', 'tools', 'emit']);
+if (!KNOWN_COMMANDS.has(cmd)) {
+    console.error('Unknown subcommand: ' + cmd);
+    usage();
+    process.exit(2);
+}
 
 (async () => {
     await loadModules();
@@ -241,30 +273,9 @@ const opts = process.argv.slice(3);
                 break;
             }
             default:
-            // (T1027) a REFUSAL must not answer 0: a script that typed the
-            // verb wrong read SUCCESS. Help is a successful request, so
-            // -h/--help/help still exits 0.
-            console.log(`
-Agent Spawner CLI - Multi-agent management
-
-Usage:
-  vant spawn spawn --name <name> --role <role>    # Spawn new agent
-  vant spawn list                                 # List active agents
-  vant spawn delegate <id> <task>                 # Delegate task to agent
-  vant spawn fork                                 # Fork current agent
-  vant spawn kill <id>                            # Kill agent
-  vant spawn get <id>                             # Get agent info
-  vant spawn mcp [port]                           # Start MCP server
-  vant spawn tools                                # List MCP tools
-  vant spawn emit <event> [data]                  # Emit event
-
-Notes:
-  - Agent quota comes from agents.maxAgents config (default 10)
-  - MCP server exposes JSON-RPC on port 3100
-  - Agents share brain context
-            `);
-            const asked = (process.argv.slice(2)[0] || '').toLowerCase();
-            if (!['-h', '--help', 'help', ''].includes(asked)) process.exit(2);
+                console.error('Unknown subcommand: ' + cmd);
+                usage();
+                process.exit(2);
         }
     } catch (e) {
         console.error('[agent] Error:', e.message);

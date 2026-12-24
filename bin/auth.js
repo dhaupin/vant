@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 /**
  * Vant Auth CLI
- * Authentication management
- * 
+ * Session status and placeholder account actions
+ *
  * Usage:
- *   vant auth login <user>          # Login user
- *   vant auth logout                 # Logout
- *   vant auth session               # Show session
- *   vant auth token <user>         # Generate token
- *   vant auth verify <token>       # Verify token
+ *   vant auth login <user>          # Placeholder
+ *   vant auth logout                 # Placeholder
+ *   vant auth session               # Show configured GitHub session
+ *   vant auth token <user>         # Placeholder
+ *   vant auth verify <token>       # Placeholder
  */
 
 // A token that starts with `-` is a FLAG, never a value (T1050):
@@ -17,17 +17,21 @@ const _pos = require('../lib/cli-args').positionals;
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'session';
 
-if (subcmd === '-h' || subcmd === '--help') {
+if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
     console.log(`
-Vant Auth CLI - Authentication management
+Vant Auth CLI - session status and placeholder account actions
 
 Usage:
-  vant auth login <user>             Login user
-  vant auth logout                   Logout current user
-  vant auth session                  Show current session
-  vant auth token <user>            Generate token for user
-  vant auth verify <token>          Verify token validity
-  vant auth refresh                  Refresh session
+  vant auth session                  Show the configured GitHub session
+  vant auth login <user>             Print a placeholder login line
+  vant auth logout                   Print a placeholder logout line
+  vant auth token <user>            Print a placeholder token line
+  vant auth verify <token>          Print a placeholder verify line
+  vant auth refresh                  Print a placeholder refresh line
+
+Only session reads the configured GitHub user (or reports not logged in).
+The other verbs print placeholder lines only; they do not change credentials
+or issue tokens.
 `);
     process.exit(0);
 }

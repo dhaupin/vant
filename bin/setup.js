@@ -4,7 +4,7 @@ const version = require('../lib/version');
  * Vant Setup
  * Interactive configuration for new users
  * 
- * Usage: node bin/setup.js
+ * Usage: vant setup
  * 
  * SECURITY:
  * - Never save tokens to config.ini
@@ -58,6 +58,18 @@ GITHUB_TOKEN=\${GITHUB_TOKEN}
 POLLING_INTERVAL=10000
 MAX_REQUESTS_PER_HOUR=360
 `;
+
+const _args = process.argv.slice(2);
+if (_args.includes('-h') || _args.includes('--help') || _args.includes('help')) {
+    console.log(`Usage: vant setup [-h|--help]
+
+Interactive configuration for a new install. Writes config.ini with the
+GitHub repo and optional stegoframe transport. Secrets stay in environment
+variables such as GITHUB_TOKEN; config.ini never stores them.
+
+Use vant init for the full first-run wizard.`);
+    process.exit(0);
+}
 
 // Gate BEFORE the interactive wizard: a locked-down sandbox must refuse at
 // once, not after the operator has typed a whole config to be thrown away.
@@ -131,7 +143,7 @@ async function setup() {
     console.log(`\n✓ Written to ${CONFIG_FILE}`);
 
     console.log('\n═══════════════════════════════════════════');
-    console.log('Setup complete! Run: node bin/vant.js health');
+    console.log('Setup complete! Run: vant health');
     console.log('IMPORTANT: Set GITHUB_TOKEN as env var, NOT in config');
     console.log('═══════════════════════════════════════════\n');
 

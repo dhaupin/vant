@@ -6,6 +6,7 @@ import { AppLink } from "../../frame/AppLink";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
 import { Help } from "../../frame/Tooltip";
 import { actionErrorText, actionFailure, actionResult, unwrapResult, type ActionResult } from "../../lib/action-result";
+import { FieldLabel } from "../../frame/FieldLabel";
 
 /**
  * Module: agents (/agents). Reads the pod's agent roster through the shared
@@ -928,10 +929,13 @@ function SpawnPanel({ onChanged }: { onChanged: () => void }) {
       </p>
       <form onSubmit={submit} className="mt-3 grid gap-2 sm:grid-cols-2">
         {SPAWN_FIELDS.map((field) => (
-          <label key={field.key} htmlFor={`agent-spawn-${field.key}`} className="text-xs text-ink-soft">
-            <Help text={SPAWN_HELP[field.key] ?? field.label}>
-              <span>{field.label}</span>
-            </Help>
+          <FieldLabel
+            key={field.key}
+            className="text-xs text-ink-soft"
+            htmlFor={`agent-spawn-${field.key}`}
+            label={<><span>{field.label}</span></>}
+            help={SPAWN_HELP[field.key] ?? field.label}
+          >
             <input
               id={`agent-spawn-${field.key}`}
               value={fields[field.key]}
@@ -939,12 +943,14 @@ function SpawnPanel({ onChanged }: { onChanged: () => void }) {
               placeholder={field.placeholder}
               className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm"
             />
-          </label>
+          </FieldLabel>
         ))}
-        <label htmlFor="agent-spawn-capabilities" className="text-xs text-ink-soft sm:col-span-2">
-          <Help text="Comma-separated capabilities for the new agent. Optional. Capabilities need a parent agent; leave empty to inherit the parent set.">
-            <span>Capabilities (comma-separated, optional)</span>
-          </Help>
+        <FieldLabel
+          className="text-xs text-ink-soft sm:col-span-2"
+          htmlFor="agent-spawn-capabilities"
+          label={<><span>Capabilities (comma-separated, optional)</span></>}
+          help="Comma-separated capabilities for the new agent. Optional. Capabilities need a parent agent; leave empty to inherit the parent set."
+        >
           <input
             id="agent-spawn-capabilities"
             value={fields.capabilities}
@@ -952,7 +958,7 @@ function SpawnPanel({ onChanged }: { onChanged: () => void }) {
             placeholder="canRead, canWrite"
             className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm"
           />
-        </label>
+        </FieldLabel>
         <Help text="Send the spawn request to the pod. This changes the pod and needs an operator seat.">
           <button
             type="submit"
@@ -1007,10 +1013,12 @@ function KillPanel({ onChanged }: { onChanged: () => void }) {
       <p className="mt-1 text-xs text-ink-soft">
         This stops the agent. The first click asks for confirmation; the second sends the request.
       </p>
-      <label htmlFor="agent-kill-id" className="mt-3 block text-xs text-ink-soft">
-        <Help text="The id of the agent to stop. Required. Changing it cancels a pending confirmation.">
-          <span>Agent ID</span>
-        </Help>
+      <FieldLabel
+        className="mt-3 block text-xs text-ink-soft"
+        htmlFor="agent-kill-id"
+        label={<><span>Agent ID</span></>}
+        help="The id of the agent to stop. Required. Changing it cancels a pending confirmation."
+      >
         <input
           id="agent-kill-id"
           value={id}
@@ -1021,7 +1029,7 @@ function KillPanel({ onChanged }: { onChanged: () => void }) {
           placeholder="agent-id"
           className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm"
         />
-      </label>
+      </FieldLabel>
       <div className="mt-2 flex flex-wrap gap-2">
         <Help text={confirming ? "Send agent_kill for this id now. The agent stops and cannot be restored from this page." : "First click asks for confirmation. The next click stops the agent."}>
           <button
@@ -1107,10 +1115,12 @@ function ProtoPanel({ canList, canLoad }: { canList: boolean; canLoad: boolean }
         ) : null}
         {canLoad ? (
           <>
-            <label htmlFor="agent-proto-name" className="min-w-0 flex-1 text-xs text-ink-soft">
-              <Help text="Name of the agent proto to load. Pick one from the list or type its name.">
-                <span>Proto name</span>
-              </Help>
+            <FieldLabel
+              className="min-w-0 flex-1 text-xs text-ink-soft"
+              htmlFor="agent-proto-name"
+              label={<><span>Proto name</span></>}
+              help="Name of the agent proto to load. Pick one from the list or type its name."
+            >
               <input
                 id="agent-proto-name"
                 value={name}
@@ -1118,7 +1128,7 @@ function ProtoPanel({ canList, canLoad }: { canList: boolean; canLoad: boolean }
                 placeholder="proto-name"
                 className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm"
               />
-            </label>
+            </FieldLabel>
             <Help text="Read the selected proto definition from the pod. This does not change any agent.">
               <button
                 type="button"

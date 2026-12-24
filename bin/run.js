@@ -8,17 +8,19 @@ const vaf = require("../lib/vaf");
  * 
  * All args should have both long (--arg) and short (-a) forms.
  * 
- * Usage: vant run [-h|--help] [-p|--prompt <task>] [-m|--mcp]
+ * Usage: vant run
+ *
+ * Quickstart stub: prints the runtime banner and exits 0. It takes no task or
+ * server flags; use `vant start` or `vant node` for those.
  */
 
-// -h/--help: show help and exit
+// -h/--help / help: show help and exit
 const args = process.argv.slice(2);
-if (args[0] === '-h' || args[0] === '--help') {
-    console.log('Usage: vant run [-h|--help] [-p|--prompt <task>] [-m|--mcp]');
+if (args[0] === '-h' || args[0] === '--help' || args[0] === 'help') {
+    console.log('Usage: vant run [-h|--help]');
     console.log('');
-    console.log('  -h, --help    Show this help');
-    console.log('  -p, --prompt  Run single task and exit');
-    console.log('  -m, --mcp    Start MCP server');
+    console.log('Quickstart stub: prints the runtime banner and exits 0.');
+    console.log('Use `vant start` for full startup or `vant node` for a persistent node.');
     process.exit(0);
 }
 
@@ -27,7 +29,7 @@ console.log(`
 ║       Vant Runtime                     ║
 ╚═══════════════════════════════════════╝
 
-Run with: node bin/vant.js start
+Run with: vant start
 
 Or use these commands:
 1. vant health    - Check system health

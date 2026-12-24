@@ -26,7 +26,7 @@ Guest tokens give external clients their own identity.
 
 ## The record
 
-The guest ledger is `models/private/<brain>/.guests.json`. It is brain-scoped, written atomically, and gitignored with the private tree.
+The guest ledger is `models/private/<brain>/.guests.json`. It is brain-scoped, written atomically, and gitignored with the private tree. The ledger allows at most 100 guest identities by default (`VANT_GUESTS_MAX`).
 
 ```json
 {
@@ -76,10 +76,10 @@ On every `POST /mcp/exec`:
 2. `guests.authorize(tool, guest)` runs before dispatch. Admin-class tools are refused to every guest, including guest management, sudo and habitat authority verbs, trust and team writes, pairing voucher generation, and security report generation.
 3. Unknown tool classes count as write and are denied to observers.
 4. The tool tier gate runs on the resolved tool. `vant_call` pivots are resolved before both the guest gate and the tier gate.
-5. When `mcp.requireKey` is on, a valid guest token satisfies the boundary like a habitat token. Shared `x-api-key` auth is unchanged and outranks guests.
-6. Every route can be narrowed by the guest's tool allowlist, write budget, read budget, and response cap.
+5. When `mcp.requireKey` is on, a valid guest token satisfies the boundary like a habitat token. Shared `x-api-key` auth also satisfies the boundary; an explicit guest token in the `Authorization` header is still verified and enforces its guest policy.
+6. Every tool call can be narrowed by the guest's tool allowlist, read or write budget, and response cap.
 
-The guest enumeration throttle is per identity, not per IP. The default read budget is 120 read-class calls per 60 seconds, and the write budget is 60 writes per 60 seconds. Exhaustion answers 429 with `E_GUEST_THROTTLED` and `retryAfterMs`. `VANT_GUESTS_READ_BUDGET`, `VANT_GUESTS_WRITE_BUDGET`, and `VANT_GUESTS_MAX_RESPONSE_BYTES` tune these bounds; `0` disables the matching bound.
+The guest enumeration throttle is per identity, not per IP. The default read budget is 120 read-class calls per 60 seconds, and the write budget is 60 writes per 60 seconds. Exhaustion answers 429 with `E_GUEST_THROTTLED` and `retryAfterMs`. `VANT_GUESTS_READ_BUDGET`, `VANT_GUESTS_WRITE_BUDGET`, and `VANT_GUESTS_MAX_RESPONSE_BYTES` tune these bounds; `0` disables the matching bound. `VANT_GUESTS_READ_WINDOW_MS` sets the fixed window in milliseconds for both budgets (default 60000).
 
 The response cap defaults to 262144 bytes. Over the cap, the body is replaced with `{ truncated: true, code: 'E_GUEST_RESPONSE_CAPPED', bytes, maxBytes, preview }`, never streamed and then trimmed. An answer that cannot be measured returns `E_GUEST_RESPONSE_UNMEASURABLE` instead of passing through.
 
@@ -91,7 +91,7 @@ The response cap defaults to 262144 bytes. Over the cap, the body is replaced wi
 vant guest pair --code vhpair-...
 ```
 
-Redemption consumes the code, marks the pod's pairing spent, and creates a `human` guest. The raw `vguest_` token is shown once. The code is a bootstrapping voucher, not a standing credential.
+Redemption consumes the code, marks the pod's pairing spent, and creates a `human` guest. The raw `vguest_` token is shown once. The pending code expires after 24 hours. The code is a bootstrapping voucher, not a standing credential.
 
 ## CLI and MCP surface
 

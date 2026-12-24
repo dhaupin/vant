@@ -7,6 +7,7 @@ import { LineageView, idRefusal, readLineage, type TravelerStatusOut } from "./l
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery, toolsByPrefix } from "../../frame/conn";
 import { AdvanceTravelerGate } from "./advance";
 import { Help } from "../../frame/Tooltip";
+import { FieldLabel } from "../../frame/FieldLabel";
 
 /**
  * Module: traveler (the enterprise router object's front end, prd-web.md
@@ -101,36 +102,47 @@ function SendCard({ onSent }: { onSent: (t: Traveler) => void }) {
         history.
       </p>
       <div className="mt-3 grid gap-2">
-        <label className="text-sm">
-          <Help text="Optional sender name stored in the packet. Leave blank to use bolete-browser.">From</Help>
+        <FieldLabel
+          className="text-sm"
+          label="From"
+          help="Optional sender name stored in the packet. Leave blank to use bolete-browser."
+          after={
+            <span className="mt-1 block text-[11px] text-ink-soft">
+              Leave blank to use bolete-browser as the sender.
+            </span>
+          }
+        >
           <input
             className="mt-1 w-full rounded border px-2 py-1 text-sm"
             value={from}
             onChange={(e) => setFrom(e.target.value)}
             placeholder="Your name or agent name"
           />
-          <span className="mt-1 block text-[11px] text-ink-soft">
-            Leave blank to use bolete-browser as the sender.
-          </span>
-        </label>
-        <label className="text-sm">
-          <Help text="Short title stored in the packet slots. It becomes part of the content address.">Title</Help>
+        </FieldLabel>
+        <FieldLabel
+          className="text-sm"
+          label={<>Title</>}
+          help="Short title stored in the packet slots. It becomes part of the content address."
+        >
           <input
             className="mt-1 w-full rounded border px-2 py-1 text-sm"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Short title for this packet"
           />
-        </label>
-        <label className="text-sm">
-          <Help text="Optional short note stored in the packet slots. Leave blank to omit it.">Note (optional)</Help>
+        </FieldLabel>
+        <FieldLabel
+          className="text-sm"
+          label={<>Note (optional)</>}
+          help="Optional short note stored in the packet slots. Leave blank to omit it."
+        >
           <input
             className="mt-1 w-full rounded border px-2 py-1 text-sm"
             value={note}
             onChange={(e) => setNote(e.target.value)}
             placeholder="Add a short note for the record"
           />
-        </label>
+        </FieldLabel>
         <div className="flex flex-wrap items-center gap-2">
           <Help text="Builds the packet locally and shows its content address. Nothing is sent to the pod yet.">
             <button type="button" onClick={mint} className="rounded border border-line px-3 py-1 text-sm hover:bg-ink/5">
@@ -314,15 +326,18 @@ function LedgerCard({
         pod is shown.
       </p>
       <div className="mt-3 grid gap-2">
-        <label className="text-sm">
-          <Help text="Required. Paste the exact 64-character hex content address. A prefix, name, or blank field is refused before any door call.">Packet ID (64-character hex address)</Help>
+        <FieldLabel
+          className="text-sm"
+          label={<>Packet ID (64-character hex address)</>}
+          help="Required. Paste the exact 64-character hex content address. A prefix, name, or blank field is refused before any door call."
+        >
           <input
             className="mt-1 w-full rounded border border-line px-2 py-1 font-mono text-xs"
             value={id}
             onChange={(e) => setId(e.target.value)}
             placeholder="Paste or pick a packet ID"
           />
-        </label>
+        </FieldLabel>
         <div className="flex flex-wrap gap-2">
           {canStatus ? (
             <Help text="Reads this packet's recorded lineage from the pod, with gaps shown in place.">

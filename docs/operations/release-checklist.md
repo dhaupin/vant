@@ -4,7 +4,7 @@ permalink: /operations/release-checklist
 layout: default
 title: Release Checklist
 nav_order: 72
-description: The steps every cut performs, the command that proves each one, and the three that still depend on a person.
+description: The steps every cut performs, the command that proves each one, and the steps that still depend on a person.
 ---
 
 # Release Checklist
@@ -22,14 +22,16 @@ A release is cut once. A step that is skipped leaves no trace afterwards, and th
 | 3 | The release notes extract is not empty | `node scripts/release-notes.js 0.8.6` | `release.yml` release job (an empty extraction refuses the cut) |
 | 4 | The battery is green | `npm run check:battery` | `prepublishOnly`; a red battery cannot mint a tarball |
 | 5 | The SBOM matches the lockfile | `node scripts/sbom.js --check` | the `ci` job |
-| 6 | The registry serves these bytes | `node scripts/verify-release.cjs --npm --version 0.8.6` | `release.yml` verify |
+| 6 | The registry serves these bytes | `node scripts/verify-release.cjs --npm --version 0.8.6 --allow-missing-npm-attestation` | `release.yml` verify (the flag is 0.8.6 only; later cuts omit it) |
 | 7 | The release carries the served tarball | `node scripts/verify-release.cjs --gh --tag v0.8.6 --asset vant-os-0.8.6.tgz` | `release.yml` verify |
-| 8 | The docs build | `npm run lint:docs && npm run build:home` | the `ci` job and `docs.yml` |
-| 9 | The release directory is complete | `node scripts/release-dir-verify.js release/v0.8.6` | **manual** - no job assembles the directory yet |
-| 10 | Release provenance, SBOM, and signature bundle are attached and checked | `vant verify vant-os-0.8.6.tgz --provenance <file> --sbom <file> --bundle <file>` | `release.yml` verify for lane cuts. `verify-only` warns on older cuts that lack the files. Run `cosign verify-blob --bundle ... <tarball>` for the raw signature check |
-| 11 | Advisories are reconciled | read `docs/security/advisories.md` and the response targets in `.github/SECURITY.md` | **manual** - recorded in the release record |
+| 8 | The npm package installs and runs | `npm install -g vant-os@0.8.6` then `vant --version` prints `0.8.6` | **manual** - global install smoke; `release.yml` verify covers the served tarball in row 6 |
+| 9 | The Docker Hub image pulls and runs | `docker pull dhaupin/vant:0.8.6` and `docker run --rm dhaupin/vant:0.8.6 node bin/vant.js --version` prints `0.8.6`; `cosign verify dhaupin/vant@<digest>` against the `docker.yml` identity | `docker.yml` verifies the signature; the pull smoke is **manual** |
+| 10 | The docs build | `npm run lint:docs && npm run build:home` | the `ci` job and `docs.yml` |
+| 11 | The release directory is complete | `node scripts/release-dir-verify.js release/v0.8.6` | **manual** - no job assembles the directory yet |
+| 12 | Release provenance, SBOM, and signature bundle are attached and checked | `vant verify vant-os-0.8.6.tgz --provenance <file> --sbom <file> --bundle <file>` | `release.yml` verify for every cut. The release attaches the SLSA provenance, SBOM, and cosign bundle over the registry-served tarball. The 0.8.6 hand publish has no npm registry attestation and uses the explicit verifier exception; later cuts carry the npm registry attestation. `verify-only` warns on older cuts that lack the files. Run `cosign verify-blob --bundle ... <tarball>` for the raw signature check |
+| 13 | Advisories are reconciled | read `docs/security/advisories.md` and the response targets in `.github/SECURITY.md` | **manual** - recorded in the release record |
 
-Rows 1-8 and the provenance gate in row 10 fail the cut itself on lane cuts. Row 9 and the advisory review in row 11 remain manual checks, which is why they are written down here.
+Rows 1-7, 10, and the provenance gate in row 12 fail the cut itself. The npm and Docker smoke commands in rows 8 and 9, the release-directory check in row 11, and the advisory review in row 13 are checks a person runs, which is why they are written down here.
 
 ## The release directory
 
@@ -50,18 +52,18 @@ mkdir -p "release/v$V" && cd "release/v$V"
 gh release download "v$V" --pattern '*.tgz'          # the served tarball
 cp ../../.github/sbom/vant-os.cdx.json "vant-os.cdx.json"
 node ../../scripts/release-notes.js "$V" > notes.md
-cp <the in-toto statement npm attached to the publish> provenance.json
+cp <the in-toto statement from the release or npm> provenance.json
 sha256sum *.tgz *.cdx.json notes.md > SHA256SUMS
 node ../../scripts/release-dir-verify.js .
 ```
 
-Two honest limits. No job assembles this directory or attaches it to the release, so row 9 runs only when a person runs it. And this package has not been published yet, so there is no registry attestation to copy for `provenance.json`; the first cut that fills that line is the receipt.
+Two honest limits. No job assembles this directory or attaches it to the release, so row 11 runs only when a person runs it. Every release carries its provenance, SBOM, and cosign bundle: use an in-toto statement whose subject names the tarball and its sha256 for `provenance.json`.
 
 ## What the verifier does not claim
 
 - **It does not verify a signature.** When a `.sig`, `.sigstore` or `.bundle` file is present, it must be listed in `SHA256SUMS`, because an unlisted signature can be swapped. Its absence is printed and never counted as a pass.
 - **It does not look inside the tarball.** `scripts/verify-release.cjs` owns that ladder: forbidden paths, and the served file set equal to `npm pack` of the tree.
-- **It does not judge the advisories.** Row 11 is a reading of two documents, and the release record is where the answer goes.
+- **It does not judge the advisories.** Row 13 is a reading of two documents, and the release record is where the answer goes.
 
 ## When a row fails
 

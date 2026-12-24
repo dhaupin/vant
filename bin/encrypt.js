@@ -14,7 +14,7 @@
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'help';
 
-if (subcmd === '-h' || subcmd === '--help') {
+if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
     console.log(`
 Vant Encrypt CLI - Encryption utilities
 
@@ -25,6 +25,9 @@ Usage:
   vant encrypt decrypt <data>   Decrypt data
   vant encrypt key              Generate encryption key
   vant encrypt verify <hash> <data>  Verify hash
+
+encrypt and decrypt resolve the key from VANT_AUTH_KEY, deprecated aliases,
+or persisted mcp.apiKey. A missing key is refused, never guessed.
 `);
     process.exit(0);
 }

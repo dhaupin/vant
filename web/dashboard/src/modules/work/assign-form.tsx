@@ -2,6 +2,7 @@ import { useEffect, useReducer, useState } from "react";
 import { exec, ApiError, travelerCall, travelerLine } from "../../api";
 import type { Traveler } from "../../lib/travel";
 import { Help } from "../../frame/Tooltip";
+import { FieldLabel } from "../../frame/FieldLabel";
 
 /**
  * The work_assign form (P2, prd-web.md 4 module #7): bound to the door's
@@ -217,10 +218,12 @@ export function AssignForm() {
         empty to start a new one. A budget is optional and is held while the
         work runs. If the pod says no, its code and message appear below.
       </p>
-      <label className="mt-3 block">
-        <span className="text-xs font-medium">
-          <Help text="Required. Describe what the agent should do. The task text is sent as the work_assign task field.">Task</Help>
-        </span>
+      <FieldLabel
+        className="mt-3 block"
+        labelClassName="text-xs font-medium"
+        label="Task"
+        help="Required. Describe what the agent should do. The task text is sent as the work_assign task field."
+      >
         <textarea
           rows={3}
           value={task}
@@ -228,12 +231,28 @@ export function AssignForm() {
           placeholder="Describe what the agent should do…"
           className="mt-1 w-full rounded-md border border-line bg-paper p-2 text-sm outline-none focus:border-accent"
         />
-      </label>
+      </FieldLabel>
       <div className="mt-2 grid gap-2 sm:grid-cols-2">
-        <label className="block">
-          <span className="text-xs text-ink-soft">
-            <Help text="Reuse an agent already on this pod by ID. The list comes from agent_list. Leave this empty to spawn a new agent instead.">Existing agent (optional)</Help>
-          </span>
+        <FieldLabel
+          className="block"
+          labelClassName="text-xs text-ink-soft"
+          label="Existing agent (optional)"
+          help="Reuse an agent already on this pod by ID. The list comes from agent_list. Leave this empty to spawn a new agent instead."
+          after={
+            <>
+              <datalist id="work-roster">
+                {roster.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name ? `${a.name} (${a.id})` : a.id}
+                  </option>
+                ))}
+              </datalist>
+              <span className="mt-1 block text-[11px] text-ink-soft">
+                Leave empty to start a new agent.
+              </span>
+            </>
+          }
+        >
           <input
             list="work-roster"
             value={agentId}
@@ -242,21 +261,18 @@ export function AssignForm() {
             spellCheck={false}
             className="mt-1 w-full rounded-md border border-line bg-paper px-2 py-1.5 font-mono text-xs outline-none focus:border-accent"
           />
-          <datalist id="work-roster">
-            {roster.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name ? `${a.name} (${a.id})` : a.id}
-              </option>
-            ))}
-          </datalist>
-          <span className="mt-1 block text-[11px] text-ink-soft">
-            Leave empty to start a new agent.
-          </span>
-        </label>
-        <label className="block">
-          <span className="text-xs text-ink-soft">
-            <Help text="Names a new agent when no existing agent ID is set. It is ignored when an existing agent is chosen.">New agent name (optional)</Help>
-          </span>
+        </FieldLabel>
+        <FieldLabel
+          className="block"
+          labelClassName="text-xs text-ink-soft"
+          label="New agent name (optional)"
+          help="Names a new agent when no existing agent ID is set. It is ignored when an existing agent is chosen."
+          after={
+            <span className="mt-1 block text-[11px] text-ink-soft">
+              Used only when no existing agent is picked above.
+            </span>
+          }
+        >
           <input
             value={spawnName}
             onChange={(e) => dispatch({ type: "edit", field: "spawnName", value: e.target.value })}
@@ -264,14 +280,18 @@ export function AssignForm() {
             spellCheck={false}
             className="mt-1 w-full rounded-md border border-line bg-paper px-2 py-1.5 text-xs outline-none focus:border-accent"
           />
-          <span className="mt-1 block text-[11px] text-ink-soft">
-            Used only when no existing agent is picked above.
-          </span>
-        </label>
-        <label className="block">
-          <span className="text-xs text-ink-soft">
-            <Help text="Optional numeric budget, for example 100. The pod may hold this amount in escrow while the work runs and release it on refusal.">Budget (optional)</Help>
-          </span>
+        </FieldLabel>
+        <FieldLabel
+          className="block"
+          labelClassName="text-xs text-ink-soft"
+          label="Budget (optional)"
+          help="Optional numeric budget, for example 100. The pod may hold this amount in escrow while the work runs and release it on refusal."
+          after={
+            <span className="mt-1 block text-[11px] text-ink-soft">
+              Optional amount held by the pod while the work runs.
+            </span>
+          }
+        >
           <input
             value={budget}
             onChange={(e) => dispatch({ type: "edit", field: "budget", value: e.target.value })}
@@ -280,10 +300,7 @@ export function AssignForm() {
             inputMode="numeric"
             className="mt-1 w-full rounded-md border border-line bg-paper px-2 py-1.5 text-xs outline-none focus:border-accent"
           />
-          <span className="mt-1 block text-[11px] text-ink-soft">
-            Optional amount held by the pod while the work runs.
-          </span>
-        </label>
+        </FieldLabel>
       </div>
       {budgetInvalid ? (
         <p role="alert" className="mt-1 text-xs text-err">

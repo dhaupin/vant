@@ -15,7 +15,7 @@ const trace = require('../lib/trace');
 
 const args = process.argv.slice(2);
 
-if (args[0] === '-h' || args[0] === '--help') {
+if (args[0] === '-h' || args[0] === '--help' || args[0] === 'help') {
     console.log(`Vant Trace - per-wake execution spans (issue #183)
 
 Usage:

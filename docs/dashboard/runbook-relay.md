@@ -37,7 +37,7 @@ The dashboard never opens channel keys by itself. It holds no channel key in its
 | Pairing page says operator seat is needed | Account is a viewer or has no active operator seat | Bind a `vopcap_` seat in Settings |
 | Pairing redeem says code mismatch, expired, or no pending code | Voucher is wrong, already used, or older than 24 hours | Create a new voucher |
 | Chain page shows failover to the direct pod bridge | Sealed lane refused or no channel key is bound | Read the recorded reason, check pairing, and check the relay route |
-| Requests still go direct after pairing | "Reach this pod through the relay route" is off, or the key is not bound in this tab | Bind a new key by pairing again, then turn the relay route on |
+| Requests still go direct after pairing | "Reach this pod through the relay route" is off, a direct pod address is saved, or the key is not bound in this tab | Clear the direct pod address if you want the relay lane, bind a new key by pairing again, then turn the relay route on |
 
 ## Enable and verify the relay mount
 
@@ -95,7 +95,7 @@ Typical browser lane failures are seat failures, not relay gate failures. Read [
 
 The relay lane applies to external webhook senders: requests with the `X-Signature-256` header or requests from a non-browser sender. A relay lane request needs a valid gate setup. There are two credentials:
 
-1. **Header law**: `X-Signature-256: <HMAC-SHA256 hex of the raw body bytes, keyed by the gate key>`. The header is checked against the exact raw bytes before JSON parsing.
+1. **Header law**: `X-Signature-256: <HMAC-SHA256 hex of the raw body bytes, keyed by the gate key>`. The door parses the JSON envelope first, then checks the header against the exact raw bytes.
 2. **Sealed payload**: `payload = { ct, seal: { sig, ts } }`, where `sig` is `HMAC-SHA256` hex over the `ct` string keyed by the gate key, and `ts` is within 10 minutes. A complete valid seal skips the header law. A present but invalid seal refuses like a missigned header.
 
 The relay lane accepts `relay.hop`, `relay.sync`, `relay.lost`, `relay.call`, and `relay.travel`. It refuses `relay.ride` with an ack reply carrying `E_RELAY_UNKNOWN_EVENT`, because only a paired browser may ride. Sign for the pod's own webhook transport instead when you need a ride from a non-browser sender.
@@ -172,9 +172,9 @@ Common pairing refusals:
 
 In Settings:
 
-1. Under **Connect through a relay**, enter the HTTPS origin in the **Relay address** field and choose **Check and save**. The page reads `/api/r/capabilities` and saves the origin only when the relay speaks `r/2` and requires encryption (`envelope-required`).
-2. Under **Relay use (how you reach the pod)**, turn on **Reach this pod through the relay route** when an endpoint and a bound e2e key are ready.
-3. If no channel key is bound, calls stay on the direct pod bridge or the own edge bridge. The Chain page says which lane answered.
+1. Under **Relay route (your relays, in order)**, enter the HTTPS origin in the **Relay address** field and choose **Check and add**. The page reads `/api/r/capabilities` and adds the hop to your local route plan only when the relay speaks `r/2` and requires encryption (`envelope-required`). Under **Connect through a relay**, **Check and save** stores one origin in this browser as a local record. Saved relay addresses and hops stay in this browser as planning records.
+2. Under **Relay use (how you reach the pod)**, turn on **Reach this pod through the relay route** when a bound e2e key is ready and no direct pod address is saved. Sealed requests from this browser then go to this site's relay at `/api/r/relay` and on to the pod.
+3. If a direct pod address is saved, calls go straight to that door. If no channel key is bound or relay use is off, calls go to the direct pod bridge. The Chain page names the lane that answered.
 
 The Chain page (`/chain`) shows the per-property hop list in order and the route record from the last door call. Typical route records include direct, own edge bridge, sealed ride e2e, sealed cruise through the pod webhook, and failover to the direct pod bridge with the refusal reason. A sealed-ride refusal never hides itself: the dashboard records the failover and still tries the direct pod bridge so the page keeps working.
 

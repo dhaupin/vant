@@ -26,7 +26,7 @@ Usage:
   vant citations add <ref>          Record a source (ref = commit hash)
   vant citations verify <ref>       Check whether a ref has been cited
   vant citations search <query>     Search by commit prefix or context text
-  vant citations export [--json]    Export the citation file (JSON)
+  vant citations export             Print the citation file as JSON
 `);
     process.exit(0);
 }

@@ -9,7 +9,7 @@ nav_order: 39
 
 # Knowledge Base Browser
 
-`vant onboard` is the read-only command-line browser over your Vant brain. It reports the install state, lists brain files, reads one file, searches filenames and content, and prints a wake briefing. It does not prompt interactively.
+`vant onboard` is the read-only command-line browser over your Vant brain. It reports the install state, lists brain files, reads one file, searches file content, and prints a wake briefing. It does not prompt interactively.
 
 ## Commands
 
@@ -29,7 +29,7 @@ vant onboard summary
 vant onboard files
 vant onboard read identity.md
 
-# Full-text search across the brain (matches filenames and content)
+# Full-text search across the brain (matches file content)
 vant onboard search goals
 
 # Diagnostics and help
@@ -53,7 +53,7 @@ Additional files cover decisions, style, and system state. Use `vant onboard fil
 
 ## Search
 
-`vant onboard search <term>` matches filenames and file content without scoring embeddings. It returns matching files with their titles and a preview.
+`vant onboard search <term>` matches file content without scoring embeddings. It returns matching files with their titles and a preview.
 
 ```bash
 vant onboard search "authentication"

@@ -24,7 +24,7 @@
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'list';
 
-if (subcmd === '-h' || subcmd === '--help') {
+if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
     console.log(`
 Vant Nodes CLI - Peer discovery and registry (lib/node-registry.js)
 
@@ -126,7 +126,7 @@ async function run() {
         }
         const record = keys.revoke(node, { by });
         if (!record) {
-            console.error('✗ No pinned key for ' + node + ' — enroll it first (genesis / ring intro / nodes register --public-key)');
+            console.error('✗ No pinned key for ' + node + ' — enroll it first (genesis hello/ack or a ring intro)');
             process.exit(1);
         }
         console.log('✅ Revoked ' + node + ' at epoch ' + record.epoch + ' (by ' + record.by + ')');

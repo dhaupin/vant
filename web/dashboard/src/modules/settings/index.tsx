@@ -11,6 +11,7 @@ import { readRelayPosture } from "./relay-posture";
 import { DOOR_DENIED_COPY, DOOR_DOWN_COPY, classifyDoorFailure } from "./door-probe";
 import { relayCaps, E2E_LAW, ApiError, timeoutSignal, type RelayCaps as ApiRelayCaps } from "../../api";
 import { exportProfile, importProfile } from "../../lib/profile";
+import { FieldLabel } from "../../frame/FieldLabel";
 
 /**
  * Relay posture (prd-relay.md 4.0 - "participate as a relay" lives in
@@ -49,9 +50,10 @@ function plainRelayEvents(events: string): string {
 function RelayUsage() {
   const on = useApp((s) => s.relayUsage);
   const boundKey = useApp((s) => s.channelKeys[s.property] ?? null);
+  const podEndpoint = useApp((s) => s.podEndpoint);
   return (
     <div className="text-sm">
-      <Help text="When on and an encryption key is bound, requests are sealed and sent through the relay route. If the relay fails, requests fall back to the direct pod bridge. Turn it off to always connect directly.">
+      <Help text="When on and an encryption key is bound, requests are sealed and sent through this site's relay at /api/r/relay, unless a direct pod address is saved. If the relay fails, requests fall back to the direct pod bridge. Turn it off to always connect directly.">
         <label className="flex items-start gap-2">
           <input
             type="checkbox"
@@ -68,9 +70,11 @@ function RelayUsage() {
       <p className="mt-2 text-ink-soft">
         {on
           ? "Saved to your profile. " +
-            (boundKey
-              ? "An encryption key is set, so requests are sealed with the pod's key and sent through this site's relay. If that fails, they go straight to the pod. The Chain page shows which route ran."
-              : "No encryption key is set yet. Get one on the Pairing page to seal requests. Until then, requests go straight to the pod.")
+            (podEndpoint
+              ? "A direct pod address is saved, so calls go straight to that pod and skip the relay route."
+              : boundKey
+                ? "An encryption key is set, so requests are sealed with the pod's key and sent through this site's relay. If that fails, they go straight to the pod. The Chain page shows which route ran."
+                : "No encryption key is set yet. Get one on the Pairing page to seal requests. Until then, requests go straight to the pod.")
           : "Direct connection. Turn this on to send sealed requests through a relay when one is ready."}
       </p>
     </div>
@@ -78,13 +82,11 @@ function RelayUsage() {
 }
 
 /**
- * The corrected-arc setting (pass 233): this dashboard RUNS WITH a
- * /web/relay endpoint. The user enters the relay's origin; the card
- * verifies it LIVE against that relay's PUBLIC capabilities page
- * (cross-origin readable by contract - caps are secrets-free) and
- * states the honest today-truth: verification is live NOW; execution
- * THROUGH the relay goes live with the pairing-time e2e rung
- * (prd-relay.md 5/6.1) - the card never fake-routes.
+ * Saved relay origin: the user enters an origin, the card verifies it LIVE
+ * against that relay's PUBLIC capabilities page (cross-origin readable by
+ * contract - caps are secrets-free), and saves it as a local record. Sealed
+ * calls from this browser ride this site's relay at /api/r/relay; the saved
+ * origin is planning metadata, not an exec path.
  */
 type RelayCaps = {
   relay: string;
@@ -168,18 +170,21 @@ function PodEndpointCard() {
 
   return (
     <div className="text-sm">
-      <label className="block">
-        <Help text="Enter the pod door address, such as http://localhost:3457. Check and save reads /health and /mcp/tools first and saves the address only when both answers look like a Vant pod.">
-          <span className="text-ink-soft">Pod address:</span>
-        </Help>
-        <div className="mt-1 flex gap-2">
-          <input
-            type="url"
+      <FieldLabel
+        className="block"
+        htmlFor="pod-endpoint-url"
+        label={<span className="text-ink-soft">Pod address:</span>}
+        help="Enter the pod door address, such as http://localhost:3457. Check and save reads /health and /mcp/tools first and saves the address only when both answers look like a Vant pod."
+      />
+      <div className="mt-1 flex gap-2">
+        <input
+          id="pod-endpoint-url"
+          type="url"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") verify(); }}
             placeholder="http://localhost:3457"
-            className="w-full rounded-md border border-line bg-surface px-2 py-1 font-mono text-xs"
+            className="min-w-0 flex-1 rounded-md border border-line bg-surface px-2 py-1 font-mono text-xs"
           />
           <Help text="Reads the pod address for /health and /mcp/tools. A wrong scheme, an unhealthy answer, or an unreachable host is refused and nothing is saved.">
             <button
@@ -190,8 +195,7 @@ function PodEndpointCard() {
               {state.kind === "checking" ? "Checking…" : "Check and save"}
             </button>
           </Help>
-        </div>
-      </label>
+      </div>
       <p className="mt-2 text-ink-soft">
         {state.kind === "checking" && <span>Checking the pod address...</span>}
         {state.kind === "idle" && saved && (
@@ -231,7 +235,7 @@ function RelayEndpoint() {
     const ep = draft.trim().replace(/\/+$/, "");
     if (!ep) {
       actions.setRelayEndpoint("");
-      setState({ kind: "bad", why: "Cleared. Connections stay direct until you save a relay." });
+      setState({ kind: "bad", why: "Cleared. The saved relay origin is removed from this browser." });
       return;
     }
     let parsed: URL;
@@ -270,17 +274,20 @@ function RelayEndpoint() {
 
   return (
     <div className="text-sm">
-      <label className="block">
-        <Help text="Enter the HTTPS origin of the relay this dashboard should use. Check and save reads its public /api/r/capabilities page and requires relay r/2 with envelope encryption.">
-          <span className="text-ink-soft">Relay address:</span>
-        </Help>
-        <div className="mt-1 flex gap-2">
-          <input
-            type="url"
+      <FieldLabel
+        className="block"
+        htmlFor="relay-endpoint-url"
+        label={<span className="text-ink-soft">Saved relay origin (local record):</span>}
+        help="Enter an HTTPS relay origin to save as a local record in this browser. Check and save reads its public /api/r/capabilities page and requires relay r/2 with envelope encryption."
+      />
+      <div className="mt-1 flex gap-2">
+        <input
+          id="relay-endpoint-url"
+          type="url"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             placeholder="https://relay.example.com"
-            className="w-full rounded-md border border-line bg-surface px-2 py-1 font-mono text-xs"
+            className="min-w-0 flex-1 rounded-md border border-line bg-surface px-2 py-1 font-mono text-xs"
           />
           <Help text="Checks the relay's public capabilities and saves the origin only when it speaks relay r/2 and requires encryption.">
             <button
@@ -290,12 +297,11 @@ function RelayEndpoint() {
               Check and save
             </button>
           </Help>
-        </div>
-      </label>
+      </div>
       <p className="mt-2 text-ink-soft">
         {state.kind === "checking" && <span>Checking the relay...</span>}
-        {state.kind === "idle" && saved && <span>Saved relay <span className="font-mono text-ink">{saved}</span>. Not checked on this visit; choose Check and save to test it again.</span>}
-        {state.kind === "idle" && !saved && <span>No relay saved. This dashboard reaches its pod directly.</span>}
+        {state.kind === "idle" && saved && <span>Saved relay origin <span className="font-mono text-ink">{saved}</span>. Not checked on this visit; choose Check and save to test it again.</span>}
+        {state.kind === "idle" && !saved && <span>No relay origin saved.</span>}
         {state.kind === "bad" && <span className="text-accent">✗ {state.why}</span>}
         {state.kind === "ok" && (
           <span>
@@ -357,18 +363,21 @@ function ChainEditor() {
 
   return (
     <div className="text-sm">
-      <label className="block">
-        <Help text="Add one relay hop to your route list. The relay is checked first and is saved only when it speaks r/2 and requires encryption. Order matters for command-line and agent routes.">
-          <span className="text-ink-soft">Relay address (HTTPS; must support relay version r/2 with encryption):</span>
-        </Help>
-        <div className="mt-1 flex gap-2">
-          <input
-            type="url"
+      <FieldLabel
+        className="block"
+        htmlFor="relay-hop-url"
+        label={<span className="text-ink-soft">Relay address (HTTPS; must support relay version r/2 with encryption):</span>}
+        help="Add one relay hop to your browser's saved route plan. The relay is checked first and is saved only when it speaks r/2 and requires encryption. Saved hops are planning records; sealed calls from this browser use this site's relay at /api/r/relay."
+      />
+      <div className="mt-1 flex gap-2">
+        <input
+          id="relay-hop-url"
+          type="url"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") void add(); }}
             placeholder="https://relay.example.com"
-            className="w-full rounded-md border border-line bg-surface px-2 py-1 font-mono text-xs"
+            className="min-w-0 flex-1 rounded-md border border-line bg-surface px-2 py-1 font-mono text-xs"
           />
           <Help text="Verifies the relay's public capabilities, then adds it to the route list. A failed check leaves the list unchanged.">
             <button
@@ -379,8 +388,7 @@ function ChainEditor() {
               {state.kind === "checking" ? "Checking…" : "Check and add"}
             </button>
           </Help>
-        </div>
-      </label>
+      </div>
       <p className="mt-2 text-xs text-ink-soft">
         {state.kind === "added" && (
           <span className="text-moss">
@@ -391,7 +399,7 @@ function ChainEditor() {
         )}
         {state.kind === "bad" && <span className="text-accent">✗ {state.why}</span>}
         {state.kind === "checking" && <span>Checking the relay…</span>}
-        {state.kind === "idle" && <span>Order matters for command-line and agent routes. Sealed requests from this browser go from the browser to this site's relay and then to the pod; saved relays carry encrypted data and never hold your key.</span>}
+        {state.kind === "idle" && <span>Saved hops are local planning records. Sealed requests from this browser go from the browser to this site's relay at /api/r/relay and then to the pod; saved relays carry encrypted data and never hold your key.</span>}
       </p>
       <div className="mt-3 space-y-2">
         {chain.length === 0 ? (
@@ -530,17 +538,18 @@ function SovereignProfileCard() {
         {`, ${plural(Object.keys(app.channelKeys).length, "encryption key", "encryption keys")}, ${plural(app.chain.length, "relay", "relays")}, relay use ${app.relayUsage ? "on" : "off"}.`}
       </p>
       <div className="mt-2 flex flex-wrap items-end gap-2">
-        <label className="block">
-          <Help text="Choose a passphrase of at least 8 characters. The downloaded file is sealed with it; keep it safe because a wrong passphrase cannot open the file.">
-            <span className="text-[10px] uppercase tracking-wider text-ink-soft">Export passphrase (8+ characters)</span>
-          </Help>
+        <FieldLabel
+          className="block"
+          label={<><span className="text-[10px] uppercase tracking-wider text-ink-soft">Export passphrase (8+ characters)</span></>}
+          help="Choose a passphrase of at least 8 characters. The downloaded file is sealed with it; keep it safe because a wrong passphrase cannot open the file."
+        >
           <input
             type="password"
             value={expPass}
             onChange={(e) => setExpPass(e.target.value)}
             className="block w-40 rounded-md border border-line bg-surface px-2 py-1 text-xs"
           />
-        </label>
+        </FieldLabel>
         <Help text="Downloads one encrypted file with your tokens, encryption keys, relay hops, relay choice, and pod address. Nothing readable leaves this tab.">
           <button
             onClick={() => void doExport()}
@@ -552,17 +561,18 @@ function SovereignProfileCard() {
         </Help>
       </div>
       <div className="mt-2 flex flex-wrap items-end gap-2">
-        <label className="block">
-          <Help text="Enter the passphrase used when this profile file was exported. A wrong passphrase refuses to open the file.">
-            <span className="text-[10px] uppercase tracking-wider text-ink-soft">Import passphrase</span>
-          </Help>
+        <FieldLabel
+          className="block"
+          label={<><span className="text-[10px] uppercase tracking-wider text-ink-soft">Import passphrase</span></>}
+          help="Enter the passphrase used when this profile file was exported. A wrong passphrase refuses to open the file."
+        >
           <input
             type="password"
             value={impPass}
             onChange={(e) => setImpPass(e.target.value)}
             className="block w-40 rounded-md border border-line bg-surface px-2 py-1 text-xs"
           />
-        </label>
+        </FieldLabel>
         <Help text="Choose an exported profile file. Restore fills only empty slots and never overwrites entries this tab already holds.">
           <input
             type="file"
@@ -899,58 +909,58 @@ export default function Settings() {
 
       {/* One clear Pod seat card: active seat kind, property, release and
           the admin-only short-lived operator seat live in ONE place. */}
-      <Section title="Pod access (who you are)">
-        <Help text="Shows the active pod seat for this property: a server-bound guest seat, a short-lived operator seat, or a tab-only guest token.">
-          <PodSeatCard />
-        </Help>
+      <Section
+        title="Pod access (who you are)"
+        help="Shows the active pod seat for this property: a server-bound guest seat, a short-lived operator seat, or a tab-only guest token."
+      >
+        <PodSeatCard />
       </Section>
 
-      <Section title="Pod address (direct connection)">
-        <Help text="Enter your pod's web address to connect this browser straight to it. Leave it empty to use this site's shared connection.">
-          <PodEndpointCard />
-        </Help>
+      <Section
+        title="Pod address (direct connection)"
+        help="Enter your pod's web address to connect this browser straight to it. Leave it empty to use this site's shared connection."
+      >
+        <PodEndpointCard />
       </Section>
 
-      <Section title="Theme">
-        <Help text="Choose light, dark, or follow your system theme.">
-          <div className="flex gap-2">
-            {(["light", "dark", "system"] as const).map((t) => (
-              <button
-                key={t}
-                type="button"
-                aria-pressed={app.theme === t}
-                onClick={() => actions.setTheme(t)}
-                className={`rounded-md border px-3 py-1.5 text-sm capitalize ${
-                  app.theme === t ? "border-accent bg-accent/10 font-medium" : "border-line hover:bg-ink/5"
-                }`}
-              >
-                {t}
-              </button>
-            ))}
-          </div>
-        </Help>
+      <Section title="Theme" help="Choose light, dark, or follow your system theme.">
+        <div className="flex gap-2">
+          {(["light", "dark", "system"] as const).map((t) => (
+            <button
+              key={t}
+              type="button"
+              aria-pressed={app.theme === t}
+              onClick={() => actions.setTheme(t)}
+              className={`rounded-md border px-3 py-1.5 text-sm capitalize ${
+                app.theme === t ? "border-accent bg-accent/10 font-medium" : "border-line hover:bg-ink/5"
+              }`}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
       </Section>
 
-      <Section title="Help markers">
-        <Help text="Show small ? hints beside some controls. Turning them off changes nothing else.">
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={app.help}
-              onChange={(e) => actions.toggleHelp(e.target.checked)}
-            />
-            Show help markers
-          </label>
-        </Help>
+      <Section title="Help markers" help="Show small ? hints beside some controls. Turning them off changes nothing else.">
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={app.help}
+            onChange={(e) => actions.toggleHelp(e.target.checked)}
+          />
+          Show help markers
+        </label>
       </Section>
 
-      <Section title="Help and tours">
-        <Help text="Use these controls to replay the live board tour or forget the last page this browser remembered for the active pod.">
-          <div className="space-y-2 text-sm" data-testid="help-tours">
+      <Section
+        title="Help and tours"
+        help="Use these controls to replay the live board tour or clear the remembered category, page, and per-module view for the active pod."
+      >
+        <div className="space-y-2 text-sm" data-testid="help-tours">
           <p className="text-ink-soft">
-            Open the live board tour again, or clear the last category and page
-            this browser remembers for this pod. Theme, seats, and profile stay
-            as they are.
+            Open the live board tour again, or clear the last category, page,
+            and per-module view this browser remembers for this pod. Theme,
+            seats, and profile stay as they are.
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <AppLink
@@ -976,51 +986,57 @@ export default function Settings() {
               Remembered view cleared for this pod.
             </p>
           ) : null}
-          </div>
-        </Help>
+        </div>
       </Section>
 
-      <Section title="Relay use (how you reach the pod)">
-        <Help text="Choose whether this browser sends requests through your saved relay route or connects directly to the pod. This choice is saved only in your profile.">
-          <RelayUsage />
-        </Help>
+      <Section
+        title="Relay use (how you reach the pod)"
+        help="Choose whether this browser seals requests and sends them through this site's relay route, or connects directly to the pod. This choice is saved only in your profile."
+      >
+        <RelayUsage />
       </Section>
 
-      <Section title="Encryption key (this profile)">
-        <Help text="The encryption key from Pairing (also called the link key or e2e channel key). It is shown once when you redeem a voucher; this page never shows it again.">
-          <E2eKeyCard />
-        </Help>
+      <Section
+        title="Encryption key (this profile)"
+        help="The encryption key from Pairing (also called the link key or e2e channel key). It is shown once when you redeem a voucher; this page never shows it again."
+      >
+        <E2eKeyCard />
       </Section>
 
-      <Section title="Profile backup (save and restore)">
-        <Help text="Save or restore your profile in one encrypted file. Your passphrase never leaves this page; a wrong one shows an error.">
-          <SovereignProfileCard />
-        </Help>
+      <Section
+        title="Profile backup (save and restore)"
+        help="Save or restore your profile in one encrypted file. Your passphrase never leaves this page; a wrong one shows an error."
+      >
+        <SovereignProfileCard />
       </Section>
 
-      <Section title="Relay route (your relays, in order)">
-        <Help text="Relays are added by hand. A relay is saved only after its public check passes.">
-          <ChainEditor />
-        </Help>
+      <Section
+        title="Relay route (your relays, in order)"
+        help="Relays are added by hand. A relay is saved only after its public check passes."
+      >
+        <ChainEditor />
       </Section>
 
-      <Section title="Connect through a relay">
-        <Help text="Save one relay origin for this dashboard. The origin is checked live against its public capabilities before it is saved.">
-          <RelayEndpoint />
-        </Help>
+      <Section
+        title="Connect through a relay"
+        help="Save one relay origin in this browser profile. The origin is checked live against its public capabilities before it is saved; it stays a local routing record."
+      >
+        <RelayEndpoint />
       </Section>
 
-      <Section title="Let this site act as a relay">
-        <Help text="Read-only view of this site's relay posture. The site owner turns the relay on or off in the hosting settings.">
-          <RelayPosture />
-        </Help>
+      <Section
+        title="Let this site act as a relay"
+        help="Read-only view of this site's relay posture. The site owner turns the relay on or off in the hosting settings."
+      >
+        <RelayPosture />
       </Section>
 
       {app.account?.role === "admin" ? (
-        <Section title="Dashboard display">
-          <Help text="Dashboard-wide display settings. Changing this needs an admin account with an active operator seat for this pod.">
-            <DashboardDisplayCard />
-          </Help>
+        <Section
+          title="Dashboard display"
+          help="Dashboard-wide display settings. Changing this needs an admin account with an active operator seat for this pod."
+        >
+          <DashboardDisplayCard />
         </Section>
       ) : null}
 
@@ -1029,21 +1045,23 @@ export default function Settings() {
           read+write by the route's gate (the ONE admin gate); the built-in
           gloss stays the default until the admin writes something. */}
       {app.account?.role === "admin" ? (
-        <Section title="Signed-out page content">
-          <Help text="Your text and markup become the page people see before they sign in. HTML is cleaned when you save it (no scripts, frames, or event attributes). Markdown follows the HTML block.">
-            <LanderCard />
-          </Help>
+        <Section
+          title="Signed-out page content"
+          help="Your text and markup become the page people see before they sign in. HTML is cleaned when you save it (no scripts, frames, or event attributes). Markdown follows the HTML block."
+        >
+          <LanderCard />
         </Section>
       ) : null}
 
-      <Section title="Session and saved pods">
-        <Help text="Shows the active site and signs you out. Signing out ends an account session on the server or forgets the tab-only token.">
-          <p className="text-sm text-ink-soft">
-          Current site: <span className="font-mono text-ink">{app.property}</span>.
-          Add more sites with <span className="font-mono">VANT_PROPERTY_&lt;ID&gt;_*</span> in
-          the hosting settings.
-          </p>
-        </Help>
+      <Section
+        title="Session and saved pods"
+        help="Shows the active site and signs you out. Signing out ends an account session on the server or forgets the tab-only token."
+      >
+        <p className="text-sm text-ink-soft">
+        Current site: <span className="font-mono text-ink">{app.property}</span>.
+        Add more sites with <span className="font-mono">VANT_PROPERTY_&lt;ID&gt;_*</span> in
+        the hosting settings.
+        </p>
         <ConfirmationModal />
       </Section>
     </div>
@@ -1275,11 +1293,12 @@ function PodSeatCard() {
 
       <form onSubmit={bindGuest} className="mt-4 flex flex-wrap items-end gap-2">
         <div className="min-w-0 flex-1">
-          <label htmlFor="pod-seat-guest-token" className="text-xs font-medium text-ink-soft">
-            <Help text="Paste a guest token that starts with vguest_. The pod decides what the guest role can read or write. With an account session, the server stores it; without one, it stays in this tab.">
-              <span>Guest token</span>
-            </Help>
-          </label>
+          <FieldLabel
+            htmlFor="pod-seat-guest-token"
+            className="text-xs font-medium text-ink-soft"
+            label={<span>Guest token</span>}
+            help="Paste a guest token that starts with vguest_. The pod decides what the guest role can read or write. With an account session, the server stores it; without one, it stays in this tab."
+          />
           <input
             id="pod-seat-guest-token"
             data-testid="guest-token-input"
@@ -1324,11 +1343,12 @@ function PodSeatCard() {
           </div>
           <form onSubmit={bindOperator} className="mt-3 flex flex-wrap items-end gap-2">
             <div className="min-w-0 flex-1">
-              <label htmlFor="pod-seat-operator-token" className="text-xs font-medium text-ink-soft">
-                <Help text="Paste a short-lived operator seat token that starts with vopcap_. Mint one on the pod host with vant guest seat --name dashboard. Only an admin account can bind it.">
-                  <span>Operator token</span>
-                </Help>
-              </label>
+              <FieldLabel
+                htmlFor="pod-seat-operator-token"
+                className="text-xs font-medium text-ink-soft"
+                label={<span>Operator token</span>}
+                help="Paste a short-lived operator seat token that starts with vopcap_. Mint one on the pod host with vant guest seat --name dashboard. Only an admin account can bind it."
+              />
               <input
                 id="pod-seat-operator-token"
                 data-testid="operator-token-input"
@@ -1621,10 +1641,13 @@ function DashboardDisplayCard() {
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ title, help, children }: { title: string; help?: string; children: React.ReactNode }) {
   return (
     <div className="mt-6 rounded-lg border border-line bg-surface p-4">
-      <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-soft">{title}</p>
+      <p className="mb-2 flex items-baseline gap-1 text-xs font-semibold uppercase tracking-wider text-ink-soft">
+        {title}
+        {help ? <Help text={help} /> : null}
+      </p>
       {children}
     </div>
   );

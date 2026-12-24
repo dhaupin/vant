@@ -372,6 +372,7 @@
             margin-top: var(--header-height);
             padding: 30px 40px;
             max-width: 800px;
+            overflow-wrap: anywhere;
         }
         
         .main h1 {
@@ -426,6 +427,12 @@
             font-family: 'SF Mono', Menlo, Monaco, monospace;
             color: var(--accent);
             border: 1px solid var(--border);
+        }
+
+        /* Inline code wraps on narrow screens even with language-* classes. */
+        .main :not(pre) > code {
+            white-space: normal;
+            overflow-wrap: anywhere;
         }
         
         /* Code blocks with syntax highlighting */
@@ -725,10 +732,11 @@
         
         // Set active nav item based on current URL
         document.addEventListener('DOMContentLoaded', function() {
-            const path = window.location.pathname;
+            const path = window.location.pathname.replace(/\/+$/, '') || '/';
             const links = document.querySelectorAll('.sidebar-nav a');
             links.forEach(link => {
-                if (link.getAttribute('href') === path) {
+                const href = (link.getAttribute('href') || '').replace(/\/+$/, '') || '/';
+                if (href === path) {
                     link.classList.add('active');
                 }
             });

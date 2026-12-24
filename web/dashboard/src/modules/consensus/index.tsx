@@ -4,6 +4,7 @@ import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery, toolsByPrefi
 import { Refusal } from "../../frame/Refusal";
 import { EmptyState, PanelSkeleton, Progress } from "../../frame/ui";
 import { Help } from "../../frame/Tooltip";
+import { CheckboxLabel, FieldLabel } from "../../frame/FieldLabel";
 
 /**
  * Module: consensus (plural decisions / voting).
@@ -730,8 +731,11 @@ function VoteForm({
         is voting.
       </p>
       <div className="mt-2 flex flex-wrap items-end gap-2">
-        <label className="text-xs text-ink-soft">
-          <Help text="Pick one of the ballot choices defined for this topic.">Choice</Help>
+        <FieldLabel
+          className="text-xs text-ink-soft"
+          label={<>Choice</>}
+          help="Pick one of the ballot choices defined for this topic."
+        >
           <select
             aria-label="Vote choice"
             value={outcome}
@@ -744,9 +748,12 @@ function VoteForm({
               </option>
             ))}
           </select>
-        </label>
-        <label className="text-xs text-ink-soft">
-          <Help text="Required. Agent id casting this vote. If you are signed in as an agent, the pod refuses any other id.">Agent ID</Help>
+        </FieldLabel>
+        <FieldLabel
+          className="text-xs text-ink-soft"
+          label={<>Agent ID</>}
+          help="Required. Agent id casting this vote. If you are signed in as an agent, the pod refuses any other id."
+        >
           <input
             aria-label="Voting agent ID"
             value={agentId}
@@ -755,7 +762,7 @@ function VoteForm({
             spellCheck={false}
             className="mt-1 block rounded border border-line bg-paper px-2 py-1 font-mono text-sm outline-none focus:border-accent"
           />
-        </label>
+        </FieldLabel>
         <Help text="Sends consensus_vote for the chosen option and agent. Success reloads the topic; a refusal appears below.">
           <button
             type="submit"
@@ -1304,8 +1311,11 @@ function CreateTopicForm({ onCreated }: { onCreated: (topic: string) => void }) 
         className="mt-3 space-y-3"
       >
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <label className="block text-xs font-medium text-ink-soft">
-            <Help text="Required. Topic name using 1 to 100 letters, numbers, underscores, or dashes. It must be unique on the pod.">Topic</Help>
+          <FieldLabel
+            className="block text-xs font-medium text-ink-soft"
+            label={<>Topic</>}
+            help="Required. Topic name using 1 to 100 letters, numbers, underscores, or dashes. It must be unique on the pod."
+          >
             <input
               name="topic"
               value={topic}
@@ -1314,9 +1324,12 @@ function CreateTopicForm({ onCreated }: { onCreated: (topic: string) => void }) 
               spellCheck={false}
               className="mt-1 w-full rounded border border-line bg-paper px-2 py-1 font-mono text-sm font-normal outline-none focus:border-accent"
             />
-          </label>
-          <label className="block text-xs font-medium text-ink-soft sm:col-span-2 lg:col-span-2">
-            <Help text="Required. At least two choices, separated by commas. Each choice becomes an option on the ballot.">Choices (separate with commas)</Help>
+          </FieldLabel>
+          <FieldLabel
+            className="block text-xs font-medium text-ink-soft sm:col-span-2 lg:col-span-2"
+            label={<>Choices (separate with commas)</>}
+            help="Required. At least two choices, separated by commas. Each choice becomes an option on the ballot."
+          >
             <input
               name="ballot"
               value={ballot}
@@ -1325,9 +1338,12 @@ function CreateTopicForm({ onCreated }: { onCreated: (topic: string) => void }) 
               spellCheck={false}
               className="mt-1 w-full rounded border border-line bg-paper px-2 py-1 text-sm font-normal outline-none focus:border-accent"
             />
-          </label>
-          <label className="block text-xs font-medium text-ink-soft">
-            <Help text="Minimum number of counted votes needed for the topic to reach quorum. Defaults to 2; allowed range is 1 to 100.">Quorum (minimum votes)</Help>
+          </FieldLabel>
+          <FieldLabel
+            className="block text-xs font-medium text-ink-soft"
+            label={<>Quorum (minimum votes)</>}
+            help="Minimum number of counted votes needed for the topic to reach quorum. Defaults to 2; allowed range is 1 to 100."
+          >
             <input
               name="minQuorum"
               type="number"
@@ -1337,9 +1353,12 @@ function CreateTopicForm({ onCreated }: { onCreated: (topic: string) => void }) 
               onChange={(e) => setMinQuorum(e.target.value)}
               className="mt-1 w-full rounded border border-line bg-paper px-2 py-1 text-sm font-normal outline-none focus:border-accent"
             />
-          </label>
-          <label className="block text-xs font-medium text-ink-soft">
-            <Help text="Optional deadline in hours from now. Leave blank to use the pod default of 1 hour.">Closes in hours (optional)</Help>
+          </FieldLabel>
+          <FieldLabel
+            className="block text-xs font-medium text-ink-soft"
+            label={<>Closes in hours (optional)</>}
+            help="Optional deadline in hours from now. Leave blank to use the pod default of 1 hour."
+          >
             <input
               name="deadlineHours"
               type="number"
@@ -1350,9 +1369,12 @@ function CreateTopicForm({ onCreated }: { onCreated: (topic: string) => void }) 
               placeholder="default: 1"
               className="mt-1 w-full rounded border border-line bg-paper px-2 py-1 text-sm font-normal outline-none focus:border-accent"
             />
-          </label>
-          <label className="block text-xs font-medium text-ink-soft sm:col-span-2">
-            <Help text="Optional scope as a prefix and id, for example team:core. Leave blank to make the topic public. Visibility only applies when a scope owner is set.">Scope owner (optional)</Help>
+          </FieldLabel>
+          <FieldLabel
+            className="block text-xs font-medium text-ink-soft sm:col-span-2"
+            label={<>Scope owner (optional)</>}
+            help="Optional scope as a prefix and id, for example team:core. Leave blank to make the topic public. Visibility only applies when a scope owner is set."
+          >
             <input
               name="scopeOwner"
               value={scopeOwner}
@@ -1361,9 +1383,12 @@ function CreateTopicForm({ onCreated }: { onCreated: (topic: string) => void }) 
               spellCheck={false}
               className="mt-1 w-full rounded border border-line bg-paper px-2 py-1 font-mono text-sm font-normal outline-none focus:border-accent"
             />
-          </label>
-          <label className="block text-xs font-medium text-ink-soft">
-            <Help text="Members only hides the topic from non-members of the scoped owner. Public shows it to everyone. Without a scope owner the topic is public.">Visibility</Help>
+          </FieldLabel>
+          <FieldLabel
+            className="block text-xs font-medium text-ink-soft"
+            label={<>Visibility</>}
+            help="Members only hides the topic from non-members of the scoped owner. Public shows it to everyone. Without a scope owner the topic is public."
+          >
             <select
               name="scopeVisibility"
               value={hasScopeOwner ? visibility : "public"}
@@ -1380,18 +1405,21 @@ function CreateTopicForm({ onCreated }: { onCreated: (topic: string) => void }) 
                 <option value="public">Public (no scope owner)</option>
               )}
             </select>
-          </label>
+          </FieldLabel>
         </div>
 
-        <label className="flex items-center gap-2 text-xs text-ink-soft">
+        <CheckboxLabel
+          className="flex items-center gap-2 text-xs text-ink-soft"
+          label={<>Trust-weighted votes</>}
+          help="On: a vote from an agent with higher trust counts more. Off: every agent vote counts equally."
+        >
           <input
             type="checkbox"
             checked={trust}
             onChange={(e) => setTrust(e.target.checked)}
             className="accent-accent"
           />
-          <Help text="On: a vote from an agent with higher trust counts more. Off: every agent vote counts equally.">Trust-weighted votes</Help>
-        </label>
+        </CheckboxLabel>
         <p className="text-[11px] text-ink-soft">
           On: a vote from an agent with higher trust counts more. Off: every
           agent's vote counts equally.
@@ -1721,8 +1749,11 @@ export default function Consensus() {
           }}
           className="flex flex-wrap items-end gap-2"
         >
-          <label className="min-w-48 flex-1 text-xs font-medium text-ink-soft">
-            <Help text="Optional. Read the topics as a member agent id to preview what that agent can see. It does not change permissions or cast votes.">Preview topics as an agent (optional)</Help>
+          <FieldLabel
+            className="min-w-48 flex-1 text-xs font-medium text-ink-soft"
+            label={<>Preview topics as an agent (optional)</>}
+            help="Optional. Read the topics as a member agent id to preview what that agent can see. It does not change permissions or cast votes."
+          >
             <input
               data-testid="consensus-viewer-input"
               value={viewerInput}
@@ -1731,7 +1762,7 @@ export default function Consensus() {
               spellCheck={false}
               className="mt-1 w-full rounded border border-line bg-paper px-2 py-1 font-mono text-sm font-normal outline-none focus:border-accent"
             />
-          </label>
+          </FieldLabel>
           <Help text="Reloads the topic list with viewerId set to this agent, so members-only topics visible to that agent appear.">
             <button
               type="submit"

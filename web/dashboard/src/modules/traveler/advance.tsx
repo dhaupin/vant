@@ -4,6 +4,7 @@ import { Refusal } from "../../frame/Refusal";
 import { Spinner } from "../../frame/ui";
 import { idRefusal } from "./lineage";
 import { Help } from "../../frame/Tooltip";
+import { FieldLabel } from "../../frame/FieldLabel";
 
 /**
  * THE WRITE HALF (prd-web.md T3): move a traveler that the pod's pin ledger
@@ -392,15 +393,18 @@ export function AdvanceTravelerCard({
       </p>
 
       <div className="mt-3 grid gap-2">
-        <label className="text-sm">
-          <Help text="Required. Exact 64-character hex content address of the packet to move. Blank, prefix, or name is refused before any wire call.">Packet ID (64-character hex address)</Help>
+        <FieldLabel
+          className="text-sm"
+          label={<>Packet ID (64-character hex address)</>}
+          help="Required. Exact 64-character hex content address of the packet to move. Blank, prefix, or name is refused before any wire call."
+        >
           <input
             className="mt-1 w-full rounded border border-line px-2 py-1 font-mono text-xs"
             value={id}
             onChange={(e) => setId(e.target.value)}
             placeholder="Paste or pick a packet ID"
           />
-        </label>
+        </FieldLabel>
         <div className="flex flex-wrap gap-2">
           <Help text="Reads traveler_list from the pod to show packet IDs in its pin ledger. Pick one to fill the Packet ID field.">
             <button
@@ -456,34 +460,43 @@ export function AdvanceTravelerCard({
           <Help text="Hop appends one station landing to the packet with traveler_hop. Any edit changes the content address, and the answer names the new address.">Hop (add one landing)</Help>
         </legend>
         <div className="grid gap-2 sm:grid-cols-2">
-          <label className="text-sm">
-            <Help text="Required. Operation name for this landing, for example station:press.">Operation</Help>
+          <FieldLabel
+            className="text-sm"
+            label={<>Operation</>}
+            help="Required. Operation name for this landing, for example station:press."
+          >
             <input
               className="mt-1 w-full rounded border border-line px-2 py-1 text-sm"
               value={hopOp}
               onChange={(e) => setHopOp(e.target.value)}
               placeholder="station:press"
             />
-          </label>
-          <label className="text-sm">
-            <Help text="Optional actor name recorded with this landing.">By (optional)</Help>
+          </FieldLabel>
+          <FieldLabel
+            className="text-sm"
+            label={<>By (optional)</>}
+            help="Optional actor name recorded with this landing."
+          >
             <input
               className="mt-1 w-full rounded border border-line px-2 py-1 text-sm"
               value={hopBy}
               onChange={(e) => setHopBy(e.target.value)}
               placeholder="press-2"
             />
-          </label>
+          </FieldLabel>
         </div>
-        <label className="mt-2 block text-sm">
-          <Help text="Optional JSON object stored as the landing detail. Bad JSON is refused locally before any door call.">Detail (optional JSON object)</Help>
+        <FieldLabel
+          className="mt-2 block text-sm"
+          label={<>Detail (optional JSON object)</>}
+          help="Optional JSON object stored as the landing detail. Bad JSON is refused locally before any door call."
+        >
           <input
             className="mt-1 w-full rounded border border-line px-2 py-1 font-mono text-xs"
             value={hopDetail}
             onChange={(e) => setHopDetail(e.target.value)}
             placeholder='{"lot":"A-12"}'
           />
-        </label>
+        </FieldLabel>
         <Help text="Sends traveler_hop to the pod. The pod confirms the hop and returns the new address, or a typed refusal.">
           <button
             type="button"
@@ -504,33 +517,42 @@ export function AdvanceTravelerCard({
           <Help text="The pod checks, assimilates, signs off, and audits each station. A refused starting stage returns a refused carry and names the failure.">The pod checks, signs off, and audits the station. A refused stage drops the packet and is shown as a refusal, never as a success.</Help>
         </p>
         <div className="mt-2 grid gap-2 sm:grid-cols-3">
-          <label className="text-sm">
-            <Help text="Required. Operation name for this station, for example station:bind.">Operation</Help>
+          <FieldLabel
+            className="text-sm"
+            label={<>Operation</>}
+            help="Required. Operation name for this station, for example station:bind."
+          >
             <input
               className="mt-1 w-full rounded border border-line px-2 py-1 text-sm"
               value={carryOp}
               onChange={(e) => setCarryOp(e.target.value)}
               placeholder="station:bind"
             />
-          </label>
-          <label className="text-sm">
-            <Help text="Optional actor name recorded for this station.">By (optional)</Help>
+          </FieldLabel>
+          <FieldLabel
+            className="text-sm"
+            label={<>By (optional)</>}
+            help="Optional actor name recorded for this station."
+          >
             <input
               className="mt-1 w-full rounded border border-line px-2 py-1 text-sm"
               value={carryBy}
               onChange={(e) => setCarryBy(e.target.value)}
               placeholder="binder"
             />
-          </label>
-          <label className="text-sm">
-            <Help text="Optional carrier name for this station, for example stone. Leave blank to let the pod choose.">Carrier (optional)</Help>
+          </FieldLabel>
+          <FieldLabel
+            className="text-sm"
+            label={<>Carrier (optional)</>}
+            help="Optional carrier name for this station, for example stone. Leave blank to let the pod choose."
+          >
             <input
               className="mt-1 w-full rounded border border-line px-2 py-1 text-sm"
               value={carryCarrier}
               onChange={(e) => setCarryCarrier(e.target.value)}
               placeholder="stone"
             />
-          </label>
+          </FieldLabel>
         </div>
         <Help text="Sends traveler_carry for this one station. The pod returns the carry record and any new packet address, or a typed refusal.">
           <button

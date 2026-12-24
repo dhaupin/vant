@@ -20,7 +20,7 @@ const args = process.argv.slice(2);
 const action = args[0];
 
 // Show help
-if (args.includes('--help') || args.includes('-h') || !action || action.startsWith('-')) {
+if (args.includes('--help') || args.includes('-h') || action === 'help' || !action || action.startsWith('-')) {
     console.log(`
 Vant Node Registry - Node registration (backed by lib/node-registry.js)
 

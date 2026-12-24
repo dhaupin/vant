@@ -37,7 +37,7 @@ return (
 <section>
 <div className="container">
 <div className="sec-head"><span className="sec-idx">01</span><h1>Ailment checker</h1></div>
-<p className="sub">Paste the output of any vant CLI command and get back the known-issue rows it matches: what it is, how bad it is, where it is tracked. The paste never leaves your browser: the check runs client-side against a static registry, no daemon, no network.</p>
+<p className="sub">Paste the output of any vant CLI command and get back the known-issue rows it matches: what it is, how bad it is, and where it is tracked when a reference exists. The paste never leaves your browser: the check runs client-side against a static registry, no daemon, no network.</p>
 
 <div className="cta-card" style={{ maxWidth: 'none' }}>
 <h2>Run the check</h2>
@@ -56,7 +56,7 @@ the same matcher on the edge and answers JSON.
 <div className="sec-head"><span className="sec-idx">02</span><h2>The known rows</h2></div>
 <p className="sub">
 The registry is data, not code ({registry.entries.length} rows, version {registry.registryVersion}): every row carries
-its regex, its severity, its evidence samples, and its issue refs. The gate suite (web/home/test/ailments.test.mjs)
+its regex, its severity, and its evidence samples, plus issue refs when known. The gate suite (web/home/test/ailments.test.mjs)
 pins every sample against its own regex before build, so the table below cannot document a pattern it does not match.
 </p>
 <div className="severity-legend" style={{ margin: '18px 0 10px', maxWidth: 'none' }}>

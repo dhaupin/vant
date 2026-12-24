@@ -54,16 +54,15 @@ async function main() {
         return;
     }
     
-    if (args.includes('--help') || args.includes('-h')) {
+    if (args.includes('--help') || args.includes('-h') || args[0] === 'help') {
         console.log(`
 Vant Brain Unlock - Unlock brain from SVG horcrux
 
 Usage:
-  vant brain-unlock                    Prompt for password
-  vant brain-unlock <svg-file>         Unlock specific file
-  vant brain-unlock --status           Check lock status
-  vant brain-unlock --clear            Clear cached password
-  vant brain-unlock --info             Show horcrux info (no unlock)
+  vant brain-unlock [svg-file]         Unlock a horcrux (prompts for password if needed)
+  vant brain-unlock --status | -s      Check lock status
+  vant brain-unlock --clear | -c       Clear cached password
+  vant brain-unlock --info [svg-file]  Show horcrux info (no unlock)
 
 Uses lib/secret for password management:
   - VANT_BRAIN_PASSWORD env var

@@ -7,6 +7,7 @@ import { Help } from "../../frame/Tooltip";
 import { actionFailure } from "../../lib/action-result";
 import { plainGeometryAddress } from "../../lib/plain-display";
 import { HABITAT_ACTIONS, HabitatActionPanel } from "./actions";
+import { FieldLabel } from "../../frame/FieldLabel";
 
 /**
  * Module: habitats. Read view of the pod's habitat workspaces, row-level
@@ -317,21 +318,23 @@ function AccessCheck({ enabled }: { enabled: boolean }) {
       ) : (
         <>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
-            <label className="text-xs text-ink-soft">
-              <Help text="The resource name to check, for example _brain:identity. Use the same name shown under Access boundaries.">
-                Resource
-              </Help>
+            <FieldLabel
+              className="text-xs text-ink-soft"
+              label={<>Resource</>}
+              help="The resource name to check, for example _brain:identity. Use the same name shown under Access boundaries."
+            >
               <input
                 value={resource}
                 onChange={(e) => setResource(e.target.value)}
                 placeholder="e.g. _brain:identity"
                 className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink"
               />
-            </label>
-            <label className="text-xs text-ink-soft">
-              <Help text="Choose read to ask for read access or write to ask for write access. The pod answers with an allow or deny verdict.">
-                Mode
-              </Help>
+            </FieldLabel>
+            <FieldLabel
+              className="text-xs text-ink-soft"
+              label={<>Mode</>}
+              help="Choose read to ask for read access or write to ask for write access. The pod answers with an allow or deny verdict."
+            >
               <select
                 value={mode}
                 onChange={(e) => setMode(e.target.value === "write" ? "write" : "read")}
@@ -340,40 +343,43 @@ function AccessCheck({ enabled }: { enabled: boolean }) {
                 <option value="read">Read</option>
                 <option value="write">Write</option>
               </select>
-            </label>
-            <label className="text-xs text-ink-soft">
-              <Help text="Optional. Enter the user or agent identity to test. Leave it empty to check with no user context.">
-                User or agent ID (optional)
-              </Help>
+            </FieldLabel>
+            <FieldLabel
+              className="text-xs text-ink-soft"
+              label={<>User or agent ID (optional)</>}
+              help="Optional. Enter the user or agent identity to test. Leave it empty to check with no user context."
+            >
               <input
                 value={userId}
                 onChange={(e) => setUserId(e.target.value)}
                 placeholder="e.g. agent-1"
                 className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink"
               />
-            </label>
-            <label className="text-xs text-ink-soft">
-              <Help text="Optional. Enter the workspace ID to test. Leave it empty when the resource is not workspace-scoped.">
-                Workspace (optional)
-              </Help>
+            </FieldLabel>
+            <FieldLabel
+              className="text-xs text-ink-soft"
+              label={<>Workspace (optional)</>}
+              help="Optional. Enter the workspace ID to test. Leave it empty when the resource is not workspace-scoped."
+            >
               <input
                 value={workspace}
                 onChange={(e) => setWorkspace(e.target.value)}
                 placeholder="e.g. default"
                 className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink"
               />
-            </label>
-            <label className="text-xs text-ink-soft sm:col-span-2">
-              <Help text="Optional. Enter one or more role names separated by commas, for example admin, viewer. The pod checks the roles you provide here.">
-                Roles (optional, comma separated)
-              </Help>
+            </FieldLabel>
+            <FieldLabel
+              className="text-xs text-ink-soft sm:col-span-2"
+              label={<>Roles (optional, comma separated)</>}
+              help="Optional. Enter one or more role names separated by commas, for example admin, viewer. The pod checks the roles you provide here."
+            >
               <input
                 value={roles}
                 onChange={(e) => setRoles(e.target.value)}
                 placeholder="e.g. admin, viewer"
                 className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink"
               />
-            </label>
+            </FieldLabel>
           </div>
           <Help text="Send the access question to the pod. It changes no rule and saves nothing. A refusal keeps the pod's code and message.">
             <button

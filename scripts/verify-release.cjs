@@ -9,7 +9,12 @@
 //                         package version, the published sha512 matches the
 //                         metadata integrity, provenance attestations are
 //                         present, then the FULL pack ladder below on the
-//                         tarball that is actually served.
+//                         tarball that is actually served. The strict default
+//                         refuses a version with no registry attestation;
+//                         --allow-missing-npm-attestation relaxes ONLY that
+//                         check and is reserved for the 0.8.6 manual-first
+//                         hand publish (its SLSA provenance, SBOM and cosign
+//                         bundle ride the GitHub release instead).
 //   --gh --tag v1.2.3     release ladder: the GH release object exists for
 //                         the tag, its target commit == `git rev-parse
 //                         TAG^{commit}`, and the source tarball's file
@@ -394,8 +399,15 @@ async function npmLadder(expectedVersion, cfg) {
   const ver = meta.versions[expectedVersion]
   if (!ver) fail(`registry serves no ${expectedVersion} at all`)
   const att = (ver.dist && (ver.dist.attestations || ver.dist.provenance)) || null
-  if (!att) fail(`published ${expectedVersion} carries no provenance attestations - the OIDC trust chain did not stamp this cut`)
-  say(`[verify-release] PASS registry latest == ${expectedVersion}, provenance attestations present`)
+  if (!att) {
+    if (!cfg.allowMissingNpmAttestation) {
+      fail(`published ${expectedVersion} carries no provenance attestations - the OIDC trust chain did not stamp this cut`)
+    }
+    say(`[verify-release] NOTE: published ${expectedVersion} carries no npm registry provenance attestation; accepted only because --allow-missing-npm-attestation was passed (0.8.6 manual-first hand publish). The release's attached SLSA provenance, SBOM and cosign bundle are verified separately.`)
+    say(`[verify-release] PASS registry latest == ${expectedVersion}; npm registry attestation absent by manual-first exception`)
+  } else {
+    say(`[verify-release] PASS registry latest == ${expectedVersion}, provenance attestations present`)
+  }
 
   const tarball = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'verify-release-registry-')), 'served.tgz')
   let buf
@@ -504,7 +516,7 @@ function main() {
   // Config: everything repo-specific arrives as flags; the script itself is
   // one identical file across the family.
   const checkout = readCheckout()
-  const cfg = { name: checkout.name, exports: null, probes: [], extraForbidden: [], allowed: [] }
+  const cfg = { name: checkout.name, exports: null, probes: [], extraForbidden: [], allowed: [], allowMissingNpmAttestation: a.includes('--allow-missing-npm-attestation') }
   const exportsIdx = a.indexOf('--exports')
   if (exportsIdx !== -1) cfg.exports = a[exportsIdx + 1]
   const forbiddenIdx = a.indexOf('--forbidden')
@@ -526,8 +538,9 @@ function main() {
   const wantPack = a.includes('--pack')
   const wantNpm = a.includes('--npm')
   const wantGh = a.includes('--gh')
+  if (cfg.allowMissingNpmAttestation && !wantNpm) cap('--allow-missing-npm-attestation is a --npm modifier; pass --npm')
   if (!wantPack && !wantNpm && !wantGh) {
-    say('usage: verify-release [--pack <tgz>] [--npm] [--gh --tag vX.Y.Z] [--asset <name>] [--version X.Y.Z] [--exports k1,k2,...] [--probe "<js>"] [--forbidden p1/,p2/] [--allowed p1/,p2/]')
+    say('usage: verify-release [--pack <tgz>] [--npm] [--gh --tag vX.Y.Z] [--asset <name>] [--version X.Y.Z] [--exports k1,k2,...] [--probe "<js>"] [--forbidden p1/,p2/] [--allowed p1/,p2/] [--allow-missing-npm-attestation]')
     process.exit(2)
   }
   const versionArgIdx = a.indexOf('--version')

@@ -3,12 +3,12 @@
  * Vant MCP Server
  *
  * CLI entry point - delegates to lib/mcp.js
- * Format: supports yaml/json input (via format.js)
+ * Format: JSON request via the tool-payload text gate; YAML via format.js
  *
  * Usage:
- *   node bin/mcp.js -h|--help
- *   node bin/mcp.js -s|--stdio
- *   node bin/mcp.js -S|--server [-p|--port <port>]
+ *   vant mcp -h|--help
+ *   vant mcp -s|--stdio
+ *   vant mcp -S|--server [-p|--port <port>]
  */
 
 // lib/mcp and lib/format are required after the --help exit below: loading
@@ -57,7 +57,7 @@ if (help) {
 Vant MCP Server
 
 Usage:
-  node bin/mcp.js [options]
+  vant mcp [options]
 
 Options:
   -h, --help     Show this help
@@ -66,16 +66,25 @@ Options:
   -p, --port     Port for server mode (default: 3457)
 
 Environment:
-  VANT_MCP_PORT    Port (default: 3457)
-  VANT_MCP_BIND    Bind address (default: 127.0.0.1)
-  VANT_TOOL_TIER   Exposed tier: core (default), extended, or all
-  GITHUB_TOKEN     GitHub auth for sync
+  VANT_MCP_PORT            Port (default: 3457)
+  VANT_MCP_BIND            Bind address (default: 127.0.0.1)
+  VANT_MCP_REQUIRE_KEY     Require a credential (default: false)
+  VANT_AUTH_KEY            Canonical shared key; VANT_API_KEY and VANT_MCP_API_KEY
+                           are deprecated aliases
+  VANT_KEYCHAIN            Set to 1 or true to read the auth key from the OS
+                           keychain after VANT_AUTH_KEY
+  VANT_MCP_RATE_LIMIT      Requests per 30s window per client (default: 240; 0 disables)
+  VANT_MCP_TRUST_PROXY     Set to 1/true/yes/on to trust the first X-Forwarded-For
+                           hop for the limiter
+  VANT_MCP_SERVE_WEB       Frontend directory with dist/index.html to serve at /
+  VANT_TOOL_TIER           Exposed tier: core (default), extended, or all
+  GITHUB_TOKEN             GitHub auth for sync
 
 Authentication:
-  MCP requires an API key only when mcp.requireKey / VANT_MCP_REQUIRE_KEY is true.
-  The canonical key env is VANT_AUTH_KEY; VANT_API_KEY and VANT_MCP_API_KEY are
-  deprecated aliases that still work and warn once.
-  Pass key via header: X-API-Key: <key> or Authorization: Bearer <key>
+  When mcp.requireKey / VANT_MCP_REQUIRE_KEY is true, POST /mcp/exec and
+  GET /mcp/events require a credential. GET /mcp/tools, GET /tools, and
+  GET /health stay readable.
+  Send a shared key as X-API-Key: <key> or Authorization: Bearer <key>.
   A habitat token, guest token, or operator seat token also satisfies the door.
 
   Set key in config:
@@ -86,22 +95,16 @@ Authentication:
     export VANT_AUTH_KEY=your-secret-key
     export VANT_MCP_REQUIRE_KEY=true
 
-TTL (Time-To-Live):
-  Use --ttl flag with learn/remember to auto-expire:
-    vant learn key "content" --ttl 60000
-  Result includes { ttl, expiresAt } fields
+Endpoints (server mode):
+  GET  /mcp/tools   List the exposed tools with input schemas
+  GET  /tools       Legacy alias; returns the tool array directly
+  POST /mcp/exec    Execute one tool ({tool, args} or {method, params})
+  GET  /mcp/events  Server-sent events stream (alias: /events)
+  GET  /health      Liveness check
 
-Resolution:
-  Track thought resolutions:
-    vant resolution status
-    vant resolution resolve <entry>
-    vant resolution reject <entry>
-
-Headless Mode (issue #187 - the pod, not "REST without MCP"):
-  vant headless
-    Boot the combined pod: the MCP door IS the headless API, the REST
-    listener drops to health-only, the node registers for discovery,
-    and the ONE honest auth posture prints with a pairing code.
+Related:
+  vant headless   Boot the combined pod (MCP door plus health-only REST)
+  Docs:           docs/runtime/mcp.md
 `);
     process.exit(0);
 }
@@ -128,8 +131,8 @@ const toolPayload = require('../lib/tool-payload');
  * the argument gate inside `_executeTool` but never the duplicate-key scan: a
  * `{"a":1,"a":2}` body was collapsed by the parser before any gate saw it.
  * A JSON body now goes through the SAME text gate the HTTP door uses (size,
- * duplicate keys, depth, per-string caps); a YAML body keeps the format parser,
- * which already refuses a duplicated mapping key.
+ * duplicate keys, depth, per-string caps). A YAML body goes through
+ * format.parse instead; the duplicate-key text gate is JSON-only.
  */
 function parseRequest(text) {
     const first = String(text || '').trimStart()[0];

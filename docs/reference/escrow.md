@@ -59,7 +59,7 @@ The store-load prune asks the same liveness rule, so a forward step can no longe
 The integration point used by callers that want one gate:
 
 ```javascript
-const escrow = require('vant/lib/escrow');
+const escrow = require('vant-os/lib/escrow');
 
 // BEFORE: check every gate at once
 const gate = await escrow.beforeExecute({
@@ -107,7 +107,7 @@ Enforcement semantics: `approvalRequired` entries match EXACTLY, or as anchored 
 Budgets can be scoped to a habitat workspace so agents, orgs, and teams draw from per-workspace pools instead of one flat global ledger:
 
 ```javascript
-const escrow = require('./escrow');
+const escrow = require('vant-os/lib/escrow');
 escrow.setWorkspaceBudget('org-acme', 500);          // org pool
 escrow.setWorkspaceMemberLimit('org-acme', 'a1', 25); // member cap
 escrow.workspaceCanSpend('org-acme', 'a1', 10);       // { allowed, poolAvailable }

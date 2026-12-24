@@ -16,8 +16,9 @@
  *                          frontmatter permalink in docs/ (permalink + baseurl
  *                          /vant, mirroring check-docs-links.js)
  *   4. GitHub links        https://github.com/dhaupin/vant... shape sanity
- *   5. Fiction grep        `npm install -g vant` must NEVER appear (the
- *                          wrong-package trap; grep it in copy and code blocks)
+ *   5. Fiction grep        a bare `npm install -g vant` (without -os) must
+ *                          NEVER appear (the wrong-package trap; the real
+ *                          package is `vant-os`). Grep copy and code blocks.
  *   6. Stat sanity         data-count attributes must be positive integers
  *
  * Exit 1 on any failure, with the evidence inline so the fix is one read away.
@@ -74,6 +75,8 @@ if (landing.length === 0) {
 for (const file of landing) {
     const rel = path.relative(ROOT, file);
     const html = fs.readFileSync(file, 'utf8');
+    // Code samples are content, not live links or network references.
+    const scan = html.replace(/<(pre|code|script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, '');
 
     // 1. fragments
     const ids = new Set();
@@ -83,7 +86,7 @@ for (const file of landing) {
     }
 
     // 2. local assets / root-relative links
-    for (const m of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
+    for (const m of scan.matchAll(/(?:href|src)="([^"]+)"/g)) {
         const ref = m[1];
         if (/^(https?:)?\/\//.test(ref)) continue;      // absolute URL — other rules
         if (ref.startsWith('#')) continue;              // fragment — rule 1
@@ -109,7 +112,7 @@ for (const file of landing) {
     }
 
     // 3. docs.creadev.org/vant/<permalink> must resolve to a real page
-    for (const m of html.matchAll(/https:\/\/docs\.creadev\.org(\/[^"<\s)]*)/g)) {
+    for (const m of scan.matchAll(/https:\/\/docs\.creadev\.org(\/[^"<\s)]*)/g)) {
         const pathName = m[1] === '/vant' ? '/' : m[1];
         const withoutBase = norm(pathName.replace(/^\/vant/, '')) || '/';
         if (!permalinks.has(withoutBase)) {
@@ -122,16 +125,17 @@ for (const file of landing) {
     //    URL github.com/dhaupin — it ships inside the owner-face JSON-LD
     //    (maintainer Person node, ssr.config.js buildJsonLd) on every page.
     const GH_MAINTAINER_PROFILE = 'https://github.com/dhaupin';
-    for (const m of html.matchAll(/https:\/\/github\.com\/[^"<\s)]+/g)) {
+    for (const m of scan.matchAll(/https:\/\/github\.com\/[^"<\s),]+/g)) {
         if (m[0] === GH_MAINTAINER_PROFILE) continue;
         if (!/^https:\/\/github\.com\/dhaupin\/vant(\.git(\/|$|#)?|\/|$|[#?)])/.test(m[0])) {
             problems.push(`${rel}: github link "${m[0]}" is not under dhaupin/vant`);
         }
     }
 
-    // 5. the wrong-package fiction, in any form
-    if (/npm\s+install\s+(-g|--global)\s+vant/i.test(html)) {
-        problems.push(`${rel}: references "npm install -g vant" — the vant npm package is an unrelated Vue UI library (install is clone + npm ci)`);
+    // 5. the wrong-package fiction, in any form. `vant-os` is the real
+    // package; only the bare `vant` name is the unrelated Vue UI library.
+    if (/npm\s+install\s+(-g|--global)\s+vant(?!-os\b)/i.test(html)) {
+        problems.push(`${rel}: references "npm install -g vant" — the vant npm package is an unrelated Vue UI library (install vant-os instead)`);
     }
 
     // 6. stat counters must ship positive integers as truth

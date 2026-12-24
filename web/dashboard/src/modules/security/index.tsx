@@ -6,6 +6,7 @@ import { EmptyState, PanelSkeleton } from "../../frame/ui";
 import { Help } from "../../frame/Tooltip";
 import { actionErrorText, actionResult, type ActionResult } from "../../lib/action-result";
 import { newestFirst, readAuditLedger, type PodAuditEntry } from "../audit";
+import { FieldLabel } from "../../frame/FieldLabel";
 
 /**
  * Module: security (catalog #29 at /security).
@@ -1773,10 +1774,11 @@ export function SudoActions({ caps }: { caps: string[] }) {
       <p className="mt-1 text-xs text-ink-soft">
         Use the canonical <span className="font-mono">vant_sudo_*</span> tools to check tasks, grant or revoke scopes, and request escalation. Legacy <span className="font-mono">sudo_*</span> aliases stay CLI-only. The pod checks each call and returns its answer.
       </p>
-      <label className={sudoFieldLabel}>
-        <Help text="Choose the sudo read or change to run. Change actions ask for review before they reach the pod.">
-          <span>Action</span>
-        </Help>
+      <FieldLabel
+        className={sudoFieldLabel}
+        label={<><span>Action</span></>}
+        help="Choose the sudo read or change to run. Change actions ask for review before they reach the pod."
+      >
         <select
           value={active.action}
           onChange={(event) => {
@@ -1790,36 +1792,40 @@ export function SudoActions({ caps }: { caps: string[] }) {
             <option key={item.action} value={item.action}>{item.label}</option>
           ))}
         </select>
-      </label>
-      <label className={sudoFieldLabel}>
-        <Help text="The sudo task to act on. Leave empty to use the default task when the pod allows it.">
-          <span>Task id (optional)</span>
-        </Help>
+      </FieldLabel>
+      <FieldLabel
+        className={sudoFieldLabel}
+        label={<><span>Task id (optional)</span></>}
+        help="The sudo task to act on. Leave empty to use the default task when the pod allows it."
+      >
         <input value={fields.taskId ?? ""} onChange={(e) => setField("taskId", e.target.value)} placeholder="default" className={sudoFieldInput} />
-      </label>
+      </FieldLabel>
       {active.action === "createTask" ? (
-        <label className={sudoFieldLabel}>
-          <Help text="Comma-separated scopes for the new task, such as read, write. Leave empty to create a task with no extra scopes.">
-            <span>Scopes (optional, comma separated)</span>
-          </Help>
+        <FieldLabel
+          className={sudoFieldLabel}
+          label={<><span>Scopes (optional, comma separated)</span></>}
+          help="Comma-separated scopes for the new task, such as read, write. Leave empty to create a task with no extra scopes."
+        >
           <input value={fields.scopes ?? ""} onChange={(e) => setField("scopes", e.target.value)} placeholder="read, write" className={sudoFieldInput} />
-        </label>
+        </FieldLabel>
       ) : null}
       {needsScope ? (
-        <label className={sudoFieldLabel}>
-          <Help text="One permission scope to check, grant, revoke, or escalate, such as read, write, exec, network, spawn, or admin.">
-            <span>Scope</span>
-          </Help>
+        <FieldLabel
+          className={sudoFieldLabel}
+          label={<><span>Scope</span></>}
+          help="One permission scope to check, grant, revoke, or escalate, such as read, write, exec, network, spawn, or admin."
+        >
           <input value={fields.scope ?? ""} onChange={(e) => setField("scope", e.target.value)} placeholder="read, write, exec, network, spawn, admin" className={sudoFieldInput} />
-        </label>
+        </FieldLabel>
       ) : null}
       {active.action === "escalate" ? (
-        <label className={sudoFieldLabel}>
-          <Help text="Optional plain reason for the escalation request. It is sent to the pod with the request.">
-            <span>Reason (optional)</span>
-          </Help>
+        <FieldLabel
+          className={sudoFieldLabel}
+          label={<><span>Reason (optional)</span></>}
+          help="Optional plain reason for the escalation request. It is sent to the pod with the request."
+        >
           <input value={fields.reason ?? ""} onChange={(e) => setField("reason", e.target.value)} placeholder="Why is this needed?" className={sudoFieldInput} />
-        </label>
+        </FieldLabel>
       ) : null}
       {active.confirm ? (
         <p className="mt-3 rounded border border-err/40 bg-err/10 p-2 text-xs text-err">

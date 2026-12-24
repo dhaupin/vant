@@ -36,7 +36,7 @@ docker run -d --name vant \
   -e GITHUB_TOKEN \
   -v vant-models:/app/models \
   --restart unless-stopped \
-  dhaupin/vant:latest
+  dhaupin/vant:0.8.6
 ```
 
 The default command serves without sync. To enable `vant sync`, mount a `config.ini` with `GITHUB_REPO=owner/repo` at `/app/config.ini`. The image binds all interfaces inside the container (`VANT_SERVER_BIND=0.0.0.0` and `VANT_MCP_BIND=0.0.0.0` - docker `-p` forwards to the container IP, so loopback binds inside would be unreachable); the example publishes on host loopback. Put a TLS reverse proxy in front for remote access.

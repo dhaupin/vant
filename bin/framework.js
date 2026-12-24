@@ -7,9 +7,11 @@
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'info';
 
-if (subcmd === '-h' || subcmd === '--help') {
-    console.log('Vant Framework CLI (v0.8.6) - Framework absorbed into vant.js');
-    console.log('Usage: vant framework <info|version|compute|embed>');
+if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
+    console.log('Vant Framework CLI - Framework absorbed into vant.js');
+    console.log('Usage: vant framework <info|version>');
+    console.log('  info (alias: status)  Show computeEval and embedText availability');
+    console.log('  version (alias: ver)  Show the Vant version');
     process.exit(0);
 }
 
@@ -25,8 +27,9 @@ async function run() {
     } else {
         // Unknown subcommand = refusal. The usage text alone used to exit 0,
         // so `vant framework zzz` looked like a successful run.
-        console.log('Usage: vant framework <info|version>');
-        process.exit(/^(-h|--help|help)$/.test(subcmd) ? 0 : 1);
+        console.error('Unknown subcommand: ' + subcmd + ' (try: info, version)');
+        console.error('Usage: vant framework <info|version>');
+        process.exit(2);
     }
 }
 

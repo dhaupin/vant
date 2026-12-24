@@ -28,14 +28,14 @@ const _pos = require('../lib/cli-args').positionals;
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'status';
 
-if (subcmd === '-h' || subcmd === '--help') {
+if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
     console.log(`
 Vant Habitat CLI - workspace/RLS management (lib/habitat.js)
 
 Usage:
   vant habitat status                     Workspaces, boundaries, current context
   vant habitat list                       List workspaces
-  vant habitat init <id>                  Create a workspace
+  vant habitat init <id> [--force]        Create a workspace (re-create with --force)
   vant habitat use <id>                   Switch current workspace
   vant habitat roles <ws> <userId>        Show a user's roles
   vant habitat grant <ws> <role> <userId> Assign a role (RLS)
@@ -43,7 +43,7 @@ Usage:
   vant habitat boundaries                 List boundary policies
   vant habitat can <mode> <res> <userId>  RLS decision (mode: read|write)
   vant habitat identity <agentId>         RLS subject of a spawned agent
-  vant habitat token mint <agentId>       Mint a bearer token for an agent
+  vant habitat token mint <agentId> [ttlMs]  Mint a bearer token for an agent
   vant habitat token verify <token>       Verify + show the RLS subject
   vant habitat token list                 List token lifecycle rows
   vant habitat token revoke <token|hash>  Revoke (persists)

@@ -15,7 +15,9 @@
  *   vant tools enable --grant <name>  expose an admin tool (explicit grant)
  *   vant tools disable <name>       remove an opt-in
  *
- * Every enable/disable writes an audit row (tool:tier:enable / :disable).
+ * Enable/disable writes an audit row (tool:tier:enable / :disable) for non-core
+ * tools. Enabling a core tool returns early; disabling one is refused (exit 1).
+ * Neither core case writes an audit row.
  */
 
 'use strict';
@@ -23,7 +25,7 @@
 const mcp = require('../lib/mcp');
 
 function usage(code = 2) {
-    const line = 'Usage: vant tools [list [--tier] [--json] | enable [--grant] <name> | disable <name>]';
+    const line = 'Usage: vant tools [list [--tier] [--json] | status | enable [--grant] <name> | disable <name>]';
     if (code === 0) console.log(line);
     else console.error(line);
     process.exit(code);
@@ -57,7 +59,7 @@ function printList(asJson, byTier) {
 
 function main(argv) {
     // (vant#684) --help is a success (cli-smoke and every other routed CLI).
-    if (argv.includes('--help') || argv.includes('-h')) usage(0);
+    if (argv.includes('--help') || argv.includes('-h') || argv[0] === 'help') usage(0);
     const [sub, ...rest] = argv;
     const asJson = rest.includes('--json') || argv.includes('--json');
     const grant = rest.includes('--grant') || argv.includes('--grant');

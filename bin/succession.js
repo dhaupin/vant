@@ -31,12 +31,8 @@ function _checkWrite() {
     }
 }
 
-// -h/--help
+// -h/--help and `help` route to the full help screen below.
 const args = process.argv.slice(2);
-if (args[0] === '-h' || args[0] === '--help') {
-    console.log('Usage: vant succession [status|trust <level>|log [to] [label]]');
-    process.exit(0);
-}
 // bin/succession.js - CLI for brain succession
 
 const path = require('path')
@@ -156,15 +152,15 @@ if (cmd === 'status' || !cmd) {
   const ledger = succession.logSuccession(to, label)
   console.log(`Logged succession: ${label}`)
   console.log(`Active: ${ledger.active}`)
-} else if (cmd === 'help') {
+} else if (cmd === 'help' || cmd === '-h' || cmd === '--help') {
   console.log(`
 Vant Succession - Brain version and trust management
 
 Commands:
-  vant succession status   Show current succession state
-  vant succession trust    Show/set trust level (high|medium|low|none)
-  vant succession log     Log a succession event
-  vant succession help    Show this help
+  vant succession status           Show current succession state
+  vant succession trust <level>    Set trust level (high|medium|low|none)
+  vant succession log [to] [label] Log a succession event
+  vant succession help             Show this help
 
 Trust Levels:
   high   - Trust previous brain fully, inherit all memories

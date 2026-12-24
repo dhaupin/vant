@@ -3,7 +3,7 @@ version: 0.8.6
 permalink: /getting-started/install
 layout: default
 title: Installation
-description: Install Vant every way it ships - the canon source path, the Docker posture, and the honest limits of each.
+description: Install Vant every way it ships - npm as vant-os, Docker Hub as dhaupin/vant, the source path, and the honest limits of each.
 nav_order: 13
 ---
 # Installation
@@ -12,36 +12,27 @@ Get Vant up and running in minutes. Choose your preferred method:
 
 | Method | Best For | Time | Requirements |
 |--------|----------|------|--------------|
-| [From Source](#from-source) | Quick setup | 5 min | Node.js 20.19+ (below 27), npm, Git |
+| [From npm](#from-npm) | Quick setup | 1 min | Node.js 20.19+ (below 27), npm |
 | [Docker](#docker) | Production | 1 min | Docker |
-| [AI Agent](#ai-agent-setup) | Self-setup | 2 min | GitHub token (for sync) |
+| [From Source](#from-source) | Development and pinned checkouts | 5 min | Node.js 20.19+ (below 27), npm, Git |
+| [AI Agent](#ai-agent-setup) | Self-setup | 2 min | Node.js 20.19+ (below 27), npm (GitHub token for sync) |
 
 ---
 
-## From Source
+## From npm
 
-Vant is not published as the `vant` npm package; that name is an unrelated Vue UI library. Install from the repo:
+Install Vant from npm as `vant-os`. The package installs the `vant` command. The npm package named `vant` is an unrelated Vue UI library; do not install that one.
 
 ```bash
-# Clone and install
-git clone https://github.com/dhaupin/vant.git
-cd vant
-npm ci
-
-# Put the `vant` command on your PATH (skip this and use `node bin/vant.js` instead)
-npm link
-
-# Verify installation
-vant --version
-
-# Run first-run setup (or `vant setup` for the interactive wizard)
-vant init
+npm install -g vant-os
+vant --version    # prints 0.8.6
 ```
+
+Update later with `npm install -g vant-os@latest`.
 
 ### Requirements
 - Node.js 20.19 or higher, below 27 (see the support policy below)
 - npm (comes with Node.js)
-- Git
 
 ### Node.js support policy
 
@@ -84,9 +75,33 @@ nvm use 22
 
 ---
 
+## From Source
+
+Clone the repo when you want to contribute or keep a pinned checkout. You also need Git.
+
+```bash
+# Clone and install
+git clone https://github.com/dhaupin/vant.git
+cd vant
+npm ci
+
+# Put the `vant` command on your PATH (skip this and use `node bin/vant.js` instead)
+npm link
+
+# Verify installation
+vant --version
+
+# Run the first-run wizard (or `vant setup` for the smaller config.ini wizard)
+vant init
+```
+
 ### Update Later
 
 ```bash
+# npm install
+npm install -g vant-os@latest
+
+# source checkout
 cd vant
 git pull origin main
 npm ci
@@ -98,8 +113,8 @@ npm ci
 
 ### Quick Start
 ```bash
-# Pull the image
-docker pull dhaupin/vant
+# Pull the current release image (use :latest to follow main)
+docker pull dhaupin/vant:0.8.6
 
 # Run the default all-mode image (MCP 3457 + REST 3456)
 # For sync, also mount config.ini with GITHUB_REPO set (see below).
@@ -107,14 +122,16 @@ docker run -d --name vant \
   -p 127.0.0.1:3456:3456 -p 127.0.0.1:3457:3457 \
   -e GITHUB_TOKEN=your_token \
   -v vant-models:/app/models \
-  dhaupin/vant
+  dhaupin/vant:0.8.6
 ```
+
+`0.8.6` is built from the `v0.8.6` release tag. The Docker Hub repository is [dhaupin/vant](https://hub.docker.com/r/dhaupin/vant).
 
 ### With Config File (sync target only)
 ```bash
 # vant init/setup writes config.ini (repo/branch/stegoframe record).
-# The one thing the runtime reads from it is GITHUB_REPO for
-# `vant sync` (bin/sync.js). Everything else is env vars:
+# The runtime reads GITHUB_REPO for `vant sync` (bin/sync.js) and
+# MODEL_PATH for `vant load` (bin/load.js). Everything else is env vars:
 cp config.example.ini config.ini   # set GITHUB_REPO=owner/repo
 cp .env.example .env               # put GITHUB_TOKEN here; Docker injects it via --env-file
 
@@ -124,7 +141,7 @@ docker run -d --name vant \
   --env-file .env \
   -v $(pwd)/config.ini:/app/config.ini \
   -v $(pwd)/models:/app/models \
-  dhaupin/vant
+  dhaupin/vant:0.8.6
 ```
 
 Vant's CLI does not load `.env` itself; export the variables in your shell when running from the repo (or use `set -a; . ./.env; set +a`). Docker's `--env-file` loads the file for the container.
@@ -149,7 +166,7 @@ volumes:
   vant-models:
 ```
 
-For sync, create `config.ini` with `GITHUB_REPO=owner/repo` before starting; the repo compose file also includes an optional Telegram bot.
+The repo compose file uses `:latest` to track main; use `dhaupin/vant:0.8.6` to pin this release. For sync, create `config.ini` with `GITHUB_REPO=owner/repo` before starting; the repo compose file also includes an optional Telegram bot.
 
 ```bash
 # Start
@@ -184,12 +201,11 @@ For AI agents that need to self-configure:
 # Set the sync token in the environment
 export GITHUB_TOKEN=ghp_xxxxxxxxxxxx
 
-# Clone, configure, start
-git clone https://github.com/dhaupin/vant.git && cd vant
-npm ci
-node bin/vant.js init --yes
+# Install, configure, start
+npm install -g vant-os
+vant init --yes
 # Set GITHUB_REPO=your-username/your-brain-repo in config.ini for sync
-node bin/vant.js start
+vant start
 ```
 
 For sync, `GITHUB_REPO` belongs in `config.ini` and `GITHUB_TOKEN` must be exported in the shell; `vant health` reports local config warnings, but it does not test GitHub connectivity.
@@ -204,14 +220,14 @@ For AI agents, copy this prompt to set up Vant automatically:
 Set up Vant (https://github.com/dhaupin/vant) as my persistent brain.
 
 Steps to run:
-- Clone: git clone https://github.com/dhaupin/vant.git && cd vant
-- Configure: cp config.example.ini config.ini && cp .env.example .env
+- Install: npm install -g vant-os
+- Configure: vant init --yes (writes config.ini and a 0600 .env skeleton)
 - Edit config.ini with GITHUB_REPO=your-username/your-repo (this is what
-  `vant sync` reads - the one runtime consumer; other settings go in .env)
+  `vant sync` reads; `vant load` also reads MODEL_PATH; other settings go in .env)
 - Add GITHUB_TOKEN to .env, then export it in your shell (Vant does not
   load .env automatically; Docker can pass --env-file)
-- Test: node bin/vant.js qc
-- Start: node bin/vant.js start
+- Test: vant qc
+- Start: vant start
 ```
 
 ### Environment Variables
@@ -228,7 +244,7 @@ Steps to run:
 
 Give this to your AI agent to self-configure:
 
-> "Set up Vant (https://github.com/dhaupin/vant) as my persistent brain. Clone the repo, set GITHUB_REPO in config.ini, export GITHUB_TOKEN, then run `vant start` to begin."
+> "Set up Vant (https://github.com/dhaupin/vant) as my persistent brain. Install it with `npm install -g vant-os`, set GITHUB_REPO in config.ini, export GITHUB_TOKEN, then run `vant start` to begin."
 
 See also: [Quick Start](/vant/getting-started/quick-start)
 
@@ -260,7 +276,7 @@ You should see `vant --version` print `0.8.6` (the exact semver, no prefix), `va
 
 ### "vant: command not found"
 
-Vant is not published as the `vant` npm package (that name is an unrelated Vue UI library). From the repo, use:
+Install the package with `npm install -g vant-os`. The npm package named `vant` is an unrelated Vue UI library, so it will not give you this command. Check that your npm global bin directory is on PATH (`npm prefix -g`). From a source checkout, use:
 
 ```bash
 node bin/vant.js --version
@@ -309,10 +325,10 @@ nvm use 22
 ```bash
 # Clean up and retry
 docker system prune -a
-docker pull dhaupin/vant
+docker pull dhaupin/vant:0.8.6
 
 # Check if container starts
-docker run --rm dhaupin/vant node bin/vant.js health
+docker run --rm dhaupin/vant:0.8.6 node bin/vant.js health
 ```
 
 ---

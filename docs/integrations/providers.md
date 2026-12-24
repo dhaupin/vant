@@ -106,7 +106,7 @@ The `lib/branch.js` module now automatically uses providers:
 const branch = require('./lib/branch');
 
 const status = await branch.status();
-console.log(status.provider); // 'github', 'gitlab', 'bitbucket', or 'cli'
+console.log(status.provider); // 'github', 'gitlab', 'bitbucket', 'gitea', 'selfhosted', or 'cli'
 
 const pr = await branch.createPR({
   source: 'agents/my-agent',
@@ -132,7 +132,6 @@ const pr = await branch.createPR({
 | `createPR(options)` | Create PR/MR |
 | `getPRStatus(id)` | Get PR status |
 | `getRepoInfo()` | Get repo info |
-| `updateAvatar(path)` | Update profile picture |
 
 ## Fallback Behavior
 

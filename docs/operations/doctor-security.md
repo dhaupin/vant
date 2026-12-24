@@ -37,7 +37,7 @@ The CLI also exits `1` when the brain layout is read-only or the Node version is
 Three facts print above the checks, because each can drift silently and none is a hardening verdict on its own: the brain layout the tree was written for, the Node support verdict, and the mycelium pin.
 
 ```text
-mycelium: pinned fb451ee  bytes: MYCS3 (reads MYCS1/MYCS2/MYCS3) / MYCD3 (reads MYCD1/MYCD2)  wire: contract 2
+mycelium: pinned 2584986  bytes: MYCS3 (reads MYCS1/MYCS2/MYCS3) / MYCD3 (reads MYCD1/MYCD2)  wire: contract 2
 sidecar: not contacted (doctor opens no sockets) - a vector search reads its live contract
 ```
 

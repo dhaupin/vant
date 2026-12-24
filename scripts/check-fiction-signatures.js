@@ -5,9 +5,9 @@
  * The wrong-claims that this project has actually caught in docs, help
  * text, and the lander — repeatedly — are now gates, not memories:
  *
- *   1. `npm install -g vant`   — the vant npm package is an unrelated
- *                                 Vue UI library (caught 4x: docs x9,
- *                                 README, lander x2, and origin PRD)
+ *   1. bare `npm install -g vant` — the vant npm package is an unrelated
+ *                                 Vue UI library. Vant ships as `vant-os`,
+ *                                 so the -os form is the real command.
  *   2. "max 4 agents"          — folklore with no enforcing code; the
  *                                 real quota is dynamic (_getMaxAgents,
  *                                 agents.maxAgents default 10)
@@ -54,8 +54,8 @@ const ROOT = path.resolve(__dirname, '..');
 
 // signature: [regex, human explanation]
 const SIGNATURES = [
-    [/npm\s+install\s+(-g|--global)\s+vant/i,
-     'the vant npm package is an unrelated Vue UI library (install = clone + npm ci)'],
+    [/npm\s+install\s+(-g|--global)\s+vant(?!-os\b)/i,
+     'the bare vant npm package is an unrelated Vue UI library (Vant ships as vant-os: npm install -g vant-os, or clone + npm ci)'],
     [/max\s+4\s+agents|up\s+to\s+4\s+(concurrent\s+)?agents|4\s+agents\s+max|\(you\s+\+\s+3\s+coworkers\)|you\s+\+\s+3\s+workers/i,
      'the "max 4 agents" folklore — real quota is dynamic: agents.maxAgents, default 10 (lib/agents/core.js _getMaxAgents)'],
     [/lib\/framework\.js/i,

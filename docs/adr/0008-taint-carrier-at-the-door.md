@@ -40,7 +40,7 @@ A caller that receives a tainted value must decide what to do with it, and the s
 ## Evidence
 
 - `lib/taint.js` line 62: the symbol marker; line 65 the own-property carrier key; line 222 `markInPlace`; line 248 `verify`; line 315 `fromFetch`.
-- `lib/mcp.js` line 7072: `_carryTaint` wraps a tainted tool result; line 7089 builds the carrier, and line 7043 applies it at the door.
+- `lib/mcp.js` line 7212: `_carryTaint` wraps a tainted tool result; line 7229 builds the carrier, and line 7183 applies it at the door.
 - `lib/memory.js` line 111: `_attachTaint` re-attaches the marker on a read; line 591 records provenance on a remember; line 1046 records it on a state write.
 - `tests/taint-authority.test.js`: the pins, including the in-place deletion pin (T5) and the wire pin (T12).
 - `docs/security/taint.md` line 87: the five unmarked seams, stated as a gap (the list starts at line 89).

@@ -22,7 +22,7 @@ All store operations run through the memory command:
 vant memory state <key> <value>
 ```
 
-Sets a key-value pair. The value is cached in memory and written to the brain as `state/<key>.json.md`, so it survives a restart. The default TTL is 7 days unless you pass `ttl` or `expiresAt`; durable rows never expire.
+Sets a key-value pair. The value is cached in memory and written to the brain as `state/<key>.json.md`, so it survives a restart. The default TTL is 7 days; durable rows never expire.
 
 ```bash
 vant memory recall <key>
@@ -67,7 +67,7 @@ await state('build-count', 42);
 await recall('build-count');   // 42
 ```
 
-TTL is an options object on the lib side (there is no CLI flag):
+TTL is an options object on the lib side. `vant learn` and `vant remember` accept `--ttl <ms>`; the `vant memory` command has no `--ttl` flag:
 
 ```javascript
 await state('session-token', 'abc', { ttl: 3600000 });

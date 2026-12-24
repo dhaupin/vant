@@ -76,7 +76,7 @@ function _checkWrite(operation) {
 const args = process.argv.slice(2);
 const sub = args[0];
 
-if (sub === '-h' || sub === '--help' || !sub) {
+if (sub === '-h' || sub === '--help' || sub === 'help' || !sub) {
     console.log(`
 Vant Carrier CLI — the lane surface (roster, plates, encode/decode)
 
@@ -90,7 +90,7 @@ Usage:
 Examples:
   vant carrier list
   vant carrier plate plc-press full-object --prefix "+PRESS " --suffix " END"
-  echo '{"id":"abc","tr":"tr/1",...}' | node bin/vant.js carrier encode json
+  echo '{"id":"abc","tr":"tr/1",...}' | vant carrier encode json
 `);
     // (usability pass) A bare `vant carrier` printed usage and exited 1 -
     // a runtime-failure code for what is a missing required verb, so

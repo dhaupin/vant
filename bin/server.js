@@ -51,7 +51,7 @@ for (let i = 0; i < args.length; i++) {
         options.allowInsecure = true;
     } else if (arg === '--auth' || arg === '-a') {
         options.authRequired = true;
-    } else if (arg === '-h' || arg === '--help') {
+    } else if (arg === '-h' || arg === '--help' || arg === 'help') {
         showHelp();
         process.exit(0);
     }
@@ -72,16 +72,18 @@ Options:
   -k, --key <path>    TLS key path
   -i, --insecure      Allow plaintext HTTP off loopback (explicit opt-in;
                       loopback binds allow HTTP by default)
-  -a, --auth          Require API key
+  -a, --auth          Require API key in the x-api-key header
 
 Environment:
   VANT_SERVER_PORT       Server port
   VANT_SERVER_BIND       Bind address
   VANT_SERVER_CERT      TLS certificate path
   VANT_SERVER_KEY       TLS key path
-  VANT_SERVER_INSECURE  Allow HTTP (set to 1)
+  VANT_SERVER_INSECURE  Allow plaintext HTTP off loopback (set to 1)
   VANT_SERVER_AUTH_REQUIRED  Require API key
-  VANT_API_KEY          API key for authentication
+  VANT_SERVER_CORS_ORIGINS   Allowed browser origins (comma-separated; default none)
+  VANT_AUTH_KEY          API key for authentication
+                         (VANT_API_KEY and VANT_MCP_API_KEY are deprecated aliases)
 
 Examples:
   # Development (loopback, plaintext allowed by default)
@@ -96,12 +98,16 @@ Examples:
   VANT_SERVER_BIND=0.0.0.0 vant server --insecure
 
   # Remote with auth
-  VANT_SERVER_AUTH_REQUIRED=1 VANT_API_KEY=mykey vant server
+  VANT_SERVER_AUTH_REQUIRED=1 VANT_AUTH_KEY=mykey vant server
+
+  # Require auth with the CLI flag; clients send x-api-key
+  vant server --auth
 
 Endpoints:
-  GET /tools  - List available tools
-  GET /health - Server health
-  POST /call  - Call tool (JSON-RPC)
+  GET /health            Liveness probe (add ?deep=1 for the health report)
+  POST /call             Run a tool ({tool, args} or JSON-RPC tools/call)
+  GET /tools             Retired (410 Gone); use the MCP door for the tool list
+  GET /mcp, /islands     Status aliases for this face
 `);
 }
 

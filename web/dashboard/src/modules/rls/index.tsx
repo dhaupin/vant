@@ -6,6 +6,7 @@ import { EmptyState, PanelSkeleton } from "../../frame/ui";
 import { Help } from "../../frame/Tooltip";
 import { plainGeometryAddress } from "../../lib/plain-display";
 import { HABITAT_ACTIONS, HabitatActionPanel } from "../habitats/actions";
+import { FieldLabel } from "../../frame/FieldLabel";
 
 /**
  * Module: rls. Row-level-security view (prd-web.md modules 25/32):
@@ -455,17 +456,18 @@ function AgentLookup({ enabled }: { enabled: boolean }) {
       ) : (
         <>
           <div className="mt-3 flex flex-wrap items-end gap-2">
-            <label className="min-w-0 flex-1 text-xs text-ink-soft">
-              <Help text="The agent ID shown in the Agents roster or returned when the agent was provisioned.">
-                Agent ID
-              </Help>
+            <FieldLabel
+              className="min-w-0 flex-1 text-xs text-ink-soft"
+              label={<>Agent ID</>}
+              help="The agent ID shown in the Agents roster or returned when the agent was provisioned."
+            >
               <input
                 value={agentId}
                 onChange={(e) => setAgentId(e.target.value)}
                 placeholder="e.g. agent-1"
                 className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink"
               />
-            </label>
+            </FieldLabel>
             <button
               type="button"
               onClick={() => void lookup()}
@@ -607,21 +609,23 @@ function AccessCheck({ enabled }: { enabled: boolean }) {
       ) : (
         <>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
-            <label className="text-xs text-ink-soft">
-              <Help text="The resource name to test, for example _brain:identity or _island:notes.">
-                Resource
-              </Help>
+            <FieldLabel
+              className="text-xs text-ink-soft"
+              label={<>Resource</>}
+              help="The resource name to test, for example _brain:identity or _island:notes."
+            >
               <input
                 value={resource}
                 onChange={(e) => setResource(e.target.value)}
                 placeholder="e.g. _brain:identity"
                 className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink"
               />
-            </label>
-            <label className="text-xs text-ink-soft">
-              <Help text="Choose read or write. The pod checks the matching readableBy or writableBy rule.">
-                Mode
-              </Help>
+            </FieldLabel>
+            <FieldLabel
+              className="text-xs text-ink-soft"
+              label={<>Mode</>}
+              help="Choose read or write. The pod checks the matching readableBy or writableBy rule."
+            >
               <select
                 value={mode}
                 onChange={(e) => setMode(e.target.value === "write" ? "write" : "read")}
@@ -630,11 +634,12 @@ function AccessCheck({ enabled }: { enabled: boolean }) {
                 <option value="read">Read</option>
                 <option value="write">Write</option>
               </select>
-            </label>
-            <label className="text-xs text-ink-soft sm:col-span-2">
-              <Help text="Optional JSON object with roles, workspace, or other context fields. A declared context is not a verified identity; leave it empty to check the current caller.">
-                Context (optional JSON object)
-              </Help>
+            </FieldLabel>
+            <FieldLabel
+              className="text-xs text-ink-soft sm:col-span-2"
+              label={<>Context (optional JSON object)</>}
+              help="Optional JSON object with roles, workspace, or other context fields. A declared context is not a verified identity; leave it empty to check the current caller."
+            >
               <textarea
                 value={contextInput}
                 onChange={(e) => setContextInput(e.target.value)}
@@ -642,7 +647,7 @@ function AccessCheck({ enabled }: { enabled: boolean }) {
                 placeholder='{"roles":["viewer"],"workspace":"default"}'
                 className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 font-mono text-xs text-ink"
               />
-            </label>
+            </FieldLabel>
           </div>
           <button
             type="button"

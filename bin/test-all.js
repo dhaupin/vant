@@ -45,7 +45,7 @@ function test(name, cmd, check, allowNonZero) {
 }
 
 async function main() {
-    if (process.argv.slice(2).includes('-h') || process.argv.slice(2).includes('--help')) {
+    if (process.argv.slice(2).some(a => a === '-h' || a === '--help' || a === 'help')) {
         console.log(`
 Vant Comprehensive Test - 17-check CLI self-test
 

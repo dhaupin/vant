@@ -105,26 +105,28 @@ Vant Islands - Componentized Brain Boot
 Boot Vant as a componentized brain with lazy-loaded islands.
 
 Usage:
-  node bin/islands-boot.js [--prompt <text>] [--island <name>] [--list]
+  vant islands-boot [--prompt <text>] [--island <name>] [--list]
+  vant islands-boot --create <name> | --delete <name> | --enable <name> | --disable <name>
 
-Commands:
-  --prompt=<text>    Prompt context for auto-hydration
-  --island=<name>    Hydrate specific island
-  --list            List all islands
-  --create=<name>   Create new island (NEW!)
-  --delete=<name>  Delete island (NEW!)
-  --enable=<name>  Enable island (NEW!)
-  --disable=<name> Disable island (NEW!)
+Options:
+  --prompt <text>    Prompt context for auto-hydration (also --prompt=<text>)
+  --island <name>    Hydrate one island (also --island=<name>)
+  --list             List all islands
+  --create <name>    Create a static island (use vant islands create for triggers)
+  --delete <name>    Delete an island
+  --enable <name>    Enable an island
+  --disable <name>   Disable an island
+  -h, --help         Show this help
 
 Examples:
-  # Create new island
-  node bin/islands-boot.js --create my-island --triggers "test"
+  # Create a static island
+  vant islands-boot --create my-island
 
-  # Delete island  
-  node bin/islands-boot.js --delete old-island
+  # Delete an island
+  vant islands-boot --delete old-island
 
   # List islands
-  node bin/islands-boot.js --list
+  vant islands-boot --list
 
 Architecture:
   - Static: identity, learnings, decisions (always loaded)

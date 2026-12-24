@@ -8,7 +8,8 @@
  *   vant leisure pursued <id|want> [--note]    Mark a want as pursued (play happened)
  *   vant leisure forget <id|want>              Remove a want (the agent changed)
  *   vant leisure suggest                       What to do with a free moment
- *   vant leisure pursue <want> [--duration <dur>]  DO a want — one-shot, or stretched
+ *   vant leisure pursue <want> [--duration <dur>] [--slice <dur>]
+ *                                              DO a want — one-shot, or stretched
  *                                              across wall-clock time via tempo slices
  *   vant leisure status                        Ledger summary (brain, counts, history)
  *
@@ -43,8 +44,11 @@ Usage:
   vant leisure pursued <id|want> [--note <text>]  Mark pursued (play happened)
   vant leisure forget <id|want>                   Remove a want (you changed)
   vant leisure suggest                            Top suggestion for a free moment
-  vant leisure pursue <want> [--duration <dur>]   DO a want (one-shot or stretched)
+  vant leisure pursue <want> [--duration <dur>] [--slice <dur>]
+                                                  DO a want (one-shot or stretched)
   vant leisure status                             Ledger summary
+
+  --duration stretches a pursuit across wall-clock time; --slice sets its slice length.
 
 Persistence: models/private/<brain>/.leisure.json — per-brain (the
 .audit.json precedent), crash-safe, isolated (a broken play engine never

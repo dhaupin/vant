@@ -11,6 +11,7 @@ import {
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
 import { Help } from "../../frame/Tooltip";
 import { actionResult } from "../../lib/action-result";
+import { CheckboxLabel, FieldLabel } from "../../frame/FieldLabel";
 
 /**
  * Module: schedules. Read and manage the pod's timer jobs.
@@ -275,21 +276,23 @@ export function ScheduleForm({
         run a command or task. Use the pod host CLI for real jobs.
       </p>
       <form className="mt-3 grid gap-3 sm:grid-cols-3" onSubmit={submit}>
-        <label className="text-xs font-medium text-ink-soft">
-          <Help text="A unique name for the timer, up to 100 characters. It identifies the job in the list and in cron_run and cron_cancel calls.">
-            <span>Job ID</span>
-          </Help>
+        <FieldLabel
+          className="text-xs font-medium text-ink-soft"
+          label={<><span>Job ID</span></>}
+          help="A unique name for the timer, up to 100 characters. It identifies the job in the list and in cron_run and cron_cancel calls."
+        >
           <input
             value={id}
             onChange={(event) => setId(event.target.value)}
             placeholder="nightly-check"
             className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm"
           />
-        </label>
-        <label className="text-xs font-medium text-ink-soft">
-          <Help text="Whole milliseconds between runs, from 1000 to 86400000. For example, 60000 is one minute.">
-            <span>Interval (ms)</span>
-          </Help>
+        </FieldLabel>
+        <FieldLabel
+          className="text-xs font-medium text-ink-soft"
+          label={<><span>Interval (ms)</span></>}
+          help="Whole milliseconds between runs, from 1000 to 86400000. For example, 60000 is one minute."
+        >
           <input
             value={intervalText}
             onChange={(event) => setIntervalText(event.target.value)}
@@ -297,17 +300,18 @@ export function ScheduleForm({
             placeholder="60000"
             className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm"
           />
-        </label>
-        <label className="flex items-end gap-2 pb-1 text-xs font-medium text-ink-soft">
+        </FieldLabel>
+        <CheckboxLabel
+          className="flex items-end gap-2 pb-1 text-xs font-medium text-ink-soft"
+          label={<><span>Start enabled</span></>}
+          help="When checked, the timer starts enabled. Uncheck to create it paused."
+        >
           <input
             type="checkbox"
             checked={enabled}
             onChange={(event) => setEnabled(event.target.checked)}
           />
-          <Help text="When checked, the timer starts enabled. Uncheck to create it paused.">
-            <span>Start enabled</span>
-          </Help>
-        </label>
+        </CheckboxLabel>
         <Help text="Creates the timer with cron_schedule in this pod process. The answer or refusal appears below.">
           <button
             type="submit"

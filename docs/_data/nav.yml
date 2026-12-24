@@ -56,6 +56,27 @@
   - title: "Runbook: Audit and Incident"
     url: /vant/dashboard/runbook-incident
 
+- title: Essential
+  items:
+  - title: Overview
+    url: /vant/essential/
+  - title: Architecture
+    url: /vant/essential/architecture
+  - title: Boot
+    url: /vant/essential/boot
+  - title: Knowledge Base Browser
+    url: /vant/essential/onboard
+  - title: Islands
+    url: /vant/essential/islands
+  - title: Extensibility
+    url: /vant/essential/extensibility
+  - title: Custom Island
+    url: /vant/essential/custom-island
+  - title: Manual Brain
+    url: /vant/essential/manual-brain
+  - title: Sudo & Escalation
+    url: /vant/essential/sudo
+
 - title: Memory
   items:
   - title: Overview
@@ -118,27 +139,6 @@
   - title: Federation
     url: /vant/multi-agent/federation
 
-- title: Essential
-  items:
-  - title: Overview
-    url: /vant/essential/
-  - title: Architecture
-    url: /vant/essential/architecture
-  - title: Boot
-    url: /vant/essential/boot
-  - title: Knowledge Base Browser
-    url: /vant/essential/onboard
-  - title: Islands
-    url: /vant/essential/islands
-  - title: Extensibility
-    url: /vant/essential/extensibility
-  - title: Custom Island
-    url: /vant/essential/custom-island
-  - title: Manual Brain
-    url: /vant/essential/manual-brain
-  - title: Sudo & Escalation
-    url: /vant/essential/sudo
-
 - title: Integrations
   items:
   - title: Overview
@@ -168,110 +168,110 @@
   items:
   - title: Overview
     url: /vant/operations/
-  - title: Health
-    url: /vant/operations/health
+  - title: Agora
+    url: /vant/operations/agora
+  - title: Audit Anchor
+    url: /vant/operations/audit-anchor
+  - title: Automation
+    url: /vant/operations/automation
+  - title: Backups
+    url: /vant/operations/backups
+  - title: Brain Integrity
+    url: /vant/operations/brain-integrity
+  - title: Bulkheads
+    url: /vant/operations/bulkheads
+  - title: Cache
+    url: /vant/operations/cache
+  - title: Cache Bounds
+    url: /vant/operations/bounds
+  - title: Chain Witness
+    url: /vant/operations/chain-witness
+  - title: CI
+    url: /vant/operations/ci
+  - title: Clock
+    url: /vant/operations/clock
+  - title: Coverage Floor
+    url: /vant/testing/coverage-floor
+  - title: Crashtest Coverage
+    url: /vant/operations/crashtest-coverage
+  - title: Cron
+    url: /vant/operations/cron
+  - title: Docker Hardening
+    url: /vant/operations/docker-hardening
   - title: Doctor Security
     url: /vant/operations/doctor-security
-  - title: Posture Metrics
-    url: /vant/operations/posture-metrics
+  - title: Events
+    url: /vant/operations/events
+  - title: Federation Playbooks
+    url: /vant/operations/federation-playbooks
+  - title: Health
+    url: /vant/operations/health
   - title: Incident Response
     url: /vant/operations/incident-response
+  - title: Layout Downgrade
+    url: /vant/operations/downgrade
+  - title: Limits
+    url: /vant/operations/limits
+  - title: Locks
+    url: /vant/operations/locks
+  - title: Log Bounds
+    url: /vant/operations/logs
+  - title: Log Redaction and Retention
+    url: /vant/operations/log-retention
+  - title: Mutation Gate
+    url: /vant/testing/mutation
+  - title: Network
+    url: /vant/operations/network
+  - title: Notices
+    url: /vant/operations/notices
+  - title: Posture Metrics
+    url: /vant/operations/posture-metrics
+  - title: QoS
+    url: /vant/operations/qos
+  - title: Relay
+    url: /vant/operations/relay
+  - title: Relay Playbook
+    url: /vant/operations/relay-playbook
+  - title: Release
+    url: /vant/operations/release
+  - title: Release Cache
+    url: /vant/operations/release-cache
+  - title: Release Checklist
+    url: /vant/operations/release-checklist
+  - title: Release Signing
+    url: /vant/operations/release-signing
+  - title: Replay Watermark
+    url: /vant/operations/replay-watermark
+  - title: Restore Verification
+    url: /vant/operations/restore-verification
   - title: "Runbook: Corrupted Brain"
     url: /vant/operations/runbook-brain-corruption
   - title: "Runbook: Lost Key"
     url: /vant/operations/runbook-key-loss
   - title: "Runbook: Mesh Split"
     url: /vant/operations/runbook-mesh-split
-  - title: Backups
-    url: /vant/operations/backups
-  - title: Restore Verification
-    url: /vant/operations/restore-verification
-  - title: Release
-    url: /vant/operations/release
-  - title: Release Checklist
-    url: /vant/operations/release-checklist
-  - title: Release Signing
-    url: /vant/operations/release-signing
   - title: SBOM
     url: /vant/operations/sbom
-  - title: Limits
-    url: /vant/operations/limits
-  - title: Timeout budgets
-    url: /vant/operations/timeout-budget
-  - title: Docker Hardening
-    url: /vant/operations/docker-hardening
-  - title: Web Frontend Headers
-    url: /vant/operations/web-headers
-  - title: Audit Anchor
-    url: /vant/operations/audit-anchor
-  - title: Chain Witness
-    url: /vant/operations/chain-witness
-  - title: Replay Watermark
-    url: /vant/operations/replay-watermark
-  - title: Layout Downgrade
-    url: /vant/operations/downgrade
-  - title: Storage
-    url: /vant/operations/storage
-  - title: Brain Integrity
-    url: /vant/operations/brain-integrity
-  - title: Locks
-    url: /vant/operations/locks
-  - title: Clock
-    url: /vant/operations/clock
-  - title: Sync
-    url: /vant/operations/sync
-  - title: Automation
-    url: /vant/operations/automation
-  - title: Cron
-    url: /vant/operations/cron
-  - title: Events
-    url: /vant/operations/events
-  - title: CI
-    url: /vant/operations/ci
-  - title: Testing
-    url: /vant/operations/testing
-  - title: Crashtest Coverage
-    url: /vant/operations/crashtest-coverage
-  - title: Test Quarantine
-    url: /vant/testing/quarantine
-  - title: Mutation Gate
-    url: /vant/testing/mutation
-  - title: Coverage Floor
-    url: /vant/testing/coverage-floor
-  - title: QoS
-    url: /vant/operations/qos
-  - title: Bulkheads
-    url: /vant/operations/bulkheads
-  - title: Network
-    url: /vant/operations/network
-  - title: Cache
-    url: /vant/operations/cache
-  - title: Cache Bounds
-    url: /vant/operations/bounds
-  - title: Log Bounds
-    url: /vant/operations/logs
-  - title: Log Redaction and Retention
-    url: /vant/operations/log-retention
-  - title: Release Cache
-    url: /vant/operations/release-cache
-  - title: Agora
-    url: /vant/operations/agora
-  - title: Notices
-    url: /vant/operations/notices
-  - title: Settlement
-    url: /vant/operations/settlement
-  - title: Steward Runbook
-    url: /vant/operations/steward-runbook
-  - title: Federation Playbooks
-    url: /vant/operations/federation-playbooks
-  - title: Relay
-    url: /vant/operations/relay
-  - title: Relay Playbook
-    url: /vant/operations/relay-playbook
   - title: Scenario Playbook
     url: /vant/operations/scenario-playbook
+  - title: Settlement
+    url: /vant/operations/settlement
   - title: Skills Marketplace Playbook
     url: /vant/operations/skills-marketplace
+  - title: Steward Runbook
+    url: /vant/operations/steward-runbook
+  - title: Storage
+    url: /vant/operations/storage
+  - title: Sync
+    url: /vant/operations/sync
+  - title: Test Quarantine
+    url: /vant/testing/quarantine
+  - title: Testing
+    url: /vant/operations/testing
+  - title: Timeout budgets
+    url: /vant/operations/timeout-budget
+  - title: Web Frontend Headers
+    url: /vant/operations/web-headers
 
 - title: Security
   items:
@@ -381,61 +381,6 @@
   - title: Round Receipt Template
     url: /vant/security/rounds/template
 
-- title: Architecture Decisions
-  items:
-  - title: Index
-    url: /vant/adr
-  - title: 0001 Fail-closed capability gate
-    url: /vant/adr/0001-fail-closed-capability-gate
-  - title: 0002 Delegation attenuation
-    url: /vant/adr/0002-delegation-attenuation
-  - title: 0003 Taint authority
-    url: /vant/adr/0003-taint-authority
-  - title: 0004 Network wall per hop
-    url: /vant/adr/0004-network-wall-per-hop
-  - title: 0005 Audit head MAC and anchor
-    url: /vant/adr/0005-audit-head-mac-and-anchor
-  - title: 0006 One version truth
-    url: /vant/adr/0006-one-version-truth
-  - title: 0007 Key separation
-    url: /vant/adr/0007-key-separation-by-purpose
-  - title: 0008 Taint carrier at the door
-    url: /vant/adr/0008-taint-carrier-at-the-door
-  - title: 0009 Fail-closed clock
-    url: /vant/adr/0009-fail-closed-clock
-  - title: 0010 Quarantine with a clock
-    url: /vant/adr/0010-quarantine-with-a-clock
-  - title: Template
-    url: /vant/adr/template
-
-- title: Advanced
-  items:
-  - title: Overview
-    url: /vant/advanced/
-  - title: Search Architecture
-    url: /vant/advanced/search-architecture
-  - title: Rerank
-    url: /vant/advanced/rerank
-  - title: Efficiency
-    url: /vant/advanced/efficiency
-  - title: Audit & Compliance
-    url: /vant/advanced/audit
-  - title: NSC9 Spec
-    url: /vant/advanced/nsc9-spec
-  - title: Voice & Style
-    url: /vant/advanced/style
-  - title: Release Process
-    url: /vant/advanced/release
-  - title: Troubleshooting
-    url: /vant/advanced/troubleshooting
-  - title: Agent Contributors
-    url: /vant/advanced/agent-contributors
-
-- title: Conformance
-  items:
-  - title: Evidence Bundle
-    url: /vant/conformance/evidence-bundle
-
 - title: Reference
   items:
   - title: Overview
@@ -500,6 +445,61 @@
     url: /vant/reference/era
   - title: CHANGELOG
     url: https://github.com/dhaupin/vant/blob/main/CHANGELOG.md
+
+- title: Architecture Decisions
+  items:
+  - title: Index
+    url: /vant/adr
+  - title: 0001 Fail-closed capability gate
+    url: /vant/adr/0001-fail-closed-capability-gate
+  - title: 0002 Delegation attenuation
+    url: /vant/adr/0002-delegation-attenuation
+  - title: 0003 Taint authority
+    url: /vant/adr/0003-taint-authority
+  - title: 0004 Network wall per hop
+    url: /vant/adr/0004-network-wall-per-hop
+  - title: 0005 Audit head MAC and anchor
+    url: /vant/adr/0005-audit-head-mac-and-anchor
+  - title: 0006 One version truth
+    url: /vant/adr/0006-one-version-truth
+  - title: 0007 Key separation
+    url: /vant/adr/0007-key-separation-by-purpose
+  - title: 0008 Taint carrier at the door
+    url: /vant/adr/0008-taint-carrier-at-the-door
+  - title: 0009 Fail-closed clock
+    url: /vant/adr/0009-fail-closed-clock
+  - title: 0010 Quarantine with a clock
+    url: /vant/adr/0010-quarantine-with-a-clock
+  - title: Template
+    url: /vant/adr/template
+
+- title: Advanced
+  items:
+  - title: Overview
+    url: /vant/advanced/
+  - title: Search Architecture
+    url: /vant/advanced/search-architecture
+  - title: Rerank
+    url: /vant/advanced/rerank
+  - title: Efficiency
+    url: /vant/advanced/efficiency
+  - title: Audit & Compliance
+    url: /vant/advanced/audit
+  - title: NSC9 Spec
+    url: /vant/advanced/nsc9-spec
+  - title: Voice & Style
+    url: /vant/advanced/style
+  - title: Release Process
+    url: /vant/advanced/release
+  - title: Troubleshooting
+    url: /vant/advanced/troubleshooting
+  - title: Agent Contributors
+    url: /vant/advanced/agent-contributors
+
+- title: Conformance
+  items:
+  - title: Evidence Bundle
+    url: /vant/conformance/evidence-bundle
 
 - title: Whitepaper
   items:

@@ -33,6 +33,16 @@ const config = require('../lib/config');
 const OPERATOR_DEFAULT = ['read', 'write', 'spawn', 'execute'];
 const CAP_DEFAULT = ['canWrite', 'canSpawn', 'canRead'];
 
+const USAGE = `Vant Org CLI
+
+Usage:
+  vant org grant [--scopes a,b,c] [--capabilities x,y] [--session-only] [--persist]  Grant operator scopes+caps (persists unless --session-only; --persist also writes the durable grants ledger)
+  vant org status                                        Show sandbox scopes/caps + persisted config
+  vant org config --set-operator-scopes a,b,c            Persist default grant scopes
+  vant org config --set-operator-caps canRead,canWrite   Persist default grant capabilities
+  vant org demo                                          Run a full org→dept→team→role→spawn→assign flow
+`;
+
 // (pass 123) Active brain of record: config.currentBrainName() honors
 // VANT_BRAIN (the env a scoped agent/session runs under);
 // brain.getCurrentBrain() ignores that env entirely, so a scoped
@@ -65,6 +75,13 @@ function exitAfterFlush(code) {
 async function main() {
     const args = process.argv.slice(2);
     const cmd = args[0] || 'status';
+
+    // Help must answer before any branch runs. `vant org grant --help` used
+    // to fall into the grant path and persist operator capabilities.
+    if (args.includes('--help') || args.includes('-h') || cmd === 'help' || args[1] === 'help') {
+        console.log(USAGE);
+        return;
+    }
 
     // Operator scopes persist in the CURRENT brain's config.json (see 'config'
     // below); reads must go through the brain-scoped get() or they only see
@@ -291,19 +308,11 @@ async function main() {
         return;
     }
 
-    console.log(`Vant Org CLI
-
-Usage:
-  vant org grant [--scopes a,b,c] [--capabilities x,y] [--session-only] [--persist]  Grant operator scopes+caps (persists unless --session-only; --persist also writes the durable grants ledger)
-  vant org status                                        Show sandbox scopes/caps + persisted config
-  vant org config --set-operator-scopes a,b,c            Persist default grant scopes
-  vant org config --set-operator-caps canRead,canWrite   Persist default grant capabilities
-  vant org demo                                          Run a full org→dept→team→role→spawn→assign flow
-`);
+    console.log(USAGE);
     // The trailing usage is the UNKNOWN-subcommand path (bare `org` defaults to
     // status and returns above). It used to exit 0, so a typo reported success;
-    // help answers 0, anything else is a refusal.
-    process.exit(/^(-h|--help|help)$/.test(cmd) ? 0 : 1);
+    // help is answered above with exit 0, anything else is a refusal.
+    process.exit(1);
 }
 
 main().catch(e => { console.error('org:', e.message); process.exit(1); });

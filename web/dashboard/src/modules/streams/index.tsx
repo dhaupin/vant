@@ -6,6 +6,7 @@ import { AppLink } from "../../frame/AppLink";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
 import { actionResult, type ActionResult, type ActionResultOptions } from "../../lib/action-result";
 import { Help } from "../../frame/Tooltip";
+import { FieldLabel } from "../../frame/FieldLabel";
 
 /**
  * Module: streams (read views + operator queue actions).
@@ -626,15 +627,18 @@ function StreamLookup({
           void inspect(name);
         }}
       >
-        <label className="min-w-0 flex-1 text-xs font-medium">
-          <Help text="Exact queue name to inspect, for example forumpub. An unknown name answers zero counts.">Stream name</Help>
+        <FieldLabel
+          className="min-w-0 flex-1 text-xs font-medium"
+          label={<>Stream name</>}
+          help="Exact queue name to inspect, for example forumpub. An unknown name answers zero counts."
+        >
           <input
             value={name}
             onChange={(event) => setName(event.target.value)}
             placeholder="forumpub"
             className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 font-mono text-xs"
           />
-        </label>
+        </FieldLabel>
         <Help text="Reads this queue from the pod and shows its counts and work items.">
           <button
             type="submit"
@@ -842,8 +846,11 @@ export function StreamActionPanel({
       </p>
 
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        <label className="text-xs font-medium">
-          <Help text="Choose the queue action to build. Only stream_ tools this pod offers to your seat appear here.">Action</Help>
+        <FieldLabel
+          className="text-xs font-medium"
+          label={<>Action</>}
+          help="Choose the queue action to build. Only stream_ tools this pod offers to your seat appear here."
+        >
           <select
             value={activeAction}
             onChange={(event) => {
@@ -859,47 +866,59 @@ export function StreamActionPanel({
               </option>
             ))}
           </select>
-        </label>
+        </FieldLabel>
 
         {needsStream ? (
-          <label className="text-xs font-medium">
-            <Help text="Required. Exact name of the queue. Create makes it; delete removes it with its work.">Stream name</Help>
+          <FieldLabel
+            className="text-xs font-medium"
+            label={<>Stream name</>}
+            help="Required. Exact name of the queue. Create makes it; delete removes it with its work."
+          >
             <input
               value={fields.stream ?? ""}
               onChange={(event) => setField("stream", event.target.value)}
               placeholder="forumpub"
               className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 font-mono text-xs"
             />
-          </label>
+          </FieldLabel>
         ) : null}
 
         {needsWork ? (
-          <label className="text-xs font-medium">
-            <Help text="Required. ID of the work item to lease, complete, fail, or release.">Work item ID</Help>
+          <FieldLabel
+            className="text-xs font-medium"
+            label={<>Work item ID</>}
+            help="Required. ID of the work item to lease, complete, fail, or release."
+          >
             <input
               value={fields.workId ?? ""}
               onChange={(event) => setField("workId", event.target.value)}
               placeholder="work item id"
               className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 font-mono text-xs"
             />
-          </label>
+          </FieldLabel>
         ) : null}
 
         {activeAction === "lease" ? (
-          <label className="text-xs font-medium">
-            <Help text="Required for lease. The agent that will hold the lease on this work item.">Agent ID</Help>
+          <FieldLabel
+            className="text-xs font-medium"
+            label={<>Agent ID</>}
+            help="Required for lease. The agent that will hold the lease on this work item."
+          >
             <input
               value={fields.agentId ?? ""}
               onChange={(event) => setField("agentId", event.target.value)}
               placeholder="agent id"
               className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 font-mono text-xs"
             />
-          </label>
+          </FieldLabel>
         ) : null}
 
         {activeAction === "lease" ? (
-          <label className="text-xs font-medium">
-            <Help text="Optional lease lifetime in milliseconds, from 1000 to 86400000. Leave blank to use the pod default.">Lease time (ms, optional)</Help>
+          <FieldLabel
+            className="text-xs font-medium"
+            label={<>Lease time (ms, optional)</>}
+            help="Optional lease lifetime in milliseconds, from 1000 to 86400000. Leave blank to use the pod default."
+          >
             <input
               value={fields.ttlText ?? ""}
               onChange={(event) => setField("ttlText", event.target.value)}
@@ -907,12 +926,15 @@ export function StreamActionPanel({
               inputMode="numeric"
               className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 font-mono text-xs"
             />
-          </label>
+          </FieldLabel>
         ) : null}
 
         {activeAction === "enqueue" ? (
-          <label className="text-xs font-medium sm:col-span-2">
-            <Help text={'Required for enqueue. The work payload as a JSON object, for example {"title":"Check the queue"}.'}>Task (JSON object)</Help>
+          <FieldLabel
+            className="text-xs font-medium sm:col-span-2"
+            label={<>Task (JSON object)</>}
+            help={'Required for enqueue. The work payload as a JSON object, for example {"title":"Check the queue"}.'}
+          >
             <textarea
               value={fields.taskText ?? ""}
               onChange={(event) => setField("taskText", event.target.value)}
@@ -920,12 +942,15 @@ export function StreamActionPanel({
               placeholder='{"title":"Check the queue"}'
               className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 font-mono text-xs"
             />
-          </label>
+          </FieldLabel>
         ) : null}
 
         {activeAction === "complete" ? (
-          <label className="text-xs font-medium sm:col-span-2">
-            <Help text={'Required for complete. The result payload as a JSON object, for example {"ok":true}.'}>Result (JSON object)</Help>
+          <FieldLabel
+            className="text-xs font-medium sm:col-span-2"
+            label={<>Result (JSON object)</>}
+            help={'Required for complete. The result payload as a JSON object, for example {"ok":true}.'}
+          >
             <textarea
               value={fields.resultText ?? ""}
               onChange={(event) => setField("resultText", event.target.value)}
@@ -933,31 +958,37 @@ export function StreamActionPanel({
               placeholder='{"ok":true}'
               className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 font-mono text-xs"
             />
-          </label>
+          </FieldLabel>
         ) : null}
 
         {activeAction === "fail" ? (
-          <label className="text-xs font-medium sm:col-span-2">
-            <Help text="Required for fail. Plain text the pod stores as the reason the work failed.">Failure message</Help>
+          <FieldLabel
+            className="text-xs font-medium sm:col-span-2"
+            label={<>Failure message</>}
+            help="Required for fail. Plain text the pod stores as the reason the work failed."
+          >
             <input
               value={fields.error ?? ""}
               onChange={(event) => setField("error", event.target.value)}
               placeholder="Why the work failed"
               className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm"
             />
-          </label>
+          </FieldLabel>
         ) : null}
 
         {activeAction === "watch" ? (
-          <label className="text-xs font-medium">
-            <Help text="Optional event name for stream_watch, for example work:assigned. The pod still answers one-shot only.">Event name (optional)</Help>
+          <FieldLabel
+            className="text-xs font-medium"
+            label={<>Event name (optional)</>}
+            help="Optional event name for stream_watch, for example work:assigned. The pod still answers one-shot only."
+          >
             <input
               value={fields.event ?? ""}
               onChange={(event) => setField("event", event.target.value)}
               placeholder="work:assigned"
               className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 font-mono text-xs"
             />
-          </label>
+          </FieldLabel>
         ) : null}
       </div>
 
