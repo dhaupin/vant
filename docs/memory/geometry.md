@@ -11,7 +11,7 @@ description: Quasicrystal addressing for memory - collision-free spatial keys. E
 
 > Memory addressed by position in a quasicrystal instead of by name.
 
-Geometry stores data at geometric positions in a quasicrystal. The projection maps a barcode to one position; a content hash can generate a deterministic barcode, or a caller can choose one. **Experimental:** the format and spec may change.
+Geometry stores data at geometric positions in a quasicrystal. The projection maps a barcode to one position; a content hash can generate a deterministic barcode, or a caller can choose one. A barcode is `<indicator>-<facility>-<sequence>-<checksum>` (12 digits; the indicator is a real field - NSC-9 uses `9`), and the storage key `projection.project(bc)._key` carries all four parts, so two codes that differ anywhere get different addresses. `fingerprint` is the geometric signature, not the identity: it is resolution-bounded by the depth precision, which is why `verifyUniqueness()` reports `keysUnique` (the identity claim) beside `allUnique` (the signature claim). **Experimental:** the format and spec may change.
 
 ## Store and locate
 

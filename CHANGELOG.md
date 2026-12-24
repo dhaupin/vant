@@ -4,6 +4,79 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - the ledger that read as empty
+
+### Round 355: a present-but-unreadable audit ledger reported "0 rows, BLIND, exit 0" (T1077-VANT-MT4K9)
+
+`FileStorage.read` answers `null` for a directory as well as for an absent path (the Files-UI fix), and `audit.getLedger()` treated every `null` as "no ledger". With `.audit.json` a directory (an unreadable trail, a botched restore), the posture report printed:
+
+```
+rows     0
+verdict  BLIND  <- zero refusals is a control that stopped running, not success
+rc=0
+```
+
+while `lib/metrics-report.js`'s own header promises exit `2` for exactly that case ("the ledger exists but could not be read (a refusal, never an absence)"). That exit code was unreachable, so a scripted scrape could not tell "nothing happened" from "the evidence is gone" - round 185d's law (ask `has()` before calling a null read absent) applied to the one store that is the evidence substrate.
+
+Fixed: `getLedger()` asks the store whether the path exists before treating a null read as absent, and refuses `E_AUDIT_LEDGER_CORRUPT` naming the path. An ABSENT ledger still answers an empty trail (control).
+
+Also: `posture-metrics.parseWindow` refused `0d` as "not a positive duration" but ACCEPTED an ISO instant at or after the report instant, so `--since 9999-01-01` produced a zero-length window and a `BLIND` verdict instead of a refusal. Both forms now refuse a non-positive window.
+
+Pins: `tests/audit-ledger-unreadable.test.js` U1-U3 (U1/U2 fail against the pre-fix module) and `posture-metrics` M1c.
+
+## [0.8.6] - the argument the release script dropped
+
+### Round 354: an unknown flag silently produced a capped release body (T1076-VANT-RM8C1)
+
+`scripts/release-notes.js` writes the release body, and its argument loop ended in an implicit drop: every token it did not recognise was ignored. Measured on the tree before this change:
+
+- `node scripts/release-notes.js --fulll` (a typo) -> **exit 0 with the CAPPED extraction**, while the operator believed they had asked for the full one. A release body silently missing content, and the exit code agreeing with the wrong answer.
+- The parser also carried a dead duplicate `return opts`.
+
+Fixed: an unrecognized argument is a refusal (exit 2) that names it and lists what the script honours; `--help` prints the usage and exits 0; the dead `return` is gone.
+
+Pins: `tests/release-notes-args.test.js` A1-A5 (A1 fails against the pre-fix script; A2-A5 keep `--help`, `--full`, a version positional and `--full-out=` working).
+
+## [0.8.6] - the share index that was a table lookup
+
+### Round 353: Shamir refused nothing it could not represent, and had no pins (T1075-VANT-KR4W2)
+
+A coverage census (which `lib/` modules no suite requires by name) found three: `lib/shamir.js` (179 lines of crypto), `lib/metrics-report.js`, `lib/operator-capabilities.js`. `lib/shamir.js` is the ONE field implementation behind key escrow and horcrux shards, and it had **zero pins**. Walking it measured:
+
+- `combineBytes([{ x: 1.5, ...}])` returned a **wrong secret** with no error; `x: null` the same; `x: '1'` returned the **right** one (a string indexes the log/exp tables by accident).
+- `splitBytes({ a: 1 })` split the literal text `[object Object]`; `splitBytes(12345)` split `'12345'`; `splitBytes(Buffer.alloc(0))` split nothing and returned zero-length shares.
+- `x = 0` was accepted (the share at x = 0 IS the secret), and a duplicate `x` surfaced as `E_SHAMIR_DIV_ZERO` from deep inside the field.
+
+Fixed: `splitBytes` refuses a secret that is not a Buffer or a non-empty string, `combineBytes` refuses a non-integer/out-of-range `x`, `x = 0`, and a duplicate `x` - all typed `E_SHAMIR_SHAPE`. The header now states the property both callers already rely on: this module carries **no integrity check**, so a caller verifies (key-escrow checksums every share and pins the set id; horcrux-census re-hashes the payload).
+
+Pins: `tests/shamir-truth.test.js` S1-S8 - any-three-of-five in both fields, the below-threshold answer varies per split (randomness is live), the fields are not interchangeable, 255 shares and threshold=total, the refusals (S5/S6/S7 fail against the pre-fix module), and the documented absence of tamper detection.
+
+## [0.8.6] - the address that two barcodes shared
+
+### Round 352: the barcode decoder dropped the indicator, and the signature collided (T1074-VANT-BN3Q7)
+
+`lib/geometry/projection.js` documents the format as `<indicator>-<facility>-<sequence>-<checksum>` and claims "every unique barcode gets unique key", with `verifyUniqueness()` shipped to prove it. Measured on the tree before this change:
+
+- `parseBarcode` stripped every non-digit and took `substring(1, 6)` without ever reading the indicator, so `1-31814-04200-8` and `2-31814-04200-8` produced ONE `_key` and ONE signature - two barcodes, one address.
+- `1abc31814xyz04200z8` parsed as `31814` (junk stripped), and `parseBarcode(12345)` threw a raw `TypeError`.
+- `reconstruct('abc_def_ghi')` answered `{ isValid: true, barcode: '1-NaN-NaN-NaN' }`.
+- The geometric signature quantized depth to 5 decimals while one sequence step is 6.18e-6, so **38% of adjacent barcodes collided**: 124 unique signatures of 200 (1236 of 2000).
+
+Fixed: the indicator is parsed and carried in `_key` (`I_FACILITY_SEQUENCE_CHECKSUM`), the shape is validated (`^\d{12}$` after separators, anything else is a typed `VAF_INPUT_INVALID`), a non-string is a typed refusal, `reconstruct` refuses a key that is not four in-range digit groups, the signature writes depth at 8 decimals (measured 100000/100000 unique across the full sequence range), and `verifyUniqueness` now reports `keysUnique`/`uniqueKeys`/`collisions` beside `allUnique` so a verdict names which claim failed.
+
+Pins: `tests/barcode-projection-truth.test.js` B1-B14 (B1, B3, B7, B8, B13 fail against the pre-fix modules). Docs: `docs/memory/geometry.md` states the format and the identity-vs-signature distinction.
+
+## [0.8.6] - the excuse that outlived the finding
+
+### Round 351: the fuzzer's one open finding, closed (T1073-VANT-WK5N9)
+
+`scripts/fuzz-parsers.js` has carried exactly one finding since it shipped: `unpackAddress()` answered `{face: NaN, localCell: NaN}` for `"abc"`, a negative face for `-1`, and nothing refused. It sat in the `KNOWN` table with the fix written in the reason, deferred because `lib/geometry/fold.js` "was outside vant#574".
+
+- `lib/geometry/fold.js` `unpackAddress` now refuses a non-integer or out-of-range `packed` with `E_FOLD_OVERFLOW` before the division - the contract `packAddress` already enforced on the way in. The `fold-address` row moves from `ok 108 / silent 92` to `ok 75 / typed 125`, zero silent.
+- The `KNOWN` table is empty, and the direction that let the entry rot is gated: `staleKnown()` fails `--check` when a recorded finding no longer reproduces, so a fixed finding cannot leave its excuse behind. `--json` carries `staleKnown`.
+- Pins: `tests/fuzz-parsers.test.js` F6/F6b/F6c (the refusal), F6d-F6f (bad values, the round trip, the last valid cell), F7/F7a/F7b (no dead entry; a synthetic one is flagged), F8/F8b (the ratchet with a synthetic finding), F14/F14a/F14b (`--check` exits 1 and names a stale key). 35/35.
+- `docs/security/fuzzing.md`: the "one open finding" section is now the finding it closed, with the measured row.
+
 ## [0.8.6] - the gap the page stated and the doctor did not grade
 
 ### Round 350: a documented posture with no row (T1072-VANT-QM7RD)

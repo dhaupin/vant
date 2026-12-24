@@ -81,7 +81,7 @@ Default budget, seed `0x5eed1e55` (1592598101), 200 cases per parser, 3200 cases
   barcode         cases  200  ok   88  typed  112  untyped 0  silent 0  slow 0
   canonical       cases  200  ok   40  typed  160  untyped 0  silent 0  slow 0
   semver          cases  200  ok  200  typed    0  untyped 0  silent 0  slow 0
-  fold-address    cases  200  ok  108  typed    0  untyped 0  silent 92  slow 0
+  fold-address    cases  200  ok   75  typed  125  untyped 0  silent  0  slow 0
   stego-png       cases  200  ok   29  typed  171  untyped 0  silent 0  slow 0
   stego-svg       cases  200  ok  200  typed    0  untyped 0  silent 0  slow 0
   stone-frame     cases  200  ok   14  typed  186  untyped 0  silent 0  slow 0
@@ -94,13 +94,13 @@ Every 5th case is the valid corpus entry itself. Without that row, a parser that
 
 `format.parse` answers with `{data, error, chain}` and does not throw for a bad document: the refusal is the `error` field, which is why `yaml-parse` and `json-parse` show `ok` for mutated input. That is a deliberate contract, and the sweep grades it as one.
 
-## The one open finding
+## The finding this sweep recorded, and closed
 
-`unpackAddress()` does not validate its argument. `unpackAddress('abc')` returns `{face: NaN, localCell: NaN}`; `unpackAddress(-1)` returns a negative face. There is no typed refusal, so a packet that carries a bad cell index becomes a bad cell index in memory, and every later comparison against it is false rather than refused.
+`unpackAddress()` did not validate its argument. `unpackAddress('abc')` returned `{face: NaN, localCell: NaN}` and `unpackAddress(-1)` returned a negative face: a packet that carries a bad cell index became a bad cell index in memory, and every later comparison against it was false rather than refused.
 
-The fix is a few lines in `lib/geometry/fold.js`: refuse a non-integer or out-of-range `packed` with `E_FOLD_OVERFLOW` before the division. It is recorded in the sweep's `KNOWN` table with that reason instead of being hidden, because it is a separate change to a file this work did not own.
+It is fixed (round 351, T1073). `lib/geometry/fold.js` now refuses a non-integer or out-of-range `packed` with `E_FOLD_OVERFLOW` before the division, which is the same contract `packAddress` already enforced on the way in, and the `fold-address` row moved from `ok 108 / silent 92` to `ok 75 / typed 125` with zero silent answers. Pins F6/F6b/F6c assert the refusal, F6d-F6f assert the round trip and the last valid cell still decode, and the `KNOWN` table is now empty.
 
-`KNOWN` is not an ignore list. `--check` exits 1 on any finding that is not in it, and pin F7 fails if a `KNOWN` entry goes stale, so a fixed finding cannot leave its excuse behind.
+`KNOWN` is not an ignore list in either direction. `--check` exits 1 on any finding that is not in it, and it also exits 1 on an entry the sweep no longer produces (pin F14), so a fixed finding cannot leave its excuse behind - that is how this one was found to be closed rather than assumed.
 
 ## Reproducing a failure
 

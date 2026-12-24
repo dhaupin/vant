@@ -1,8 +1,85 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 232,
+  "_headingCount": 239,
   "entries": [
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the ledger that read as empty",
+      "sections": [
+        {
+          "name": "Round 355: a present-but-unreadable audit ledger reported \"0 rows, BLIND, exit 0\" (T1077-VANT-MT4K9)",
+          "items": []
+        }
+      ]
+    },
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the argument the release script dropped",
+      "sections": [
+        {
+          "name": "Round 354: an unknown flag silently produced a capped release body (T1076-VANT-RM8C1)",
+          "items": [
+            "`node scripts/release-notes.js --fulll` (a typo) -> **exit 0 with the CAPPED extraction**, while the operator believed they had asked for the full one. A release body silently missing content, and the exit code agreeing with the wrong answer.",
+            "The parser also carried a dead duplicate `return opts`."
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the share index that was a table lookup",
+      "sections": [
+        {
+          "name": "Round 353: Shamir refused nothing it could not represent, and had no pins (T1075-VANT-KR4W2)",
+          "items": [
+            "`combineBytes([{ x: 1.5, ...}])` returned a **wrong secret** with no error; `x: null` the same; `x: '1'` returned the **right** one (a string indexes the log/exp tables by accident).",
+            "`splitBytes({ a: 1 })` split the literal text `[object Object]`; `splitBytes(12345)` split `'12345'`; `splitBytes(Buffer.alloc(0))` split nothing and returned zero-length shares.",
+            "`x = 0` was accepted (the share at x = 0 IS the secret), and a duplicate `x` surfaced as `E_SHAMIR_DIV_ZERO` from deep inside the field."
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the address that two barcodes shared",
+      "sections": [
+        {
+          "name": "Round 352: the barcode decoder dropped the indicator, and the signature collided (T1074-VANT-BN3Q7)",
+          "items": [
+            "`parseBarcode` stripped every non-digit and took `substring(1, 6)` without ever reading the indicator, so `1-31814-04200-8` and `2-31814-04200-8` produced ONE `_key` and ONE signature - two barcodes, one address.",
+            "`1abc31814xyz04200z8` parsed as `31814` (junk stripped), and `parseBarcode(12345)` threw a raw `TypeError`.",
+            "`reconstruct('abc_def_ghi')` answered `{ isValid: true, barcode: '1-NaN-NaN-NaN' }`.",
+            "The geometric signature quantized depth to 5 decimals while one sequence step is 6.18e-6, so **38% of adjacent barcodes collided**: 124 unique signatures of 200 (1236 of 2000)."
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the excuse that outlived the finding",
+      "sections": [
+        {
+          "name": "Round 351: the fuzzer's one open finding, closed (T1073-VANT-WK5N9)",
+          "items": [
+            "`lib/geometry/fold.js` `unpackAddress` now refuses a non-integer or out-of-range `packed` with `E_FOLD_OVERFLOW` before the division - the contract `packAddress` already enforced on the way in. The `fold-address` row moves from `ok 108 / silent 92` to `ok 75 / typed 125`, zero silent.",
+            "The `KNOWN` table is empty, and the direction that let the entry rot is gated: `staleKnown()` fails `--check` when a recorded finding no longer reproduces, so a fixed finding cannot leave its excuse behind. `--json` carries `staleKnown`.",
+            "Pins: `tests/fuzz-parsers.test.js` F6/F6b/F6c (the refusal), F6d-F6f (bad values, the round trip, the last valid cell), F7/F7a/F7b (no dead entry; a synthetic one is flagged), F8/F8b (the ratchet with a synthetic finding), F14/F14a/F14b (`--check` exits 1 and names a stale key). 35/35.",
+            "`docs/security/fuzzing.md`: the \"one open finding\" section is now the finding it closed, with the measured row."
+          ]
+        }
+      ]
+    },
     {
       "kind": "release",
       "version": "0.8.6",
@@ -114,6 +191,46 @@
             "`Auth.validateAttempt(apiKey, identifier)` is the seam the doors ask: the block is checked BEFORE the compare (a blocked address learns nothing from guessing right), a refusal is counted on the ledger `recordFailedAttempt` already keeps, and no identifier means no counting - every single-argument caller is unchanged.",
             "`lib/server.js` (REST) and `lib/mcp.js` (the events tap and `/mcp/exec`) pass the client address and answer `403 BLOCKED_IP` with `Retry-After` once the block lands.",
             "`API.authenticate` now ENFORCES its lockout (`locked_out` with `retryAfterSeconds`), and the window expires: `getAuthStatus().locked` is one expression that self-heals, and a good key clears the counter. `lockoutDuration: 0` is \"no window\" (presence-checked, not `||`), and `maxAuthFailures: 0` still locks on the first refusal."
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the frame reads as clearly as the text",
+      "sections": [
+        {
+          "name": "Round 357: dashboard accessibility and frame polish",
+          "items": [
+            "**Help markers:** `Help` now keeps the label or control it explains and places a separate `?` button next to it. A button or select is no longer nested inside a `role=\"button\"` wrapper. The marker has a full help label and keeps hover, focus, and touch behavior.",
+            "**Contrast:** light and dark tokens now keep body copy at WCAG AAA (7:1) and accent, status, and control colors at WCAG AA (4.5:1). The light theme accent and moss colors no longer fail AA.",
+            "**Motion:** `prefers-reduced-motion: reduce` stops animations, transitions, and smooth scrolling.",
+            "**Focus and landmarks:** the focus trap skips controls inside `aria-hidden`, `hidden`, `inert`, and disabled fieldsets. The signed-out lander now carries the skip link and `main` anchor.",
+            "**Progress and palette:** progress bars carry a label, min/max, and value text. Command palette results expose the active option, announce it, and scroll it into view.",
+            "**Theme:** the system theme now follows operating-system theme changes while the page is open. Native controls and scrollbars follow each theme through `color-scheme`.",
+            "**Status regions:** the session probe, token-save note, and sign-in errors now announce as status and alert regions.",
+            "Pins: `web/dashboard/test/dashboard-a11y.test.tsx`."
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "anonymous refusals cannot write, and local hosts do not hop",
+      "sections": [
+        {
+          "name": "Round 356: the ledger stays bounded, saves are gated, and local hosts do not hop",
+          "items": [
+            "**Pre-auth ledger rows:** `functions/lib/bridge.ts` `forward()` spends the per-client-IP budget before any refusal ledger write. A pre-auth `bridge.refused` row (origin missing or breaker open) is written only when the request carried an `Authorization` credential, so anonymous callers write no rows and throttled callers write none.",
+            "**Session delete:** `DELETE /api/auth/session` spends the `auth-session` scope before any store read. It destroys and records `auth.session.destroyed` only for a live session, so a random `bsess_` cookie writes no ledger row.",
+            "**Save budgets:** `PUT` and `DELETE /api/lander` spend the `lander` scope and `PUT /api/dashboard-settings` spends the `dashboard-settings` scope before any store read, matching their GET gates.",
+            "**Hop origin guard:** `relay.hop` refuses `localhost`, `*.localhost`, and single-label host names with `E_RELAY_BAD_ORIGIN` before any fetch. Public dotted names and public IP literals still pass.",
+            "Pins: `web/dashboard/test/hardening-r356-edge.test.ts`.",
+            "Docs: `docs/dashboard/enterprise.md`, `runbook-auth.md`, and `runbook-relay.md`."
           ]
         }
       ]

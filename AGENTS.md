@@ -4026,3 +4026,133 @@ Round 343 (T1065-VANT-28CM4) added the read-only adapter proof behind ADR 0011: 
 - **Two validators, two jobs.** `packstruct lint --deep` checks the manifest and probes the data-only `evidence.mjs` module. `validatePack` in the adapter contract adds the read-only tool allowlist, JSON-only values, duplicate-id, and query-count checks with `E_PACK_SHAPE`. A pack that passes one still needs the other.
 - **Keep the server side secret-holding and fail-closed.** `/api/compliance/export` resolves the token and origin from Pages settings and the session, runs only `/mcp/exec` allow-listed read-class tools, caps the answer, records `adapter.export` or `adapter.refused` (no tokens or PII), and returns a self-attested digest-stamped export. Never send a pod origin or token to the browser and never treat an export as a certificate.
 
+## Discovery: 2026-12-21 - Round 351 (the excuse outlived the finding)
+
+`scripts/fuzz-parsers.js` had carried exactly ONE finding since it shipped: `unpackAddress()` answered `{face: NaN, localCell: NaN}` for `"abc"`, a negative face for `-1`, and refused nothing. It sat in the `KNOWN` table with the fix written out in the reason and a deferral attached ("`lib/geometry/fold.js` is outside vant#574"). A deferral is honest once; left in place it becomes the reason nobody looks. `packAddress` already enforced the contract on the way IN, so the decoder was the half of one law that was never written.
+
+Fixed: `unpackAddress` refuses a non-integer or out-of-range `packed` with `E_FOLD_OVERFLOW` before the division. The measured row moved `ok 108 / silent 92` -> `ok 75 / typed 125`, and the `KNOWN` table is empty.
+
+Laws:
+- **A `KNOWN` list needs BOTH directions gated.** The sweep failed on a NEW finding and the suite pinned "every entry is still produced" (F7), but the script's own `--check` ignored a stale entry - so the table could rot while CI stayed green, which is exactly what happened. `staleKnown()` now fails `--check` and `--json` carries it.
+- **Grade the direction with a synthetic case when the tree is clean.** Once the finding is fixed, "delete every entry and look for an unreviewed finding" grades nothing. F7a/F8 build a synthetic finding and a synthetic excuse so both verdicts are still measured.
+- **A decoder is the half of the law the encoder does not cover.** `packAddress` validated; `unpackAddress` did not. When one function of a pair validates and its inverse does not, the inverse is where the corrupt input lands - the same shape as round 25's `stego.parseBootstrap` and round 299's `decodeSvg` crash.
+- **A deferred finding names the change that would close it.** "Outside this change's file set" was true of the pass that recorded it and false of every pass since; the sweep should date a `KNOWN` entry and fail an entry older than N rounds (not done - a candidate).
+- `tests/fuzz-parsers.test.js` F6d-F6f are the behavioural pins: every bad value (`'abc'`, `NaN`, `-1`, `1.5`, `1e18`, `null`, `undefined`) refuses, the pack/unpack round trip still works, and the LAST valid cell (`totalCapacity()-1`) still decodes - a validation that also rejected the boundary would pass the refusal pins and break every real address.
+
+## Discovery: 2026-12-21 - Round 352 (the address that two barcodes shared, and a signature that was 62% unique)
+
+Started as a performance pass and became a correctness one. The IO census (`fs.readFileSync` wrapped, calls-per-operation counted) came back clean - `brain.read` is 2 reads (the dual-mode private miss + public hit), `mcp.execute(brain_list)` is 0.01 after the first, `vaf.check` and `escrow.canSpend` are 0, `audit.log` is a flat 5.8ms per append from 50 to 8000 rows (the fsync, not the ledger). The CLI costs 300 fs calls of which 126 are one corpus walk. Nothing pathological, so the round went looking at the *parsers* instead, and found two defects in one module.
+
+### The decoder dropped a field the format has (`lib/geometry/projection.js`)
+`parseBarcode` stripped every non-digit and then took `substring(1, 6)`, so the INDICATOR digit was read past and discarded:
+
+```
+1-31814-04200-8  -> facility 31814   _key 31814_04200_8
+2-31814-04200-8  -> facility 31814   _key 31814_04200_8   <-- same address
+1abc31814xyz04200z8 -> facility 31814  (junk stripped, accepted)
+parseBarcode(12345) -> raw TypeError
+reconstruct('abc_def_ghi') -> { isValid: true, barcode: '1-NaN-NaN-NaN' }
+```
+
+Two barcodes, one address - in the module whose own header says "every unique barcode gets unique key" and which ships `verifyUniqueness()` to prove it. The first instinct was to require the indicator to be `1` (the docstring's example format). That was wrong, and the tree said so: `tests/geometry-parity.test.js` mints `9-…` codes, and `docs/advanced/nsc9-spec.md` says `9` is the automation indicator. **The indicator is a field, not a constant** - so it is parsed and carried into `_key` (`I_FACILITY_SEQUENCE_CHECKSUM`) rather than validated against a guessed value.
+
+### The signature was 62% unique (`lib/geometry/icosahedral.js`)
+`getFingerprint` wrote depth with `toFixed(5)` while one sequence step moves depth by 6.18e-6, so adjacent barcodes rounded into the same bucket: measured **124 unique of 200** (1236 of 2000). At 8 decimals the full range resolves: **100000 of 100000**. The comment said "never repeats" and "guaranteed uniqueness"; both are now the measured claim, and `verifyUniqueness` reports `keysUnique`/`uniqueKeys`/`collisions` beside `allUnique` so a verdict says WHICH claim failed.
+
+### Laws learned
+- **A field the code reads past is a field the identity loses.** The indicator was not "validated wrong" - it was never read. Grep a parser for the offsets it uses (`substring(1, 6)`) and check the format's own docstring against them: a `substring` starting at 1 is a claim that byte 0 does not matter.
+- **Do not harden a format against the example in its comment; read the tree's own producers.** The docstring's `1-XXXXX` looked like a fixed marker. Two independent files disagreed (`geometry-parity` mints `9-`, the NSC-9 spec reserves `9`), and pinning the fix to `1` would have broken a legitimate code. Ask what the SUITE mints before deciding a field is constant.
+- **Quantization is a resolution claim, and "unique" is a resolution claim too.** `toFixed(5)` on a value whose step is 6e-6 is a coin flip, not a guarantee. Measure uniqueness over the FULL input range (100000 sequences here), not a handful of samples: 200 adjacent codes hid 38% of the loss in the first 200 and the 2000-case showed it was 38% throughout.
+- **A verdict with one number cannot say which claim failed.** `verifyUniqueness` reported `allUnique: false` and nothing else, so the operator could not tell a storage-key collision (fatal) from a signature-bucket collision (a precision note). Two claims, two fields.
+- **A performance pass that finds nothing is a receipt, not a failure.** The IO census is deterministic (counts, not timings) and cheap; recording "the hot paths are clean and here are the numbers" is what makes the NEXT round skip them.
+- **A 3-part key becoming 4 parts is a format change: check for persisted data.** Here `models/private/canvas` held no records, so the address change orphans nothing; had it, the migration would have been part of the round.
+
+## Discovery: 2026-12-21 - Round 353 (the crypto module no suite named)
+
+### The scanner: which `lib/` module does no suite require?
+Fifteen seconds of work and it named three modules: `lib/shamir.js` (179 lines), `lib/metrics-report.js` (108), `lib/operator-capabilities.js` (57). Not "coverage %" - just "does any test file mention this module", which is the cheap version of the question and enough to find a module that nothing exercises. `lib/shamir.js` is the ONE field implementation behind key escrow and horcrux shards, and it had zero pins.
+
+### What walking it found (all measured before the fix)
+```
+combineBytes([{x: 1.5, ...}])  -> a WRONG secret, no error
+combineBytes([{x: null,...}])  -> a WRONG secret, no error
+combineBytes([{x: '1', ...}])  -> the RIGHT secret   (a string indexes log[]/exp[] by accident)
+splitBytes({a: 1})             -> split the literal text '[object Object]'
+splitBytes(12345)              -> split '12345'
+splitBytes(Buffer.alloc(0))    -> zero-length shares, "successfully"
+```
+`x` is a field element used as a table index; the secret is bytes. Neither can be coerced, and the module coerced both. In a secret-sharing library the failure mode is the worst one: a caller cannot tell "wrong shares" from "corrupt index", and the wrong key looks like a key.
+
+### The honest contract that was missing from the header
+The module carried no integrity check, and said so nowhere. That is CORRECT design (information-theoretic secrecy and tamper detection are different problems) and both callers already verify (`key-escrow` checksums every share and pins the set id; `horcrux-census` re-hashes the payload). But an unstated invariant is a future caller's trap, so it is now in the header AND pinned (S8) - a pin that asserts the ABSENCE of a feature is what stops someone "fixing" it by adding a MAC that invalidates written shares.
+
+### Laws learned
+- **"No test mentions this module" is a coverage signal that costs one grep.** Not a percentage, not a report: a list of files no suite requires. Two of the three it found are small; the third was crypto.
+- **A table index is a type boundary.** `log[a]` with `a = 1.5` is `undefined`, and `undefined` propagates through arithmetic as a silent wrong answer rather than a throw. Any function that indexes a table with a caller value must validate the value's type AND range first.
+- **A coercion that "works" is worse than one that crashes.** `x: '1'` produced the CORRECT secret, which is exactly why nobody noticed the missing check: the happy path hid it. Test the neighbours of the happy path (`'1'`, `1.5`, `null`), not just obviously-bad input.
+- **`String(x)` in a crypto API is a silent payload substitution.** `splitBytes({a:1})` splitting `[object Object]` is the same class as round 352's barcode: the function answers a value for input it cannot represent.
+- **A duplicate parameter is a named refusal, not a deep math error.** `E_SHAMIR_DIV_ZERO` from inside the field told the caller nothing; `E_SHAMIR_SHAPE: two points share x = 1` tells them which share to drop.
+- **Discrimination needs the pre-fix module in a COPY.** `git show HEAD:lib/shamir.js > /tmp/…/lib/shamir.js` plus a copy of `lib/` and the suite: 3 of 8 pins flip, 5 hold (the controls and the no-integrity property). Reverting in place would have left the tree in a state a later suite could read.
+
+## Discovery: 2026-12-21 - Round 354 (the sweep that found nothing, and the sweep that found one)
+
+Two mechanical sweeps, both cheap, one clean and one with a hit.
+
+### Sweep 1: does every `--json` CLI print parseable JSON on success?
+105 candidates (every `bin/*.js` and `scripts/*.js` whose text mentions `--json`), run with `--json` alone in a scratch brain: 64 parse, 39 skip (usage or refusal), 2 look like failures and are not:
+- `scripts/nonconformity.js --json` with no verb prints usage and exits 0 - the round-25 law says help with no verb is a success, and `--json` is a subcommand flag.
+- `scripts/tool-contract.js --json` prints the human summary; its `--json` is only honoured with `--probe`, where it prints a deliberately PREFIXED `PROBE-JSON` line (lib/mcp.js prints load notices on stdout, so an unprefixed blob would not be findable).
+Recording a clean sweep is the point: the next round can skip this class.
+
+### Sweep 2: does any `scripts/*.js` refuse and exit 0?
+Seven hits, six false positives (the regex matched "missing"/"requires" inside their normal output), one real: `scripts/release-notes.js` dropped every token it did not recognise. `--fulll` (a typo) printed the CAPPED body and exited 0 - and this script writes the release body, so a typo silently shipped a truncated release. The parser also carried a dead duplicate `return opts`. Unknown args now refuse with exit 2 naming the argument, `--help` exits 0, and the dead line is gone.
+
+### Laws learned
+- **A parser that ends in "else: ignore" is a silent-wrong-answer generator when its output is a product.** The release body is a product; `--full` versus capped is a 20x size difference nobody would notice in a green run. The round-25 rule ("a CLI that refuses must not answer 0") has a sibling: a CLI that cannot honour an argument must not pretend it did.
+- **Sweep `scripts/`, not only `bin/`.** Round 25 swept the 137 bins; `scripts/` was never swept and is where the release/gate tooling lives.
+- **`tests/_child.js spawnCollect` REJECTS on a non-zero exit** (the Error carries `.code`, `.stdout`, `.stderr`). A pin that wants to grade a refusal must catch, not read `r.status` - my first version read `r.status` and got `undefined` for every case, which would have looked like a product failure.
+- **A `--json` sweep must run with a scratch brain** (`VANT_BRAIN`): several of these CLIs write, and the census is about stdout, not about their side effects.
+- **A top-level `await` in a CJS test file is `ERR_AMBIGUOUS_MODULE_SYNTAX`.** Wrap the pins in one async IIFE; the runner treats the file as CJS and node refuses to guess.
+
+## Discovery: 2026-12-21 - Round 355 (the ledger that read as empty, and a window that measured nothing)
+
+Two findings in the evidence-reporting lane, both "a refusal answered as a value".
+
+### F1 (high for the lane): a present-but-unreadable audit ledger reported 0 rows, BLIND, exit 0
+`FileStorage.read` answers `null` for a DIRECTORY as well as for an absent path (the Files-UI fix, round 183). `audit.getLedger()` treated every null as "no ledger", so with `.audit.json` a directory (a botched restore, an unreadable trail) the posture report printed `rows 0 / verdict BLIND / rc=0` - while `lib/metrics-report.js`'s own header promises exit **2** for exactly that case ("the ledger exists but could not be read (a refusal, never an absence)"). The exit code was unreachable, so a scrape could not tell "nothing happened" from "the evidence is gone".
+
+Fix: `getLedger()` asks `store.has()` before calling a null read absent, and refuses `E_AUDIT_LEDGER_CORRUPT` naming the path. An ABSENT ledger still answers an empty trail. This is round 185d's law (escrow, islands) applied to the one store that IS the evidence substrate - the law was written down and two stores were fixed, and the third was missed because nobody re-grepped `read(...)` consumers for the null-means-two-things shape.
+
+### F2 (medium): `parseWindow` refused `0d` but accepted a zero-length instant window
+`--since 9999-01-01` (a typo, or a clock-skewed instant) parsed to `seconds: 0` and produced an empty report whose verdict read "a control that stopped running". The duration form already refused `0d` as "not a positive duration"; the instant form now refuses the same condition with the same code.
+
+### Laws learned
+- **A documented exit code that no path can produce is a lie the tests cannot see.** `metrics-report`'s header stated `0/1/2`; only 0 and 1 were reachable. When a module documents an exit-code table, drive EVERY row once - the "2" row here needed a directory, not a mock.
+- **`null` from a storage read means two things, and every consumer must split them.** Round 185d fixed the read-then-write consumers (escrow, islands). The readers that treat null as "fresh" were called harmless then; this one was not harmless, because the empty answer is a VERDICT the operator acts on. Re-grep `read(` consumers whenever the storage contract changes.
+- **A probe that leaves a directory behind is a landmine for the next run.** The pins create `.audit.json` as a directory inside their own scratch brain and `rmSync` it in a `finally` - a suite that forgot would make every later audit read in that brain refuse, and the failure would look like a product bug.
+
+### Round 355b: the wall that was red because I exported my own probe env
+Round 355's first wall came back `886 passed / 2 failed` (`audit-round33-gaterest` R33-T2 "no advisory at all", `slate.test.js` "baseline roster row did not come back"). Both reproduce on the PREVIOUS commit and both are GREEN in a clean shell:
+
+```
+env | grep -c VANT_    ->  0     # the fix
+audit-round33-gaterest ->  8 passed, 0 failed
+slate.test.js          -> 10 passed, 0 failed
+```
+
+Cause: the probe step did `export VANT_BRAIN=probe-355 VANT_GATE_QUIET=1 VANT_BRAIN_QUIET=1` in this persistent shell and never unset them, so the wall inherited a pinned brain (slate's real-tree baseline was polluted, and `slate` compares the live `models/` tree), a quiet gate (R33-T2 grades the one-time advisory, and `VANT_GATE_QUIET` suppresses it), and residue brains under `models/private` from the probes themselves.
+
+**The law, restated because I broke it again: a probe that needs a scratch brain must use `env VANT_BRAIN=x node …` (per-command), never `export`.** And before believing a wall failure, run `env | grep -c VANT_` — a non-zero answer means the wall graded my shell, not the tree. Reap probe brains (`models/private/probe-*`) in the same step that minted them.
+
+### Round 355c: an existence probe must not spend the operator's one advisory
+While chasing the phantom, one real refinement: `audit.getLedger()`'s absent-vs-unreadable check used `store.has(...)`, which runs `_checkReadSafe` and therefore the capability gate - and the gate prints its "sandbox is not configured" advisory ONCE and latches it. A ledger existence probe at boot would spend the advisory before the operator's own command, which then prints nothing. The ungated probe is `lib/primitives.readdirSync` (it answers `[]` for a missing directory and adds no `fs` call site - the runtime census is a ratchet, and a new `fs.existsSync` in primitives pushed it 675 -> 676 and failed P17/P20), and the ledger check asks whether its own basename appears in the parent listing.
+
+### Round 355d: the one wall red was an order flake, proven by two clean runs
+The clean-env wall came back `887 passed / 1 failed` - `ci-seed.test.js` S1/S2/S5 ("--seed exited 1") in 4.4s. Too fast to be a timeout, so a seed bin exited 1 under load/order. Two standalone runs afterwards:
+
+```
+node tests/ci.js --seed        -> RESULTS: 356 passed, 0 failed (4.3s)
+node tests/ci-seed.test.js     -> 5 passed, 0 failed
+```
+
+Nothing in round 355 touches the seed bins. Recorded, not "fixed": a suite that reads state a neighbour suite left is order-sensitive, and the honest next step is a pin that runs `--seed` in a copy rather than chasing the shard. Grade a red by re-running it twice before touching code.

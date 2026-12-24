@@ -1,0 +1,26 @@
+[
+  {
+    "id": "insight_mxygihyy",
+    "insight": "sweep probe",
+    "source": "unknown",
+    "tags": [
+      "sweep",
+      "probe"
+    ],
+    "created": "2026-12-22T08:43:34.138Z",
+    "recipients": [],
+    "propagated": false
+  },
+  {
+    "id": "insight_mxygglaz",
+    "insight": "sweep probe",
+    "source": "unknown",
+    "tags": [
+      "sweep",
+      "probe"
+    ],
+    "created": "2026-12-22T08:42:05.147Z",
+    "recipients": [],
+    "propagated": false
+  }
+]
