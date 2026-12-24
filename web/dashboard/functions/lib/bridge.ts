@@ -727,8 +727,17 @@ export async function forward(
   request: Request,
 ): Promise<Response> {
   const { origin, path, property, init } = await bridgeOptions(context, request);
+  // Spend the edge budget before any refusal branch writes to the ledger: an
+  // anonymous caller must not drive unbounded ledger rows from a misconfigured
+  // origin or an open breaker.
+  const budget = rateGate(context, property, clientIp(request));
+  if (budget) return budget;
+  // Pre-auth refusals record a ledger row only when the caller carried a
+  // credential. A request with no Authorization header writes nothing, so
+  // anonymous traffic cannot fill the ledger even inside the rate budget.
+  const hasCredential = init.headers instanceof Headers && init.headers.has("Authorization");
   if (!origin) {
-    ledgerRecord(context, "bridge.refused", { reason: "origin_missing", property });
+    if (hasCredential) ledgerRecord(context, "bridge.refused", { reason: "origin_missing", property });
     return json(
       {
         error: originKeyFor(property) + " is not configured",
@@ -737,11 +746,9 @@ export async function forward(
       503,
     );
   }
-  const budget = rateGate(context, property, clientIp(request));
-  if (budget) return budget;
   const gate = breakerGate(property);
   if (!gate.allow) {
-    ledgerRecord(context, "bridge.refused", { reason: "breaker_open", property });
+    if (hasCredential) ledgerRecord(context, "bridge.refused", { reason: "breaker_open", property });
     return json({ error: "E_BRIDGE_BREAKER", detail: gate.reason }, 503);
   }
 

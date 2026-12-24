@@ -87,7 +87,7 @@ Common verify errors:
 
 A successful verify sets the `bdash_session` cookie with `HttpOnly`, `Secure`, `SameSite=Strict`, and `Max-Age=604800` (7 days). The cookie is required. A plain HTTP page will not receive it in a normal browser.
 
-Auth routes also pass through the edge rate budget (`VANT_EDGE_RATE_PER_MIN`). `GET /api/auth/session` spends its own `auth-session` scope before any store read. Seat bind and release (`POST` and `DELETE /api/session`) spend a separate `session` scope before any store read or pod check. A refused budget answers 429 with `E_EDGE_THROTTLED`, `Retry-After`, and `retryAfterSeconds`. Wait and retry, or raise the limit deliberately. JSON answers from these routes carry `Cache-Control: no-store`.
+Auth routes also pass through the edge rate budget (`VANT_EDGE_RATE_PER_MIN`). `GET` and `DELETE /api/auth/session` spend the `auth-session` scope before any store read. A logout records `auth.session.destroyed` only for a live session. Seat bind and release (`POST` and `DELETE /api/session`) spend a separate `session` scope before any store read or pod check. A refused budget answers 429 with `E_EDGE_THROTTLED`, `Retry-After`, and `retryAfterSeconds`. Wait and retry, or raise the limit deliberately. JSON answers from these routes carry `Cache-Control: no-store`.
 
 ## Accounts and roles
 

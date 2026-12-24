@@ -50,6 +50,8 @@ export const onRequestGet: Handler = async (context: PagesContext) => {
 };
 
 export const onRequestPut: Handler = async (context: PagesContext) => {
+  const budget = rateGate(context, "lander", clientIp(context.request));
+  if (budget) return budget;
   let gate: Awaited<ReturnType<typeof ensureAdmin>>;
   try {
     gate = await ensureAdmin(context);
@@ -82,6 +84,8 @@ export const onRequestPut: Handler = async (context: PagesContext) => {
 };
 
 export const onRequestDelete: Handler = async (context: PagesContext) => {
+  const budget = rateGate(context, "lander", clientIp(context.request));
+  if (budget) return budget;
   let gate: Awaited<ReturnType<typeof ensureAdmin>>;
   try {
     gate = await ensureAdmin(context);

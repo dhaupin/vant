@@ -566,10 +566,20 @@ export const onRequestPost: Handler = async (context) => {
         return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
             reply: { ok: false, code: CODES.BAD_ORIGIN, error: "The hop origin has an invalid host name." } });
     }
-    if (/^[0-9a-f:.]+$/i.test(host) && (host.indexOf(":") !== -1 || /^[0-9.]+$/.test(host))) {
+    const ipLiteral = /^[0-9a-f:.]+$/i.test(host) && (host.indexOf(":") !== -1 || /^[0-9.]+$/.test(host));
+    if (ipLiteral) {
         if (isHardPrivateIp(host) || isPrivateIp(host)) {
             return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
                 reply: { ok: false, code: CODES.BAD_ORIGIN, error: "This relay refuses private, loopback, link-local, and cloud metadata addresses." } });
+        }
+    } else {
+        // A public hop target is a dotted DNS name. Single-label names
+        // (localhost, intranet hosts) and localhost. / *.localhost resolve to
+        // loopback or an internal host, so refuse them before any fetch.
+        const bare = host.toLowerCase().replace(/\.+$/, "");
+        if (!bare || !bare.includes(".") || bare === "localhost" || bare.endsWith(".localhost")) {
+            return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
+                reply: { ok: false, code: CODES.BAD_ORIGIN, error: "The hop origin must be a public dotted host name. Localhost and single-label hosts are refused." } });
         }
     }
 

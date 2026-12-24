@@ -98,7 +98,7 @@ The relay lane applies to external webhook senders: requests with the `X-Signatu
 1. **Header law**: `X-Signature-256: <HMAC-SHA256 hex of the raw body bytes, keyed by the gate key>`. The header is checked against the exact raw bytes before JSON parsing.
 2. **Sealed payload**: `payload = { ct, seal: { sig, ts } }`, where `sig` is `HMAC-SHA256` hex over the `ct` string keyed by the gate key, and `ts` is within 10 minutes. A complete valid seal skips the header law. A present but invalid seal refuses like a missigned header.
 
-The relay lane accepts `relay.hop`, `relay.sync`, `relay.lost`, `relay.call`, and `relay.travel`. It is the only lane that accepts `relay.hop`; the browser lane refuses it. It refuses `relay.ride` with an ack reply carrying `E_RELAY_UNKNOWN_EVENT`, because only a paired browser may ride. Sign for the pod's own webhook transport instead when you need a ride from a non-browser sender.
+The relay lane accepts `relay.hop`, `relay.sync`, `relay.lost`, `relay.call`, and `relay.travel`. It is the only lane that accepts `relay.hop`; the browser lane refuses it. A hop origin must be a public dotted host name or a public IP literal. `localhost`, `*.localhost`, and single-label host names are refused with `E_RELAY_BAD_ORIGIN` before any fetch. It refuses `relay.ride` with an ack reply carrying `E_RELAY_UNKNOWN_EVENT`, because only a paired browser may ride. Sign for the pod's own webhook transport instead when you need a ride from a non-browser sender.
 
 The edge is stateless. It checks the seal timestamp window but keeps no cross-request replay cache. The pod's own transport adds the byte-identical replay gate on its own route. A 409 replay refusal belongs to that transport, not to the edge function.
 

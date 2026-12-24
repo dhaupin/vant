@@ -85,6 +85,19 @@ Measured before: `VANT_MCP_REQUIRE_KEY=true`, eight wrong keys, then the CORRECT
 
 Pins: `tests/brute-force-lockout.test.js` 6/6 - B1/B3/B3b/B4 fail against the pre-fix tree (B1 with "not a function", B3 with "the correct key was ACCEPTED during a lockout", B4 with "the flood was never blocked"), B2/B5 are the controls that hold both ways (the pure compare is unchanged; one failure does not over-lock).
 
+## [0.8.6] - anonymous refusals cannot write, and local hosts do not hop
+
+### Round 356: the ledger stays bounded, saves are gated, and local hosts do not hop
+
+Round 355 left five edge gaps from the live verification: anonymous callers could write unbounded ledger rows, saves lacked budgets, and a hop could name a local host.
+
+- **Pre-auth ledger rows:** `functions/lib/bridge.ts` `forward()` spends the per-client-IP budget before any refusal ledger write. A pre-auth `bridge.refused` row (origin missing or breaker open) is written only when the request carried an `Authorization` credential, so anonymous callers write no rows and throttled callers write none.
+- **Session delete:** `DELETE /api/auth/session` spends the `auth-session` scope before any store read. It destroys and records `auth.session.destroyed` only for a live session, so a random `bsess_` cookie writes no ledger row.
+- **Save budgets:** `PUT` and `DELETE /api/lander` spend the `lander` scope and `PUT /api/dashboard-settings` spends the `dashboard-settings` scope before any store read, matching their GET gates.
+- **Hop origin guard:** `relay.hop` refuses `localhost`, `*.localhost`, and single-label host names with `E_RELAY_BAD_ORIGIN` before any fetch. Public dotted names and public IP literals still pass.
+- Pins: `web/dashboard/test/hardening-r356-edge.test.ts`.
+- Docs: `docs/dashboard/enterprise.md`, `runbook-auth.md`, and `runbook-relay.md`.
+
 ## [0.8.6] - one law for tokens, bodies, seats, and saved answers
 
 ### Round 355: dashboard hardening across the edge, the profile, and the modules

@@ -68,13 +68,23 @@ export const onRequestGet: Handler = async (context: PagesContext) => {
 };
 
 export const onRequestDelete: Handler = async (context: PagesContext) => {
+  // Logout shares the identity probe's edge budget: a random bsess_ cookie
+  // must not drive unbounded store writes or ledger rows.
+  const budget = rateGate(context, "auth-session", clientIp(context.request));
+  if (budget) return budget;
   const sessionId = readSessionId(context.request);
-  if (sessionId) {
+  if (sessionId && sessionId.startsWith("bsess_")) {
     try {
-      const accounts = makeAccounts(storeFor(context), emailSalt(context));
-      await accounts.destroySession(sessionId);
-      // the ledger note records the LOGOUT event (no session id - PII-free)
-      makeLedger(storeFor(context)).append("auth.session.destroyed", {});
+      const store = storeFor(context);
+      const accounts = makeAccounts(store, emailSalt(context));
+      // Only a live session is destroyed and recorded: an invented cookie
+      // writes no ledger row.
+      const session = await accounts.sessionFor(sessionId);
+      if (session) {
+        await accounts.destroySession(sessionId);
+        // the ledger note records the LOGOUT event (no session id - PII-free)
+        await makeLedger(store).append("auth.session.destroyed", {});
+      }
     } catch {
       // store missing: the cookie is being cleared regardless
     }

@@ -70,6 +70,8 @@ export const onRequestGet: Handler = async (context: PagesContext) => {
 };
 
 export const onRequestPut: Handler = async (context: PagesContext) => {
+  const budget = rateGate(context, "dashboard-settings", clientIp(context.request));
+  if (budget) return budget;
   const property = propertyOf(context.request);
   if (!property) {
     return json(
