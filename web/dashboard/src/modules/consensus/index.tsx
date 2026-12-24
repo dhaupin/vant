@@ -1025,7 +1025,7 @@ function DetailPanel({
 
       {minQuorum !== null ? (
         <div className="mt-2">
-          <Progress value={Math.min(100, Math.round((totalVotes / Math.max(1, minQuorum)) * 100))} />
+          <Progress label="Quorum progress" value={Math.min(100, Math.round((totalVotes / Math.max(1, minQuorum)) * 100))} />
           <p className="mt-1 text-[11px] text-ink-soft">
             {totalVotes} of {minQuorum} vote{minQuorum === 1 ? "" : "s"} counted toward quorum.
           </p>
@@ -1107,7 +1107,7 @@ function DetailPanel({
                   </span>
                 </div>
                 <div className="mt-1">
-                  <Progress value={Math.round((row.pct ?? 0) * 100)} />
+                  <Progress label={`${row.outcome} vote share`} value={Math.round((row.pct ?? 0) * 100)} />
                 </div>
               </li>
             ))}

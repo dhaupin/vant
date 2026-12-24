@@ -147,6 +147,10 @@ const KIND_LABEL: Record<PaletteKind, string> = {
   action: "Action",
 };
 
+export function paletteOptionId(index: number): string {
+  return `command-palette-option-${index}`;
+}
+
 export function PaletteResults({
   results,
   activeIndex = 0,
@@ -167,34 +171,48 @@ export function PaletteResults({
       </p>
     );
   }
+  const active = results[activeIndex];
   return (
-    <ul className="max-h-96 overflow-y-auto overscroll-contain" data-testid="command-palette-results">
-      {results.map((entry, index) => (
-        <li key={entry.id}>
-          <a
-            href={propertyHref(entry.route, property)}
-            data-testid={`command-palette-item-${entry.kind}`}
-            aria-current={index === activeIndex ? "true" : undefined}
-            onClick={() => onPick?.(entry)}
-            className={`block rounded px-3 py-2 text-sm ${
-              index === activeIndex ? "bg-accent/10" : "hover:bg-ink/5"
-            }`}
-          >
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <span className="font-medium">
-                <span className="mr-2 rounded border border-line px-1.5 py-0.5 text-[10px] font-normal uppercase tracking-wide text-ink-soft">
-                  {KIND_LABEL[entry.kind]}
+    <>
+      <p className="sr-only" role="status" aria-live="polite" data-testid="command-palette-active">
+        {active ? `Active result: ${active.title}. Needs: ${active.permission}` : ""}
+      </p>
+      <ul
+        id="command-palette-results"
+        role="listbox"
+        aria-label="Search results"
+        className="max-h-96 overflow-y-auto overscroll-contain"
+        data-testid="command-palette-results"
+      >
+        {results.map((entry, index) => (
+          <li key={entry.id} role="presentation">
+            <a
+              id={paletteOptionId(index)}
+              href={propertyHref(entry.route, property)}
+              role="option"
+              aria-selected={index === activeIndex}
+              data-testid={`command-palette-item-${entry.kind}`}
+              onClick={() => onPick?.(entry)}
+              className={`block rounded px-3 py-2 text-sm ${
+                index === activeIndex ? "bg-accent/10" : "hover:bg-ink/5"
+              }`}
+            >
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <span className="font-medium">
+                  <span className="mr-2 rounded border border-line px-1.5 py-0.5 text-[10px] font-normal uppercase tracking-wide text-ink-soft">
+                    {KIND_LABEL[entry.kind]}
+                  </span>
+                  {entry.title}
                 </span>
-                {entry.title}
-              </span>
-              <span className="font-mono text-[11px] text-ink-soft">{entry.route}</span>
-            </div>
-            <p className="mt-0.5 text-xs text-ink-soft">{entry.detail}</p>
-            <p className="mt-0.5 text-[11px] text-ink-soft">Needs: {entry.permission}</p>
-          </a>
-        </li>
-      ))}
-    </ul>
+                <span className="font-mono text-[11px] text-ink-soft">{entry.route}</span>
+              </div>
+              <p className="mt-0.5 text-xs text-ink-soft">{entry.detail}</p>
+              <p className="mt-0.5 text-[11px] text-ink-soft">Needs: {entry.permission}</p>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 
@@ -244,6 +262,14 @@ export function CommandPalette({
     setActiveIndex(0);
   }, [query, open]);
 
+  useEffect(() => {
+    if (!open || typeof document === "undefined") return;
+    const active = document.getElementById(paletteOptionId(activeIndex));
+    if (active && typeof active.scrollIntoView === "function") {
+      active.scrollIntoView({ block: "nearest" });
+    }
+  }, [open, activeIndex, results]);
+
   const close = () => {
     setOpen(false);
     setQuery("");
@@ -276,7 +302,14 @@ export function CommandPalette({
             onClick={(event) => event.stopPropagation()}
           >
             <input
+              role="combobox"
               aria-label="Search pages, actions, and tools"
+              aria-expanded="true"
+              aria-autocomplete="list"
+              aria-controls="command-palette-results"
+              aria-activedescendant={
+                results[activeIndex] ? paletteOptionId(activeIndex) : undefined
+              }
               placeholder="Search pages, actions, or tools…"
               value={query}
               onChange={(event) => setQuery(event.target.value)}

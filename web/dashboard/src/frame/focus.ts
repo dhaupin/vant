@@ -15,6 +15,11 @@ export const FOCUSABLE_SELECTOR = [
   "[tabindex]:not([tabindex='-1'])",
 ].join(",");
 
+function hiddenByAncestor(el: HTMLElement): boolean {
+  if (typeof el.closest !== "function") return false;
+  return Boolean(el.closest('[aria-hidden="true"], [hidden], [inert], fieldset[disabled]'));
+}
+
 export function focusableElements(root: HTMLElement | null): HTMLElement[] {
   if (!root) return [];
   return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
@@ -22,7 +27,8 @@ export function focusableElements(root: HTMLElement | null): HTMLElement[] {
       el.tabIndex >= 0 &&
       !el.hasAttribute("disabled") &&
       !el.hasAttribute("hidden") &&
-      el.getAttribute("aria-hidden") !== "true",
+      el.getAttribute("aria-hidden") !== "true" &&
+      !hiddenByAncestor(el),
   );
 }
 

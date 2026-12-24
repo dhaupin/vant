@@ -85,6 +85,19 @@ Measured before: `VANT_MCP_REQUIRE_KEY=true`, eight wrong keys, then the CORRECT
 
 Pins: `tests/brute-force-lockout.test.js` 6/6 - B1/B3/B3b/B4 fail against the pre-fix tree (B1 with "not a function", B3 with "the correct key was ACCEPTED during a lockout", B4 with "the flood was never blocked"), B2/B5 are the controls that hold both ways (the pure compare is unchanged; one failure does not over-lock).
 
+## [0.8.6] - the frame reads as clearly as the text
+
+### Round 357: dashboard accessibility and frame polish
+
+- **Help markers:** `Help` now keeps the label or control it explains and places a separate `?` button next to it. A button or select is no longer nested inside a `role="button"` wrapper. The marker has a full help label and keeps hover, focus, and touch behavior.
+- **Contrast:** light and dark tokens now keep body copy at WCAG AAA (7:1) and accent, status, and control colors at WCAG AA (4.5:1). The light theme accent and moss colors no longer fail AA.
+- **Motion:** `prefers-reduced-motion: reduce` stops animations, transitions, and smooth scrolling.
+- **Focus and landmarks:** the focus trap skips controls inside `aria-hidden`, `hidden`, `inert`, and disabled fieldsets. The signed-out lander now carries the skip link and `main` anchor.
+- **Progress and palette:** progress bars carry a label, min/max, and value text. Command palette results expose the active option, announce it, and scroll it into view.
+- **Theme:** the system theme now follows operating-system theme changes while the page is open. Native controls and scrollbars follow each theme through `color-scheme`.
+- **Status regions:** the session probe, token-save note, and sign-in errors now announce as status and alert regions.
+- Pins: `web/dashboard/test/dashboard-a11y.test.tsx`.
+
 ## [0.8.6] - anonymous refusals cannot write, and local hosts do not hop
 
 ### Round 356: the ledger stays bounded, saves are gated, and local hosts do not hop

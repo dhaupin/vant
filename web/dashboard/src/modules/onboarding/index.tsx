@@ -680,7 +680,7 @@ export default function Onboarding() {
           </span>
         </div>
         <div className="mt-2">
-          <Progress value={progress.done} max={progress.total} />
+          <Progress label="Setup progress" value={progress.done} max={progress.total} />
         </div>
         <ul className="mt-2 grid gap-1 text-xs sm:grid-cols-3">
           {progress.steps.map((step) => (
