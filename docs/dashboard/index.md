@@ -69,7 +69,8 @@ For the full guest model, roles, trust, budgets, and pairing, see [Multi-Guest A
 - The property switcher changes the active pod with `?p=<id>` and keeps the current page and filters. It shows only properties attached to the site.
 - **Search** (Ctrl K) opens the command palette. It searches pages, common actions, and door tools. Each result shows its route and required permission.
 - The account menu shows your account role, active pod, and seat state. It links to Settings and Connect. **Sign out** ends an account session; **Forget tab token** clears a tab-only guest seat. Both ask for confirmation first.
-- A skip link jumps to the main content. On narrow screens, Escape closes the module drawer. Overlays keep Tab inside the panel and return focus to the opener.
+- A skip link jumps to the main content on signed-in pages and the signed-out lander. On narrow screens, Escape closes the module drawer. Overlays keep Tab inside the panel, skip hidden or disabled controls, and return focus to the opener.
+- Body copy uses at least 7:1 contrast in both themes (WCAG AAA). Accent, status, and control colors use at least 4.5:1 (WCAG AA). Animations and transitions stop when the browser asks for reduced motion.
 - UI-state memory stores only positions per property: the last category, route, and per-module instance. It never stores tokens, payloads, or drafts. **Reset remembered view** in Settings clears it for the active pod.
 - Public pages include Terms, Privacy, and the 404 and error pages.
 
@@ -83,7 +84,7 @@ All 47 modules come from one registry (`web/dashboard/src/frame/registry.ts`). T
 
 ## Help layer and tours
 
-Bolete has one help primitive. The `Help` component wraps the label or control it explains and adds a small `?` marker next to it. On hover, or on tap on touch screens, it shows plain text from the same code that implements the feature. Every module page, field, filter, action panel, and confirmation dialog is expected to carry a marker where the meaning is not obvious.
+Bolete has one help primitive. The `Help` component keeps the label or control it explains and places a small `?` button next to it. On hover, focus, or tap on touch screens, the button shows plain text from the same code that implements the feature. Every module page, field, filter, action panel, and confirmation dialog is expected to carry a marker where the meaning is not obvious.
 
 The **Help markers** toggle in Settings shows or hides the markers. Turning it off changes nothing else: page copy, refusal messages, and confirmations stay. The preference is saved in browser storage as `bolete-help`.
 

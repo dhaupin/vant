@@ -2,7 +2,7 @@ import type { Handler, PagesContext } from "../../types";
 import { StoreUnavailableError, storeFor } from "../../lib/kv";
 import { SESSION_COOKIE, makeAccounts } from "../../lib/accounts";
 import { makeLedger } from "../../lib/ledger";
-import { dashSessionId, json } from "../../lib/bridge";
+import { clientIp, dashSessionId, json, rateGate } from "../../lib/bridge";
 
 /**
  * GET    /api/auth/session  -> the dashboard account state, honestly:
@@ -15,7 +15,20 @@ import { dashSessionId, json } from "../../lib/bridge";
  *          clears the cookie. Empty-cookie logout still answers ok.
  */
 
+const PROPERTY_RE = /^[a-z0-9-]{1,40}$/;
+
 export const onRequestGet: Handler = async (context: PagesContext) => {
+  // The identity probe reads KV on every call with a bsess_-shaped cookie:
+  // spend its own edge budget before any store read. The separate scope
+  // keeps session polling from eating the sign-in (auth) budget.
+  const budget = rateGate(context, "auth-session", clientIp(context.request));
+  if (budget) return budget;
+  // Same property-id rule as /api/session and /api/dashboard-settings: an
+  // id the app never uses must not become a seat-lookup key.
+  const asked = new URL(context.request.url).searchParams.get("p") ?? "local";
+  if (!PROPERTY_RE.test(asked)) {
+    return json({ error: "E_BAD_PROPERTY", detail: "The property id is not valid." }, 400);
+  }
   let store;
   try {
     store = storeFor(context);
@@ -55,13 +68,23 @@ export const onRequestGet: Handler = async (context: PagesContext) => {
 };
 
 export const onRequestDelete: Handler = async (context: PagesContext) => {
+  // Logout shares the identity probe's edge budget: a random bsess_ cookie
+  // must not drive unbounded store writes or ledger rows.
+  const budget = rateGate(context, "auth-session", clientIp(context.request));
+  if (budget) return budget;
   const sessionId = readSessionId(context.request);
-  if (sessionId) {
+  if (sessionId && sessionId.startsWith("bsess_")) {
     try {
-      const accounts = makeAccounts(storeFor(context), emailSalt(context));
-      await accounts.destroySession(sessionId);
-      // the ledger note records the LOGOUT event (no session id - PII-free)
-      makeLedger(storeFor(context)).append("auth.session.destroyed", {});
+      const store = storeFor(context);
+      const accounts = makeAccounts(store, emailSalt(context));
+      // Only a live session is destroyed and recorded: an invented cookie
+      // writes no ledger row.
+      const session = await accounts.sessionFor(sessionId);
+      if (session) {
+        await accounts.destroySession(sessionId);
+        // the ledger note records the LOGOUT event (no session id - PII-free)
+        await makeLedger(store).append("auth.session.destroyed", {});
+      }
     } catch {
       // store missing: the cookie is being cleared regardless
     }
@@ -70,9 +93,21 @@ export const onRequestDelete: Handler = async (context: PagesContext) => {
     status: 200,
     headers: {
       "Content-Type": "application/json",
+      "Cache-Control": "no-store",
       "Set-Cookie": `${SESSION_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`,
     },
   });
+};
+
+/** Every other method answers a typed 405 instead of falling through to
+ *  the SPA asset or Pages' empty 405 (observed live on POST). */
+export const onRequest: Handler = (context) => {
+  const method = context.request.method;
+  if (method === "GET") return onRequestGet(context);
+  if (method === "DELETE") return onRequestDelete(context);
+  return Promise.resolve(
+    json({ error: "E_METHOD_NOT_ALLOWED", allow: "GET, DELETE" }, 405),
+  );
 };
 
 /** (wave 19.18) the ONE guarded session read via bridge.dashSessionId:

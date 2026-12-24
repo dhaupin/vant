@@ -1,5 +1,6 @@
+import { createHmac } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { onRequestGet, onRequestPost } from "../functions/api/r/relay";
+import { onRequest, onRequestPost } from "../functions/api/r/relay";
 import { makeAccounts } from "../functions/lib/accounts";
 import { KV_BINDING, type KVStore } from "../functions/lib/kv";
 import type { PagesContext } from "../functions/types";
@@ -274,7 +275,113 @@ describe("relay door-call credential forwarding", () => {
   });
 
   it("GET answers 405 instead of falling through to the SPA", async () => {
-    const res = await onRequestGet(ctx({}, {}));
+    const base = ctx({}, {});
+    const res = await onRequest({
+      ...base,
+      request: new Request(base.request.url, { method: "GET" }),
+    });
     expect(res.status).toBe(405);
+    expect(((await res.json()) as { error?: string }).error).toBe("E_METHOD_NOT_ALLOWED");
+  });
+});
+
+const RELAY_LANE_GATE = "relay-gate-test-0123456789abcdef";
+
+function relayLaneCtx(body: unknown): PagesContext {
+  const raw = JSON.stringify(body);
+  const sig = createHmac("sha256", RELAY_LANE_GATE).update(raw).digest("hex");
+  return {
+    request: new Request("https://dash.example/api/r/relay", {
+      method: "POST",
+      headers: { "content-type": "application/json", "X-Signature-256": sig },
+      body: raw,
+    }),
+    env: {
+      VANT_RELAY_ENABLED: "1",
+      VANT_RELAY_GATE_KEY: RELAY_LANE_GATE,
+      VANT_RELAY_POD_ORIGIN: "https://pod.example.com",
+      VANT_PROPERTY_LOCAL_ORIGIN: "https://pod.example.com",
+    },
+    params: {},
+  } as unknown as PagesContext;
+}
+
+const POD_401 = JSON.stringify({
+  jsonrpc: "2.0",
+  error: { code: -32600, message: "no_key_configured" },
+  id: null,
+});
+
+describe("relay lane: a pod 401 names the real reason", () => {
+  it("relay.call with no Authorization and a pod 401 -> E_RELAY_POD_AUTH, not E_RELAY_UPST", async () => {
+    let sentAuth: string | null | undefined = "unset";
+    vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+      sentAuth = new Headers(init.headers).get("Authorization");
+      return new Response(POD_401, { status: 401, headers: { "content-type": "application/json" } });
+    });
+    const res = await onRequestPost(relayLaneCtx(relayCall()));
+    expect(res.status).toBe(200);
+    const ack = (await res.json()) as {
+      dispatched?: number;
+      reply?: { ok?: boolean; code?: string; error?: string };
+    };
+    expect(sentAuth).toBeNull();
+    expect(ack.dispatched).toBe(0);
+    expect(ack.reply?.ok).toBe(false);
+    expect(ack.reply?.code).toBe("E_RELAY_POD_AUTH");
+    expect(ack.reply?.error ?? "").toMatch(/401/);
+    expect(ack.reply?.error ?? "").toMatch(/pod credential/i);
+  });
+
+  it("control: a non-401 pod refusal keeps E_RELAY_UPST", async () => {
+    vi.stubGlobal("fetch", async () =>
+      new Response(JSON.stringify({ error: "pod unavailable" }), {
+        status: 503,
+        headers: { "content-type": "application/json" },
+      }));
+    const res = await onRequestPost(relayLaneCtx(relayCall()));
+    const ack = (await res.json()) as { reply?: { ok?: boolean; code?: string } };
+    expect(ack.reply?.ok).toBe(false);
+    expect(ack.reply?.code).toBe("E_RELAY_UPST");
+  });
+
+  it("relay.sync with no Authorization and a pod 401 -> E_RELAY_POD_AUTH", async () => {
+    vi.stubGlobal("fetch", async () =>
+      new Response(POD_401, { status: 401, headers: { "content-type": "application/json" } }));
+    const res = await onRequestPost(relayLaneCtx({
+      event: "relay.sync",
+      from: "crew",
+      ts: Date.now(),
+      nonce: "n2",
+      payload: { name: "a.md", content: "x" },
+      v: { major: 2 },
+    }));
+    const ack = (await res.json()) as { dispatched?: number; reply?: { ok?: boolean; code?: string } };
+    expect(ack.dispatched).toBe(0);
+    expect(ack.reply?.code).toBe("E_RELAY_POD_AUTH");
+  });
+
+  it("a pod 403 keeps E_RELAY_UPST and names the pod's reason code, not its free text", async () => {
+    vi.stubGlobal("fetch", async () =>
+      new Response(JSON.stringify({
+        jsonrpc: "2.0",
+        error: {
+          code: -32600,
+          message: 'operator seat does not allow "vant_config_set"',
+          reasonCode: "E_OPERATOR_TOOL_DENIED",
+        },
+        id: null,
+      }), { status: 403, headers: { "content-type": "application/json" } }));
+    const res = await onRequestPost(relayLaneCtx(relayCall()));
+    expect(res.status).toBe(200);
+    const ack = (await res.json()) as {
+      dispatched?: number;
+      reply?: { ok?: boolean; code?: string; error?: string };
+    };
+    expect(ack.dispatched).toBe(0);
+    expect(ack.reply?.ok).toBe(false);
+    expect(ack.reply?.code).toBe("E_RELAY_UPST");
+    expect(ack.reply?.error ?? "").toContain("E_OPERATOR_TOOL_DENIED");
+    expect(ack.reply?.error ?? "").not.toContain("operator seat does not allow");
   });
 });

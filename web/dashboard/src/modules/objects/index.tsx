@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ApiError, exec } from "../../api";
 import { Refusal } from "../../frame/Refusal";
 import {
@@ -683,6 +683,21 @@ function DefineFormPanel({ onDefined }: { onDefined: (notice: string) => void })
   );
 }
 
+/** Newest-wins tickets for the object-list loads: a slow earlier read must
+ *  not overwrite a newer list, its problem, or clear its loading flag. */
+export function loadTickets() {
+  let latest = 0;
+  return {
+    start(): number {
+      latest += 1;
+      return latest;
+    },
+    live(ticket: number): boolean {
+      return ticket === latest;
+    },
+  };
+}
+
 function ObjectsBody({ caps }: { caps: string[] }) {
   const has = useCallback((name: string) => caps.includes(name), [caps]);
   const [objects, setObjects] = useState<PodObject[] | null>(null);
@@ -690,13 +705,17 @@ function ObjectsBody({ caps }: { caps: string[] }) {
   const [problem, setProblem] = useState<{ message: string; status?: number } | null>(null);
   const [notice, setNotice] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const tickets = useRef<ReturnType<typeof loadTickets> | null>(null);
 
   const load = useCallback(async () => {
     if (!has(TOOLS.list)) return;
+    const gate = (tickets.current ??= loadTickets());
+    const mine = gate.start();
     setLoading(true);
     setProblem(null);
     try {
       const raw = await exec(TOOLS.list, {});
+      if (!gate.live(mine)) return;
       if (!hasListShape(raw)) {
         setProblem({ message: "The pod sent an object list this page could not read." });
         setObjects(null);
@@ -704,10 +723,11 @@ function ObjectsBody({ caps }: { caps: string[] }) {
       }
       setObjects(normalizeObjects(raw));
     } catch (err) {
+      if (!gate.live(mine)) return;
       setProblem(problemOf(err));
       setObjects(null);
     } finally {
-      setLoading(false);
+      if (gate.live(mine)) setLoading(false);
     }
   }, [has]);
 

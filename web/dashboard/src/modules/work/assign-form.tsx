@@ -1,5 +1,6 @@
 import { useEffect, useReducer, useState } from "react";
 import { exec, ApiError, travelerCall, travelerLine } from "../../api";
+import { actionFailure } from "../../lib/action-result";
 import type { Traveler } from "../../lib/travel";
 import { Help } from "../../frame/Tooltip";
 
@@ -147,10 +148,12 @@ export async function submitAssign(
 export function workAnswerView(answer: unknown): { text: string; bad: boolean; detail: string } {
   const r = answer && typeof answer === "object" ? (answer as Record<string, unknown>) : {};
   const detail = JSON.stringify(answer, null, 2) ?? String(answer ?? "");
-  if (r.ok === false) {
-    const code = typeof r.code === "string" && r.code ? ` (${r.code})` : "";
-    const err = typeof r.error === "string" && r.error ? r.error : "no reason was given.";
-    return { bad: true, text: `The pod did not allow this request${code}: ${err}`, detail };
+  // The shared result rule: a returned code or error is a refusal even when
+  // the answer leaves out ok:false. Never summarize a refusal as "Work sent".
+  const refusal = actionFailure(answer);
+  if (refusal) {
+    const code = refusal.code ? ` (${refusal.code})` : "";
+    return { bad: true, text: `The pod did not allow this request${code}: ${refusal.message}`, detail };
   }
   const name = typeof r.agentName === "string" && r.agentName.trim() ? r.agentName.trim() : null;
   const id = typeof r.agentId === "string" && r.agentId.trim() ? r.agentId.trim() : null;

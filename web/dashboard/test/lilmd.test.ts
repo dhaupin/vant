@@ -73,4 +73,28 @@ describe("lilmd: the lander renderer's laws", () => {
     expect(out).toContain("line one<br />line two");
     expect(out).toContain("<p>para two</p>");
   });
+
+  it("inline code stays literal: markdown inside backticks never becomes markup or a fetch", () => {
+    const bold = renderMarkdown("`**not bold**`");
+    expect(bold).toContain("<code>**not bold**</code>");
+    expect(bold).not.toContain("<strong>");
+
+    const link = renderMarkdown("`[x](https://vant.site/track)`");
+    expect(link).toContain("<code>[x](https://vant.site/track)</code>");
+    expect(link).not.toContain("<a ");
+
+    const img = renderMarkdown("`![p](https://vant.site/pixel.png)`");
+    expect(img).toContain("<code>![p](https://vant.site/pixel.png)</code>");
+    expect(img).not.toContain("<img");
+  });
+
+  it("inline rules still compose around code spans (controls)", () => {
+    expect(renderMarkdown("**`vant`**")).toContain("<strong><code>vant</code></strong>");
+    expect(renderMarkdown("[run `vant`](https://vant.site)")).toContain(
+      '<a href="https://vant.site" rel="noopener">run <code>vant</code></a>',
+    );
+    const alt = renderMarkdown("![`a`](https://vant.site/i.png)");
+    expect(alt).toContain('alt="a"');
+    expect(alt).not.toContain('alt="<code>');
+  });
 });

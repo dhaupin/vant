@@ -32,4 +32,16 @@ export const onRequestGet: Handler = async (context: PagesContext) => {
 // api/users/set-status.ts - so POST /api/users/set-status (what the
 // roster UI actually calls, src/api.ts) works AND POST /api/users
 // keeps answering with the SAME handler, no drift.
-export { onRequestPost } from "./set-status";
+import { onRequestPost } from "./set-status";
+export { onRequestPost };
+
+/** Every other method answers a typed 405 instead of falling through to
+ *  the SPA asset (a 200 HTML answer reads as success). */
+export const onRequest: Handler = (context) => {
+  const method = context.request.method;
+  if (method === "GET") return onRequestGet(context);
+  if (method === "POST") return onRequestPost(context);
+  return Promise.resolve(
+    json({ error: "E_METHOD_NOT_ALLOWED", allow: "GET, POST" }, 405),
+  );
+};

@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { actions, useApp } from "../../state";
 import { ApiError, health, timeoutSignal, tools } from "../../api";
 import { AppLink } from "../../frame/AppLink";
 import { useDoorOpen, useOperatorSeat } from "../../frame/conn";
 import { EmptyState, Progress } from "../../frame/ui";
 import { Help } from "../../frame/Tooltip";
+import { isLocalPodHost } from "../../lib/profile";
 
 /**
  * Module: onboarding. The first-run connect walk: three typed steps, live
@@ -44,6 +45,14 @@ export function normalizePodEndpoint(raw: string): NormalizedEndpoint {
   }
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
     return { ok: false, why: "Use an http:// or https:// address." };
+  }
+  // The same reach law the state and the direct call enforce: a plain http
+  // address is for a loopback or private-LAN pod only, never a public host.
+  if (parsed.protocol === "http:" && !isLocalPodHost(parsed.hostname)) {
+    return {
+      ok: false,
+      why: "Plain http:// only works for a pod on your local network. Use https:// for any other address.",
+    };
   }
   return { ok: true, origin: parsed.origin };
 }
@@ -266,9 +275,18 @@ function DirectDoorStep() {
     | { kind: "bad"; why: string }
   >({ kind: "idle" });
 
+  // One probe at a time: the ticket drops a stale answer after a newer check,
+  // a property change, or unmount. Enter calls the same guard as the button.
+  const checkSeq = useRef(0);
+  useEffect(() => () => {
+    checkSeq.current += 1;
+  }, []);
+
   const verify = () => {
+    if (state.kind === "checking") return;
     const restored = normalizePodEndpoint(draft);
     if (!draft.trim()) {
+      checkSeq.current += 1;
       actions.setPodEndpoint("");
       setState({
         kind: "bad",
@@ -277,14 +295,17 @@ function DirectDoorStep() {
       return;
     }
     if (!restored.ok) {
+      checkSeq.current += 1;
       setState({ kind: "bad", why: restored.why });
       return;
     }
     const origin = restored.origin;
+    const seq = ++checkSeq.current;
     setState({ kind: "checking" });
     fetch(origin + "/health", { signal: timeoutSignal(8_000) })
       .then((r) => (r.ok ? r.json().then((j: { status?: unknown }) => j) : undefined))
       .then(async (healthBody) => {
+        if (checkSeq.current !== seq) return;
         if (!healthBody || healthBody.status !== "ok") {
           setState({
             kind: "bad",
@@ -295,6 +316,7 @@ function DirectDoorStep() {
         try {
           const t = await fetch(origin + "/mcp/tools", { signal: timeoutSignal(8_000) });
           const j: unknown = await t.json().catch(() => null);
+          if (checkSeq.current !== seq) return;
           const n = readToolsCount(t.ok, j);
           if (n === null) {
             setState({
@@ -306,6 +328,7 @@ function DirectDoorStep() {
           actions.setPodEndpoint(origin);
           setState({ kind: "ok", origin, tools: n });
         } catch {
+          if (checkSeq.current !== seq) return;
           setState({
             kind: "bad",
             why: "The pod health check passed, but its action list did not load from this browser.",
@@ -313,6 +336,7 @@ function DirectDoorStep() {
         }
       })
       .catch(() => {
+        if (checkSeq.current !== seq) return;
         setState({
           kind: "bad",
           why: "This browser cannot reach that address. Check that the pod is running and the URL is right. An https page can reach http://localhost but not another http:// address on your network.",
@@ -344,7 +368,10 @@ function DirectDoorStep() {
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter") verify();
+              if (e.key === "Enter") {
+                e.preventDefault();
+                verify();
+              }
             }}
             placeholder="http://localhost:3457"
             className="min-w-0 w-full rounded-md border border-line bg-surface px-2 py-1 font-mono text-xs sm:flex-1"
@@ -396,12 +423,15 @@ function TokenStep() {
   const [value, setValue] = useState("");
   const [note, setNote] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const inFlight = useRef(false);
 
   const bound = boundFor.includes(property);
   const operatorActive = bound && operatorFor.includes(property);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (inFlight.current) return;
     const pasted = value.trim();
     if (!pasted.startsWith("vguest_") || pasted.length > 512) {
       setErr("That does not look like a guest token. Guest tokens start with vguest_ and are at most 512 characters.");
@@ -409,6 +439,8 @@ function TokenStep() {
     }
     setErr(null);
     if (account) {
+      inFlight.current = true;
+      setBusy(true);
       try {
         const res = await fetch(`/api/session?p=${encodeURIComponent(property)}`, {
           method: "POST",
@@ -434,6 +466,9 @@ function TokenStep() {
       } catch {
         setErr("The server is not reachable. The guest seat was not saved. Try again.");
         return;
+      } finally {
+        inFlight.current = false;
+        setBusy(false);
       }
     }
     setNote("No email session on this tab, so the token stays in this tab's session storage. It clears when the tab closes and is not logged.");
@@ -465,9 +500,10 @@ function TokenStep() {
         <Help text="Saves the pasted token on the server when you are signed in, or in this tab's session storage when you are not.">
           <button
             type="submit"
-            className="w-full rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep sm:w-auto"
+            disabled={busy}
+            className="w-full rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-paper hover:bg-accent-deep disabled:opacity-50 sm:w-auto"
           >
-            Add guest token
+            {busy ? "Adding…" : "Add guest token"}
           </button>
         </Help>
       </form>
@@ -567,38 +603,44 @@ export default function Onboarding() {
   const [mode, setMode] = useState<"site" | "direct">(savedEndpoint ? "direct" : "site");
   const [site, setSite] = useState<SiteState>({ kind: "idle" });
 
+  // Ticket for the site probe: a property change or a newer check makes any
+  // answer still in flight stale, so it can never overwrite the current state.
+  const siteSeq = useRef(0);
   const checkSite = () => {
+    const seq = ++siteSeq.current;
     setSite({ kind: "checking" });
     probeSiteConnection()
-      .then((result) =>
-        setSite(result.ok ? { kind: "ok", tools: result.tools } : { kind: "bad", why: result.why }),
-      )
-      .catch((error: unknown) =>
+      .then((result) => {
+        if (siteSeq.current !== seq) return;
+        setSite(result.ok ? { kind: "ok", tools: result.tools } : { kind: "bad", why: result.why });
+      })
+      .catch((error: unknown) => {
+        if (siteSeq.current !== seq) return;
         setSite({
           kind: "bad",
           why: error instanceof Error ? error.message : "The site connection did not answer.",
-        }),
-      );
+        });
+      });
   };
 
   useEffect(() => {
     if (savedEndpoint) return;
-    let alive = true;
+    const seq = ++siteSeq.current;
     setSite({ kind: "checking" });
     probeSiteConnection()
       .then((result) => {
-        if (!alive) return;
+        if (siteSeq.current !== seq) return;
         setSite(result.ok ? { kind: "ok", tools: result.tools } : { kind: "bad", why: result.why });
       })
       .catch((error: unknown) => {
-        if (!alive) return;
+        if (siteSeq.current !== seq) return;
         setSite({
           kind: "bad",
           why: error instanceof Error ? error.message : "The site connection did not answer.",
         });
       });
     return () => {
-      alive = false;
+      if (siteSeq.current === seq) siteSeq.current += 1;
     };
   }, [savedEndpoint, property]);
 
@@ -638,7 +680,7 @@ export default function Onboarding() {
           </span>
         </div>
         <div className="mt-2">
-          <Progress value={progress.done} max={progress.total} />
+          <Progress label="Setup progress" value={progress.done} max={progress.total} />
         </div>
         <ul className="mt-2 grid gap-1 text-xs sm:grid-cols-3">
           {progress.steps.map((step) => (

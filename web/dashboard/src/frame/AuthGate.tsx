@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { actions, getState, useApp, type DashRole } from "../state";
+import { actions, getState, readPropertyFromUrl, useApp, type DashRole } from "../state";
 import { Help } from "./Tooltip";
 import { Lander } from "./Lander";
 import { AppLink } from "./AppLink";
@@ -101,7 +101,9 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     if (probeState === "probing") {
       return (
         <div className="grid min-h-screen place-items-center p-6">
-          <p className="text-sm text-ink-soft">Checking for a live session...</p>
+          <p role="status" aria-live="polite" className="text-sm text-ink-soft">
+            Checking for a live session...
+          </p>
         </div>
       );
     }
@@ -113,12 +115,11 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   return children;
 }
 
-function getProperty(): string {
-  try {
-    return new URLSearchParams(window.location.search).get("p") ?? "local";
-  } catch {
-    return "local";
-  }
+/** The ?p= property the gate probes and rehydrates. The SAME strict charset
+ *  as state.property and the router: an invalid value (for example ?p=Work)
+ *  is "local" everywhere, never a raw key that probes the wrong property. */
+export function getProperty(): string {
+  return readPropertyFromUrl();
 }
 
 /** True only on /onboarding (trailing slash allowed); other routes stay gated. */
@@ -267,10 +268,10 @@ const SUPPORT_EMAIL_RE = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/;
 
 function SupportErr({ err }: { err: string }) {
   const m = SUPPORT_EMAIL_RE.exec(err);
-  if (!m) return <p className="mt-3 text-xs text-err">{err}</p>;
+  if (!m) return <p role="alert" className="mt-3 text-xs text-err">{err}</p>;
   const at = m.index;
   return (
-    <p className="mt-3 text-xs text-err">
+    <p role="alert" className="mt-3 text-xs text-err">
       {err.slice(0, at)}
       <a href={`mailto:${m[0]}`} className="underline hover:text-ink">
         {m[0]}
@@ -482,7 +483,11 @@ function TokenMode({ err, setErr }: { err: string | null; setErr: (value: string
         <Help text="Make a token on the pod host with `vant guest issue --name <seat>`. The guest role decides what the token can do.">
           <span className="mt-2 inline-block text-xs text-ink-soft">Where do tokens come from?</span>
         </Help>
-        {note ? <p className="mt-3 text-xs text-ink-soft">{note}</p> : null}
+        {note ? (
+          <p role="status" aria-live="polite" className="mt-3 text-xs text-ink-soft">
+            {note}
+          </p>
+        ) : null}
         {err ? <SupportErr err={err} /> : null}
       </div>
     );

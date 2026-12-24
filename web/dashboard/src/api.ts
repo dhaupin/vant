@@ -4,6 +4,7 @@ import {
   actions as stateActions,
 } from "./state";
 import { sealEnvelope, openEnvelope, sealSignature } from "./lib/seal";
+import { allowedPodEndpoint, isLocalPodHost } from "./lib/profile";
 import { withBuildStamp } from "./lib/build";
 import {
   TRAVEL_WIRE_EVENT,
@@ -44,6 +45,8 @@ export const ExecOut = z.object({
       code: z.union([z.number(), z.string()]).optional(),
       message: z.string().optional(),
       data: z.unknown().optional(),
+      reasonCode: z.string().optional(),
+      retryAfterSeconds: z.union([z.number(), z.string()]).optional(),
     })
     .optional(),
 });
@@ -170,8 +173,11 @@ function headers(json: boolean): HeadersInit {
  * ciphertext only (§5's honest boundary); the inner bearer inside the
  * seal is the door authority. On ANY sealed-lane failure (transport or
  * typed E_RIDE_*) the route ADVANCES to the direct own-edge pod bridge —
- * recorded, never silent — so the dashboard still works. The lane that
- * actually answered is named in state.lastRoute (the /chain badge). */
+ * recorded, never silent — so the dashboard still works. A typed door
+ * refusal delivered INSIDE the sealed answer is NOT a lane failure: the
+ * pod answered through the lane, so the refusal surfaces as-is and the
+ * call is never retried a second time over the direct bridge. The lane
+ * that actually answered is named in state.lastRoute (the /chain badge). */
 export async function exec(tool: string, args: Record<string, unknown> = {}): Promise<unknown> {
   const key = `exec:${guardIdentity()}:${tool}:${stableKey(args)}`;
   try {
@@ -213,6 +219,7 @@ async function routeExec(tool: string, args: Record<string, unknown> = {}): Prom
       stateActions.markRoute("sealed-ride-e2e");
       return out;
     } catch (e) {
+      if (e instanceof ApiError && (e as SealedDoorRefusal)[SEALED_DOOR_ANSWER]) throw e;
       const why = e instanceof ApiError ? e.message : "the sealed lane answered nothing";
       stateActions.markRoute("failover → direct pod bridge (sealed ride refused: " + why + ")");
     }
@@ -230,7 +237,18 @@ async function routeExec(tool: string, args: Record<string, unknown> = {}): Prom
  * names what it allows, and a typed refusal is never a fake answer).
  */
 async function execDoorDirect(tool: string, args: Record<string, unknown> = {}): Promise<unknown> {
-  const base = getState().podEndpoint.replace(/\/+$/, "");
+  const base = getState().podEndpoint.trim().replace(/\/+$/, "");
+  // The Bearer token rides this call: plain http:// is allowed only for a
+  // loopback or private-LAN pod. Any other http:// address is refused
+  // before a fetch, so the token never crosses the network in cleartext.
+  if (!allowedPodEndpoint(base)) {
+    let protocol = "";
+    try { protocol = new URL(base).protocol; } catch { protocol = ""; }
+    if (protocol === "http:") {
+      throw new ApiError("Plain http:// only works for a pod on your local network. Use https:// for any other address.", "refused");
+    }
+    throw new ApiError("Enter a valid pod address that starts with http:// or https://, then try again.", "shape");
+  }
   const head: Record<string, string> = { "Content-Type": "application/json" };
   const t = token();
   if (t) head.Authorization = `Bearer ${t}`;
@@ -641,7 +659,13 @@ function shortRefusal(status: number, detail: string, jsonCode: string | null = 
 
 function plainDoorDetail(obj: Record<string, unknown> | null): string {
   if (!obj) return "";
-  for (const value of [obj.detail, obj.message, obj.error]) {
+  // A JSON-RPC refusal carries its sentence in `error.message` (an object);
+  // the flat legacy bodies carry it in `detail` / `message` / `error`.
+  const nested =
+    obj.error && typeof obj.error === "object" && !Array.isArray(obj.error)
+      ? (obj.error as Record<string, unknown>)
+      : null;
+  for (const value of [obj.detail, obj.message, obj.error, nested?.message, nested?.detail]) {
     if (typeof value !== "string") continue;
     const text = value.replace(/\s+/g, " ").trim();
     if (!text || DOOR_CODE_SHAPE.test(text)) continue;
@@ -672,15 +696,31 @@ function parseDoorRefusal(
   } catch {
     /* not JSON: the legacy wording below still applies */
   }
-  const code = obj && typeof obj.code === "string" && DOOR_CODE_SHAPE.test(obj.code) ? obj.code : null;
+  // The typed code can ride at the top level (legacy body), or inside a
+  // JSON-RPC error as reasonCode / string code / data.code.
+  const nested =
+    obj && obj.error && typeof obj.error === "object" && !Array.isArray(obj.error)
+      ? (obj.error as Record<string, unknown>)
+      : null;
+  const nestedData =
+    nested && nested.data && typeof nested.data === "object" && !Array.isArray(nested.data)
+      ? (nested.data as Record<string, unknown>)
+      : null;
+  const code =
+    [obj?.code, nested?.reasonCode, nested?.code, nestedData?.code, nestedData?.reasonCode].find(
+      (value): value is string => typeof value === "string" && DOOR_CODE_SHAPE.test(value),
+    ) ?? null;
+  const nestedMessage = typeof nested?.message === "string" && nested.message.length > 0 ? nested.message : "";
   const detailText = obj
-    ? [obj.error, obj.message, obj.detail].filter((v): v is string => typeof v === "string" && v.length > 0).join(" ") || bodyText
+    ? [obj.error, obj.message, obj.detail, nestedMessage].filter((v): v is string => typeof v === "string" && v.length > 0).join(" ") || bodyText
     : bodyText;
   const plainDetail = plainDoorDetail(obj);
-  const requestId = obj && typeof obj.requestId === "string" && obj.requestId
-    ? obj.requestId
-    : (obj && typeof obj.correlationId === "string" && obj.correlationId ? obj.correlationId : undefined);
+  const requestId = [obj?.requestId, obj?.correlationId, nested?.requestId, nestedData?.requestId].find(
+    (value): value is string => typeof value === "string" && value.length > 0,
+  );
   const retryAfterSeconds = (obj ? _waitSeconds(obj.retryAfterSeconds) : undefined)
+    ?? (nested ? _waitSeconds(nested.retryAfterSeconds) : undefined)
+    ?? (nestedData ? _waitSeconds(nestedData.retryAfterSeconds) : undefined)
     ?? _waitSeconds(retryAfterHeader);
   const out: { message: string; code?: string; requestId?: string; retryAfterSeconds?: number } = {
     message: shortRefusal(status, detailText, code, plainDetail),
@@ -698,16 +738,24 @@ async function doorRefusal(res: Response): Promise<ApiError> {
   return new ApiError(parsed.message, "refused", res.status, parsed);
 }
 
-/** The JSON-RPC error object inside a 200 envelope (typed code in data). */
-function doorRpcError(errObj: { code?: unknown; message?: unknown; data?: unknown }): ApiError {
+/** The JSON-RPC error object inside a 200 envelope (typed code in reasonCode or data). */
+function doorRpcError(errObj: {
+  code?: unknown;
+  message?: unknown;
+  data?: unknown;
+  reasonCode?: unknown;
+  retryAfterSeconds?: unknown;
+}): ApiError {
   const dataObj = errObj.data && typeof errObj.data === "object" && !Array.isArray(errObj.data)
     ? errObj.data as Record<string, unknown> : null;
-  const code = typeof errObj.code === "string" && DOOR_CODE_SHAPE.test(errObj.code)
-    ? errObj.code
-    : (dataObj && typeof dataObj.code === "string" && DOOR_CODE_SHAPE.test(dataObj.code) ? dataObj.code : undefined);
+  const code =
+    [errObj.reasonCode, errObj.code, dataObj?.code, dataObj?.reasonCode].find(
+      (value): value is string => typeof value === "string" && DOOR_CODE_SHAPE.test(value),
+    ) ?? undefined;
   const requestId = dataObj && typeof dataObj.requestId === "string" && dataObj.requestId
     ? dataObj.requestId : undefined;
-  const retryAfterSeconds = dataObj ? _waitSeconds(dataObj.retryAfterSeconds) : undefined;
+  const retryAfterSeconds = _waitSeconds(errObj.retryAfterSeconds)
+    ?? (dataObj ? _waitSeconds(dataObj.retryAfterSeconds) : undefined);
   const extra: ApiErrorExtra = {};
   if (code) extra.code = code;
   if (requestId) extra.requestId = requestId;
@@ -813,6 +861,12 @@ export function bridgeCall(tool: string, args: Record<string, unknown> = {}): Pr
 const _RIDE_LEDGER_CAP = 256;
 const spentRides = new Set<string>(); // keyed route:nonce — the rung-2 tripwire
 
+/** Marks a door refusal that arrived INSIDE a sealed answer: the lane
+ *  worked and the pod answered, so routeExec surfaces it instead of
+ *  failing over and running the call a second time. */
+const SEALED_DOOR_ANSWER = Symbol("sealed-door-answer");
+type SealedDoorRefusal = ApiError & { [SEALED_DOOR_ANSWER]?: true };
+
 function rideRouteKey(): { key: string; origin: string; path: string } {
   try {
     const origin = window.location.origin || "bolete-client";
@@ -855,7 +909,8 @@ async function sealedExec(tool: string, args: Record<string, unknown>): Promise<
         ? `${reply.code}: ${reply.error ?? "The pod refused this secure request."}`
         : (reply.error ?? "The pod refused this secure request."),
       "refused",
-      reply.ms,
+      undefined,
+      reply.code ? { code: reply.code } : {},
     );
   }
   return openSealedAnswer(reply.ct ?? "", key, nonce);
@@ -910,7 +965,9 @@ async function openSealedAnswer(replyCt: string, key: string, nonce: string): Pr
   }
   const asObj = parsed as { error?: { code?: unknown; message?: unknown; data?: unknown } };
   if (asObj && typeof asObj === "object" && asObj.error) {
-    throw doorRpcError(asObj.error);
+    const err = doorRpcError(asObj.error);
+    (err as SealedDoorRefusal)[SEALED_DOOR_ANSWER] = true;
+    throw err;
   }
   const result = (parsed as { result?: unknown }).result;
   return result === undefined ? parsed : result;
@@ -944,7 +1001,7 @@ export async function cruisePodWebhook(
   } catch {
     throw new ApiError("Enter a full pod webhook address that starts with http:// or https://.", "shape");
   }
-  if (uri.protocol === "http:" && !/^(127\.0\.0\.1|localhost|\[::1\]|192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.|0\.0\.0\.0)/.test(uri.hostname)) {
+  if (uri.protocol === "http:" && !isLocalPodHost(uri.hostname)) {
     throw new ApiError("Plain http:// only works for a pod on your local network. Use https:// for any other address.", "refused");
   }
   const nonce = crypto.randomUUID();
@@ -999,7 +1056,8 @@ export async function cruisePodWebhook(
         ? `${reply.code}: ${reply.error ?? "The pod refused this secure request."}`
         : (reply.error ?? "The pod refused this secure request."),
       "refused",
-      reply.ms,
+      undefined,
+      reply.code ? { code: reply.code } : {},
     );
   }
   stateActions.markRoute("sealed-cruise-pod-webhook — rode the pod's own webhook transport (seal = credential)");
@@ -1036,7 +1094,8 @@ export async function travelerSend(traveler: Traveler): Promise<unknown> {
         ? `${reply.code}: ${reply.error ?? "The pod refused to send this packet."}`
         : (reply.error ?? "The pod refused to send this packet."),
       "refused",
-      reply.ms,
+      undefined,
+      reply.code ? { code: reply.code } : {},
     );
   }
   return reply; // the ack rides verbatim: family, answer (the door record), ms
@@ -1115,4 +1174,54 @@ export async function travelerCall<T = unknown>(
 /** The visible line a module adds to its answer: the carrier's id, not a log. */
 export function travelerLine(t: Traveler): string {
   return `Packet ${t.id} (${t.steps.length} ${t.steps.length === 1 ? "step" : "steps"})`;
+}
+
+// ==================== compliance evidence adapter (vant-adapters/1) ====================
+
+/** GET /api/compliance - installed declarative packs and adapter capabilities. */
+export const ComplianceCatalogOut = z
+  .object({
+    contract: z.string(),
+    adapter: z.object({ id: z.string(), version: z.string() }).passthrough(),
+    packs: z.array(
+      z
+        .object({
+          id: z.string(),
+          version: z.string(),
+          title: z.string(),
+          standard: z.object({ id: z.string() }).passthrough(),
+          controls: z.array(
+            z
+              .object({
+                id: z.string(),
+                title: z.string(),
+                queries: z.array(z.object({ id: z.string(), tool: z.string() }).passthrough()),
+              })
+              .passthrough(),
+          ),
+        })
+        .passthrough(),
+    ),
+  })
+  .passthrough();
+export type ComplianceCatalog = z.infer<typeof ComplianceCatalogOut>;
+
+/** GET /api/compliance/export - one self-attested evidence export. */
+export const ComplianceExportOut = z
+  .object({
+    controls: z.array(z.unknown()),
+    attestation: z.string(),
+    digest: z.string(),
+  })
+  .passthrough();
+export type ComplianceEvidenceExport = z.infer<typeof ComplianceExportOut>;
+
+export async function complianceCatalog(): Promise<ComplianceCatalog> {
+  return readJson("/api/compliance", ComplianceCatalogOut);
+}
+
+/** Read-only evidence export for one declared pack. The server holds the token. */
+export async function complianceExport(packId: string): Promise<ComplianceEvidenceExport> {
+  const id = encodeURIComponent(packId);
+  return readJson(forProperty(`/api/compliance/export?pack=${id}`), ComplianceExportOut);
 }

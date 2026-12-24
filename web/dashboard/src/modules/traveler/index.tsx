@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { exec, travelerSend, bridgeRefusal, ApiError, type BridgeReply } from "../../api";
 import { localShape, mintTraveler, TRAVEL_VERSION, TRAVEL_CODES, type Traveler } from "../../lib/travel";
 import { Refusal } from "../../frame/Refusal";
@@ -43,24 +43,69 @@ function lawBadge(): string {
   return "format tr/1, steps match the count, and the ID is a 64-character hex address";
 }
 
+/** True when a lineage or audit answer still describes the packet ID on
+ *  screen and no newer read has started since it was asked for. */
+export function readAnswerApplies(
+  asked: { id: string; ticket: number },
+  current: { id: string; ticket: number },
+): boolean {
+  return asked.ticket === current.ticket && asked.id === current.id;
+}
+
+/** A packet belongs to the draft fields it was minted from: editing From,
+ *  Title, or Note after minting clears the packet, and a mint that answers
+ *  after an edit is dropped instead of becoming sendable. */
+export function draftMatches(
+  mintedFrom: { from: string; title: string; note: string },
+  current: { from: string; title: string; note: string },
+): boolean {
+  return (
+    mintedFrom.from === current.from &&
+    mintedFrom.title === current.title &&
+    mintedFrom.note === current.note
+  );
+}
+
 /** The mint + send card: the browser IS the sender; the door lands it. */
-function SendCard({ onSent }: { onSent: (t: Traveler) => void }) {
+export function SendCard({ onSent }: { onSent: (t: Traveler) => void }) {
   const [from, setFrom] = useState("");
   const [title, setTitle] = useState("");
   const [note, setNote] = useState("");
   const [minted, setMinted] = useState<Traveler | null>(null);
   const [verdict, setVerdict] = useState<Verdict>({ s: "idle" });
+  // the draft on screen NOW: gates a late mint answer and drops any packet
+  // minted from older fields as soon as the fields change
+  const draft = useRef({ from: "", title: "", note: "" });
+  draft.current = { from, title, note };
+  const editFrom = (value: string) => {
+    setFrom(value);
+    setMinted(null);
+    setVerdict({ s: "idle" });
+  };
+  const editTitle = (value: string) => {
+    setTitle(value);
+    setMinted(null);
+    setVerdict({ s: "idle" });
+  };
+  const editNote = (value: string) => {
+    setNote(value);
+    setMinted(null);
+    setVerdict({ s: "idle" });
+  };
 
   async function mint(): Promise<void> {
+    const snapshot = { from, title, note };
     setVerdict({ s: "busy" });
     try {
       const t = await mintTraveler({ from: from || "bolete-browser", slots: { title, note } });
+      if (!draftMatches(snapshot, draft.current)) return;
       setMinted(t);
       setVerdict({
         s: "ok",
         body: `Created packet ${t.id} (step ${t.seq}). It is ready to send.`,
       });
     } catch (e) {
+      if (!draftMatches(snapshot, draft.current)) return;
       setVerdict({ s: "refused", why: e instanceof Error ? e.message : "Could not create the packet." });
     }
   }
@@ -106,7 +151,7 @@ function SendCard({ onSent }: { onSent: (t: Traveler) => void }) {
           <input
             className="mt-1 w-full rounded border px-2 py-1 text-sm"
             value={from}
-            onChange={(e) => setFrom(e.target.value)}
+            onChange={(e) => editFrom(e.target.value)}
             placeholder="Your name or agent name"
           />
           <span className="mt-1 block text-[11px] text-ink-soft">
@@ -118,7 +163,7 @@ function SendCard({ onSent }: { onSent: (t: Traveler) => void }) {
           <input
             className="mt-1 w-full rounded border px-2 py-1 text-sm"
             value={title}
-            onChange={(e) => setTitle(e.target.value)}
+            onChange={(e) => editTitle(e.target.value)}
             placeholder="Short title for this packet"
           />
         </label>
@@ -127,13 +172,18 @@ function SendCard({ onSent }: { onSent: (t: Traveler) => void }) {
           <input
             className="mt-1 w-full rounded border px-2 py-1 text-sm"
             value={note}
-            onChange={(e) => setNote(e.target.value)}
+            onChange={(e) => editNote(e.target.value)}
             placeholder="Add a short note for the record"
           />
         </label>
         <div className="flex flex-wrap items-center gap-2">
           <Help text="Builds the packet locally and shows its content address. Nothing is sent to the pod yet.">
-            <button type="button" onClick={mint} className="rounded border border-line px-3 py-1 text-sm hover:bg-ink/5">
+            <button
+              type="button"
+              onClick={mint}
+              disabled={verdict.s === "busy"}
+              className="rounded border border-line px-3 py-1 text-sm hover:bg-ink/5 disabled:opacity-40"
+            >
               Create packet
             </button>
           </Help>
@@ -234,11 +284,22 @@ function LedgerCard({
   const [raw, setRaw] = useState<string | null>(null);
   const [roster, setRoster] = useState<string[] | null>(null);
   const [audit, setAudit] = useState<string | null>(null);
+  // the packet ID on screen NOW and a ticket per lineage/audit read: a late
+  // answer must not paint under a different ID or beat a newer read
+  const readGate = useRef({ id, ticket: 0 });
+  readGate.current.id = id.trim();
+
+  const editId = (next: string): void => {
+    setId(next);
+    setVerdict((v) => (v.s === "busy" ? { s: "idle" } : v));
+  };
 
   // The mint+send card publishes the id it just landed; without this the id
   // sits in the sibling's state and the reader retypes it (the #463 walk).
   useEffect(() => {
-    if (prefillId) setId(prefillId);
+    if (!prefillId) return;
+    setId(prefillId);
+    setVerdict((v) => (v.s === "busy" ? { s: "idle" } : v));
   }, [prefillId]);
 
   function refuse(e: unknown, fallback: string): void {
@@ -254,12 +315,15 @@ function LedgerCard({
       return;
     }
     setVerdict({ s: "busy" });
+    const asked = { id: id.trim(), ticket: ++readGate.current.ticket };
     try {
       const answer = await readLineage(id);
+      if (!readAnswerApplies(asked, readGate.current)) return;
       setStatus(answer);
       setRaw(JSON.stringify(answer, null, 2));
       setVerdict({ s: "idle" });
     } catch (e) {
+      if (!readAnswerApplies(asked, readGate.current)) return;
       setStatus(null);
       refuse(e, "Could not read the packet history.");
     }
@@ -285,11 +349,13 @@ function LedgerCard({
       return;
     }
     setVerdict({ s: "busy" });
+    const asked = { id: id.trim(), ticket: ++readGate.current.ticket };
     try {
       const answer = (await exec("traveler_audit", { id: id.trim() })) as
         | { id?: string; report?: unknown }
         | string
         | null;
+      if (!readAnswerApplies(asked, readGate.current)) return;
       const report =
         typeof answer === "string"
           ? answer
@@ -299,6 +365,7 @@ function LedgerCard({
       setAudit(report);
       setVerdict({ s: "idle" });
     } catch (e) {
+      if (!readAnswerApplies(asked, readGate.current)) return;
       refuse(e, "Could not read the audit record.");
     }
   }
@@ -319,7 +386,7 @@ function LedgerCard({
           <input
             className="mt-1 w-full rounded border border-line px-2 py-1 font-mono text-xs"
             value={id}
-            onChange={(e) => setId(e.target.value)}
+            onChange={(e) => editId(e.target.value)}
             placeholder="Paste or pick a packet ID"
           />
         </label>
@@ -425,7 +492,7 @@ function LedgerCard({
                 <button
                   key={rid}
                   type="button"
-                  onClick={() => setId(rid)}
+                  onClick={() => editId(rid)}
                   title={rid}
                   className={`rounded border px-1.5 py-0.5 font-mono text-[10px] hover:bg-ink/5 ${
                     rid === id ? "border-accent" : "border-line"

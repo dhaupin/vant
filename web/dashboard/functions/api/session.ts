@@ -15,3 +15,13 @@ export const onRequestDelete: Handler = async (context: PagesContext) => {
  *  so a mistyped method reads as success instead of a routing error. */
 export const onRequestGet: Handler = async () =>
   json({ error: "E_METHOD_NOT_ALLOWED", allow: "POST, DELETE" }, 405);
+
+/** One dispatcher for every other verb (PUT, PATCH, OPTIONS, HEAD): the
+ *  allowed verbs reach their handlers, everything else answers the same
+ *  typed 405 as GET. */
+export const onRequest: Handler = (context) => {
+  const method = context.request.method;
+  if (method === "POST") return onRequestPost(context);
+  if (method === "DELETE") return onRequestDelete(context);
+  return onRequestGet(context);
+};

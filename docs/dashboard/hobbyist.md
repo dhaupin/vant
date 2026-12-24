@@ -117,7 +117,7 @@ The page has no usable seat for the active property. Open `/onboarding` or Setti
 
 ### The pod address check fails
 
-Check that `vant mcp` is running and that `curl http://127.0.0.1:3457/health` answers. The dashboard checks both `/health` and `/mcp/tools`. If the door requires a key, the browser probe will be refused until that is handled. An `https` page can reach `http://localhost` in most browsers but cannot reach another plain `http` address on your network.
+Check that `vant mcp` is running and that `curl http://127.0.0.1:3457/health` answers. The dashboard checks both `/health` and `/mcp/tools`. `mcp.requireKey` does not block this check: the tool list stays readable without a credential, and the key gate applies to `/mcp/exec` and `/mcp/events` only. An `https` page can reach `http://localhost` in most browsers but cannot reach another plain `http` address on your network.
 
 ### The site connection shows a missing property
 

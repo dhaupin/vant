@@ -1,5 +1,7 @@
 import type { Handler, PagesContext } from "../../types";
-import { forward as podBridgeForward, podTokenFor } from "../../lib/bridge";
+import { clientIp, forward as podBridgeForward, podTokenFor, rateGate } from "../../lib/bridge";
+import { methods } from "../../lib/methods";
+import { BODY_LIMIT_BYTES, readBodyText } from "../../lib/body";
 import {
     CAPS_VERSION,
     SIGNATURE_HEADER,
@@ -46,7 +48,6 @@ import { TRAVEL_WIRE_EVENT, travelerShape } from "../../lib/traveler-contract.cj
  * forward's answer rides the SAME post's ack back (reply.raw verbatim).
  */
 
-const BODY_LIMIT = 1024 * 1024;     // the doors' shared 1 MiB cap
 const FRESHNESS_WINDOW_MS = 10 * 60 * 1000;
 // (repo lint gate) built from char codes to avoid the no-control-regex
 // rule — the same convention lib/vaf.js uses for its control-char scan;
@@ -145,13 +146,14 @@ interface CrewEnvelope {
  *  translated door call crosses to the pod's /api/mcp/exec with the
  *  SERVER-side delegated bearer — the browser never holds a credential
  *  (pass-237 doctrine). The LAST forward's body is the answer: ok rides
- *  2xx + no error object; anything else is typed UPST, and the FIRST
- *  refused call stops the family there. */
+ *  2xx + no error object; a pod 401 is typed POD_AUTH (a pod credential is
+ *  required), any other refusal is typed UPST, and the FIRST refused call
+ *  stops the family there. */
 async function forwardDoorCalls(
     context: PagesContext,
     doorCalls: Array<{ tool: string; args: unknown }>,
     browserToken = "",
-): Promise<{ ok: boolean; parsed: unknown; ms: number; err: string }> {
+): Promise<{ ok: boolean; parsed: unknown; ms: number; err: string; status: number }> {
     const tBridge = Date.now();
     let lastUp: Response | null = null;
     let lastErr = "";
@@ -166,7 +168,13 @@ async function forwardDoorCalls(
     // `vguest_` prefix satisfied the browserLane gate above with nothing
     // left to verify it. Carry the caller's credential through so the pod
     // validates what the edge only shape-checked.
-    const carried: Record<string, string> = { "content-type": "application/json" };
+    const carried: Record<string, string> = {
+        "content-type": "application/json",
+        // the bridge's edge rate gate keys on this address: without it every
+        // translated call shared the "local" bucket and one caller's traffic
+        // throttled every other relay/browser-lane caller
+        "CF-Connecting-IP": clientIp(context.request),
+    };
     if (browserToken) {
         // server-bound browser session: podTokenFor resolved the pod token
         // from the session cookie. Forward ONLY that token — the dashboard
@@ -209,6 +217,65 @@ async function forwardDoorCalls(
         parsed,
         ms: Date.now() - tBridge,
         err: doorOk ? "" : (lastErr || "The pod did not accept the bridge call."),
+        status: lastUp ? lastUp.status : 0,
+    };
+}
+
+/** The pod's own safe refusal code from a JSON-RPC error body (E_* only).
+ *  The free-text message is never echoed; the code is the actionable part. */
+function podReasonCode(parsed: unknown): string | null {
+    if (!parsed || typeof parsed !== "object") return null;
+    const err = (parsed as { error?: unknown }).error;
+    if (!err || typeof err !== "object") return null;
+    const rec = err as { reasonCode?: unknown; reason?: unknown };
+    for (const candidate of [rec.reasonCode, rec.reason]) {
+        if (typeof candidate === "string" && /^E_[A-Z0-9_]{2,63}$/.test(candidate)) return candidate;
+    }
+    return null;
+}
+
+/** The edge bridge's own typed refusals: it answers before the pod does when
+ *  the origin is missing, the breaker is open, the edge budget is spent, or
+ *  the pod cannot be reached. None of these is "the pod did not accept". */
+const EDGE_REFUSALS = new Map<string, string>([
+    ["E_EDGE_THROTTLED", "This relay is throttling this client (E_EDGE_THROTTLED). Wait a moment, then try again."],
+    ["E_BRIDGE_BREAKER", "This relay paused calls to the pod after repeated failures (E_BRIDGE_BREAKER). Try again shortly."],
+    ["E_BRIDGE_UNREACHABLE", "This relay could not reach the pod (E_BRIDGE_UNREACHABLE)."],
+]);
+
+function edgeRefusalText(parsed: unknown): string | null {
+    if (!parsed || typeof parsed !== "object") return null;
+    const err = (parsed as { error?: unknown }).error;
+    if (typeof err !== "string") return null;
+    const known = EDGE_REFUSALS.get(err);
+    if (known) return known;
+    if (/^VANT_PROPERTY_[A-Z0-9_]+_ORIGIN is not configured$/.test(err)) {
+        return "This relay has no pod origin configured for this property.";
+    }
+    return null;
+}
+
+/** Shape a refused forward for the ack. A pod 401 is its own typed reason
+ *  (the pod requires a credential) instead of the generic upstream failure,
+ *  so the relay caller can tell what to fix. Other refusals keep UPST and
+ *  name the pod's reason code when it sent one. */
+function forwardRefusal(fwd: { err: string; ms: number; status: number; parsed: unknown }): { ok: false; code: string; error: string; ms: number } {
+    if (fwd.status === 401) {
+        return {
+            ok: false,
+            code: CODES.POD_AUTH,
+            error: "The pod refused the call with 401: it requires a valid pod credential. Send a guest or seat token in the Authorization header, or bind a seat again in Settings.",
+            ms: fwd.ms,
+        };
+    }
+    const edge = edgeRefusalText(fwd.parsed);
+    if (edge) return { ok: false, code: CODES.UPST, error: edge, ms: fwd.ms };
+    const reason = podReasonCode(fwd.parsed);
+    return {
+        ok: false,
+        code: CODES.UPST,
+        error: reason ? `The pod refused the call (${reason}).` : fwd.err,
+        ms: fwd.ms,
     };
 }
 
@@ -219,6 +286,11 @@ export const onRequestPost: Handler = async (context) => {
     if (!enabled(env)) {
         return new Response(JSON.stringify({ error: "Not Found" }), { status: 404 });
     }
+
+    // 1b. edge budget: every relay POST spends its own per-IP scope before
+    // any body read, pod bridge call or hop fetch.
+    const budget = rateGate(context, "relay", clientIp(context.request));
+    if (budget) return budget;
 
     // 2a. THE BROWSER LANE (pass-237 doctrine: clients hand INTENT,
     //     never credentials). A request bearing the SAME identity the
@@ -257,11 +329,15 @@ export const onRequestPost: Handler = async (context) => {
         });
     }
 
-    // body cap (the doors' shared posture) + raw bytes for the signature
-    const raw = await context.request.text();
-    if (raw.length > BODY_LIMIT) {
+    // body cap (the doors' shared posture) + raw bytes for the signature.
+    // The shared reader checks a declared oversize early and counts UTF-8
+    // BYTES while streaming, so a missing Content-Length cannot force a
+    // multi-MB read before the check.
+    const bodyRead = await readBodyText(context.request, BODY_LIMIT_BYTES);
+    if (!bodyRead.ok) {
         return plain(TRANSPORT_STATUS.TOO_LARGE, { error: "The request body is too large. The limit is 1 MiB." });
     }
+    const raw = bodyRead.text;
 
     // 3. THE GATE (RELAY LANE only; the browser lane is intent-borne):
     // two credential lanes - the header law AND (r/2 SEALED lane) the seal
@@ -348,6 +424,23 @@ export const onRequestPost: Handler = async (context) => {
         });
     }
 
+    // A hop makes this edge fetch an arbitrary public origin, so it is not a
+    // bridge family: the browser lane (no signature, prefix-shaped seat
+    // token) must not reach it. Only the signed/sealed relay lane may hop.
+    if (incomingEvent === EVENTS.hop && browserLane) {
+        return ack({
+            received: true,
+            event: incomingEvent,
+            handlers: 0,
+            dispatched: 0,
+            reply: {
+                ok: false,
+                code: CODES.UNKNOWN_EVENT,
+                error: "A relay.hop makes this relay fetch another public origin, so it needs the signed relay lane (X-Signature-256 or a sealed payload). The browser lane carries relay.sync, relay.lost, relay.call, relay.travel, and relay.ride.",
+            },
+        });
+    }
+
     // ---- the interface-handler bridge (pass 237, §3.3) --------------------
     // The webapp hands INTENT; the edge spends its OWN delegated pod
     // access server-side (the existing pod bridge lib - the browser JS
@@ -393,7 +486,7 @@ export const onRequestPost: Handler = async (context) => {
         }], browserToken);
         if (!fwd.ok) {
             return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
-                reply: { ok: false, code: CODES.UPST, error: fwd.err, ms: fwd.ms } });
+                reply: forwardRefusal(fwd) });
         }
         return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 1,
             reply: { ok: true, family: incomingEvent, answer: fwd.parsed, ms: fwd.ms } });
@@ -431,7 +524,19 @@ export const onRequestPost: Handler = async (context) => {
         const fwd = await forwardDoorCalls(context, doorCalls, browserToken);
         if (!fwd.ok) {
             return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
-                reply: { ok: false, code: CODES.UPST, error: fwd.err, ms: fwd.ms } });
+                reply: forwardRefusal(fwd) });
+        }
+        // Sealed ride: the client reads reply.ok / reply.code and opens reply.ct.
+        // Keep the pod's ride ack ({ ok, rode, ct } or a typed E_RIDE_* refusal)
+        // at the top of reply, never behind the generic family/answer wrapper.
+        if (incomingEvent === EVENTS.ride) {
+            const ride = (fwd.parsed as { result?: unknown } | null)?.result;
+            if (ride && typeof ride === "object" && !Array.isArray(ride)) {
+                return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 1,
+                    reply: { ...(ride as Record<string, unknown>), ms: fwd.ms } });
+            }
+            return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
+                reply: { ok: false, code: CODES.UPST, error: "The pod's ride answer could not be read.", ms: fwd.ms } });
         }
         return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 1,
             reply: { ok: true, family: incomingEvent, answer: fwd.parsed, ms: fwd.ms } });
@@ -461,10 +566,20 @@ export const onRequestPost: Handler = async (context) => {
         return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
             reply: { ok: false, code: CODES.BAD_ORIGIN, error: "The hop origin has an invalid host name." } });
     }
-    if (/^[0-9a-f:.]+$/i.test(host) && (host.indexOf(":") !== -1 || /^[0-9.]+$/.test(host))) {
+    const ipLiteral = /^[0-9a-f:.]+$/i.test(host) && (host.indexOf(":") !== -1 || /^[0-9.]+$/.test(host));
+    if (ipLiteral) {
         if (isHardPrivateIp(host) || isPrivateIp(host)) {
             return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
                 reply: { ok: false, code: CODES.BAD_ORIGIN, error: "This relay refuses private, loopback, link-local, and cloud metadata addresses." } });
+        }
+    } else {
+        // A public hop target is a dotted DNS name. Single-label names
+        // (localhost, intranet hosts) and localhost. / *.localhost resolve to
+        // loopback or an internal host, so refuse them before any fetch.
+        const bare = host.toLowerCase().replace(/\.+$/, "");
+        if (!bare || !bare.includes(".") || bare === "localhost" || bare.endsWith(".localhost")) {
+            return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
+                reply: { ok: false, code: CODES.BAD_ORIGIN, error: "The hop origin must be a public dotted host name. Localhost and single-label hosts are refused." } });
         }
     }
 
@@ -506,16 +621,24 @@ export const onRequestPost: Handler = async (context) => {
             method: "POST",
             headers: { "content-type": "application/json", "x-vant-relay": CAPS_VERSION },
             body: JSON.stringify(forwardSeal ? { ct, seal: forwardSeal } : { ct }),
+            // the origin/path guards checked THIS url: a followed redirect
+            // could swap in an unchecked host (http, loopback, metadata)
+            redirect: "manual",
             signal: AbortSignal.timeout(HOP_TIMEOUT_MS),
         });
+        if (up.status >= 300 && up.status < 400) {
+            return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
+                reply: { ok: false, code: CODES.UPST, error: "The hop target answered with a redirect. This relay does not follow redirects.", ms: Date.now() - t0 } });
+        }
         text = await up.text();
         if (text.length > MAX_CTEXT) {
             return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
                 reply: { ok: false, code: CODES.UPST, error: "The hop target answered with a body over the size cap.", ms: Date.now() - t0 } });
         }
-    } catch (e) {
+    } catch {
+        // Fixed sentence: a fetch error message can name DNS or network detail.
         return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
-            reply: { ok: false, code: CODES.UPST, error: "The hop target could not be reached: " + (e instanceof Error ? e.message : "unknown"), ms: Date.now() - t0 } });
+            reply: { ok: false, code: CODES.UPST, error: "The hop target could not be reached.", ms: Date.now() - t0 } });
     }
     return ack({
         received: true,
@@ -526,7 +649,7 @@ export const onRequestPost: Handler = async (context) => {
     });
 };
 
-/** Without this, a GET falls through to the SPA asset and answers 200 HTML,
- *  so a mistyped method reads as success instead of a routing error. */
-export const onRequestGet: Handler = async () =>
-    plain(405, { ok: false, error: "E_METHOD_NOT_ALLOWED", allow: "POST" });
+/** One dispatcher for every verb: without it a GET (or any other non-POST)
+ *  falls through to the SPA asset and answers 200 HTML, so a mistyped
+ *  method reads as success instead of a routing error. */
+export const onRequest: Handler = methods({ POST: onRequestPost }, "POST");

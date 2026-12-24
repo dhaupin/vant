@@ -31,41 +31,31 @@ export function Help({ text, children }: { text: string; children: React.ReactNo
       open={touch ? tapOpen : undefined}
       onOpenChange={touch ? (open: boolean) => setTapOpen(open) : undefined}
     >
-      <Tooltip.Trigger
-        render={(props: React.ComponentProps<"span">) => (
-          <span
-            {...props}
-            role={"button"}
-            tabIndex={0}
-            aria-expanded={touch && tapOpen ? true : undefined}
-            aria-label={`Help: ${text.slice(0, 60)}`}
-            className="inline-flex min-w-0 max-w-full cursor-help touch-manipulation select-none items-baseline gap-1 align-baseline"
-            onClick={
-              touch
-                ? (e: React.MouseEvent<HTMLSpanElement>) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    setTapOpen((open) => !open);
-                  }
-                : props.onClick
-            }
-            onKeyDown={(e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                props.onClick?.(e as unknown as React.MouseEvent<HTMLSpanElement>);
+      <span className="inline-flex min-w-0 max-w-full items-baseline gap-1 align-baseline">
+        {children}
+        <Tooltip.Trigger
+          render={(props: React.ComponentProps<"button">) => (
+            <button
+              {...props}
+              type="button"
+              aria-expanded={touch ? tapOpen : undefined}
+              aria-label={`Help: ${text}`}
+              className="inline-grid size-4 shrink-0 place-items-center rounded-full border border-accent/60 text-[9px] font-semibold leading-none text-accent touch-manipulation hover:bg-accent/10"
+              onClick={
+                touch
+                  ? (e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setTapOpen((open) => !open);
+                    }
+                  : props.onClick
               }
-            }}
-          >
-            {children}
-            <span
-              aria-hidden
-              className="grid size-4 place-items-center rounded-full border border-accent/50 text-[9px] font-semibold leading-none text-accent"
             >
-              ?
-            </span>
-          </span>
-        )}
-      />
+              <span aria-hidden>?</span>
+            </button>
+          )}
+        />
+      </span>
       <Tooltip.Portal>
         <Tooltip.Positioner align="end" sideOffset={6} className="z-50">
           <Tooltip.Popup className="max-w-72 rounded-md border border-line bg-surface p-2 text-xs text-ink-soft shadow-md">

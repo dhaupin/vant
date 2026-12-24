@@ -1,6 +1,9 @@
 import type { Handler, PagesContext } from "../types";
 import { StoreUnavailableError, storeFor } from "../lib/kv";
 import { ensureAdmin } from "../lib/auth_guard";
+import { methods } from "../lib/methods";
+import { clientIp, rateGate } from "../lib/bridge";
+import { bodyTooLargeResponse, readJsonBody } from "../lib/body";
 import {
   DEFAULT_DASHBOARD_SETTINGS,
   dashboardSettingsStore,
@@ -26,7 +29,7 @@ import {
 const json = (payload: unknown, status = 200): Response =>
   new Response(JSON.stringify(payload), {
     status,
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
 
 const PROPERTY_RE = /^[a-z0-9-]{1,40}$/;
@@ -42,6 +45,8 @@ function propertyOf(request: Request): string | null {
 }
 
 export const onRequestGet: Handler = async (context: PagesContext) => {
+  const budget = rateGate(context, "dashboard-settings", clientIp(context.request));
+  if (budget) return budget;
   if (!propertyOf(context.request)) {
     return json(
       { error: "E_BAD_PROPERTY", detail: "The property id is not valid." },
@@ -65,6 +70,8 @@ export const onRequestGet: Handler = async (context: PagesContext) => {
 };
 
 export const onRequestPut: Handler = async (context: PagesContext) => {
+  const budget = rateGate(context, "dashboard-settings", clientIp(context.request));
+  if (budget) return budget;
   const property = propertyOf(context.request);
   if (!property) {
     return json(
@@ -102,18 +109,18 @@ export const onRequestPut: Handler = async (context: PagesContext) => {
     throw err;
   }
 
-  let body: unknown;
-  try {
-    body = await context.request.json();
-  } catch {
-    return json(
-      {
-        error: "E_DASHBOARD_SETTINGS_SHAPE: the save request must be valid JSON",
-      },
-      400,
-    );
+  const parsed = await readJsonBody(context.request);
+  if (!parsed.ok) {
+    return parsed.tooLarge
+      ? bodyTooLargeResponse()
+      : json(
+          {
+            error: "E_DASHBOARD_SETTINGS_SHAPE: the save request must be valid JSON",
+          },
+          400,
+        );
   }
-  const shaped = shapeDashboardSettings(body);
+  const shaped = shapeDashboardSettings(parsed.value);
   if (!shaped.ok) return json({ error: shaped.error }, 400);
 
   try {
@@ -127,3 +134,5 @@ export const onRequestPut: Handler = async (context: PagesContext) => {
     throw err;
   }
 };
+
+export const onRequest: Handler = methods({ GET: onRequestGet, PUT: onRequestPut }, "GET, PUT");

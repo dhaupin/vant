@@ -19,7 +19,7 @@
  * the pinned tests); the store refuses to operate without a KV.
  */
 
-import type { SovereignProfile } from "./profile";
+import { validateProfilePayload, type SovereignProfile } from "./profile";
 
 const DB_NAME = "bolete-sovereign";
 const STORE_NAME = "profile";
@@ -58,11 +58,12 @@ function toHex(bytes: Uint8Array): string {
 
 function fromHex(hex: string): Uint8Array {
   if (hex.length % 2 !== 0) throw new Error("E_PROFILE_STORE: the saved record has an invalid hex field");
+  // Every byte must be two hex digits: Number.parseInt("1g", 16) reads 1 and
+  // would let a damaged record pass as a shorter value.
+  if (!/^[0-9a-fA-F]*$/.test(hex)) throw new Error("E_PROFILE_STORE: the saved record contains a non-hex byte");
   const out = new Uint8Array(hex.length / 2);
   for (let i = 0; i < out.length; i++) {
-    const v = Number.parseInt(hex.slice(i * 2, i * 2 + 2), 16);
-    if (Number.isNaN(v)) throw new Error("E_PROFILE_STORE: the saved record contains a non-hex byte");
-    out[i] = v;
+    out[i] = Number.parseInt(hex.slice(i * 2, i * 2 + 2), 16);
   }
   return out;
 }
@@ -74,14 +75,38 @@ export function indexeddbKV(): ProfileKV {
   if (!idb) throw new Error("E_PROFILE_STORE: device storage (IndexedDB) is not available here; this feature needs a browser");
   const withDb = (mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest): Promise<unknown> =>
     new Promise((resolve, reject) => {
+      const refused = () => reject(new Error("E_PROFILE_STORE: the device storage refused this action"));
       const open = idb!.open(DB_NAME, 1);
       open.onupgradeneeded = () => { open.result.createObjectStore(STORE_NAME); };
       open.onerror = () => reject(new Error("E_PROFILE_STORE: the device storage could not be opened"));
+      open.onblocked = () =>
+        reject(new Error("E_PROFILE_STORE: the device storage is blocked by another open tab; close it and try again"));
       open.onsuccess = () => {
-        const tx = open.result.transaction(STORE_NAME, mode);
-        const req = run(tx.objectStore(STORE_NAME));
-        req.onsuccess = () => resolve(mode === "readonly" ? (req.result ?? null) : undefined);
-        req.onerror = () => reject(new Error("E_PROFILE_STORE: the device storage refused this action"));
+        const db = open.result;
+        let tx: IDBTransaction;
+        let req: IDBRequest;
+        try {
+          tx = db.transaction(STORE_NAME, mode);
+          req = run(tx.objectStore(STORE_NAME));
+        } catch {
+          // a throw inside this callback would leave the promise pending
+          // FOREVER: the caller would hang instead of getting a refusal
+          try { db.close(); } catch { /* already closed */ }
+          refused();
+          return;
+        }
+        const done = () => { try { db.close(); } catch { /* already closed */ } };
+        tx.onabort = () => { done(); refused(); };
+        tx.onerror = () => { done(); refused(); };
+        if (mode === "readonly") {
+          req.onsuccess = () => { done(); resolve(req.result ?? null); };
+          req.onerror = () => { done(); refused(); };
+        } else {
+          // a write is saved only when its transaction COMMITS: request
+          // success alone can still be rolled back (quota, disk, abort)
+          tx.oncomplete = () => { done(); resolve(undefined); };
+          req.onerror = () => { done(); refused(); };
+        }
       };
     });
   return {
@@ -171,11 +196,12 @@ export async function loadProfileFromDevice(kv: ProfileKV): Promise<SovereignPro
   }
   let parsed: unknown;
   try { parsed = JSON.parse(opened); } catch { throw new Error("E_PROFILE_STORE: the saved profile is not valid JSON"); }
-  const p = parsed as SovereignProfile;
-  if (!p || p.kind !== "bolete-profile") {
-    throw new Error("E_PROFILE_STORE: the saved data is not a bolete profile");
+  try {
+    return validateProfilePayload(parsed);
+  } catch (e) {
+    const why = e instanceof Error ? e.message.replace(/^E_PROFILE_SHAPE:\s*/, "") : "the saved data is not a bolete profile";
+    throw new Error("E_PROFILE_STORE: " + why);
   }
-  return p;
 }
 
 /** Forget THIS device's copy entirely (the user's explicit housekeeping). */
@@ -250,9 +276,12 @@ export async function unlockWithPrf(opts: {
   }
   let parsed: unknown;
   try { parsed = JSON.parse(opened); } catch { throw new Error("E_PROFILE_PRF: the unlocked profile is not valid JSON"); }
-  const p = parsed as SovereignProfile;
-  if (!p || p.kind !== "bolete-profile") throw new Error("E_PROFILE_PRF: the unlocked data is not a bolete profile");
-  return p;
+  try {
+    return validateProfilePayload(parsed);
+  } catch (e) {
+    const why = e instanceof Error ? e.message.replace(/^E_PROFILE_SHAPE:\s*/, "") : "the unlocked data is not a bolete profile";
+    throw new Error("E_PROFILE_PRF: " + why);
+  }
 }
 
 // -- unlock lane (b), the BIND half: a real stored PRF seal -----------------
@@ -389,16 +418,28 @@ export async function bindPrfProfile(
   return binding;
 }
 
+/** A credential id is base64url; a salt is whole hex bytes. Checking the
+ *  encodings here keeps a corrupt record on the typed E_PROFILE_PRF path
+ *  instead of a raw atob/hex error from the unlock half. */
+function validPrfBinding(b: unknown): b is StoredPrfBinding {
+  if (!b || typeof b !== "object" || Array.isArray(b)) return false;
+  const rec = b as Partial<StoredPrfBinding>;
+  if (rec.kind !== "bolete-prf-binding" || typeof rec.ct !== "string") return false;
+  if (typeof rec.credentialId !== "string" || !/^[A-Za-z0-9_-]+$/.test(rec.credentialId)) return false;
+  // base64url cannot decode a 1-mod-4 length
+  if (rec.credentialId.length % 4 === 1) return false;
+  if (typeof rec.salt !== "string" || !/^(?:[0-9a-f]{2})+$/i.test(rec.salt)) return false;
+  return true;
+}
+
 /** Read the stored binding record honestly (null = none bound yet). */
 export async function readPrfBinding(kv: ProfileKV): Promise<StoredPrfBinding | null> {
   const raw = await kv.get(PRF_RECORD_ID);
   if (!raw) return null;
-  const b = raw as StoredPrfBinding;
-  if (!b || typeof b !== "object" || b.kind !== "bolete-prf-binding" || typeof b.ct !== "string"
-    || typeof b.credentialId !== "string" || typeof b.salt !== "string") {
+  if (!validPrfBinding(raw)) {
     throw new Error("E_PROFILE_PRF: the saved passkey binding record is not valid — refusing to open it");
   }
-  return b;
+  return raw;
 }
 
 /**
@@ -421,9 +462,12 @@ export async function loadProfileFromPrfDevice(kv: ProfileKV): Promise<Sovereign
   }
   let parsed: unknown;
   try { parsed = JSON.parse(opened); } catch { throw new Error("E_PROFILE_PRF: the unlocked profile is not valid JSON"); }
-  const p = parsed as SovereignProfile;
-  if (!p || p.kind !== "bolete-profile") throw new Error("E_PROFILE_PRF: the unlocked data is not a bolete profile");
-  return p;
+  try {
+    return validateProfilePayload(parsed);
+  } catch (e) {
+    const why = e instanceof Error ? e.message.replace(/^E_PROFILE_SHAPE:\s*/, "") : "the unlocked data is not a bolete profile";
+    throw new Error("E_PROFILE_PRF: " + why);
+  }
 }
 
 /** Forget the PRF binding record (the credential itself is browser-held). */

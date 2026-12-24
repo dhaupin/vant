@@ -42,6 +42,8 @@ export interface AccountRecord {
   created: number;
   role: DashRole;
   status: "active" | "disabled";
+  /** ms timestamp of the last disable; sessions minted at or before it stay dead */
+  sessionsInvalidBefore?: number;
 }
 
 export interface AccountsRow {
@@ -141,6 +143,22 @@ function constantTimeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
+/** A stored code row must carry a hash, salt, absolute expiry, and a
+ *  numeric attempt budget; anything else is corrupt state, not a code. */
+function validCodeRecord(record: unknown): record is CodeRecord {
+  if (!record || typeof record !== "object") return false;
+  const rec = record as Partial<CodeRecord>;
+  return (
+    typeof rec.hash === "string" &&
+    rec.hash.length > 0 &&
+    typeof rec.salt === "string" &&
+    typeof rec.expires === "number" &&
+    Number.isFinite(rec.expires) &&
+    typeof rec.attempts === "number" &&
+    Number.isFinite(rec.attempts)
+  );
+}
+
 // ---- key layout (single place so an audit reads one block) ----
 export const keys = {
   code: (eh: string) => `code:${eh}`,
@@ -156,7 +174,11 @@ export interface AccountsApi {
    *  "invalid" for a malformed address. */
   requestOtp(
     email: string,
-  ): Promise<{ verdict: "send"; code: string } | { verdict: "cooldown" } | { verdict: "invalid" }>;
+  ): Promise<
+    | { verdict: "send"; code: string }
+    | { verdict: "cooldown"; retryAfterSeconds: number }
+    | { verdict: "invalid" }
+  >;
   /** Undo a "send" whose delivery failed: drops the minted code AND the
    *  cooldown row, so a sender outage does not lock the address out of a
    *  retry for the full cooldown window. Never touches a live code that
@@ -230,8 +252,21 @@ export function makeAccounts(
     async requestOtp(email) {
       if (!validEmailShape(email)) return { verdict: "invalid" };
       const eh = await ehFor(email);
-      const throttled = (await store.get(keys.throttle(eh))) !== null;
-      if (throttled) return { verdict: "cooldown" };
+      const throttled = await store.get(keys.throttle(eh));
+      if (throttled !== null) {
+        // New rows store the absolute end of the cooldown; a legacy "1" row
+        // has no clock, so the full window is the honest wait.
+        let wait = REQUEST_COOLDOWN_SECONDS;
+        try {
+          const parsed = JSON.parse(throttled) as { until?: unknown };
+          if (parsed && typeof parsed.until === "number" && Number.isFinite(parsed.until)) {
+            wait = Math.max(1, Math.ceil((parsed.until - now()) / 1000));
+          }
+        } catch {
+          // legacy row value
+        }
+        return { verdict: "cooldown", retryAfterSeconds: wait };
+      }
 
       const code = generateOtp();
       const salt = randomToken(12);
@@ -244,7 +279,7 @@ export function makeAccounts(
       await store.put(keys.code(eh), JSON.stringify(record), {
         expirationTtl: OTP_TTL_SECONDS,
       });
-      await store.put(keys.throttle(eh), "1", {
+      await store.put(keys.throttle(eh), JSON.stringify({ until: now() + REQUEST_COOLDOWN_SECONDS * 1000 }), {
         expirationTtl: REQUEST_COOLDOWN_SECONDS,
       });
       return { verdict: "send", code };
@@ -254,7 +289,13 @@ export function makeAccounts(
       if (!validEmailShape(email)) return { verdict: "invalid" };
       const eh = await ehFor(email);
       const record = await readJson<CodeRecord>(keys.code(eh));
-      if (!record) return { verdict: "expired" };
+      if (!validCodeRecord(record)) {
+        // A row that parses as JSON but has the wrong shape (corrupt or
+        // pre-attempts) must not crash constantTimeEqual or skip the
+        // attempt budget via NaN: drop it and treat it as expired.
+        if (record !== null) await store.delete(keys.code(eh));
+        return { verdict: "expired" };
+      }
       if (record.expires <= now()) {
         await store.delete(keys.code(eh));
         return { verdict: "expired" };
@@ -304,10 +345,16 @@ export function makeAccounts(
         await store.put(keys.account(eh), JSON.stringify(account));
       }
       const sessionId = `bsess_${randomToken(32)}`;
+      // A disable cutoff is an ordering point: a session minted right after a
+      // re-enable in the same millisecond must still land strictly after it.
+      const cutoff =
+        typeof account.sessionsInvalidBefore === "number" && Number.isFinite(account.sessionsInvalidBefore)
+          ? account.sessionsInvalidBefore
+          : 0;
       const session: SessionRecord = {
         emailHash: eh,
         role: account.role,
-        created: now(),
+        created: Math.max(now(), cutoff + (cutoff > 0 ? 1 : 0)),
         tokens: {},
       };
       await store.put(keys.session(sessionId), JSON.stringify(session), {
@@ -319,7 +366,21 @@ export function makeAccounts(
     async sessionFor(sessionId) {
       if (typeof sessionId !== "string" || !sessionId.startsWith("bsess_")) return null;
       const rec = await readJson<SessionRecord>(keys.session(sessionId));
-      if (!rec || !rec.created || rec.created + SESSION_TTL_SECONDS * 1000 <= now()) return null;
+      if (!rec || typeof rec !== "object" || Array.isArray(rec) || typeof rec.created !== "number") return null;
+      if (rec.created + SESSION_TTL_SECONDS * 1000 <= now()) return null;
+      // A malformed session row is no session (typed 401), never a crash in
+      // seatFor/bindToken on a missing tokens map.
+      if (typeof rec.emailHash !== "string" || rec.emailHash.length === 0) return null;
+      if (!rec.tokens || typeof rec.tokens !== "object" || Array.isArray(rec.tokens)) return null;
+      // Disabling an account keeps a live session readable while disabled, so
+      // gates still answer E_ACCOUNT_DISABLED. Once the account is active
+      // again, every session minted at or before the last disable is dead:
+      // disabling and re-enabling must never revive an old cookie.
+      const account = await readJson<AccountRecord>(keys.account(rec.emailHash));
+      if (account && account.status === "active") {
+        const cutoff = account.sessionsInvalidBefore;
+        if (typeof cutoff === "number" && Number.isFinite(cutoff) && rec.created <= cutoff) return null;
+      }
       return rec;
     },
 
@@ -503,6 +564,13 @@ export function makeAccounts(
       const account = await readJson<AccountRecord>(keys.account(emailHash));
       if (!account) return false;
       account.status = status;
+      if (status === "disabled") {
+        const previous =
+          typeof account.sessionsInvalidBefore === "number" && Number.isFinite(account.sessionsInvalidBefore)
+            ? account.sessionsInvalidBefore
+            : 0;
+        account.sessionsInvalidBefore = Math.max(previous, now());
+      }
       await store.put(keys.account(emailHash), JSON.stringify(account));
       if (status === "disabled") await api.clearOperatorSeats(emailHash);
       return true;

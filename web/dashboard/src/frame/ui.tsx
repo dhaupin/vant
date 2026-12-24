@@ -36,12 +36,25 @@ export function PanelSkeleton({ rows = 4 }: { rows?: number }) {
 }
 
 /** Long-operation progress bar (one accent). */
-export function Progress({ value, max = 100 }: { value: number; max?: number }) {
+export function Progress({
+  value,
+  max = 100,
+  label = "Progress",
+}: {
+  value: number;
+  max?: number;
+  label?: string;
+}) {
   const pct = Math.max(0, Math.min(100, (value / max) * 100));
+  const rounded = Math.round(pct);
   return (
     <div
       role="progressbar"
-      aria-valuenow={Math.round(pct)}
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={rounded}
+      aria-valuetext={`${rounded}%`}
       className="h-1.5 w-full overflow-hidden rounded-full bg-ink/10"
     >
       <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${pct}%` }} />

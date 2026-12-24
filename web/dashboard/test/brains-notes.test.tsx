@@ -7,7 +7,7 @@ import {
   isNoteWrite,
   runNoteAction,
 } from "../src/modules/brains/note-actions";
-import Brains, { parseResults } from "../src/modules/brains";
+import Brains, { parseResults, searchGate } from "../src/modules/brains";
 import { BRAIN_ADMIN_ACTIONS } from "../src/modules/brains/brain-admin-actions";
 import { BRAIN_STACK_ACTIONS } from "../src/modules/brains/brain-stack-actions";
 import { MEMORY_ACTIONS } from "../src/modules/brains/memory-actions";
@@ -316,6 +316,56 @@ describe("note files panel SSR", () => {
     );
     expect(html).toContain("List brains");
     expect(html).not.toContain("Read a note");
+  });
+});
+
+describe("brains search gate", () => {
+  it("refuses a repeat of the same query while it is in flight", () => {
+    const gate = searchGate();
+    const first = gate.begin("alpha");
+    expect(first).not.toBeNull();
+    expect(gate.begin("alpha")).toBeNull();
+    expect(gate.begin("  alpha  ")).toBeNull();
+    expect(gate.busy("alpha")).toBe(true);
+    expect(gate.begin("   ")).toBeNull();
+  });
+
+  it("lets a changed query supersede a slow answer, so an older answer landing last is dropped", () => {
+    const gate = searchGate();
+    const alpha = gate.begin("alpha");
+    const beta = gate.begin("beta");
+    expect(alpha).not.toBeNull();
+    expect(beta).not.toBeNull();
+    const applied: string[] = [];
+    // beta answers first
+    if (gate.current(beta as number)) applied.push("beta");
+    gate.settle(beta as number);
+    // alpha answers last and must not paint over beta
+    if (gate.current(alpha as number)) applied.push("alpha");
+    gate.settle(alpha as number);
+    expect(applied).toEqual(["beta"]);
+    expect(gate.current(alpha as number)).toBe(false);
+    expect(gate.current(beta as number)).toBe(true);
+    expect(gate.begin("beta")).not.toBeNull();
+  });
+
+  it("settling an older ticket does not clear the newer search's in-flight lock", () => {
+    const gate = searchGate();
+    const alpha = gate.begin("alpha") as number;
+    const beta = gate.begin("beta") as number;
+    gate.settle(alpha);
+    expect(gate.busy("beta")).toBe(true);
+    expect(gate.begin("beta")).toBeNull();
+    expect(gate.current(beta)).toBe(true);
+  });
+
+  it("cancel makes a pending answer stale and frees the box", () => {
+    const gate = searchGate();
+    const ticket = gate.begin("alpha") as number;
+    gate.cancel();
+    expect(gate.current(ticket)).toBe(false);
+    expect(gate.busy("alpha")).toBe(false);
+    expect(gate.begin("alpha")).not.toBeNull();
   });
 });
 

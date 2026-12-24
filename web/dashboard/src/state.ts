@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import type { SovereignProfile } from "./lib/profile";
+import { allowedPodEndpoint, type SovereignProfile } from "./lib/profile";
 
 /**
  * The frontend's own state, keyed per attached property (prd-web.md 3.4).
@@ -71,6 +71,10 @@ export interface AppState {
    *  answered, named plainly ('sealed-ride-e2e' | 'own-edge-bridge' |
    *  'direct' | a fail-over story). Memory-only, read by /chain. */
   lastRoute: string | null;
+  /** bumps whenever the pod credential or seat status changes (token swap,
+   *  account probe, bind, release, sign-out). Per-seat cached reads key on
+   *  it so a new seat never shows the previous seat's tool list. */
+  seatRevision: number;
 }
 
 /** a chain hop: the user's verified read of one origin's caps (P6b). */
@@ -93,27 +97,55 @@ let state: AppState = {
   help: readRawPref("bolete-help") !== "0",
   relayUsage: readRawPref("bolete-relay-usage") === "1",
   relayEndpoint: readRawPref("bolete-relay-endpoint") ?? "",
-  podEndpoint: readRawPref("bolete-pod-endpoint") ?? "",
+  podEndpoint: readPodEndpoint(),
   chain: readChain("bolete-chain"),
   channelKeys: {},
   deviceProfile: null,
   podWebhook: readRawPref("bolete-pod-webhook") ?? "",
   lastRoute: null,
+  seatRevision: 0,
 };
+
+function isHttpsOrigin(value: string): boolean {
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "https:" && !!parsed.hostname;
+  } catch {
+    return false;
+  }
+}
+
+/** Shape-gate persisted chain hops (localStorage or a restored profile):
+ *  only complete https entries with the five known fields survive, so a
+ *  corrupt row never renders "[object Object]" or "undefined" in /chain. */
+export function sanitizeChain(raw: unknown): ChainHop[] {
+  if (!Array.isArray(raw)) return [];
+  const hops: ChainHop[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const rec = item as Record<string, unknown>;
+    if (typeof rec.id !== "string" || !rec.id || rec.id.length > 64) continue;
+    if (typeof rec.origin !== "string" || !rec.origin || rec.origin.length > 512) continue;
+    if (typeof rec.flavor !== "string" || !rec.flavor) continue;
+    if (typeof rec.e2e !== "string" || !rec.e2e) continue;
+    if (typeof rec.added !== "number" || !Number.isFinite(rec.added)) continue;
+    if (!isHttpsOrigin(rec.origin)) continue;
+    hops.push({
+      id: rec.id,
+      origin: rec.origin,
+      flavor: rec.flavor,
+      e2e: rec.e2e,
+      added: rec.added,
+    });
+    if (hops.length >= 16) break;
+  }
+  return hops;
+}
 
 /** the persisted chain read (non-sensitive: origins + caps metadata only). */
 function readChain(key: string): ChainHop[] {
   try {
-    const raw = JSON.parse(localStorage.getItem(key) || "[]") as unknown;
-    if (!Array.isArray(raw)) return [];
-    return raw
-      .filter(
-        (h): h is ChainHop =>
-          !!h && typeof (h as ChainHop).origin === "string"
-          && typeof (h as ChainHop).id === "string"
-          && /^https:\/\//.test((h as ChainHop).origin),
-      )
-      .slice(0, 16);
+    return sanitizeChain(JSON.parse(localStorage.getItem(key) || "[]") as unknown);
   } catch {
     return [];
   }
@@ -125,6 +157,13 @@ function readRawPref(key: string): string | null {
   } catch {
     return null; // private mode: session-only preference
   }
+}
+
+/** Only a stored pod address that still passes the reach law is restored:
+ *  https anywhere, http only on a loopback or private-LAN host. */
+function readPodEndpoint(): string {
+  const raw = readRawPref("bolete-pod-endpoint");
+  return raw ? (allowedPodEndpoint(raw) ?? "") : "";
 }
 
 export function readPropertyFromUrl(): string {
@@ -163,21 +202,41 @@ export const getState = () => state;
  * never overwrites a live surface of this tab), hops dedupe by origin,
  * and a reach upgrade is one-way. Returns whether anything landed.
  */
+const PROFILE_PROPERTY_RE = /^[a-z0-9-]{1,40}$/;
+
 function mergeProfileBack(p: SovereignProfile): number {
+  if (!p || typeof p !== "object" || Array.isArray(p)) return 0;
   const tokens = { ...state.tokens };
   let tok = 0;
-  for (const [prop, tk] of Object.entries(p.tokens ?? {})) {
-    if (!tokens[prop] && typeof tk === "string") { tokens[prop] = tk; actions.setToken(prop, tk); tok++; }
+  const savedTokens = p.tokens && typeof p.tokens === "object" && !Array.isArray(p.tokens) ? p.tokens : {};
+  for (const [prop, tk] of Object.entries(savedTokens)) {
+    // Same law as the profile shape: a token is a vguest_ identity under a
+    // real property id. Anything else never becomes a live tab token.
+    if (!PROFILE_PROPERTY_RE.test(prop)) continue;
+    if (!tokens[prop] && typeof tk === "string" && tk.startsWith("vguest_")) {
+      tokens[prop] = tk; actions.setToken(prop, tk); tok++;
+    }
   }
   let keys = 0;
-  for (const [prop, ck] of Object.entries(p.channelKeys ?? {})) {
-    if (!state.channelKeys[prop] && typeof ck === "string") { actions.bindChannelKey(prop, ck); keys++; }
+  const savedKeys = p.channelKeys && typeof p.channelKeys === "object" && !Array.isArray(p.channelKeys) ? p.channelKeys : {};
+  for (const [prop, ck] of Object.entries(savedKeys)) {
+    if (!PROFILE_PROPERTY_RE.test(prop)) continue;
+    if (!state.channelKeys[prop] && typeof ck === "string" && ck.length >= 32) { actions.bindChannelKey(prop, ck); keys++; }
   }
-  for (const h of p.chain ?? []) actions.addHop({ origin: h.origin, flavor: h.flavor, e2e: h.e2e });
-  if (p.relayUsage && !state.relayUsage) actions.setRelayUsage(true);
+  // A tampered or old record must not throw on a non-array chain: each hop
+  // goes through addHop, which keeps only https origins with string caps.
+  const savedChain = Array.isArray(p.chain) ? p.chain : [];
+  for (const h of savedChain) {
+    if (!h || typeof h !== "object" || Array.isArray(h)) continue;
+    const rec = h as Record<string, unknown>;
+    if (typeof rec.origin !== "string" || typeof rec.flavor !== "string" || typeof rec.e2e !== "string") continue;
+    actions.addHop({ origin: rec.origin, flavor: rec.flavor, e2e: rec.e2e });
+  }
+  if (p.relayUsage === true && !state.relayUsage) actions.setRelayUsage(true);
   // (wave 19.25) the door origin rides the profile too — an upgrade that
   // never clobbers a live one (same one-way law as the reach choice).
-  if (p.podEndpoint && !state.podEndpoint) actions.setPodEndpoint(p.podEndpoint);
+  const endpoint = allowedPodEndpoint(p.podEndpoint);
+  if (endpoint && !state.podEndpoint) actions.setPodEndpoint(endpoint);
   return tok + keys;
 }
 
@@ -186,7 +245,7 @@ export const actions = {
     const tokens = { ...state.tokens };
     if (token) tokens[property] = token;
     else delete tokens[property];
-    set({ tokens });
+    set({ tokens, seatRevision: state.seatRevision + 1 });
     // sessionStorage persistence (prd-web.md 3.5 still honored: never
     // localStorage, never a shared disk cache — one tab, one scope, wiped
     // at tab close). Live-caught on the Freebuff preview: a full page load
@@ -323,20 +382,25 @@ export const actions = {
    *  law (binds only empty seats; hop dedupe — identical to the device
    *  lane's restore). Refuses untuned when no binding exists. */
   async restorePrfProfile(): Promise<boolean> {
-    const { loadProfileFromPrfDevice, indexeddbKV } = await import("./lib/profile-store");
-    const p = await loadProfileFromPrfDevice(indexeddbKV());
-    if (!p) {
+    try {
+      const { loadProfileFromPrfDevice, indexeddbKV } = await import("./lib/profile-store");
+      const p = await loadProfileFromPrfDevice(indexeddbKV());
+      if (!p) {
+        set({ deviceProfile: null });
+        return false;
+      }
+      const landed = mergeProfileBack(p);
+      set({ deviceProfile: {
+        sealed: true,
+        tokens: Object.keys(p.tokens ?? {}).length,
+        keys: Object.keys(p.channelKeys ?? {}).length,
+        hops: (p.chain ?? []).length,
+      } });
+      return landed > 0;
+    } catch {
       set({ deviceProfile: null });
       return false;
     }
-    const landed = mergeProfileBack(p);
-    set({ deviceProfile: {
-      sealed: true,
-      tokens: Object.keys(p.tokens ?? {}).length,
-      keys: Object.keys(p.channelKeys ?? {}).length,
-      hops: (p.chain ?? []).length,
-    } });
-    return landed > 0;
   },
   /** forget THIS device's stored profile entirely (explicit housekeeping). */
   async forgetDeviceProfile() {
@@ -353,12 +417,16 @@ export const actions = {
   /** add a verified hop (its caps verdict arrived from the origin's own
    *  PUBLIC capabilities page in api.relayCaps — a record, not a guess). */
   addHop(caps: { origin: string; flavor: string; e2e: string }): void {
-    if (!/^https:\/\//.test(caps.origin) || state.chain.some((h) => h.origin === caps.origin)) return;
+    const origin = typeof caps?.origin === "string" ? caps.origin.trim() : "";
+    const flavor = typeof caps?.flavor === "string" ? caps.flavor : "";
+    const e2e = typeof caps?.e2e === "string" ? caps.e2e : "";
+    if (!origin || !flavor || !e2e || !isHttpsOrigin(origin)) return;
+    if (state.chain.some((h) => h.origin === origin)) return;
     const hop: ChainHop = {
       id: "hop-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8),
-      origin: caps.origin,
-      flavor: caps.flavor,
-      e2e: caps.e2e,
+      origin,
+      flavor,
+      e2e,
       added: Date.now(),
     };
     const chain = [...state.chain, hop];
@@ -402,9 +470,20 @@ export const actions = {
    *  the door's /health + /mcp/tools before it lands (no blind origins).
    *  Non-sensitive route pref; the door's own gates stay the authority. */
   setPodEndpoint(url: string) {
-    set({ podEndpoint: url });
+    if (url === "") {
+      set({ podEndpoint: "" });
+      try {
+        localStorage.setItem("bolete-pod-endpoint", "");
+      } catch { /* private mode: session-only preference */ }
+      return;
+    }
+    // Only a valid reach-law address is stored: https anywhere, http only
+    // on a loopback or private-LAN host. A refused address changes nothing.
+    const clean = allowedPodEndpoint(url);
+    if (!clean) return;
+    set({ podEndpoint: clean });
     try {
-      localStorage.setItem("bolete-pod-endpoint", url);
+      localStorage.setItem("bolete-pod-endpoint", clean);
     } catch { /* private mode: session-only preference */ }
   },
   /** the web/relay endpoint this dashboard RUNS WITH (owner's corrected
@@ -443,8 +522,8 @@ export const actions = {
     if (fromUrl !== state.property) set({ property: fromUrl });
   },
   /** account session probed/verified (P2; the server owns the truth) */
-  setAccount(account: { role: DashRole }, boundFor: string[], operatorFor: string[] = []) {
-    set({ account, boundFor, operatorFor });
+    setAccount(account: { role: DashRole }, boundFor: string[], operatorFor: string[] = []) {
+    set({ account, boundFor, operatorFor, seatRevision: state.seatRevision + 1 });
   },
   markBound(property: string, operator = false) {
     if (!state.account) return;
@@ -456,10 +535,11 @@ export const actions = {
         ? state.operatorFor
         : [...state.operatorFor, property]
       : state.operatorFor.filter((p) => p !== property);
-    set({ boundFor, operatorFor });
+    if (boundFor === state.boundFor && operatorFor === state.operatorFor) return;
+    set({ boundFor, operatorFor, seatRevision: state.seatRevision + 1 });
   },
   /** release/clear ONE property's pod seat (server-bound and/or carried in
-   *  this tab) without touching other properties or their channel keys. */
+   * this tab) without touching other properties or their channel keys. */
   clearSeat(property: string) {
     const tokens = { ...state.tokens };
     delete tokens[property];
@@ -467,6 +547,7 @@ export const actions = {
       tokens,
       boundFor: state.boundFor.filter((p) => p !== property),
       operatorFor: state.operatorFor.filter((p) => p !== property),
+      seatRevision: state.seatRevision + 1,
     });
     try {
       sessionStorage.removeItem("bolete-token-" + property);
@@ -477,7 +558,14 @@ export const actions = {
     *  resurrect a signed-out tab: the rehydrate would beat the empty
     *  probe). Keys are wiped by suffix so every property clears. */
   clearAccount() {
-    set({ account: null, boundFor: [], operatorFor: [], tokens: {}, channelKeys: {} });
+    set({
+      account: null,
+      boundFor: [],
+      operatorFor: [],
+      tokens: {},
+      channelKeys: {},
+      seatRevision: state.seatRevision + 1,
+    });
     try {
       const kill: string[] = [];
       for (let i = 0; i < sessionStorage.length; i++) {

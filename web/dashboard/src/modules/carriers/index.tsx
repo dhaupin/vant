@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   carrierEncode,
   carrierLaneList,
@@ -13,6 +13,7 @@ import CarrierShare from "../../frame/CarrierShare";
 import { AppLink } from "../../frame/AppLink";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery } from "../../frame/conn";
 import { Help } from "../../frame/Tooltip";
+import { refusalOf } from "../../lib/status-result";
 
 /**
  * Module: carriers (prd-carrier-share.md 3.2, phase P5a). Four surfaces:
@@ -60,7 +61,7 @@ type ShareOut = {
 type StatusOut = {
   id?: string;
   seq?: number;
-  seen?: number;
+  seen?: number | boolean;
   stations?: Array<{ by?: string; op?: string }>;
   ledgerRows?: number;
 };
@@ -68,6 +69,220 @@ type StatusOut = {
 type AuditOut = { id?: string; report?: unknown };
 
 const ADDRESS_RE = /^[0-9a-f]{64}$/;
+const BASE64_RE = /^[A-Za-z0-9+/]+={0,2}$/;
+
+/** Plain wording for an answer whose shape this page cannot read. */
+export const UNREADABLE_CARRIER_ANSWER = "The pod sent an answer this page could not read.";
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+/** Text for a refusal the door returned in a 200 answer, or null. */
+export function returnedRefusal(raw: unknown): string | null {
+  const verdict = refusalOf(raw);
+  if (!verdict.refusal) return null;
+  if (verdict.code && verdict.detail) return `${verdict.detail} (${verdict.code})`;
+  if (verdict.code) return `The pod refused this call (${verdict.code}).`;
+  if (verdict.detail) return verdict.detail;
+  return "The pod refused this call.";
+}
+
+function readRosterRow(value: unknown, fallbackKind: string): RosterRow | null {
+  if (!isRecord(value)) return null;
+  if (typeof value.id !== "string" || !value.id.trim()) return null;
+  const row: RosterRow = {
+    id: value.id,
+    kind: typeof value.kind === "string" ? value.kind : fallbackKind,
+    carries: typeof value.carries === "string" ? value.carries : "",
+  };
+  if (typeof value.available === "boolean") row.available = value.available;
+  if (typeof value.family === "string") row.family = value.family;
+  if (typeof value.note === "string") row.note = value.note;
+  if (typeof value.blocker === "string") row.blocker = value.blocker;
+  if (isRecord(value.frame)) {
+    const frame: { prefix?: string; suffix?: string } = {};
+    if (typeof value.frame.prefix === "string") frame.prefix = value.frame.prefix;
+    if (typeof value.frame.suffix === "string") frame.suffix = value.frame.suffix;
+    row.frame = frame;
+  }
+  return row;
+}
+
+export type CarrierCheck<T> = { ok: true; value: T } | { ok: false; reason: string };
+
+/** Validate the carrier_lane_list answer before the page renders it. */
+export function normalizeRoster(raw: unknown): CarrierCheck<Roster> {
+  const refused = returnedRefusal(raw);
+  if (refused) return { ok: false, reason: refused };
+  if (!isRecord(raw) || !Array.isArray(raw.lanes)) {
+    return { ok: false, reason: UNREADABLE_CARRIER_ANSWER };
+  }
+  const lanes: RosterRow[] = [];
+  for (const entry of raw.lanes) {
+    const row = readRosterRow(entry, "lane");
+    if (!row) return { ok: false, reason: UNREADABLE_CARRIER_ANSWER };
+    lanes.push(row);
+  }
+  const plates: RosterRow[] = [];
+  if (raw.plates !== undefined) {
+    if (!Array.isArray(raw.plates)) return { ok: false, reason: UNREADABLE_CARRIER_ANSWER };
+    for (const entry of raw.plates) {
+      const row = readRosterRow(entry, "plate");
+      if (!row) return { ok: false, reason: UNREADABLE_CARRIER_ANSWER };
+      plates.push(row);
+    }
+  }
+  return { ok: true, value: { lanes, plates } };
+}
+
+/** Validate the traveler_list answer before the page renders it. */
+export function normalizeLedger(raw: unknown): CarrierCheck<Ledger> {
+  const refused = returnedRefusal(raw);
+  if (refused) return { ok: false, reason: refused };
+  if (!isRecord(raw) || !Array.isArray(raw.ids)) {
+    return { ok: false, reason: UNREADABLE_CARRIER_ANSWER };
+  }
+  const ids: string[] = [];
+  const seen = new Set<string>();
+  for (const entry of raw.ids) {
+    if (typeof entry !== "string" || !entry) return { ok: false, reason: UNREADABLE_CARRIER_ANSWER };
+    if (!seen.has(entry)) {
+      seen.add(entry);
+      ids.push(entry);
+    }
+  }
+  const countRaw = raw.count;
+  const count =
+    typeof countRaw === "number" && Number.isFinite(countRaw) && countRaw >= 0
+      ? Math.floor(countRaw)
+      : ids.length;
+  return { ok: true, value: { ids, count } };
+}
+
+export type RosterState =
+  | { s: "stub" }
+  | { s: "locked" }
+  | { s: "up"; r: Roster }
+  | { s: "refused"; why: string; kind: string };
+
+export type LedgerState =
+  | { s: "stub" }
+  | { s: "locked" }
+  | { s: "up"; r: Ledger }
+  | { s: "refused"; why: string; kind: string };
+
+/** The panel state for a carrier_lane_list answer: valid data, a pod refusal,
+ *  or the plain unreadable message, never a cast that crashes the render. */
+export function rosterStateFromAnswer(raw: unknown): RosterState {
+  const checked = normalizeRoster(raw);
+  return checked.ok ? { s: "up", r: checked.value } : { s: "refused", why: checked.reason, kind: "refused" };
+}
+
+/** The panel state for a traveler_list answer. */
+export function ledgerStateFromAnswer(raw: unknown): LedgerState {
+  const checked = normalizeLedger(raw);
+  return checked.ok ? { s: "up", r: checked.value } : { s: "refused", why: checked.reason, kind: "refused" };
+}
+
+/** Validate a traveler_stamp answer; a png must be plain base64 bytes. */
+export function normalizeStamp(raw: unknown, fallbackId: string): CarrierCheck<StampOut> {
+  const refused = returnedRefusal(raw);
+  if (refused) return { ok: false, reason: refused };
+  if (!isRecord(raw)) return { ok: false, reason: UNREADABLE_CARRIER_ANSWER };
+  if (raw.found === false) return { ok: true, value: { found: false } };
+  if (raw.found !== undefined && raw.found !== true) {
+    return { ok: false, reason: UNREADABLE_CARRIER_ANSWER };
+  }
+  let png = "";
+  if (raw.png !== undefined) {
+    if (typeof raw.png !== "string") return { ok: false, reason: UNREADABLE_CARRIER_ANSWER };
+    png = raw.png.replace(/\s+/g, "");
+    if (!png || !BASE64_RE.test(png)) return { ok: false, reason: UNREADABLE_CARRIER_ANSWER };
+  }
+  const id = typeof raw.id === "string" && raw.id ? raw.id : fallbackId;
+  if (!png && !(typeof raw.id === "string" && raw.id)) {
+    return { ok: false, reason: UNREADABLE_CARRIER_ANSWER };
+  }
+  const out: StampOut = { found: true, id };
+  if (png) out.png = png;
+  if (typeof raw.kind === "string") out.kind = raw.kind;
+  if (typeof raw.frame === "string") out.frame = raw.frame;
+  if (typeof raw.moduleCount === "number" && Number.isFinite(raw.moduleCount)) {
+    out.moduleCount = raw.moduleCount;
+  }
+  return { ok: true, value: out };
+}
+
+/** Validate a traveler_status answer before the page shows step counts. */
+export function normalizeStatus(raw: unknown): CarrierCheck<StatusOut> {
+  const refused = returnedRefusal(raw);
+  if (refused) return { ok: false, reason: refused };
+  if (!isRecord(raw)) return { ok: false, reason: UNREADABLE_CARRIER_ANSWER };
+  const known = ["id", "seq", "seen", "ledgerRows", "stations"].some((key) => key in raw);
+  if (!known) return { ok: false, reason: UNREADABLE_CARRIER_ANSWER };
+  const out: StatusOut = {};
+  if (typeof raw.id === "string") out.id = raw.id;
+  if (typeof raw.seq === "number" && Number.isFinite(raw.seq)) out.seq = raw.seq;
+  if (typeof raw.seen === "boolean") out.seen = raw.seen;
+  else if (typeof raw.seen === "number" && Number.isFinite(raw.seen)) out.seen = raw.seen;
+  if (typeof raw.ledgerRows === "number" && Number.isFinite(raw.ledgerRows)) {
+    out.ledgerRows = raw.ledgerRows;
+  }
+  if (raw.stations !== undefined) {
+    if (!Array.isArray(raw.stations)) return { ok: false, reason: UNREADABLE_CARRIER_ANSWER };
+    const stations: Array<{ by?: string; op?: string }> = [];
+    for (const entry of raw.stations) {
+      if (!isRecord(entry)) return { ok: false, reason: UNREADABLE_CARRIER_ANSWER };
+      const station: { by?: string; op?: string } = {};
+      if (typeof entry.by === "string") station.by = entry.by;
+      if (typeof entry.op === "string") station.op = entry.op;
+      stations.push(station);
+    }
+    out.stations = stations;
+  }
+  return { ok: true, value: out };
+}
+
+/** Validate a traveler_audit answer; the report must be present. */
+export function normalizeAudit(raw: unknown): CarrierCheck<AuditOut> {
+  const refused = returnedRefusal(raw);
+  if (refused) return { ok: false, reason: refused };
+  if (!isRecord(raw) || raw.report === undefined) {
+    return { ok: false, reason: UNREADABLE_CARRIER_ANSWER };
+  }
+  const out: AuditOut = { report: raw.report };
+  if (typeof raw.id === "string") out.id = raw.id;
+  return { ok: true, value: out };
+}
+
+/** Validate a carrier_encode answer before the share panel renders it. */
+export function normalizeShare(raw: unknown): CarrierCheck<ShareOut> {
+  const refused = returnedRefusal(raw);
+  if (refused) return { ok: false, reason: refused };
+  if (!isRecord(raw)) return { ok: false, reason: UNREADABLE_CARRIER_ANSWER };
+  const out: ShareOut = {};
+  if (raw.artifact !== undefined) {
+    if (typeof raw.artifact !== "string") return { ok: false, reason: UNREADABLE_CARRIER_ANSWER };
+    out.artifact = raw.artifact;
+  }
+  if (raw.png !== undefined) {
+    if (typeof raw.png !== "string") return { ok: false, reason: UNREADABLE_CARRIER_ANSWER };
+    const png = raw.png.replace(/\s+/g, "");
+    if (!png || !BASE64_RE.test(png)) return { ok: false, reason: UNREADABLE_CARRIER_ANSWER };
+    out.png = png;
+  }
+  if (out.artifact === undefined && out.png === undefined) {
+    return { ok: false, reason: UNREADABLE_CARRIER_ANSWER };
+  }
+  if (typeof raw.carrier === "string") out.carrier = raw.carrier;
+  if (typeof raw.address === "string") out.address = raw.address;
+  if (typeof raw.stonePassword === "string") out.stonePassword = raw.stonePassword;
+  if (typeof raw.moduleCount === "number" && Number.isFinite(raw.moduleCount)) {
+    out.moduleCount = raw.moduleCount;
+  }
+  return { ok: true, value: out };
+}
 
 function Section({
   title,
@@ -116,8 +331,8 @@ export function laneAvailabilityText(lane: Pick<RosterRow, "available" | "blocke
 /** Every lane the share panel can pick: built-in lanes plus this pod's custom plates.
  *  The door encodes a plate by its id through the same carrier registry. */
 export function shareLaneOptions(roster: Roster | null): RosterRow[] {
-  const lanes = roster?.lanes ?? [];
-  const plates = (roster?.plates ?? [])
+  const lanes = Array.isArray(roster?.lanes) ? roster.lanes : [];
+  const plates = (Array.isArray(roster?.plates) ? roster.plates : [])
     .filter((plate) => !lanes.some((lane) => lane.id === plate.id))
     .map((plate) => ({ ...plate, kind: plate.kind || "plate", available: plate.available !== false }));
   return [...lanes, ...plates];
@@ -183,7 +398,14 @@ function StampCard({ id }: { id: string }) {
             onClick={() => {
               setSt({ s: "stub" });
               travelerStamp(id)
-                .then((raw) => setSt({ s: "stamp", r: raw as StampOut }))
+                .then((raw) => {
+                  const checked = normalizeStamp(raw, id);
+                  if (!checked.ok) {
+                    setSt({ s: "refused", why: checked.reason });
+                    return;
+                  }
+                  setSt({ s: "stamp", r: checked.value });
+                })
                 .catch((e: ApiError) => setSt({ s: "refused", why: e.message }));
             }}
             className="rounded border border-line px-2 py-0.5 text-xs hover:bg-ink/5"
@@ -203,23 +425,34 @@ function Letter({ id, canStatus, canAudit }: { id: string; canStatus: boolean; c
   const [st, setSt] = useState<
     | { s: "closed" }
     | { s: "stub" }
-    | { s: "open"; status: StatusOut; audit: AuditOut | null }
+    | { s: "open"; status: StatusOut; audit: AuditOut | null; auditErr?: string }
     | { s: "refused"; why: string }
   >({ s: "closed" });
 
   const open = useCallback(() => {
     setSt({ s: "stub" });
     travelerStatusOf(id)
-      .then((raw) => setSt({ s: "open", status: raw as StatusOut, audit: null }))
+      .then((raw) => {
+        const checked = normalizeStatus(raw);
+        if (!checked.ok) {
+          setSt({ s: "refused", why: checked.reason });
+          return;
+        }
+        setSt({ s: "open", status: checked.value, audit: null });
+      })
       .catch((e: ApiError) => setSt({ s: "refused", why: e.message }));
   }, [id]);
   const audit = useCallback(() => {
     travelerAuditOf(id)
-      .then((raw) =>
-        setSt((s) =>
-          s.s === "open" ? { ...s, audit: raw as AuditOut } : s,
-        ),
-      )
+      .then((raw) => {
+        const checked = normalizeAudit(raw);
+        setSt((s) => {
+          if (s.s !== "open") return s;
+          return checked.ok
+            ? { ...s, audit: checked.value, auditErr: undefined }
+            : { ...s, auditErr: checked.reason };
+        });
+      })
       .catch((e: ApiError) => setSt({ s: "refused", why: e.message }));
   }, [id]);
 
@@ -277,6 +510,11 @@ function Letter({ id, canStatus, canAudit }: { id: string; canStatus: boolean; c
               ))}
             </ol>
           )}
+          {st.auditErr ? (
+            <div className="mt-2">
+              <Refusal error={{ message: podReply(st.auditErr) }} />
+            </div>
+          ) : null}
           {st.audit ? (
             <pre className="mt-2 overflow-x-auto rounded border border-line bg-ink/5 p-2 text-[11px]">
               {JSON.stringify(st.audit.report, null, 2)}
@@ -303,6 +541,25 @@ function countLabel(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;
 }
 
+/** One gate for the share preview's async answers: `edit()` (lane, address,
+ *  or payload changed) and `start()` (a new build) both move the counter, so
+ *  an answer is shown only while its ticket is still the newest. */
+export function shareGate() {
+  let latest = 0;
+  return {
+    edit(): void {
+      latest += 1;
+    },
+    start(): number {
+      latest += 1;
+      return latest;
+    },
+    current(ticket: number): boolean {
+      return ticket === latest;
+    },
+  };
+}
+
 function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
   const laneOptions = shareLaneOptions(roster);
   const [lane, setLane] = useState<string>("");
@@ -315,6 +572,8 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
     | { s: "share"; r: ShareOut }
     | { s: "refused"; why: string }
   >({ s: "idle" });
+  const gate = useRef<ReturnType<typeof shareGate> | null>(null);
+  const gateNow = (gate.current ??= shareGate());
   const payloadNeed = needsSharePayload(lane);
   const base64Valid = payloadNeed !== "base64" || isValidBase64(base64);
   const canBuild =
@@ -324,6 +583,7 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
 
   const enc = useCallback(() => {
     if (!laneOptions.some((l) => l.id === lane)) return;
+    const ticket = gateNow.start();
     setSt({ s: "stub" });
     const opts =
       payloadNeed === "code"
@@ -332,11 +592,23 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
           ? { base64: base64.replace(/\s+/g, "") }
           : undefined;
     carrierEncode(addr, lane, opts)
-      .then((raw) => setSt({ s: "share", r: raw as ShareOut }))
-      .catch((e: ApiError) => setSt({ s: "refused", why: e.message }));
-  }, [addr, base64, code, lane, laneOptions, payloadNeed]);
+      .then((raw) => {
+        // an edit or a newer build while this ran makes the answer stale:
+        // never paint an old lane's preview under the current lane
+        if (!gateNow.current(ticket)) return;
+        const checked = normalizeShare(raw);
+        if (!checked.ok) {
+          setSt({ s: "refused", why: checked.reason });
+          return;
+        }
+        setSt({ s: "share", r: checked.value });
+      })
+      .catch((e: ApiError) => {
+        if (gateNow.current(ticket)) setSt({ s: "refused", why: e.message });
+      });
+  }, [addr, base64, code, lane, laneOptions, payloadNeed, gateNow]);
 
-  const rosterPlates = roster?.plates ?? [];
+  const rosterPlates = Array.isArray(roster?.plates) ? roster.plates : [];
   const plate = rosterPlates.find((pl) => pl.id === lane);
 
   return (
@@ -348,6 +620,7 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
             id="share-lane"
             value={lane}
             onChange={(e) => {
+              gateNow.edit();
               setLane(e.target.value);
               setSt({ s: "idle" });
             }}
@@ -368,6 +641,7 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
             id="share-address"
             value={addr}
             onChange={(e) => {
+              gateNow.edit();
               setAddr(e.target.value);
               setSt({ s: "idle" });
             }}
@@ -385,6 +659,7 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
             id="share-code"
             value={code}
             onChange={(e) => {
+              gateNow.edit();
               setCode(e.target.value);
               setSt({ s: "idle" });
             }}
@@ -405,6 +680,7 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
             id="share-base64"
             value={base64}
             onChange={(e) => {
+              gateNow.edit();
               setBase64(e.target.value);
               setSt({ s: "idle" });
             }}
@@ -427,7 +703,7 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
         <button
           type="button"
           onClick={enc}
-          disabled={!canBuild}
+          disabled={!canBuild || st.s === "stub"}
           className="mt-2 w-full rounded border border-line px-2 py-1 text-xs hover:bg-ink/5 disabled:opacity-40 sm:w-auto"
         >
           Build share preview
@@ -551,18 +827,8 @@ export default function Carriers() {
   const canEncode = usable("carrier_encode");
   const canAudit = usable("traveler_audit");
 
-  const [roster, setRoster] = useState<
-    | { s: "stub" }
-    | { s: "locked" }
-    | { s: "up"; r: Roster }
-    | { s: "refused"; why: string; kind: string }
-  >({ s: "stub" });
-  const [ledger, setLedger] = useState<
-    | { s: "stub" }
-    | { s: "locked" }
-    | { s: "up"; r: Ledger }
-    | { s: "refused"; why: string; kind: string }
-  >({ s: "stub" });
+  const [roster, setRoster] = useState<RosterState>({ s: "stub" });
+  const [ledger, setLedger] = useState<LedgerState>({ s: "stub" });
 
   useEffect(() => {
     if (!toolsQ.isSuccess) return;
@@ -570,7 +836,7 @@ export default function Carriers() {
       setRoster({ s: "locked" });
     } else {
       carrierLaneList()
-        .then((raw) => setRoster({ s: "up", r: raw as Roster }))
+        .then((raw) => setRoster(rosterStateFromAnswer(raw)))
         .catch((e: ApiError) =>
           setRoster({ s: "refused", why: e.message, kind: e.kind }),
         );
@@ -579,7 +845,7 @@ export default function Carriers() {
       setLedger({ s: "locked" });
     } else {
       travelersList()
-        .then((raw) => setLedger({ s: "up", r: raw as Ledger }))
+        .then((raw) => setLedger(ledgerStateFromAnswer(raw)))
         .catch((e: ApiError) =>
           setLedger({ s: "refused", why: e.message, kind: e.kind }),
         );

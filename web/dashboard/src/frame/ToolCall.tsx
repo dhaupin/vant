@@ -1,6 +1,8 @@
 import { useId, useState } from "react";
 import { exec, ApiError } from "../api";
 import { classifyRows, type ClassifiedRow, type ClassifiedRows } from "../lib/status-result";
+import { useApp } from "../state";
+import { propertyHref } from "./AppLink";
 import { Help } from "./Tooltip";
 
 /**
@@ -140,6 +142,7 @@ export function ToolCall({
   showToolsLink?: boolean;
 }) {
   const [args, setArgs] = useState("{}");
+  const property = useApp((s) => s.property);
   const label = toolLabel(name, description);
   const [out, setOut] = useState<{ text: string; bad: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -252,7 +255,7 @@ export function ToolCall({
         ) : null}
         {showToolsLink ? (
           <a
-            href={`/tools#${encodeURIComponent(name)}`}
+            href={propertyHref(`/tools#${encodeURIComponent(name)}`, property)}
             data-testid={`tool-link-${name}`}
             onClick={(e) => e.stopPropagation()}
             className="text-[10px] font-normal text-accent hover:underline"

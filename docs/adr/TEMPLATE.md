@@ -4,7 +4,7 @@ permalink: /adr/template
 layout: default
 title: ADR template
 description: The shape a decision record takes in this tree, with the six sections and the evidence rule that the pin enforces.
-nav_order: 152
+nav_order: 153
 ---
 
 # ADR template

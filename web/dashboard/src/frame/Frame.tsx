@@ -48,10 +48,14 @@ export function Frame({ children }: { children?: React.ReactNode }) {
 
   // theme token application: .dark on <html> (prd-web.md 2.6: tokens via class)
   useEffect(() => {
-    const dark =
-      theme === "dark" ||
-      (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-    document.documentElement.classList.toggle("dark", dark);
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const apply = () => {
+      document.documentElement.classList.toggle("dark", themeIsDark(theme, media.matches));
+    };
+    apply();
+    if (theme !== "system") return;
+    media.addEventListener("change", apply);
+    return () => media.removeEventListener("change", apply);
   }, [theme]);
 
   useEffect(() => {
@@ -136,6 +140,10 @@ export function Frame({ children }: { children?: React.ReactNode }) {
 /** A first-run nudge for a signed-in account that has no pod seat for the
  *  active property yet. It disappears as soon as the seat is bound and stays
  *  off the two pages that own the fix. */
+export function themeIsDark(theme: string, systemDark: boolean): boolean {
+  return theme === "dark" || (theme === "system" && systemDark);
+}
+
 export function SetupBanner({ pathname, property }: { pathname: string; property: string }) {
   const open = useDoorOpen();
   const account = useApp((s) => s.account);
@@ -241,13 +249,17 @@ function RouteMemory({ property }: { property: string }) {
   const router = useRouter();
   const location = useLocation();
   const boot = useMemo(
-    () => ({ path: location.pathname, state: loadUiState(property) }),
+    () => ({
+      path: location.pathname,
+      search: typeof window !== "undefined" ? window.location.search : "",
+      state: loadUiState(property),
+    }),
     // boot-only per property: re-running on every navigation would loop
     // // eslint-disable-next-line react-hooks/exhaustive-deps
     [property],
   );
   useEffect(() => {
-    const target = routeToRestore(boot.state, boot.path, MODULES.map((m) => m.route));
+    const target = routeToRestore(boot.state, boot.path, MODULES.map((m) => m.route), boot.search);
     if (!target) return;
     const search = new URLSearchParams(window.location.search);
     search.set("p", property);

@@ -58,11 +58,11 @@ function read(rel) {
 const REQUIRED_SECTIONS = ['## Status', '## Context', '## Decision', '## Consequences', '## Alternatives rejected', '## Evidence'];
 const REQUIRED_FIELDS = ['version', 'permalink', 'layout', 'title', 'description', 'nav_order'];
 
-test('A1 docs/adr holds the index, the template and ten decision records', () => {
+test('A1 docs/adr holds the index, the template and eleven decision records', () => {
     if (!fs.existsSync(ADR_DIR)) return { success: false, error: 'docs/adr does not exist' };
     if (!fs.existsSync(path.join(ADR_DIR, 'README.md'))) return { success: false, error: 'docs/adr/README.md is missing' };
     const list = records();
-    if (list.length !== 10) return { success: false, error: `expected 10 records, found ${list.length}: ${list.join(', ')}` };
+    if (list.length !== 11) return { success: false, error: `expected 11 records, found ${list.length}: ${list.join(', ')}` };
     if (!fs.existsSync(path.join(ADR_DIR, 'TEMPLATE.md'))) return { success: false, error: 'docs/adr/TEMPLATE.md is missing' };
     return { success: true };
 });
@@ -149,7 +149,7 @@ test('A6 every page carries the five style fields, a description, and an /adr pe
 test('A7 the index names every record, and every record has a row', () => {
     const index = read('README.md');
     const rows = index.split('\n').filter((l) => /^\| \d{4} \|/.test(l));
-    if (rows.length !== 10) return { success: false, error: `index has ${rows.length} record rows, expected 10` };
+    if (rows.length !== 11) return { success: false, error: `index has ${rows.length} record rows, expected 11` };
     for (const rel of records()) {
         const number = rel.slice(0, 4);
         const row = rows.find((l) => l.startsWith('| ' + number + ' |'));

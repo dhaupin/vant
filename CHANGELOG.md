@@ -158,6 +158,133 @@ Measured before: `VANT_MCP_REQUIRE_KEY=true`, eight wrong keys, then the CORRECT
 
 Pins: `tests/brute-force-lockout.test.js` 6/6 - B1/B3/B3b/B4 fail against the pre-fix tree (B1 with "not a function", B3 with "the correct key was ACCEPTED during a lockout", B4 with "the flood was never blocked"), B2/B5 are the controls that hold both ways (the pure compare is unchanged; one failure does not over-lock).
 
+## [0.8.6] - the frame reads as clearly as the text
+
+### Round 357: dashboard accessibility and frame polish
+
+- **Help markers:** `Help` now keeps the label or control it explains and places a separate `?` button next to it. A button or select is no longer nested inside a `role="button"` wrapper. The marker has a full help label and keeps hover, focus, and touch behavior.
+- **Contrast:** light and dark tokens now keep body copy at WCAG AAA (7:1) and accent, status, and control colors at WCAG AA (4.5:1). The light theme accent and moss colors no longer fail AA.
+- **Motion:** `prefers-reduced-motion: reduce` stops animations, transitions, and smooth scrolling.
+- **Focus and landmarks:** the focus trap skips controls inside `aria-hidden`, `hidden`, `inert`, and disabled fieldsets. The signed-out lander now carries the skip link and `main` anchor.
+- **Progress and palette:** progress bars carry a label, min/max, and value text. Command palette results expose the active option, announce it, and scroll it into view.
+- **Theme:** the system theme now follows operating-system theme changes while the page is open. Native controls and scrollbars follow each theme through `color-scheme`.
+- **Status regions:** the session probe, token-save note, and sign-in errors now announce as status and alert regions.
+- Pins: `web/dashboard/test/dashboard-a11y.test.tsx`.
+
+## [0.8.6] - anonymous refusals cannot write, and local hosts do not hop
+
+### Round 356: the ledger stays bounded, saves are gated, and local hosts do not hop
+
+Round 355 left five edge gaps from the live verification: anonymous callers could write unbounded ledger rows, saves lacked budgets, and a hop could name a local host.
+
+- **Pre-auth ledger rows:** `functions/lib/bridge.ts` `forward()` spends the per-client-IP budget before any refusal ledger write. A pre-auth `bridge.refused` row (origin missing or breaker open) is written only when the request carried an `Authorization` credential, so anonymous callers write no rows and throttled callers write none.
+- **Session delete:** `DELETE /api/auth/session` spends the `auth-session` scope before any store read. It destroys and records `auth.session.destroyed` only for a live session, so a random `bsess_` cookie writes no ledger row.
+- **Save budgets:** `PUT` and `DELETE /api/lander` spend the `lander` scope and `PUT /api/dashboard-settings` spends the `dashboard-settings` scope before any store read, matching their GET gates.
+- **Hop origin guard:** `relay.hop` refuses `localhost`, `*.localhost`, and single-label host names with `E_RELAY_BAD_ORIGIN` before any fetch. Public dotted names and public IP literals still pass.
+- Pins: `web/dashboard/test/hardening-r356-edge.test.ts`.
+- Docs: `docs/dashboard/enterprise.md`, `runbook-auth.md`, and `runbook-relay.md`.
+
+## [0.8.6] - one law for tokens, bodies, seats, and saved answers
+
+### Round 355: dashboard hardening across the edge, the profile, and the modules
+
+A full audit of `web/dashboard` found about twenty smaller gaps that the Round 353 sweep left open. Each fix carries a pin that fails against the tree before it.
+
+- **Edge tokens and session bind:** `functions/lib/bridge.ts` checks every token that can ride an Authorization header (printable non-space ASCII, at most 512 characters). A malformed `vg_session_<property>` cookie now means "no token", so the bridge answers 401 instead of throwing out of `Headers.set` as a 500. `POST` and `DELETE /api/session` spend the per-IP `session` scope before any store read or pod check.
+- **Guest token proof:** `verifyGuestToken` now requires a real answer. A 200 must be a JSON object with `result` and no `error`. A 403 counts only for a JSON-RPC error with a safe `E_*` reasonCode (a plain `BLOCKED_IP` 403 is not proof). A 429 counts only for `reasonCode: "E_GUEST_THROTTLED"`.
+- **Request body cap:** new `functions/lib/body.ts` gives every JSON route (request-otp, verify-otp, session bind, users set-status, lander PUT, dashboard-settings PUT, relay) one 1 MiB UTF-8 byte cap. A declared `Content-Length` over the cap is refused early. A streamed body is cancelled when it crosses the cap. The answer is 413 `E_BODY_TOO_LARGE`. Compliance evidence reads in `lib/compliance.ts` use the same streamed cap and cancel on overflow (`E_ADAPTER_RESPONSE_TOO_LARGE`).
+- **Rate gates and headers:** `rateGate` accepts only a strict positive integer in `VANT_EDGE_RATE_PER_MIN`; `0`, a negative, and `Infinity` fall back to 120. Relay POSTs spend the `relay` scope. Lander and dashboard-settings saves spend `lander` and `dashboard-settings`. JSON answers and the manual session and verify responses carry `Cache-Control: no-store`.
+- **Relay browser lane:** the browser lane refuses `relay.hop` with an ack carrying `E_RELAY_UNKNOWN_EVENT`. A hop makes the edge fetch another public origin, so it needs the signed relay lane. A hop fetch failure returns a fixed sentence instead of the fetch error text.
+- **OTP, email, and disable:** a cooldown refusal answers 429 `E_OTP_COOLDOWN` with a `Retry-After` header and `retryAfterSeconds` naming the remaining wait. The Resend refusal names only the HTTP status, never the provider response body. Disabling an account records `sessionsInvalidBefore`; sessions minted at or before that cutoff stay dead when the account is active again.
+- **Profile and direct-door law:** `src/lib/profile.ts` exports `isLocalPodHost`, `allowedPodEndpoint`, and `validateProfilePayload`. Every profile loader (device and PRF unlock) validates the decrypted payload. `fromHex` rejects non-hex text. `setPodEndpoint`, `readPodEndpoint`, and `mergeProfileBack` accept only an address the direct call will use. Onboarding, Settings, and `execDoorDirect` refuse a plain `http://` address outside a loopback or private-LAN host before any probe or token send.
+- **UI race and shape guards:** a `/?tour=1` replay link is no longer rewritten to the remembered route (`routeToRestore` takes the query string). Brains search and the Guests roster use ticket guards so stale answers cannot land, and Refresh is disabled while a revoke is in flight or a load is showing. Carriers normalizers refuse bad shapes with `UNREADABLE_CARRIER_ANSWER` and require plain base64 PNG. Pairing refuses non-string values. Out-of-range timestamps read as missing.
+- Pins: `web/dashboard/test/hardening-r355-edge.test.ts`, `hardening-r355-ui-core.test.ts`, `hardening-r355-modules-b.test.tsx`, plus extended `carriers-module.test.tsx`, `brains-notes.test.tsx`, and `guests-module.test.tsx`.
+- Docs: `docs/dashboard/enterprise.md`, `runbook-auth.md`, `runbook-relay.md`, `runbook-connect.md`, and `web/dashboard/functions/README.md`.
+
+## [0.8.6] - two dashboard edge notes closed
+
+### Round 354: the pod's Retry-After crosses the bridge, and the session probe has a budget
+
+- `web/dashboard/functions/lib/bridge.ts` `forward()` passes the upstream `Retry-After` header through on the response, so a pod 429 or 503 keeps the wait the pod itself named (the JSON body's `retryAfterSeconds` was already there; the header was dropped at the edge).
+- `GET /api/auth/session` now spends the edge rate budget in its own `auth-session` scope before any store read. A `bsess_`-shaped random cookie could cost one KV read per request with no limit; a spent budget answers 429 `E_EDGE_THROTTLED` with `retryAfterSeconds` and `Retry-After`. The separate scope keeps session polling from eating the sign-in (`auth`) budget.
+- Pins: `web/dashboard/test/bridge.test.ts` (Retry-After pass-through plus a control that adds none when the pod sent none); `web/dashboard/test/hardening-auth-session-gate.test.ts` (the third call from one address is 429, another address keeps its budget, and a no-store request proves the gate runs first).
+- Docs: `docs/dashboard/enterprise.md`, `runbook-auth.md`, `runbook-connect.md` and `web/dashboard/functions/README.md` name the `auth-session` scope and the passed-through `Retry-After`.
+
+## [0.8.6] - the dashboard hardening sweep (two parallel audit waves)
+
+### Round 353: defects found across the edge, auth, compliance and UI
+
+Two parallel waves of audit passes walked the whole dashboard. Each fix below carries a pin that failed before the fix.
+
+Edge, relay and bridge:
+- `relay.hop` followed redirects: an allowed https origin could answer 3xx to an unchecked host (http, loopback, metadata). The hop now uses `redirect: "manual"` and answers a typed `E_RELAY_UPST` on any 3xx.
+- Translated relay and browser-lane door calls shared one rate bucket (`local`) because the synthetic request carried no `CF-Connecting-IP`. It now carries `clientIp(context.request)` (spent at the edge; never sent to the pod).
+- The 1 MiB relay body cap counted UTF-16 code units, not bytes. It now refuses a declared `Content-Length` over the cap and counts UTF-8 bytes.
+- Edge refusals (`E_EDGE_THROTTLED`, `E_BRIDGE_BREAKER`, `E_BRIDGE_UNREACHABLE`, missing property origin) reached relay callers as "The pod did not accept the bridge call." They now name the edge cause (the code stays `E_RELAY_UPST`).
+- `Authorization: bearer <tok>` (lowercase scheme) was dropped. `podTokenFor` now matches the scheme case-insensitively.
+- The vendored relay contract `embeddedIpv4` missed IPv4-translated `::ffff:0:0/96` (URL form `::ffff:0:a9fe:a9fe`), so the hop guard judged cloud metadata public. The kit, both vendored copies and their pins are updated.
+- Every API route now exports one `onRequest` dispatcher (`functions/lib/methods.ts`): a wrong method answers 405 JSON `E_METHOD_NOT_ALLOWED` with `Allow` instead of a 200 SPA HTML page (live: `GET /api/mcp/exec`) or an empty 405. Unknown `/api/*` paths answer 404 JSON `E_NOT_FOUND` from `functions/api/[[path]].ts`.
+- `/api/audit` sends `Cache-Control: no-store`; `GET /api/auth/session` refuses an invalid `?p=` with 400 `E_BAD_PROPERTY`.
+
+Auth, accounts and seats:
+- A corrupt OTP code row (`{}` or no numeric `attempts`) crashed `verifyOtp` or turned the attempt budget into `NaN` (unlimited guesses). Invalid rows are deleted and answer `expired`.
+- A session row without a `tokens` map passed `sessionFor` and 500'd `seatFor`. `sessionFor` now shape-gates the row (typed 401 instead).
+- `providerStoreReady` checked three KV methods while `storeFor` needed four; both now call `kvBindingReady` (`get`, `put`, `delete`, `list`).
+- A seat bind whose session ended during the pod verify round trip still answered `{ ok: true, bound: true }`; it now answers 401 `E_NO_SESSION`.
+- Wrong methods on the six account routes fell through to the SPA; each route now exports `onRequest` with a typed 405.
+
+Compliance and ledger:
+- Returned pod refusals (HTTP 200 with `result.isError`, `result.ok: false`, or a guest response-cap `truncated` marker) were digested as `ok: true` evidence. They now fail closed with `E_ADAPTER_UPSTREAM_REFUSED` (code named, free text never echoed).
+- A pod 401 on an evidence query now names the 401 and asks the operator to bind a seat again in Settings.
+- Ledger `recent()` passed valid-JSON foreign rows (wrong shape, extra fields) into the audit inbox, and `recent(0)` returned every row. Rows are shape-gated and the cap normalized.
+
+Frontend:
+- `propertyHref` put `?p=` after the route hash (`/tools#x?p=work`), hiding the property; it now inserts before `#`, and the `ToolCall` "Open in Tools" link uses it.
+- `events.ts` accepted any `scheme://` as a door endpoint (`javascript://` threw in `EventSource`); only `http(s)://` rides the door lane.
+- The plain-http local-pod guard in `cruisePodWebhook` was a prefix match (`localhost.evil.example` passed); it now checks exact loopback and private-LAN host shapes.
+- Door refusals lost `reasonCode`, `retryAfterSeconds` and `error.message`; bridge reply refusals passed `ms` as an HTTP status and no code; `routeExec` failed over and ran a tool a second time when a refusal arrived inside a sealed answer. All are fixed.
+- `profile.ts` shape law: `tokens: null` crashed, arrays passed, `podEndpoint` accepted any scheme; `importProfile` now checks chain hops too. `profile-store.ts` no longer hangs on a synchronous `withDb` throw, resolves writes only on transaction commit, and refuses corrupt PRF bindings typed.
+- `lilmd.ts`: markdown inside inline code became real markup (a link or image in backticks went live); code spans are now placeholders until the end.
+- `state.ts`: `sanitizeChain` shape-gates persisted and restored chain hops; `AuthGate` `?p=` uses the one strict property rule; `seatRevision` in the tools query key refetches after a token or seat change.
+- The chain page called a refused relay "Not a relay"; a `refused` state now names the reason. Settings endpoint cards no longer blame CORS or "no answer" for a non-JSON 200. The `work_assign` summary no longer shows a coded refusal as success. Traveler lineage no longer loops to a pod-supplied `maxSeq`. Live-board search strips control characters.
+- Stale-answer guards: carriers share preview (edit and build tickets), traveler send card (edits clear the minted packet; read answers apply only to the id on screen), chat stored channel names re-validated with `parseChannelName`, objects and organizations load tickets.
+
+Docs: `docs/dashboard/runbook-relay.md`, `enterprise.md`, `runbook-connect.md`, `runbook-auth.md` and `web/dashboard/functions/README.md` state the new rules. Pins: 15 new `web/dashboard/test/hardening-*.test.*` files plus additions to existing suites (dashboard: 130 files / 1141 tests); `tests/relay-parity.test.js` covers the re-vendored relay contract.
+
+## [0.8.6] - the dashboard edge believed the caller's forwarded address
+
+### Round 352: a spoofed X-Forwarded-For bought a fresh rate-limit bucket
+
+`web/dashboard/functions/lib/bridge.ts` `clientIp` preferred `CF-Connecting-IP`, then fell back to the left-most `X-Forwarded-For` hop. On any host that does not overwrite the Cloudflare header, a caller could choose its own key for every rate gate on the edge (`auth`, `compliance-export`, `audit`, `users`, and the bridge forward), so the per-minute budget bounded nothing. Round 348/T1070 fixed the same class in the pod middleware: a forwarded header is a claim, not an identity.
+
+- `clientIp` now reads only `CF-Connecting-IP` (set by Cloudflare on Pages requests) and falls back to `local`; `X-Forwarded-For` and `X-Real-IP` are never read.
+- Pins: `web/dashboard/test/bridge.test.ts` checks the header precedence and that two requests with different spoofed `X-Forwarded-For` values share one bucket and get 429 on the second call.
+
+## [0.8.6] - a pod 401 on the relay lane now names the missing credential
+
+### Round 351: every pod refusal on the relay lane wore the same upstream code
+
+A translated door call on the dashboard relay (`relay.call`, `relay.sync`, `relay.lost`, `relay.travel`, and the browser-lane `relay.ride`) reported every pod refusal as `E_RELAY_UPST`. A pod door 401 means the call carried no valid pod credential; callers could not tell that from an unreachable or broken pod. The browser-lane ride ack also hid the pod's ride answer behind the generic `answer` wrapper, so a paired browser could not read `rode` or a typed `E_RIDE_*` refusal at the top of `reply`.
+
+- `web/kit/contracts/relay-contract.js` adds `CODES.POD_AUTH` (`E_RELAY_POD_AUTH`); the vendored copies and `.sha256` pins are regenerated.
+- `web/dashboard/functions/api/r/relay.ts`: `forwardDoorCalls` returns the last upstream status, and `forwardRefusal` answers a pod 401 with `E_RELAY_POD_AUTH` and a message that names the 401 and asks for a guest or seat token (or a seat bound again in Settings). Other pod refusals keep `E_RELAY_UPST` and name the pod's own reason code when it sent one (for example `E_OPERATOR_TOOL_DENIED` or `E_GUEST_ADMIN`); the free-text message is never echoed. The hop path is unchanged. The browser-lane `relay.ride` ack lifts the pod's ride result (`ok`, `rode`, `ct`, or a typed `E_RIDE_*` refusal) to the top of `reply`.
+- Docs: `docs/dashboard/runbook-relay.md` lists `E_RELAY_POD_AUTH` and narrows `E_RELAY_UPST`. `docs/dashboard/hobbyist.md` and `docs/dashboard/runbook-connect.md` state that `mcp.requireKey` does not block the direct `/mcp/tools` probe; it gates `/mcp/exec` and `/mcp/events`.
+- Pins: `web/dashboard/test/relay-credential.test.ts` adds four cases (relay.call 401, a 503 control, relay.sync 401, a 403 with a reason code); `web/dashboard/test/edge-ride.test.ts` checks the flattened ride ack and a typed `E_RIDE_DECODE` refusal; `tests/live-fire-regressions.test.js` pins `GET /mcp/tools` as 200 with a tools array while `VANT_MCP_REQUIRE_KEY=true`.
+
+## [0.8.6] - the dashboard stays a viewer, and packs list evidence instead of policy
+
+### Round 343: read-only compliance adapters, declarative evidence packs, and the viewer contract (T1065-VANT-28CM4)
+
+The dashboard now has a server-side adapter boundary (ADR 0011) without becoming a policy engine:
+
+- **Versioned contract.** `web/kit/contracts/adapter-contract.js` defines `vant-adapters/1`: one upstream endpoint (`/mcp/exec`), a fixed read-only tool allowlist, egress limits (8 queries, 64 KiB response cap, 8 second timeout, no retries), typed refusal codes, and a declarative pack validator. `scripts/vendor-relay-kit.js` vendors a byte-identical copy into `web/dashboard/functions/lib/adapter-contract.cjs` with `.sha256` pins, like the traveler contract.
+- **Declarative packs.** `compliance-packs/public/iso27001-baseline/` maps three ISO/IEC 27001:2022 Annex A controls to four read-only evidence queries, all allowed on the operator seat that runs the dashboard export. It lives outside the crashtest `packs/` directory. `packstruct lint compliance-packs/ --deep` passes, the contract validator refuses functions, unknown fields, write tools, duplicate ids, and excess queries with `E_PACK_SHAPE`, and `compliance-packs/sync.mjs` writes the bundle plus its `.sha256` pin. Root scripts `compliance:lint` and `compliance:sync` run both.
+- **Read-only routes.** `GET /api/compliance` lists installed packs and adapter capabilities without origins or tokens. `GET /api/compliance/export?pack=<id>&p=<property>` resolves the pod token and origin server-side, runs only allow-listed read-only tools, enforces the edge rate limit, the per-property breaker, and the egress caps, records `adapter.export` or `adapter.refused` in the ledger, and returns a self-attested export with a `sha256:` digest over canonical JSON and `Cache-Control: no-store`. Failures are typed refusals, and pod refusals include the pod's safe reason code (for example `E_GUEST_ADMIN`).
+- **Viewer card and links.** The Connections module shows installed packs, their controls, the tools each uses, and an operator-seat export control; non-operator seats see why export is unavailable. VAF, QoS, and the footer link to the published `@creadev.org/security@0.3.5` and `@creadev.org/qos@0.3.5` workbenches, which the dashboard adapter also uses server-side.
+- **Docs.** ADR 0011 records the boundary, the ADR index and nav count eleven records, and `docs/dashboard/modules.md` and `web/dashboard/functions/README.md` describe the routes and seat rules.
+
+Pins: `web/dashboard/test/compliance.test.ts` (10) covers contract validation, pack/bundle parity, catalog, export digest, read-only calls, typed refusals, breaker, and rate limit; `web/dashboard/test/compliance-module.test.tsx` (3) covers the card states. Checks: dashboard typecheck, Vitest, production build, ADR/test gates, vendor and pack sync checks, packstruct lint, changelog parity, docs gates, and browser review of the Connections card and footer at desktop and mobile widths.
+
 ## [0.8.6] - the wall's five reds: two were mine, three were stale exams
 
 ### Round 342: the wall goes green on a reused checkout (T1063-VANT-B5H8W, T1064-VANT-Y3N6P)

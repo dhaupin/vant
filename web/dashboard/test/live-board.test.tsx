@@ -314,6 +314,14 @@ describe("live board search, status, and sharing helpers", () => {
     expect(validLiveBoardStatus("bad status!")).toBe("all");
     expect(normalizeLiveBoardSearch("  hello   world  ")).toBe("hello world");
     expect(normalizeLiveBoardSearch(undefined)).toBe("");
+    // The search contract says no control characters: C0, DEL, and C1 runs
+    // collapse to plain spaces (a tab or newline included).
+    expect(normalizeLiveBoardSearch("a\u0000b\u001bc\u007fd\u0085e\tf\ng")).toBe("a b c d e f g");
+    expect(liveBoardQueryFromSearch("?q=a%00b%1Bc")).toEqual({
+      family: "all",
+      status: "all",
+      q: "a b c",
+    });
     expect(normalizeLiveBoardQuery({ family: "nope", status: "BAD STATUS", q: "  x   y " })).toEqual({
       family: "all",
       status: "all",

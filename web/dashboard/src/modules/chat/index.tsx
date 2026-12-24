@@ -67,7 +67,20 @@ function visitedChannels(): string[] {
   try {
     const raw = localStorage.getItem(CHANNELS_KEY);
     const arr = raw ? (JSON.parse(raw) as unknown[]) : [];
-    return Array.isArray(arr) ? arr.filter((c): c is string => typeof c === "string").slice(0, 20) : [];
+    if (!Array.isArray(arr)) return [];
+    const out: string[] = [];
+    const seen = new Set<string>();
+    for (const item of arr) {
+      if (typeof item !== "string" || seen.has(item)) continue;
+      // the browser store can be edited outside this page: keep only names
+      // that already satisfy the channel-name rule exactly
+      const parsed = parseChannelName(item);
+      if (!parsed.ok || parsed.name !== item) continue;
+      seen.add(item);
+      out.push(item);
+      if (out.length === 20) break;
+    }
+    return out;
   } catch {
     return [];
   }

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Modal, useModal } from "./Modal";
 import { SignInPanel } from "./AuthGate";
 import { AppLink } from "./AppLink";
+import { SkipLink } from "./SkipLink";
 import { actions, useApp } from "../state";
 import { renderMarkdown } from "../lib/lilmd";
 import { timeoutSignal } from "../api";
@@ -57,6 +58,7 @@ export function Lander() {
 
   return (
     <div className="flex min-h-screen flex-col">
+      <SkipLink />
       <header className="border-b border-line bg-surface">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3">
           <div className="flex items-center gap-2">
@@ -82,7 +84,7 @@ export function Lander() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-10">
+      <main id="main" className="mx-auto w-full max-w-5xl flex-1 px-4 py-10">
         {/* Default gloss FIRST, custom content swaps in when the probe
             names it: the page is never blank while the setting resolves,
             and a silent-fetch failure degrades to the built-in gloss on

@@ -105,7 +105,10 @@ function text(value: unknown): string | null {
 function timeText(value: unknown): string | null {
   if (typeof value === "string" && value.trim()) return value.trim();
   if (typeof value === "number" && Number.isFinite(value) && value > 0) {
-    return new Date(value).toISOString();
+    const d = new Date(value);
+    // A finite number can still be outside the Date range (|n| > 8.64e15);
+    // toISOString throws RangeError there, so one bent row must not fail the list.
+    return Number.isNaN(d.getTime()) ? null : d.toISOString();
   }
   return null;
 }
@@ -146,7 +149,9 @@ function pretty(raw: unknown): string {
 /** Readable UTC timestamp for a recorded time; never invents a date. */
 export function formatWhen(value: unknown): string {
   if (typeof value === "number" && Number.isFinite(value) && value > 0) {
-    return new Date(value).toISOString().slice(0, 19).replace("T", " ") + " UTC";
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) return "not reported";
+    return d.toISOString().slice(0, 19).replace("T", " ") + " UTC";
   }
   if (typeof value === "string" && value.trim()) {
     const clean = value.trim();

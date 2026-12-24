@@ -138,4 +138,36 @@ describe("Chat page gate", () => {
     expect(html).toContain("cannot read chat messages");
     expect(html).not.toContain("Refresh messages");
   });
+
+  it("drops stored channel names that fail the channel-name rule and never selects them", () => {
+    const overlong = "long-" + "b".repeat(36);
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) =>
+        key === "bolete-channels"
+          ? JSON.stringify([
+              "bad name",
+              "<img src=x onerror=alert(1)>",
+              "x\u0000y",
+              "../etc",
+              "-dash",
+              42,
+              null,
+              "general",
+              "ops-1",
+              "general",
+              overlong,
+            ])
+          : null,
+      setItem: vi.fn(),
+    });
+    const html = plain(renderToString(<Chat />));
+    expect(html).toContain("Write a message in #general");
+    expect(html).toContain("ops-1");
+    expect(html).not.toContain("bad name");
+    expect(html).not.toContain("bad-name");
+    expect(html).not.toContain("<img src=x");
+    expect(html).not.toContain("../etc");
+    expect(html).not.toContain("-dash");
+    expect(html).not.toContain(overlong);
+  });
 });

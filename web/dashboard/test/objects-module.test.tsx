@@ -39,6 +39,7 @@ const {
   default: ObjectsModule,
   ObjectChassis,
   ObjectsList,
+  loadTickets,
   normalizeObjects,
   splitRef,
   parseRefs,
@@ -293,5 +294,16 @@ describe("Objects page gate", () => {
     expect(html).toContain("Where this data comes from");
     expect(html).toContain("object_list");
     expect(html).not.toContain("Viewing objects needs admin access");
+  });
+});
+
+describe("Object list load tickets", () => {
+  it("keeps only the newest load live so a slow earlier read cannot overwrite it", () => {
+    const tickets = loadTickets();
+    const first = tickets.start();
+    expect(tickets.live(first)).toBe(true);
+    const second = tickets.start();
+    expect(tickets.live(first)).toBe(false);
+    expect(tickets.live(second)).toBe(true);
   });
 });

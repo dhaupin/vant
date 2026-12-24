@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { guestRowStatus, guestSummary, guestSummaryText } from "../src/modules/guests";
+import { guestRowStatus, guestSummary, guestSummaryText, rosterGate } from "../src/modules/guests";
 
 describe("guest roster status", () => {
   const now = 2_000;
@@ -29,5 +29,31 @@ describe("guest roster status", () => {
     expect(guestSummaryText([{ id: "a" }, { id: "b", revokedAt: 500 }], now)).toBe(
       "2 guests on this pod · 1 active, 1 removed",
     );
+  });
+});
+
+describe("guest roster load gate", () => {
+  it("drops an older load that answers after a newer one", () => {
+    const gate = rosterGate();
+    const refresh = gate.start();
+    const afterRevoke = gate.start();
+    const applied: string[] = [];
+    // the revoke-triggered reload answers first and paints the new roster
+    if (gate.current(afterRevoke)) applied.push("after-revoke");
+    // the slow refresh answers last: before the fix it overwrote the rows
+    if (gate.current(refresh)) applied.push("stale-refresh");
+    expect(applied).toEqual(["after-revoke"]);
+    expect(gate.current(refresh)).toBe(false);
+    expect(gate.current(afterRevoke)).toBe(true);
+  });
+
+  it("makes pending loads stale on unmount and lets a newer load start fresh", () => {
+    const gate = rosterGate();
+    const pending = gate.start();
+    gate.cancel();
+    expect(gate.current(pending)).toBe(false);
+    const next = gate.start();
+    expect(gate.current(next)).toBe(true);
+    expect(gate.current(pending)).toBe(false);
   });
 });

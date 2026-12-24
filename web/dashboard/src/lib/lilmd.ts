@@ -47,21 +47,40 @@ function safeUrl(raw: string): string | null {
   return null;
 }
 
-/** Inline vocabulary: code → bold → italic → images → links, in one pass. */
+/** Inline vocabulary: code → bold → italic → images → links. Code spans are
+ *  literal: each one is swapped for a placeholder BEFORE the other rules run,
+ *  so **, *, [..](..) and ![](...) inside backticks stay text (a markdown
+ *  link inside code used to become a live link, and an image inside code
+ *  fetched at page load). Placeholders are restored at the end. The markers
+ *  are Unicode private-use characters (not control characters). */
+const CODE_OPEN = "\uE000";
+const CODE_CLOSE = "\uE001";
+const CODE_MARK_RE = new RegExp(`${CODE_OPEN}(\\d+)${CODE_CLOSE}`, "g");
+
 function inline(s: string): string {
   let out = esc(s);
-  out = out.replace(/`([^`]+)`/g, (_m, c: string) => `<code>${c}</code>`);
+  const codes: string[] = [];
+  const restoreCode = (text: string, wrap: boolean): string =>
+    text.replace(CODE_MARK_RE, (_m, n: string) => {
+      const code = codes[Number(n)] ?? "";
+      return wrap ? `<code>${code}</code>` : code;
+    });
+  out = out.replace(/`([^`]+)`/g, (_m, c: string) => {
+    codes.push(c);
+    return `${CODE_OPEN}${codes.length - 1}${CODE_CLOSE}`;
+  });
   out = out.replace(/\*\*([^*\n]+)\*\*/g, (_m, b: string) => `<strong>${b}</strong>`);
   out = out.replace(/(^|[^*\w])\*([^*\n]+)\*(?!\w)/g, (_m, pre: string, i: string) => `${pre}<em>${i}</em>`);
   out = out.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_m, alt: string, url: string) => {
     const u = safeUrl(url);
-    return u ? `<img src="${u}" alt="${alt}" loading="lazy" />` : alt;
+    // alt is attribute text: a code span there is plain text, never <code>
+    return u ? `<img src="${u}" alt="${restoreCode(alt, false)}" loading="lazy" />` : alt;
   });
   out = out.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_m, text: string, url: string) => {
     const u = safeUrl(url);
     return u ? `<a href="${u}" rel="noopener">${text}</a>` : text;
   });
-  return out;
+  return restoreCode(out, true);
 }
 
 /** The block walker: fences first (they own their bytes), then the rest. */

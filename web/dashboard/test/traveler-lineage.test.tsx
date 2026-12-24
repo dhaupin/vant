@@ -193,4 +193,37 @@ describe("traveler lineage — the read half (#463)", () => {
     expect(entries[2].row).toBeUndefined();
     expect(entries[3].row?.op).toBe("station:ship");
   });
+
+  it("R2c: a huge maxSeq never drives the walk — only named rows and gaps become entries", () => {
+    const started = performance.now();
+    const entries = lineageEntries({
+      rows: [
+        { seq: 2, op: "two" },
+        { seq: 1, op: "one" },
+        { seq: 1.5, op: "fraction" },
+        { seq: 0, op: "zero" },
+      ],
+      gaps: [4, 2.5, -3, Number.NaN],
+      maxSeq: 50_000_000,
+    });
+    const elapsed = performance.now() - started;
+    expect(entries.map((e) => e.seq)).toEqual([1, 2, 4]);
+    expect(entries[0].row?.op).toBe("one");
+    expect(entries[1].row?.op).toBe("two");
+    expect(entries[2].row).toBeUndefined();
+    // A loop over 1..maxSeq takes ~700ms here; the keyed walk is instant.
+    expect(elapsed).toBeLessThan(200);
+  });
+
+  it("R2d: an empty lineage with a huge reported maxSeq still renders the honest empty state", () => {
+    const html = renderToString(
+      <LineageView
+        status={{
+          id: ID,
+          lineage: { rows: [], gaps: [], maxSeq: 50_000_000, empty: true },
+        }}
+      />,
+    );
+    expect(html).toContain("No landings recorded for this job on this brain");
+  });
 });

@@ -38,7 +38,7 @@ vi.mock("../src/api", async (importOriginal) => {
   return { ...actual, exec: vi.fn() };
 });
 
-const { default: TravelerModule } = await import("../src/modules/traveler");
+const { default: TravelerModule, draftMatches, readAnswerApplies } = await import("../src/modules/traveler");
 
 beforeEach(() => {
   mock.operatorSeat = false;
@@ -113,5 +113,22 @@ describe("Traveler ledger guestClass gating", () => {
     expect(html).not.toContain("Send packet");
     expect(html).not.toContain('data-testid="traveler-audit-gate"');
     expect(html).not.toContain("Checking access");
+  });
+});
+
+describe("Traveler send card draft rule", () => {
+  it("treats a minted packet as stale once From, Title, or Note changes", () => {
+    const draft = { from: "ada", title: "hello", note: "n" };
+    expect(draftMatches(draft, { ...draft })).toBe(true);
+    expect(draftMatches(draft, { ...draft, from: "grace" })).toBe(false);
+    expect(draftMatches(draft, { ...draft, title: "hello!" })).toBe(false);
+    expect(draftMatches(draft, { ...draft, note: "" })).toBe(false);
+  });
+
+  it("keeps a lineage or audit answer only for the packet ID on screen and the newest read", () => {
+    const asked = { id: "a".repeat(64), ticket: 1 };
+    expect(readAnswerApplies(asked, { ...asked })).toBe(true);
+    expect(readAnswerApplies(asked, { id: "b".repeat(64), ticket: 1 })).toBe(false);
+    expect(readAnswerApplies(asked, { id: asked.id, ticket: 2 })).toBe(false);
   });
 });

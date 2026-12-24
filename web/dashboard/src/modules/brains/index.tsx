@@ -67,6 +67,38 @@ export function searchError(result: unknown): string {
   return typeof error === "string" ? error.trim() : "";
 }
 
+/** One gate for the search panel's async answers. `begin(query)` refuses a
+ *  repeat of the SAME query while one is in flight, and hands a changed
+ *  query a fresh ticket that supersedes the older answer. Only the newest
+ *  ticket may paint, so a slow answer for alpha never overwrites the rows
+ *  under the box's beta. `cancel()` (unmount) makes pending answers stale. */
+export function searchGate() {
+  let latest = 0;
+  let inFlight = "";
+  return {
+    begin(query: string): number | null {
+      const clean = query.trim();
+      if (!clean || inFlight === clean) return null;
+      inFlight = clean;
+      latest += 1;
+      return latest;
+    },
+    settle(ticket: number): void {
+      if (ticket === latest) inFlight = "";
+    },
+    current(ticket: number): boolean {
+      return ticket === latest;
+    },
+    busy(query: string): boolean {
+      return inFlight === query.trim();
+    },
+    cancel(): void {
+      latest += 1;
+      inFlight = "";
+    },
+  };
+}
+
 /** The notes list tool: corpus returns real note rows; brain_list names brains. */
 export function pickCorpusTool(caps: ToolCap[]): ToolCap | undefined {
   return (
@@ -405,17 +437,26 @@ function Search({ caps }: { caps: ToolCap[] }) {
   const searchTool = caps.find((c) => /semantic/i.test(c.name)) ?? caps[0];
   const [query, setQuery] = useState("");
   const [type, setType] = useState<"idle" | "loading" | "ok" | "refused">("idle");
+  const [activeQuery, setActiveQuery] = useState("");
   const [rows, setRows] = useState<Row[]>([]);
   const [proj, setProj] = useState<unknown>(null);
   const [msg, setMsg] = useState("");
+  const gate = useRef<ReturnType<typeof searchGate> | null>(null);
+  const gateNow = (gate.current ??= searchGate());
+  useEffect(() => () => gateNow.cancel(), [gateNow]);
 
   const run = async () => {
     if (!searchTool || !searchTool.name || !query.trim()) return;
+    const ticket = gateNow.begin(query);
+    if (ticket === null) return;
+    const asked = query.trim();
+    setActiveQuery(asked);
     setType("loading");
     try {
-      const args: Record<string, unknown> = { query: query.trim() };
+      const args: Record<string, unknown> = { query: asked };
       if (/semantic/i.test(searchTool.name)) args.withProjection = true;
       const result = await exec(searchTool.name, args);
+      if (!gateNow.current(ticket)) return;
       const failure = searchError(result);
       if (failure) {
         setRows([]);
@@ -434,12 +475,17 @@ function Search({ caps }: { caps: ToolCap[] }) {
       setMsg(filtered.rows.length === 0 ? "No notes match that search." : "");
       setType("ok");
     } catch (err) {
+      if (!gateNow.current(ticket)) return;
       setRows([]);
       setProj(null);
       setMsg(err instanceof ApiError ? err.message : String(err));
       setType("refused");
+    } finally {
+      gateNow.settle(ticket);
+      if (gateNow.current(ticket)) setActiveQuery("");
     }
   };
+  const searching = type === "loading" && activeQuery === query.trim();
 
   if (!searchTool || !searchTool.name) {
     return (
@@ -455,7 +501,10 @@ function Search({ caps }: { caps: ToolCap[] }) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter") void run();
+              if (e.key === "Enter") {
+                e.preventDefault();
+                void run();
+              }
             }}
             placeholder="Search your notes"
             aria-label="Search your notes"
@@ -463,8 +512,8 @@ function Search({ caps }: { caps: ToolCap[] }) {
           />
         </Help>
         <Help text="Send the search to the pod and show the matching notes and map below.">
-          <button type="button" onClick={() => void run()} disabled={type === "loading" || !query.trim()} className="rounded bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep disabled:opacity-50">
-            {type === "loading" ? "Searching…" : "Search"}
+          <button type="button" onClick={() => void run()} disabled={searching || !query.trim()} className="rounded bg-accent px-3 py-1.5 text-sm text-paper hover:bg-accent-deep disabled:opacity-50">
+            {searching ? "Searching…" : "Search"}
           </button>
         </Help>
       </div>

@@ -3,6 +3,7 @@ import {
     FLAVORS, ROUTES, EDGE_ENV_KEYS, capsShape,
 } from "../../lib/relay-contract.cjs";
 import { providerPosture } from "../../lib/provider";
+import { methods } from "../../lib/methods";
 
 /**
  * Dashboard-relay flavor: GET /api/r/capabilities - the PUBLIC posture
@@ -49,3 +50,5 @@ export const onRequestGet: Handler = async (context) => {
     const { caps: providerCaps } = providerPosture(env);
     return json(200, providerCaps ? { ...caps, provider: providerCaps } : caps);
 };
+
+export const onRequest: Handler = methods({ GET: onRequestGet }, "GET");

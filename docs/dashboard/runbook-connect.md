@@ -121,13 +121,14 @@ A healthy forwarded answer carries the pod's health JSON. A missing origin retur
 
 ## Step 4: Check the direct pod address lane
 
-A user can connect the browser straight to a pod. Onboarding saves the address only after two live checks from the browser: `GET <origin>/health` must return `status: "ok"`, then `GET <origin>/mcp/tools` must return a JSON object with a tools array. An invalid URL, a non-http(s) scheme, or a failed check leaves the saved address unchanged.
+A user can connect the browser straight to a pod. Onboarding saves the address only after two live checks from the browser: `GET <origin>/health` must return `status: "ok"`, then `GET <origin>/mcp/tools` must return a JSON object with a tools array. An invalid URL, a non-http(s) scheme, a plain `http://` address outside a loopback or private-LAN host, or a failed check leaves the saved address unchanged. The direct call applies the same rule before it sends a token, so a public `http://` address never receives a bearer token in cleartext.
 
 When the direct lane fails, read the exact message from Onboarding or Settings:
 
 - `Enter a valid URL with http:// or https://` or `Use an http:// or https:// address.`: the text is not a valid HTTP origin. Enter the origin only, with no path, query, or fragment.
+- `Plain http:// only works for a pod on your local network. Use https:// for any other address.`: a plain `http://` address must be a loopback or private-LAN host. Use `https://` for any public address. Nothing is saved.
 - `Something answered, but it is not a Vant pod.`: `/health` did not return `status: "ok"`. The address points at another service or the pod is unhealthy.
-- `The pod health check passed, but its action list did not load from this browser.`: `/mcp/tools` failed or did not return a tools array. The pod may require auth, or CORS may block the read.
+- `The pod health check passed, but its action list did not load from this browser.`: `/mcp/tools` failed or did not return a tools array. CORS may block the read. `mcp.requireKey` does not block this read; it gates `/mcp/exec` and `/mcp/events`.
 - `This browser cannot reach that address.`: no answer arrived. The pod is down, the address is wrong, or the browser blocked the request.
 
 Two browser rules explain most direct-lane failures:
@@ -153,7 +154,7 @@ Operator seat checks:
 
 - Mint with `vant guest seat --name dashboard`. The token starts with `vopcap_`. The default lifetime is 1 hour; the pod allows at most 24 hours.
 - Bind it in Settings while signed in as an active admin account. The server verifies it against the pod with `guest_list` before storing it.
-- Refusals: `E_OPERATOR_TOKEN_INVALID` (400) for a wrong prefix or shape, `E_NO_SESSION` (401) for no live account session, `E_FORBIDDEN` (403) for a viewer account, `E_ACCOUNT_DISABLED` (403) for a disabled account, `E_OPERATOR_REFUSED` (400) when the pod rejects the token, and `E_OPERATOR_VERIFY_FAILED` (503) when the pod cannot be checked or the property origin is missing.
+- Refusals: `E_OPERATOR_TOKEN_INVALID` (400) for a wrong prefix or shape, `E_NO_SESSION` (401) for no live account session or a session that ends during the pod's token check, `E_FORBIDDEN` (403) for a viewer account, `E_ACCOUNT_DISABLED` (403) for a disabled account, `E_OPERATOR_REFUSED` (400) when the pod rejects the token, and `E_OPERATOR_VERIFY_FAILED` (503) when the pod cannot be checked or the property origin is missing.
 - The seat expires, idles out after 30 minutes by default, drops when the account is disabled or loses admin, and is released by `DELETE /api/session?p=<id>`. A later guest bind replaces it. A seat refusal is not a broken connection; mint a new seat and bind it again.
 - If the pod answers 403 `E_OPERATOR_TOOL_DENIED`, the seat is valid but the tool is outside the pod's operator allowlist. Use the pod CLI or another authorized path for that tool.
 
@@ -179,7 +180,7 @@ Recovery:
 
 The breaker is per Worker isolate. A different isolate can show a different count until it sees traffic. The pod's own circuit breaker and QoS layer are separate and stay authoritative. See [QoS](/vant/operations/qos).
 
-A `429` with `E_EDGE_THROTTLED` is the edge rate limit, not the breaker. The response includes `retryAfterSeconds` and `Retry-After`. The default budget is 120 requests per minute per client IP and scope. Scopes include bridge traffic for a property, auth, users, and audit. Auth routes share the `auth` scope. Wait for the window to roll over or raise `VANT_EDGE_RATE_PER_MIN` deliberately.
+A `429` with `E_EDGE_THROTTLED` is the edge rate limit, not the breaker. The response includes `retryAfterSeconds` and `Retry-After`. The default budget is 120 requests per minute per client IP and scope. The client address is Cloudflare's `CF-Connecting-IP`; a caller-supplied `X-Forwarded-For` is ignored, and requests without the header share one `local` bucket. Scopes include bridge traffic for a property, auth, the session probe (`auth-session`), users, audit, and compliance export. Auth routes share the `auth` scope. A pod's `Retry-After` header rides through the bridge on a refused upstream answer. Wait for the window to roll over or raise `VANT_EDGE_RATE_PER_MIN` deliberately.
 
 A `429` from the pod itself, with `E_GUEST_THROTTLED` or a pod rate code, is the pod's budget. See [Multi-Guest Auth](/vant/security/multi-guest-auth).
 

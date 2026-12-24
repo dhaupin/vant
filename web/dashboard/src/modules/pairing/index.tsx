@@ -49,6 +49,48 @@ export function deepLink(code: string, currentHref: string = window.location.hre
   return u.toString();
 }
 
+/** One plain sentence from a pod refusal, never a raw object rendered by React. */
+export function refusalMessage(value: unknown, fallback: string): string {
+  if (typeof value === "string" && value.trim()) return value.trim();
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    const rec = value as { error?: unknown; reason?: unknown; message?: unknown };
+    for (const key of ["error", "reason", "message"] as const) {
+      const text = rec[key];
+      if (typeof text === "string" && text.trim()) return text.trim();
+    }
+  }
+  return fallback;
+}
+
+/** Shape-gate a voucher answer before it reaches state or the DOM: a
+ *  non-string token, reason, or guest field can neither render nor bind. */
+export function normalizeRedeemResult(raw: unknown): RedeemResult | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const rec = raw as Record<string, unknown>;
+  const out: RedeemResult = {};
+  if (rec.ok === true) out.ok = true;
+  if (typeof rec.code === "string" && rec.code) out.code = rec.code;
+  if (typeof rec.shownOnce === "boolean") out.shownOnce = rec.shownOnce;
+  if (typeof rec.expiresInHours === "number" && Number.isFinite(rec.expiresInHours)) {
+    out.expiresInHours = rec.expiresInHours;
+  }
+  if (typeof rec.token === "string" && rec.token.trim().length > 0) out.token = rec.token;
+  if (typeof rec.channelKey === "string" && rec.channelKey) out.channelKey = rec.channelKey;
+  if (rec.e2e === "bound" || rec.e2e === "unbound") out.e2e = rec.e2e;
+  if (rec.guest && typeof rec.guest === "object" && !Array.isArray(rec.guest)) {
+    const g = rec.guest as Record<string, unknown>;
+    const guest: { id?: string; name?: string; role?: string } = {};
+    if (typeof g.id === "string" && g.id) guest.id = g.id;
+    if (typeof g.name === "string" && g.name) guest.name = g.name;
+    if (typeof g.role === "string" && g.role) guest.role = g.role;
+    out.guest = guest;
+  }
+  const why = refusalMessage(rec, "");
+  if (why) out.reason = why;
+  if (rec.ok === true && !out.token && !out.reason) out.reason = "The pod did not return a guest token.";
+  return out;
+}
+
 /** The REAL scannable QR (qrcode.react@4.2.0 — zero runtime deps,
  *  ISC, exact-pinned + integrity-locked; see package.json supply-chain
  *  policy). The deep link rides the QR: scanning it opens /pairing?code=…
@@ -173,11 +215,12 @@ function IssuePanel() {
     setCode(null);
     setCopyState("idle");
     try {
-      const r = (await exec("pairing_voucher_generate", {})) as unknown as RedeemResult;
+      const r = (await exec("pairing_voucher_generate", {})) as unknown;
       // The pod wraps results in { result }.
-      const v = (r && typeof r === "object" && "result" in r ? (r as { result: RedeemResult }).result : r);
-      if (v?.ok && typeof v.code === "string") setCode(v.code);
-      else setRefusal(v?.error ?? v?.reason ?? "The pod did not answer.");
+      const raw = r && typeof r === "object" && "result" in r ? (r as { result: unknown }).result : r;
+      const v = normalizeRedeemResult(raw);
+      if (v?.ok && v.code) setCode(v.code);
+      else setRefusal(v ? refusalMessage(v, "The pod did not return a voucher code.") : "The pod did not answer.");
     } catch (err) {
       setRefusal(err instanceof ApiError ? err.message : "The pod did not answer.");
     } finally {
@@ -286,14 +329,15 @@ function RedeemPanel({ prefill }: { prefill: string }) {
     setRefusal("");
     setResult(null);
     try {
-      const r = (await exec("pairing_voucher_redeem", { code: clean })) as unknown as RedeemResult;
-      const v = (r && typeof r === "object" && "result" in r ? (r as { result: RedeemResult }).result : r);
-      setResult(v ?? null);
+      const r = (await exec("pairing_voucher_redeem", { code: clean })) as unknown;
+      const raw = r && typeof r === "object" && "result" in r ? (r as { result: unknown }).result : r;
+      const v = normalizeRedeemResult(raw);
+      setResult(v);
       // (P6b, prd-relay.md §5) THE BINDING MOMENT'S CLIENT HALF: the reply
       // carried the RAW e2e channelKey — bind it into the sovereign
       // profile HERE, this tab, this scope (the same one-tab law as the
       // pasted token). It will never be delivered again by any surface.
-      if (v && typeof v === "object" && v.ok && typeof v.channelKey === "string") {
+      if (v && v.ok && v.channelKey) {
         stateActions.bindChannelKey(property, v.channelKey);
       }
     } catch (err) {
@@ -343,7 +387,7 @@ function RedeemPanel({ prefill }: { prefill: string }) {
         </p>
       ) : null}
       {result ? (
-        result.ok && result.token ? (
+        result.ok && typeof result.token === "string" && result.token ? (
           <div className="mt-3 rounded-md border border-moss/40 bg-moss/10 p-3">
             <p className="text-xs font-medium text-moss">
               Redeemed. Copy your new guest token now: it is shown only once.

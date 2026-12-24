@@ -90,9 +90,21 @@ export function reconnectBoard(): void {
  *  the DOOR's own /mcp/events tap browser-direct (its gates are the
  *  door's); anything else rides the edge bridge with the ?p= property.
  *  Pure and exported so the lane choice is pinnable by tests. */
+/** Only an http(s) endpoint is a door lane: any other scheme (javascript:,
+ *  data:, a bare word) would make `new EventSource(...)` throw and drop the
+ *  board's stream. Parsed with URL so malformed strings fall to the edge. */
+export function isHttpEndpoint(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" || url.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 export function streamUrlFor(podEndpoint: string, property: string): string {
   const ep = podEndpoint.trim().replace(/\/+$/, "");
-  if (ep && /^[a-z]+:\/\//.test(ep)) return ep + "/mcp/events";
+  if (ep && isHttpEndpoint(ep)) return ep + "/mcp/events";
   return `/api/mcp/events?p=${encodeURIComponent(property)}`;
 }
 
@@ -106,7 +118,7 @@ function reconnect() {
   // in the profile, the stream rides the door's OWN tap; otherwise the
   // edge bridge with the ?p= property. The lane is stated in state.where.
   const entered = getState().podEndpoint.trim().replace(/\/+$/, "");
-  const where: FanoutState["where"] = entered && /^[a-z]+:\/\//.test(entered) ? "door" : "edge";
+  const where: FanoutState["where"] = entered && isHttpEndpoint(entered) ? "door" : "edge";
   setState({ status: "connecting", property: desiredProperty, where, ring: state.ring });
   // switch closes the OLD stream before opening the next (prd-web.md 3.4)
   const next = new EventSource(streamUrlFor(entered, desiredProperty));

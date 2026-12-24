@@ -323,6 +323,27 @@ function VafBody() {
           pod host configuration, then refresh this page.
         </p>
       </section>
+
+      <section className="mt-6 min-w-0 rounded-lg border border-line bg-surface p-4 text-sm">
+        <h2 className="font-semibold">
+          <Help text="The Creadev security library is published on npm as @creadev.org/security. Its workbench runs the shared firewall and sanitizers in your browser.">
+            Shared open-source input checks
+          </Help>
+        </h2>
+        <p className="mt-1 text-ink-soft">
+          The Creadev security library packages input checks, sanitizers, rate limits,
+          and validation on their own.{" "}
+          <a
+            href="https://security.creadev.org/workbench"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-accent hover:underline"
+          >
+            Open the Creadev Security workbench
+          </a>{" "}
+          to try the firewall and sanitizers in your browser.
+        </p>
+      </section>
     </div>
   );
 }

@@ -106,8 +106,15 @@ export function setUiInstance(property: string, moduleId: string, instance: stri
  *  Only when the person landed on the root (no explicit destination) and
  *  the remembered route is a real module route other than "/". An explicit
  *  navigation (a deep link, or 3.5's returnTo) always wins. */
-export function routeToRestore(state: UiState, currentPath: string, knownRoutes: readonly string[]): string | null {
+export function routeToRestore(state: UiState, currentPath: string, knownRoutes: readonly string[], currentSearch = ""): string | null {
   if (currentPath !== "/") return null;
+  // /?tour=1 is an explicit destination (replay the live board tour), not a
+  // bare root visit: never rewrite it to the remembered route.
+  try {
+    if (new URLSearchParams(currentSearch).get("tour") === "1") return null;
+  } catch {
+    // unreadable search: keep the normal restore law below
+  }
   // Setup is a task, not a content destination: restoring /onboarding would
   // trap the root route after a full-page "Open the live board" link.
   if (!state.route || state.route === "/" || state.route === "/onboarding") return null;

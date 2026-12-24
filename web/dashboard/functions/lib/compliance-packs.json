@@ -1,0 +1,63 @@
+{
+  "packs": [
+    {
+      "version": "0.1.0",
+      "manifest": {
+        "schema": "vant-compliance-pack/1",
+        "id": "iso27001-baseline",
+        "title": "ISO/IEC 27001:2022 baseline evidence",
+        "description": "Selected Annex A controls mapped to read-only Vant pod evidence: monitoring posture, audit logging, and the guest access roster.",
+        "standard": {
+          "id": "ISO/IEC 27001:2022",
+          "name": "Information security management systems",
+          "scope": "Selected Annex A controls mapped to Vant pod evidence"
+        },
+        "controls": [
+          {
+            "id": "A.8.16",
+            "title": "Monitoring activities",
+            "objective": "Networks, systems and applications are monitored for anomalous behaviour, and appropriate actions are taken.",
+            "queries": [
+              {
+                "id": "vaf-posture",
+                "tool": "vant_vaf_status",
+                "args": {}
+              },
+              {
+                "id": "qos-posture",
+                "tool": "qos_status",
+                "args": {}
+              }
+            ]
+          },
+          {
+            "id": "A.8.15",
+            "title": "Logging",
+            "objective": "Logs that record activities, exceptions and other relevant events are produced, stored and protected.",
+            "queries": [
+              {
+                "id": "audit-recent",
+                "tool": "vant_audit_list",
+                "args": {
+                  "limit": 25
+                }
+              }
+            ]
+          },
+          {
+            "id": "A.5.15",
+            "title": "Access control",
+            "objective": "Rules that control physical and logical access to information and other associated assets are established and implemented.",
+            "queries": [
+              {
+                "id": "guest-roster",
+                "tool": "guest_list",
+                "args": {}
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

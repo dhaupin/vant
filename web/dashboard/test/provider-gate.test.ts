@@ -15,8 +15,9 @@
  */
 
 import { describe, expect, it } from "vitest";
-import type { PagesEnv } from "../functions/types";
+import type { PagesContext, PagesEnv } from "../functions/types";
 import { providerPosture, PROVIDER_ENV_KEYS, PROVIDER_DEFAULTS } from "../functions/lib/provider";
+import { KV_BINDING, StoreUnavailableError, storeFor } from "../functions/lib/kv";
 
 function baseRelayEnv(): PagesEnv {
     // the minimal shape the caps route needs to serve 200
@@ -28,7 +29,12 @@ function baseRelayEnv(): PagesEnv {
     } as unknown as PagesEnv;
 }
 
-const goodKv = () => ({ get: () => Promise.resolve(null), put: () => Promise.resolve(), delete: () => Promise.resolve() });
+const goodKv = () => ({
+    get: () => Promise.resolve(null),
+    put: () => Promise.resolve(),
+    delete: () => Promise.resolve(),
+    list: () => Promise.resolve([]),
+});
 
 describe("provider posture (PM1)", () => {
     it("OFF posture: no key, no posture, no store claim", () => {
@@ -72,6 +78,24 @@ describe("provider posture (PM1)", () => {
         (env as unknown as Record<string, unknown>)["BOLETE_KV"] = { get: 42 };
         const p = providerPosture(env as unknown as Record<string, unknown>);
         expect(p.caps?.storeReady).toBe(false);
+    });
+
+    it("storeReady asks storeFor's law: a binding without list() is NOT ready and storeFor refuses it", () => {
+        const env = baseRelayEnv();
+        (env as unknown as Record<string, unknown>)[PROVIDER_ENV_KEYS.mode] = "1";
+        const noList = { get: () => Promise.resolve(null), put: () => Promise.resolve(), delete: () => Promise.resolve() };
+        (env as unknown as Record<string, unknown>)["BOLETE_KV"] = noList;
+        const p = providerPosture(env as unknown as Record<string, unknown>);
+        expect(p.caps?.storeReady).toBe(false);
+        const ctx = {
+            request: new Request("https://dash.example/api/r/capabilities"),
+            env: { [KV_BINDING]: noList },
+            params: {},
+        } as unknown as PagesContext;
+        expect(() => storeFor(ctx)).toThrow(StoreUnavailableError);
+        // control: the full binding (with list) is ready to both surfaces
+        (env as unknown as Record<string, unknown>)["BOLETE_KV"] = goodKv();
+        expect(providerPosture(env as unknown as Record<string, unknown>).caps?.storeReady).toBe(true);
     });
 
     it("malformed numerics fall back to shipped defaults", () => {

@@ -1,6 +1,6 @@
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import Chain, { HopRow, ProbeCard } from "../src/modules/chain";
+import Chain, { HopRow, ProbeCard, capsFailure } from "../src/modules/chain";
 import { relayCaps, ApiError } from "../src/api";
 import { actions } from "../src/state";
 
@@ -86,6 +86,41 @@ describe("HopRow — honest chain badges", () => {
       <HopRow label="deploy" state={{ s: "unreachable" }} />,
     );
     expect(html).toContain("answered nothing");
+  });
+
+  it("a refused caps read keeps its reason and never says 'not a relay'", () => {
+    const html = renderToString(
+      <HopRow
+        label="deploy"
+        state={{ s: "refused", why: "The relay answered with an error (HTTP 500). Try again later." }}
+      />,
+    );
+    expect(html).toContain('data-testid="hop-refused"');
+    expect(html).toContain("HTTP 500");
+    expect(html).not.toContain("Not a relay");
+  });
+});
+
+describe("capsFailure — only a 404 is 'not a relay'", () => {
+  it("404 -> off; network -> unreachable", () => {
+    expect(capsFailure(new ApiError("This address is not a relay.", "refused", 404))).toEqual({ s: "off" });
+    expect(capsFailure(new ApiError("This address did not answer.", "network"))).toEqual({ s: "unreachable" });
+    expect(capsFailure(new Error("boom"))).toEqual({ s: "unreachable" });
+  });
+
+  it("an HTTP error, unreadable caps, an old relay version, or unencrypted caps is a refusal with its reason", () => {
+    const cases = [
+      new ApiError("The relay answered with an error (HTTP 500). Try again later.", "refused", 500),
+      new ApiError("The relay answered with an error (HTTP 403). Try again later.", "refused", 403),
+      new ApiError("The relay sent a capabilities reply this page could not read. Try again later.", "shape"),
+      new ApiError("The relay uses an unsupported version (r/1). This dashboard needs a relay that speaks r/2.", "refused", 200),
+      new ApiError("The relay allows unencrypted traffic (found plain). This dashboard only uses encrypted relays (envelope-required).", "refused", 200),
+    ];
+    for (const error of cases) {
+      const verdict = capsFailure(error);
+      expect(verdict.s).toBe("refused");
+      if (verdict.s === "refused") expect(verdict.why).toBe(error.message);
+    }
   });
 });
 

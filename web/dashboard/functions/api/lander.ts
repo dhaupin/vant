@@ -8,6 +8,9 @@ import {
   writeLander,
 } from "../lib/lander";
 import { ensureAdmin } from "../lib/auth_guard";
+import { methods } from "../lib/methods";
+import { clientIp, rateGate } from "../lib/bridge";
+import { bodyTooLargeResponse, readJsonBody } from "../lib/body";
 
 /**
  * /api/lander (wave 19.28, the OSS setting).
@@ -24,9 +27,14 @@ import { ensureAdmin } from "../lib/auth_guard";
  */
 
 const json = (payload: unknown, status = 200): Response =>
-  new Response(JSON.stringify(payload), { status, headers: { "Content-Type": "application/json" } });
+  new Response(JSON.stringify(payload), {
+    status,
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+  });
 
 export const onRequestGet: Handler = async (context: PagesContext) => {
+  const budget = rateGate(context, "lander", clientIp(context.request));
+  if (budget) return budget;
   try {
     const store = await landerStore(context);
     const custom = await readLander(store);
@@ -42,6 +50,8 @@ export const onRequestGet: Handler = async (context: PagesContext) => {
 };
 
 export const onRequestPut: Handler = async (context: PagesContext) => {
+  const budget = rateGate(context, "lander", clientIp(context.request));
+  if (budget) return budget;
   let gate: Awaited<ReturnType<typeof ensureAdmin>>;
   try {
     gate = await ensureAdmin(context);
@@ -53,13 +63,13 @@ export const onRequestPut: Handler = async (context: PagesContext) => {
   }
   if (!gate.ok) return gate.response;
 
-  let body: unknown;
-  try {
-    body = await context.request.json();
-  } catch {
-    return json({ error: "E_LANDER_SHAPE: the save request must be valid JSON" }, 400);
+  const parsed = await readJsonBody(context.request);
+  if (!parsed.ok) {
+    return parsed.tooLarge
+      ? bodyTooLargeResponse()
+      : json({ error: "E_LANDER_SHAPE: the save request must be valid JSON" }, 400);
   }
-  const shaped = shapeLander(body);
+  const shaped = shapeLander(parsed.value);
   if (!shaped.ok) return json({ error: shaped.error }, 400);
   try {
     const store = storeFor(context);
@@ -74,6 +84,8 @@ export const onRequestPut: Handler = async (context: PagesContext) => {
 };
 
 export const onRequestDelete: Handler = async (context: PagesContext) => {
+  const budget = rateGate(context, "lander", clientIp(context.request));
+  if (budget) return budget;
   let gate: Awaited<ReturnType<typeof ensureAdmin>>;
   try {
     gate = await ensureAdmin(context);
@@ -95,3 +107,8 @@ export const onRequestDelete: Handler = async (context: PagesContext) => {
     throw err;
   }
 };
+
+export const onRequest: Handler = methods(
+  { GET: onRequestGet, PUT: onRequestPut, DELETE: onRequestDelete },
+  "GET, PUT, DELETE",
+);
