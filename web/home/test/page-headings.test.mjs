@@ -50,6 +50,16 @@ function source(page) {
 
 describe('home page headings and descriptions', () => {
     it('every route has a page component in this map', () => {
+        const paths = config.routes.map((r) => r.path)
+        expect(new Set(paths).size).toBe(paths.length)
+        for (const r of config.routes) {
+            expect(r.path === '/' || /^\/[a-z0-9-]+$/.test(r.path)).toBe(true)
+            expect(String(r.priority)).toMatch(/^(0\.\d|1\.0)$/)
+            expect(['always', 'hourly', 'daily', 'weekly', 'monthly', 'yearly', 'never']).toContain(r.changefreq)
+            expect(typeof r.meta?.title).toBe('string')
+            expect(r.meta.title.length).toBeGreaterThan(0)
+            if (r.meta.crumbName !== undefined) expect(r.meta.crumbName.length).toBeGreaterThan(0)
+        }
         const missing = config.routes.map((r) => r.path).filter((p) => !COMPONENT[p])
         expect(missing).toEqual([])
     })
@@ -78,7 +88,7 @@ describe('home page headings and descriptions', () => {
 
     it('D2: the client meta map carries the prerender description', () => {
         const drift = config.routes
-            .filter((r) => PAGE_META[r.path] && PAGE_META[r.path].description !== r.meta.description)
+            .filter((r) => !PAGE_META[r.path] || PAGE_META[r.path].description !== r.meta.description)
             .map((r) => r.path)
         expect(drift).toEqual([])
     })

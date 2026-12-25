@@ -1,6 +1,6 @@
 ---
 title: Era
-description: The resumable incarnation ledger - one record per wake (issues #177 to #179)
+description: "The resumable incarnation ledger - one record per wake (issues #177 to #179)"
 version: "0.8.6"
 permalink: /reference/era
 layout: default

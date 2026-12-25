@@ -11,9 +11,10 @@
  * Run: node tests/package-integrity.test.js
  */
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const assert = require('assert');
-const { execFileSync } = require('child_process');
+const { execFileSync, spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const PKG = require(path.join(ROOT, 'package.json'));
@@ -42,6 +43,49 @@ async function main() {
         assert.strictEqual(require(path.join(ROOT, 'lib', 'version.js')), PKG.version,
             'lib/version.js and package.json disagree');
         assert(/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(PKG.version), 'version is not semver: ' + PKG.version);
+    });
+
+    await test('the changelog top release heading matches package.json', async () => {
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-chlog-top-'));
+        try {
+            fs.mkdirSync(path.join(root, 'scripts'), { recursive: true });
+            fs.mkdirSync(path.join(root, 'web', 'home', 'scripts'), { recursive: true });
+            fs.mkdirSync(path.join(root, 'web', 'home', 'src', 'generated'), { recursive: true });
+            fs.copyFileSync(path.join(ROOT, 'scripts', 'check-changelog-parity.js'), path.join(root, 'scripts', 'check-changelog-parity.js'));
+            fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'fixture', version: '0.8.6' }));
+            fs.writeFileSync(path.join(root, 'web', 'home', 'scripts', 'parse-changelog.mjs'), [
+                "import fs from 'node:fs'",
+                "fs.mkdirSync('web/home/src/generated', { recursive: true })",
+                "fs.writeFileSync('web/home/src/generated/changelog.json', '{\"ok\":true}\\n')",
+                '',
+            ].join('\n'));
+            fs.writeFileSync(path.join(root, 'web', 'home', 'src', 'generated', 'changelog.json'), '{"ok":true}\n');
+            const head = [
+                '# Changelog', '',
+                'Based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/).', '',
+            ];
+            const run = () => spawnSync(process.execPath, [path.join(root, 'scripts', 'check-changelog-parity.js')], {
+                cwd: root, encoding: 'utf8', timeout: 30000,
+            });
+            fs.writeFileSync(path.join(root, 'CHANGELOG.md'), [...head,
+                '## [0.8.5] - old', '', '- old bullet', '',
+                '## [0.8.6] - current', '', '- current bullet', '',
+            ].join('\n'));
+            const fail = run();
+            assert.strictEqual(fail.status, 1, 'mismatched top heading must exit 1: ' + (fail.stderr || fail.stdout));
+            assert.ok(/CHANGELOG PARITY: FAIL/.test(fail.stderr), 'missing failure banner: ' + fail.stderr);
+            assert.ok(/top release heading is ## \[0\.8\.5\], expected ## \[0\.8\.6\]/.test(fail.stderr),
+                'mismatch was not named: ' + fail.stderr);
+            fs.writeFileSync(path.join(root, 'CHANGELOG.md'), [...head,
+                '## [0.8.6] - current', '', '- current bullet', '',
+                '## [0.8.5] - old', '', '- old bullet', '',
+            ].join('\n'));
+            const pass = run();
+            assert.strictEqual(pass.status, 0, 'matching top heading should pass: ' + (pass.stderr || pass.stdout));
+            assert.ok(/CHANGELOG PARITY: PASS/.test(pass.stdout), 'missing pass banner: ' + pass.stdout);
+        } finally {
+            fs.rmSync(root, { recursive: true, force: true });
+        }
     });
 
     await test('every bin entry exists, is a file, and has a shebang', async () => {
@@ -125,7 +169,7 @@ async function main() {
 
     await test('the tarball ships the runtime', async () => {
         const files = tarballFiles();
-        for (const must of ['package.json', 'index.js', 'bin/vant.js', 'bin/mcp.js', 'lib/vant.js', 'lib/brain.js', 'LICENSE', 'README.md']) {
+        for (const must of ['package.json', 'index.js', 'bin/vant.js', 'bin/mcp.js', 'lib/vant.js', 'lib/brain.js', 'LICENSE', 'README.md', 'CHANGELOG.md']) {
             assert(files.includes(must), 'tarball is missing ' + must);
         }
         assert(files.some((f) => f.startsWith('lib/')), 'no lib/ in the tarball');

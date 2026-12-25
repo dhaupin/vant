@@ -36,8 +36,9 @@ const files = [];
 const perm = new Set();
 for (const f of files) {
     const t = fs.readFileSync(f, 'utf8');
-    const m = t.match(/^permalink: (\S+)/m);
-    if (m) perm.add(norm(m[1]));
+    const fm = t.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+    const m = fm && fm[1].match(/^permalink:\s*(.+?)\s*$/m);
+    if (m) perm.add(norm(m[1].replace(/^['"]|['"]$/g, '').trim()));
 }
 
 let broken = 0;
@@ -49,7 +50,7 @@ function note(code, label, file, line, target) {
     if (!json) console.log('BROKEN (' + label + ') in', file.replace(DOCS + '/', ''), '->', target);
 }
 for (const f of files) {
-    const lines = fs.readFileSync(f, 'utf8').split('\n');
+    const lines = fs.readFileSync(f, 'utf8').split(/\r?\n/);
     let inFence = false;
     for (let lineNo = 1; lineNo <= lines.length; lineNo++) {
         const line = lines[lineNo - 1];
@@ -57,12 +58,27 @@ for (const f of files) {
         if (inFence) continue;
         const parts = line.split('`');
         for (let s = 0; s < parts.length; s += 2) { // outside inline code only
-            for (const m of parts[s].matchAll(/\]\(([^)\s]+)\)/g)) {
-                let u = m[1];
+            for (const m of parts[s].matchAll(/\]\(([^)]*)\)/g)) {
+                const rawDest = m[1].trim();
+                if (!rawDest) continue;
+                // A markdown title follows the destination after whitespace;
+                // the URL is the first token. An angle-bracket destination may
+                // contain spaces, so cut it at its closing bracket.
+                let u;
+                if (rawDest.startsWith('<')) {
+                    const close = rawDest.indexOf('>');
+                    if (close === -1) {
+                        note('malformed-link', 'malformed markdown link', f, lineNo, m[0]);
+                        continue;
+                    }
+                    u = rawDest.slice(1, close);
+                } else {
+                    u = rawDest.split(/\s+/)[0];
+                }
                 if (/^(https?:|mailto:)/.test(u)) continue;
-                const anchor = u.includes('#') ? u.slice(u.indexOf('#')) : '';
-                u = anchor ? u.slice(0, u.length - anchor.length) : u;
-                if (!u) continue; // pure anchor
+                // A query or fragment is not part of the docs permalink.
+                u = u.split(/[?#]/)[0];
+                if (!u) continue; // pure anchor or query
                 if (u.startsWith('/vant/') || u === '/vant') {
                     const key = norm(u.replace(/^\/vant\/?/, ''));
                     if (!perm.has(key)) note('broken-permalink', 'bad /vant/ permalink', f, lineNo, m[1]);

@@ -79,6 +79,22 @@ const run = async (argv, timeoutMs) => {
         }
     });
 
+    await pin('A6 a prerelease positional selects an undated prerelease cut', async () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rn-prerelease-'));
+        const file = path.join(dir, 'CHANGELOG.md');
+        fs.writeFileSync(file, [
+            '# Changelog', '', '## [0.9.0-rc.1] - candidate', '', '- candidate bullet', '',
+        ].join('\n'));
+        try {
+            const r = await run(['0.9.0-rc.1', '--full', '--changelog=' + file], 30000);
+            assert.strictEqual(r.status, 0, r.stderr);
+            assert.ok(/## \[0\.9\.0-rc\.1\]/.test(r.stdout), 'prerelease heading missing: ' + r.stdout.slice(0, 120));
+            assert.ok(/candidate bullet/.test(r.stdout), 'prerelease body missing');
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
     console.log('\n=== release-notes args: ' + passed + ' passed, ' + failed + ' failed ===');
     if (failed) {
         for (const f of failures) console.log('  - ' + f.name + ': ' + (f.error && f.error.message));

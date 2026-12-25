@@ -74,7 +74,7 @@ function parseArgs(argv) {
     else if (a.startsWith('--full-out=')) opts.fullOut = a.slice('--full-out='.length)
     else if (a === '--changelog') opts.changelog = argv[++i] || opts.changelog
     else if (a.startsWith('--changelog=')) opts.changelog = a.slice('--changelog='.length)
-    else if (/^v?\d+\.\d+\.\d+$/.test(a)) opts.version = a.replace(/^v/, '')
+    else if (/^v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(a)) opts.version = a.replace(/^v/, '')
     else if (a === '-h' || a === '--help') opts.help = true
     else {
       // (round 354, T1076) Every unrecognized token used to be dropped in

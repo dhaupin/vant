@@ -156,27 +156,28 @@ export default {
                 description:
                     'The five STRUCT families on one page: packstruct conformance, the crashtest packs floor, the eyestruct vision battery, the poststruct audit and the depstruct ledger.',
             },
-        },{
-path: '/contact',
-priority: '0.6',
-changefreq: 'yearly',
-meta: {
-title: 'Contact - Vant',
-description:
-'Reach the Vant project: compose a GitHub issue from the browser, or use the docs and dashboard doors.',
-},
-},
-{
-path: '/ailments',
-priority: '0.6',
-changefreq: 'monthly',
-meta: {
-title: 'Ailment checker - Vant',
+        },
+        {
+            path: '/contact',
+            priority: '0.6',
+            changefreq: 'yearly',
+            meta: {
+                title: 'Contact - Vant',
+                description:
+                    'Reach the Vant project: compose a GitHub issue from the browser, or use the docs and dashboard doors.',
+            },
+        },
+        {
+            path: '/ailments',
+            priority: '0.6',
+            changefreq: 'monthly',
+            meta: {
+                title: 'Ailment checker - Vant',
                 crumbName: 'Ailment checker',
-description:
-'Paste vant CLI output, get the known-issue rows back: what it means, how bad it is, where it is tracked. Client-side matcher, nothing leaves the paste box.',
-},
-},
+                description:
+                    'Paste vant CLI output, get the known-issue rows back: what it means, how bad it is, where it is tracked. Client-side matcher, nothing leaves the paste box.',
+            },
+        },
     ],
 
     // JSON-LD structured data (prestruct contract): FOUR graph nodes on

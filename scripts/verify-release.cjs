@@ -5,20 +5,22 @@
 // and proof-of-work). This script is the reusable core; publish.yml's
 // verify job runs it two ways on every cut:
 //
-//   --npm                 registry ladder: dist-tags.latest == this tree's
-//                         package version, the published sha512 matches the
-//                         metadata integrity, provenance attestations are
-//                         present, then the FULL pack ladder below on the
-//                         tarball that is actually served. The strict default
-//                         refuses a version with no registry attestation;
+//   --npm                 registry ladder: the version's dist-tag (latest,
+//                         or next for a prerelease) == this tree's package
+//                         version, the published sha512 matches the metadata
+//                         integrity, provenance attestations are present,
+//                         then the FULL pack ladder below on the tarball that
+//                         is actually served. The strict default refuses a
+//                         version with no registry attestation;
 //                         --allow-missing-npm-attestation relaxes ONLY that
 //                         check and is reserved for the 0.8.6 manual-first
 //                         hand publish (its SLSA provenance, SBOM and cosign
 //                         bundle ride the GitHub release instead).
 //   --gh --tag v1.2.3     release ladder: the GH release object exists for
-//                         the tag, its target commit == `git rev-parse
-//                         TAG^{commit}`, and the source tarball's file
-//                         list diffs clean against `git archive` of that
+//                         the tag and is not a draft, its prerelease flag
+//                         matches the version, its target commit == `git
+//                         rev-parse TAG^{commit}`, and the source tarball's
+//                         file list diffs clean against `git archive` of that
 //                         commit (zero drift).
 //   --asset <name>        with --gh: assert the release carries an asset
 //                         named <name> whose sha512 equals the registry's
@@ -82,15 +84,13 @@ const { spawnSync } = require('child_process')
 const crypto = require('crypto')
 // -------------------------------------------------------------------------
 // VANT RIDER riding eyestruct@55c2943 (eyestruct#33, vant#275, vant#319):
-// vant ships the web surfaces as product - web/dashboard, web/relay, web/home
-// ride the vant-os tarball by owner decision. The family --allowed (alias
-// --allow) is name-prefix EXEMPTION: every name under an allowed prefix skips
-// the forbidden scan, so passing --allowed web/ de-asserts the web/ default in
-// family shape - no fork of the exemption semantics needed anymore. Second
-// rider: the 64MiB spawnSync maxBuffer in sh() - tar -tzf of a tree that packs
-// its built frontends rides a 2-3k-line file list, and the stock 1MiB cap dies
-// with ENOBUFS, which surfaced downstream as a misleading "tar failed to list"
-// refusal.
+// The family --allowed (alias --allow) is a PREFIX-rule exemption only: a
+// name under an allowed prefix skips the forbidden-prefix check, while the
+// suffix and dotfile rules still apply (so an allowed docs/ prefix can never
+// hide a smuggled .env or .map). Second rider: the 64MiB spawnSync maxBuffer
+// in sh() - tar -tzf of a tree that packs its built frontends rides a 2-3k-line
+// file list, and the stock 1MiB cap dies with ENOBUFS, which surfaced
+// downstream as a misleading "tar failed to list" refusal.
 const fs = require('fs')
 const os = require('os')
 const path = require('path')
@@ -128,13 +128,22 @@ function _isFetchFailure(text) {
 
 function sleep(ms) { return new Promise((r) => setTimeout(r, ms)) }
 
-// A version is "visible" when dist-tags.latest names it AND the version entry
+// The dist-tag a version belongs under. A prerelease (1.2.0-alpha.1) published
+// without --tag lands on `latest`, which serves an alpha to every plain
+// `npm install`; the lane therefore publishes a prerelease under `next`, and
+// this ladder reads the same tag it wrote. `latest` stays the answer for every
+// release version.
+function distTagFor(version) {
+  return /-/.test(String(version)) ? 'next' : 'latest'
+}
+
+// A version is "visible" when its dist-tag names it AND the version entry
 // exists - the two things the registry must agree on. A fresh publish is
 // served before the packument indexes it, so a single read right after
 // publish races the propagation and reads a false negative.
 function registryHasVersion(meta, version) {
   return Boolean(
-    meta && meta['dist-tags'] && meta['dist-tags'].latest === version &&
+    meta && meta['dist-tags'] && meta['dist-tags'][distTagFor(version)] === version &&
     meta.versions && meta.versions[version]
   )
 }
@@ -177,23 +186,26 @@ function tarList(file) {
 
 function forbidden(scan, extraPrefixes, allowed) {
   const prefixes = [...FORBIDDEN_PREFIXES, ...extraPrefixes]
-  // --allowed (alias --allow) names exemptions: a name under an allowed
-  // prefix skips the scan. Exemption only - you can never re-assert
-  // something the scan itself forbids, and a repo that passes no flag sees
-  // zero behavior change.
+  // --allowed (alias --allow) names exemptions from the PREFIX rule only.
+  // A file under an allowed prefix still trips the suffix and dotfile rules,
+  // so `--allowed packs/` cannot clear a smuggled .env or .map. Exemption
+  // only - you can never re-assert something the scan itself forbids, and a
+  // repo that passes no flag sees zero behavior change.
   const exempt = (name) => (allowed || []).some((p) => name === p || name.startsWith(p))
   const hits = []
   for (const name of scan) {
-    if (exempt(name)) continue
     for (const p of prefixes) {
-      if (name.startsWith(p)) hits.push(`${name} (forbidden path prefix ${p})`)
+      if (name.startsWith(p) && !exempt(name)) hits.push(`${name} (forbidden path prefix ${p})`)
     }
     for (const s of FORBIDDEN_SUFFIXES) {
       if (name.endsWith(s)) hits.push(`${name} (forbidden suffix ${s})`)
     }
-    // Tarball names arrive already package/-stripped, so any dot segment
-    // left in a name is a real dotfile, not the tarball's root dir.
-    if (/(^|\/)\.[\w-]+/.test(name)) hits.push(`${name} (dotfile)`)
+    // Tarball names arrive already package/-stripped. Flag a dot BASENAME
+    // (a real dotfile), not a dot directory: `.github/` and `.well-known/`
+    // are structural copy sources, while `.env` and `.npmrc` are secrets.
+    // `.gitkeep` is the one conventional placeholder the shell ships.
+    const base = name.split('/').pop()
+    if (base.startsWith('.') && base !== '.gitkeep') hits.push(`${name} (dotfile)`)
   }
   // Exact duplicates collapse: one file, one named hit (joined below).
   return hits
@@ -332,7 +344,12 @@ function httpGetJson(url) {
   return new Promise((resolve, reject) => {
     const mod = url.startsWith('http://') ? require('http') : require('https')
     mod.get(url, (res) => {
-      if (res.statusCode !== 200) { res.resume(); return reject(new Error(`HTTP ${res.statusCode}`)) }
+      if (res.statusCode !== 200) {
+        res.resume()
+        const err = new Error(`HTTP ${res.statusCode}`)
+        err.status = res.statusCode
+        return reject(err)
+      }
       let d = ''
       res.on('data', (c) => { d += c })
       res.on('end', () => { try { resolve(JSON.parse(d)) } catch (e) { reject(e) } })
@@ -378,13 +395,27 @@ async function npmLadder(expectedVersion, cfg) {
   // and failed a release that was already correct on the wire.
   const attempts = registryPollAttempts()
   const delayMs = registryPollDelayMs()
+  const wantTag = distTagFor(expectedVersion)
   let meta = null
+  let lastErr = null
   for (let i = 0; i < attempts; i++) {
     try {
       meta = await httpGetJson(regUrl)
     } catch (e) {
-      say(`[verify-release] SKIP npm ladder (registry unreachable: ${e.message})`)
-      return false
+      lastErr = e
+      // A refusal is not a propagation lag: retrying a 401/403 reports the
+      // wrong cause. 404/5xx and transport failures may settle, so retry them
+      // on the same bounded budget as a lagging dist-tag.
+      if (e && (e.status === 401 || e.status === 403)) {
+        fail(`registry refused ${regUrl} with ${e.message} - auth/refusal, not a propagation lag; retrying would report the wrong cause`)
+      }
+      meta = null
+      if (i < attempts - 1) {
+        say(`[verify-release] registry not ready (${e.message}); retry ${i + 1}/${attempts - 1} in ${delayMs / 1000}s`)
+        await sleep(delayMs)
+        continue
+      }
+      fail(`registry never answered for ${cfg.name}@${expectedVersion} after ${attempts} polls (${lastErr ? lastErr.message : 'no attempt'}) - retrying could settle a propagation lag, but this cut could not be verified`)
     }
     if (registryHasVersion(meta, expectedVersion)) break
     meta = null
@@ -394,8 +425,8 @@ async function npmLadder(expectedVersion, cfg) {
     }
   }
   if (!meta) fail(`registry never indexed ${expectedVersion} after ${attempts} polls over ${(attempts - 1) * delayMs / 1000}s - the cut did not land`)
-  const latest = meta['dist-tags'] && meta['dist-tags'].latest
-  if (latest !== expectedVersion) fail(`registry latest is ${latest}, expected ${expectedVersion} - either the cut did not land or a hand-moved dist-tag sits on a different version`)
+  const tagged = meta['dist-tags'] && meta['dist-tags'][wantTag]
+  if (tagged !== expectedVersion) fail(`registry ${wantTag} is ${tagged}, expected ${expectedVersion} - either the cut did not land or a hand-moved dist-tag sits on a different version`)
   const ver = meta.versions[expectedVersion]
   if (!ver) fail(`registry serves no ${expectedVersion} at all`)
   const att = (ver.dist && (ver.dist.attestations || ver.dist.provenance)) || null
@@ -404,9 +435,9 @@ async function npmLadder(expectedVersion, cfg) {
       fail(`published ${expectedVersion} carries no provenance attestations - the OIDC trust chain did not stamp this cut`)
     }
     say(`[verify-release] NOTE: published ${expectedVersion} carries no npm registry provenance attestation; accepted only because --allow-missing-npm-attestation was passed (0.8.6 manual-first hand publish). The release's attached SLSA provenance, SBOM and cosign bundle are verified separately.`)
-    say(`[verify-release] PASS registry latest == ${expectedVersion}; npm registry attestation absent by manual-first exception`)
+    say(`[verify-release] PASS registry ${wantTag} == ${expectedVersion}; npm registry attestation absent by manual-first exception`)
   } else {
-    say(`[verify-release] PASS registry latest == ${expectedVersion}, provenance attestations present`)
+    say(`[verify-release] PASS registry ${wantTag} == ${expectedVersion}, provenance attestations present`)
   }
 
   const tarball = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'verify-release-registry-')), 'served.tgz')
@@ -435,9 +466,21 @@ function ghLadder(tag, cfg, version, assetName) {
   say(`[verify-release] gh ladder: ${repo} @ ${tag}`)
 
   const rel = sh('gh', ['api', `repos/${repo}/releases/tags/${tag}`])
-  if (rel.status !== 0) fail(`gh ladder: no release object for ${tag} - the tag pushed, the release did not: ${rel.stderr.trim().slice(0, 300)}`)
+  if (rel.status !== 0) {
+    // The API hides drafts from a read-only token, so a 404 is ambiguous: the
+    // release may exist and be unpublished. Name the difference - a draft is
+    // a release the tag pushed and the lane did not ship.
+    const draft = sh('gh', ['release', 'view', tag, '--json', 'isDraft', '--jq', '.isDraft'])
+    if (draft.status === 0 && draft.stdout.trim() === 'true') {
+      fail(`gh ladder: release ${tag} exists but is a DRAFT - publish it (gh release edit ${tag} --draft=false) or re-run the lane`)
+    }
+    fail(`gh ladder: no release object for ${tag} - the tag pushed, the release did not: ${rel.stderr.trim().slice(0, 300)}`)
+  }
   let obj
   try { obj = JSON.parse(rel.stdout) } catch { cap(`gh api returned non-JSON: ${rel.stdout.slice(0, 200)}`) }
+  if (obj && obj.draft === true) {
+    fail(`gh ladder: release ${tag} exists but is a DRAFT - publish it (gh release edit ${tag} --draft=false) or re-run the lane`)
+  }
   const revParse = sh('git', ['rev-parse', `${tag}^{commit}`])
   if (revParse.status !== 0) cap(`git rev-parse ${tag} failed: ${revParse.stderr.trim()}`)
   const commit = revParse.stdout.trim()
@@ -453,6 +496,19 @@ function ghLadder(tag, cfg, version, assetName) {
   if (!releaseTargetMatches(target, commit)) fail(`release ${tag} pinpoints ${target}, but the tag resolves to ${commit} - the release object and the tag disagree`)
   const isSha = /^[0-9a-f]{40}$/i.test(target)
   say(`[verify-release] PASS release object exists for ${tag} (target ${isSha ? commit.slice(0, 12) : `${target} -> tag commit ${commit.slice(0, 12)}`})`)
+
+  // GitHub marks the newest non-prerelease as the repository's Latest, so an
+  // alpha published as a normal release advertises itself as the stable one.
+  // The flag is derived from the version through the same helper as the npm
+  // dist-tag.
+  const wantPre = distTagFor(version) === 'next'
+  if (Boolean(obj.prerelease) !== wantPre) {
+    fail(
+      `release ${tag} is marked prerelease=${Boolean(obj.prerelease)}, expected ${wantPre} - ` +
+        (wantPre ? 'a prerelease cut must not become the repository Latest release' : 'a release cut must not hide behind the prerelease flag'),
+    )
+  }
+  say(`[verify-release] PASS release ${tag} prerelease=${wantPre} (matches the version)`)
 
   // Source tarball == git archive of the release commit.
   const arch = spawnSync('git', ['archive', '--format=tar.gz', commit], { encoding: 'buffer', maxBuffer: 64 * 1024 * 1024 })
@@ -523,8 +579,8 @@ function main() {
   if (forbiddenIdx !== -1) {
     if (a[forbiddenIdx + 1]) cfg.extraForbidden = String(a[forbiddenIdx + 1]).split(',').filter(Boolean)
   }
-  // --allowed (alias --allow): prefixes de-asserted from the forbidden scan
-  // for this invocation.
+  // --allowed (alias --allow): prefixes exempted from the forbidden-prefix
+  // rule for this invocation; suffix and dotfile rules still apply.
   const allowedIdx = a.findIndex((v) => v === '--allowed' || v === '--allow')
   if (allowedIdx !== -1) {
     if (a[allowedIdx + 1]) cfg.allowed = String(a[allowedIdx + 1]).split(',').filter(Boolean)
@@ -581,6 +637,6 @@ function main() {
 // The pure helpers are exported for the battery (the family release-verify
 // test pins releaseTargetMatches + registryHasVersion). main() runs only when
 // the file is executed as the CLI, never on a require() from a test.
-module.exports = { releaseTargetMatches, registryHasVersion, _isFetchFailure }
+module.exports = { releaseTargetMatches, registryHasVersion, distTagFor, _isFetchFailure }
 
 if (require.main === module) main()

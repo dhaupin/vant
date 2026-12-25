@@ -5,6 +5,7 @@
   "files": [
     "index.js",
     "NOTICE.md",
+    "CHANGELOG.md",
     "bin/",
     "lib/",
     "docs/security/known-gaps.md"

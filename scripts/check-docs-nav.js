@@ -66,9 +66,9 @@ const navLines = fs.readFileSync(NAV, 'utf8').split('\n');
 const navEntries = new Map();
 let internalLinks = 0;
 for (let i = 0; i < navLines.length; i++) {
-    const m = navLines[i].match(/^\s*url:\s*(\S+)\s*$/);
+    const m = navLines[i].match(/^\s*url:\s*(.+?)\s*$/);
     if (!m) continue;
-    const target = m[1];
+    const target = m[1].trim().replace(/^['"]|['"]$/g, '').split(/[?#]/)[0];
     if (/^(https?:|mailto:)/.test(target)) continue;
     if (!target.startsWith('/vant')) continue;
     internalLinks++;

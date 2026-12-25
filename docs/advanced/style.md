@@ -87,6 +87,7 @@ version: 0.8.6
 permalink: /guides/my-guide
 layout: default
 title: My Guide Title
+description: One sentence for search results and link previews.
 nav_order: 75
 ---
 ```
@@ -94,12 +95,13 @@ nav_order: 75
 | Field | Required | What |
 |-------|----------|------|
 | version | Required | Version introduced (0.8.6, 0.8.5, etc.) |
-| permalink | Required | URL path (/guides/name or /name) |
+| permalink | Required | URL path (/guides/name or /name), unique across docs |
 | layout | Required | Use `default` |
 | title | Required | Display title |
+| description | Required | One sentence for search and previews |
 | nav_order | Required | Sort order (lower = earlier) |
 
-**Always include all 5 fields.** The frontmatter gate fails the build without them; a page missing `layout` renders without the site chrome.
+**Always include all 6 fields.** The frontmatter gate fails the build without them; a page missing `layout` renders without the site chrome. Quote a value that contains a colon-space or " #" so YAML does not read it as a mapping or comment.
 
 | Element | Style |
 |---------|-------|

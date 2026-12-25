@@ -20,7 +20,7 @@ There is no private key to store, back up, or leak. For lane-published cuts, the
 - `release.yml` declares `permissions: id-token: write` and publishes with `npm publish --provenance`.
 - For lane-published cuts, the npm registry records a **provenance attestation** that binds the tarball digest to the repository, the workflow file, and the commit.
 - The 0.8.6 hand publish happens outside GitHub OIDC, so npm records no registry attestation for it. The tag lane packs the registry-served tarball, attests it in GitHub Actions, and attaches the SLSA provenance, SBOM and cosign bundle to the release.
-- `scripts/verify-release.cjs` refuses a cut whose npm registry attestation is missing by default; only the 0.8.6 cut passes `--allow-missing-npm-attestation`, which relaxes that one check while still verifying registry latest, the served tarball's `dist.integrity`, the full tarball ladder, and the GitHub release asset. It refuses any tarball that does not hash to `dist.integrity` or any release asset that is not the same bytes.
+- `scripts/verify-release.cjs` refuses a cut whose npm registry attestation is missing by default; only the 0.8.6 cut passes `--allow-missing-npm-attestation`, which relaxes that one check while still verifying the version's dist-tag (`latest`, or `next` for prereleases), the served tarball's `dist.integrity`, the full tarball ladder, and the GitHub release asset. It refuses a draft release object, a prerelease flag that disagrees with the version, any tarball that does not hash to `dist.integrity`, or any release asset that is not the same bytes.
 
 A consequence worth stating plainly: **key rotation for a release is credential rotation plus a settings change.** No consumer re-pins a public key, because no public key exists (see [Known gaps](#known-gaps)).
 
@@ -29,9 +29,10 @@ A consequence worth stating plainly: **key rotation for a release is credential 
 | Claim | Checked by | Command a reader can run |
 |-------|-----------|--------------------------|
 | the tag matches the packaged version | `release.yml` gate | `node -p "require('./package.json').version"` and `git tag --points-at HEAD` |
-| the registry serves this version | `verify-release.cjs --npm` | `npm view vant-os@0.8.6 version` |
+| the registry serves this version at its dist-tag | `verify-release.cjs --npm` | `npm view vant-os@0.8.6 version` and `npm view vant-os dist-tags --json` |
 | a provenance bundle exists for the tarball | `release.yml` verify and `vant verify` | 0.8.6: download `vant-os-0.8.6.tgz.provenance.json`, `.sbom.json`, and `.sigstore.json` from the release; later cuts also carry `npm view vant-os@<version> dist.attestations` |
 | the served bytes match the registry metadata | `verify-release.cjs --npm` | `npm pack vant-os@0.8.6` then compare with `npm view vant-os@0.8.6 dist.integrity` |
+| the GitHub release is published and its prerelease flag matches the version | `verify-release.cjs --gh` | `gh release view vX.Y.Z --json isDraft,isPrerelease` |
 | the GitHub release carries the same bytes | `verify-release.cjs --gh --asset` | download the asset, `sha512sum` it against `dist.integrity` |
 | the source tarball matches the release commit | `verify-release.cjs --gh` | `git archive` of the tag commit |
 | installed dependencies are signed | npm client | `npm audit signatures` |
@@ -139,7 +140,7 @@ sha512sum /tmp/vant-os-0.8.6.tgz
 npm view vant-os@0.8.6 dist.integrity
 ```
 
-Then re-run the lane with `verify-only`. The asset upload uses `--clobber`, so a partial attachment repairs itself; a registry-side mismatch is a patch release, not an edit.
+Then re-run the release lane (a tag re-run or a publish dispatch on the tag) so the release job re-uploads the assets with `--clobber`; `verify-only` only checks and never attaches files. A partial attachment repairs itself on that lane re-run; a registry-side mismatch is a patch release, not an edit.
 
 ## What a consumer does when identity rotates
 

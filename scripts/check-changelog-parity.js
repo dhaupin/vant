@@ -11,7 +11,8 @@
  *     build:home does it), commit both. A stale committed copy fails.
  *  2. NPM COMPAT:
  *     a. package.json "version" must exist as a release heading in
- *        CHANGELOG.md (## [x.y.z] ...) — version truth in one place.
+ *        CHANGELOG.md (## [x.y.z] ...) and be the TOP release heading —
+ *        version truth in one place, in the order releases ship.
  *     b. The Keep a Changelog + Semantic Versioning statements must be
  *        present (the machine-readable contract npm-adjacent tooling
  *        greps for). (Keep a Changelog 1.1.0's own template pairs with
@@ -74,7 +75,17 @@ const versionHeading = new RegExp(`^## \\[${PKG.version.replace(/\./g, '\\.')}\\
 if (!versionHeading.test(changelogText)) {
     problems.push(
         `package.json version "${PKG.version}" has no matching "## [${PKG.version}]" release heading in CHANGELOG.md.`,
-        `  npm consumers read release truth from the changelog headings — pin both sides.`
+        `  npm consumers read release truth from the changelog headings - pin both sides.`
+    );
+}
+// The FIRST release heading is the current cut. Vant keeps repeated undated
+// "## [0.8.6] - <title>" sections while the version holds, so the rule is the
+// version on that top heading, not a dated-template shape.
+const topRelease = changelogText.match(/^## \[([^\]]+)\]/m);
+if (!topRelease || topRelease[1] !== PKG.version) {
+    problems.push(
+        `CHANGELOG.md top release heading is ${topRelease ? '## [' + topRelease[1] + ']' : '(missing)'}, expected ## [${PKG.version}].`,
+        `  new entries land under the current version at the top; older or shipped releases stay below.`
     );
 }
 

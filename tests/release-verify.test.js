@@ -14,25 +14,24 @@
  *      VERIFIED) — the contents leg, no registry needed.
  *   3. The pack ladder's named refusals: a doctored tarball carrying a
  *      forbidden path (models/) and a version-lying tarball.
- *   4. The registry ladder's honest failures, each patched ladder child
- *      carrying its OWN in-process fixture registry (a spawned child's
- *      loopback fetches against another process's listener are dropped in
- *      this sandbox; in-process ones are not): packument without provenance
- *      attestations (exit 1, named), honest packument + honest served
- *      bytes (VERIFIED, exit 0), tampered served tarball vs mint-truth
- *      metadata (exit 1, integrity named).
+ *   4. The registry ladder's honest failures and HTTP classifications, each
+ *      patched ladder child carrying its OWN in-process fixture registry (a
+ *      spawned child's loopback fetches against another process's listener
+ *      are dropped in this sandbox; in-process ones are not): packument
+ *      without provenance attestations (exit 1, named), honest packument +
+ *      honest served bytes (VERIFIED, exit 0), tampered served tarball vs
+ *      mint-truth metadata (exit 1, integrity named), 401/403 fail fast, 404
+ *      retries on the bounded budget, and prereleases use the `next` tag.
  *
  * The registry ladder in the TREE copy defaults to the npmjs URL through
  * registryBase()'s env knob, so case 4 runs a byte-patched copy built IN THIS
- * SUITE by the asserted patch contract (three ops): the registry default URL
- * inside registryBase() -> an in-child loopback URL reading BATTERY_PORT (the
+ * SUITE by the asserted patch contract: the registry default URL inside
+ * registryBase() -> an in-child loopback URL reading BATTERY_PORT (the two
  * protocol-aware fetches need no patch: a http:// URL selects require('http')
  * by itself), the chaining tail .catch(...) -> + .then(batteryMidnight), and
  * the trailing `if (require.main === module) main()` -> a bind-gated start.
- * If the tree file drifts from that contract, the suite refuses with a
- * NAMED error instead of testing a half-patched script - the method the
- * gantry walk proved (tmp/scratch/verify-release.scratch.cjs); the tree
- * file stays pristine.
+ * If the tree file drifts from that contract, the suite refuses with a NAMED
+ * error instead of testing a half-patched script; the tree file stays pristine.
  *
  * The fixture registry answers GETs only; every other verb is a hard 405,
  * so the battery lane cannot mint anything.
@@ -136,7 +135,7 @@ function filesOnlyTar(dir, out) {
 //   1. one registry URL prefix -> an in-child loopback URL that reads its
 //      port from BATTERY_PORT (the placeholder interpolates inside the
 //      tree's own template literal),
-//   2. two require('https').get -> require('http').get,
+//   2. two protocol-aware fetch sites; the fixture needs no https patch,
 //   3. the chain tail .catch(...) -> + .then(batteryMidnight): the tree
 //      main() returns SYNCHRONOUSLY (its async chain is detached), so a
 //      process.exit after the call would cut the chain before the first
@@ -156,9 +155,10 @@ const BOOTSTRAP = [
   "  const fs = require('fs')",
   "  const crypto = require('crypto')",
   "  const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'))",
-  "  const NAME = pkg.name, VERSION = pkg.version",
+  "  const NAME = pkg.name, VERSION = process.env.BATTERY_VERSION || pkg.version",
+  "  const TAG = process.env.BATTERY_TAG || 'latest'",
   "  const mode = process.env.BATTERY_MODE || 'honest'",
-  "  if (!['honest', 'noattest', 'tampered'].includes(mode)) {",
+  "  if (!['honest', 'noattest', 'tampered', 'unauthorized', 'forbidden', 'missing'].includes(mode)) {",
   "    process.stderr.write('[battery-boot] FAIL: unknown fixture mode ' + mode + '\\n'); process.exit(2)",
   "  }",
   "  const honest = fs.readFileSync(seedPath)",
@@ -166,10 +166,18 @@ const BOOTSTRAP = [
   "  let served = honest",
   "  if (mode === 'tampered') { served = Buffer.from(honest); served[Math.floor(served.length * 0.4)] ^= 0xff }",
   "  const attest = mode !== 'noattest'",
+  "  const refuseStatus = mode === 'unauthorized' ? 401 : mode === 'forbidden' ? 403 : mode === 'missing' ? 404 : 0",
+  "  const hitsFile = process.env.BATTERY_HITS_FILE",
+  "  if (hitsFile) fs.writeFileSync(hitsFile, '')",
   "  const srv = http.createServer((req, res) => {",
+  "    if (hitsFile) fs.appendFileSync(hitsFile, req.url + '\\n')",
+  "    if (refuseStatus) {",
+  "      res.writeHead(refuseStatus, { 'content-type': 'application/json' })",
+  "      return res.end('{}')",
+  "    }",
   "    if (req.url === '/' + NAME) {",
   "      const packument = {",
-  "        name: NAME, 'dist-tags': { latest: VERSION },",
+  "        name: NAME, 'dist-tags': { [TAG]: VERSION },",
   "        versions: { [VERSION]: { name: NAME, version: VERSION, dist: {",
   "          tarball: 'http://127.0.0.1:' + process.env.BATTERY_PORT + '/' + NAME + '/-/' + NAME + '-' + VERSION + '.tgz',",
   "          integrity: integrity,",
@@ -203,6 +211,24 @@ const BOOTSTRAP = [
         honestTgz = packTree();
     } catch (e) {
         console.log(`  ✗ seed: npm pack of the tree failed: ${e.message}`);
+        console.log(`\nPassed: 0\nFailed: 1`);
+        process.exit(1);
+    }
+
+    const PRE_VERSION = '0.9.0-rc.1';
+    let prereleaseTgz = null;
+    try {
+        const d = fs.mkdtempSync(path.join(os.tmpdir(), 'release-verify-pre-'));
+        if (spawnSync('tar', ['-xzf', honestTgz, '-C', d]).status !== 0) throw new Error('prerelease seed extraction failed');
+        const pj = path.join(d, 'package', 'package.json');
+        const pkg = JSON.parse(fs.readFileSync(pj, 'utf8'));
+        pkg.version = PRE_VERSION;
+        fs.writeFileSync(pj, JSON.stringify(pkg, null, 2));
+        prereleaseTgz = path.join(seeds, `vant-os-${PRE_VERSION}.tgz`);
+        filesOnlyTar(d, prereleaseTgz);
+        fs.rmSync(d, { recursive: true, force: true });
+    } catch (e) {
+        console.log(`  ✗ seed: prerelease fixture tar failed: ${e.message}`);
         console.log(`\nPassed: 0\nFailed: 1`);
         process.exit(1);
     }
@@ -269,6 +295,24 @@ const BOOTSTRAP = [
         } catch (e) { flunk(name, e.message); }
     }
     {
+        const name = 'pack ladder: --allowed exempts the prefix rule only, never suffix/dotfile rules';
+        try {
+            const d = fs.mkdtempSync(path.join(os.tmpdir(), 'release-verify-allowed-'));
+            if (spawnSync('tar', ['-xzf', honestTgz, '-C', d]).status !== 0) throw new Error('seed extraction failed');
+            fs.writeFileSync(path.join(d, 'package', 'docs', 'security', 'known-gaps.md.env'), 'SECRET=1');
+            const bad = path.join(d, 'allowed-env.tgz');
+            if (spawnSync('tar', ['-czf', bad, 'package'], { cwd: d }).status !== 0) throw new Error('allowed-env tar build failed');
+            const r = run(LADDER, ['--pack', bad, ...LADDER_ARGS]);
+            if (r.status !== 1) throw new Error(`exit ${r.status}, wanted 1 (the allowed prefix must not clear a suffix rule)`);
+            if (!/FORBIDDEN contents in the tarball/.test(r.stderr)) throw new Error(`wrong refusal: ${r.stderr.trim()}`);
+            if (!/forbidden suffix \.env/.test(r.stderr) || !/known-gaps\.md\.env/.test(r.stderr)) {
+                throw new Error(`the allowed-prefix suffix hit was not NAMED as .env: ${r.stderr.trim()}`);
+            }
+            fs.rmSync(d, { recursive: true, force: true });
+            pass(name);
+        } catch (e) { flunk(name, e.message); }
+    }
+    {
         const name = 'pack ladder: version-lying tar -> exit 1, named';
         try {
             const d = fs.mkdtempSync(path.join(os.tmpdir(), 'release-verify-liar-'));
@@ -298,6 +342,11 @@ const BOOTSTRAP = [
         { mode: 'honest', want: 0, re: /VERIFIED: everything it checked is checked\./, name: 'registry: honest packument + honest bytes -> VERIFIED (exit 0)' },
         { mode: 'tampered', want: 1, re: /served tarball integrity .+ != registry metadata/, name: 'registry: tampered served tar -> exit 1, integrity named' },
         { mode: 'tampered', extraArgs: ['--allow-missing-npm-attestation'], want: 1, re: /served tarball integrity .+ != registry metadata/, name: 'registry: explicit flag still refuses tampered served bytes -> exit 1' },
+        { mode: 'unauthorized', want: 1, hits: 1, env: { VERIFY_RELEASE_ATTEMPTS: '5', VERIFY_RELEASE_DELAY_MS: '100' }, notRe: /registry not ready/, res: [/registry refused .+HTTP 401/, /auth\/refusal, not a propagation lag/], name: 'registry: HTTP 401 fails fast without retry, named' },
+        { mode: 'forbidden', want: 1, hits: 1, env: { VERIFY_RELEASE_ATTEMPTS: '5', VERIFY_RELEASE_DELAY_MS: '100' }, notRe: /registry not ready/, res: [/registry refused .+HTTP 403/, /auth\/refusal, not a propagation lag/], name: 'registry: HTTP 403 fails fast without retry, named' },
+        { mode: 'missing', want: 1, hits: 3, env: { VERIFY_RELEASE_ATTEMPTS: '3', VERIFY_RELEASE_DELAY_MS: '0' }, res: [/retry 1\/2/, /after 3 polls \(HTTP 404\)/], name: 'registry: HTTP 404 retries on the bounded poll budget, then fails named' },
+        { mode: 'honest', seed: prereleaseTgz, extraArgs: ['--version', PRE_VERSION], env: { BATTERY_VERSION: PRE_VERSION, BATTERY_TAG: 'next' }, want: 0, res: [/PASS registry next == 0\.9\.0-rc\.1, provenance attestations present/, /VERIFIED: everything it checked is checked\./], name: 'registry: prerelease under next -> VERIFIED (exit 0)' },
+        { mode: 'honest', seed: prereleaseTgz, extraArgs: ['--version', PRE_VERSION], env: { BATTERY_VERSION: PRE_VERSION, BATTERY_TAG: 'latest', VERIFY_RELEASE_ATTEMPTS: '1', VERIFY_RELEASE_DELAY_MS: '0' }, want: 1, res: [/registry never indexed 0\.9\.0-rc\.1 after 1 polls/], name: 'registry: prerelease under latest is refused (next required)' },
     ];
     let patch = null;
     try {
@@ -344,11 +393,15 @@ const BOOTSTRAP = [
         const work = fs.mkdtempSync(path.join(os.tmpdir(), 'release-verify-reg-'));
         const patched = path.join(work, 'verify-release.registry-battery.cjs');
         fs.writeFileSync(patched, patch);
-        for (const c of registryCases) {
+        for (let ci = 0; ci < registryCases.length; ci++) {
+            const c = registryCases[ci];
+            const hitsFile = path.join(work, `hits-${ci}.txt`);
             try {
                 const r = run(patched, ['--npm', ...(c.extraArgs || []), ...LADDER_ARGS], {
-                    BATTERY_SEED: honestTgz,
+                    ...(c.env || {}),
+                    BATTERY_SEED: c.seed || honestTgz,
                     BATTERY_MODE: c.mode,
+                    BATTERY_HITS_FILE: hitsFile,
                     npm_config_offline: 'true',
                     GH_TOKEN: '', GITHUB_REPOSITORY: '',
                 });
@@ -356,7 +409,14 @@ const BOOTSTRAP = [
                 // named-surface check reads BOTH, the exit contract stays exact.
                 const told = `${r.stdout}\n${r.stderr}`;
                 if (r.status !== c.want) throw new Error(`exit ${r.status}, wanted ${c.want}: ${told.trim().slice(-300)}`);
-                if (!c.re.test(told)) throw new Error(`named line missing: ${told.trim().slice(-400)}`);
+                for (const re of (c.res || [c.re])) {
+                    if (!re.test(told)) throw new Error(`named line missing (${re}): ${told.trim().slice(-400)}`);
+                }
+                if (c.notRe && c.notRe.test(told)) throw new Error(`unexpected retry surface: ${told.trim().slice(-400)}`);
+                if (c.hits !== undefined) {
+                    const seen = fs.existsSync(hitsFile) ? fs.readFileSync(hitsFile, 'utf8').trim().split('\n').filter(Boolean) : [];
+                    if (seen.length !== c.hits) throw new Error(`expected ${c.hits} registry hit(s), saw ${seen.length}: ${seen.join(' | ')}`);
+                }
                 pass(c.name);
             } catch (e) {
                 flunk(c.name, e.message);
@@ -369,17 +429,140 @@ const BOOTSTRAP = [
     //    canon gates main() behind require.main, so requiring the file is
     //    side-effect free and the pins can run against the tree copy).
     {
-        const { releaseTargetMatches, registryHasVersion } = require(LADDER);
+        const { releaseTargetMatches, registryHasVersion, distTagFor } = require(LADDER);
         const ok =
             releaseTargetMatches('main', 'd84d13a') === true &&          // branch name is not a commit claim
             releaseTargetMatches('d84d13a0', 'd84d13a') === true &&      // 40-hex branch-length 8 < 40: still not a commit claim
             releaseTargetMatches('a'.repeat(40), 'b'.repeat(40)) === false && // a REAL SHA that disagrees refuses
             releaseTargetMatches('b'.repeat(40), 'b'.repeat(40)) === true &&  // a real SHA that agrees passes
+            distTagFor('1.2.0') === 'latest' && distTagFor('1.2.0-rc.1') === 'next' &&
             registryHasVersion({ 'dist-tags': { latest: '1.2.0' }, versions: { '1.2.0': {} } }, '1.2.0') === true &&
             registryHasVersion({ 'dist-tags': { latest: '1.2.0' }, versions: {} }, '1.2.0') === false &&  // dist-tag without the version entry = not settled
-            registryHasVersion({ 'dist-tags': { latest: '1.1.0' }, versions: { '1.2.0': {} } }, '1.2.0') === false;
-        if (ok) pass('pure helpers: releaseTargetMatches + registryHasVersion pin the propagation/target_commitish fixes');
-        else flunk('pure helpers: releaseTargetMatches + registryHasVersion', 'a helper answered a case it must not');
+            registryHasVersion({ 'dist-tags': { latest: '1.1.0' }, versions: { '1.2.0': {} } }, '1.2.0') === false &&
+            registryHasVersion({ 'dist-tags': { next: '1.3.0-rc.1' }, versions: { '1.3.0-rc.1': {} } }, '1.3.0-rc.1') === true &&
+            registryHasVersion({ 'dist-tags': { latest: '1.3.0-rc.1' }, versions: { '1.3.0-rc.1': {} } }, '1.3.0-rc.1') === false;
+        if (ok) pass('pure helpers: releaseTargetMatches + registryHasVersion + distTagFor pin propagation/target/prerelease fixes');
+        else flunk('pure helpers: releaseTargetMatches + registryHasVersion + distTagFor', 'a helper answered a case it must not');
+    }
+
+    // 5b. the release (GH) ladder's runtime guards: draft publication,
+    //     prerelease flag agreement, and the source-tarball check after them.
+    //     Stub gh/git/tar commands keep this offline; the tree script runs
+    //     unchanged through its real CLI path.
+    {
+        const stub = fs.mkdtempSync(path.join(os.tmpdir(), 'release-verify-gh-'));
+        try {
+            const bin = path.join(stub, 'bin');
+            fs.mkdirSync(bin, { recursive: true });
+            const srcDir = path.join(stub, 'gitroot');
+            fs.mkdirSync(path.join(srcDir, 'dir'), { recursive: true });
+            fs.writeFileSync(path.join(srcDir, 'a.txt'), 'a\n');
+            fs.writeFileSync(path.join(srcDir, 'dir', 'b.txt'), 'b\n');
+            const gitTar = path.join(stub, 'src.tgz');
+            let seed = spawnSync('tar', ['-czf', gitTar, '-C', srcDir, 'a.txt', 'dir'], { encoding: 'utf8' });
+            if (seed.status !== 0) throw new Error('git archive fixture tar failed: ' + seed.stderr);
+            const ghRoot = path.join(stub, 'ghroot');
+            fs.mkdirSync(path.join(ghRoot, 'owner-repo-sha', 'dir'), { recursive: true });
+            fs.writeFileSync(path.join(ghRoot, 'owner-repo-sha', 'a.txt'), 'a\n');
+            fs.writeFileSync(path.join(ghRoot, 'owner-repo-sha', 'dir', 'b.txt'), 'b\n');
+            const ghTar = path.join(stub, 'ghsrc.tgz');
+            seed = spawnSync('tar', ['-czf', ghTar, '-C', ghRoot, 'owner-repo-sha'], { encoding: 'utf8' });
+            if (seed.status !== 0) throw new Error('GH source fixture tar failed: ' + seed.stderr);
+            const ghStub = [
+                '#!/bin/bash',
+                'if [ "$1" = "--version" ]; then echo "gh version 2.stub"; exit 0; fi',
+                'if [ "$1" = "release" ] && [ "$2" = "view" ]; then printf "%s\\n" "${STUB_IS_DRAFT:-false}"; exit 0; fi',
+                'if [ "$1" = "api" ]; then',
+                '  case "$2" in',
+                '    */releases/tags/*)',
+                '      if [ -n "$STUB_RELEASE_JSON" ]; then printf "%s" "$STUB_RELEASE_JSON"; exit 0; fi',
+                '      echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;',
+                '    */tarball/*) cat "$STUB_GH_TAR"; exit 0 ;;',
+                '  esac',
+                'fi',
+                'echo "unexpected gh args: $*" >&2; exit 1',
+                ''
+            ].join('\n');
+            const gitStub = [
+                '#!/bin/bash',
+                'if [ "$1" = "rev-parse" ] && [ "$2" = "--git-dir" ]; then echo .git; exit 0; fi',
+                'if [ "$1" = "rev-parse" ]; then echo "$STUB_COMMIT"; exit 0; fi',
+                'if [ "$1" = "archive" ]; then cat "$STUB_GIT_TAR"; exit 0; fi',
+                'echo "unexpected git args: $*" >&2; exit 1',
+                ''
+            ].join('\n');
+            fs.writeFileSync(path.join(bin, 'gh'), ghStub, { mode: 0o755 });
+            fs.writeFileSync(path.join(bin, 'git'), gitStub, { mode: 0o755 });
+            const commit = 'a'.repeat(40);
+            const baseEnv = {
+                PATH: bin + path.delimiter + process.env.PATH,
+                GITHUB_REPOSITORY: 'dhaupin/vant',
+                GH_TOKEN: 'stub-token',
+                STUB_COMMIT: commit,
+                STUB_GIT_TAR: gitTar,
+                STUB_GH_TAR: ghTar,
+                STUB_IS_DRAFT: 'false',
+                STUB_RELEASE_JSON: '',
+            };
+            const cases = [
+                {
+                    name: 'gh ladder: API-hidden draft is refused by name',
+                    args: ['--gh', '--tag', 'v1.2.0', '--version', '1.2.0'],
+                    env: { STUB_RELEASE_JSON: '', STUB_IS_DRAFT: 'true' },
+                    want: 1,
+                    res: [/release v1\.2\.0 exists but is a DRAFT/, /gh release edit v1\.2\.0 --draft=false/],
+                },
+                {
+                    name: 'gh ladder: API draft object is refused by name',
+                    args: ['--gh', '--tag', 'v1.2.0', '--version', '1.2.0'],
+                    env: { STUB_IS_DRAFT: 'true', STUB_RELEASE_JSON: JSON.stringify({ tag_name: 'v1.2.0', target_commitish: 'main', draft: true, prerelease: false }) },
+                    want: 1,
+                    res: [/release v1\.2\.0 exists but is a DRAFT/],
+                },
+                {
+                    name: 'gh ladder: prerelease version without the prerelease flag is refused',
+                    args: ['--gh', '--tag', 'v1.3.0-rc.1', '--version', '1.3.0-rc.1'],
+                    env: { STUB_RELEASE_JSON: JSON.stringify({ tag_name: 'v1.3.0-rc.1', target_commitish: 'main', draft: false, prerelease: false }) },
+                    want: 1,
+                    res: [/marked prerelease=false, expected true/, /must not become the repository Latest release/],
+                },
+                {
+                    name: 'gh ladder: stable version marked prerelease is refused',
+                    args: ['--gh', '--tag', 'v1.2.0', '--version', '1.2.0'],
+                    env: { STUB_RELEASE_JSON: JSON.stringify({ tag_name: 'v1.2.0', target_commitish: 'main', draft: false, prerelease: true }) },
+                    want: 1,
+                    res: [/marked prerelease=true, expected false/, /must not hide behind the prerelease flag/],
+                },
+                {
+                    name: 'gh ladder: matching prerelease flag passes release and source-tarball checks',
+                    args: ['--gh', '--tag', 'v1.3.0-rc.1', '--version', '1.3.0-rc.1'],
+                    env: { STUB_RELEASE_JSON: JSON.stringify({ tag_name: 'v1.3.0-rc.1', target_commitish: 'main', draft: false, prerelease: true }) },
+                    want: 0,
+                    res: [/PASS release v1\.3\.0-rc\.1 prerelease=true \(matches the version\)/, /PASS GH source tarball/, /VERIFIED: everything it checked is checked\./],
+                },
+                {
+                    name: 'gh ladder: stable version prerelease=false passes release and source-tarball checks',
+                    args: ['--gh', '--tag', 'v1.2.0', '--version', '1.2.0'],
+                    env: { STUB_RELEASE_JSON: JSON.stringify({ tag_name: 'v1.2.0', target_commitish: 'main', draft: false, prerelease: false }) },
+                    want: 0,
+                    res: [/PASS release v1\.2\.0 prerelease=false \(matches the version\)/, /PASS GH source tarball/, /VERIFIED: everything it checked is checked\./],
+                },
+            ];
+            for (const c of cases) {
+                try {
+                    const r = run(LADDER, c.args, { ...baseEnv, ...(c.env || {}) });
+                    const told = `${r.stdout}\n${r.stderr}`;
+                    if (r.status !== c.want) throw new Error(`exit ${r.status}, wanted ${c.want}: ${told.trim().slice(-300)}`);
+                    for (const re of c.res) {
+                        if (!re.test(told)) throw new Error(`expected surface missing (${re}): ${told.trim().slice(-300)}`);
+                    }
+                    pass(c.name);
+                } catch (e) { flunk(c.name, e.message); }
+            }
+        } catch (e) {
+            flunk('gh ladder runtime guards fixture', e.message);
+        }
+        fs.rmSync(stub, { recursive: true, force: true });
     }
 
     // 6. the lane <-> battery binding. The pack ladder above rehearses
@@ -478,7 +661,7 @@ const BOOTSTRAP = [
                 '  n="$(cat "$NPM_COUNT_FILE" 2>/dev/null || echo 0)"',
                 '  n="$((n + 1))"; echo "$n" > "$NPM_COUNT_FILE"',
                 '  if [ "$n" -ge 2 ]; then echo "0.0.0-stub"; exit 0; fi',
-                '  exit 1',
+                '  echo "npm error code E404" >&2; exit 1',
                 'fi',
                 'case "$NPM_MODE" in',
                 '  absent) echo "npm error code E404" >&2; exit 1 ;;',
@@ -491,7 +674,8 @@ const BOOTSTRAP = [
             const cases = [
                 { label: 'package absent + publishable -> named refusal, exit 1', mode: 'absent', publishable: 'true', wantStatus: 1, want: /npm\/cli#8544/ },
                 { label: 'package absent + manual-first -> registry wait, named refusal, exit 1', mode: 'absent', publishable: 'false', wantStatus: 1, want: /never served vant-os@.+ after 300s - publish it by hand before pushing/ },
-                { label: 'network failure -> no false refusal, exit 0', mode: 'netfail', publishable: 'true', wantStatus: 0, want: /not served/ },
+                { label: 'network failure -> named refusal (only E404 is absence), exit 1', mode: 'netfail', publishable: 'true', wantStatus: 1, want: /not E404/ },
+                { label: 'manual-first network failure -> named refusal, no wait loop, exit 1', mode: 'netfail', publishable: 'false', wantStatus: 1, want: /not E404/ },
                 { label: 'already served -> served=true, exit 0', mode: 'served', publishable: 'true', wantStatus: 0, want: /already-served/ },
                 { label: 'manual-first registry lag -> waits, then served=true, exit 0', mode: 'lag', publishable: 'false', wantStatus: 0, want: /appeared on the registry/ },
                 { label: 'manual-first already served -> note and served=true, exit 0', mode: 'served', publishable: 'false', wantStatus: 0, want: /manual-first cut/ },
@@ -514,8 +698,8 @@ const BOOTSTRAP = [
                 if ((c.mode === 'served' || c.mode === 'lag') && !/served=true/.test(gotOut)) {
                     throw new Error(`${c.label}: the served output was not written`);
                 }
-                if (c.mode === 'netfail' && !/served=false/.test(gotOut)) {
-                    throw new Error(`${c.label}: the not-served output was not written`);
+                if (c.mode === 'netfail' && /served=/.test(gotOut)) {
+                    throw new Error(`${c.label}: a non-E404 registry error must not write a served verdict`);
                 }
                 if (c.mode === 'lag' && !/sleep/.test(fs.readFileSync(sleepLog, 'utf8'))) {
                     throw new Error(`${c.label}: the wait never slept`);

@@ -50,6 +50,19 @@ describe('ssr.config.js: the owner-face JSON-LD contract', () => {
         expect(app.applicationCategory).toBe('DeveloperApplication');
         expect(app.operatingSystem).toContain('Node.js 20.19+');
         expect(app.isAccessibleForFree).toBe(true);
+        // Identity parity: the home site's docs door and the docs configs
+        // describe one host/path and one maintainer/founder pair.
+        const docsConfig = readFileSync(new URL('../../../docs/_config.yml', import.meta.url), 'utf8');
+        const freestruct = readFileSync(new URL('../../../docs/freestruct.config.yml', import.meta.url), 'utf8');
+        expect(docsConfig).toMatch(/^url:\s*"https:\/\/docs\.creadev\.org"\s*$/m);
+        expect(docsConfig).toMatch(/^baseurl:\s*"\/vant"\s*$/m);
+        expect(freestruct).toMatch(/^\s{2}name:\s*Vant Docs\s*$/m);
+        expect(freestruct).toMatch(/^\s{2}url:\s*https:\/\/docs\.creadev\.org\s*$/m);
+        expect(freestruct).toMatch(/^basePath:\s*\/vant\s*$/m);
+        expect(freestruct).toMatch(/^author:\s*Creadev\.org\s*$/m);
+        expect(freestruct).toMatch(/name:\s*dhaupin/m);
+        expect(freestruct).toMatch(/url:\s*https:\/\/github\.com\/dhaupin/m);
+        expect(freestruct).toMatch(/name:\s*Creadev\.org/m);
     });
 
     it('appends the Vant maintainer Person last (with the Creadev.org affiliation, vant#261)', () => {

@@ -3,6 +3,9 @@
  * Docs style linter for the QC pass. Checks every docs/*.md file:
  *   - every opening code fence carries a language tag (closing fences exempt)
  *   - no heading level skips (h1 -> h3)
+ *   - exactly one H1 per page, counted outside code fences (ATX, setext
+ *     underlines and raw <h1> tags all count - the docs half's poststruct
+ *     equivalent; a fragment with zero or two H1s is a structural bug)
  *   - no trailing whitespace
  *   - no tabs in prose (frontmatter/markdown)
  *   - no em/en dashes in prose (voice rule; use hyphen). CHANGELOG exempt.
@@ -39,24 +42,38 @@ const found = [];
 function note(code, file, line, message) {
     issues++;
     found.push(gateJson.finding(code, path.relative(ROOT, file), line, message));
-    if (!json) console.log(`${file.replace(DOCS + '/', '')}:${line} ${message}`);
+    if (!json) {
+        const where = line ? `${file.replace(DOCS + '/', '')}:${line}` : file.replace(DOCS + '/', '');
+        console.log(`${where} ${message}`);
+    }
 }
 for (const f of files) {
     const rel = f.replace(DOCS + '/', '');
-    const lines = fs.readFileSync(f, 'utf8').split('\n');
-    let inFence = false;
+    const text = fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
+    const lines = text.split('\n');
+    let fmEnd = -1;
+    if (lines[0] !== undefined && lines[0].trim() === '---') {
+        let j = 1;
+        while (j < lines.length && lines[j].trim() !== '---') j++;
+        fmEnd = j < lines.length ? j : lines.length;
+    }
+    let fence = null;
     let lastHeading = 0;
+    const h1s = [];
     for (let i = 0; i < lines.length; i++) {
         const line = lines[i];
         const n = i + 1;
-        if (/^\s*```/.test(line)) {
-            if (!inFence && /^```\s*$/.test(line)) {
-                note('fence-language', f, n, 'opening fence missing language tag');
+        const fm = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+        if (fm) {
+            if (!fence) {
+                if (!fm[2].trim()) note('fence-language', f, n, 'opening fence missing language tag');
+                fence = { char: fm[1][0], len: fm[1].length };
+            } else if (fm[1][0] === fence.char && fm[1].length >= fence.len && !fm[2].trim()) {
+                fence = null;
             }
-            inFence = !inFence;
             continue;
         }
-        if (inFence) continue;
+        if (fence) continue;
         if (/[ \t]+$/.test(line)) note('trailing-whitespace', f, n, 'trailing whitespace');
         if (/\t/.test(line)) note('tab', f, n, 'tab character');
         if (!VOICE_EXEMPT.test(rel)) {
@@ -73,15 +90,25 @@ for (const f of files) {
         if (/^\|.*[^|\s]\s*$/.test(line) && !/^\|[\s|:-]*$/.test(line)) note('pipe-line', f, n, 'pipe line does not end with | (broken table)');
         if (/^- .*\|\s*$/.test(line)) note('pipe-bullet', f, n, 'bullet ends with | (broken table)');
         if (/^#{1,6}\s.*\|/.test(line)) note('pipe-heading', f, n, 'pipe character in heading (broken table)');
-        const h = line.match(/^(#{1,6})\s/);
-        if (h) {
-            const level = h[1].length;
-            if (lastHeading && level > lastHeading + 1) {
-                note('heading-skip', f, n, `heading skips h${lastHeading} to h${level}`);
+        if (i > fmEnd) {
+            const h = line.match(/^ {0,3}(#{1,6})(?=\s|$)/);
+            if (h) {
+                const level = h[1].length;
+                if (lastHeading && level > lastHeading + 1) {
+                    note('heading-skip', f, n, `heading skips h${lastHeading} to h${level}`);
+                }
+                lastHeading = level;
+                if (level === 1) h1s.push(n);
+            } else if (/^ {0,3}=+\s*$/.test(line) && i > 0 && i - 1 > fmEnd && lines[i - 1].trim() && !/^ {0,3}#/.test(lines[i - 1])) {
+                h1s.push(i);
+            } else {
+                const raw = line.replace(/`[^`]*`/g, '').match(/<h1(?=[\s>])/gi) || [];
+                for (let k = 0; k < raw.length; k++) h1s.push(n);
             }
-            lastHeading = level;
         }
     }
+    if (h1s.length === 0) note('missing-h1', f, null, 'no H1 - every docs page opens with one');
+    else if (h1s.length > 1) note('multiple-h1', f, h1s[1], `${h1s.length} H1s (lines ${h1s.join(', ')}) - one H1 per page`);
 }
 
 if (json) {

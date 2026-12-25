@@ -17,11 +17,13 @@ Three artefacts answer to the word "checkpoint" or "release". The npm + GitHub r
 
 | artefact | trigger | what happens | verdict |
 |----------|---------|--------------|---------|
-| npm + GitHub release `vX.Y.Z` | `release.yml` on `push: tags: ['v*']` | `publish` proves the tag matches `package.json`, `release` cuts the GitHub object from the changelog notes and attaches the served tarball, `verify` runs the trust ladder against both the registry and the release | the real one |
+| npm + GitHub release `vX.Y.Z` | `release.yml` on `push: tags: ['v*']` | `publish` proves the tag matches `package.json` and packs and attests the tarball into the `release-provenance` artifact, `release` cuts the GitHub object from the changelog notes and attaches those artifact bytes, `verify` runs the trust ladder against both the registry and the release | the real one |
 | docker image `X.Y.Z` | `docker.yml` on `push: tags: ['v*']` | `build` tags `dhaupin/vant:X.Y.Z` from the tag, pushes it, signs the image digest with cosign, and writes SLSA provenance | the container half of the same cut |
 | docker image `checkpoint-<label>` | `docker.yml` on `push: tags: ['checkpoint-*']` | the `verify` job does not fire for a tag push; `build` and `Push to Hub` carry a `checkpoint-*` arm that tags and pushes `dhaupin/vant:checkpoint-<label>` | a mid-flight snapshot artefact |
 
-The release-grade cut is: promote, then tag `vX.Y.Z` on `main`. One tag `v0.8.6` therefore ships three artefacts from the same commit: the npm package `vant-os@0.8.6`, the GitHub release with the served tarball, and the Docker Hub image `dhaupin/vant:0.8.6` (no leading `v`). The docker checkpoint tag is a cheaper mid-flight snapshot: it publishes `dhaupin/vant:checkpoint-<label>` and nothing else. Neither chain falls through silently - a ref that matches no arm fails the job with an `::error` annotation instead of exiting green.
+The release-grade cut is: promote, then tag `vX.Y.Z` on `main`. One tag `v0.8.6` therefore ships three artefacts from the same commit: the npm package `vant-os@0.8.6`, the GitHub release with the publish job's tarball, and the Docker Hub image `dhaupin/vant:0.8.6` (no leading `v`). The docker checkpoint tag is a cheaper mid-flight snapshot: it publishes `dhaupin/vant:checkpoint-<label>` and nothing else. Neither chain falls through silently - a ref that matches no arm fails the job with an `::error` annotation instead of exiting green.
+
+Prerelease versions (a `-` in the version, such as `0.9.0-rc.1`) publish under the `next` npm dist-tag and their GitHub release is marked prerelease. Stable versions stay on `latest`. The release lane serializes runs per ref and never cancels an in-flight cut.
 
 ## Preconditions (owner, once)
 
@@ -98,7 +100,7 @@ node scripts/release-notes.js 0.8.6             # the bounded body the workflow 
 node scripts/release-notes.js 0.8.6 --full      # the complete extraction
 ```
 
-The extractor collects the top-of-file run of undated `## [<package version>]` headings - the pass sections for this era. A DATED heading is a shipped release and ends the cut (this file carries four older `0.8.6` blocks), so an old release can never ride into a new body. It is bounded, so the body fits GitHub's 125,000-character cap while keeping every section heading; `--full` (or `--full-out=<file>`) preserves the whole thing. The workflow's unchanged `node scripts/release-notes.js "$VERSION" > notes.md` therefore yields a postable body.
+The extractor collects the top-of-file run of undated `## [<package version>]` headings - the pass sections for this era. A DATED heading is a shipped release and ends the cut (this file carries four older `0.8.6` blocks), so an old release can never ride into a new body. Prerelease versions such as `0.9.0-rc.1` are accepted as a version positional. It is bounded, so the body fits GitHub's 125,000-character cap while keeping every section heading; `--full` (or `--full-out=<file>`) preserves the whole thing. The workflow's `node scripts/release-notes.js "$BLOCK_VERSION" > "$RUNNER_TEMP/notes.md"` therefore yields a postable body. `CHANGELOG.md` also ships inside the npm tarball, and `lint:changelog` requires the top `## [<version>]` heading to match `package.json`.
 
 ### 6. Tag the promoted `main` commit
 
@@ -111,7 +113,7 @@ Gate: `release.yml` refuses a pushed tag that is not `v` plus the packaged versi
 
 ### 7. Watch the three jobs
 
-`publish` proves the tag and, for the manual-first version, loudly skips the npm push. For a later lane-published cut, it also refuses when the package name is absent from the registry, with the two-step remedy in the message: npm's OIDC lane cannot create a brand-new name (`npm/cli#8544`) and a trusted publisher cannot be registered for one, so that failure is named here instead of surfacing as an opaque 404 from `npm publish`. All three jobs carry a `timeout-minutes` ceiling. `release` extracts the notes, creates the GitHub release from the tag, and attaches the exact served tarball (it polls `npm pack` for up to 300 seconds, because the registry read replica lags a publish). `verify` runs the post-publish ladder: registry latest equals the tree version, the served tarball's sha512 equals the registry integrity, the release's SLSA provenance, SBOM and cosign bundle pass `vant verify`, the npm registry attestation exists for lane-published cuts (the 0.8.6 manual-first hand publish is the one explicit exception), the served file set matches `npm pack` of this tree with `--allowed docs/security/known-gaps.md` and `--forbidden models/,tmp/,labs/,tests/,packs/,web/`, and the GitHub source tarball is byte-identical to `git archive` of the release commit.
+`publish` proves the tag and, for the manual-first version, loudly skips the npm push. For a later lane-published cut, it also refuses when the package name is absent from the registry, with the two-step remedy in the message: npm's OIDC lane cannot create a brand-new name (`npm/cli#8544`) and a trusted publisher cannot be registered for one, so that failure is named here instead of surfacing as an opaque 404 from `npm publish`. All three jobs carry a `timeout-minutes` ceiling. `release` extracts the notes, downloads the required `release-provenance` artifact, verifies its digest and required files, creates the GitHub release from the tag (marking prereleases with `--prerelease`, publishing an existing draft, and refusing a newly created draft), and attaches the tarball and provenance files directly. There is no registry poll. `verify` runs the post-publish ladder: the version's dist-tag (`latest`, or `next` for prereleases) equals the tree version, the served tarball's sha512 equals the registry integrity, the release's SLSA provenance, SBOM and cosign bundle pass `vant verify`, the npm registry attestation exists for lane-published cuts (the 0.8.6 manual-first hand publish is the one explicit exception), the served file set matches `npm pack` of this tree with `--allowed docs/security/known-gaps.md` and `--forbidden models/,tmp/,labs/,tests/,packs/,web/`, the GitHub release object is not a draft and its prerelease flag matches the version, and the GitHub source tarball is byte-identical to `git archive` of the release commit.
 
 Gate: all three jobs are green and the release job attaches the same bytes the registry serves. The publish job packs and attests the hand-published 0.8.6 tarball; verify checks those files with `vant verify` and passes `--allow-missing-npm-attestation` only for 0.8.6. Later cuts must carry the npm registry attestation.
 
@@ -150,15 +152,15 @@ There is no long-lived signing key: lane-published cuts trust a per-run OIDC ide
 
 ## Do not dispatch a publish
 
-Use `verify-only` dispatch freely; it re-runs the trust ladder against what is already published and releases nothing. A `publish` dispatch is refused unless the ref is exactly `refs/tags/v<version>`, and the release object is created with `--target "$GITHUB_SHA"`, so a dispatch can no longer mint the tag at the default branch's HEAD. Tag pushes remain the only cut path.
+Use `verify-only` dispatch freely; it re-runs the trust ladder against what is already published and releases nothing. A `publish` dispatch is refused unless the ref is exactly `refs/tags/v<version>`, and the release object is created with `--target "$BLOCK_TARGET"`, set from `github.sha`, so a dispatch can no longer mint the tag at the default branch's HEAD. Tag pushes remain the only cut path.
 
 ## Recovery, without fighting a claim
 
 Every step is idempotent by design, so a re-run is the normal recovery and never a reason to move a tag:
 
 - `already-served` short-circuits the npm push when the registry already serves the version.
-- An existing GitHub release is carried forward instead of re-minted.
-- The tarball attachment re-uploads with `--clobber`, so a partial release repairs itself.
+- An existing GitHub release is carried forward instead of re-minted; an existing draft is published, and a newly created draft is refused so an unshipped release cannot remain.
+- The release downloads the required `release-provenance` artifact, verifies its digest, and re-uploads the tarball and provenance files with `--clobber`, so a partial release repairs itself.
 - `verify-only` re-judges a cut that already landed.
 
 Do not delete and re-push a tag to retry: the release object and the asset are keyed to it, and the ladder judges the tag's commit.
@@ -176,7 +178,7 @@ No version bump: the version in `package.json` is the owner's ruling, and the ma
 
 ## The digest manifest on the release asset
 
-The release job packs the served tarball and uploads it to the GitHub release; the verify job reads it back. A release asset is mutable (`gh release upload --clobber`), so the asset's name is not a claim about the bytes. `scripts/artifact-digest.js` closes that seam: the release job writes `vant-os-<version>.tgz.sha256` (a plain sha256sum file) from the bytes it just packed, uploads it beside the tarball, and prints it in the run summary; the verify job downloads both, re-derives the digest and refuses on a changed, missing or added file before the trust ladder touches the asset.
+The publish job packs the tarball into the `release-provenance` artifact; the release job copies it out, writes the digest manifest, and uploads both to the GitHub release; the verify job reads them back. A release asset is mutable (`gh release upload --clobber`), so the asset's name is not a claim about the bytes. `scripts/artifact-digest.js` closes that seam: the release job writes `vant-os-<version>.tgz.sha256` (a plain sha256sum file) from those bytes, uploads it beside the tarball, and prints it in the run summary; the verify job downloads both, re-derives the digest and refuses on a changed, missing or added file before the trust ladder touches the asset.
 
 The verify job requires the manifest on a cut by this lane. A `verify-only` re-run of a release cut before vant#676 warns instead, because that release never carried the file; the ladder's registry sha512 comparison still pins its bytes. To repair such a tag, upload both files once with `gh release upload <tag> vant-os-<version>.tgz vant-os-<version>.tgz.sha256 --clobber`.
 
@@ -189,4 +191,4 @@ node scripts/artifact-digest.js verify <dir> <manifest> --strict
 
 ## The provenance artifact handoff
 
-The three provenance files (SLSA bundle, SBOM, cosign bundle) move from the `publish` job to the `release` job through `actions/upload-artifact`. That store is mutable inside a run, so a manifest stored beside those files would pin nothing: a writer who replaces a file can replace the manifest too. The `publish` job therefore digests the provenance directory and passes the manifest's own sha256 to the next job as a **job output** (`needs.publish.outputs.provenanceDigest`), which does not travel through the artifact store. The `release` job re-hashes the downloaded `provenance.sha256`, refuses on any difference, and then verifies every file against that manifest with `--strict` before attaching anything. A cut with no digest output from an older release skips the check and says so; manual-first and already-served cuts run the same digest check as lane cuts.
+The tarball and the three provenance files (SLSA bundle, SBOM, cosign bundle) move from the `publish` job to the `release` job through the `release-provenance` artifact. That store is mutable inside a run, so a manifest stored beside those files would pin nothing: a writer who replaces a file can replace the manifest too. The `publish` job therefore digests the provenance directory and passes the manifest's own sha256 to the next job as a **job output** (`needs.publish.outputs.provenanceDigest`), which does not travel through the artifact store. The `release` job downloads the artifact, requires that digest output, re-hashes `provenance.sha256`, refuses on any missing output or difference, verifies every file against that manifest with `--strict`, and only then cuts the release and attaches the tarball and provenance files. A cut with no digest output refuses before attaching anything. `verify-only` inspects older releases without re-running the release job, and warns when a pre-vant#539 cut has no provenance files. Manual-first and already-served cuts run the same digest check as lane cuts.

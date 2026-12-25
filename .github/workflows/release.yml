@@ -26,6 +26,8 @@ name: release
 #                     a re-cut or a re-run judgment never fights the claim.
 #                   - tag == packaged version gate (a tag that lies about its
 #                     version never cuts), push events only.
+#                   - prerelease versions (a `-` in the version) publish under
+#                     the `next` dist-tag; stable versions stay on `latest`.
 #                   - BOOTSTRAP gate: the family lane assumes the package name
 #                     already exists (crashtest's header says so in prose).
 #                     npm/cli#8544 means OIDC cannot create a brand-new name,
@@ -39,19 +41,24 @@ name: release
 #                     timeout-minutes ceiling (the family's crashtest bounds
 #                     publish; the others inherit nothing and a hung cut used
 #                     to have six hours of runner to burn).
-#   2. release  - the GH release object is cut from the pushed tag. Notes
+#   2. release  - the GH release object is cut from the pushed tag (marked
+#                 --prerelease when the version carries a `-`; an existing
+#                 draft is published, a newly created draft is refused). Notes
 #                 are EXTRACTED from the changelog's own text
 #                 (scripts/release-notes.js - the vant variant: CHANGELOG.md
 #                 accumulates per-pass "## [0.8.6]" sections while the
 #                 version holds, so the notes are the top-of-file run of
 #                 UNDATED headings for the current package version; the first
 #                 DATED release heading ends the cut). An empty extraction
-#                 refuses the cut. Idempotent:
-#                 an existing release object carries on to verify.
+#                 refuses the cut. The exact tarball packed by publish rides
+#                 the provenance artifact into this job and is attached
+#                 directly - no registry poll. Idempotent: an existing
+#                 release object carries on to verify.
 #   3. verify   - the post-publish truth (scripts/verify-release.cjs, the
 #                 family ladder, local rider for --allowed per eyestruct#33):
-#                   --npm: registry latest == this tree's package version;
-#                   served tarball sha512 == registry integrity; provenance
+#                   --npm: registry dist-tag (latest, or next for a
+#                   prerelease) == this tree's package version; served
+#                   tarball sha512 == registry integrity; provenance
 #                   attestations present (for the 0.8.6 manual-first cut the
 #                   explicit --allow-missing-npm-attestation flag relaxes ONLY
 #                   that registry-attestation check; the attached release
@@ -64,7 +71,8 @@ name: release
 #                   forbidden additions, and so is web/ (vant#782: the
 #                   frontends deploy separately, and the pod reads only
 #                   their dist/ builds, which never shipped either).
-#                   --gh: the release object exists for the tag, its target
+#                   --gh: the release object exists for the tag and is not a
+#                   draft, its prerelease flag matches the version, its target
 #                   commit == `git rev-parse tag^{commit}`, and the source
 #                   tarball's file list diffs byte-identical against
 #                   `git archive` of that release commit - zero drift.
@@ -96,6 +104,13 @@ on:
 env:
   MANUAL_FIRST_VERSION: '0.8.6'
 
+# One cut per ref, serialized and never cancelled: a run that dies halfway
+# leaves a tag with no release object, and the verify leg would judge a
+# half-finished cut. A re-pushed tag waits for the run in flight.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 # (vant#674) The workflow default is read; each job takes only what it uses,
 # and the two write scopes below are the only ones in this repository.
 permissions:
@@ -124,6 +139,7 @@ jobs:
     outputs:
       version: ${{ steps.gate.outputs.version }}
       tag: ${{ steps.gate.outputs.tag }}
+      distTag: ${{ steps.gate.outputs.dist-tag }}
       served: ${{ steps.served.outputs.served }}
       # (vant#676) The digest of the provenance MANIFEST, carried as a job
       # output because that is the one channel the mutable artifact store
@@ -177,9 +193,15 @@ jobs:
             echo "publish gate: dispatch is pinned to refs/tags/v$V - the release object targets this commit"
           fi
           TAG="v$V"
+          DIST_TAG="latest"
+          case "$V" in
+            *-*) DIST_TAG="next" ;;
+          esac
           echo "publish gate: $TAG passes the tag==version gate"
+          echo "publish gate: prerelease versions publish under dist-tag $DIST_TAG"
           echo "version=$V" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "dist-tag=$DIST_TAG" >> "$GITHUB_OUTPUT"
       - id: served
         name: already-served check (+ the bootstrap gate OIDC cannot pass)
         # Two different absences look identical to `npm publish` and only one
@@ -195,22 +217,46 @@ jobs:
           set -e
           V="$(node -p "require('./package.json').version")"
           SERVED=false
-          if npm view "vant-os@$V" version > /dev/null 2>&1; then
+          # Only a real E404 means "not on the registry". Auth, network and
+          # server errors are refusals: treating them as absence could hide a
+          # broken read or let a re-run look like a first publish.
+          view_version() {
+            ERR_FILE="$(mktemp)"
+            if npm view "vant-os@$V" version > /dev/null 2>"$ERR_FILE"; then
+              rm -f "$ERR_FILE"
+              return 0
+            fi
+            ERR="$(cat "$ERR_FILE")"
+            rm -f "$ERR_FILE"
+            if printf '%s' "$ERR" | grep -qE 'E404|404 Not Found'; then
+              return 1
+            fi
+            echo "::error::npm view vant-os@$V failed and it was not E404 - refusing rather than treating a registry/auth/network error as unpublished: $ERR"
+            return 2
+          }
+          if view_version; then
             echo "already-served: vant-os@$V is on the registry - publish skips, the verify lane keeps the receipt from here"
             SERVED=true
-          elif [ "$PUBLISHABLE" = "false" ]; then
-            echo "manual-first cut: waiting for the owner's hand publish of vant-os@$V (60 x 5s)"
-            for i in $(seq 1 60); do
-              sleep 5
-              if npm view "vant-os@$V" version > /dev/null 2>&1; then
-                echo "already-served: vant-os@$V appeared on the registry (attempt $i/60)"
-                SERVED=true
-                break
+          else
+            RC=$?
+            if [ "$RC" = "2" ]; then exit 1; fi
+            if [ "$PUBLISHABLE" = "false" ]; then
+              echo "manual-first cut: waiting for the owner's hand publish of vant-os@$V (60 x 5s)"
+              for i in $(seq 1 60); do
+                sleep 5
+                if view_version; then
+                  echo "already-served: vant-os@$V appeared on the registry (attempt $i/60)"
+                  SERVED=true
+                  break
+                else
+                  RC=$?
+                  if [ "$RC" = "2" ]; then exit 1; fi
+                fi
+              done
+              if [ "$SERVED" != "true" ]; then
+                echo "::error::the registry never served vant-os@$V after 300s - publish it by hand before pushing the v$V tag"
+                exit 1
               fi
-            done
-            if [ "$SERVED" != "true" ]; then
-              echo "::error::the registry never served vant-os@$V after 300s - publish it by hand before pushing the v$V tag"
-              exit 1
             fi
           fi
           if [ "$SERVED" = "true" ]; then
@@ -222,20 +268,26 @@ jobs:
             echo "not served: vant-os@$V is absent - the publish step owns the mint"
             echo "served=false" >> "$GITHUB_OUTPUT"
             # Discriminate on the registry's own error: only a real E404 for
-            # the package name refuses. A network hiccup answers something
-            # else, and then the publish step fails with its own message
-            # rather than this one claiming the name is free.
+            # the package name refuses with the bootstrap remedy; any other
+            # error is named rather than mistaken for a free name.
             if ! PKG_ERR="$(npm view vant-os version 2>&1 >/dev/null)"; then
-              if printf '%s' "$PKG_ERR" | grep -q 'E404'; then
+              if printf '%s' "$PKG_ERR" | grep -qE 'E404|404 Not Found'; then
                 echo "::error::refusing the cut - the npm package vant-os has never been published, so there is no trusted publisher to approve this OIDC mint (npm/cli#8544: OIDC cannot create a brand-new package name). Remedy, owner-side and once: (1) from the promoted tree, npm publish --access public by hand; (2) npmjs.com -> vant-os -> Settings -> Trusted Publishing -> repository dhaupin/vant, workflow file release.yml. Then re-run this cut."
-                exit 1
+              else
+                echo "::error::npm view vant-os failed and it was not E404 - refusing rather than treating a registry/auth/network error as an unpublished package: $PKG_ERR"
               fi
+              exit 1
             fi
           fi
       - run: npm ci --no-fund --no-audit
       - name: npm publish --provenance (OIDC trusted publishing)
         if: steps.gate.outputs.publishable == 'true' && steps.served.outputs.served == 'false'
-        run: npm publish --provenance
+        env:
+          DIST_TAG: ${{ steps.gate.outputs.dist-tag }}
+        run: |
+          set -e
+          test -n "$DIST_TAG"
+          npm publish --provenance --tag "$DIST_TAG"
 
       # (vant#539) The npm attestation is one claim; the release also carries a
       # SLSA provenance bundle and a cosign blob bundle over the SAME tarball,
@@ -341,8 +393,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write   # creates the release object and uploads the tarball
-    # The bounded poll is 300s by design (60 x 5s); everything else here is a
-    # handful of gh calls.
+    # The tarball and provenance ride the publish artifact; this job runs the
+    # reproducible-build check, cuts the release and uploads the files.
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -382,11 +434,57 @@ jobs:
             echo 'verify: node scripts/repro-build.js --ref <release commit>, then sha256sum the served tarball'
             echo '```'
           } >> "$RUNNER_TEMP/notes.md"
+      # The publish job packed the exact tarball it attested (or, for a served
+      # cut, the exact tarball the registry serves). It rides the provenance
+      # artifact into this job, so release attaches those bytes directly - no
+      # registry poll. The verify job proves the asset's sha512 against the
+      # registry's own integrity metadata, so a drifted pack fails instead of
+      # shipping. A re-run re-uploads (--clobber) rather than fighting the claim.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-provenance
+          path: ${{ runner.temp }}/provenance
+
+      # (vant#676) The artifact store is mutable; the job output is not. If
+      # the downloaded manifest does not hash to the value the publish job
+      # recorded, the bytes changed in transit and nothing here is trustable.
+      - name: the provenance artifact must match the publish job's digest
+        env:
+          EXPECT: ${{ needs.publish.outputs.provenanceDigest }}
+          BLOCK_VERSION: ${{ needs.publish.outputs.version }}
+        run: |
+          set -e
+          DIR="$RUNNER_TEMP/provenance"
+          MAN="$DIR/provenance.sha256"
+          if [ -z "$EXPECT" ]; then
+            echo "::error::the publish job recorded no provenance digest - refusing to trust the mutable artifact store (vant#676)"
+            exit 1
+          fi
+          if [ ! -f "$MAN" ]; then
+            echo "::error::the release-provenance artifact carries no digest manifest - the publish job must emit provenance.sha256 (vant#676)"
+            exit 1
+          fi
+          GOT="$(sha256sum "$MAN" | cut -d' ' -f1)"
+          if [ "$GOT" != "$EXPECT" ]; then
+            echo "::error::the release-provenance artifact changed in transit: the publish job recorded $EXPECT, the downloaded manifest hashes to $GOT (vant#676)"
+            exit 1
+          fi
+          for f in "vant-os-$BLOCK_VERSION.tgz" "vant-os-$BLOCK_VERSION.tgz.provenance.json" "vant-os-$BLOCK_VERSION.tgz.sbom.json" "vant-os-$BLOCK_VERSION.tgz.sigstore.json"; do
+            if [ ! -s "$DIR/$f" ]; then
+              echo "::error::the release-provenance artifact is missing $f - a lane cut must publish tarball, provenance, SBOM and cosign bundle (vant#539)"
+              exit 1
+            fi
+          done
+          node scripts/artifact-digest.js verify "$DIR" "$MAN" --strict
+          echo "provenance artifact: $GOT matches the publish job's digest (vant#676)"
+
+      # The inputs are verified before any release is minted or un-drafted.
       - name: cut the GH release from the tag (idempotent)
         env:
           GH_TOKEN: ${{ github.token }}
           BLOCK_VERSION: ${{ needs.publish.outputs.version }}
           BLOCK_TAG: ${{ needs.publish.outputs.tag }}
+          BLOCK_DIST_TAG: ${{ needs.publish.outputs.distTag }}
           # (memo G6) github.sha is the tag's commit on a tag push and the
           # tagged commit on a dispatch from the tag. Passing it as --target
           # stops gh from silently guessing the default branch when the tag
@@ -396,30 +494,32 @@ jobs:
         run: |
           TAG="$BLOCK_TAG"
           if gh release view "$TAG" > /dev/null 2>&1; then
-            echo "release $TAG already exists - not re-minting; the verify job judges its truth"
+            # A draft is not shipped: the tags endpoint answers 404 to a
+            # reader, so verify refuses it. Publish it rather than leave an
+            # unshipped release behind.
+            if [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = "true" ]; then
+              echo "release $TAG exists but is a draft (an orphaned tag move) - publishing it"
+              gh release edit "$TAG" --draft=false
+            else
+              echo "release $TAG already exists - not re-minting; the verify job judges its truth"
+            fi
           else
-            gh release create "$TAG" --target "$BLOCK_TARGET" --title "vant-os $BLOCK_VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+            PRE=()
+            if [ "$BLOCK_DIST_TAG" = "next" ]; then PRE+=(--prerelease); fi
+            gh release create "$TAG" --target "$BLOCK_TARGET" --title "vant-os $BLOCK_VERSION" --notes-file "$RUNNER_TEMP/notes.md" "${PRE[@]}"
+            [ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = "false" ] || { echo "::error::release $TAG was created as a draft - refusing to leave an unshipped release"; exit 1; }
           fi
 
-      # The GH release gets the EXACT tarball the registry serves (family
-      # item 3): the registry read replica can lag the publish by seconds, so
-      # npm pack FROM the registry is polled (bounded) instead of racing it -
-      # a re-run re-uploads (--clobber) rather than fighting the claim.
-      # The poll budget is the family's 60 x 5s = 300s (vant#343): a slow
-      # registry day exceeded the old 24 x 5s = 120s and failed a cut that
-      # had already landed.
-      - name: attach the served tarball to the release (polled, idempotent)
+      - name: attach the served tarball to the release (idempotent)
         env:
           GH_TOKEN: ${{ github.token }}
           BLOCK_VERSION: ${{ needs.publish.outputs.version }}
           BLOCK_TAG: ${{ needs.publish.outputs.tag }}
         run: |
           set -e
-          for i in $(seq 1 60); do
-            if npm pack "vant-os@$BLOCK_VERSION" --pack-destination "$RUNNER_TEMP" > /dev/null 2>&1; then break; fi
-            if [ "$i" = "60" ]; then echo "the registry never served vant-os@$BLOCK_VERSION (60 attempts)"; exit 1; fi
-            echo "waiting for vant-os@$BLOCK_VERSION on the registry (attempt $i/60)"; sleep 5
-          done
+          DIR="$RUNNER_TEMP/provenance"
+          SRC="$DIR/vant-os-$BLOCK_VERSION.tgz"
+          cp "$SRC" "$RUNNER_TEMP/vant-os-$BLOCK_VERSION.tgz"
           # (vant#676) The asset store is mutable: a clobber, a re-run, or
           # another workflow with the same token can replace the bytes between
           # this job and verify. Emit the digest BEFORE the upload and publish
@@ -447,39 +547,6 @@ jobs:
       # bytes they describe. The verify job downloads them and refuses a cut
       # that lacks them (verify-only warns, because an old release never had
       # them).
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        # The publish job produces this artifact for lane-published cuts and
-        # for served cuts (including the manual-first 0.8.6 hand publish); an
-        # older cut without an artifact skips it here, and the attach step
-        # names any absent files instead of failing the release object.
-        continue-on-error: true
-        with:
-          name: release-provenance
-          path: ${{ runner.temp }}/provenance
-
-      # (vant#676) The artifact store is mutable; the job output is not. If
-      # the downloaded manifest does not hash to the value the publish job
-      # recorded, the bytes changed in transit and nothing here is trustable.
-      - name: the provenance artifact must match the publish job's digest
-        if: needs.publish.outputs.provenanceDigest != ''
-        env:
-          EXPECT: ${{ needs.publish.outputs.provenanceDigest }}
-        run: |
-          set -e
-          DIR="$RUNNER_TEMP/provenance"
-          MAN="$DIR/provenance.sha256"
-          if [ ! -f "$MAN" ]; then
-            echo "::error::the release-provenance artifact carries no digest manifest - the publish job must emit provenance.sha256 (vant#676)"
-            exit 1
-          fi
-          GOT="$(sha256sum "$MAN" | cut -d' ' -f1)"
-          if [ "$GOT" != "$EXPECT" ]; then
-            echo "::error::the release-provenance artifact changed in transit: the publish job recorded $EXPECT, the downloaded manifest hashes to $GOT (vant#676)"
-            exit 1
-          fi
-          node scripts/artifact-digest.js verify "$DIR" "$MAN" --strict
-          echo "provenance artifact: $GOT matches the publish job's digest (vant#676)"
-
       - name: attach provenance, SBOM and cosign bundle to the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -489,13 +556,11 @@ jobs:
           set -e
           DIR="$RUNNER_TEMP/provenance"
           TAR="vant-os-$BLOCK_VERSION.tgz"
-          for f in "$TAR.provenance.json" "$TAR.sbom.json" "$TAR.sigstore.json"; do
-            if [ -f "$DIR/$f" ]; then
-              gh release upload "$BLOCK_TAG" "$DIR/$f" --clobber
-            else
-              echo "note: $f is absent (pre-vant#539 cut) - the verify gate decides"
-            fi
-          done
+          gh release upload "$BLOCK_TAG" \
+            "$DIR/$TAR.provenance.json" \
+            "$DIR/$TAR.sbom.json" \
+            "$DIR/$TAR.sigstore.json" \
+            --clobber
 
 
   # verify judges what the registry AND GitHub actually serve, so it must

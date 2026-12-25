@@ -73,6 +73,7 @@ const CLEAN_PAGE = [
     'permalink: /page',
     'layout: default',
     'title: Page',
+    'description: A clean fixture page.',
     'nav_order: 1',
     '---',
     '',
@@ -170,7 +171,7 @@ function run(root, script, args) {
         cwd: root,
         encoding: 'utf8',
         timeout: 30000,
-        env: Object.assign({}, process.env, { LINT_LANGUAGE_ALLOW_RE: '' })
+        env: Object.assign({}, process.env, { LINT_LANGUAGE_ALLOW_RE: '', NODE_PATH: path.join(ROOT, 'node_modules') })
     });
     assert.strictEqual(r.error, undefined, script + ' could not start: ' + (r.error && r.error.message));
     assert.notStrictEqual(r.signal, 'SIGKILL', script + ' had to be killed (timeout)');
@@ -310,6 +311,77 @@ pin('the pins grade the NEW mode: with the mode disabled each gate prints prose 
         assert.strictEqual(parsed, null, g.id + ' answered JSON with its mode disabled: ' + JSON.stringify(out.stdout.slice(0, 160)));
         assert.strictEqual(out.code, 0, g.id + ' exited ' + out.code + ' with its mode disabled on a clean tree');
     }
+});
+
+pin('schema hardening: quoted permalinks and titled/query links pass; duplicates and unsafe scalars fail', () => {
+    const clean = fixture([
+        '---',
+        'version: 0.8.6',
+        'permalink: "/page"',
+        'layout: default',
+        'title: Page',
+        'description: "A clean fixture: with a colon."',
+        'nav_order: 1',
+        '---',
+        '',
+        '# Page',
+        '',
+        'A [titled link](/vant/page "Title") and [query link](/vant/page?x=1#top).',
+        ''
+    ].join('\n'));
+    let out = run(clean, 'check-docs-frontmatter.js', ['--json']);
+    assert.strictEqual(out.code, 0, 'quoted permalink should pass frontmatter: ' + out.stdout.slice(0, 300));
+    out = run(clean, 'check-docs-links.js', ['--json']);
+    assert.strictEqual(out.code, 0, 'titled/query links should pass links: ' + out.stdout.slice(0, 300));
+    fs.writeFileSync(path.join(clean, 'docs', 'dup.md'), [
+        '---', 'version: 0.8.6', 'permalink: /page', 'layout: default',
+        'title: Bad: colon', 'description: "foo" "bar"', 'nav_order: 2', '---', '', '# Dup', ''
+    ].join('\n'));
+    out = run(clean, 'check-docs-frontmatter.js', ['--json']);
+    const v = verdictOf(out, 'docs-frontmatter duplicate');
+    const codes = new Set(v.findings.map((f) => f.code));
+    assert.strictEqual(out.code, 1, 'duplicate permalink / unsafe scalar must fail');
+    assert.ok(codes.has('duplicate-permalink'), 'duplicate-permalink not reported: ' + [...codes].join(','));
+    assert.ok(codes.has('invalid-scalar'), 'invalid-scalar not reported: ' + [...codes].join(','));
+    const scalarMessages = v.findings.filter((f) => f.code === 'invalid-scalar').map((f) => f.message).join('\n');
+    assert.ok(/field "title"/.test(scalarMessages) && /field "description"/.test(scalarMessages),
+        'both invalid scalars must be named: ' + scalarMessages);
+});
+
+pin('docs-links: an angle-bracket destination may contain spaces', () => {
+    const root = fixture(CLEAN_PAGE.replace('[itself](/vant/page)', '[space](<with space.md>)'));
+    fs.writeFileSync(path.join(root, 'docs', 'with space.md'), '# Spaced\n');
+    const out = run(root, 'check-docs-links.js', ['--json']);
+    assert.strictEqual(out.code, 0, 'angle destination with a space should resolve: ' + out.stdout.slice(0, 240));
+});
+
+pin('headings: docs-style grades exactly one H1 outside fences (ATX, setext and raw)', () => {
+    const root = fixture(CLEAN_PAGE);
+    const page = path.join(root, 'docs', 'page.md');
+    const style = (content) => {
+        fs.writeFileSync(page, content);
+        return run(root, 'check-docs-style.js', ['--json']);
+    };
+    let out = style(CLEAN_PAGE.replace('# Page', '```bash\n# not a heading\n```\n\n# Page'));
+    assert.strictEqual(out.code, 0, 'fenced # must not count as a second H1: ' + out.stdout.slice(0, 240));
+    out = style(CLEAN_PAGE.replace('# Page', '~~~bash\n# not a heading\n~~~\n\n# Page'));
+    assert.strictEqual(out.code, 0, 'tilde-fenced # must not count as a second H1: ' + out.stdout.slice(0, 240));
+    out = style(CLEAN_PAGE.replace('# Page', '# Page\n\n<h1>Second</h1>'));
+    let v = verdictOf(out, 'docs-style raw h1');
+    assert.strictEqual(out.code, 1, 'a raw h1 must fail as a second H1');
+    assert.ok(v.findings.some((f) => f.code === 'multiple-h1'), 'raw h1 multiple-h1 not reported');
+    out = style(CLEAN_PAGE.replace('# Page', 'Page\n====='));
+    assert.strictEqual(out.code, 0, 'one setext H1 should pass: ' + out.stdout.slice(0, 240));
+    out = style(CLEAN_PAGE.replace('# Page', 'Page\n=====\n\nSecond\n====='));
+    v = verdictOf(out, 'docs-style setext h1');
+    assert.strictEqual(out.code, 1, 'two setext H1s must fail');
+    assert.ok(v.findings.some((f) => f.code === 'multiple-h1'), 'setext multiple-h1 not reported');
+    out = style(CLEAN_PAGE + '\nUse `<h1>` inline in prose.\n');
+    assert.strictEqual(out.code, 0, 'inline-code <h1> must not count as an H1: ' + out.stdout.slice(0, 240));
+    out = style(CLEAN_PAGE.replace('# Page\n', ''));
+    v = verdictOf(out, 'docs-style missing h1');
+    assert.strictEqual(out.code, 1, 'zero H1s must fail');
+    assert.ok(v.findings.some((f) => f.code === 'missing-h1'), 'missing-h1 not reported');
 });
 
 for (const d of dirs) {

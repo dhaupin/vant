@@ -61,7 +61,7 @@ Vant uses GitHub Actions for CI. The workflow files under `.github/workflows/` a
 | `repro` | Runs `scripts/repro-build.js` and compares two clean pack digests |
 | `sla-report` | Grades open advisories against the response targets on the weekly schedule |
 
-The trigger list follows the staging rule. `staging` is the permanent integration branch. `axolotl` is the free-bird dev branch, so push CI covers it before a PR exists. PR CI keys on the PR's base branch (`main`, `staging`, or `axolotl`), never on its head name. Concurrency uses `cancel-in-progress`, so a new push cancels a stale run for the same branch or PR.
+The trigger list follows the staging rule. `staging` is the permanent integration branch. `axolotl` is the free-bird dev branch, so push CI covers it before a PR exists. PR CI keys on the PR's base branch (`main`, `staging`, or `axolotl`), never on its head name. Concurrency uses `cancel-in-progress` for CI runs, so a new push cancels a stale run for the same branch or PR. Release runs serialize per ref and never cancel an in-flight cut.
 
 The second schedule entry is the nightly crashtest fleet. Jobs without a schedule guard would wake on that event too, so each lane carries its own guard. Keep that guard when you add a job.
 
