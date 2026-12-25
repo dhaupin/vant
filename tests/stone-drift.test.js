@@ -92,9 +92,17 @@ function patchStone(mutate) {
     await test('D4 --max-behind tolerates a stale stone the operator has accepted', () => {
         const parent = childProcess.execFileSync('git', ['rev-parse', 'HEAD~1'], { cwd: ROOT, encoding: 'utf8' }).trim();
         patchStone((w) => { w.state.commit = parent; });
-        const d = drift.driftStone(OUT, { password: 'pw', root: ROOT, maxBehind: 5 });
+        // On a merge commit HEAD~1 can be more than one commit behind: every
+        // commit brought in by the merge is also in HEAD's history. Measure the
+        // real gap so the pin tests the tolerance boundary, not a linear history.
+        const behind = Number(childProcess.execFileSync('git', ['rev-list', '--count', parent + '..HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim());
+        assert.ok(behind >= 1, 'HEAD~1 is at least one commit behind, got ' + behind);
+        const tight = drift.driftStone(OUT, { password: 'pw', root: ROOT, maxBehind: behind - 1 });
+        assert.strictEqual(tight.status, 'drifted', JSON.stringify(tight.reasons));
+        assert.strictEqual(run(['drift', OUT, '--max-behind', String(behind - 1)]).status, 1);
+        const d = drift.driftStone(OUT, { password: 'pw', root: ROOT, maxBehind: behind });
         assert.strictEqual(d.status, 'current', JSON.stringify(d.reasons));
-        assert.strictEqual(run(['drift', OUT, '--max-behind', '5']).status, 0);
+        assert.strictEqual(run(['drift', OUT, '--max-behind', String(behind)]).status, 0);
         patchStone((w) => { w.state.commit = live.commit; });
     });
 
