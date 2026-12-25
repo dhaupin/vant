@@ -34,6 +34,7 @@ const USAGE = `
 VANT Telegram Bot
 
 Usage:
+  TELEGRAM_BOT_TOKEN=xxx vant bot
   TELEGRAM_BOT_TOKEN=xxx node bin/bot.js
 
 Commands: /start  /status  /brain  /health  /sync

@@ -27,7 +27,7 @@ const FAQ = [
     ['What stops an agent from writing bad lessons?', 'Lessons land in git, so they arrive as reviewable diffs and revert like any file. Succession trust levels decide how much each agent generation may do unattended.', 'https://docs.creadev.org/vant/multi-agent/succession'],
     ['How safe is it to run unattended?', 'Every memory operation passes a security chain - sandbox capabilities, input validation, rate limiting, escrow approval - and failures refuse with typed codes instead of half-writing state. Storage is write-ahead journaled and atomic.', 'https://docs.creadev.org/vant/security/'],
     ['Is there a GUI?', 'Yes. The Brain dashboard at brain.creadev.org is a browser window into a running install: sessions, agent rosters, carrier packets, budgets, ledgers, decisions. The CLI and the REST API stay first-class for headless and CI use.', 'https://brain.creadev.org', true],
-    ['Does Vant cost money?', 'No. Vant is open source under MIT. You need a Git host account and, if you want hosted embeddings, your own API key. The default hash provider needs nothing.', null],
+    ['Does Vant cost money?', 'No. Vant is open source under MIT. A Git host is optional and needed only for sync. Hosted embeddings use your own API key; the default hash provider needs nothing.', null],
     ['How is Vant different from a vector database?', 'A vector store keeps embeddings. Vant keeps the full context: the actual markdown, identity, goals, and lessons, with search on top. Agents inherit previous thoughts, not just similar ones.', null],
 ]
 
@@ -61,13 +61,13 @@ export default function Home() {
 
                 <div className="dual-cta fx-reveal">
                     <div className="cta-card">
-                        <h2>The 5 minute path</h2>
-                        <p>Clone, start, meet your brain. No account, no cloud to configure.</p>
+                        <h2>The five-minute path</h2>
+                        <p>Install from npm, start, meet your brain. No account, no cloud to configure.</p>
                         <Term copyLabel="Copy install commands">
-                            <span className="prompt">$ </span>git clone https://github.com/dhaupin/vant.git &amp;&amp; cd vant{'\n'}<span className="prompt">$ </span>npm ci{'\n'}
-<span className="prompt">$ </span>npm link <span className="cmt"># puts the vant command on your PATH</span>{'\n'}
-<span className="prompt">$ </span><span className="cmd">vant</span> start{'\n'}
-<span className="prompt">$ </span><span className="cmd">vant</span> onboard
+                            <span className="prompt">$ </span>npm install -g vant-os{'\n'}
+                            <span className="prompt">$ </span><span className="cmd">vant</span> init{'\n'}
+                            <span className="prompt">$ </span><span className="cmd">vant</span> start{'\n'}
+                            <span className="prompt">$ </span><span className="cmd">vant</span> onboard
                         </Term>
                         <p style={{ margin: '13px 0 0' }}><Link className="btn" to="/install">Get started</Link></p>
                     </div>
@@ -97,7 +97,7 @@ export default function Home() {
                 <div className="container stat-row">
                     <div className="stat"><div className="stat-value" data-count={stats.memorySystems}>{stats.memorySystems}</div><div className="stat-label">memory systems</div></div>
                     <div className="stat"><div className="stat-value" data-count={stats.cli}>{stats.cli}</div><div className="stat-label">CLI commands</div></div>
-                    <div className="stat"><div className="stat-value" data-count={stats.mcp}>{stats.mcp}</div><div className="stat-label">MCP commands</div></div>
+                    <div className="stat"><div className="stat-value" data-count={stats.mcp}>{stats.mcp}</div><div className="stat-label">MCP tools</div></div>
                     <div className="stat"><div className="stat-value" data-count={stats.libModules}>{stats.libModules}</div><div className="stat-label">lib modules</div></div>
                     <div className="stat"><div className="stat-value" data-count={stats.docPages}>{stats.docPages}</div><div className="stat-label">doc pages</div></div>
                     <div className="stat"><div className="stat-value" data-count={stats.testSuites}>{stats.testSuites}</div><div className="stat-label">test suites</div></div>
@@ -419,7 +419,7 @@ export default function Home() {
 
             <section className="soul" style={{ paddingTop: 20 }}>
                 <div className="container">
-                    <blockquote className="fx-reveal">Pick a door. <span className="fx-word">Both are open.</span></blockquote>
+                    <blockquote className="fx-reveal">Pick a door. <span className="fx-word">All three are open.</span></blockquote>
                     <p className="fx-reveal fx-d1" style={{ marginBottom: 28 }}>Five minutes for you, one command for your agent, and the memory is yours either way.</p>
                     <p className="fx-reveal fx-d2" style={{ display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'center' }}>
                         <Link className="btn" to="/install">Start in 5 minutes</Link>

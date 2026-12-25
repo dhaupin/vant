@@ -54,7 +54,7 @@ A bare `fetch` call gets none of these. The rows below mark that difference, bec
 | `lib/health.js` | `network.fetchJson` | `api.github.com`, the connectivity probe | none | Do not run the live probe (`options.probes` replaces it). A GET with no body |
 | `lib/mcp.js` | `network.fetch` | The URL a caller passed to the MCP tool `vant_network_fetch` | payload | Close the door, or deny the tool. `skipDomainCheck`, `system` and the LAN policy are pinned off for this door |
 | `lib/mcp.js` | `network.fetchJson` | The URL a caller passed to `vant_network_fetchJson` | none | Same as the row above |
-| `lib/mcp.js` | `network.fetchJson` | The pod host and port a caller named, `/rpc` | payload | A loopback pod by default. Still a caller-chosen address |
+| `lib/mcp.js` | `network.fetchJson` | The pod host and port a caller named, `/mcp/exec`, from the `vant_remote_call` tool | payload | A loopback pod by default. Still a caller-chosen address; the sandbox network capability, domain allowlist and SSRF wall apply |
 | `lib/brain.js` | `network.fetchJson` | The remote brain URL from config, `/brain/<name>.json` | none | No remote URL. A GET with no body. **Fixed (vant#814):** it rides `lib/network.fetchJson`, so the deadline, the internal-IP wall and the circuit breaker all apply, and a non-404/410 failure is emitted before the read answers `null` |
 | `bin/boot.js` | `fetch` | The image URL passed to boot | none | Do not pass a remote image URL. A GET with no body. Bare `fetch` |
 | `lib/network.js` | `fetch` | The URL the caller named (the transport itself) | payload | This is the wall, not a caller. `measureLatency` probes a configured target with no body |

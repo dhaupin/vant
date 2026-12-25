@@ -3,6 +3,7 @@ import { exec } from "../../api";
 import { useOperatorSeat } from "../../frame/conn";
 import { Help } from "../../frame/Tooltip";
 import { actionErrorText, actionResult, type ActionResult } from "../../lib/action-result";
+import { FieldLabel } from "../../frame/FieldLabel";
 
 /**
  * Guided C3 memory controls for the Brains page.
@@ -375,10 +376,11 @@ export function MemoryPanel({
 
       {active ? (
         <>
-          <label className={FIELD_LABEL}>
-            <Help text="Choose the memory action. Write actions ask for review and confirmation.">
-              <span>Action</span>
-            </Help>
+          <FieldLabel
+            className={FIELD_LABEL}
+            label={<><span>Action</span></>}
+            help="Choose the memory action. Write actions ask for review and confirmation."
+          >
             <select
               value={active.action}
               onChange={(event) => {
@@ -395,56 +397,60 @@ export function MemoryPanel({
                 </option>
               ))}
             </select>
-          </label>
+          </FieldLabel>
 
           {active.action === "recall" || active.action === "query" || active.action === "learn" ? (
-            <label className={FIELD_LABEL}>
-              <Help text={active.action === "learn" ? "Document key as safe path segments, such as learnings/notes. Required." : active.action === "query" ? "Key of the learned document to query. Required." : "Key of the state value to recall. Required."}>
-                <span>{active.action === "learn"
+            <FieldLabel
+              className={FIELD_LABEL}
+              label={<><span>{active.action === "learn"
                   ? "Document key (category/key)"
                   : active.action === "query"
                     ? "Document key"
-                    : "State key"}</span>
-              </Help>
+                    : "State key"}</span></>}
+              help={active.action === "learn" ? "Document key as safe path segments, such as learnings/notes. Required." : active.action === "query" ? "Key of the learned document to query. Required." : "Key of the state value to recall. Required."}
+            >
               <input
                 value={fields.key ?? ""}
                 onChange={(event) => setField("key", event.target.value)}
                 placeholder={active.action === "learn" ? "learnings/notes" : "session-id"}
                 className={FIELD_INPUT}
               />
-            </label>
+            </FieldLabel>
           ) : null}
 
           {active.action === "state" ? (
             <>
               <div className="grid gap-3 sm:grid-cols-2">
-                <label className={FIELD_LABEL}>
-                  <Help text="Key for this state value. Required.">
-                    <span>State key</span>
-                  </Help>
+                <FieldLabel
+                  className={FIELD_LABEL}
+                  label={<><span>State key</span></>}
+                  help="Key for this state value. Required."
+                >
                   <input
                     value={fields.key ?? ""}
                     onChange={(event) => setField("key", event.target.value)}
                     placeholder="session-id"
                     className={FIELD_INPUT}
                   />
-                </label>
-                <label className={FIELD_LABEL}>
-                  <Help text="Workspace that scopes this state value. Optional; blank uses the current workspace identity.">
-                    <span>Workspace (optional)</span>
-                  </Help>
+                </FieldLabel>
+                <FieldLabel
+                  className={FIELD_LABEL}
+                  label={<><span>Workspace (optional)</span></>}
+                  help="Workspace that scopes this state value. Optional; blank uses the current workspace identity."
+                >
                   <input
                     value={fields.workspace ?? ""}
                     onChange={(event) => setField("workspace", event.target.value)}
                     placeholder="team-a"
                     className={FIELD_INPUT}
                   />
-                </label>
+                </FieldLabel>
               </div>
-              <label className={FIELD_LABEL}>
-                <Help text="Value to store for this key. Required.">
-                  <span>Value</span>
-                </Help>
+              <FieldLabel
+                className={FIELD_LABEL}
+                label={<><span>Value</span></>}
+                help="Value to store for this key. Required."
+              >
                 <textarea
                   rows={3}
                   value={fields.value ?? ""}
@@ -452,11 +458,12 @@ export function MemoryPanel({
                   placeholder="Value to store"
                   className={FIELD_INPUT}
                 />
-              </label>
-              <label className={FIELD_LABEL}>
-                <Help text="Optional time to live in milliseconds. Leave blank to use the pod default. Must be greater than zero.">
-                  <span>TTL in milliseconds (optional)</span>
-                </Help>
+              </FieldLabel>
+              <FieldLabel
+                className={FIELD_LABEL}
+                label={<><span>TTL in milliseconds (optional)</span></>}
+                help="Optional time to live in milliseconds. Leave blank to use the pod default. Must be greater than zero."
+              >
                 <input
                   value={fields.ttl ?? ""}
                   onChange={(event) => setField("ttl", event.target.value)}
@@ -464,7 +471,7 @@ export function MemoryPanel({
                   placeholder="3600000"
                   className={FIELD_INPUT}
                 />
-              </label>
+              </FieldLabel>
               <p className="mt-2 text-xs text-ink-soft">
                 Leave workspace blank to use the current workspace identity. A blank TTL
                 uses the pod default.
@@ -474,17 +481,18 @@ export function MemoryPanel({
 
           {active.action === "recall" ? (
             <>
-              <label className={FIELD_LABEL}>
-                <Help text="Workspace that scopes this recall. Optional; blank uses the current workspace identity.">
-                  <span>Workspace (optional)</span>
-                </Help>
+              <FieldLabel
+                className={FIELD_LABEL}
+                label={<><span>Workspace (optional)</span></>}
+                help="Workspace that scopes this recall. Optional; blank uses the current workspace identity."
+              >
                 <input
                   value={fields.workspace ?? ""}
                   onChange={(event) => setField("workspace", event.target.value)}
                   placeholder="team-a"
                   className={FIELD_INPUT}
                 />
-              </label>
+              </FieldLabel>
               <p className="mt-2 text-xs text-ink-soft">
                 Leave workspace blank to use the current workspace identity.
               </p>
@@ -493,10 +501,11 @@ export function MemoryPanel({
 
           {active.action === "learn" ? (
             <>
-              <label className={FIELD_LABEL}>
-                <Help text="Document content stored as markdown under the document key. Required.">
-                  <span>Content (stored as markdown)</span>
-                </Help>
+              <FieldLabel
+                className={FIELD_LABEL}
+                label={<><span>Content (stored as markdown)</span></>}
+                help="Document content stored as markdown under the document key. Required."
+              >
                 <textarea
                   rows={7}
                   value={fields.content ?? ""}
@@ -505,11 +514,12 @@ export function MemoryPanel({
                   spellCheck={false}
                   className={`${FIELD_INPUT} font-mono text-xs`}
                 />
-              </label>
-              <label className={FIELD_LABEL}>
-                <Help text="Optional time to live in milliseconds. Leave blank to use the pod default. Must be greater than zero.">
-                  <span>TTL in milliseconds (optional)</span>
-                </Help>
+              </FieldLabel>
+              <FieldLabel
+                className={FIELD_LABEL}
+                label={<><span>TTL in milliseconds (optional)</span></>}
+                help="Optional time to live in milliseconds. Leave blank to use the pod default. Must be greater than zero."
+              >
                 <input
                   value={fields.ttl ?? ""}
                   onChange={(event) => setField("ttl", event.target.value)}
@@ -517,16 +527,17 @@ export function MemoryPanel({
                   placeholder="3600000"
                   className={FIELD_INPUT}
                 />
-              </label>
+              </FieldLabel>
             </>
           ) : null}
 
           {active.action === "address" ? (
             <>
-              <label className={FIELD_LABEL}>
-                <Help text="Data to store at a new geometric address. JSON is parsed first; other text is stored as a string. Required.">
-                  <span>Data (JSON or text)</span>
-                </Help>
+              <FieldLabel
+                className={FIELD_LABEL}
+                label={<><span>Data (JSON or text)</span></>}
+                help="Data to store at a new geometric address. JSON is parsed first; other text is stored as a string. Required."
+              >
                 <textarea
                   rows={5}
                   value={fields.data ?? ""}
@@ -535,7 +546,7 @@ export function MemoryPanel({
                   spellCheck={false}
                   className={`${FIELD_INPUT} font-mono text-xs`}
                 />
-              </label>
+              </FieldLabel>
               <p className="mt-2 text-xs text-ink-soft">
                 JSON is parsed before addressing; any other text is stored as a string.
                 This writes a new geometric entry and returns its barcode.
@@ -544,17 +555,18 @@ export function MemoryPanel({
           ) : null}
 
           {active.action === "locate" ? (
-            <label className={FIELD_LABEL}>
-              <Help text="Geometric address barcode to locate, shaped like 9-NNNNN-NNNNN-N. Required.">
-                <span>Barcode</span>
-              </Help>
+            <FieldLabel
+              className={FIELD_LABEL}
+              label={<><span>Barcode</span></>}
+              help="Geometric address barcode to locate, shaped like 9-NNNNN-NNNNN-N. Required."
+            >
               <input
                 value={fields.barcode ?? ""}
                 onChange={(event) => setField("barcode", event.target.value)}
                 placeholder="9-00000-00000-0"
                 className={FIELD_INPUT}
               />
-            </label>
+            </FieldLabel>
           ) : null}
 
           {active.action === "stats" ? (

@@ -7,6 +7,8 @@ nav_order: 71
 description: The container's runtime posture - a read-only root, no capabilities, no new privileges, and the exact writable paths the brain needs, each one derived from the code that writes it.
 ---
 
+{% raw %}
+
 # Docker Hardening
 
 > The image already runs as a non-root user (`vant`) on a digest-pinned base. This page covers the rest of the runtime posture: what must stay writable, what can be taken away, and how to check the result on a real host.
@@ -27,7 +29,7 @@ docker run -d --name vant \
   --tmpfs /tmp:rw,noexec,nosuid,size=256m \
   -v vant-models:/app/models \
   -p 127.0.0.1:3456:3456 -p 127.0.0.1:3457:3457 \
-  dhaupin/vant:latest
+  dhaupin/vant:0.8.6
 ```
 
 ## The writable path census
@@ -74,13 +76,13 @@ The CI `verify` job in `.github/workflows/docker.yml` boots the image under thes
 docker run -d --name vant-hardened \
   --read-only --cap-drop=ALL --security-opt no-new-privileges:true \
   --tmpfs /tmp:rw,noexec,nosuid,size=256m \
-  -v vant-models:/app/models -p 127.0.0.1:3456:3456 dhaupin/vant:latest
+  -v vant-models:/app/models -p 127.0.0.1:3456:3456 dhaupin/vant:0.8.6
 docker exec vant-hardened node -e \
   "require('http').get('http://127.0.0.1:3456/health', r => process.exit(r.statusCode === 200 ? 0 : 1))"
 
 # 2. The brain persists and the root is still read-only.
 docker exec vant-hardened node bin/vant.js remember hardening-proof "the volume writes"
-docker restart vant-hardened && docker exec vant-hardened node bin/vant.js recall hardening-proof
+docker restart vant-hardened && docker exec vant-hardened node bin/vant.js remember hardening-proof
 
 # 3. The root filesystem refuses a write (this must fail).
 docker exec vant-hardened sh -c 'touch /app/nope' || echo "root is read-only, as intended"
@@ -89,7 +91,7 @@ docker exec vant-hardened sh -c 'touch /app/nope' || echo "root is read-only, as
 docker inspect -f '{{.HostConfig.CapDrop}} {{.HostConfig.ReadonlyRootfs}}' vant-hardened
 
 # 5. The event spool and connector scratch dirs work (they are the /tmp users).
-docker exec vant-hardened node bin/vant.js events --tail 5
+docker exec vant-hardened node bin/vant.js events tail --max 5
 ```
 
 Step 3 is the honest one: if `touch` succeeds, the root is not read-only and the rest of the posture is decoration.
@@ -128,3 +130,5 @@ docker logs vant-h
 ```
 
 `/health` answers 200 on 3456 under `node bin/vant.js all` on a normal filesystem (checked on this tree), so the failure is in the container's posture, not the route. The likely candidates, none proven: the mounted directory is owned by the runner while the process runs as `vant` (uid 100), and anything the runtime writes outside `/app/models` and `/tmp` meets a read-only root. Report the log line that names it.
+
+{% endraw %}

@@ -39,7 +39,7 @@ const EXEC_DENIED = [
 // other bin in bin/ keeps and the one tests/ci.js smoke-tests them against
 // (smoke:shell went red at rc 2 on the one-line usage). An unknown VERB is
 // still an error below - that is a real misinvocation.
-if (subcmd === '-h' || subcmd === '--help' || subcmd === '') {
+if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help' || subcmd === '') {
     console.log(`
 Vant Shell CLI - commands through the pod's own gate
 

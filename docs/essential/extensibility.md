@@ -92,7 +92,7 @@ ${EDITOR:-vi} models/private/skills/vant-skill-git/SKILL.md
 - review-code, review-docs, review-efficiency, review-performance, review-seo
 
 **Other:**
-- aws, browser, css, deno, email, environment, graphql, hat-black, hat-grey, hat-white, help, island, json, kubernetes, linear, markdown, mcp, postgresql, react, redis, regex, rest, sql, supabase, sync, tailwind, typescript, vite, yaml
+- aws, browser, css, deno, email, environment, graphql, hat-black, hat-grey, hat-white, help, island, json, kubernetes, linear, markdown, mcp, postgresql, proposal-agentskills-chaining, react, redis, regex, rest, sql, supabase, sync, tailwind, typescript, vite, yaml
 
 ## Chaining Skills
 

@@ -24,7 +24,7 @@ vant init
 vant setup
 ```
 
-If `vant` is not on your PATH yet, run the same commands as `node bin/vant.js init` and `node bin/vant.js setup` from the repo root.
+If `vant` is not on your PATH yet, install it with `npm install -g vant-os`, run the same commands inside `dhaupin/vant:0.8.6`, or run `node bin/vant.js init` and `node bin/vant.js setup` from a source checkout. The npm package named `vant` is an unrelated Vue UI library.
 
 ## Dashboard Onboarding
 
@@ -40,7 +40,7 @@ If another device shows a pairing code, redeem it on `/pairing`; that returns th
 
 The account menu in the top bar shows your role, your pod seat, and links to Settings and Connect. Use **Sign out** to end the account session, or **Forget tab token** to remove a token that lives in this tab only. On the live board, the first connected visit opens a short tour of the stream status, **Pod today** cards, event filters, and event rows. Use **Tour** in the board header, **Replay the live board tour** in Settings, or open `/?tour=1` to run it again.
 
-**Pod today** appears for every connected seat. A guest seat sees only cards that are read-class for that seat. A card that needs an operator seat says so and does not call the pod. Use **Pause** on the live board to hold the list while you read, then **Resume** to catch up with the count of new events. While paused, the browser tab title shows the unread count. Search by text, pick a status, or choose an event type to narrow the list. Those choices stay in the page link as `?event=<family>`, `?status=<value>`, and `?q=<text>`. **Copy link** copies that view link. **Save view** keeps the filter set for this property and seat in the browser. Open **Details** on a row to read the full event in a side drawer, and **Pin** to keep an event at the top. If the stream stops, use **Reconnect**. The Audit page also lets admins search the app inbox and lets ledgers be searched, filtered, saved, and exported as CSV or JSON. Settings has **Reset remembered view** to clear the last category and page this browser remembers for the active pod.
+**Pod today** appears for every connected seat. A guest seat sees only cards that are read-class for that seat. A card that needs an operator seat says so and does not call the pod. Use **Pause** on the live board to hold the list while you read, then **Resume** to catch up with the count of new events. While paused, the browser tab title shows the unread count. Search by text, pick a status, or choose an event type to narrow the list. Those choices stay in the page link as `?event=<family>`, `?status=<value>`, and `?q=<text>`. **Copy link** copies that view link. **Save view** keeps the filter set for this property and seat in the browser. Open **Details** on a row to read the full event in a side drawer, and **Pin** to keep an event at the top. If the stream stops, use **Reconnect**. The Audit page also lets admins search the app inbox and lets ledgers be searched, filtered, saved, and exported as CSV or JSON. Settings has **Reset remembered view** to clear the remembered category and page for the active pod.
 
 ## Upgrading an old (single-brain) install
 
@@ -59,7 +59,7 @@ Detection is content-based and idempotent, safe to run any time, no-op on alread
 
 ## Environment Variables
 
-This page lists the vars most installs touch. The full registry (every `VANT_*` var mapped to its config key, including RAG, prune, marking, webhook, and QoS knobs) lives in the [Config Reference](/vant/reference/config): `config.get`, the ini dialect, and the env registry are the same source of truth.
+This page lists the vars most installs touch. The full registry (every `VANT_*` var mapped to its config key, including RAG, prune, marking, webhook, and QoS knobs) lives in the [Config Reference](/vant/reference/config): `config.get` and the env registry are the same source of truth.
 
 Vant reads the process environment, not a `.env` file automatically. `vant init` writes `.env` with a generated `VANT_TOKEN_SECRET`; load it with `set -a; . ./.env; set +a` or export vars directly. Docker's `--env-file` performs that injection for a container.
 
@@ -79,7 +79,7 @@ Vant reads the process environment, not a `.env` file automatically. `vant init`
 | `VANT_SERVER_BIND` | Bind address | 127.0.0.1 |
 | `VANT_SERVER_CERT` | TLS certificate | - |
 | `VANT_SERVER_KEY` | TLS key | - |
-| `VANT_SERVER_INSECURE` | Allow HTTP | false |
+| `VANT_SERVER_INSECURE` | Allow plaintext HTTP off loopback explicitly | false |
 | `VANT_SERVER_AUTH_REQUIRED` | Require auth | false |
 | `VANT_HEALTH_PORT` / `VANT_HEALTH_BIND` | Health check endpoint | 3468 / 127.0.0.1 |
 | `VANT_WEBHOOK_PORT` / `VANT_WEBHOOK_BIND` | Webhook surface | 3467 / 127.0.0.1 |
@@ -151,9 +151,11 @@ vant server --cert /etc/letsencrypt/live/yourdomain.com/fullchain.pem \
   --key /etc/letsencrypt/live/yourdomain.com/privkey.pem
 ```
 
+`vant server --cert` and `--key` (or `VANT_SERVER_CERT` and `VANT_SERVER_KEY`) enable TLS on the REST sidecar only. The MCP door has no TLS listener. It serves plaintext HTTP when bound off loopback and does not refuse a non-loopback bind. For remote MCP access, keep the bind on loopback and put a TLS reverse proxy in front, enable `mcp.requireKey`, or use an SSH tunnel. See [MCP TLS](/vant/runtime/mcp#tls).
+
 ## Docker Setup
 
-Use the repo `Dockerfile` directly. It pins Node 26 Alpine, installs production dependencies with `npm ci --omit=dev`, runs as a non-root `vant` user, exposes ports 3456 and 3457, and starts `node bin/vant.js all`.
+Pull the published image (`docker pull dhaupin/vant:0.8.6`) or use the repo `Dockerfile` directly. The image pins Node 26 Alpine, installs production dependencies with `npm ci --omit=dev`, runs as a non-root `vant` user, exposes ports 3456 and 3457, and starts `node bin/vant.js all`.
 
 The shipped compose file starts the same runtime:
 
@@ -166,7 +168,7 @@ Inside the image the binds default to `0.0.0.0` so Docker port mapping works. Re
 ## Security Checklist
 
 - [ ] Set `GITHUB_TOKEN` (only if you sync) and export it in the shell
-- [ ] Use TLS in production
+- [ ] Use TLS in production (REST sidecar native; MCP door through a TLS reverse proxy or tunnel)
 - [ ] Set `VANT_AUTH_KEY` for server auth (`VANT_API_KEY` is a deprecated alias)
 - [ ] Bind to localhost in development
 - [ ] Review firewall rules

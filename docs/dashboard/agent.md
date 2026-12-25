@@ -80,7 +80,7 @@ The main module families for agent operators are:
 - **Sources and Resolution** (`/sources`, `/resolution`): citation sources, recorded decision changes, the decision ledger, layer status, and citation checks.
 - **Settlements and Budgets** (`/settlements`, `/budgets`): escrow ledger, holds, settlements, budgets, daily caps, and escrow limits.
 - **Security and Status** (`/security`, `/status`): safety pipeline evidence for entry points and helpers, sandbox and sudo posture, guest posture, security events, health checks, and breaker state. The pipeline scan is admin-only at the pod door.
-- **Audit** (`/audit`): the pod audit ledger through `vant_audit_list` with search, action filter, limit, saved filters, and CSV or JSON export. The export runs in the browser and adds no data. The page also shows the app audit inbox and edge breakers; the inbox is admin-only.
+- **Audit** (`/audit`): the pod audit ledger through `vant_audit_list` with search, action filter, limit, saved filters, and CSV or JSON export. The export runs in the browser and adds no data. The page also shows the app audit inbox, edge breakers, and, for an operator seat, the local browser action trail; the inbox is admin-only.
 - **Tools** (`/tools`): every pod action the door exposes, grouped by family, with search and the shared ToolCall panel for review and confirmation. Non-operator guests see an operator-seat notice.
 
 See [Modules](/vant/dashboard/modules) for the full page-by-page list.
@@ -91,12 +91,12 @@ Refusals are typed. The dashboard shows the code and plain reason from the door 
 
 - `E_GUEST_ADMIN` or a write-class gate means the seat's role or tool allowlist does not cover the call.
 - `403` from a guest authority verb may be the guest guard. Admin-class tools are refused to every guest, including guest management, sudo, habitat authority verbs, trust and team writes, pairing voucher generation, and security report generation.
-- `E_OPERATOR_TOOL_DENIED` means the tool is outside the operator seat allowlist. Mint a guest seat or use the pod host instead.
+- `E_OPERATOR_TOOL_DENIED` means the tool is outside the operator seat allowlist. Use the pod host instead.
 - Rate or budget refusals name the bound, such as `E_GUEST_THROTTLED`, and may include a wait hint. The guest read budget defaults to 120 read-class calls per 60 seconds and the write budget to 60 writes per 60 seconds.
 - `E_RIDE_*` codes belong to the sealed relay ride. The dashboard names the lane in use on the Chain page and falls back to the direct bridge when the sealed lane refuses.
 - Network and shape errors are not permission errors. The page says whether the pod did not answer, answered in an unexpected shape, or refused the request.
 
-Every browser action is recorded in the app action trail with a classified outcome. The app audit inbox is separate from the pod audit ledger and keeps only role and kind, no personal data, for two weeks.
+Tool calls made from this browser are recorded in the browser action trail on `/audit` with a classified outcome. The trail is local to that browser. The app audit inbox is separate from the pod audit ledger. It holds no emails, tokens, or session ids. Details carry only event context such as role, property, reason, or status. Rows stay for two weeks.
 
 ## Tenant and scope notes
 

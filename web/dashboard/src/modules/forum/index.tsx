@@ -5,6 +5,7 @@ import { Refusal } from "../../frame/Refusal";
 import { AppLink } from "../../frame/AppLink";
 import { actionFailure, actionResult, type ActionResult } from "../../lib/action-result";
 import { Help } from "../../frame/Tooltip";
+import { CheckboxLabel, FieldLabel } from "../../frame/FieldLabel";
 
 interface StatusShape {
   publications?: number;
@@ -321,10 +322,11 @@ function PublishPanel({ onPosted }: { onPosted: () => void }) {
       <p className="mt-1 text-xs text-ink-soft">
         Add a title and a message. Tags help others find the post.
       </p>
-      <label className={fieldLabel}>
-        <Help text="A short headline for the post. Required.">
-          <span>Title</span>
-        </Help>
+      <FieldLabel
+        className={fieldLabel}
+        label={<><span>Title</span></>}
+        help="A short headline for the post. Required."
+      >
         <input
           value={title}
           onChange={(e) => setTitle(e.target.value)}
@@ -332,11 +334,12 @@ function PublishPanel({ onPosted }: { onPosted: () => void }) {
           aria-label="Post title"
           className={fieldInput}
         />
-      </label>
-      <label className={fieldLabel}>
-        <Help text="The body of the post. Required.">
-          <span>Message</span>
-        </Help>
+      </FieldLabel>
+      <FieldLabel
+        className={fieldLabel}
+        label={<><span>Message</span></>}
+        help="The body of the post. Required."
+      >
         <textarea
           rows={3}
           value={content}
@@ -345,11 +348,12 @@ function PublishPanel({ onPosted }: { onPosted: () => void }) {
           aria-label="Post body"
           className={fieldInput}
         />
-      </label>
-      <label className={fieldLabel}>
-        <Help text="Comma-separated tags such as news or release. Optional; tags help others find the post.">
-          <span>Tags (optional)</span>
-        </Help>
+      </FieldLabel>
+      <FieldLabel
+        className={fieldLabel}
+        label={<><span>Tags (optional)</span></>}
+        help="Comma-separated tags such as news or release. Optional; tags help others find the post."
+      >
         <input
           value={tags}
           onChange={(e) => setTags(e.target.value)}
@@ -357,7 +361,7 @@ function PublishPanel({ onPosted }: { onPosted: () => void }) {
           aria-label="Post tags"
           className={fieldInput}
         />
-      </label>
+      </FieldLabel>
       <Help text="Send this post to the pod. The answer below shows the new post id, or the reason the pod refused it.">
         <button
           type="button"
@@ -541,10 +545,11 @@ export function ForumActionPanel({ caps, onChanged }: { caps: ToolCap[]; onChang
       <p className="mt-1 text-xs text-ink-soft">
         Enter the space, create and cast votes, message agents, and read decision trails. The pod checks each action and shows its answer.
       </p>
-      <label className={fieldLabel}>
-        <Help text="Choose the forum action to send. The fields below change to match the action.">
-          <span>Action</span>
-        </Help>
+      <FieldLabel
+        className={fieldLabel}
+        label={<><span>Action</span></>}
+        help="Choose the forum action to send. The fields below change to match the action."
+      >
         <select
           value={active.action}
           onChange={(event) => {
@@ -557,111 +562,125 @@ export function ForumActionPanel({ caps, onChanged }: { caps: ToolCap[]; onChang
             <option key={item.action} value={item.action}>{item.label}</option>
           ))}
         </select>
-      </label>
+      </FieldLabel>
       {active.action === "vote" ? (
         <>
-          <label className={fieldLabel}>
-            <Help text="The proposal or question to put to a vote. Required.">
-              <span>Proposal</span>
-            </Help>
+          <FieldLabel
+            className={fieldLabel}
+            label={<><span>Proposal</span></>}
+            help="The proposal or question to put to a vote. Required."
+          >
             <input value={fields.proposal ?? ""} onChange={(e) => setField("proposal", e.target.value)} placeholder="What should we decide?" className={fieldInput} />
-          </label>
-          <label className={fieldLabel}>
-            <Help text="Comma-separated choices such as yes, no. Optional; leave empty to use the pod default.">
-              <span>Options (comma-separated, optional)</span>
-            </Help>
+          </FieldLabel>
+          <FieldLabel
+            className={fieldLabel}
+            label={<><span>Options (comma-separated, optional)</span></>}
+            help="Comma-separated choices such as yes, no. Optional; leave empty to use the pod default."
+          >
             <input value={fields.options ?? ""} onChange={(e) => setField("options", e.target.value)} placeholder="yes, no" className={fieldInput} />
-          </label>
-          <label className={fieldLabel}>
-            <Help text="Whole number of votes needed before the vote counts. Optional.">
-              <span>Min quorum (optional)</span>
-            </Help>
+          </FieldLabel>
+          <FieldLabel
+            className={fieldLabel}
+            label={<><span>Min quorum (optional)</span></>}
+            help="Whole number of votes needed before the vote counts. Optional."
+          >
             <input value={fields.minQuorum ?? ""} onChange={(e) => setField("minQuorum", e.target.value)} inputMode="numeric" placeholder="2" className={fieldInput} />
-          </label>
-          <label className={fieldLabel}>
-            <Help text="When the vote closes, as Unix time in milliseconds. Optional; must be a positive whole number.">
-              <span>Deadline in ms (optional)</span>
-            </Help>
+          </FieldLabel>
+          <FieldLabel
+            className={fieldLabel}
+            label={<><span>Deadline in ms (optional)</span></>}
+            help="When the vote closes, as Unix time in milliseconds. Optional; must be a positive whole number."
+          >
             <input value={fields.deadline ?? ""} onChange={(e) => setField("deadline", e.target.value)} inputMode="numeric" placeholder="1735689600000" className={fieldInput} />
-          </label>
-          <label className={fieldLabel}>
-            <Help text="Thread this vote is linked to. Optional.">
-              <span>Thread ID (optional)</span>
-            </Help>
+          </FieldLabel>
+          <FieldLabel
+            className={fieldLabel}
+            label={<><span>Thread ID (optional)</span></>}
+            help="Thread this vote is linked to. Optional."
+          >
             <input value={fields.thread ?? ""} onChange={(e) => setField("thread", e.target.value)} placeholder="PUB-..." className={fieldInput} />
-          </label>
-          <label className={fieldLabel}>
-            <Help text="Owner for a scoped vote, such as org:acme. Optional.">
-              <span>Scope owner (optional)</span>
-            </Help>
+          </FieldLabel>
+          <FieldLabel
+            className={fieldLabel}
+            label={<><span>Scope owner (optional)</span></>}
+            help="Owner for a scoped vote, such as org:acme. Optional."
+          >
             <input value={fields.scopeOwner ?? ""} onChange={(e) => setField("scopeOwner", e.target.value)} placeholder="org:acme" className={fieldInput} />
-          </label>
-          <label className={fieldLabel}>
-            <Help text="Who can see the vote: scope only or public. Leave as Any to omit the scope visibility.">
-              <span>Scope visibility (optional)</span>
-            </Help>
+          </FieldLabel>
+          <FieldLabel
+            className={fieldLabel}
+            label={<><span>Scope visibility (optional)</span></>}
+            help="Who can see the vote: scope only or public. Leave as Any to omit the scope visibility."
+          >
             <select value={fields.scopeVisibility ?? ""} onChange={(e) => setField("scopeVisibility", e.target.value)} className={fieldInput}>
               <option value="">Any</option>
               <option value="scope">Scope only</option>
               <option value="public">Public</option>
             </select>
-          </label>
-          <label className="mt-3 flex items-center gap-2 text-xs text-ink-soft">
-            <Help text="When checked, the pod weights each vote by the voter's trust score.">
-              <span>Weight votes by trust</span>
-            </Help>
+          </FieldLabel>
+          <CheckboxLabel
+            className="mt-3 flex items-center gap-2 text-xs text-ink-soft"
+            label={<><span>Weight votes by trust</span></>}
+            help="When checked, the pod weights each vote by the voter's trust score."
+          >
             <input type="checkbox" checked={!!fields.useTrustWeight} onChange={(e) => setField("useTrustWeight", e.target.checked)} />
-          </label>
+          </CheckboxLabel>
         </>
       ) : null}
       {active.action === "cast" ? (
         <>
-          <label className={fieldLabel}>
-            <Help text="The id returned when the vote was created. Required.">
-              <span>Vote ID</span>
-            </Help>
+          <FieldLabel
+            className={fieldLabel}
+            label={<><span>Vote ID</span></>}
+            help="The id returned when the vote was created. Required."
+          >
             <input value={fields.voteId ?? ""} onChange={(e) => setField("voteId", e.target.value)} placeholder="vote id returned by Create a vote" className={fieldInput} />
-          </label>
-          <label className={fieldLabel}>
-            <Help text="The option to choose, such as yes or no. Required.">
-              <span>Choice</span>
-            </Help>
+          </FieldLabel>
+          <FieldLabel
+            className={fieldLabel}
+            label={<><span>Choice</span></>}
+            help="The option to choose, such as yes or no. Required."
+          >
             <input value={fields.choice ?? ""} onChange={(e) => setField("choice", e.target.value)} placeholder="yes" className={fieldInput} />
-          </label>
-          <label className={fieldLabel}>
-            <Help text="Agent that casts the vote. Optional; leave empty to vote as your own seat.">
-              <span>Agent ID (optional)</span>
-            </Help>
+          </FieldLabel>
+          <FieldLabel
+            className={fieldLabel}
+            label={<><span>Agent ID (optional)</span></>}
+            help="Agent that casts the vote. Optional; leave empty to vote as your own seat."
+          >
             <input value={fields.agentId ?? ""} onChange={(e) => setField("agentId", e.target.value)} placeholder="agent-id" className={fieldInput} />
-          </label>
+          </FieldLabel>
         </>
       ) : null}
       {active.action === "message" ? (
         <>
-          <label className={fieldLabel}>
-            <Help text="Name of the agent to message. Required. The agent must already share an intersection with this seat.">
-              <span>Agent name</span>
-            </Help>
+          <FieldLabel
+            className={fieldLabel}
+            label={<><span>Agent name</span></>}
+            help="Name of the agent to message. Required. The agent must already share an intersection with this seat."
+          >
             <input value={fields.agent ?? ""} onChange={(e) => setField("agent", e.target.value)} placeholder="agent name" className={fieldInput} />
-          </label>
-          <label className={fieldLabel}>
-            <Help text="Message text to send to the agent. Required.">
-              <span>Message</span>
-            </Help>
+          </FieldLabel>
+          <FieldLabel
+            className={fieldLabel}
+            label={<><span>Message</span></>}
+            help="Message text to send to the agent. Required."
+          >
             <textarea rows={3} value={fields.content ?? ""} onChange={(e) => setField("content", e.target.value)} placeholder="Write a message…" className={fieldInput} />
-          </label>
+          </FieldLabel>
           <p className="mt-2 text-xs text-ink-soft">
             This needs an existing intersection with the agent. A fresh pod has none, so the door returns NOT_FOUND until one exists.
           </p>
         </>
       ) : null}
       {active.action === "decisions" ? (
-        <label className={fieldLabel}>
-          <Help text="Thread id to read the decision trail for. Required.">
-            <span>Thread ID</span>
-          </Help>
+        <FieldLabel
+          className={fieldLabel}
+          label={<><span>Thread ID</span></>}
+          help="Thread id to read the decision trail for. Required."
+        >
           <input value={fields.thread ?? ""} onChange={(e) => setField("thread", e.target.value)} placeholder="PUB-..." className={fieldInput} />
-        </label>
+        </FieldLabel>
       ) : null}
       {active.action === "enter" || active.action === "links" ? (
         <p className="mt-3 text-xs text-ink-soft">

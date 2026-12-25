@@ -45,13 +45,14 @@ export default function Terms() {
         approve their writes.
       </P>
       <P>
-        <strong>No data collection by the project.</strong> The dashboard
-        does not send your tokens or your brain data anywhere. Your pod
-        and your own infrastructure are governed by your own deployment.
+        <strong>No data collection by the project.</strong> The project
+        does not collect your tokens or brain data for itself. The dashboard
+        sends them only to your pod and the Pages Functions you deploy; your
+        deployment is governed by your own infrastructure.
       </P>
       <P>
-        The upstream license and its supplemental terms are in the repo's
-        LEGAL.md. This page is a plain summary, not legal advice.
+        The MIT license is in LICENSE; the project's governance notes and
+        disclosures are in LEGAL.md. This page is a plain summary, not legal advice.
       </P>
     </Page>
   );

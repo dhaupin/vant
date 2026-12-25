@@ -25,7 +25,7 @@ description: One-liner memory for hobbyists and solo devs - copy, paste, and you
 
 ## One minute: give your project a memory
 
-In your project folder:
+Install once with `npm install -g vant-os`, or see [Install](/vant/getting-started/install) for Docker and source options. Then in your project folder:
 
 ```bash
 vant memory learn todos/login-page "ship the login page, then the settings page"

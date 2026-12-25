@@ -3,6 +3,7 @@ import { exec } from "../../api";
 import { useOperatorSeat } from "../../frame/conn";
 import { Help } from "../../frame/Tooltip";
 import { actionErrorText, actionResult, type ActionResult } from "../../lib/action-result";
+import { CheckboxLabel, FieldLabel } from "../../frame/FieldLabel";
 
 /**
  * Guided C3 brain stack, geometry, and evolution controls.
@@ -580,10 +581,11 @@ export function BrainStackPanel({
 
       {active ? (
         <>
-          <label className={FIELD_LABEL}>
-            <Help text="Choose a brain stack or evolution action. Write actions ask for review and confirmation.">
-              <span>Action</span>
-            </Help>
+          <FieldLabel
+            className={FIELD_LABEL}
+            label={<><span>Action</span></>}
+            help="Choose a brain stack or evolution action. Write actions ask for review and confirmation."
+          >
             <select
               value={active.action}
               onChange={(event) => {
@@ -600,19 +602,20 @@ export function BrainStackPanel({
                 </option>
               ))}
             </select>
-          </label>
+          </FieldLabel>
 
           {active.action === "stack" ? (
-            <label className="mt-3 flex items-center gap-2 text-xs text-ink-soft">
-              <Help text="When checked, waits for the brain state to load before answering.">
-                <span>Wait for state load before returning</span>
-              </Help>
+            <CheckboxLabel
+              className="mt-3 flex items-center gap-2 text-xs text-ink-soft"
+              label={<><span>Wait for state load before returning</span></>}
+              help="When checked, waits for the brain state to load before answering."
+            >
               <input
                 type="checkbox"
                 checked={fields.wait === "true"}
                 onChange={(event) => setField("wait", event.target.checked ? "true" : "")}
               />
-            </label>
+            </CheckboxLabel>
           ) : null}
 
           {active.action === "switch" ||
@@ -620,10 +623,11 @@ export function BrainStackPanel({
           active.action === "attend" ||
           active.action === "connections" ? (
             <>
-              <label className={FIELD_LABEL}>
-                <Help text="Name of the brain for this action. Required.">
-                  <span>Brain name</span>
-                </Help>
+              <FieldLabel
+                className={FIELD_LABEL}
+                label={<><span>Brain name</span></>}
+                help="Name of the brain for this action. Required."
+              >
                 <input
                   value={fields.name ?? fields.brain ?? ""}
                   onChange={(event) =>
@@ -632,12 +636,13 @@ export function BrainStackPanel({
                   placeholder="brain-name"
                   className={FIELD_INPUT}
                 />
-              </label>
+              </FieldLabel>
               {active.action === "push" ? (
-                <label className={FIELD_LABEL}>
-                  <Help text="Whether the target brain is private or public.">
-                    <span>Brain type</span>
-                  </Help>
+                <FieldLabel
+                  className={FIELD_LABEL}
+                  label={<><span>Brain type</span></>}
+                  help="Whether the target brain is private or public."
+                >
                   <select
                     value={fields.type ?? "private"}
                     onChange={(event) => setField("type", event.target.value)}
@@ -646,13 +651,14 @@ export function BrainStackPanel({
                     <option value="private">private</option>
                     <option value="public">public</option>
                   </select>
-                </label>
+                </FieldLabel>
               ) : null}
               {active.action === "attend" ? (
-                <label className={FIELD_LABEL}>
-                  <Help text="Attention score from 0 to 1. Required.">
-                    <span>Attention score (0 to 1)</span>
-                  </Help>
+                <FieldLabel
+                  className={FIELD_LABEL}
+                  label={<><span>Attention score (0 to 1)</span></>}
+                  help="Attention score from 0 to 1. Required."
+                >
                   <input
                     value={fields.score ?? ""}
                     onChange={(event) => setField("score", event.target.value)}
@@ -660,13 +666,14 @@ export function BrainStackPanel({
                     placeholder="0.5"
                     className={FIELD_INPUT}
                   />
-                </label>
+                </FieldLabel>
               ) : null}
               {active.action === "connections" ? (
-                <label className={FIELD_LABEL}>
-                  <Help text="How deep to walk connections, from 1 to 10. Optional; defaults to 2.">
-                    <span>Depth (1 to 10, default 2)</span>
-                  </Help>
+                <FieldLabel
+                  className={FIELD_LABEL}
+                  label={<><span>Depth (1 to 10, default 2)</span></>}
+                  help="How deep to walk connections, from 1 to 10. Optional; defaults to 2."
+                >
                   <input
                     value={fields.depth ?? ""}
                     onChange={(event) => setField("depth", event.target.value)}
@@ -674,7 +681,7 @@ export function BrainStackPanel({
                     placeholder="2"
                     className={FIELD_INPUT}
                   />
-                </label>
+                </FieldLabel>
               ) : null}
             </>
           ) : null}
@@ -684,35 +691,38 @@ export function BrainStackPanel({
           active.action === "geoStore" ? (
             <>
               {active.action !== "geoStore" && active.action !== "geoList" ? (
-                <label className={FIELD_LABEL}>
-                  <Help text="Geometry barcode to load, shaped like 9-NNNNN-NNNNN-N. Required.">
-                    <span>Barcode</span>
-                  </Help>
+                <FieldLabel
+                  className={FIELD_LABEL}
+                  label={<><span>Barcode</span></>}
+                  help="Geometry barcode to load, shaped like 9-NNNNN-NNNNN-N. Required."
+                >
                   <input
                     value={fields.barcode ?? ""}
                     onChange={(event) => setField("barcode", event.target.value)}
                     placeholder="9-NNNNN-NNNNN-N"
                     className={FIELD_INPUT}
                   />
-                </label>
+                </FieldLabel>
               ) : null}
               {active.action === "geoStore" ? (
                 <>
-                  <label className={FIELD_LABEL}>
-                    <Help text="Key for the geometry data entry. Required.">
-                      <span>Data key</span>
-                    </Help>
+                  <FieldLabel
+                    className={FIELD_LABEL}
+                    label={<><span>Data key</span></>}
+                    help="Key for the geometry data entry. Required."
+                  >
                     <input
                       value={fields.key ?? ""}
                       onChange={(event) => setField("key", event.target.value)}
                       placeholder="key"
                       className={FIELD_INPUT}
                     />
-                  </label>
-                  <label className={FIELD_LABEL}>
-                    <Help text="JSON object to store at a geometric address. Required.">
-                      <span>Data (JSON object)</span>
-                    </Help>
+                  </FieldLabel>
+                  <FieldLabel
+                    className={FIELD_LABEL}
+                    label={<><span>Data (JSON object)</span></>}
+                    help="JSON object to store at a geometric address. Required."
+                  >
                     <textarea
                       rows={5}
                       value={fields.data ?? ""}
@@ -721,40 +731,43 @@ export function BrainStackPanel({
                       spellCheck={false}
                       className={`${FIELD_INPUT} font-mono text-xs`}
                     />
-                  </label>
+                  </FieldLabel>
                 </>
               ) : null}
-              <label className={FIELD_LABEL}>
-                <Help text="Brain to use. Optional; leave blank to use the current brain.">
-                  <span>Brain name (optional, uses current)</span>
-                </Help>
+              <FieldLabel
+                className={FIELD_LABEL}
+                label={<><span>Brain name (optional, uses current)</span></>}
+                help="Brain to use. Optional; leave blank to use the current brain."
+              >
                 <input
                   value={fields.brain ?? ""}
                   onChange={(event) => setField("brain", event.target.value)}
                   placeholder="brain-name"
                   className={FIELD_INPUT}
                 />
-              </label>
+              </FieldLabel>
             </>
           ) : null}
 
           {active.action === "discover" ? (
             <>
-              <label className={FIELD_LABEL}>
-                <Help text="Topic or question to discover agents or skills about. Required.">
-                  <span>Topic or query</span>
-                </Help>
+              <FieldLabel
+                className={FIELD_LABEL}
+                label={<><span>Topic or query</span></>}
+                help="Topic or question to discover agents or skills about. Required."
+              >
                 <input
                   value={fields.query ?? ""}
                   onChange={(event) => setField("query", event.target.value)}
                   placeholder="What do you want to know about?"
                   className={FIELD_INPUT}
                 />
-              </label>
-              <label className={FIELD_LABEL}>
-                <Help text="What to discover: agents, skills, or all.">
-                  <span>Discover type</span>
-                </Help>
+              </FieldLabel>
+              <FieldLabel
+                className={FIELD_LABEL}
+                label={<><span>Discover type</span></>}
+                help="What to discover: agents, skills, or all."
+              >
                 <select
                   value={fields.type ?? "all"}
                   onChange={(event) => setField("type", event.target.value)}
@@ -764,40 +777,43 @@ export function BrainStackPanel({
                   <option value="agents">agents</option>
                   <option value="skills">skills</option>
                 </select>
-              </label>
+              </FieldLabel>
             </>
           ) : null}
 
           {active.action === "link" ? (
             <>
               <div className="grid gap-3 sm:grid-cols-2">
-                <label className={FIELD_LABEL}>
-                  <Help text="Source brain or concept for the link. Required.">
-                    <span>From</span>
-                  </Help>
+                <FieldLabel
+                  className={FIELD_LABEL}
+                  label={<><span>From</span></>}
+                  help="Source brain or concept for the link. Required."
+                >
                   <input
                     value={fields.from ?? ""}
                     onChange={(event) => setField("from", event.target.value)}
                     placeholder="Source brain or concept"
                     className={FIELD_INPUT}
                   />
-                </label>
-                <label className={FIELD_LABEL}>
-                  <Help text="Target brain or concept for the link. Required.">
-                    <span>To</span>
-                  </Help>
+                </FieldLabel>
+                <FieldLabel
+                  className={FIELD_LABEL}
+                  label={<><span>To</span></>}
+                  help="Target brain or concept for the link. Required."
+                >
                   <input
                     value={fields.to ?? ""}
                     onChange={(event) => setField("to", event.target.value)}
                     placeholder="Target brain or concept"
                     className={FIELD_INPUT}
                   />
-                </label>
+                </FieldLabel>
               </div>
-              <label className={FIELD_LABEL}>
-                <Help text="Kind of link to record between the two items.">
-                  <span>Link type</span>
-                </Help>
+              <FieldLabel
+                className={FIELD_LABEL}
+                label={<><span>Link type</span></>}
+                help="Kind of link to record between the two items."
+              >
                 <select
                   value={fields.type ?? "relates"}
                   onChange={(event) => setField("type", event.target.value)}
@@ -808,16 +824,17 @@ export function BrainStackPanel({
                   <option value="builds">builds</option>
                   <option value="alternatives">alternatives</option>
                 </select>
-              </label>
+              </FieldLabel>
             </>
           ) : null}
 
           {active.action === "share" || active.action === "evolutionInsight" ? (
             <>
-              <label className={FIELD_LABEL}>
-                <Help text={active.action === "share" ? "Insight text to share with the brain. Required." : "Evolution insight text to record. Required."}>
-                  <span>{active.action === "share" ? "Insight to share" : "Evolution insight"}</span>
-                </Help>
+              <FieldLabel
+                className={FIELD_LABEL}
+                label={<><span>{active.action === "share" ? "Insight to share" : "Evolution insight"}</span></>}
+                help={active.action === "share" ? "Insight text to share with the brain. Required." : "Evolution insight text to record. Required."}
+              >
                 <textarea
                   rows={4}
                   value={fields.insight ?? ""}
@@ -825,48 +842,51 @@ export function BrainStackPanel({
                   placeholder="Write the insight"
                   className={FIELD_INPUT}
                 />
-              </label>
+              </FieldLabel>
               {active.action === "share" ? (
                 <>
-                  <label className={FIELD_LABEL}>
-                    <Help text="Agent that shared the insight. Optional; detected from the seat when blank.">
-                      <span>Source agent (optional)</span>
-                    </Help>
+                  <FieldLabel
+                    className={FIELD_LABEL}
+                    label={<><span>Source agent (optional)</span></>}
+                    help="Agent that shared the insight. Optional; detected from the seat when blank."
+                  >
                     <input
                       value={fields.source ?? ""}
                       onChange={(event) => setField("source", event.target.value)}
                       placeholder="auto-detected when blank"
                       className={FIELD_INPUT}
                     />
-                  </label>
-                  <label className={FIELD_LABEL}>
-                    <Help text="Comma-separated tags for the shared insight. Optional.">
-                      <span>Tags (optional, comma separated)</span>
-                    </Help>
+                  </FieldLabel>
+                  <FieldLabel
+                    className={FIELD_LABEL}
+                    label={<><span>Tags (optional, comma separated)</span></>}
+                    help="Comma-separated tags for the shared insight. Optional."
+                  >
                     <input
                       value={fields.tags ?? ""}
                       onChange={(event) => setField("tags", event.target.value)}
                       placeholder="review, memory"
                       className={FIELD_INPUT}
                     />
-                  </label>
+                  </FieldLabel>
                 </>
               ) : null}
             </>
           ) : null}
 
           {active.action === "evolutionStart" ? (
-            <label className={FIELD_LABEL}>
-              <Help text="Id for the new evolution session. Optional; the pod generates one when blank.">
-                <span>Session ID (optional)</span>
-              </Help>
+            <FieldLabel
+              className={FIELD_LABEL}
+              label={<><span>Session ID (optional)</span></>}
+              help="Id for the new evolution session. Optional; the pod generates one when blank."
+            >
               <input
                 value={fields.sessionId ?? ""}
                 onChange={(event) => setField("sessionId", event.target.value)}
                 placeholder="auto-generated when blank"
                 className={FIELD_INPUT}
               />
-            </label>
+            </FieldLabel>
           ) : null}
 
           {active.action === "evolutionEnd" ? (

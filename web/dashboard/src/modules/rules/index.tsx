@@ -4,6 +4,7 @@ import { Refusal } from "../../frame/Refusal";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery } from "../../frame/conn";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
 import { Help } from "../../frame/Tooltip";
+import { FieldLabel } from "../../frame/FieldLabel";
 
 /**
  * Module: rules. Read-only view of the pod's rule settings plus a test form
@@ -254,10 +255,11 @@ function EvaluateForm({ enabled }: { enabled: boolean }) {
       ) : (
         <>
           <div className="mt-3 grid gap-2">
-            <label className="text-xs text-ink-soft">
-              <Help text="The operation name to test, for example read or exec. Enter the same name the pod would see for a real call.">
-                Operation
-              </Help>
+            <FieldLabel
+              className="text-xs text-ink-soft"
+              label={<>Operation</>}
+              help="The operation name to test, for example read or exec. Enter the same name the pod would see for a real call."
+            >
               <input
                 value={operation}
                 onChange={(e) => setOperation(e.target.value)}
@@ -265,11 +267,12 @@ function EvaluateForm({ enabled }: { enabled: boolean }) {
                 spellCheck={false}
                 className="mt-1 w-full min-w-0 rounded border border-line bg-paper px-2 py-1.5 font-mono text-sm text-ink"
               />
-            </label>
-            <label className="text-xs text-ink-soft">
-              <Help text="Optional JSON object with extra context for the rule check, such as a scope. Leave it blank when the operation has no context.">
-                Context (optional JSON object)
-              </Help>
+            </FieldLabel>
+            <FieldLabel
+              className="text-xs text-ink-soft"
+              label={<>Context (optional JSON object)</>}
+              help="Optional JSON object with extra context for the rule check, such as a scope. Leave it blank when the operation has no context."
+            >
               <textarea
                 value={context}
                 onChange={(e) => setContext(e.target.value)}
@@ -278,7 +281,7 @@ function EvaluateForm({ enabled }: { enabled: boolean }) {
                 spellCheck={false}
                 className="mt-1 w-full min-w-0 rounded border border-line bg-paper px-2 py-1.5 font-mono text-xs text-ink"
               />
-            </label>
+            </FieldLabel>
           </div>
           {formError ? (
             <p role="alert" className="mt-2 break-words text-sm text-err">

@@ -3,6 +3,7 @@ import { exec } from "../../api";
 import { useOperatorSeat } from "../../frame/conn";
 import { Help } from "../../frame/Tooltip";
 import { actionErrorText, actionResult, type ActionResult } from "../../lib/action-result";
+import { FieldLabel } from "../../frame/FieldLabel";
 
 /**
  * Guided C3 note controls for the existing Brains page.
@@ -354,10 +355,11 @@ export function NoteFilesPanel({
 
       {active ? (
         <>
-          <label className={FIELD_LABEL}>
-            <Help text="Choose the note action. Some actions need an operator seat and ask for review.">
-              <span>Action</span>
-            </Help>
+          <FieldLabel
+            className={FIELD_LABEL}
+            label={<><span>Action</span></>}
+            help="Choose the note action. Some actions need an operator seat and ask for review."
+          >
             <select
               value={active.action}
               onChange={(event) => {
@@ -374,20 +376,21 @@ export function NoteFilesPanel({
                 </option>
               ))}
             </select>
-          </label>
+          </FieldLabel>
 
           {active.action === "read" || active.action === "save" ? (
-            <label className={FIELD_LABEL}>
-              <Help text={active.action === "save" ? "Name of the markdown note to save. Required. An existing note with this name is replaced." : "Name of the note to read. Required; the extension is optional."}>
-                <span>{active.action === "save" ? "Note name (markdown)" : "Note name"}</span>
-              </Help>
+            <FieldLabel
+              className={FIELD_LABEL}
+              label={<><span>{active.action === "save" ? "Note name (markdown)" : "Note name"}</span></>}
+              help={active.action === "save" ? "Name of the markdown note to save. Required. An existing note with this name is replaced." : "Name of the note to read. Required; the extension is optional."}
+            >
               <input
                 value={fields.name ?? ""}
                 onChange={(event) => setField("name", event.target.value)}
                 placeholder={active.action === "save" ? "note-one" : "note-one (extension optional)"}
                 className={FIELD_INPUT}
               />
-            </label>
+            </FieldLabel>
           ) : null}
 
           {active.action === "read" ? (
@@ -399,10 +402,11 @@ export function NoteFilesPanel({
 
           {active.action === "save" ? (
             <>
-              <label className={FIELD_LABEL}>
-                <Help text="Markdown body for the note. Required. Save writes markdown only.">
-                  <span>Content (markdown)</span>
-                </Help>
+              <FieldLabel
+                className={FIELD_LABEL}
+                label={<><span>Content (markdown)</span></>}
+                help="Markdown body for the note. Required. Save writes markdown only."
+              >
                 <textarea
                   rows={8}
                   value={fields.content ?? ""}
@@ -411,7 +415,7 @@ export function NoteFilesPanel({
                   spellCheck={false}
                   className={`${FIELD_INPUT} font-mono text-xs`}
                 />
-              </label>
+              </FieldLabel>
               <p className="mt-1 text-xs text-ink-soft">
                 Save writes a markdown file in the active brain. JSON files can be read
                 here, but save writes markdown only.
@@ -421,10 +425,11 @@ export function NoteFilesPanel({
 
           {active.action === "load" ? (
             <>
-              <label className={FIELD_LABEL}>
-                <Help text="One or more note names, separated by commas or new lines. Required.">
-                  <span>Note names (comma or newline separated)</span>
-                </Help>
+              <FieldLabel
+                className={FIELD_LABEL}
+                label={<><span>Note names (comma or newline separated)</span></>}
+                help="One or more note names, separated by commas or new lines. Required."
+              >
                 <textarea
                   rows={2}
                   value={fields.brains ?? ""}
@@ -433,7 +438,7 @@ export function NoteFilesPanel({
                   spellCheck={false}
                   className={`${FIELD_INPUT} font-mono text-xs`}
                 />
-              </label>
+              </FieldLabel>
               <p className="mt-2 text-xs text-ink-soft">
                 Load reads one or more markdown notes from the active brain. One name
                 returns one result; multiple names return one slot per name.
@@ -443,17 +448,18 @@ export function NoteFilesPanel({
 
           {active.action === "remove" ? (
             <>
-              <label className={FIELD_LABEL}>
-                <Help text="Name of the brain to remove from the active stack. Required. Brain files stay on disk.">
-                  <span>Brain name</span>
-                </Help>
+              <FieldLabel
+                className={FIELD_LABEL}
+                label={<><span>Brain name</span></>}
+                help="Name of the brain to remove from the active stack. Required. Brain files stay on disk."
+              >
                 <input
                   value={fields.name ?? ""}
                   onChange={(event) => setField("name", event.target.value)}
                   placeholder="brain-name"
                   className={FIELD_INPUT}
                 />
-              </label>
+              </FieldLabel>
               <p className="mt-2 text-xs text-ink-soft">
                 This removes the brain from the active stack only. Brain files stay on
                 disk.

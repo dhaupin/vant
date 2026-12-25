@@ -31,7 +31,7 @@ Sudo works on TASKS (an id you create with `createTask(taskSpec)`), not roles - 
 ## Usage
 
 ```javascript
-const sudo = require('vant/lib/sudo');
+const sudo = require('vant-os/lib/sudo');
 
 // Check a task's scope
 const canWrite = sudo.can('my-task-id', 'write');

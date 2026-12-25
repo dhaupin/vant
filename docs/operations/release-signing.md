@@ -9,17 +9,18 @@ description: Who holds what for a release, how identity rotates when it must, ho
 
 # Release Signing and Key Custody
 
-> Vant ships with **no long-lived signing key**. Release trust comes from a short-lived identity that GitHub mints per job run, plus a registry attestation bound to the tarball digest. This page is the custody record for that identity: who holds each credential, how to rotate it, how to recover when it is lost or compromised, and what a consumer must do when it changes.
+> Vant ships with **no long-lived signing key**. Release trust comes from a short-lived identity that GitHub mints per job run, plus provenance bound to the tarball digest: the npm registry attestation for lane-published cuts, and the release's attached SLSA provenance, SBOM and cosign bundle for the 0.8.6 manual-first cut. This page is the custody record for that identity: who holds each credential, how to rotate it, how to recover when it is lost or compromised, and what a consumer must do when it changes.
 
 The cut procedure itself lives in [Release](/vant/operations/release). This page covers only custody and trust.
 
 ## The short version
 
-There is no private key to store, back up, or leak. The trust anchor is the pair `dhaupin/vant` plus `.github/workflows/release.yml`: npm accepts a publish only from that repository and that workflow file, proven by an OpenID Connect token that GitHub issues for one job run and that expires with it.
+There is no private key to store, back up, or leak. For lane-published cuts, the trust anchor is the pair `dhaupin/vant` plus `.github/workflows/release.yml`: npm accepts a publish only from that repository and that workflow file, proven by an OpenID Connect token that GitHub issues for one job run and that expires with it.
 
 - `release.yml` declares `permissions: id-token: write` and publishes with `npm publish --provenance`.
-- The npm registry records a **provenance attestation** that binds the tarball digest to the repository, the workflow file, and the commit.
-- `scripts/verify-release.cjs` refuses a cut whose attestation is missing, whose served tarball does not hash to the registry's `dist.integrity`, or whose GitHub release asset is not the same bytes.
+- For lane-published cuts, the npm registry records a **provenance attestation** that binds the tarball digest to the repository, the workflow file, and the commit.
+- The 0.8.6 hand publish happens outside GitHub OIDC, so npm records no registry attestation for it. The tag lane packs the registry-served tarball, attests it in GitHub Actions, and attaches the SLSA provenance, SBOM and cosign bundle to the release.
+- `scripts/verify-release.cjs` refuses a cut whose npm registry attestation is missing by default; only the 0.8.6 cut passes `--allow-missing-npm-attestation`, which relaxes that one check while still verifying registry latest, the served tarball's `dist.integrity`, the full tarball ladder, and the GitHub release asset. It refuses any tarball that does not hash to `dist.integrity` or any release asset that is not the same bytes.
 
 A consequence worth stating plainly: **key rotation for a release is credential rotation plus a settings change.** No consumer re-pins a public key, because no public key exists (see [Known gaps](#known-gaps)).
 
@@ -29,7 +30,7 @@ A consequence worth stating plainly: **key rotation for a release is credential 
 |-------|-----------|--------------------------|
 | the tag matches the packaged version | `release.yml` gate | `node -p "require('./package.json').version"` and `git tag --points-at HEAD` |
 | the registry serves this version | `verify-release.cjs --npm` | `npm view vant-os@0.8.6 version` |
-| an attestation exists for the tarball | `verify-release.cjs --npm` | `npm view vant-os@0.8.6 dist.attestations` |
+| a provenance bundle exists for the tarball | `release.yml` verify and `vant verify` | 0.8.6: download `vant-os-0.8.6.tgz.provenance.json`, `.sbom.json`, and `.sigstore.json` from the release; later cuts also carry `npm view vant-os@<version> dist.attestations` |
 | the served bytes match the registry metadata | `verify-release.cjs --npm` | `npm pack vant-os@0.8.6` then compare with `npm view vant-os@0.8.6 dist.integrity` |
 | the GitHub release carries the same bytes | `verify-release.cjs --gh --asset` | download the asset, `sha512sum` it against `dist.integrity` |
 | the source tarball matches the release commit | `verify-release.cjs --gh` | `git archive` of the tag commit |
@@ -97,8 +98,10 @@ Trigger: a compromised collaborator account, a lost laptop with a live GitHub se
 
 Every recovery path starts with the same measurement, and it never starts with deleting a tag. A tag is the key the release object and its asset hang on, and `verify-release.cjs` judges the tag's commit.
 
+For 0.8.6, add `--allow-missing-npm-attestation` to the npm leg; omit it for later versions.
+
 ```bash
-node scripts/verify-release.cjs --npm --version 0.8.6
+node scripts/verify-release.cjs --npm --version 0.8.6 --allow-missing-npm-attestation
 node scripts/verify-release.cjs --gh --tag v0.8.6 --asset vant-os-0.8.6.tgz
 ```
 
@@ -147,7 +150,7 @@ Nothing, in the normal case. A consumer holds no Vant public key, so a rotation 
 - `vant verify` checks the artifact digest against the provenance statement, the SBOM checksum, and the cosign bundle certificate identity. Run `cosign verify-blob --bundle <bundle> <tarball>` when you also need the signature mathematics and Rekor proof checked offline.
 - For a source checkout, `git verify-tag` is **not** part of this chain: tags are not signed today (see [Known gaps](#known-gaps)).
 
-When an attestation is missing, treat the version as unverified. That is the one signal this page asks a consumer to act on.
+When a version carries no provenance bundle in its release, or a later lane-published version carries no npm registry attestation, treat the version as unverified. For 0.8.6, verify the release's attached SLSA provenance, SBOM and cosign bundle; the hand publish has no npm registry attestation. That is the one signal this page asks a consumer to act on.
 
 ## Known gaps
 
@@ -159,6 +162,6 @@ These are real and are named here instead of being written around. Each is a tra
 | older cuts lack provenance files | A release cut before vant#539 may lack `.provenance.json`, `.sbom.json`, and `.sigstore.json`. `verify-only` warns on those cuts; `vant verify` checks them on lane cuts | vant#539 |
 | advisory publication is GitHub-only | Published advisories live in GitHub Security Advisories and `CHANGELOG.md`. There is no separate mailing list or feed | vant#572 |
 | recovery codes are undocumented | where the npm account's recovery codes are stored is not recorded in this repository | owner decision |
-| the maiden cut may carry no attestation | `0.8.6` is the manual-first cut; its hand publish happens outside CI, so a laptop publish leaves no attestation. Check with `npm view vant-os@0.8.6 dist.attestations` and treat an empty answer as this gap, not a surprise | `MANUAL_FIRST_VERSION` in `release.yml` |
+| 0.8.6 has no npm registry attestation | `0.8.6` is the hand-published first cut; it happens outside GitHub OIDC, so npm records no registry attestation for it. The tag lane packs the registry-served tarball, generates its SLSA provenance, SBOM and cosign bundle, and attaches them to the release; verify those with `vant verify`. npm registry attestations begin with the lane-published cuts after 0.8.6 | `MANUAL_FIRST_VERSION` in `release.yml` |
 | repository protection is invisible in the tree | tag protection and branch protection are GitHub settings; this page cannot prove they are on | owner to record |
 | image verification needs the registry | `docker.yml` signs and verifies pushed image digests with cosign and build provenance, but an air-gapped consumer must verify the bundle offline with `cosign verify` | vant#539 |

@@ -118,7 +118,7 @@ Vant ships an inbound webhook receiver (`lib/webhooks.js`) and an outbound sende
 
 ## Industrial router object (not built)
 
-The industrial router object and its phase plan are recorded in [labs/prd-automation.md](../../labs/prd-automation.md). Nothing in the tree consumes it yet, and no scheduled job uses it. The first planned slice is the P1 schema; `labs/prd-automation.md` names `tests/router-schema.test.js` as its future pin, but that test is not written yet.
+The industrial router object and its phase plan are recorded in [labs/prd-automation.md](https://github.com/dhaupin/vant/blob/axolotl/labs/prd-automation.md). Nothing in the tree consumes it yet, and no scheduled job uses it. The first planned slice is the P1 schema; `labs/prd-automation.md` names `tests/router-schema.test.js` as its future pin, but that test is not written yet.
 
 ## Related
 

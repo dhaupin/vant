@@ -38,7 +38,7 @@ vant horcrux create install.svg pw --brains all       # seal the whole install
 
 With no `--brains` in a multi-brain tree the command refuses and names the brains it found, because the old behaviour (sweep every brain) minted a full-install archive wearing a brain backup's name, and a restore then wrote every unrelated project back. In a tree with exactly one brain the command proceeds and says so. `--brains all` and `--brains *` are the explicit full-install opt-in; a name list is trimmed and de-duplicated; an empty value is still a caller error.
 
-`vant snapshot` and `vant transform gather|full|backup` keep their documented full sweep: those verbs are install-wide by design, and `--brains` narrows them when you want that. `vant transform horcrux` mints a stone, so it takes the same explicit scope as `create`.
+`vant transform gather|full|backup` keep their documented full sweep: those verbs are install-wide by design, and `--brains` narrows them when you want that. `vant snapshot` defaults to one brain, the active brain or the one named by `--brain`, and `--brains all` captures every brain. `vant transform horcrux` mints a stone, so it takes the same explicit scope as `create`.
 
 ## A stone is a memory, not a keyring
 
@@ -101,10 +101,10 @@ vant horcrux drift brain.svg --max-behind 5 --json
 A host repo can gate on it directly. The receipt and the tree cannot disagree:
 
 ```yaml
-- run: npx vant horcrux drift horcrux/stone-p_pw.svg
+- run: vant horcrux drift horcrux/stone-p_pw.svg
 ```
 
-The remote URL is recorded with any credential stripped, so a token in `origin` never enters a stone.
+Run `node bin/vant.js horcrux drift horcrux/stone-p_pw.svg` from a Vant checkout when `vant` is not on PATH. The remote URL is recorded with any credential stripped, so a token in `origin` never enters a stone.
 
 ## Refresh (keep it current)
 

@@ -32,9 +32,30 @@ export function categoryOf(m: Pick<ModuleManifest, "navCategory" | "section">): 
   return m.navCategory ?? m.section;
 }
 
+/** Menu order per category: the primary rows show first (before the More
+ *  split), then the remaining rows sort by title. The registry keeps route
+ *  order; this map only sets menu presentation. */
+const MENU_ORDER: Record<NavCategoryId, readonly string[]> = {
+  observe: ["live-board", "agents", "brains", "forum", "market", "nodes", "struct-audit", "agora"],
+  work: ["work", "workbench", "chat", "organizations", "consensus", "governance", "resolution", "settlements"],
+  ops: ["status", "settings", "onboarding", "security", "audit", "tools", "guests", "users"],
+  missions: [],
+  relay: [],
+};
+
 /** The registry filtered by category - the ONLY source of a category's rows. */
 export function modulesIn(category: NavCategoryId): ModuleManifest[] {
-  return MODULES.filter((m) => categoryOf(m) === category);
+  const order = MENU_ORDER[category];
+  const rankOf = (id: string) => {
+    const index = order.indexOf(id);
+    return index === -1 ? Number.MAX_SAFE_INTEGER : index;
+  };
+  return MODULES.filter((m) => categoryOf(m) === category).sort((a, b) => {
+    const ra = rankOf(a.id);
+    const rb = rankOf(b.id);
+    if (ra !== rb) return ra - rb;
+    return a.title.localeCompare(b.title);
+  });
 }
 
 /** Root rows: categories that actually have modules (an empty category is
@@ -47,7 +68,7 @@ export function navRoot(): { id: NavCategoryId; label: string; icon: ComponentTy
 
 /** Intra-category grouping (5c): a category that outgrows ~8 visible rows
  *  gains a render-order subheader rather than another depth level. The
- *  split is deterministic (registry order), so nothing shifts between
+ *  split is deterministic (menu order), so nothing shifts between
  *  renders. */
 export const INTRA_CATEGORY_SPLIT = 8;
 

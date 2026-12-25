@@ -2,12 +2,12 @@
 /**
  * vant traveler CLI — the auditable pin through a distributed workflow.
  *
- *   node bin/traveler.js open   [--from <station>] [--title <t>] [--data <key=val>]...
- *   node bin/traveler.js hop    <id|latest> --op <op> --by <station> [--detail <k=v>]... [--file <path>]
- *   node bin/traveler.js status <id|latest>                      (ISO 8.5.2 trace)
- *   node bin/traveler.js ledger [<id|tr/x|latest>] [--json]       (the lineage view, gaps named)
- *   node bin/traveler.js audit  <id|latest>                      (the auditor's copy)
- *   node bin/traveler.js finger [--file <path>]                      (one-line: current traveler; --file lands a handed-off packet here)
+ *   vant traveler open   [--from <station>] [--title <t>] [--data <key=val>]...
+ *   vant traveler hop    <id|latest> --op <op> --by <station> [--detail <k=v>]... [--file <path>]
+ *   vant traveler status <id|latest>                      (ISO 8.5.2 trace)
+ *   vant traveler ledger [<id|tr/x|latest>] [--json]       (the lineage view, gaps named)
+ *   vant traveler audit  <id|latest>                      (the auditor's copy)
+ *   vant traveler finger [--file <path>]                      (one-line: current traveler; --file lands a handed-off packet here)
  *
  * The traveler is the job envelope that rides station-to-station:
  * immutable, append-only ledger, content-addressed (any edit = a new
@@ -313,7 +313,7 @@ function main() {
         }
         return;
     }
-    console.log('usage: node bin/traveler.js open|hop|attach|carry|replay|status|ledger|audit|verify|finger  (the auditable pin + certified letter, ISO 8.5.2)');
+    console.log('Usage: vant traveler open|hop|attach|carry|replay|status|ledger|audit|verify|finger  (the auditable pin + certified letter, ISO 8.5.2)');
     if (args[0] && !/^(-h|--help|help)$/.test(args[0])) process.exitCode = 2;
 }
 

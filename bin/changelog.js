@@ -19,7 +19,7 @@ const DEFAULT_LIMIT = 20;
  * Get git log since tag
  */
 function getLog(since = null, limit = DEFAULT_LIMIT) {
-    const args = ['log', `'--pretty=format:%H---%s---%an---%aI'`, `-n`, Math.min(Math.max(parseInt(limit) || DEFAULT_LIMIT, 1), 100)];
+    const args = ['log', '--pretty=format:%H---%s---%an---%aI', '-n', Math.min(Math.max(parseInt(limit) || DEFAULT_LIMIT, 1), 100)];
     if (since) {
         vaf.check(since, {type: 'string', name: 'since', maxLength: 20});
         if (/[^a-zA-Z0-9._-]/.test(since)) throw new Error('Invalid since'); args.push(since + '..HEAD');
@@ -95,6 +95,21 @@ function main() {
     // `vant changelog --since X` silently rendered the unfiltered log (the
     // same shape fixed in bin/watch.js and bin/summary.js, pass 93).
     const args = process.argv.slice(2);
+    if (args.includes('-h') || args.includes('--help')) {
+        console.log(`
+Vant Changelog - generate a changelog from git history
+
+Usage:
+  vant changelog [options]
+
+Options:
+  --since <ref>      Only commits after <ref> (for example v0.7.0)
+  --format <mode>    markdown (default) or short
+  --limit <n>        Maximum commits, 1-100 (default: 20)
+  -h, --help         Show this help
+`);
+        process.exit(0);
+    }
     let since = null;
     let format = 'markdown';
     let limit = DEFAULT_LIMIT;

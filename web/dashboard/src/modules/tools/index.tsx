@@ -10,6 +10,7 @@ import {
 import { Refusal } from "../../frame/Refusal";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
 import { Help } from "../../frame/Tooltip";
+import { FieldLabel } from "../../frame/FieldLabel";
 import { ToolCall, type ToolRisk } from "../../frame/ToolCall";
 
 /**
@@ -399,11 +400,12 @@ export function ToolsExplorer({
   return (
     <div data-testid="tools-explorer">
       <div className="mt-4 rounded-lg border border-line bg-surface p-4">
-        <label htmlFor="tools-filter" className="text-xs font-medium text-ink-soft">
-          <Help text="Filter the pod's action list by tool name or description. The list stays the pod's full catalog; the filter only narrows what you see.">
-            Find a tool
-          </Help>
-        </label>
+        <FieldLabel
+          htmlFor="tools-filter"
+          className="text-xs font-medium text-ink-soft"
+          label="Find a tool"
+          help="Filter the pod's action list by tool name or description. The list stays the pod's full catalog; the filter only narrows what you see."
+        />
         <input
           id="tools-filter"
           type="search"

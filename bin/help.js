@@ -12,7 +12,7 @@ const COMMANDS = {
     // Core
     init: {
         desc: 'First five minutes - config.ini, .env, operator grant, cheatsheet',
-        usage: 'vant init [--yes]',
+        usage: 'vant init [--yes] [-h|--help]',
         detail: 'Non-interactive by default when stdin is not a terminal (agents).\nSee: docs/getting-started/quick-start'
     },
     qc: {
@@ -39,8 +39,9 @@ const COMMANDS = {
         usage: 'vant health [--json] [--sweep]'
     },
     load: {
-        desc: 'Load brain files (md, json, yaml, ini, txt)',
-        usage: 'vant load [--version <ver>] [--latest]'
+        desc: 'Load brain files (md, json, yaml, yml, txt)',
+        usage: 'vant load [name]',
+        detail: 'Pass a name such as public or private to load models/<name>.\nSee: vant load --help'
     },
     run: {
         desc: 'Quickstart stub - use vant start or vant node',
@@ -49,8 +50,9 @@ const COMMANDS = {
     
     // Info
     test: {
-        desc: 'Run build tests',
-        usage: 'vant test'
+        desc: 'Legacy test runner (smoke, core, full modes)',
+        usage: 'vant test [smoke|core|full]',
+        detail: 'Smoke is the default mode. Use node tests/run-all.js for the full wall.\nSee: docs/reference/cli'
     },
     'test-all': {
         desc: '17-check CLI self-test (health/search/islands/lib exports)',
@@ -79,15 +81,17 @@ const COMMANDS = {
     },
     changelog: {
         desc: 'View recent changes',
-        usage: 'vant changelog'
+        usage: 'vant changelog [--since <ref>] [--format markdown|short] [--limit <n>]',
+        detail: 'Show git history as markdown or short entries (default 20 commits).\nSee: vant changelog --help'
     },
     summary: {
-        desc: 'Session summary - memory, state, stats',
-        usage: 'vant summary'
+        desc: 'Session summary from the active brain',
+        usage: 'vant summary [-j|--json]'
     },
     watch: {
         desc: 'Monitor GitHub for changes (poll)',
-        usage: 'vant watch [--interval <seconds>] [--daemon]'
+        usage: 'vant watch [--interval <seconds>] [--daemon]',
+        detail: 'Poll every 60 seconds by default; --daemon writes .vant-watch.pid.\nSee: vant watch --help'
     },
     help: {
         desc: 'Show this help message',
@@ -96,8 +100,9 @@ const COMMANDS = {
     
     // Maintenance
     setup: {
-        desc: 'Interactive setup wizard',
-        usage: 'vant setup'
+        desc: 'Interactive config wizard (config.ini; no secrets)',
+        usage: 'vant setup',
+        detail: 'Writes config.ini with the GitHub repo and optional transport.\nSecrets stay in environment variables. See: vant setup --help'
     },
     update: {
         desc: 'Check for new Vant releases',
@@ -105,7 +110,8 @@ const COMMANDS = {
     },
     rate: {
         desc: 'Show or reset Vant\'s local QoS rate limiter',
-        usage: 'vant rate [status|reset <clientId>]'
+        usage: 'vant rate [status|s|-s|--status] [reset <clientId>]',
+        detail: 'Show the local limiter or reset one client (reset alias: r).\nSee: vant rate --help'
     },
     bump: {
         desc: 'Bump version, commit the change, and tag a release',
@@ -133,18 +139,20 @@ See: docs/reference/locks`
     // Integrations
     server: {
         desc: 'HTTP/HTTPS server with security chain',
-        usage: 'vant server [--port <port>] [--host <host>] [--cert <path>] [--key <path>]',
+        usage: 'vant server [--port <port>] [--host <host>] [--cert <path>] [--key <path>] [--insecure] [--auth]',
         detail: `Run Vant HTTP/HTTPS server.
 
 Options:
   -p, --port <port>    Server port (default: 3456)
   -H, --host <host>    Bind address (default: 127.0.0.1)
   -c, --cert <path>    TLS certificate path
-  -k, --key <path>    TLS key path
-  -i, --insecure      Allow HTTP (dev only)
-  -a, --auth          Require API key
+  -k, --key <path>     TLS key path
+  -i, --insecure       Allow plaintext HTTP off loopback (explicit opt-in)
+  -a, --auth           Require API key in the x-api-key header
 
-Set VANT_API_KEY to require authentication.
+Set VANT_AUTH_KEY for the API key, then require auth with --auth or
+VANT_SERVER_AUTH_REQUIRED=1 (VANT_API_KEY is a deprecated alias).
+Clients send the key in the x-api-key header.
 See: vant server --help`,
     },
     mcp: {
@@ -159,12 +167,14 @@ mcp.apiKey or VANT_AUTH_KEY (VANT_API_KEY and VANT_MCP_API_KEY are deprecated al
         desc: 'Run as persistent node (MCP door and/or opt-in polling)',
         usage: 'vant node [--mcp] [--mcp-port <port>] [--enable-polling] [--poll-interval <sec>]',
         detail: `Run Vant as persistent node.
-Polling is opt-in and intended for self-hosted GitLab/Gitea; on GitHub.com
-use vant sync. Set VANT_GITHUB_REPO and VANT_GITHUB_TOKEN.
+The MCP flag --mcp-port sets the port (default 3457); VANT_MCP_BIND sets the
+bind address. Polling is opt-in and intended for self-hosted GitLab/Gitea;
+on GitHub.com use vant sync.
+Set VANT_GITHUB_REPO and VANT_GITHUB_TOKEN for polling.
 See: vant node --help`
     },
     bot: {
-        desc: 'Run Telegram bot',
+        desc: 'Run the Telegram polling bot (needs TELEGRAM_BOT_TOKEN)',
         usage: 'vant bot'
     },
     
@@ -243,7 +253,7 @@ See: vant node --help`
     },
     repos: {
         desc: 'Mount external repositories',
-        usage: 'vant repos --list|--mount|--pull',
+        usage: 'vant repos --list|--mount <name>|--unmount <name>|--pull|--register <name> <url>',
         detail: 'Register and mount external repos.\nSee: vant repos --help'
     },
     hybrid: {
@@ -263,13 +273,13 @@ See: vant node --help`
     },
     boot: {
         desc: 'Ghost boot from stego image',
-        usage: 'vant boot --image <url>',
-        detail: 'Zero-config boot from image URL.\nSee: vant boot --help'
+        usage: 'vant boot [--image <url|path>] [--decrypt <password>] [--force]',
+        detail: 'Zero-config boot from an image URL, local backup, or DEFAULT_BOOT_URL.\nSee: vant boot --help'
     },
     prune: {
-        desc: 'Prune brain to LTC',
-        usage: 'vant prune [--dry-run|--force]',
-        detail: 'Generate LTC (Less Than Context).\nSee: vant prune --help'
+        desc: 'Prune old or stale brain files',
+        usage: 'vant prune [--dry-run|--force|--list|--stats] [--stale-days=<n>]',
+        detail: 'Preview unless --force or prune.autoClean is true.\nSee: vant prune --help'
     },
     islands: {
         desc: 'Componentized brain boot',
@@ -278,7 +288,7 @@ See: vant node --help`
     },
     validate: {
         desc: 'Validate schema + audit + circuits',
-        usage: 'vant validate --check',
+        usage: 'vant validate --check|--schema|--ledger|--circuits',
         detail: 'Full validation suite.\nSee: vant validate --help'
     },
     compress: {
@@ -287,9 +297,9 @@ See: vant node --help`
         detail: 'Compress brain files into lossless .vpatch envelopes.'
     },
     docs: {
-        desc: 'Docs build and local preview',
+        desc: 'Stamp docs version or serve docs locally',
         usage: 'vant docs [build|serve]',
-        detail: 'Build docs for release or serve locally.'
+        detail: 'build stamps the package version into docs frontmatter; serve runs docsify. The docs site builds in CI.\nSee: vant docs --help'
     },
     
     // Dev / Build
@@ -346,7 +356,7 @@ See: vant node --help`
     },
     vaf: {
         desc: 'Input validation (vaf)',
-        usage: 'vant vaf validate <input> | check <input> | audit',
+        usage: 'vant vaf validate <input> | check <input> | audit | rules',
         detail: 'Input validation.\nSee: vant vaf --help'
     },
     error: {
@@ -391,9 +401,9 @@ See: vant node --help`
     
     // External
     telegram: {
-        desc: 'Telegram bot',
-        usage: 'vant telegram',
-        detail: 'Run Telegram bot.\nSee: vant telegram --help'
+        desc: 'Telegram CLI placeholders (use vant bot for polling)',
+        usage: 'vant telegram [status|send <chat> <msg>|list|hook <url>]',
+        detail: 'Placeholder wrapper; verbs do not control a running bot. Use vant bot for polling.\nSee: vant telegram --help'
     },
     skills: {
         desc: 'Skill management',
@@ -468,9 +478,9 @@ See: vant geometry --help`,
         detail: 'Execute shell.\nSee: vant shell --help'
     },
     legal: {
-        desc: 'Legal/compliance utils',
-        usage: 'vant legal check|license|audit|report',
-        detail: 'Compliance tools.\nSee: vant legal --help'
+        desc: 'Legal status, gate checks, license reference, and compliance audit',
+        usage: 'vant legal status|check <gate>|license|audit|report|text',
+        detail: 'Uses lib/legal; enforcement is dormant by default (gate checks answer allowed: true).\nSee: vant legal --help'
     },
     horcrux: {
         desc: 'Backup/restore brain to images',
@@ -520,9 +530,9 @@ See: vant geometry --help`,
         detail: 'Manage agents.\nSee: vant agents --help'
     },
     auth: {
-        desc: 'Authentication',
-        usage: 'vant auth login|logout|session|token|verify',
-        detail: 'Auth utilities.\nSee: vant auth --help'
+        desc: 'Authentication session status (most verbs are placeholders)',
+        usage: 'vant auth session|login|logout|token|verify|refresh',
+        detail: 'session reads the configured GitHub user; other verbs print placeholder lines only.\nSee: vant auth --help'
     },
     citations: {
         desc: 'Citation management',
@@ -530,9 +540,9 @@ See: vant geometry --help`,
         detail: 'Manage citations.\nSee: vant citations --help'
     },
     clean: {
-        desc: 'Clean temp files',
-        usage: 'vant clean',
-        detail: 'Clean caches.\nSee: vant clean --help'
+        desc: 'Unified cleanup (logs, tmp, cache, prune, marked scratch brains)',
+        usage: 'vant clean [logs|tmp|cache|prune|brains|all] [--dry-run] [--verbose]',
+        detail: 'Clean caches and schedule jobs with --setup-cron.\nSee: vant clean --help'
     },
     cron: {
         desc: 'Scheduled tasks',
@@ -568,7 +578,7 @@ See: vant migrate --help`
         detail: `Journal state, replay drills, reset.
   --status <path>   Journal state (records, pending intents)
   --drill <path>    Reopen, replay, verify, report
-  --reset <path>    Drop the journal (DANGEROUS)
+  --reset <path>    Drop the journal (requires --yes; DANGEROUS)
 See: vant wal --help`
     },
     mirror: {
@@ -619,27 +629,27 @@ code. See: vant headless --help (tracked: per-identity H1 in #185)`
     },
     snapshot: {
         desc: 'Create a verifiable stego-SVG brain snapshot',
-        usage: 'vant snapshot [--agent <name>] [--brain <name>] [--brains <a,b>] [--password <pw>] [--output <path>] [--no-verify]',
+        usage: 'vant snapshot [--agent <name>] [--brain <name>] [--brains <a,b>] [--password <pw>] [--output <path>] [--no-verify] [--force]',
         detail: 'Stego-SVG horcrux snapshots.\nSee: vant snapshot --help'
     },
     "islands-boot": {
         desc: 'Boot from islands instead of single brain',
-        usage: 'vant islands-boot [--prompt "<text>"]',
+        usage: 'vant islands-boot [--prompt "<text>"] [--island <name>] [--list] [--create|--delete|--enable|--disable <name>]',
         detail: 'Lazy-hydrating islands boot.\nSee: vant islands-boot --help'
     },
     "docs-build": {
-        desc: 'Update docs frontmatter versions',
-        usage: 'vant docs-build',
-        detail: 'Docs release helper.\nSee: vant docs-build --help'
+        desc: 'Stamp the package version into docs frontmatter',
+        usage: 'vant docs-build [--commit]',
+        detail: 'Updates docs frontmatter only; --commit commits the stamp. The site builds in CI.\nSee: vant docs-build --help'
     },
     "build-test": {
         desc: 'Build test',
-        usage: 'vant build-test run',
+        usage: 'vant build-test',
         detail: 'Build tests.\nSee: vant build-test --help'
     },
     "format-test": {
         desc: 'Format test',
-        usage: 'vant format-test run',
+        usage: 'vant format-test',
         detail: 'Format tests.\nSee: vant format-test --help'
     },
     'git-branch': {
@@ -737,9 +747,9 @@ See: vant memory --help`
         detail: 'Registry operations.\nSee: vant registry --help'
     },
     webhooks: {
-        desc: 'Webhook management',
+        desc: 'Webhook intake door',
         usage: 'vant webhooks list|add|remove|test',
-        detail: 'Placeholder verbs: register routes with lib/webhooks.register.\nSee: vant webhooks --help'
+        detail: 'list is real; add/remove/test are refused (no persistent registry). Register hooks in process with lib/webhooks.register.\nSee: vant webhooks --help'
     },
     zen: {
         desc: 'Zen utilities',
@@ -801,7 +811,7 @@ See: vant traveler --help`
     },
     carrier: {
         desc: 'Carrier roster and the plates this brain carries',
-        usage: 'vant carrier list|plates|plate|gate <id> <carries>|encode|decode',
+        usage: 'vant carrier list|plates|plate|encode|decode',
         detail: 'list = built-ins + plates; plates = the persisted set.\nSee: vant carrier --help'
     },
     era: {

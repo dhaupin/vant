@@ -11,7 +11,7 @@ nav_order: 92
 
 `lib/clock.js` gives the two readings. `lib/clock-guard.js` decides whether a
 freshness answer may be given at all. The primitives and the budget are described
-in [Clock](/operations/clock). This page states the rule a caller depends on.
+in [Clock](/vant/operations/clock). This page states the rule a caller depends on.
 
 ## The law
 

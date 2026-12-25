@@ -76,7 +76,7 @@ For the full guest model, roles, trust, budgets, and pairing, see [Multi-Guest A
 
 ## Modules
 
-All 47 modules come from one registry (`web/dashboard/src/frame/registry.ts`). The sidebar groups them into three categories: Observe (14), Work (14), and Ops (19). Tier labels in the registry gate menu presentation only. The pod door still gates the data, and a non-operator guest sees write-class actions gated or refused.
+All 47 modules come from one registry (`web/dashboard/src/frame/registry.ts`). The sidebar groups them into three categories: Observe (14), Work (14), and Ops (19). Each category shows its primary rows first, then the rest under More in title order. Tier labels in the registry gate menu presentation only. The pod door still gates the data, and a non-operator guest sees write-class actions gated or refused.
 
 - [Modules](/vant/dashboard/modules) - every route, what it reads, what it writes, and the help markers it carries.
 - [Tool coverage map](/vant/dashboard/tool-map) - every pod door tool and whether a dashboard page guides it.
@@ -84,11 +84,13 @@ All 47 modules come from one registry (`web/dashboard/src/frame/registry.ts`). T
 
 ## Help layer and tours
 
-Bolete has one help primitive. The `Help` component keeps the label or control it explains and places a small `?` button next to it. On hover, focus, or tap on touch screens, the button shows plain text from the same code that implements the feature. Every module page, field, filter, action panel, and confirmation dialog is expected to carry a marker where the meaning is not obvious.
+Bolete has one help primitive. The `Help` component keeps the label or control it explains and places a small `?` button next to it, or shows only the button when there is no label. On hover, focus, or tap on touch screens, the button shows plain text from the same code that implements the feature. Every module page carries at least one marker, and pages add markers on fields, filters, action panels, review steps, and confirmation dialogs where the meaning is not obvious.
 
 The **Help markers** toggle in Settings shows or hides the markers. Turning it off changes nothing else: page copy, refusal messages, and confirmations stay. The preference is saved in browser storage as `bolete-help`.
 
-The **Help and tours** card in Settings can replay the live board tour or reset the remembered category and page for the active pod. The live board tour opens automatically on the first connected visit and is stored under `bolete-tour-live-board-v1`. It covers stream status, pause and resume, Pod today, filters, event rows, and next-step links. Use **Tour** in the board header, **Replay the live board tour** in Settings, or open `/?tour=1`.
+Each module page has a **Docs for this page** link at the top right of the main column. It opens the matching section in [Dashboard Modules](/vant/dashboard/modules).
+
+The **Help and tours** card in Settings can replay the live board tour or reset the remembered category, page, and per-module view for the active pod. The live board tour opens automatically on the first connected visit and is stored under `bolete-tour-live-board-v1`. It covers stream status, pause and resume, Pod today, filters, event rows, and next-step links. Use **Tour** in the board header, **Replay the live board tour** in Settings, or open `/?tour=1`.
 
 ## Related pages
 

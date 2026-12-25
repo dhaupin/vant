@@ -21,7 +21,7 @@ const path = require('path');
 
 // -h/--help
 const argv = process.argv.slice(2);
-if (argv[0] === '-h' || argv[0] === '--help') {
+if (argv[0] === '-h' || argv[0] === '--help' || argv[0] === 'help') {
     console.log('Usage: vant summary [-h|--help] [-j|--json]');
     console.log('');
     console.log('  -h, --help   Show this help');

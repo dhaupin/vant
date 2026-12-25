@@ -5,6 +5,7 @@ import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery, toolsByPrefi
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
 import { actionErrorText, actionFailure, actionResult, type ActionResult } from "../../lib/action-result";
 import { Help } from "../../frame/Tooltip";
+import { CheckboxLabel, FieldLabel } from "../../frame/FieldLabel";
 
 /**
  * Module: trust. Trust and lineage views, plus operator-only actions:
@@ -364,8 +365,11 @@ export function TrustActions({ caps }: { caps: string[] }) {
       <p className="mt-1 text-xs text-ink-soft">
         Record a trust interaction, set a required trust level, or record a lineage event. The pod checks each call and returns its answer.
       </p>
-      <label className={fieldLabel}>
-        <Help text="Pick which pod write to prepare: trust_record, trust_setRequired, or lineage_record. Switching clears any pending review.">Action</Help>
+      <FieldLabel
+        className={fieldLabel}
+        label={<>Action</>}
+        help="Pick which pod write to prepare: trust_record, trust_setRequired, or lineage_record. Switching clears any pending review."
+      >
         <select
           value={active.action}
           onChange={(event) => {
@@ -379,59 +383,87 @@ export function TrustActions({ caps }: { caps: string[] }) {
             <option key={item.action} value={item.action}>{item.label}</option>
           ))}
         </select>
-      </label>
+      </FieldLabel>
       {active.action === "record" ? (
         <>
-          <label className={fieldLabel}>
-            <Help text="The agent, team, or organization id whose trust score this interaction changes.">Entity id</Help>
+          <FieldLabel
+            className={fieldLabel}
+            label={<>Entity id</>}
+            help="The agent, team, or organization id whose trust score this interaction changes."
+          >
             <input value={fields.entityId ?? ""} onChange={(e) => setField("entityId", e.target.value)} placeholder="agent, team, or organization id" className={fieldInput} />
-          </label>
-          <label className={fieldLabel}>
-            <Help text="A short interaction name the pod records, such as task_completed or policy_followed.">Interaction type</Help>
+          </FieldLabel>
+          <FieldLabel
+            className={fieldLabel}
+            label={<>Interaction type</>}
+            help="A short interaction name the pod records, such as task_completed or policy_followed."
+          >
             <input value={fields.type ?? ""} onChange={(e) => setField("type", e.target.value)} placeholder="for example task_completed" className={fieldInput} />
-          </label>
-          <label className={fieldLabel}>
-            <Help text="Optional number that scales how much this interaction moves the score. Leave empty to use the pod default.">Value (optional)</Help>
+          </FieldLabel>
+          <FieldLabel
+            className={fieldLabel}
+            label={<>Value (optional)</>}
+            help="Optional number that scales how much this interaction moves the score. Leave empty to use the pod default."
+          >
             <input value={fields.value ?? ""} onChange={(e) => setField("value", e.target.value)} inputMode="decimal" placeholder="0.5" className={fieldInput} />
-          </label>
-          <label className={fieldLabel}>
-            <Help text="Optional short reason or context saved with this trust record.">Note (optional)</Help>
+          </FieldLabel>
+          <FieldLabel
+            className={fieldLabel}
+            label={<>Note (optional)</>}
+            help="Optional short reason or context saved with this trust record."
+          >
             <input value={fields.note ?? ""} onChange={(e) => setField("note", e.target.value)} placeholder="short note" className={fieldInput} />
-          </label>
-          <label className="mt-3 flex items-center gap-2 text-xs text-ink-soft">
+          </FieldLabel>
+          <CheckboxLabel
+            className="mt-3 flex items-center gap-2 text-xs text-ink-soft"
+            label={<>Positive interaction</>}
+            help="Leave checked to raise trust for a good interaction. Uncheck it to record a negative interaction that lowers trust."
+          >
             <input type="checkbox" checked={fields.positive !== false} onChange={(e) => setField("positive", e.target.checked)} />
-            <span>
-              <Help text="Leave checked to raise trust for a good interaction. Uncheck it to record a negative interaction that lowers trust.">Positive interaction</Help>
-            </span>
-          </label>
+          </CheckboxLabel>
         </>
       ) : null}
       {active.action === "setRequired" ? (
         <>
-          <label className={fieldLabel}>
-            <Help text="The permission name whose minimum trust score you are setting, such as write_brain or spawn_agent.">Permission</Help>
+          <FieldLabel
+            className={fieldLabel}
+            label={<>Permission</>}
+            help="The permission name whose minimum trust score you are setting, such as write_brain or spawn_agent."
+          >
             <input value={fields.permission ?? ""} onChange={(e) => setField("permission", e.target.value)} placeholder="for example write_brain" className={fieldInput} />
-          </label>
-          <label className={fieldLabel}>
-            <Help text="Required trust score from 0 to 1. An entity must meet or exceed this score to use the permission.">Minimum trust (0 to 1)</Help>
+          </FieldLabel>
+          <FieldLabel
+            className={fieldLabel}
+            label={<>Minimum trust (0 to 1)</>}
+            help="Required trust score from 0 to 1. An entity must meet or exceed this score to use the permission."
+          >
             <input value={fields.minTrust ?? ""} onChange={(e) => setField("minTrust", e.target.value)} inputMode="decimal" placeholder="0.5" className={fieldInput} />
-          </label>
+          </FieldLabel>
         </>
       ) : null}
       {active.action === "lineage" ? (
         <>
-          <label className={fieldLabel}>
-            <Help text="A short event name for the lineage record, such as note_saved or brain_write.">Event</Help>
+          <FieldLabel
+            className={fieldLabel}
+            label={<>Event</>}
+            help="A short event name for the lineage record, such as note_saved or brain_write."
+          >
             <input value={fields.event ?? ""} onChange={(e) => setField("event", e.target.value)} placeholder="for example note_saved" className={fieldInput} />
-          </label>
-          <label className={fieldLabel}>
-            <Help text="Optional id of the record this event descends from. Leave empty for a root record.">Parent record id (optional)</Help>
+          </FieldLabel>
+          <FieldLabel
+            className={fieldLabel}
+            label={<>Parent record id (optional)</>}
+            help="Optional id of the record this event descends from. Leave empty for a root record."
+          >
             <input value={fields.parent ?? ""} onChange={(e) => setField("parent", e.target.value)} placeholder="record id" className={fieldInput} />
-          </label>
-          <label className={fieldLabel}>
-            <Help text="Optional JSON object with extra fields for the event. It must parse as an object, not an array.">Data (optional JSON object)</Help>
+          </FieldLabel>
+          <FieldLabel
+            className={fieldLabel}
+            label={<>Data (optional JSON object)</>}
+            help="Optional JSON object with extra fields for the event. It must parse as an object, not an array."
+          >
             <textarea value={fields.data ?? ""} onChange={(e) => setField("data", e.target.value)} rows={3} placeholder='{"key":"value"}' className={fieldInput} />
-          </label>
+          </FieldLabel>
         </>
       ) : null}
       {active.confirm ? (
@@ -743,15 +775,18 @@ export default function Trust() {
                 void checkScore();
               }}
             >
-              <label className="min-w-0 flex-1 text-xs text-ink-soft">
-                <Help text="The agent, team, or organization id to look up in the trust registry.">Entity id</Help>
+              <FieldLabel
+                className="min-w-0 flex-1 text-xs text-ink-soft"
+                label={<>Entity id</>}
+                help="The agent, team, or organization id to look up in the trust registry."
+              >
                 <input
                   value={entityId}
                   onChange={(event) => setEntityId(event.target.value)}
                   placeholder="agent, team, or organization id"
                   className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink"
                 />
-              </label>
+              </FieldLabel>
               <Help text="Calls trust_getScore for the entity and shows its score and karma. A refusal appears below.">
                 <button
                   type="submit"
@@ -793,24 +828,30 @@ export default function Trust() {
                 void checkPermission();
               }}
             >
-              <label className="block text-xs text-ink-soft">
-                <Help text="The agent, team, or organization id whose permission is being checked.">Entity id</Help>
+              <FieldLabel
+                className="block text-xs text-ink-soft"
+                label={<>Entity id</>}
+                help="The agent, team, or organization id whose permission is being checked."
+              >
                 <input
                   value={checkEntity}
                   onChange={(event) => setCheckEntity(event.target.value)}
                   placeholder="agent, team, or organization id"
                   className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink"
                 />
-              </label>
-              <label className="block text-xs text-ink-soft">
-                <Help text="The permission or action name to check, for example write_brain.">Action</Help>
+              </FieldLabel>
+              <FieldLabel
+                className="block text-xs text-ink-soft"
+                label={<>Action</>}
+                help="The permission or action name to check, for example write_brain."
+              >
                 <input
                   value={checkAction}
                   onChange={(event) => setCheckAction(event.target.value)}
                   placeholder="for example write_brain"
                   className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink"
                 />
-              </label>
+              </FieldLabel>
               <Help text="Calls trust_can and answers Allowed or Not allowed. A refusal or bad id appears below.">
                 <button
                   type="submit"
@@ -890,15 +931,18 @@ export default function Trust() {
               void checkTrace();
             }}
           >
-            <label className="min-w-0 flex-1 text-xs text-ink-soft">
-              <Help text="The lineage record id to trace. The pod walks its parent links and returns the chain.">Record id</Help>
+            <FieldLabel
+              className="min-w-0 flex-1 text-xs text-ink-soft"
+              label={<>Record id</>}
+              help="The lineage record id to trace. The pod walks its parent links and returns the chain."
+            >
               <input
                 value={traceId}
                 onChange={(event) => setTraceId(event.target.value)}
                 placeholder="record id"
                 className="mt-1 w-full rounded border border-line bg-paper px-2 py-1.5 text-sm text-ink"
               />
-            </label>
+            </FieldLabel>
             <Help text="Calls lineage_trace with depth 5 and shows the entry and each ancestor it finds.">
               <button
                 type="submit"

@@ -44,9 +44,9 @@ for (let i = 0; i < args.length; i++) {
     positionals.push(args[i]);
 }
 
-const _wantsHelp = args.includes('-h') || args.includes('--help');
+const _wantsHelp = args.includes('-h') || args.includes('--help') || args[0] === 'help';
 if (_wantsHelp || positionals.length === 0) {
-    const usage = ` — Provenance / Compliance Bundle (Wave U5, prd-universe.md)
+    const usage = `Vant Export CLI - Provenance / Compliance Bundle (Wave U5, prd-universe.md)
 
 Usage:
   vant export bundle --out <dir> [--label <text>] [--no-horcrux] [--password <pw>] [--json]
@@ -54,8 +54,8 @@ Usage:
         excerpt, encrypted horcrux snapshot, L-hashed running content manifest)
 
   vant export verify <dir> [--json]
-        Recompute the hash chain over the actual bytes — tampon byte drifts
-        FAIL CLOSED (E_BUNDLE_TAMPERED), never a warning.
+        Recompute the hash chain over the actual bytes. Tamper or byte drift
+        FAILS CLOSED (E_BUNDLE_TAMPERED), never a warning.
 
 What a bundle contains:
   manifest.json          registry export (point-in-time)
@@ -67,10 +67,10 @@ What a bundle contains:
   content-manifest.json  L-hashed running chain (lib/hash.js only)
   bundle.json            handle: names the chain's terminal digest
 
-The chain is a RUNNING list — entry i folds entry i-1's digest — so any
+The chain is a RUNNING list: entry i folds entry i-1's digest, so any
 byte change, delete, insert, or reorder breaks the terminal digest.
 
-Exit codes: 0 ok · 1 typed lib error (code on stderr) · 2 usage error
+Exit codes: 0 ok | 1 typed lib error (code on stderr) | 2 usage error
 `;
     // (T1060) A machine-output request that cannot be honoured is a USAGE ERROR,
     // not a success: `--json` with no verb used to print this banner on stdout

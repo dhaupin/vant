@@ -28,7 +28,7 @@ Usage:
 Providers:
   - hash:   Word-hashing (free, always works)
   - local:  Local transformers (requires @xenova/transformers)
-  - openai: OpenAI ada-002 (requires OPENAI_API_KEY)
+  - openai: OpenAI text-embedding-3-small (requires OPENAI_API_KEY)
 `;
 
 // A bare `vant embed` is the USAGE invocation: it used to default the verb to

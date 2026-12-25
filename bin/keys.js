@@ -16,12 +16,13 @@
 
 const agentKeys = require('../lib/agent-keys');
 
-const args = process.argv.slice(2).filter((a) => a !== '-h' && a !== '--help');
+const rawArgs = process.argv.slice(2);
+const args = rawArgs.filter((a) => a !== '-h' && a !== '--help');
 const subcmd = args[0] || 'list';
 
 function usage() {
     console.log(`
-Vant Keys CLI — vote-signing identity (lib/agent-keys)
+Vant Keys CLI - vote-signing identity (lib/agent-keys)
 
 Usage:
   vant keys list                 Local principals + enrolled peers + chain lengths
@@ -31,6 +32,11 @@ Usage:
 Rotation is signed by the key it replaces; a peer that pinned the old key
 follows the chain on the next genesis ceremony (hello/ack/intro).
 `);
+}
+
+if (rawArgs.includes('-h') || rawArgs.includes('--help') || subcmd === 'help') {
+    usage();
+    process.exit(0);
 }
 
 function fp(pem) {

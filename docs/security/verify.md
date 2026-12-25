@@ -7,6 +7,8 @@ nav_order: 142
 description: Check a downloaded vant tarball against its SLSA provenance, SBOM and cosign certificate identity in one command.
 ---
 
+{% raw %}
+
 # Verify a release
 
 The verify command reads four inputs: the tarball and three claims about it. Download them from the GitHub release for the version you run. The release also carries digest files; `vant verify` does not need them.
@@ -89,7 +91,8 @@ Pull the tag, resolve its digest, and check the signature, the cosign SLSA
 attestation and the GitHub attestation:
 
 ```sh
-DIGEST=$(docker image inspect --format '{{index .RepoDigests 0}}' dhaupin/vant:latest)
+docker pull dhaupin/vant:0.8.6
+DIGEST=$(docker image inspect --format '{{index .RepoDigests 0}}' dhaupin/vant:0.8.6)
 
 cosign verify "$DIGEST" \
   --certificate-identity-regexp 'https://github.com/dhaupin/vant/.github/workflows/docker.yml@.*' \
@@ -120,3 +123,5 @@ docker pull "$DIGEST"
 ```
 
 If the digest and the verified digest differ, stop.
+
+{% endraw %}

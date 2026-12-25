@@ -9,15 +9,18 @@ nav_order: 119
 
 # Runtime API Reference
 
-Programmatic API for `lib/vant.js`.
+Programmatic API for the runtime module, `lib/vant.js`.
 
 ## Main Export
 
 ```javascript
-const vant = require('vant-os');
+const pkg = require('vant-os');
+const vant = pkg.vant;   // the runtime module (lib/vant.js)
 ```
 
-The package entry point is `lib/vant.js`. The module name is `vant-os`; the plain `vant` package on npm is unrelated.
+The package entry point is `index.js`. It exports the runtime module as `.vant` and exposes the main module objects directly (`brain`, `memory`, `search`, `storage`, `agents`, `mcp`, and others). It also re-exports `init`, `think`, `learn`, and `remember` at the top level. The other functions on this page (`act`, `actWithRetry`, `getState`) must be called on `pkg.vant`. The module name is `vant-os`; the plain `vant` package on npm is unrelated.
+
+From a checkout without installing the package, use `require('./lib/vant')` for the runtime module, or `require('./index').vant`.
 
 ## Functions
 
@@ -74,9 +77,7 @@ await vant.learn(key, content, { ttl, expiresAt })
 | options.ttl | number | TTL in milliseconds (clamped to 1 minute through 100 years) |
 | options.expiresAt | Date | Absolute expiry; overrides `ttl` |
 
-**Returns:** `{ success: true, key, ttl }` when the audit call succeeds.
-
-**Current caveat:** `learn()` passes an object to `audit.log()` where the audit API expects an action string. That call throws `E_AUDIT_ACTION_INVALID` after the brain write and memoize step. If the call rejects with that code, treat the document as written and cached. For a working audited write today, use `pkg.memory.learn()`.
+**Returns:** `{ success: true, key, ttl }`. An audit failure is emitted as `learn:audit:failed` and does not turn the completed write into an error.
 
 ---
 
@@ -165,10 +166,11 @@ vant.getStatus()
 
 ## Lazy modules
 
-The runtime exposes lazy accessors. Property getters return the module object; function exports must be called.
+The runtime module exposes lazy accessors. Property getters return the module object; function exports must be called.
 
 ```javascript
-const vant = require('vant-os');
+const pkg = require('vant-os');
+const vant = pkg.vant;
 
 vant.brain        // Brain module (getter)
 vant.storage      // Storage module (getter)
@@ -189,7 +191,7 @@ vant.habitat()    // Shared habitat instance (after init)
 vant.nature()     // Shared nature instance (after init)
 ```
 
-There are no `getBrain()`, `getSearch()`, `getIslands()`, `getLock()`, `getAudit()`, `getConfig()`, or `getMemoize()` exports. The properties and functions above are the public surface.
+The runtime module has no `getBrain()`, `getSearch()`, `getIslands()`, `getLock()`, `getAudit()`, `getConfig()`, or `getMemoize()` exports. The properties and functions above are the public surface.
 
 ## Constants and state
 

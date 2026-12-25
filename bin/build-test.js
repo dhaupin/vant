@@ -1,3 +1,20 @@
+const _args = process.argv.slice(2);
+if (_args.includes('-h') || _args.includes('--help')) {
+    console.log(`
+Vant Build Test - build verification
+
+Usage:
+  vant build-test
+
+Runs local build checks: template files, public model, and core lib modules.
+Exits 0 when every check passes, 1 otherwise.
+
+Options:
+  -h, --help   Show this help
+`);
+    process.exit(0);
+}
+
 const version = require('../lib/version');
 /**
  * Vant Build Test

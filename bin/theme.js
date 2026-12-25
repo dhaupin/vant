@@ -24,7 +24,7 @@ const _pos = require('../lib/cli-args').positionals;
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'show';
 
-if (subcmd === '-h' || subcmd === '--help') {
+if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
     console.log(`
 Vant Theme CLI - the CLI/MCP rendering surface (lib/theme.js)
 

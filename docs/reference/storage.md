@@ -58,7 +58,7 @@ which require the missing files.
 ### Factory Access
 
 ```js
-const Storage = require('./storage');
+const Storage = require('vant-os/lib/storage');
 
 // Get storage by type
 const files = Storage.get('file');
@@ -117,7 +117,7 @@ vector.add('doc_1', '_document text', { title: 'Doc 1', type: 'notes' });
 const results = await vector.search('search query', { topK: 5 });
 
 // With a connector: the factory attaches an INSTANCE, not a connector name
-const { PineconeConnector } = require('./connectors/pinecone');
+const { PineconeConnector } = require('vant-os/lib/connectors/pinecone');
 const pgvector = Storage.get('vector', {
     connector: new PineconeConnector({ apiKey: 'xxx', environment: 'us-east-1' })
 });
@@ -188,7 +188,8 @@ class VectorConnector {
 
 ```js
 // Direct connector (the module exports the classes, not a default export)
-const { PineconeConnector } = require('./connectors/pinecone');
+const Storage = require('vant-os/lib/storage');
+const { PineconeConnector } = require('vant-os/lib/connectors/pinecone');
 const pinecone = new PineconeConnector({ apiKey: 'xxx', environment: 'us-east-1' });
 await pinecone.add('id', 'text');
 await pinecone.search('query');

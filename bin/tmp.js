@@ -12,7 +12,7 @@
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'list';
 
-if (subcmd === '-h' || subcmd === '--help') {
+if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
     console.log(`
 Vant Tmp CLI - Temp file management
 

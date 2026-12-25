@@ -36,7 +36,7 @@ const subcmd = args[0] || 'status';
 const fs = require('fs');
 const path = require('path');
 
-if (subcmd === '-h' || subcmd === '--help') {
+if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
     console.log(`
 Vant Storage CLI - storage status and snapshots
 

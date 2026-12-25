@@ -5,7 +5,7 @@
 set -euo pipefail
 
 echo "╔═══════════════════════════════════════╗"
-echo "║          VANT Status v0.5.6           ║"
+echo "║          VANT Status v0.8.6           ║"
 echo "╚═══════════════════════════════════════╝"
 echo ""
 

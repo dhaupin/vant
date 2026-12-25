@@ -19,7 +19,7 @@ Keying per sender matters. A mark is one origin's clock, so a fresher event from
 
 A stamp strictly below the mark is refused with HTTP 409. The stored mark survives pool eviction and process restarts, so a captured envelope the in-memory pool has forgotten is still refused.
 
-Two rules keep honest traffic working:
+Three rules keep honest traffic working:
 
 - The comparison is strictly below, so a burst inside one millisecond is not a false positive.
 - The mark is capped at the current time, so an envelope dated in the future cannot refuse honest traffic behind it.

@@ -2,7 +2,7 @@
 const args = process.argv.slice(2);
 
 // Show help
-if (args.includes('--help') || args.includes('-h')) {
+if (args.includes('--help') || args.includes('-h') || args[0] === 'help') {
     console.log(`
 Vant Docs Builder
 
@@ -20,10 +20,10 @@ NOTES:
 }
 
 /**
- * docs-build.js - Build docs for release
- * 
- * Usage: node bin/docs-build.js
- * 
+ * docs-build.js - Stamp package version into docs frontmatter
+ *
+ * Usage: vant docs-build [-h|--help] [--commit]
+ *
  * Updates version in docs frontmatter from package.json
  * Can be run on release tags or manually
  */
@@ -92,7 +92,7 @@ function updateDocsVersion(version) {
 
 // Main
 const version = getVersion();
-console.log(`Building docs for v${version}...`);
+console.log(`Stamping docs frontmatter for v${version}...`);
 
 const updated = updateDocsVersion(version);
 

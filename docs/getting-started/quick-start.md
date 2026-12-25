@@ -12,7 +12,14 @@ description: Install Vant, configure GitHub sync, and run your first start in ab
 
 ## 1. Install
 
-The `vant` npm package is an unrelated Vue UI library. Clone and install Vant from this repo:
+Install from npm. The package is named `vant-os`, and it installs the `vant` command. The npm package named `vant` is an unrelated Vue UI library; do not install that one.
+
+```bash
+npm install -g vant-os
+vant --version    # prints 0.8.6
+```
+
+Prefer a container? Pull `dhaupin/vant:0.8.6` from Docker Hub and run it; see [Docker](/vant/integrations/docker) for the run command. The steps below assume npm or a source checkout. To work from a source checkout instead:
 
 ```bash
 git clone https://github.com/dhaupin/vant.git
@@ -35,7 +42,7 @@ With no terminal attached (an agent, a pipe, CI), `vant init` runs those same de
 vant init --yes        # or simply: vant init < /dev/null
 ```
 
-A piped stdin does the same thing. `vant setup` still exists and asks the same questions interactively.
+A piped stdin does the same thing. `vant setup` still exists as the smaller interactive wizard for sync and transport values: it writes `config.ini` only and does not create `.env` or the operator grant.
 
 ## 3. Prove it works
 

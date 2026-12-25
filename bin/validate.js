@@ -6,7 +6,7 @@
 
 // -h/--help: show help and exit
 const args = process.argv.slice(2);
-if (args[0] === '-h' || args[0] === '--help') {
+if (args[0] === '-h' || args[0] === '--help' || args[0] === 'help') {
     console.log('Usage: vant validate [--check|--schema|--ledger|--circuits]');
     console.log('');
     console.log('  --check     Run the full validation (schema + audit + circuits)');

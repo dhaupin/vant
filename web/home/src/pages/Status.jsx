@@ -13,7 +13,9 @@ const SURFACES = [
     { name: 'Home (this site)', url: 'https://vant.creadev.org', note: 'static Pages artifact' },
     { name: 'Docs hub', url: 'https://docs.creadev.org/vant/', note: 'Jekyll + pagefind' },
     { name: 'Brain dashboard', url: 'https://brain.creadev.org', note: 'requires a running install' },
-    { name: 'GitHub repository', url: 'https://github.com/dhaupin/vant', note: 'canonical source + releases' },
+    { name: 'Vant Relay', url: 'https://brain.creadev.org/api/r/capabilities', note: 'relay capability check' },
+    { name: 'Axolotl (headless / MCP)', url: 'https://brain.creadev.org/api/mcp/tools', note: 'MCP tool list' },
+    { name: 'GitHub CI (passing tests)', url: 'https://github.com/dhaupin/vant/actions', note: 'latest completed workflow run' },
     // The sibling family (owner update: all six sites live - touched lights, honest notes).
     { name: 'Packstruct', url: 'https://packstruct.creadev.org', note: 'the shared packs spec home: one manifest, entry, and lifecycle contract' },
     { name: 'Crashtest', url: 'https://crashtest.creadev.org', note: 'adversarial QA for agent-built apps' },

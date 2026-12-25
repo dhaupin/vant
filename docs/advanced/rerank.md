@@ -7,6 +7,8 @@ description: Rerank - second-stage scoring for better retrieval answers.
 nav_order: 92
 ---
 
+# Rerank (RAG)
+
 > RAG-powered memory reranking and compression for LLM context.
 
 ## Overview
@@ -50,7 +52,7 @@ The long options use the `=` form (`--top-k=10`, `--max-tokens=2000`); the short
 
 ## MCP Tools
 
-The registered `vant_rerank` tool takes `{ query, docs }` and reranks the docs array. Each doc should be an object with `title` and/or `content`, plus optional `tags` and `date`; plain strings have no fields for the scorer to read, so they score zero.
+The registered `vant_rerank` tool takes `{ query, docs }` and reranks the docs array. Each doc should be an object with `title` and/or `content`, plus optional `tags` and `date`. The handler turns a plain string into `{ content: doc }`, so plain strings still score on their text.
 
 ```javascript
 await mcp.call('vant_rerank', {

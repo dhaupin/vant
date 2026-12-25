@@ -43,7 +43,7 @@ Vant comes with built-in islands (`DEFAULT_ISLANDS` in `lib/islands.js`):
 
 ### Step 1: Extend Islands
 
-The no-fork path is `islands.createIsland(name, { type, triggers, source })` from `lib/islands.js` (shown under [Island Manifest](#island-manifest) below); editing `DEFAULT_ISLANDS` in `lib/islands.js` is the fork-and-ship alternative. This tutorial uses a static corpus island so its content lives in a brain file:
+The no-fork path is `islands.createIsland(name, { type, triggers, content })` from `lib/islands.js` (shown under [Island Manifest](#island-manifest) below); editing `DEFAULT_ISLANDS` in `lib/islands.js` is the fork-and-ship alternative. The manifest stores `source: 'corpus'` for a static island and `source: 'storage'` for a lazy island. For a lazy island, pass `source: 'storage'` so no starter brain file is written. This tutorial uses a static corpus island so its content lives in a brain file:
 
 ```javascript
 const DEFAULT_ISLANDS = {

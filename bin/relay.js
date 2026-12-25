@@ -18,7 +18,7 @@ const crypto = require('crypto');
 const vaf = require('../lib/vaf');
 const args = process.argv.slice(2);
 
-if (args[0] === '-h' || args[0] === '--help') {
+if (args[0] === '-h' || args[0] === '--help' || args[0] === 'help') {
     console.log(`
 Vant Relay CLI - the r/2 webhook-native relay face (prd-relay.md, §2)
 

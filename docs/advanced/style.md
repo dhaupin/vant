@@ -157,14 +157,13 @@ Why: Readers need context, not just commands.
 
 Example - Good code block documentation:
 
-Install Vant from the repo and link the CLI:
+Install Vant from npm:
 
 ```bash
-git clone https://github.com/dhaupin/vant.git && cd vant
-npm ci && npm link
+npm install -g vant-os
 ```
 
-This puts the `vant` command on your PATH. Use `npm link` so CLI access works anywhere.
+This puts the `vant` command on your PATH. The npm package named `vant` is an unrelated Vue UI library; do not install that one. Update later with `npm install -g vant-os@latest`.
 
 Example output:
 

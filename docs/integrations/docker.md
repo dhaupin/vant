@@ -23,6 +23,9 @@ The image declares `EXPOSE 3456 3457`. Publish only the ports you need.
 ## Quick start
 
 ```bash
+# Pull the current release image (use :latest to follow main)
+docker pull dhaupin/vant:0.8.6
+
 # For sync, create config.ini with GITHUB_REPO=owner/repo first.
 # Basic run: REST on host loopback 3456, MCP on host loopback 3457
 docker run -d --name vant \
@@ -31,8 +34,10 @@ docker run -d --name vant \
   -e GITHUB_TOKEN=xxx \
   -v "$(pwd)/config.ini:/app/config.ini:ro" \
   -v vant-models:/app/models \
-  dhaupin/vant:latest
+  dhaupin/vant:0.8.6
 ```
+
+The Docker Hub repository is [dhaupin/vant](https://hub.docker.com/r/dhaupin/vant).
 
 `vant sync` reads `GITHUB_REPO` from `config.ini`, not from the environment.
 
@@ -83,11 +88,12 @@ docker buildx build --platform linux/amd64,linux/arm64 -t dhaupin/vant --push .
 | Tag | Built from | Use for |
 |-----|------------|---------|
 | `latest` | current `main` | Local use or a moving deployment |
-| `X.Y.Z` | a `vX.Y.Z` release tag | Pinned production version (no leading `v`) |
+| `0.8.6` | the `v0.8.6` release tag | Current pinned production version |
+| `X.Y.Z` | any `vX.Y.Z` release tag | Pinned production version (no leading `v`) |
 | `checkpoint-<label>` | a `checkpoint-*` tag | Mid-flight snapshot |
 | `v0.8.2`, `v0.8.4` | the corresponding release branch | Legacy release lines |
 
-The Docker workflow (`docker.yml`) pushes signed images on eligible refs. See [Release Signing](/vant/operations/release-signing).
+The Docker workflow (`docker.yml`) pushes signed images on eligible refs. A `v0.8.6` tag builds and pushes `dhaupin/vant:0.8.6`, signs the image digest with cosign, and writes SLSA provenance. A push to `main` updates `dhaupin/vant:latest`. See [Release Signing](/vant/operations/release-signing).
 
 ## Volumes
 
@@ -104,7 +110,7 @@ docker volume create vant-models
 
 ## Upgrading an existing volume (pre-multi-brain layout)
 
-If your volume predates the multi-brain layout (brain files flat in `models/public/`), the first `vant start` or boot on the axolotl line (v0.8.6) imports it automatically with the default brain name `vant` and a confirmation banner. Skip with `--no-migrate`, or run the migration manually:
+If your volume predates the multi-brain layout (brain files flat in `models/public/`), the first `vant start` on the axolotl line (v0.8.6) imports it automatically with the default brain name `vant` and a confirmation banner. `vant boot` and the default `all` command do not run this import. Skip with `--no-migrate` on `start`, or run the migration manually:
 
 ```bash
 docker run --rm -v vant-models:/app/models dhaupin/vant:latest \

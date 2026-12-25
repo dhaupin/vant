@@ -18,7 +18,7 @@
 const path = require('path');
 const args = process.argv.slice(2);
 
-if (args.includes('-h') || args.includes('--help')) {
+if (args.includes('-h') || args.includes('--help') || args[0] === 'help') {
     console.log(`vant resume [--check] [--json] [--brain <name>]
 
   The resume contract: what a resuming agent reads first, in order, and what it

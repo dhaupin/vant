@@ -75,7 +75,7 @@ The driver is not shipped upstream yet. See [mycelium #49](https://github.com/dh
 
 ## The pinned reader and wire
 
-Vant does not track mycelium `main`. The Node reader is copied in at one commit: `lib/vendor/mycelium/` holds `mycelium-snapshot.js` and `codec-core.js`, and `VENDOR.json` records the commit (`fb451ee`), the upstream and local sha256 of every declared file, the container versions the reader was vendored for (`MYCS3` / `MYCD3`), and each `[vant-vendor]` patch.
+Vant does not track mycelium `main`. The Node reader is copied in at one commit: `lib/vendor/mycelium/` holds `mycelium-snapshot.js` and `codec-core.js`, and `VENDOR.json` records the commit (`2584986`), the upstream and local sha256 of every declared file, the container versions the reader was vendored for (`MYCS3` / `MYCD3`), and each `[vant-vendor]` patch.
 
 `tests/mycelium-pin.test.js` fails when a declared file no longer matches its recorded hash, and the failure names the remedy: re-vendor from the recorded commit and re-run the format tests.
 

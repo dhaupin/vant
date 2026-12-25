@@ -6,6 +6,7 @@ import { EmptyState, PanelSkeleton } from "../../frame/ui";
 import { Help } from "../../frame/Tooltip";
 import { actionFailure } from "../../lib/action-result";
 import { SourceActions } from "../sources";
+import { FieldLabel } from "../../frame/FieldLabel";
 
 /**
  * Module: resolution. Read-only view of the pod's thought-resolution ledger
@@ -532,17 +533,18 @@ export function ResolutionView({
 
         {canVerify ? (
           <form onSubmit={submit} className="mt-4 rounded-lg border border-line bg-surface p-3">
-            <label className="block text-sm">
-              <Help text="Enter one commit hash to ask the pod whether it is recorded as a citation source. This check adds nothing and changes no ledger.">
-                Check a citation
-              </Help>
+            <FieldLabel
+              className="block text-sm"
+              label={<>Check a citation</>}
+              help="Enter one commit hash to ask the pod whether it is recorded as a citation source. This check adds nothing and changes no ledger."
+            >
               <input
                 value={commit}
                 onChange={(event) => onCommitChange(event.target.value)}
                 placeholder="Commit hash, e.g. abc1234"
                 className="mt-1 w-full rounded border border-line px-2 py-1 text-sm"
               />
-            </label>
+            </FieldLabel>
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <Help text="Ask the pod to verify this commit hash against its citation ledger. The pod returns whether it is cited and the citation text, or a refusal.">
                 <button

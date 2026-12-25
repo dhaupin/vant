@@ -31,8 +31,8 @@ The three gates are:
 
 | Gate | Where | What it refuses |
 |---|---|---|
-| `assertArguments` | `lib/tool-payload.js:422`, called at `lib/mcp.js:6948` | an argument the tool's schema does not declare (`E_TOOL_ARGUMENT_UNKNOWN`) |
-| `checkPathTraversal` | `lib/vaf.js:430` | `..`, absolute paths and shell characters (`VAF_PATH_BLOCKED`) |
+| `assertArguments` | `lib/tool-payload.js:422`, called at `lib/mcp.js:7088` | an argument the tool's schema does not declare (`E_TOOL_ARGUMENT_UNKNOWN`) |
+| `checkPathTraversal` | `lib/vaf.js:517` | `..`, absolute paths and shell characters (`VAF_PATH_BLOCKED`) |
 | an allow-list | `lib/islands.js:346` (`RUNTIME_ISLANDS`), `lib/skills.js:171` (`_safeModulePath`) | a module name that is not a house module (`E_ISLAND_RUNTIME_UNKNOWN`, `E_SKILL_MODULE_REFUSED`) |
 
 The capability gate (`lib/gate.js:169`) is a fourth layer, but it answers a

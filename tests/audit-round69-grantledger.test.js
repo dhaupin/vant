@@ -18,9 +18,10 @@
  * "persisted to durable grants ledger" (zero rows), then "write ops are now
  * permitted" - while setCapabilities({}) locked the sandbox to deny everything.
  * It now refuses before mutating anything, and reads the ledger back before
- * reporting a durable grant.
+ * reporting a durable grant. `org grant --help` also reached the grant path
+ * and persisted operator capabilities instead of printing help.
  *
- * Discriminating: T1, T2, T3, T6 fail on the pre-fix tree.
+ * Discriminating: T1, T2, T3, T6, T8 fail on the pre-fix tree.
  * Controls (both trees): T4 (a re-grant restores), T5 (both revoke directions),
  * T7 (a normal --persist still writes and reads back).
  *
@@ -123,6 +124,19 @@ test('T7 CONTROL: a normal --persist writes rows that read back', () => {
     assert.ok(fs.existsSync(ledgerPath), 'no ledger written');
     const g = new PersistentGrants({ ledgerPath });
     assert.strictEqual(g.allows('canWrite').allowed, true, 'the persisted row does not read back');
+});
+
+test('T8 org grant --help prints help and persists nothing', () => {
+    for (const args of [['--help'], ['help'], ['--persist', '--help']]) {
+        const { r, dir, out } = runOrg(args);
+        assert.strictEqual(r.status, 0, 'args ' + JSON.stringify(args) + ' exited ' + r.status + ': ' + out.slice(0, 300));
+        assert.ok(/Vant Org CLI/.test(r.stdout) && /Usage:/.test(r.stdout), 'help output missing usage: ' + out.slice(0, 300));
+        assert.ok(!/Org operator granted/.test(out), 'help granted capabilities');
+        assert.ok(!/persisted to brain config/.test(out), 'help claimed a config write');
+        assert.ok(!/persisted to durable grants ledger/.test(out), 'help claimed a ledger write');
+        assert.ok(!fs.existsSync(path.join(dir, 'models', 'private', 'vant', 'config.json')), 'help wrote brain config');
+        assert.ok(!fs.existsSync(path.join(dir, 'models', 'private', 'vant', 'grants.jsonl')), 'help wrote grants ledger');
+    }
 });
 
 try { fs.rmSync(TMP, { recursive: true, force: true }); } catch (e) { /* best effort */ }

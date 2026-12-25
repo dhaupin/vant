@@ -5,6 +5,7 @@ import { useEvents, type BoardEvent } from "../../frame/events";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
 import { actionErrorText, actionFailure, actionResult, type ActionResult } from "../../lib/action-result";
 import { Help } from "../../frame/Tooltip";
+import { FieldLabel } from "../../frame/FieldLabel";
 
 /**
  * Module: nature (flywheel console).
@@ -775,8 +776,11 @@ function NatureActions({
             Add chaos to the real flywheel. This changes momentum and may charge
             the engine.
           </p>
-          <label className="mt-2 block text-xs text-ink-soft">
-            <Help text="How much chaos to add to the flywheel, from 0.1 to 1000. The pod validates the value again.">Chaos amount</Help>
+          <FieldLabel
+            className="mt-2 block text-xs text-ink-soft"
+            label={<>Chaos amount</>}
+            help="How much chaos to add to the flywheel, from 0.1 to 1000. The pod validates the value again."
+          >
             <input
               type="number"
               min={0.1}
@@ -789,7 +793,7 @@ function NatureActions({
               }}
               className="mt-1 w-32 rounded border border-line bg-surface px-2 py-1.5 font-mono text-xs"
             />
-          </label>
+          </FieldLabel>
           <Help text="First click reviews the flick. Second click sends it to the pod. Changing the amount resets the review.">
             <button
               type="button"

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Vant Telegram CLI
- * Telegram bot operations
+ * Placeholder wrapper: verbs print placeholders; use vant bot for polling.
  * 
  * Usage:
  *   vant telegram status            # Show bot status
@@ -15,15 +15,18 @@ const _pos = require('../lib/cli-args').positionals;
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'status';
 
-if (subcmd === '-h' || subcmd === '--help') {
+if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
     console.log(`
-Vant Telegram CLI - Telegram bot operations
+Vant Telegram CLI - placeholder wrapper
+
+Note: in this build these verbs print placeholders and do not control a
+running bot. Use vant bot for the polling bot.
 
 Usage:
-  vant telegram status              Show bot status
-  vant telegram send <chat> <msg>  Send message
-  vant telegram list                List chats
-  vant telegram hook <url>         Set webhook
+  vant telegram status              Show placeholder bot status
+  vant telegram send <chat> <msg>   Print a send placeholder (does not send)
+  vant telegram list                Print a chats placeholder
+  vant telegram hook <url>          Print a webhook placeholder
 `);
     process.exit(0);
 }

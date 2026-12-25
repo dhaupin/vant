@@ -12,7 +12,7 @@ const args = process.argv.slice(2);
 const action = args[0];
 
 // Show help
-if (args.includes('--help') || args.includes('-h') || !action) {
+if (args.includes('--help') || args.includes('-h') || action === 'help' || !action) {
     console.log(`
 Vant Zen - Zen utilities
 

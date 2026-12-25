@@ -19,7 +19,8 @@ For setup paths by audience, start with [Dashboard](/vant/dashboard/), [Dashboar
 - A module renders the pod's real answer, its typed refusal, or an honest empty state. It does not draw sample rows. A missing tool or an unsupported seat shows a plain notice instead of a fake control.
 - Two pod seat kinds exist. A guest token (`vguest_`) is read-class or write-class per tool. An operator seat (`vopcap_`) is a short-lived, tool-scoped seat that an active admin account binds in Settings. The pod still refuses anything outside the operator allowlist.
 - Account roles are separate from pod seats. Dashboard admins can open admin-only routes such as Users and the app audit inbox. Viewers cannot. See [Multi-Guest Auth](/vant/security/multi-guest-auth) for guest roles, trust, scope, and operator seats.
-- Help markers appear as small `?` hints beside controls and headings. They explain what a value means, where it comes from, what a write changes, and what a refusal means. Settings has the **Help markers** toggle. Turning markers off changes no data and hides no page copy or refusal text.
+- Help markers appear as small `?` hints beside controls and headings. They explain what a value means, where it comes from, what a write changes, and what a refusal means. Settings has the **Help markers** toggle. Turning markers off changes no data and hides no page copy or refusal text. Shared confirmation dialogs pass `detail` copy for the effect.
+- Each page shows a **Docs for this page** link in the main column. It opens the matching module section on this page.
 - Writes use a review step, a confirmation modal, or a two-click confirm. A button that runs an action tells you what it sends and what cannot be undone. The pod still checks the request after you confirm.
 - The live stream is one SSE tap for the whole frame. Modules that consume it listen by event family. See [Streams and Upgrades](/vant/security/streams) for the tap contract.
 
@@ -32,7 +33,7 @@ For setup paths by audience, start with [Dashboard](/vant/dashboard/), [Dashboar
 - Controls: pause and resume, unread count in the browser tab title, event family filter (`?event=`), status filter (`?status=`), search (`?q=`), copy link, saved views in browser storage for this property and seat (up to 12), event detail drawer with raw data, pinning, and reconnect when the stream stops.
 - First run: the tour opens on the first connected visit and is stored under `bolete-tour-live-board-v1`. Use **Tour**, **Replay the live board tour** in Settings, or open `/?tour=1`.
 - Seat: guest seats read events and only the Pod today cards whose tools are read-class for them. A card that needs an operator seat says so and does not call the pod.
-- Help markers: stream state, pause, Pod today cards, each card label, filters, saved views, copy link, tour, and details.
+- Help markers: the page heading, stream state, pause, copy link, tour, Pod today heading, refresh, each card label, event group filter, search, status filter, clear filters, saved views, reconnect, and the event drawer (close, pin, full payload).
 
 ### Agents
 
@@ -76,7 +77,7 @@ For setup paths by audience, start with [Dashboard](/vant/dashboard/), [Dashboar
 - Result: each card shows one saved report and one result: PASS, FINDINGS, or ABSENT. A missing or invalid report shows an error instead of a pass, and an unknown check name is rejected.
 - Writes: none. The page never runs a check. Run the checks and stamp the feeds to update the cards.
 - Seat: the cards are static saved reports with no pod write. The page does not call the pod door.
-- Help markers: the page intro and the card result meaning.
+- Help markers: the page heading, the saved reports heading, and the result meaning.
 
 ### Nodes
 
@@ -93,7 +94,7 @@ For setup paths by audience, start with [Dashboard](/vant/dashboard/), [Dashboar
 - Reads: `agora_nodes` for the crew-bus node map and `agora_sync_status` for sync state, pending pulls, pending pushes, and bus rows.
 - Writes: guided `agora_pull`, `agora_push`, and `agora_vote` actions. Each asks for review and a second click. The pod checks the peer, topic, and ballot.
 - Seat: non-operator guests see only the read surface the door allows. The node map, sync details, and write actions are gated for guests and show an operator-seat notice.
-- Help markers: node map, sync facts, sync state, analytics, and every action field.
+- Help markers: node map, sync facts, sync state, activity counts, and every action field.
 
 ### Chain
 
@@ -101,7 +102,7 @@ For setup paths by audience, start with [Dashboard](/vant/dashboard/), [Dashboar
 - Reads: the saved route from Settings, the last route record from this browser session, saved hops and their recorded capabilities, and this site's public relay capabilities. The read of a hop uses the relay's public `/api/r/capabilities` only. Hop editing stays in Settings.
 - Checks: **Connection check** sends one `relay.lost` probe through the active pod seat. The sealed test call posts one sealed `context_heartbeat` straight to the pod webhook address using the channel key from Pairing.
 - Seat: the probe needs an active pod seat. The sealed test needs a bound channel key. The page changes no route or relay configuration.
-- Help markers: route record, encryption key state, saved hops, route hops, site relay role, probe, cruise card, and webhook base field.
+- Help markers: route record, encryption key state, saved hops, route hops, this site as a relay, sealed test call, pod webhook address, and connection check.
 
 ### Era
 
@@ -126,7 +127,7 @@ For setup paths by audience, start with [Dashboard](/vant/dashboard/), [Dashboar
 - Events: live events from the leisure, tempo, consciousness, dream, and nature families appear in a recent activity list. Each row opens its raw payload.
 - Writes: operator actions `nature_flick` with a chaos amount from 0.1 to 1000 and `leisure_autoPursue`. Each asks for review and a second click. `leisure_autoPursue` requests the gate's answer and never enables the gate.
 - Seat: reads follow the door's classification. The two actions need an operator seat.
-- Help markers: every card, fact, field, and action.
+- Help markers: each card, fact, field, recent activity, pod host commands, refresh, and action.
 
 ### Origins
 
@@ -134,7 +135,7 @@ For setup paths by audience, start with [Dashboard](/vant/dashboard/), [Dashboar
 - Reads: `vant_boot_status`, `vant_universe_status`, `world_status`, and `vant_succession_info`. Shows boot state and started layers, universe source and default-world fingerprint, the open world session, and the succession record.
 - Writes: none. Snapshots, forks, and scenario records stay on the pod host.
 - Seat: read-only page. A seat that cannot read a tool sees the refusal or plain notice.
-- Help markers: each card and field, plus raw answers.
+- Help markers: each card and field, raw answers, and refresh.
 
 ### Context
 
@@ -257,14 +258,14 @@ For setup paths by audience, start with [Dashboard](/vant/dashboard/), [Dashboar
 - Views: task tree, task detail, agent seat, run log, refusal log, session events, artifacts, changed brain files, branch card, PR card, delivery status, and sync providers. The PR card stays unavailable because the pod has no PR tool.
 - Writes: `work_assign` sends one work order after human review. Assignment needs an operator seat.
 - Seat: a guest seat sees the read cards the pod allows. Assignment, working tree, changed brain files, and other operator reads say when they need an operator seat.
-- Help markers: each card, empty state, refresh, task detail fields, refusal log, and assign gate.
+- Help markers: each card, refresh, task detail fields, run log, refusal log, live session events, and assign gate.
 
 ## Ops
 
 ### Status
 
 - Route: `/status`
-- Checks: **This app**, **Site connection** from `/api/breakers`, **Pod health** from `/api/health`, and **Pod actions** from `/api/tools` or `/api/mcp/tools`. A row turns green only when its check passes; a red row names the failure or refusal.
+- Checks: **This app**, **Site connection** from `/api/breakers`, **Pod health** from `/api/health`, and **Pod actions** from `/api/mcp/tools`. A row turns green only when its check passes; a red row names the failure or refusal.
 - Operator cards: coverage status and a safety check card fed by `security_pipeline_report`. The scan splits entry points and helpers, lists unwired modules, and counts operator exemptions from `security.pipelineAllow`.
 - Writes: none. The page only reads live checks.
 - Seat: every seat sees the four live checks. The coverage card and safety scan need an operator seat.
@@ -275,11 +276,11 @@ For setup paths by audience, start with [Dashboard](/vant/dashboard/), [Dashboar
 - Route: `/settings`
 - Pod access: shows the active seat for this property (server-bound guest seat, operator seat, or tab-only guest token), lets you paste a guest token, bind an operator seat with `vopcap_`, and clear a tab token with confirm.
 - Connection: direct pod address verified against `/health` and `/mcp/tools`; relay use toggle; relay endpoint verified against `/api/r/capabilities` and `r/2` with encryption; ordered relay hop list with move and remove; site relay posture read-only.
-- Display: theme (light, dark, system), help markers, help and tours (replay tour and reset remembered view), dashboard display settings for admin with operator seat, and signed-out page content (HTML and Markdown) for admin.
+- Display: theme (light, dark, system), help markers, help and tours (replay tour and reset the remembered category and page), dashboard display settings for admin with operator seat, and signed-out page content (HTML and Markdown) for admin.
 - Profile and keys: encryption key fingerprint and remove (confirm, does not change the pod key), encrypted profile export and import, device copy seal and restore, passkey bind and unlock, forget device copy (confirm).
 - Session: sign out of the account session or forget the tab token, both with confirm.
 - Seat: all seats can manage their own display, address, route, and profile. Dashboard display and signed-out page content need an admin account and operator seat.
-- Help markers: every section, field, button, and confirm.
+- Help markers: each Settings card, its key fields and actions, and confirm copy.
 
 ### Guests
 
@@ -300,10 +301,10 @@ For setup paths by audience, start with [Dashboard](/vant/dashboard/), [Dashboar
 ### Pairing
 
 - Route: `/pairing`
-- Reads: none beyond the active seat. The page works with a voucher code deep link at `/pairing?code=vhpair-...`.
+- Reads: the door tool list to find `pairing_voucher_generate` and `pairing_voucher_redeem`. The page works with a voucher code deep link at `/pairing?code=vhpair-...`.
 - Writes: `pairing_voucher_generate` mints a one-time voucher code shown once (admin and operator seat only). `pairing_voucher_redeem` consumes the code once and returns a guest token and, when enabled, a channel key. Using the token replaces the token in this tab. The code expires after 24 hours and the pod stores only its hash.
 - Seat: generate and redeem controls show only with an active operator seat. Other seats see a notice and can use `vant guest pair --code` on the host.
-- Help markers: voucher create and copy, redeem field, token use, key use, expiry, and confirm.
+- Help markers: the page intro, voucher create, copy, open redeem, hide, redeem field, redeem action, and token use.
 
 ### Budgets
 
@@ -319,26 +320,27 @@ For setup paths by audience, start with [Dashboard](/vant/dashboard/), [Dashboar
 - Reads: a fixed allowlist of non-secret settings through `vant_config_get`, including server ports, MCP auth posture, log level, storage backend, max agents, skills market, message encryption, daily budget, and task budget. Secret values and relay keys are never included.
 - Writes: none. The page states that changes stay on the pod host with `vant config set <key> <value>`. `vant_config_set` is not on the operator allowlist.
 - Seat: a guest can read only if the door classifies `vant_config_get` as read; otherwise the page shows the operator gate. An operator seat can read the same safe key set only.
-- Help markers: each setting key and value.
+- Help markers: the page heading, safe settings heading, refresh, each setting label, and the write note.
 
 ### Audit
 
 - Route: `/audit`
 - App audit inbox: admin-only `/api/audit` for this site's own sign-in and connection events over the last two weeks. Search, filter by kind, and choose 50, 100, or 200 returned events.
 - Edge breakers: `/api/breakers` per property. A breaker opens after five failures in a row for 15 seconds and allows a half-open probe.
+- Browser action trail: operator-only local list of up to 50 tool calls made from this browser (tool name, time, and outcome code), with Refresh and Clear trail. It never holds arguments or results and does not change the pod ledger.
 - Pod audit ledger: `vant_audit_list` with search, action filter, limit, saved filters per property and seat in browser storage, and CSV or JSON export of the shown rows. Export runs in the browser and adds no data.
 - More audit actions: operator-guided tools discovered from the pod's audit family.
-- Seat: the app inbox needs a dashboard admin account. The pod ledger and extra actions follow the door's classification; operator seats get the full action view.
-- Help markers: app inbox, breakers, pod ledger counts, search, action filter, saved filters, export, each row field, and raw entries.
+- Seat: the app inbox needs a dashboard admin account. The browser action trail needs an operator seat. The pod ledger and extra actions follow the door's classification; operator seats get the full action view.
+- Help markers: app inbox, breakers, browser action trail, pod ledger counts, search, action filter, saved filters, export, each row field, and raw entries.
 
 ### Carriers
 
 - Route: `/carriers`
 - Reads: `carrier_lane_list` for lanes, `traveler_list` for packets, `traveler_stamp` for a pointer raster, `traveler_status` for packet history, and `traveler_audit` for an audit record when the seat allows it.
-- Share preview: pick a built-in lane, enter a 64-character packet address, and provide GDScript source or base64 bytes for the lane. **Encode** calls `carrier_encode` and shows the refusals with their typed codes. The lane carries the content and does not run it.
+- Share preview: pick a carrier lane or custom plate, enter a 64-character packet address, and provide GDScript source or base64 bytes for lanes that need them. **Build share preview** calls `carrier_encode` and shows the refusals with their typed codes. The lane carries the content and does not run it.
 - Writes: the browser writes nothing to the pod. Custom plate writes stay on the pod host with `carrier_plate_define`.
 - Seat: read surfaces follow the door's classification. `traveler_audit` needs an operator seat, and unavailable lanes are disabled.
-- Help markers: every section, lane row, stamp, letter action, lane picker, packet address, payload fields, and encode result.
+- Help markers: every section, lane row, stamp action, packet history actions, lane picker, packet address, payload fields, and share preview button.
 
 ### Connect (Onboarding)
 
@@ -347,7 +349,7 @@ For setup paths by audience, start with [Dashboard](/vant/dashboard/), [Dashboar
 - Connection step: check this site's bridge with `/health` and `/mcp/tools`, or save a direct pod address such as `http://localhost:3457` after the same two checks pass. Direct address is stored as a browser preference. The page shows `vant mcp` and `vant guest issue --name dashboard` commands with copy buttons.
 - Token step: paste a `vguest_` token. A signed-in account saves it on the server; a signed-out visitor keeps it in this tab's session storage. Links point to Pairing and operator-seat help.
 - Seat: no seat is needed to open the page. Write-like actions here are only local preferences and session binding.
-- Help markers: step titles, connection fields, token field, setup progress, and the board step.
+- Help markers: the page heading, step titles, copy command, connection tabs and fields, token field and save action, setup progress, and the board step.
 
 ### Security
 
@@ -403,7 +405,7 @@ For setup paths by audience, start with [Dashboard](/vant/dashboard/), [Dashboar
 - Reads: the pod's full tool catalog from `/api/mcp/tools`, grouped by family. Shows risk labels, family counts, favorites, recent runs, expand and collapse, and family jump links. A hash link such as `/tools#vant_remote_addProvider` opens and highlights one tool.
 - Writes: each tool opens in the shared ToolCall panel with its real argument fields and result or typed refusal. Write tools ask for review and confirm. Recent runs and favorites stay in browser storage.
 - Seat: only an operator seat sees the list or controls. The door still decides whether the operator seat may run a given tool.
-- Help markers: summary, seat note, counts, search, family jump, favorites, recent, review, confirm, and result.
+- Help markers: the page intro, search filter, counts, seat allowlist note, seat counts, family jump, favorites, recent runs, and the shared tool panel (risk label, arguments, review, confirm, and result).
 
 ### Connections
 
@@ -412,7 +414,7 @@ For setup paths by audience, start with [Dashboard](/vant/dashboard/), [Dashboar
 - Compliance evidence: `GET /api/compliance` lists the installed declarative packs from `compliance-packs/` and the `vant-adapters/1` adapter capabilities. `GET /api/compliance/export?pack=<id>` runs the pack's allow-listed read-only evidence queries with the active pod seat and returns a digest-stamped export. A pack never enforces policy, and an export is self-attested, not a compliance certificate.
 - Writes: none on this page. Connection and sync writes stay in the Tools explorer with review and confirm. Evidence export is read-only and never changes policy.
 - Seat: read-only page for an operator seat; non-operator seats see a gate or notice. Evidence export needs an admin account with an operator seat. Writes named here need an operator seat on Tools.
-- Help markers: each section heading, empty state, refresh, the compliance card, the export button, and the export result.
+- Help markers: the page heading, each section heading, each read card, guest seat note, empty state, refresh, the compliance card, the export button, the export result, and the writes note.
 
 ### Files
 
@@ -427,7 +429,8 @@ For setup paths by audience, start with [Dashboard](/vant/dashboard/), [Dashboar
 Use this checklist when you add a module or change a control that needs help copy:
 
 1. Add the module folder under `web/dashboard/src/modules/` and one row in `web/dashboard/src/frame/registry.ts` with a lazy `load` import and a unique route.
-2. Use the shared `Help` component from `../../frame/Tooltip` on the page heading, fields, filters, cards, actions, review steps, and confirmation dialogs. Keep the text plain and short. Explain what the control does, what it sends, and what the answer or refusal means. Use no en or em dashes.
-3. Pass a `detail` string to every shared `Modal` confirmation. The detail explains the effect and what cannot be undone.
-4. Classify every door tool the module calls in `labs/dashboard-coverage.json`, then run `node scripts/gen-dashboard-tool-map.js` to refresh the [tool coverage map](/vant/dashboard/tool-map). Add the module route and behavior to this page.
-5. Run `npm --prefix web/dashboard run typecheck`, `npm --prefix web/dashboard run test`, `npm run lint:coverage`, and `npm run lint:dashboard-issues`. The help pin is `web/dashboard/test/help-coverage.test.ts`.
+2. Add a section for the module on this page with the heading anchor that `web/dashboard/src/frame/module-docs.ts` uses. Most anchors match the module id; `work` and `onboarding` use overrides. `web/dashboard/test/module-docs.test.ts` pins one docs link per module.
+3. Use the shared `Help` component from `../../frame/Tooltip` on page headings, fields, filters, cards, actions, and review steps where the meaning is not obvious. Keep the text plain and short. Explain what the control does, what it sends, and what the answer or refusal means. Use no en or em dashes.
+4. Pass a `detail` string to every shared `Modal` confirmation. The detail explains the effect and what cannot be undone.
+5. Classify every door tool the module calls in `labs/dashboard-coverage.json`, then run `node scripts/gen-dashboard-tool-map.js` to refresh the [tool coverage map](/vant/dashboard/tool-map). Add the module route and behavior to this page.
+6. Run `npm --prefix web/dashboard run typecheck`, `npm --prefix web/dashboard run test`, `npm run lint:coverage`, and `npm run lint:dashboard-issues`. The help pin is `web/dashboard/test/help-coverage.test.ts`; the docs link pin is `web/dashboard/test/module-docs.test.ts`.

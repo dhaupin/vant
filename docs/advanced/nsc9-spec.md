@@ -33,9 +33,9 @@ GS1 (Global Standards One) manages the global UPC/EAN system. Their reserved Num
 | **9** | Reserved | **Automation/Virtual** <- PROPOSED |
 
 Using NSC "9" provides:
-- Zero collision risk (never assigned to physical products)
+- A reserved GS1 prefix that is not assigned to physical products
 - Self-documenting semantics ("9" = virtual entity)
-- Interoperates with existing barcode scanning infrastructure
+- A numeric string that barcode printers can render, though standard UPC scanners treat it as invalid
 
 ## Format Specification
 
@@ -81,9 +81,9 @@ function generateAutomationBarcode(content) {
 
 ### Vant Memory System
 
-- Each "lesson" or "memory" gets a unique NSC-9 barcode
-- Re-hashing content generates same barcode (self-authenticating)
-- No database lookup needed to retrieve
+- `vant_memory_address` stores data in the brain's geometry store and returns an NSC-9 pointer frame
+- The frame derives from the brain name and a generated storage key, not from the content; storing the same data twice can give two frames
+- The frame is lossy and does not carry the data; retrieval needs the frame and the stored geometry record
 
 ### Automation Agents
 
@@ -94,18 +94,18 @@ function generateAutomationBarcode(content) {
 ### Virtual Inventory
 
 - Track non-physical assets (API keys, secrets, configs)
-- Self-authenticating storage addresses
-- Aperiodic tiling for unlimited scale
+- The frame points to a packet that the receiver verifies
+- The address space is finite: 90,000 facility values by 100,000 sequence values
 
 ## Comparison
 
 | Aspect |Traditional DB | NSC-9 Quasicrystal |
 |-------|-------------|----------------|
-| Lookup index | Required | Not needed |
-| Scale limits | Yes | No (∞) |
-| Self-authenticating | No | Yes |
+| Lookup index | Required | Required for the packet; the frame holds only a lossy pointer |
+| Scale limits | Yes | Finite (90,000 x 100,000 frames) |
+| Self-authenticating | No | Yes, against the packet the receiver holds |
 | Distribution | Centralized | Distributed |
-| Collision risk | Birthday paradox | None |
+| Collision risk | Birthday paradox | Possible (the pointer frame is lossy) |
 
 ## Compatibility Notes
 
@@ -119,7 +119,7 @@ function generateAutomationBarcode(content) {
 1. Registration with GS1 for formal namespace
 2. Sub-divisions (e.g., 90-94 for different automation types)
 3. Integration with EPCIS (Electronic Product Code Information Services)
-4. The industrial playbook (two-lane integration, router object, and pilot line) is recorded in [prd-automation.md](../../labs/prd-automation.md).
+4. The industrial playbook (two-lane integration, router object, and pilot line) is recorded in [prd-automation.md](https://github.com/dhaupin/vant/blob/axolotl/labs/prd-automation.md).
 
 ## Authors
 

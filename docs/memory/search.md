@@ -61,8 +61,8 @@ const search = vant.search;
 const { results, context } = await search.query('authentication');
 
 // Hybrid: keyword BM25, plus the vector lane's ranking when vector.mode is git
-// or vector; `fused` is the returned list and the answer carries mode/fusion
-const fused = await vant.search.hybrid('authentication');
+// or vector. The result object carries `results`, `mode`, and `fusion`.
+const hybrid = await vant.search.hybrid('authentication');
 
 // HyDE: transform the query into a hypothetical answer, search with it
 const hyde = await vant.search.hyde('herbalism plants');

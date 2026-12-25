@@ -134,6 +134,47 @@ async function post(port, body) {
                 delete process.env.VANT_TOOL_TIER;
             }
         });
+
+        await pin('T6 docs match the live core tier, counts, and write-class names', () => {
+            const surface = mcp.toolSurface();
+            const coreNames = [...mcp.TOOL_TIER_CORE].sort();
+            const liveCore = surface.tools.filter((t) => t.tier === 'core').map((t) => t.name).sort();
+            assert.deepStrictEqual(liveCore, coreNames, 'surface core tools differ from TOOL_TIER_CORE');
+            assert.strictEqual(surface.total, 354, 'live tool count drifted from docs: ' + surface.total);
+            assert.deepStrictEqual(surface.counts, { core: 15, extended: 280, admin: 59 },
+                'live tier counts drifted from docs: ' + JSON.stringify(surface.counts));
+
+            const runtimeDoc = fs.readFileSync(path.join(ROOT, 'docs/runtime/mcp.md'), 'utf8');
+            const toolsDoc = fs.readFileSync(path.join(ROOT, 'docs/reference/mcp-tools.md'), 'utf8');
+            const pickCoreLine = (text, prefix) => {
+                const line = text.split('\n').find((l) => l.startsWith(prefix));
+                assert.ok(line, 'core tier line not found: ' + prefix);
+                const names = [...line.split('. ')[0].matchAll(/`([^`]+)`/g)].map((m) => m[1]).sort();
+                return { names, line };
+            };
+            const runtimeCore = pickCoreLine(runtimeDoc, 'The current core tier is ');
+            const toolsCore = pickCoreLine(toolsDoc, 'The core tier: ');
+            assert.deepStrictEqual(runtimeCore.names, coreNames, 'docs/runtime/mcp.md core list differs from live');
+            assert.deepStrictEqual(toolsCore.names, coreNames, 'docs/reference/mcp-tools.md core list differs from live');
+            assert.ok(runtimeDoc.includes('The current tree has ' + surface.total + ' registered tools: '
+                + surface.counts.core + ' core, ' + surface.counts.extended + ' extended, and '
+                + surface.counts.admin + ' admin.'), 'docs/runtime/mcp.md tier counts differ from live');
+
+            const writeCore = coreNames.filter((name) => mcp._isMcpWriteMethod(name)).sort();
+            assert.deepStrictEqual(writeCore,
+                ['brain_current', 'brain_stack', 'vant_boot_status', 'vant_sync_status'].sort(),
+                'core write-class set drifted');
+            for (const docCore of [runtimeCore, toolsCore]) {
+                assert.ok(/classified `write`/.test(docCore.line), 'core line does not state write classification');
+                assert.ok(/not a read-only guarantee/.test(docCore.line),
+                    'core line does not say core is not a read-only guarantee');
+                for (const name of writeCore) {
+                    assert.ok(docCore.line.includes('`' + name + '`'),
+                        'core line omits write-class tool ' + name);
+                }
+            }
+            assert.ok(!/not tiered yet/.test(toolsDoc), 'tools docs still call stdio or REST untiered');
+        });
     } finally {
         if (typeof mcp.stop === 'function') await mcp.stop();
     }

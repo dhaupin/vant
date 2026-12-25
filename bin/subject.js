@@ -85,7 +85,7 @@ function _cannotMeasure(code, message) {
 
 function main(argv) {
     // (smoke law) no arguments is a usage screen on stdout, exit 0.
-    if (argv.length === 0) { process.stdout.write(USAGE); return 0; }
+    if (argv.length === 0 || (argv.length === 1 && argv[0] === 'help')) { process.stdout.write(USAGE); return 0; }
     let args;
     try { args = parseArgs(argv); } catch (e) {
         return _refuse(e.code || 'E_SUBJECT_ARG', e.message);

@@ -3,6 +3,7 @@ import { exec } from "../../api";
 import { useOperatorSeat } from "../../frame/conn";
 import { Help } from "../../frame/Tooltip";
 import { actionErrorText, actionResult, type ActionResult } from "../../lib/action-result";
+import { CheckboxLabel, FieldLabel } from "../../frame/FieldLabel";
 
 /**
  * Guided C3 search-depth controls for the Brains page.
@@ -303,10 +304,11 @@ export function SearchDepthPanel({
 
       {active ? (
         <>
-      <label className={FIELD_LABEL}>
-        <Help text="Choose the search or ranking tool to run. The fields below change to match it.">
-          <span>Action</span>
-        </Help>
+      <FieldLabel
+        className={FIELD_LABEL}
+        label={<><span>Action</span></>}
+        help="Choose the search or ranking tool to run. The fields below change to match it."
+      >
         <select
           value={active.action}
           onChange={(event) => {
@@ -322,27 +324,29 @@ export function SearchDepthPanel({
             </option>
           ))}
         </select>
-      </label>
+      </FieldLabel>
 
       {usesQuery ? (
-        <label className={FIELD_LABEL}>
-          <Help text={queryPlaceholder(active.action) + ". Required."}>
-            <span>Query</span>
-          </Help>
+        <FieldLabel
+          className={FIELD_LABEL}
+          label={<><span>Query</span></>}
+          help={queryPlaceholder(active.action) + ". Required."}
+        >
           <input
             value={fields.query ?? ""}
             onChange={(event) => setField("query", event.target.value)}
             placeholder={queryPlaceholder(active.action)}
             className={FIELD_INPUT}
           />
-        </label>
+        </FieldLabel>
       ) : null}
 
       {usesLimit ? (
-        <label className={FIELD_LABEL}>
-          <Help text="Maximum number of results to return. Optional; leave blank to use the pod default.">
-            <span>Limit (optional; pod default when blank)</span>
-          </Help>
+        <FieldLabel
+          className={FIELD_LABEL}
+          label={<><span>Limit (optional; pod default when blank)</span></>}
+          help="Maximum number of results to return. Optional; leave blank to use the pod default."
+        >
           <input
             value={fields.limit ?? ""}
             onChange={(event) => setField("limit", event.target.value)}
@@ -350,14 +354,15 @@ export function SearchDepthPanel({
             placeholder="10"
             className={FIELD_INPUT}
           />
-        </label>
+        </FieldLabel>
       ) : null}
 
       {usesTopK ? (
-        <label className={FIELD_LABEL}>
-          <Help text="Number of top results to return or combine. Optional; leave blank to use the pod default.">
-            <span>Top K (optional; pod default when blank)</span>
-          </Help>
+        <FieldLabel
+          className={FIELD_LABEL}
+          label={<><span>Top K (optional; pod default when blank)</span></>}
+          help="Number of top results to return or combine. Optional; leave blank to use the pod default."
+        >
           <input
             value={fields.topK ?? ""}
             onChange={(event) => setField("topK", event.target.value)}
@@ -365,27 +370,29 @@ export function SearchDepthPanel({
             placeholder={active.action === "multiquery" ? "5" : "10"}
             className={FIELD_INPUT}
           />
-        </label>
+        </FieldLabel>
       ) : null}
 
       {active.action === "semantic" ? (
-        <label className="mt-3 flex items-center gap-2 text-xs text-ink-soft">
-          <Help text="When checked, ask the pod for its real 2D embedding projection with the search. The map stays fail-closed if the projection is not valid.">
-            <span>Return the real 2D embedding projection (withProjection)</span>
-          </Help>
+        <CheckboxLabel
+          className="mt-3 flex items-center gap-2 text-xs text-ink-soft"
+          label={<><span>Return the real 2D embedding projection (withProjection)</span></>}
+          help="When checked, ask the pod for its real 2D embedding projection with the search. The map stays fail-closed if the projection is not valid."
+        >
           <input
             type="checkbox"
             checked={fields.withProjection === true}
             onChange={(event) => setField("withProjection", event.target.checked)}
           />
-        </label>
+        </CheckboxLabel>
       ) : null}
 
       {active.action === "embed" ? (
-        <label className={FIELD_LABEL}>
-          <Help text="Text to turn into an embedding vector. Required.">
-            <span>Text</span>
-          </Help>
+        <FieldLabel
+          className={FIELD_LABEL}
+          label={<><span>Text</span></>}
+          help="Text to turn into an embedding vector. Required."
+        >
           <textarea
             rows={4}
             value={fields.text ?? ""}
@@ -394,15 +401,16 @@ export function SearchDepthPanel({
             spellCheck={false}
             className={`${FIELD_INPUT} font-mono text-xs`}
           />
-        </label>
+        </FieldLabel>
       ) : null}
 
       {active.action === "similarity" ? (
         <>
-          <label className={FIELD_LABEL}>
-            <Help text="First text to compare. Required.">
-              <span>Text A</span>
-            </Help>
+          <FieldLabel
+            className={FIELD_LABEL}
+            label={<><span>Text A</span></>}
+            help="First text to compare. Required."
+          >
             <textarea
               rows={3}
               value={fields.textA ?? ""}
@@ -411,11 +419,12 @@ export function SearchDepthPanel({
               spellCheck={false}
               className={`${FIELD_INPUT} font-mono text-xs`}
             />
-          </label>
-          <label className={FIELD_LABEL}>
-            <Help text="Second text to compare with the first. Required.">
-              <span>Text B</span>
-            </Help>
+          </FieldLabel>
+          <FieldLabel
+            className={FIELD_LABEL}
+            label={<><span>Text B</span></>}
+            help="Second text to compare with the first. Required."
+          >
             <textarea
               rows={3}
               value={fields.textB ?? ""}
@@ -424,15 +433,16 @@ export function SearchDepthPanel({
               spellCheck={false}
               className={`${FIELD_INPUT} font-mono text-xs`}
             />
-          </label>
+          </FieldLabel>
         </>
       ) : null}
 
       {active.action === "rerank" ? (
-        <label className={FIELD_LABEL}>
-          <Help text="One document per line to rank against the query. Required.">
-            <span>Documents (one per line)</span>
-          </Help>
+        <FieldLabel
+          className={FIELD_LABEL}
+          label={<><span>Documents (one per line)</span></>}
+          help="One document per line to rank against the query. Required."
+        >
           <textarea
             rows={5}
             value={fields.docs ?? ""}
@@ -441,7 +451,7 @@ export function SearchDepthPanel({
             spellCheck={false}
             className={`${FIELD_INPUT} font-mono text-xs`}
           />
-        </label>
+        </FieldLabel>
       ) : null}
 
       <Help text="Send this search action to the pod. The answer below shows the result or the pod's refusal.">

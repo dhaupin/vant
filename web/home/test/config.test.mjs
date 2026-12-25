@@ -43,8 +43,8 @@ describe('ssr.config.js: the owner-face JSON-LD contract', () => {
         expect(app.softwareVersion).toBe(pkg.version);
         expect(app.license).toBe('https://github.com/dhaupin/vant/blob/main/LICENSE');
         expect(app.codeRepository).toBe('https://github.com/dhaupin/vant');
-        // downloadUrl points at the CLONE path (/install), never an npm
-        // package fiction (the npm `vant` name is an unrelated Vue UI library).
+        // downloadUrl points at the install page, which carries every path
+        // (npm as vant-os, Docker Hub, source).
         expect(app.downloadUrl).toBe('https://vant.creadev.org/install');
         expect(app.softwareHelp).toBe('https://docs.creadev.org/vant/');
         expect(app.applicationCategory).toBe('DeveloperApplication');

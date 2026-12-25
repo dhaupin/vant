@@ -8,7 +8,7 @@ import { useApp } from "../state";
  * sole headless-primitive source (prd-web.md 2.6, owner round 3). Copy
  * sits NEXT TO the thing it explains. Gated by the settings toggle.
  */
-export function Help({ text, children }: { text: string; children: React.ReactNode }) {
+export function Help({ text, children }: { text: string; children?: React.ReactNode }) {
   const help = useApp((s) => s.help);
   // touch parity, take two (mobile report, brain.creadev.org): the original
   // fix relied on Base UI's own touch handling inside the trigger, which on
@@ -20,42 +20,39 @@ export function Help({ text, children }: { text: string; children: React.ReactNo
   // the call order never changes between renders.
   const [tapOpen, setTapOpen] = useState(false);
   if (!help) {
-    return children;
+    return children ?? null;
   }
   const touch =
     typeof window !== "undefined" &&
     typeof window.matchMedia === "function" &&
     window.matchMedia("(hover: none)").matches;
-  return (
+  const trigger = (
     <Tooltip.Root
       open={touch ? tapOpen : undefined}
       onOpenChange={touch ? (open: boolean) => setTapOpen(open) : undefined}
     >
-      <span className="inline-flex min-w-0 max-w-full items-baseline gap-1 align-baseline">
-        {children}
-        <Tooltip.Trigger
-          render={(props: React.ComponentProps<"button">) => (
-            <button
-              {...props}
-              type="button"
-              aria-expanded={touch ? tapOpen : undefined}
-              aria-label={`Help: ${text}`}
-              className="inline-grid size-4 shrink-0 place-items-center rounded-full border border-accent/60 text-[9px] font-semibold leading-none text-accent touch-manipulation hover:bg-accent/10"
-              onClick={
-                touch
-                  ? (e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      setTapOpen((open) => !open);
-                    }
-                  : props.onClick
-              }
-            >
-              <span aria-hidden>?</span>
-            </button>
-          )}
-        />
-      </span>
+      <Tooltip.Trigger
+        render={(props: React.ComponentProps<"button">) => (
+          <button
+            {...props}
+            type="button"
+            aria-expanded={touch ? tapOpen : undefined}
+            aria-label={`Help: ${text}`}
+            className="inline-grid size-4 shrink-0 cursor-help touch-manipulation select-none place-items-center self-baseline rounded-full border border-accent/60 p-0 text-[9px] font-semibold leading-none text-accent align-baseline hover:bg-accent/10"
+            onClick={
+              touch
+                ? (e: React.MouseEvent<HTMLButtonElement>) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setTapOpen((open) => !open);
+                  }
+                : props.onClick
+            }
+          >
+            <span aria-hidden>?</span>
+          </button>
+        )}
+      />
       <Tooltip.Portal>
         <Tooltip.Positioner align="end" sideOffset={6} className="z-50">
           <Tooltip.Popup className="max-w-72 rounded-md border border-line bg-surface p-2 text-xs text-ink-soft shadow-md">
@@ -64,6 +61,13 @@ export function Help({ text, children }: { text: string; children: React.ReactNo
         </Tooltip.Positioner>
       </Tooltip.Portal>
     </Tooltip.Root>
+  );
+  if (children === undefined || children === null) return trigger;
+  return (
+    <span className="inline-flex min-w-0 max-w-full items-baseline gap-1 align-baseline">
+      {children}
+      {trigger}
+    </span>
   );
 }
 

@@ -126,7 +126,9 @@ describe("live board event families", () => {
     expect(familyRoute("resolution")).toBe("/sources");
     expect(familyRoute("nature")).toBe("/nature");
     expect(familyRoute("genesis")).toBe("/origins");
-    expect(familyRoute("universe")).toBeUndefined();
+    expect(familyRoute("universe")).toBe("/origins");
+    expect(familyRoute("leisure")).toBe("/nature");
+    expect(familyRoute("tempo")).toBe("/nature");
   });
 
   it("filters by family and keeps newest first up to the limit", () => {

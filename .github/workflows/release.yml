@@ -10,11 +10,16 @@ name: release
 #                 tarball. Deltas vs the eyestruct gate:
 #                   - NO 0.x refusal: vant serves the 0.8.6 line by the
 #                     owner's ruling (versions hold at 0.8.6; vant#275).
-#                   - MANUAL-FIRST: the maiden cut (exactly 0.8.6) publishes
+#                   - MANUAL-FIRST: the first cut (exactly 0.8.6) publishes
 #                     by the owner's hand from a machine, never the lane -
 #                     the tag v0.8.6 is pushed AFTER the manual publish, so
 #                     the already-served check below carries the lane into
-#                     verify naturally.
+#                     verify naturally. A hand publish carries no npm registry
+#                     attestation, so the publish job attests the
+#                     registry-served tarball in GitHub Actions and the release
+#                     attaches that SLSA provenance, SBOM and cosign bundle.
+#                     Verify passes --allow-missing-npm-attestation ONLY for
+#                     this manual-first version, never for lane-published cuts.
 #                     already-served idempotency: if the registry already
 #                     serves this exact version, the publish step skips
 #                     (loudly) and the lane proceeds to release + verify -
@@ -47,7 +52,10 @@ name: release
 #                 family ladder, local rider for --allowed per eyestruct#33):
 #                   --npm: registry latest == this tree's package version;
 #                   served tarball sha512 == registry integrity; provenance
-#                   attestations present; then the FULL pack ladder on the
+#                   attestations present (for the 0.8.6 manual-first cut the
+#                   explicit --allow-missing-npm-attestation flag relaxes ONLY
+#                   that registry-attestation check; the attached release
+#                   provenance is checked separately); then the FULL pack ladder on the
 #                   served tarball (forbidden scan BY NAME against vant's
 #                   own additions, served set == npm pack of this tree,
 #                   identity, consumer install + probe, bin --version).
@@ -84,6 +92,9 @@ on:
         default: 'publish'
         type: choice
         options: ['publish', 'verify-only']
+
+env:
+  MANUAL_FIRST_VERSION: '0.8.6'
 
 # (vant#674) The workflow default is read; each job takes only what it uses,
 # and the two write scopes below are the only ones in this repository.
@@ -137,7 +148,6 @@ jobs:
         env:
           TAG_REF: ${{ github.ref_name }}
           EVENT_NAME: ${{ github.event_name }}
-          MANUAL_FIRST_VERSION: '0.8.6'
         run: |
           set -e
           V="$(node -p "require('./package.json').version")"
@@ -177,14 +187,37 @@ jobs:
         # the mint) vs the PACKAGE missing (nothing in this lane can create
         # it - npm/cli#8544). The second one refuses here, by name, with the
         # owner's two-step remedy, instead of surfacing as a 404 from PUT.
+        # For the manual-first cut, the owner's hand publish can lag on the
+        # read replica: wait up to 300s for it so the provenance steps run.
         env:
           PUBLISHABLE: ${{ steps.gate.outputs.publishable }}
         run: |
           set -e
           V="$(node -p "require('./package.json').version")"
+          SERVED=false
           if npm view "vant-os@$V" version > /dev/null 2>&1; then
             echo "already-served: vant-os@$V is on the registry - publish skips, the verify lane keeps the receipt from here"
+            SERVED=true
+          elif [ "$PUBLISHABLE" = "false" ]; then
+            echo "manual-first cut: waiting for the owner's hand publish of vant-os@$V (60 x 5s)"
+            for i in $(seq 1 60); do
+              sleep 5
+              if npm view "vant-os@$V" version > /dev/null 2>&1; then
+                echo "already-served: vant-os@$V appeared on the registry (attempt $i/60)"
+                SERVED=true
+                break
+              fi
+            done
+            if [ "$SERVED" != "true" ]; then
+              echo "::error::the registry never served vant-os@$V after 300s - publish it by hand before pushing the v$V tag"
+              exit 1
+            fi
+          fi
+          if [ "$SERVED" = "true" ]; then
             echo "served=true" >> "$GITHUB_OUTPUT"
+            if [ "$PUBLISHABLE" = "false" ]; then
+              echo "manual-first cut: the hand publish carries no npm registry attestation; this lane attests the registry-served tarball and attaches its SLSA provenance, SBOM and cosign bundle"
+            fi
           else
             echo "not served: vant-os@$V is absent - the publish step owns the mint"
             echo "served=false" >> "$GITHUB_OUTPUT"
@@ -194,11 +227,8 @@ jobs:
             # rather than this one claiming the name is free.
             if ! PKG_ERR="$(npm view vant-os version 2>&1 >/dev/null)"; then
               if printf '%s' "$PKG_ERR" | grep -q 'E404'; then
-                if [ "$PUBLISHABLE" = "true" ]; then
-                  echo "::error::refusing the cut - the npm package vant-os has never been published, so there is no trusted publisher to approve this OIDC mint (npm/cli#8544: OIDC cannot create a brand-new package name). Remedy, owner-side and once: (1) from the promoted tree, npm publish --access public by hand; (2) npmjs.com -> vant-os -> Settings -> Trusted Publishing -> repository dhaupin/vant, workflow file release.yml. Then re-run this cut. The manual-first version (MANUAL_FIRST_VERSION) is exempt because it skips the npm push entirely."
-                  exit 1
-                fi
-                echo "note: the npm package vant-os does not exist yet - $V is the manual-first cut, so the lane skips the push as designed; the owner's hand publish creates the name"
+                echo "::error::refusing the cut - the npm package vant-os has never been published, so there is no trusted publisher to approve this OIDC mint (npm/cli#8544: OIDC cannot create a brand-new package name). Remedy, owner-side and once: (1) from the promoted tree, npm publish --access public by hand; (2) npmjs.com -> vant-os -> Settings -> Trusted Publishing -> repository dhaupin/vant, workflow file release.yml. Then re-run this cut."
+                exit 1
               fi
             fi
           fi
@@ -212,34 +242,55 @@ jobs:
       # so a consumer can verify offline (digests + identity) and then run
       # cosign verify-blob for the signature itself.
       - name: pack the exact tarball for attestation
-        if: steps.gate.outputs.publishable == 'true' && steps.served.outputs.served == 'false'
+        # A lane publish packs the tree it just published; a served cut (the
+        # manual-first hand publish or an idempotent re-run) packs the exact
+        # tarball the registry serves, so the attestation binds those bytes.
+        env:
+          SERVED: ${{ steps.served.outputs.served }}
+          BLOCK_VERSION: ${{ steps.gate.outputs.version }}
         run: |
           mkdir -p "$RUNNER_TEMP/provenance"
-          npm pack --pack-destination "$RUNNER_TEMP/provenance"
+          if [ "$SERVED" = "true" ]; then
+            npm pack "vant-os@$BLOCK_VERSION" --pack-destination "$RUNNER_TEMP/provenance"
+          else
+            npm pack --pack-destination "$RUNNER_TEMP/provenance"
+          fi
 
       - name: install cosign (keyless)
-        if: steps.gate.outputs.publishable == 'true' && steps.served.outputs.served == 'false'
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
 
       - name: SBOM for the tarball
-        if: steps.gate.outputs.publishable == 'true' && steps.served.outputs.served == 'false'
         env:
           BLOCK_VERSION: ${{ steps.gate.outputs.version }}
         run: |
           set -e
           TAR="$RUNNER_TEMP/provenance/vant-os-$BLOCK_VERSION.tgz"
           npm sbom --sbom-format=cyclonedx > "$TAR.sbom.json"
+          # npm sbom lists components but does not hash the project tarball.
+          # Bind the SBOM to the served bytes so `vant verify` can check it.
+          node -e '
+            const fs = require("fs");
+            const crypto = require("crypto");
+            const tar = process.argv[1];
+            const sbom = process.argv[2];
+            const doc = JSON.parse(fs.readFileSync(sbom, "utf8"));
+            doc.metadata = doc.metadata || {};
+            doc.metadata.component = doc.metadata.component || {};
+            doc.metadata.component.hashes = [{
+              alg: "SHA-512",
+              content: crypto.createHash("sha512").update(fs.readFileSync(tar)).digest("hex")
+            }];
+            fs.writeFileSync(sbom, JSON.stringify(doc));
+          ' "$TAR" "$TAR.sbom.json"
           test -s "$TAR.sbom.json"
 
       - id: attest
         name: SLSA build provenance for the tarball
-        if: steps.gate.outputs.publishable == 'true' && steps.served.outputs.served == 'false'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: ${{ runner.temp }}/provenance/vant-os-${{ steps.gate.outputs.version }}.tgz
 
-      - name: cosign sign-blob + attest-blob (bundles beside the tarball)
-        if: steps.gate.outputs.publishable == 'true' && steps.served.outputs.served == 'false'
+      - name: cosign sign-blob (bundle beside the tarball)
         env:
           BLOCK_VERSION: ${{ steps.gate.outputs.version }}
           ATTEST_BUNDLE: ${{ steps.attest.outputs.bundle-path }}
@@ -247,9 +298,6 @@ jobs:
           set -e
           TAR="$RUNNER_TEMP/provenance/vant-os-$BLOCK_VERSION.tgz"
           cosign sign-blob --yes --bundle "$TAR.sigstore.json" "$TAR"
-          cosign attest-blob --yes \
-            --predicate "$TAR.sbom.json" --type cyclonedx \
-            --bundle "$TAR.attestation.json" "$TAR"
           cp "$ATTEST_BUNDLE" "$TAR.provenance.json"
           test -s "$TAR.sigstore.json" && test -s "$TAR.provenance.json"
 
@@ -273,7 +321,6 @@ jobs:
       # receives through `needs`, not through the store.
       - id: provenance-manifest
         name: digest the provenance artifact for the handoff
-        if: steps.gate.outputs.publishable == 'true' && steps.served.outputs.served == 'false'
         run: |
           set -e
           # The JSON record stays OUTSIDE the directory: --strict on the
@@ -284,7 +331,6 @@ jobs:
           node -e "const fs=require('fs');const j=JSON.parse(fs.readFileSync(process.argv[1],'utf8'));if(!/^[0-9a-f]{64}$/.test(j.manifestSha256)){console.error('no manifest digest');process.exit(1)};fs.appendFileSync(process.env.GITHUB_OUTPUT,'sha256='+j.manifestSha256+'\n')" "$RUNNER_TEMP/provenance-manifest.json"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: steps.gate.outputs.publishable == 'true' && steps.served.outputs.served == 'false'
         with:
           name: release-provenance
           path: ${{ runner.temp }}/provenance/*
@@ -387,9 +433,9 @@ jobs:
             "$RUNNER_TEMP/vant-os-$BLOCK_VERSION.tgz.sha256" \
             "$RUNNER_TEMP/vant-os-$BLOCK_VERSION.tgz.repro.sha256" \
             --clobber
-          # Recorded where a reader of the run can see it. This is NOT an
-          # attestation: release.yml has no actions/attest step, and the npm
-          # side's provenance comes from `npm publish --provenance`.
+          # Recorded where a reader of the run can see it. This digest manifest
+          # is an independent sha256 pin of the asset; the publish job holds the
+          # SLSA provenance, SBOM and cosign bundle over the served tarball.
           {
             echo "### release asset digest (vant#676)"
             echo '```'
@@ -402,9 +448,10 @@ jobs:
       # that lacks them (verify-only warns, because an old release never had
       # them).
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        # A manual-first or already-served cut skips publish, so the artifact
-        # does not exist; the attach step names the absence instead of failing
-        # the release object.
+        # The publish job produces this artifact for lane-published cuts and
+        # for served cuts (including the manual-first 0.8.6 hand publish); an
+        # older cut without an artifact skips it here, and the attach step
+        # names any absent files instead of failing the release object.
         continue-on-error: true
         with:
           name: release-provenance
@@ -446,7 +493,7 @@ jobs:
             if [ -f "$DIR/$f" ]; then
               gh release upload "$BLOCK_TAG" "$DIR/$f" --clobber
             else
-              echo "note: $f is absent (publish skipped or a pre-vant#539 cut) - the verify gate decides"
+              echo "note: $f is absent (pre-vant#539 cut) - the verify gate decides"
             fi
           done
 
@@ -539,7 +586,12 @@ jobs:
           set -e
           V="$(node -p "require('./package.json').version")"
           PROBE="const p=require('vant-os');if(p.getVersion()!=='$V')process.exit(1)"
+          EXTRA=()
+          if [ "$V" = "$MANUAL_FIRST_VERSION" ]; then
+            echo "manual-first cut: npm registry attestations are not expected for $V; the attached SLSA provenance, SBOM and cosign bundle cover the served tarball"
+            EXTRA+=(--allow-missing-npm-attestation)
+          fi
           node scripts/verify-release.cjs --npm --version "$V" --probe "$PROBE" \
             --forbidden 'models/,tmp/,labs/,tests/,packs/,web/' \
-            --allowed 'docs/security/known-gaps.md'
+            --allowed 'docs/security/known-gaps.md' "${EXTRA[@]}"
           node scripts/verify-release.cjs --gh --tag "v$V" --asset "vant-os-$V.tgz"

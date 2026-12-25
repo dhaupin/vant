@@ -33,7 +33,7 @@ vant runop stop      # Stop the runtime
 ## Usage
 
 ```javascript
-const pipeline = require('vant/lib/pipeline');
+const pipeline = require('vant-os/lib/pipeline');
 
 await pipeline.initLayers({ debug: true });
 const status = pipeline.getStatus();

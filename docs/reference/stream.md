@@ -35,13 +35,15 @@ Async queues and streaming jobs.
 Stream functions are stream-scoped - the stream name comes first:
 
 ```javascript
-const stream = require('vant/lib/stream');
+const stream = require('vant-os/lib/stream');
 
 // Enqueue a task on a named stream (auto-creates it if new)
 await stream.enqueue('tasks', { type: 'task', data: { x: 1 } });
 
 // Poll the next job from that stream
 const job = await stream.poll('tasks');
+if (!job) throw new Error('no task pending');
+const id = job.id;
 
 // Lease (for distributed workers; workId, agentId, ttlMs)
 const leased = stream.lease(id, 'worker-1', 5000);
@@ -49,9 +51,9 @@ const leased = stream.lease(id, 'worker-1', 5000);
 // Complete
 await stream.complete(id);
 
-// Stats
-const s = await stream.stats();
-// → { pending: 5, processing: 2, completed: 100 }
+// Stats (synchronous)
+const s = stream.stats();
+// → { streams: { tasks: { total, pending, working, completed, failed } }, leases, watchers }
 ```
 
 There is no hard `init()` gate: `enqueue` auto-creates a stream by an unknown name, and the optional `stream.init()` just rehydrates previously persisted streams from the brain corpus into memory (call it if you need pre-existing streams before your own enqueues). Also exported: `emit`, and the multibrain `listStack`/`getStackStreamInfo`/`getStackStats`.
@@ -61,7 +63,7 @@ There is no hard `init()` gate: `enqueue` auto-creates a stream by an unknown na
 | State | Meaning |
 |-------|---------|
 | `pending` | In queue |
-| `processing` | Currently leased |
+| `working` | Currently leased |
 | `completed` | Done successfully |
 | `failed` | Error occurred |
 

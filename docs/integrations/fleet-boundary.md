@@ -30,7 +30,7 @@ The family packages are development dependencies. Each one grades a real lane in
 | `govstruct` 1.2.0 | adopter identity and conformance manifest | `npx govstruct lint`, `check`, `surface --verify`, `doctor` in the identity gate |
 | `memstruct` ^1.0.0 | the `memstruct@1` record format | `lib/adapters/memstruct.js`, exported as `connectors.memstruct()` |
 | `packstruct` ^1.1.5 | pack authoring and the §7 conformance corpus | the packs deep lint and packs conformance steps (`npm run packs:audit`) |
-| `poststruct` ^1.5.0 | the baked-HTML shipped contract | `npx poststruct audit web/home/dist` after `npm run build:home` |
+| `poststruct` ^1.6.0 | the baked-HTML shipped contract | `npx poststruct audit web/home/dist` after `npm run build:home` |
 | `monoforge` ^1.2.1 | the workspace tool that runs those gates | the family scripts in `package.json` |
 
 The struct feeds under `web/*/src/generated/` are stamped from these gates. `npm run struct:check` fails when a feed is older than the gate that made it.

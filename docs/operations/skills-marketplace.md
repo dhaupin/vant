@@ -9,7 +9,7 @@ description: Operating the credentialed marketplace - gate config, CLI verbs, MC
 
 # Skills Marketplace Playbook (U6.5 productized)
 
-> The Wave U6 prototype is now a **product**. The gate is still OFF by default - turning it on is an explicit operator act. Design source: [labs/prototype-marketplace.md](../../labs/prototype-marketplace.md) (schema §1, trust feed §2, delivery contract §3, failure modes §4). The full waves ledger (U1-U6): [prd-universe.md](../../labs/prd-universe.md).
+> The Wave U6 prototype is now a **product**. The gate is still OFF by default - turning it on is an explicit operator act. Design source: [labs/prototype-marketplace.md](https://github.com/dhaupin/vant/blob/axolotl/labs/prototype-marketplace.md) (schema §1, trust feed §2, delivery contract §3, failure modes §4). The full waves ledger (U1-U6): [prd-universe.md](https://github.com/dhaupin/vant/blob/axolotl/labs/prd-universe.md).
 
 ## 1. Turning the surface on
 

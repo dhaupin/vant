@@ -85,7 +85,7 @@ node scripts/history-paths.js --repo ../other-checkout
 node scripts/history-paths.js --from /tmp/name-only.txt   # grade a captured list
 ```
 
-The classes gated are `models/private/`, `secrets/`, `state/` and `.env`, anchored at the repository root, so a docs fixture such as `docs/security/history-paths.md` is not a false positive.
+The classes gated are `models/private/`, `secrets/`, and `state/`, anchored at the repository root, plus any file named `.env` at any depth. A docs fixture such as `docs/security/history-paths.md` is not a false positive.
 
 ## How this relates to the leak scan
 

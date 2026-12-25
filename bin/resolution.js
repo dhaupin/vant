@@ -3,17 +3,13 @@
  * Vant Resolution - Thought resolution tracking
  * Tracks resolved/rejected thoughts
  *
- * Usage: vant resolution [status|history|set <entry>]
+ * Usage: vant resolution <status|list|deltas|resolve|deprecate|reject|is-active|evict|help>
  */
 
 const vaf = require("../lib/vaf");
 
-// -h/--help
+// -h/--help and `help` route to the full help screen below.
 const args = process.argv.slice(2);
-if (args[0] === '-h' || args[0] === '--help') {
-    console.log("'Usage: vant resolution [options]'");
-    process.exit(0);
-}
 // resolution.js - CLI for thought resolution
 
 const path = require('path');
@@ -148,7 +144,7 @@ if (cmd === 'status' || !cmd) {
         console.error('Error:', e.message);
         process.exit(1);
     });
-} else if (cmd === 'help' || !cmd) {
+} else if (cmd === 'help' || cmd === '-h' || cmd === '--help') {
     console.log(`
 Vant Thought Resolution
 

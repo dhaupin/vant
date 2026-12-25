@@ -26,7 +26,7 @@ require("../lib/vaf");
 // -h/--help: show help and exit
 const args = process.argv.slice(2);
 if (args[0] === '-h' || args[0] === '--help') {
-    console.log('Usage: vant health [-h|--help] [-q|--quiet]');
+    console.log('Usage: vant health [-h|--help] [-q|--quiet] [--sweep] [--json] [--strict]');
     console.log('');
     console.log('  -h, --help   Show this help');
     console.log('  -q, --quiet  Minimal output');
@@ -51,7 +51,7 @@ const KNOWN_FLAGS = new Set(['-h', '--help', '-q', '--quiet', '--sweep', '--json
 const unknownFlags = args.filter((a) => !KNOWN_FLAGS.has(a));
 if (unknownFlags.length > 0) {
     console.error('vant health: unknown flag ' + unknownFlags.map((f) => JSON.stringify(f)).join(', ') +
-        ' (known: -h/--help, -q/--quiet, --sweep, --json)');
+        ' (known: -h/--help, -q/--quiet, --sweep, --json, --strict)');
     process.exit(2);
 }
 

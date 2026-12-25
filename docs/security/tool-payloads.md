@@ -36,18 +36,19 @@ a "harmless" extra parameter becomes a behaviour change.
 
 | check | bound | code | HTTP |
 |---|---|---|---|
-| whole payload | 1 MiB of characters (the door's own body budget) | `E_TOOL_PAYLOAD_TOO_LARGE` | 413 |
+| whole payload | 1 MiB of characters in the text gate; the HTTP door body cap is 1 MiB of bytes | `E_TOOL_PAYLOAD_TOO_LARGE` | 413 |
 | one object key written twice | never allowed | `E_TOOL_PAYLOAD_DUPLICATE_KEY` | 400 |
 | nesting | 32 levels | `E_TOOL_PAYLOAD_INVALID` | 400 |
 | keys in one object | 512 | `E_TOOL_PAYLOAD_INVALID` | 400 |
 | items in one array | 10000 | `E_TOOL_PAYLOAD_INVALID` | 400 |
-| one string | 512 KiB | `E_TOOL_PAYLOAD_INVALID` | 400 |
+| one string | 524288 characters (512 Ki characters) | `E_TOOL_PAYLOAD_INVALID` | 400 |
 | an argument the schema does not declare | refused when the schema declares its own `properties` | `E_TOOL_ARGUMENT_UNKNOWN` | 400 |
 
 The duplicate-key and depth checks read the **text**, not the parsed value, so a
 refusal happens before a 1000-deep object exists. `JSON.parse` is still the one
-authority on the value; the tokenizer only answers the three questions it cannot
-(which keys repeat, how deep, how long one string is).
+authority on the value; the tokenizer answers the questions it cannot (which
+keys repeat, how deep the document is, how many keys or items a container holds,
+and how long one string is).
 
 `"a"` and `"\u0061"` are the same key, and are refused as a duplicate.
 
@@ -74,16 +75,15 @@ Both seams are in `lib/mcp.js`, the one dispatcher every door face rides
    constraint validator, so an in-process `mcp.execute(name, args)` is bounded
    too - it previously had no cap at all.
 
-The door's streaming body read still refuses a body over 1 MiB with 413 before
-this gate runs. Its status and message are unchanged.
+The HTTP door's body read still refuses a body over 1 MiB (bytes) with 413 before this gate runs. Its status and message are unchanged.
 
 ## What is not covered
 
-- **The stdio lane has the text gate.** `bin/mcp.js` sends a JSON request
+- **The stdio lane has the JSON text gate.** `bin/mcp.js` sends a JSON request
   through `parse()` before dispatch, so a duplicate key, an over-deep document
   or an over-size request is refused on the text and answered as JSON-RPC
-  `-32700`. A YAML request keeps the format parser, which refuses a duplicated
-  mapping key itself.
+  `-32700`. A YAML request goes through `lib/format.js` instead; the
+  duplicate-key refusal is a JSON-lane guarantee, not a YAML one.
 - **A value already parsed by someone else.** A caller that hands
   `assertArguments` an object has already lost any duplicate key the parser
   collapsed. The gate can bound the object; only the text gate can see a

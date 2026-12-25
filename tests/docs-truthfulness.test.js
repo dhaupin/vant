@@ -24,6 +24,7 @@ function report(name, ok, detail) {
 }
 
 const CHECK = path.join(__dirname, '..', 'scripts', 'check-docs-truthfulness.js');
+const read = (rel) => fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
 
 function runChecker() {
     const r = spawnSync(process.execPath, [CHECK], { encoding: 'utf8', timeout: 120000 });
@@ -50,6 +51,161 @@ async function main() {
         const { code, out } = runChecker();
         report('checker passes on the real (swept) tree',
             code === 0 && /PASS/.test(out), `exit=${code} ${out.slice(0, 120)}`);
+    }
+
+    // 1b) Canonical auth examples in CLI and config docs must stay current
+    {
+        const cliDoc = fs.readFileSync(path.join(__dirname, '..', 'docs', 'reference', 'cli.md'), 'utf8');
+        const configDoc = fs.readFileSync(path.join(__dirname, '..', 'docs', 'reference', 'config.md'), 'utf8');
+        const combined = cliDoc + '\n' + configDoc;
+        const stale = /VANT_API_KEY=mykey|# or: export VANT_MCP_API_KEY/;
+        report('auth examples use canonical VANT_AUTH_KEY and no stale key examples',
+            !stale.test(combined) && combined.includes('VANT_AUTH_KEY'), 'stale auth example found');
+    }
+
+    // 1c) Docs-wins pins: API import, bot/telegram routes, TLS caveat, memory hub
+    {
+        const api = read('docs/reference/api-runtime.md');
+        report('runtime API reference loads the runtime through pkg.vant',
+            /const vant = pkg\.vant/.test(api) && !/const vant = require\('vant-os'\);/.test(api) && /package entry point is `index\.js`/.test(api),
+            'runtime API import surface drifted');
+
+        const cli = read('docs/reference/cli.md');
+        const telegramDoc = read('docs/integrations/telegram-bot.md');
+        report('bot and telegram docs do not swap the polling bot and the placeholder wrapper',
+            /vant bot` runs the Telegram polling bot in `bin\/bot\.js/.test(cli) &&
+            /vant telegram` is a separate placeholder wrapper in `bin\/telegram\.js/.test(cli) &&
+            /Use `vant bot` for the polling bot/.test(telegramDoc),
+            'bot/telegram route docs drifted');
+
+        const setup = read('docs/getting-started/setup.md');
+        report('setup TLS section states the MCP door has no TLS listener',
+            /MCP door has no TLS listener/.test(setup) && /\/vant\/runtime\/mcp#tls/.test(setup),
+            'TLS caveat or MCP link missing');
+
+        const memory = read('docs/memory/index.md');
+        const onboarding = read('docs/getting-started/agent-onboarding.md');
+        report('memory hub links resume, stego, and RAG; onboarding runs vant resume',
+            /\/vant\/memory\/resume-contract/.test(memory) &&
+            /\/vant\/memory\/stego/.test(memory) &&
+            /\/vant\/memory\/rag/.test(memory) &&
+            /vant resume/.test(onboarding),
+            'memory hub or onboarding missing links');
+    }
+
+    // 1d) Remaining docs-wins pins: runbook, known gaps, horcrux CI, first run, TTL
+    {
+        const docker = read('docs/operations/docker-hardening.md');
+        report('docker hardening commands use supported forms',
+            /remember hardening-proof/.test(docker) && /events tail --max 5/.test(docker) &&
+            !/\brecall hardening-proof/.test(docker) && !/events --tail/.test(docker),
+            'docker runbook command drifted');
+
+        const gaps = read('docs/security/known-gaps.md');
+        report('known gaps count matches the scans',
+            gaps.includes('records 26 deferred') && gaps.includes('reports one gap') &&
+            gaps.includes('VANT_TEST') && !gaps.includes('36 deferred') && !gaps.includes('Three config knobs'),
+            'known-gaps stale count or row');
+
+        const horcrux = read('docs/memory/horcrux.md');
+        report('horcrux CI example avoids the unrelated npx vant package',
+            !/npx vant/.test(horcrux) && /vant horcrux drift horcrux\/stone-p_pw\.svg/.test(horcrux) &&
+            /node bin\/vant\.js horcrux drift/.test(horcrux),
+            'horcrux CI command drifted');
+
+        const quick = read('docs/getting-started/quick-start.md');
+        const home = read('docs/index.md');
+        report('first-run docs align init, setup scope, and hub links',
+            !/asks the same questions/.test(quick) && /writes `config\.ini` only/.test(quick) &&
+            /npm link/.test(home) && /vant init/.test(home) && /\/vant\/security\/claims/.test(home),
+            'first-run guidance drifted');
+
+        const cliDoc = read('docs/reference/cli.md');
+        const storeDoc = read('docs/memory/memory-store.md');
+        report('TTL docs match the learn and remember flags',
+            /--ttl <ms>/.test(cliDoc) && !/there is no `--ttl` CLI flag/.test(cliDoc) &&
+            /--ttl <ms>/.test(storeDoc) && !/there is no CLI flag/.test(storeDoc),
+            'TTL CLI docs drifted');
+    }
+
+    // 1e) Docs-wins wave 2 pins: surface check, imports, stream, examples, gates, security
+    {
+        const surfaceScript = path.join(__dirname, '..', 'scripts', 'check-surface-consistency.js');
+        const surfaceRun = spawnSync(process.execPath, [surfaceScript], { encoding: 'utf8', timeout: 120000 });
+        const surfaceOut = (surfaceRun.stdout || '') + (surfaceRun.stderr || '');
+        report('surface checker accepts the documented CLI surface',
+            surfaceRun.status === 0 && /all advertised claims resolve to reality/.test(surfaceOut),
+            'surface checker failed');
+
+        const refDir = path.join(__dirname, '..', 'docs', 'reference');
+        const refText = fs.readdirSync(refDir).filter((f) => f.endsWith('.md'))
+            .map((f) => read('docs/reference/' + f)).join('\n');
+        report('reference pages import modules through the vant-os package',
+            !/require\('vant\/lib\//.test(refText) && /require\('vant-os\/lib\//.test(refText) &&
+            !/const Storage = require\('\.\/storage'\)/.test(refText) &&
+            !/require\('\.\/(?:escrow|connectors\/pinecone)'\)/.test(refText),
+            'reference package imports drifted');
+
+        const stream = read('docs/reference/stream.md');
+        report('stream reference defines the job id and uses the working state',
+            /const job = await stream\.poll\('tasks'\);/.test(stream) && /if \(!job\)/.test(stream) &&
+            /const id = job\.id;/.test(stream) && /\| `working` \|/.test(stream) &&
+            !/\| `processing` \|/.test(stream),
+            'stream reference example drifted');
+
+        const rest = read('docs/reference/rest-api.md');
+        report('REST reference states the rate-limit remaining header is always zero',
+            /remaining is always `0` today/.test(rest) && !/static placeholder today/.test(rest),
+            'rate-limit header wording drifted');
+
+        const rag = read('docs/memory/rag.md');
+        report('RAG tutorial defines its OpenAI client and runs from a checkout',
+            /const OpenAI = require\('openai'\);/.test(rag) && /new OpenAI\(\)/.test(rag) &&
+            /source checkout/.test(rag),
+            'RAG tutorial example drifted');
+
+        const clock = read('docs/operations/clock.md');
+        const placed = clock.match(/(\d+) executed places across (\d+) modules/);
+        const sites = clock.match(/\*\*(\d+) sites in (\d+) modules\.\*\*/);
+        report('clock docs use one census number and lib require paths',
+            placed && sites && placed[1] === sites[1] && placed[2] === sites[2] &&
+            /require\('\.\/lib\/clock'\)/.test(clock) && /require\('\.\/lib\/clock-guard'\)/.test(clock) &&
+            !/require\('\.\/clock/.test(clock),
+            'clock census or require path drifted');
+
+        const testing = read('docs/operations/testing.md');
+        report('testing docs describe --stdio as a one-shot lane',
+            /one-shot/.test(testing) && !/stdio mode for a single AI client/.test(testing),
+            'stdio wording drifted');
+
+        const cli = read('docs/reference/cli.md');
+        const entropy = read('docs/reference/entropy.md');
+        const sudo = read('docs/essential/sudo.md');
+        report('capability gate docs describe advisory allow and typed refusal, not self-grant',
+            /in-process/.test(cli) && !/self-grants write/i.test(cli) &&
+            !/preview without changes \(self-grants/i.test(cli) &&
+            !/self-grants with a printed notice/.test(entropy) && /CAPABILITY_NOT_ALLOWED/.test(entropy) &&
+            !/Write capability required/.test(sudo) && /CAPABILITY_NOT_ALLOWED/.test(sudo),
+            'capability gate wording drifted');
+
+        const defaults = read('docs/security/defaults.md');
+        const vafAt = defaults.indexOf('| `vaf.pathTraversal`');
+        const clockAt = defaults.indexOf('| `clock.skewBudget`');
+        const noteAt = defaults.indexOf('The VAF keys come from the config layer');
+        const auditAt = defaults.indexOf('| `audit.archiveBytes`');
+        report('secure defaults table is not split by the VAF prose note',
+            vafAt > 0 && clockAt > vafAt && noteAt > auditAt && auditAt > clockAt &&
+            !/The VAF keys/.test(defaults.slice(vafAt, clockAt)),
+            'secure defaults table order drifted');
+
+        const adr = read('docs/adr/0001-fail-closed-capability-gate.md');
+        const dataFlow = read('docs/security/data-flow.md');
+        const mcpTools = read('docs/reference/mcp-tools.md');
+        report('docs do not advertise npx vant and point remote_call at /mcp/exec',
+            !/npx vant/.test(adr) && /node bin\/vant\.js/.test(adr) &&
+            /vant_remote_call/.test(dataFlow) && /\/mcp\/exec/.test(dataFlow) && !/\/rpc/.test(dataFlow) &&
+            /`vant_remote_call` posts/.test(mcpTools) && /\/mcp\/exec/.test(mcpTools) && !/\/rpc/.test(mcpTools),
+            'npx or remote_call docs claim drifted');
     }
 
     // 2) Negative control: fictional lib module must FAIL

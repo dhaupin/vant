@@ -24,22 +24,24 @@
 const args = process.argv.slice(2);
 const events = require('../lib/event');
 
-if (args.includes('-h') || args.includes('--help')) {
+if (args.includes('-h') || args.includes('--help') || args[0] === 'help') {
     console.log(`
-Vant Events CLI — observe the shared event bus
+Vant Events CLI - observe the shared event bus
 
 Usage:
   vant events tail [--name <type>] [--module <prefix>] [--max N] [--json] [--follow] [--clear]
+  vant events                                   Alias for 'events tail' with defaults
   vant events enable                            Start recording events
   vant events disable                           Stop recording
- vant events stats                              Sink status
+  vant events stats                             Sink status
 
 Notes:
-  - Recording is per-process: \`enable\` then re-run the emitting workflow
-    in-process (MCP/tools), then \`tail\` reads the session file.
-  - \`--follow\` polls for new lines until interrupted (Ctrl-C).
+  - Bare 'vant events' runs 'tail' with defaults; put 'tail' before any flags.
+  - Recording is per-process: run 'enable' then re-run the emitting workflow
+    in-process (MCP/tools), then 'tail' reads the session file.
+  - '--follow' polls for new lines until interrupted (Ctrl-C).
   - JSONL sink format: {"t":ms,"type":"x:y","data":{...}}
-Prd: labs/prd-canonicalization.md §2
+Docs: labs/prd-canonicalization.md section 2
 `);
     process.exit(0);
 }

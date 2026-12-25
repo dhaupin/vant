@@ -188,7 +188,7 @@ export default function Brains({ initialTab = "corpus" }: { initialTab?: Tab } =
   const tabHelp: Record<Tab, string> = {
     corpus: "List the notes in this pod's brain. Open a note row to read its text. JSON state files are left out.",
     search: "Search notes and see results on a map. The Search depth panel below runs the pod's other search tools.",
-    ids: "Address actions and NSC9 keys. An NSC9 key names a saved note by its content.",
+    ids: "Address actions and NSC9 keys. An NSC9 key is a pointer for data stored through vant_memory_address; the address comes from the storage key, not the content.",
     files: "Read, list, and load notes, and save or remove them with an operator seat.",
     admin: "Backup, restore, and handler actions for brain files. Most need an operator seat.",
     stack: "Read the brain stack and run stack, geometry, link, share, and evolution actions.",
@@ -653,7 +653,7 @@ function Ids({ caps }: { caps: ToolCap[] }) {
   return (
     <div>
       <Help
-        text="An NSC9 address names a saved note by its content. It needs no lookup index. Amber keys in the map use this shape. This tab lists the address actions you can use."
+        text="An NSC9 address is a pointer for data stored through vant_memory_address. The address comes from the storage key, not the content, and the data stays in the pod's geometry store. Amber keys in the map use this shape. This tab lists the address actions you can use."
       >
         <p className="text-xs text-ink-soft">Address actions and NSC9 keys.</p>
       </Help>

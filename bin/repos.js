@@ -11,11 +11,11 @@
 
 // -h/--help: show help and exit
 const args = process.argv.slice(2);
-if (args[0] === '-h' || args[0] === '--help') {
+if (args[0] === '-h' || args[0] === '--help' || args[0] === 'help') {
     console.log('Usage: vant repos [-h|--help] [-l|--list] [-m|--mount <name>] [-u|--unmount <name>] [-p|--pull] [-r|--register <name> <url>]');
     console.log('');
     console.log('  -h, --help          Show this help');
-    console.log('  -l, --list        List mounted repos');
+    console.log('  -l, --list        Show registered and mounted repos');
     console.log('  -m, --mount <name> Mount a repo');
     console.log('  -u, --unmount <name>  Unmount AND remove the registered repo');
     console.log('  -p, --pull       Pull mounted repos');

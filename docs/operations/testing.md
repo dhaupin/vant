@@ -32,9 +32,11 @@ For a standalone MCP server process:
 # HTTP server mode on a chosen port
 node bin/mcp.js --server --port 3457
 
-# Or stdio mode for a single AI client
+# Or one-shot stdin mode: read one JSON or YAML request, write one response, exit
 node bin/mcp.js --stdio
 ```
+
+`--stdio` is one-shot. It reads one JSON or YAML request from stdin, writes one response, and exits. It is not a long-lived client server.
 
 ### Debug Commands
 

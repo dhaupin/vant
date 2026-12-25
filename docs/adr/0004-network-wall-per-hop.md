@@ -42,7 +42,7 @@ A redirect chain that leaves the allowlist stops at the wall. That is the intent
 
 ## Evidence
 
-- `lib/network.js` line 844: the domain allowlist check, and line 855 the DNS rebinding guard, both skipped when the caller passes `skipDomainCheck`.
-- `lib/network.js` line 977: the comment that states the per-hop law, and line 988 the `skipDomainCheck: false` it sets on the next request.
+- `lib/network.js` line 906: the domain allowlist check, and line 921 the DNS rebinding guard call, both skipped when the caller passes `skipDomainCheck`.
+- `lib/network.js` line 1038: the comment that states the per-hop law, and line 1050 the `skipDomainCheck: false` it sets on the next request.
 - `lib/network.js` line 265: `isDomainAllowed`, which still admits an allowlisted target on the hop.
 - `tests/ssrf-redirect-hops.test.js` line 116: the H1 pin that grades the hop; H1b through H5 follow below it.

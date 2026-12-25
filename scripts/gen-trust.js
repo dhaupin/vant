@@ -192,7 +192,7 @@ function render(registry, root) {
     lines.push('# ' + registry.title);
     lines.push('');
     lines.push('> Every claim here resolves to a mechanism in this tree, a test that');
-    lines.push('> grades it, and the command that runs that test. A claim that stops');
+    lines.push('> grades it, and the gate command that checks it. A claim that stops');
     lines.push('> resolving fails the build.');
     lines.push('');
     lines.push('This page is generated from `scripts/trust-claims.json` by');

@@ -13,9 +13,7 @@ const vaf = require("../lib/vaf");
  * means a pre-multibrain (old single-public-brain) user's brain is imported
  * automatically instead of silently invisible. Opt out: --no-migrate.
  *
- * Usage: vant start
- *        vant start --sync  (if you want to sync)
- *        vant start --no-migrate  (skip layout migration)
+ * Usage: vant start [--sync] [--no-migrate] [--no-seed] [--seed-starter] [--brain-name <name>]
  *
  * (pass 121) Seeding happens AFTER the migrate child closes (never before:
  * the starter placeholder must never shadow a legacy import), and the
@@ -244,7 +242,7 @@ function main() {
     // (round 40) --help used to be ignored entirely: `vant start --help` ran
     // the full startup (migrate, seed, health, sync) and could print `Ready!`
     // over a failing health check. House contract: help is 0 and does nothing.
-    if (args.includes('--help') || args.includes('-h')) {
+    if (args.includes('--help') || args.includes('-h') || args[0] === 'help') {
         console.log('\nUsage: vant start [--sync] [--no-migrate] [--no-seed] [--seed-starter] [--brain-name <name>]');
         console.log('');
         console.log('Full startup: layout migration → brain seed (first run) → health check → ready.');

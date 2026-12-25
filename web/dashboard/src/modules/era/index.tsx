@@ -4,6 +4,7 @@ import { Refusal } from "../../frame/Refusal";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery } from "../../frame/conn";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
 import { Help } from "../../frame/Tooltip";
+import { CheckboxLabel, FieldLabel } from "../../frame/FieldLabel";
 
 /**
  * Module: era (eras and succession).
@@ -816,8 +817,11 @@ export function EraActions({
             }}
           >
             <h3 className="text-sm font-medium">Start a new era</h3>
-            <label className="mt-2 block text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
-              <Help text="One sentence that becomes the title of the open era. Required; up to 280 characters.">Reason for this wake</Help>
+            <FieldLabel
+              className="mt-2 block text-[10px] font-semibold uppercase tracking-wider text-ink-soft"
+              label={<>Reason for this wake</>}
+              help="One sentence that becomes the title of the open era. Required; up to 280 characters."
+            >
               <input
                 value={intent}
                 onChange={(e) => setIntent(e.target.value)}
@@ -825,7 +829,7 @@ export function EraActions({
                 maxLength={280}
                 className="mt-1 w-full rounded border border-line bg-paper px-2 py-1 text-sm outline-none focus:border-accent"
               />
-            </label>
+            </FieldLabel>
             <p className="mt-1 text-xs text-ink-soft">
               Use one sentence. It becomes the title shown for the open era.
             </p>
@@ -859,8 +863,11 @@ export function EraActions({
               This saves the era and its summary to Past eras. You can add one sentence
               to tell the next wake where to start.
             </p>
-            <label className="mt-2 block text-[10px] font-semibold uppercase tracking-wider text-ink-soft">
-              <Help text="Optional sentence saved with the closed era to tell the next wake where to start. Up to 400 characters.">Note for the next wake (optional)</Help>
+            <FieldLabel
+              className="mt-2 block text-[10px] font-semibold uppercase tracking-wider text-ink-soft"
+              label={<>Note for the next wake (optional)</>}
+              help="Optional sentence saved with the closed era to tell the next wake where to start. Up to 400 characters."
+            >
               <input
                 value={nextText}
                 onChange={(e) => setNextText(e.target.value)}
@@ -868,18 +875,19 @@ export function EraActions({
                 maxLength={400}
                 className="mt-1 w-full rounded border border-line bg-paper px-2 py-1 text-sm outline-none focus:border-accent"
               />
-            </label>
-            <label className="mt-3 flex items-start gap-2 text-xs">
+            </FieldLabel>
+            <CheckboxLabel
+              className="mt-3 flex items-start gap-2 text-xs"
+              label={<>I understand this closes the open era and saves it to Past eras.</>}
+              help="Closing archives the current era and opens the floor for a new one. Tick this to enable the Close era button."
+            >
               <input
                 type="checkbox"
                 checked={confirmClose}
                 onChange={(e) => setConfirmClose(e.target.checked)}
                 className="mt-0.5"
               />
-              <span>
-                <Help text="Closing archives the current era and opens the floor for a new one. Tick this to enable the Close era button.">I understand this closes the open era and saves it to Past eras.</Help>
-              </span>
-            </label>
+            </CheckboxLabel>
             <Help text="Closes the open era and saves it to Past eras with your optional note. This change goes to the pod.">
               <button
                 type="submit"

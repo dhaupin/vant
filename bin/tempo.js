@@ -5,8 +5,7 @@
  * Usage:
  *   vant tempo begin <duration> [--slice <dur>] [--label <text>] [--note <text>]
  *   vant tempo status                          Active budget + recent budgets
- *   vant tempo stop <budgetId>                 Un-arm an in-process scheduler
- *                                              (budget persists on disk, re-arms on load)
+ *   vant tempo stop <budgetId>                 Report budget state (the budget persists on disk)
  *   vant tempo end <budgetId> [reason]         End a budget early (explicit only)
  *   vant tempo receipts [n]                    The last N receipt lines (the audit trail)
  *   vant tempo pace <want>                     One loop-shaped want-list step
@@ -36,14 +35,14 @@ function budgetIdArg() {
 
 if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
     console.log(`
-Tempo — time-dilation keeper (#197). Agent attention sampled ACROSS a
+Vant Tempo CLI - time-dilation keeper (#197). Agent attention sampled ACROSS a
 stated wall-clock window, not dumped at T+0 (loop first; formula later
 from per-slice telemetry).
 
 Usage:
   vant tempo begin <duration> [--slice <dur>] [--label <text>] [--note <text>]
   vant tempo status                    Active budget + recent budgets
-  vant tempo stop <budgetId>           Un-arm in-process schedule ( disk budget persists)
+  vant tempo stop <budgetId>           Report budget state (scheduler is per-process; budget persists)
   vant tempo end <budgetId> [reason]   End the window early (explicit only)
   vant tempo receipts [n]              Last N receipt lines (audit trail)
   vant tempo pace <want>               One loop-shaped want step (explore→learn→note)
@@ -172,5 +171,5 @@ if (subcmd === 'pace') {
 
 // (round-21 audit) an unknown verb is a USAGE error (rc 2), not a failed
 // operation (rc 1) - the contract rounds 16-20 settled for every other bin.
-console.error('Unknown tempo verb: ' + subcmd + ' — try: vant tempo --help');
+console.error('Unknown tempo verb: ' + subcmd + ' - try: vant tempo --help');
 process.exit(2);

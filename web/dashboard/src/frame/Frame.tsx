@@ -5,6 +5,7 @@ import { MODULES } from "./registry";
 import { NAV_CATEGORIES, moduleGroups, modulesIn, navRoot, type NavCategoryId } from "./nav";
 import { loadUiState, routeToRestore, setUiCategory, setUiRoute } from "./uistate";
 import { Footer } from "./Footer";
+import { moduleDocsUrl } from "./module-docs";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { PanelSkeleton } from "./ui";
 import { AuthGate } from "./AuthGate";
@@ -99,6 +100,8 @@ export function Frame({ children }: { children?: React.ReactNode }) {
     );
   }
 
+  const docsUrl = moduleDocsUrl(location.pathname);
+
   return (
     <AuthGate>
       <PropertySync />
@@ -123,6 +126,19 @@ export function Frame({ children }: { children?: React.ReactNode }) {
           />
           <main id="main" className="min-w-0 flex-1">
             <SetupBanner pathname={location.pathname} property={property} />
+            {docsUrl ? (
+              <p className="mb-1 text-right text-xs">
+                <a
+                  href={docsUrl}
+                  target="_blank"
+                  rel="noopener"
+                  data-testid="module-docs-link"
+                  className="text-ink-soft underline decoration-line underline-offset-2 hover:text-ink"
+                >
+                  Docs for this page
+                </a>
+              </p>
+            ) : null}
             <ErrorBoundary>
               <Suspense fallback={<PanelSkeleton />}>
                 {children}

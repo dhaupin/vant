@@ -39,17 +39,23 @@ export function CopyBtn({ text, label = 'Copy' }) {
     )
 }
 
-export default function Term({ children, copyLabel }) {
-    // innerText equivalent for JSX spans: strip each line's leading "$ ".
-    const text = React.Children.toArray(children)
-        .map(c => (typeof c === 'string' ? c : ''))
-        .join('')
+function nodeText(node) {
+    if (typeof node === 'string' || typeof node === 'number') return String(node)
+    if (Array.isArray(node)) return node.map(nodeText).join('')
+    if (node && node.props && node.props.children !== undefined) return nodeText(node.props.children)
+    return ''
+}
 
+export function termText(children) {
+    return nodeText(React.Children.toArray(children)).replace(/^\$\s/gm, '')
+}
+
+export default function Term({ children, copyLabel }) {
     return (
         <pre className="term">
             <code>{children}</code>
             <CopyBtn
-                text={text.replace(/^\$\s/gm, '')}
+                text={termText(children)}
                 label={copyLabel || 'Copy commands'}
             />
         </pre>

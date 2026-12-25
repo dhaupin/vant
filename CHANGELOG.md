@@ -284,6 +284,18 @@ The dashboard now has a server-side adapter boundary (ADR 0011) without becoming
 - **Docs.** ADR 0011 records the boundary, the ADR index and nav count eleven records, and `docs/dashboard/modules.md` and `web/dashboard/functions/README.md` describe the routes and seat rules.
 
 Pins: `web/dashboard/test/compliance.test.ts` (10) covers contract validation, pack/bundle parity, catalog, export digest, read-only calls, typed refusals, breaker, and rate limit; `web/dashboard/test/compliance-module.test.tsx` (3) covers the card states. Checks: dashboard typecheck, Vitest, production build, ADR/test gates, vendor and pack sync checks, packstruct lint, changelog parity, docs gates, and browser review of the Connections card and footer at desktop and mobile widths.
+## [0.8.6] - the 0.8.6 launch: npm and Docker Hub on every front door
+
+### Round 343: npm and Docker Hub first-class in install, onboarding, and release docs
+
+The 0.8.6 release ships the package `vant-os` on npm and the image `dhaupin/vant` on Docker Hub, so every onboarding surface now leads with those two paths:
+
+- **README, docs hub, Quick Start, Install, Setup, Agent Onboarding, Vibe Coding, DEPLOY.md**: install from npm with `npm install -g vant-os` and pin the container with `docker pull dhaupin/vant:0.8.6`. The source clone stays as the development path. Every page keeps the warning that the npm package named `vant` is an unrelated Vue UI library.
+- **Home site**: the hero install block and the `/install` page show the npm path first, pin the Docker tag, and replace the old "no npm package" card with the right package name (`vant-os`).
+- **Release docs**: the `v0.8.6` tag now names all three artefacts (npm package, GitHub release, Docker Hub image), adds the Docker Hub preconditions and the image verification step to the release page, and adds install and image smoke rows to the release checklist. The advanced release page points at the workflow-cut release instead of a manual draft.
+- **Gates**: the home and fiction-signature checks still refuse a global install of the bare `vant` package (the unrelated Vue library) and allow the real `vant-os` package.
+
+Docs gates green: `lint:docs`, `lint:changelog`, and the home build after the copy change.
 
 ## [0.8.6] - the wall's five reds: two were mine, three were stale exams
 
@@ -552,11 +564,11 @@ Pins: `tests/fresh-state-record.test.js` N1/N2/N4 (3 of 4 fail against the pre-f
 
 ## [0.8.6] - an installed pod could not read its own known-gaps page
 
-### Round 326: `vant doctor` exited 2 on a healthy npm install (T1047)
+### Round 326: `vant doctor` exited 2 on a healthy tarball install (T1047)
 
 Packed the artifact, installed it into an empty dir, ran `vant init --yes` then `vant doctor`: `status=UNKNOWN` and **exit 2**. The one unknown was `known-gaps-page` - "docs/security/known-gaps.md was not readable" - for two independent reasons, both in the install posture:
 
-- **The tarball did not ship the page.** `files` carried `index.js`, `NOTICE.md`, `bin/`, `lib/`; the page lives under `docs/`, so an npm-installed pod had nothing to read. It ships now (one file, ~10 KB): the gap statement belongs where the code is installed, which is what the check exists to guarantee.
+- **The tarball did not ship the page.** `files` carried `index.js`, `NOTICE.md`, `bin/`, `lib/`; the page lives under `docs/`, so a tarball-installed pod had nothing to read. It ships now (one file, ~10 KB): the gap statement belongs where the code is installed, which is what the check exists to guarantee.
 - **The probe resolved the page from `cwd`, not from the package.** Even shipped, it read `<operator cwd>/docs/...` - an app directory has no `docs/`. It resolves from the package root first (`path.resolve(__dirname,'..')`) and falls back to `cwd`, so a checkout and a copied tree keep working.
 
 Measured on the real tarball after both: `status=WARN ok=6 warn=5 fail=0 unknown=0`, `✓ known-gaps-page 12 known gaps are stated`, exit 0.
@@ -569,7 +581,7 @@ Pins: `tests/package-integrity.test.js` (the tarball ships `docs/security/known-
 
 `vant qc` is the battery a new user is told to run first. Walked on a tree that is not a checkout and on a booted brain, it reported failures for checks it could never have run:
 
-- **`sync --status` failed on every npm-installed `vant-os`.** The check drives a git-backed surface, and the published artifact has no `.git`, so the battery said "1 failed" on installs where nothing was wrong. A check that cannot run is now a SKIP with a named reason - counted, printed in the summary (`8 passed, 0 failed, 1 skipped`) and in `--json` (`skipped`/`skips[]`), and it names the consequence (`vant sync` will refuse in this install). A skip is never a silent pass: the exit code stays 0 only because nothing failed.
+- **`sync --status` failed on every tarball-installed `vant-os`.** The check drives a git-backed surface, and the packed artifact has no `.git`, so the battery said "1 failed" on installs where nothing was wrong. A check that cannot run is now a SKIP with a named reason - counted, printed in the summary (`8 passed, 0 failed, 1 skipped`) and in `--json` (`skipped`/`skips[]`), and it names the consequence (`vant sync` will refuse in this install). A skip is never a silent pass: the exit code stays 0 only because nothing failed.
 - **`horcrux: create → inspect` failed on every booted brain.** The stone was minted unscoped, which round 202 correctly refuses in a multi-brain tree, and the seal-time credential scan (round 299) correctly refuses a brain holding `state/agent-keys.json`. The battery now names the active brain (`--brains <active>`) and declares `--allow-secrets` - the same private lane `lib/backup.js` and `bin/snapshot.js` declare, for a throwaway stone in a temp path the battery deletes.
 - **The skip lane needed the right fixture to prove it**: node resolves a symlinked `bin/qc.js` back to the real checkout, so a "non-git install" fixture graded the git tree and reported a false green. The pin runs with `--preserve-symlinks --preserve-symlinks-main`.
 
@@ -1155,7 +1167,7 @@ The family publish matrix declared a container lane for `web/relay`, but the rep
 So the decision is declared instead of guessed: each app's README now carries a **Deploy lanes** statement (Pages only, no container image, no npm package, and why), and `tests/check-web-headers.test.js` pins the declaration - every app with a `package.json` must say it, and no app may carry a `Dockerfile`. Add a container and the pin fails, which forces the README and the publish matrix to move with the artifact. The pod's own image at the repo root is unaffected; it is the only container vant ships.
 ### Round 196: The tarball ships the pod, not the frontends (vant#782)
 
-`vant-os` shipped every frontend's source: 285 files, 3.24 MB unpacked (about 31% of the package) of `web/dashboard`, `web/home`, `web/relay` and `web/kit`. That was a reasonable default while the apps had no package of their own; now `vant-dashboard` and `vant-relay` publish separately, so their source would ride in two or three tarballs, and the private `vant-home` shipped publicly with the server for no reason.
+`vant-os` shipped every frontend's source: 285 files, 3.24 MB unpacked (about 31% of the package) of `web/dashboard`, `web/home`, `web/relay` and `web/kit`. That was a reasonable default while the apps had no package of their own. Now `vant-dashboard`, `vant-relay`, and `vant-home` each carry a private package manifest and are not published on npm, so their source does not belong in the `vant-os` tarball.
 
 The issue asked for the runtime question to be answered before the `files` list changed, so it was: the pod never reads those sources. The one consumer is Mode B (`mcp.serveWeb`), and `lib/mcp.js` serves `<app>/dist`, which the tarball already excluded (`!web/*/dist`) - with `dist` absent it warns and leaves serving OFF, it never reaches for source. Nothing else in `lib/` or `bin/` opens a path under `web/` (the three matches are comments).
 

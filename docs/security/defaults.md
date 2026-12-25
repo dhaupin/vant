@@ -45,8 +45,6 @@ Each row is checked against the code by `tests/security-defaults.test.js`: the t
 | `vaf.maxStringLength` | `100000` | `lib/vaf.js` `MAX_STRING_LENGTH` default | `vant config set MAX_STRING_LENGTH 50000` |
 | `vaf.maxDepth` | `5` | `lib/vaf.js` `MAX_DEPTH` default | `vant config set MAX_DEPTH 5` |
 | `vaf.pathTraversal` | `blocked` | `lib/vaf.js` `BLOCK_PATH_TRAVERSAL` default | `vant config set BLOCK_PATH_TRAVERSAL false` |
-
-The VAF keys come from the config layer (`vant config set` writes the brain config, and `vant.config.js` works too), not from `config.ini` or the environment. `lib/vaf.js` reads them at load time.
 | `clock.skewBudget` | `5000 ms` | `lib/clock.js` `SKEW_BUDGET_MS` | not tunable: a budget that moves is not a budget |
 | `brainLock.ttl` | `3600000 ms` | `lib/brain-lock.js` `DEFAULT_TIMEOUT_MS` | pass a `timeout` to the lease; `MAX_TTL_MS` caps it at 30 days |
 | `lock.staleWindow` | `5000 ms plus 2000 ms grace` | `lib/lock.js` `DEFAULT_STALE_MS` and `DEFAULT_GRACE_MS` | pass `staleMs`/`graceMs` to the lock call |
@@ -56,6 +54,8 @@ The VAF keys come from the config layer (`vant config set` writes the brain conf
 | `audit.ledgerCap` | `10000` | `lib/audit.js` `LEDGER_MAX_ENTRIES` | not tunable: the live ledger cap is a constant |
 | `audit.archiveFiles` | `24` | `lib/audit.js` `ARCHIVE_MAX_FILES` | pass `maxFiles` to `pruneArchives` |
 | `audit.archiveBytes` | `67108864 bytes (64 MiB)` | `lib/audit.js` `ARCHIVE_MAX_BYTES` | pass `maxBytes` to `pruneArchives` |
+
+The VAF keys come from the config layer (`vant config set` writes the brain config, and `vant.config.js` works too), not from `config.ini` or the environment. `lib/vaf.js` reads them at load time.
 
 ## What the table does not cover
 

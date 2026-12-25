@@ -14,6 +14,7 @@
  * ENV (the commons key ring):
  *   VANT_NODE_NAME    this node's name on the wire (default notices-cli)
  *   VANT_NODE_PORT    local port for the CLI bus (default 4898)
+ *   VANT_NODE_AGENT   optional agent id on the CLI bus
  *   VANT_MESH_SECRET  the RING secret — every peer is signed with it
  *   VANT_MESH_TIMEOUT pull timeout ms (default 5000)
  *
@@ -29,7 +30,7 @@ const sub = args[0] || 'help';
 
 if (sub === '-h' || sub === '--help' || sub === 'help') {
     console.log(`
-Vant Notices — the federation noticeboard (Wave I)
+Vant Notices - the federation noticeboard (Wave I)
 
 USAGE:
   vant notices post "<title>" [--body "..."] [--ttl-ms N]
@@ -43,7 +44,7 @@ NOTES:
   merge-only across nodes, and durable in state/notices.json.
 
 ENV:
-  VANT_NODE_NAME, VANT_NODE_PORT, VANT_MESH_SECRET, VANT_MESH_TIMEOUT
+  VANT_NODE_NAME, VANT_NODE_PORT, VANT_NODE_AGENT, VANT_MESH_SECRET, VANT_MESH_TIMEOUT
 `);
     process.exit(0);
 }
@@ -177,7 +178,7 @@ async function main() {
         process.exit(0);
     }
 
-    console.error('Unknown subcommand: ' + sub + ' — try: post | list | pull | broadcast | bridge');   // (T1031)
+    console.error('Unknown subcommand: ' + sub + ' - try: post | list | pull | broadcast | bridge');   // (T1031)
     process.exit(2);
 }
 

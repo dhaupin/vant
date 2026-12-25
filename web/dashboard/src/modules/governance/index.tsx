@@ -5,6 +5,7 @@ import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery, toolsByPrefi
 import { AppLink } from "../../frame/AppLink";
 import { actionErrorText, actionFailure, actionResult, type ActionResult } from "../../lib/action-result";
 import { Help } from "../../frame/Tooltip";
+import { CheckboxLabel, FieldLabel } from "../../frame/FieldLabel";
 
 /**
  * Module: governance. The pod's real governance_* read tools: totals and the
@@ -425,8 +426,11 @@ export function GovernanceActions({ caps }: { caps: string[] }) {
       <p className="mt-1 text-xs text-ink-soft">
         Record a governance decision or check whether an action is allowed. The pod checks every call and returns its answer.
       </p>
-      <label className={fieldLabel}>
-        <Help text="Choose which governance action to run. Record a decision writes to the ledger; Check if an action is allowed only reads the rules.">Action</Help>
+      <FieldLabel
+        className={fieldLabel}
+        label={<>Action</>}
+        help="Choose which governance action to run. Record a decision writes to the ledger; Check if an action is allowed only reads the rules."
+      >
         <select
           value={active.action}
           onChange={(event) => {
@@ -440,37 +444,55 @@ export function GovernanceActions({ caps }: { caps: string[] }) {
             <option key={item.action} value={item.action}>{item.label}</option>
           ))}
         </select>
-      </label>
+      </FieldLabel>
       {active.action === "decide" ? (
         <>
-          <label className={fieldLabel}>
-            <Help text="Required. Name the decision topic the pod will record.">Topic</Help>
+          <FieldLabel
+            className={fieldLabel}
+            label={<>Topic</>}
+            help="Required. Name the decision topic the pod will record."
+          >
             <input value={fields.topic ?? ""} onChange={(e) => setField("topic", e.target.value)} placeholder="decision topic" className={fieldInput} />
-          </label>
-          <label className={fieldLabel}>
-            <Help text="Optional numeric benefit score placed in the decision context. Leave blank to omit it.">Benefit score (optional)</Help>
+          </FieldLabel>
+          <FieldLabel
+            className={fieldLabel}
+            label={<>Benefit score (optional)</>}
+            help="Optional numeric benefit score placed in the decision context. Leave blank to omit it."
+          >
             <input value={fields.benefitScore ?? ""} onChange={(e) => setField("benefitScore", e.target.value)} inputMode="decimal" placeholder="10" className={fieldInput} />
-          </label>
-          <label className={fieldLabel}>
-            <Help text="Optional short text describing what is proposed. It is stored in the decision context.">Proposal (optional)</Help>
+          </FieldLabel>
+          <FieldLabel
+            className={fieldLabel}
+            label={<>Proposal (optional)</>}
+            help="Optional short text describing what is proposed. It is stored in the decision context."
+          >
             <input value={fields.proposal ?? ""} onChange={(e) => setField("proposal", e.target.value)} placeholder="What is proposed?" className={fieldInput} />
-          </label>
-          <label className="mt-3 flex items-center gap-2 text-xs text-ink-soft">
+          </FieldLabel>
+          <CheckboxLabel
+            className="mt-3 flex items-center gap-2 text-xs text-ink-soft"
+            label={<>Consent given</>}
+            help="Records whether consent was given in the decision context. Leave checked when consent is present; uncheck to record false."
+          >
             <input type="checkbox" checked={fields.consentGiven !== false} onChange={(e) => setField("consentGiven", e.target.checked)} />
-            <Help text="Records whether consent was given in the decision context. Leave checked when consent is present; uncheck to record false.">Consent given</Help>
-          </label>
+          </CheckboxLabel>
         </>
       ) : null}
       {active.action === "isAllowed" ? (
         <>
-          <label className={fieldLabel}>
-            <Help text="Required. Name the action to check, for example forum_publish.">Action</Help>
+          <FieldLabel
+            className={fieldLabel}
+            label={<>Action</>}
+            help="Required. Name the action to check, for example forum_publish."
+          >
             <input value={fields.action ?? ""} onChange={(e) => setField("action", e.target.value)} placeholder="for example forum_publish" className={fieldInput} />
-          </label>
-          <label className={fieldLabel}>
-            <Help text="Optional. Limit the check to one agent, team, or organization id. Leave blank to check the action without a specific entity.">Entity (optional)</Help>
+          </FieldLabel>
+          <FieldLabel
+            className={fieldLabel}
+            label={<>Entity (optional)</>}
+            help="Optional. Limit the check to one agent, team, or organization id. Leave blank to check the action without a specific entity."
+          >
             <input value={fields.entity ?? ""} onChange={(e) => setField("entity", e.target.value)} placeholder="agent, team, or organization id" className={fieldInput} />
-          </label>
+          </FieldLabel>
         </>
       ) : null}
       {active.confirm ? (

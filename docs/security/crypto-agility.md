@@ -95,7 +95,7 @@ Single-algorithm records are not deprecated today. When one is, `deprecate(id)` 
 
 The discrimination limit, stated plainly: the tagged-write pins fail on the tree before this change only because the header has six fields there. They guard the shipped shape. The pins that carry the law are the refusal pins, and they are graded against a hand-built field 0, which the earlier tree could not express at all.
 
-`tests/alg-agility.test.js` holds 55 pins for signed records (the G1-G11 groups below print as A1-A11 with lettered sub-pins, and A12 covers round manifests):
+`tests/alg-agility.test.js` holds 60 pins for signed records (the G1-G11 groups below print as A1-A11 with lettered sub-pins, A12 covers round manifests, and A13 covers inherited-key refusals):
 
 - the registry names each algorithm and its kind (G1), a seal carries `alg` + `kid` and both are covered by the signature (G2), a wrong pinned key is `E_ALG_KID_MISMATCH` (G3);
 - an unknown name refuses and is never checked as ed25519 (G4), the legacy window opens and closes on its date and refuses an unparseable one (G5), a deprecated name verifies only inside the window and is never minted after it (G6);

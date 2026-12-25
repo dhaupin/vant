@@ -14,6 +14,7 @@ import { AppLink } from "../../frame/AppLink";
 import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery } from "../../frame/conn";
 import { Help } from "../../frame/Tooltip";
 import { refusalOf } from "../../lib/status-result";
+import { FieldLabel } from "../../frame/FieldLabel";
 
 /**
  * Module: carriers (prd-carrier-share.md 3.2, phase P5a). Four surfaces:
@@ -614,8 +615,12 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
   return (
     <div className="rounded-lg border border-line bg-surface p-3 text-sm">
       <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-        <label className="block text-xs text-ink-soft" htmlFor="share-lane">
-          <Help text="Pick the carrier lane for the preview. Lanes marked not built yet are disabled.">Lane</Help>
+        <FieldLabel
+          className="block text-xs text-ink-soft"
+          htmlFor="share-lane"
+          label={<>Lane</>}
+          help="Pick the carrier lane for the preview. Lanes marked not built yet are disabled."
+        >
           <select
             id="share-lane"
             value={lane}
@@ -634,9 +639,13 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
               </option>
             ))}
           </select>
-        </label>
-        <label className="block text-xs text-ink-soft" htmlFor="share-address">
-          <Help text="The 64-character lowercase hex address of the packet in this pod's history.">Packet address</Help>
+        </FieldLabel>
+        <FieldLabel
+          className="block text-xs text-ink-soft"
+          htmlFor="share-address"
+          label={<>Packet address</>}
+          help="The 64-character lowercase hex address of the packet in this pod's history."
+        >
           <input
             id="share-address"
             value={addr}
@@ -650,11 +659,20 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
             spellCheck={false}
             className="mt-1 w-full min-w-0 rounded border border-line bg-surface px-2 py-1 font-mono text-xs"
           />
-        </label>
+        </FieldLabel>
       </div>
       {payloadNeed === "code" ? (
-        <label className="mt-2 block text-xs text-ink-soft" htmlFor="share-code">
-          <Help text="GDScript source text to carry in the frame on the gdscript lane. The lane carries the text and does not run it.">GDScript source</Help>
+        <FieldLabel
+          className="mt-2 block text-xs text-ink-soft"
+          htmlFor="share-code"
+          label="GDScript source"
+          help="GDScript source text to carry in the frame on the gdscript lane. The lane carries the text and does not run it."
+          after={
+            <span className="mt-1 block text-[11px] text-ink-soft">
+              The gdscript lane carries this source in the packet frame. It does not run it.
+            </span>
+          }
+        >
           <textarea
             id="share-code"
             value={code}
@@ -668,14 +686,27 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
             placeholder="extends Node\n\nfunc _ready():\n    pass"
             className="mt-1 w-full min-w-0 rounded border border-line bg-surface px-2 py-1 font-mono text-xs"
           />
-          <span className="mt-1 block text-[11px] text-ink-soft">
-            The gdscript lane carries this source in the packet frame. It does not run it.
-          </span>
-        </label>
+        </FieldLabel>
       ) : null}
       {payloadNeed === "base64" ? (
-        <label className="mt-2 block text-xs text-ink-soft" htmlFor="share-base64">
-          <Help text="Base64 bytes to seal inside the frame on the binary lane. The lane carries the bytes and does not run them.">Binary payload (base64)</Help>
+        <FieldLabel
+          className="mt-2 block text-xs text-ink-soft"
+          htmlFor="share-base64"
+          label="Binary payload (base64)"
+          help="Base64 bytes to seal inside the frame on the binary lane. The lane carries the bytes and does not run them."
+          after={
+            <>
+              {base64.trim() && !base64Valid ? (
+                <span className="mt-1 block text-[11px] text-err">
+                  Enter valid base64 using only A–Z, a–z, 0–9, +, /, and = padding.
+                </span>
+              ) : null}
+              <span className="mt-1 block text-[11px] text-ink-soft">
+                The binary lane seals these bytes with the packet in the frame. It does not run them.
+              </span>
+            </>
+          }
+        >
           <textarea
             id="share-base64"
             value={base64}
@@ -689,15 +720,7 @@ function SharePanel({ roster, ids }: { roster: Roster | null; ids: string[] }) {
             placeholder="AAECAw=="
             className="mt-1 w-full min-w-0 rounded border border-line bg-surface px-2 py-1 font-mono text-xs"
           />
-          {base64.trim() && !base64Valid ? (
-            <span className="mt-1 block text-[11px] text-err">
-              Enter valid base64 using only A–Z, a–z, 0–9, +, /, and = padding.
-            </span>
-          ) : null}
-          <span className="mt-1 block text-[11px] text-ink-soft">
-            The binary lane seals these bytes with the packet in the frame. It does not run them.
-          </span>
-        </label>
+        </FieldLabel>
       ) : null}
       <Help text="Calls carrier_encode for the chosen lane and packet address. Refusals from the pod keep their typed code and message.">
         <button

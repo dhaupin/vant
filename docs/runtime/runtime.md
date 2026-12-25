@@ -41,9 +41,7 @@ const answer = await vant.think('What should I do?');
 const detail = await vant.think('What should I do?', { verbose: true, topK: 10 });
 
 // Store a learning document in the brain. The key is category/file.
-// Use memory.learn for a working audited write; vant.learn currently
-// throws E_AUDIT_ACTION_INVALID after its write.
-await pkg.memory.learn('learnings/notes', 'A durable note');
+await vant.learn('learnings/notes', 'A durable note');
 
 // Store and recall a memory across sessions.
 await vant.remember('last-task', 'Check the tests');
@@ -58,7 +56,7 @@ All functions below live on `pkg.vant` (`lib/vant.js`).
 |----------|--------------|
 | `vant.init(options)` | Initialize the runtime, boot the security layers, and load identity |
 | `vant.think(query, opts)` | Query brain context. Returns a string by default, or an object with `{ verbose: true }` |
-| `vant.learn(key, content, opts)` | Write to the brain and cache a copy. Its audit call currently throws `E_AUDIT_ACTION_INVALID` after the write; use `pkg.memory.learn()` or handle that error |
+| `vant.learn(key, content, opts)` | Write to the brain, cache a copy, and log an audit row. Returns `{ success, key, ttl }` |
 | `vant.remember(key, content?, opts)` | Store a memory (`memory/<key>.md` plus cache) or recall it. Returns the stored result, the value, or `undefined` on a miss |
 | `vant.act(operation, opts)` | Run an operation through validation, rate limit, escrow, and the brain lease; returns `{ success, result, duration }` or `{ error, code }` |
 | `vant.getState()` | Current agent state |
@@ -151,7 +149,7 @@ event.on('think:complete', (result) => { /* thought completed */ });
 |-------|------|------|
 | `agent:initialized` | `vant.init()` completes | `{ id, name, role }` |
 | `think:complete` | `vant.think()` completes | `{ query, insights, memories }` where `insights` and `memories` are counts |
-| `learn:saved` | Intended for `vant.learn()` completion; not emitted while its audit call throws | `{ key, category, contentLength }` |
+| `learn:saved` | `vant.learn()` completes | `{ key, category, contentLength }` |
 | `module:discovered` | Registry built | `{ count, capabilities }` |
 | `act:executing`, `act:completed`, `act:failed`, `act:blocked` | Operation lifecycle | `{ opKey, ... }` plus `duration` or `error` where applicable |
 

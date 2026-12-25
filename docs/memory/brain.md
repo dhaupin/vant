@@ -54,7 +54,7 @@ item.content  // raw file content
 item.data     // parsed object for structured files
 ```
 
-Markdown, JSON, YAML, and plain text all work. The extension is part of the name: `brain.read('notes.json')` reads JSON, `brain.read('notes')` resolves whatever extension exists.
+Markdown, JSON, YAML, and plain text all work. Pass the base name without the extension: `brain.read('notes')` resolves whichever extension exists, such as `.md`, `.json`, or `.yaml`.
 
 ### Cross-brain stack fallback (opt-in)
 
@@ -79,7 +79,7 @@ const corpus = await brain.loadCorpus();   // async by default; {sync:true} for 
 corpus.length;   // number of brain items
 ```
 
-Each corpus item has `name`, `source`, `format`, and `content`. The corpus is cached; invalidate after out-of-band writes:
+Each corpus item has `id`, `title`, `content`, `format`, `source`, and `type`. The corpus is cached; invalidate after out-of-band writes:
 
 ```javascript
 brain.invalidateCorpusCache();

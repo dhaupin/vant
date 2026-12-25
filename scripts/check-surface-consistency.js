@@ -200,20 +200,10 @@ check('AGENTS.md multi-brain layout matches onboarding', agentsDoc.includes('mod
 //   all-mode handlers mcp/api/all + the special null handler), or an
 //   internal command invoked by another bin/ file (documented as such).
 const cliDoc = read('docs/reference/cli.md');
-// Inline BUILT-IN handlers in bin/vant.js (the `if (!script)` block):
-// version/distributed/mcp/api/all never appear in COMMANDS — they are
-// handled inline and documented as such. The registry counts them as
-// real doors (verified by hand once, listed here forever after).
-const INLINE_HANDLERS = new Set(['version', 'distributed', 'mcp', 'api', 'all', 'headless']);
-// (gap pass) A documented verb whose bin EXISTS but which the dispatcher
-// never routes: `vant audit-ledger` / `vant events tail` answered
-// "Unknown command" until this census. The claim is the ROUTE, not the file,
-// so the check requires one and these rows name the two known gaps out loud
-// (each carries its own one-line fix). Delete a row the moment it is routed.
-const ROUTE_GAP = {
-    'audit-ledger': 'bin/audit-ledger.js documents `vant audit-ledger` but COMMANDS has no row yet; add `\'audit-ledger\': \'audit-ledger.js\',`',
-    'events': 'bin/events.js documents `vant events …` but COMMANDS has no row yet; add `events: \'events.js\',`'
-};
+// Inline handlers in bin/vant.js that never appear in COMMANDS: the
+// `if (!script)` block (version/distributed/mcp/api/all), the headless
+// route, and the learn/remember guard before the dispatcher.
+const INLINE_HANDLERS = new Set(['version', 'distributed', 'mcp', 'api', 'all', 'headless', 'learn', 'remember']);
 // 'headless' rides the same inline block (bin/vant.js: `cmd === 'mcp' ||
 // cmd === 'api' || cmd === 'all' || cmd === 'headless'`) - the pass-210
 // serving pod front door was documented (cli.md 2 rows) but never added
@@ -232,7 +222,7 @@ for (const verb of new Set(cliVerbs)) {
     const routed = new RegExp("^\\s+['\"]?" + verb + "['\"]?\\s*:", 'm').test(vantRouter);
     // (gap pass) The route is the claim. A bin file with no COMMANDS row is
     // unreachable from `vant <verb>`, which is exactly what the docs promise.
-    check('CLI claim resolves: vant ' + verb, routed || Boolean(ROUTE_GAP[verb]),
+    check('CLI claim resolves: vant ' + verb, routed,
         binExists ? 'bin/' + verb + '.js exists but bin/vant.js never routes it' : 'no bin/' + verb + '.js and no COMMANDS route in bin/vant.js');
 }
 

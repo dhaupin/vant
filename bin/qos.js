@@ -12,7 +12,7 @@
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'status';
 
-if (subcmd === '-h' || subcmd === '--help') {
+if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
     console.log(`
 Vant QoS CLI - Quality of Service management
 
@@ -40,7 +40,7 @@ async function run() {
         console.log('  Can proceed:', status.canProceed ?? 'N/A');
         console.log('  Max concurrent:', qos.MAX_CONCURRENT || 'N/A');
         console.log('  Circuit open:', status.circuit ? !!status.circuit.open : 'N/A');
-    } else if (subcmd === 'limits' || subcmd === 'limits') {
+    } else if (subcmd === 'limits') {
         console.log('Rate limits:');
         console.log('  Max concurrent:', qos.MAX_CONCURRENT || 'N/A');
         console.log('  Max input size:', qos.MAX_INPUT_SIZE || 'N/A');

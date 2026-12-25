@@ -56,8 +56,7 @@ git push origin v<version>
 
 ### 3. Post-Release
 
-- [ ] Verify CI passes on the promoted commit
-- [ ] Update GitHub release notes
+- [ ] Confirm the tag run is green: GitHub release, served tarball, npm package, and Docker image
 - [ ] Announce (if applicable)
 
 ## Bump Command
@@ -87,27 +86,27 @@ git tag -fa v<version> -m "Release v<version>"
 git push origin v<version>
 ```
 
+## npm
+
+`release.yml` publishes `vant-os@<version>` on a `vX.Y.Z` tag through npm trusted publishing (OIDC) for lane cuts. Version 0.8.6 is manual-first: hand-publish it once from the promoted tree, then push the tag. The tag lane packs the registry-served tarball, verifies the served bytes, and attaches SLSA provenance, SBOM and cosign bundles. Later cuts also carry the npm registry attestation. The package name is `vant-os`; the npm package named `vant` is an unrelated Vue UI library.
+
 ## GitHub Releases
 
-After pushing the tag:
+`release.yml` cuts the GitHub release from the pushed `vX.Y.Z` tag and extracts its notes from `CHANGELOG.md`. Do not draft a second release by hand: a re-run carries an existing release object forward and re-uploads its assets with `--clobber`.
 
-1. Go to [Releases](https://github.com/dhaupin/vant/releases)
-2. Click "Draft a new release"
-3. Select the tag
-4. Add release notes
-5. Publish
+The release carries the served tarball (`vant-os-<version>.tgz`), its digest manifest, the provenance bundle, the SBOM, and the cosign bundle. The ordered cut and its gates are on [Release](/vant/operations/release).
 
 ## Docker Tags
 
-Build and push the released version from the repository root. The repo `Dockerfile` supports amd64 and arm64:
+Pushing a `v0.8.6` tag also triggers `docker.yml`, which builds and pushes `dhaupin/vant:0.8.6` (no leading `v`), signs the image digest with cosign, and fails the job if the signature does not verify. A push to `main` updates `dhaupin/vant:latest`.
+
+To build the image by hand from the repository root (amd64 and arm64):
 
 ```bash
 VERSION=$(node -p "require('./package.json').version")
 docker buildx build --platform linux/amd64,linux/arm64 \
-  -t dhaupin/vant:v$VERSION --push .
+  -t "dhaupin/vant:$VERSION" --push .
 ```
-
-Promote the `latest` tag after the versioned image is verified.
 
 ## Related
 

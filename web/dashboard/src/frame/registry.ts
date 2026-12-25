@@ -629,7 +629,7 @@ export const MODULES = [
   {
     id: "files",
     title: "Files",
-    blurb: "Browse models and tmp files, and edit tmp scratch files with an operator seat.",
+    blurb: "Read models and tmp files, and edit tmp scratch files. Operator seat only.",
     route: "/files",
     tiers: ["O", "H", "A", "S"],
     section: "ops",

@@ -34,7 +34,7 @@ Also exported: `getCanvasPath(isPublic?)` (canvas directory for the current brai
 ## Usage
 
 ```javascript
-const canvas = require('vant/lib/canvas');
+const canvas = require('vant-os/lib/canvas');
 
 // Generate spiral (options object), then render
 await canvas.paintSpiral({ iterations: 6 });

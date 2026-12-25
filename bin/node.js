@@ -7,9 +7,9 @@
  * All args should have both long (--arg) and short (-a) forms.
  * 
  * Usage:
- *   node bin/node.js -h|--help
- *   node bin/node.js -m|--mcp [-p|--mcp-port <port>]
- *   node bin/node.js -P|--enable-polling [-i|--poll-interval <sec>]
+ *   vant node -h|--help
+ *   vant node -m|--mcp [-p|--mcp-port <port>]
+ *   vant node -P|--enable-polling [-i|--poll-interval <sec>]
  * 
  * Options:
  *   -h, --help          Show this help
@@ -18,14 +18,14 @@
  *   -P, --enable-polling   Enable background GitHub polling
  *   -i, --poll-interval    Polling interval in seconds (default: 60)
  * 
- * ⚠️  AUTO-POLLING REQUIRES TWO CONFIRMATIONS:
- *       1. Set VANT_AGREE_AUTO_SYNC=true (env var = "checkbox")
- *       2. Type "AGREE" when prompted (stdin = "type to confirm")
+ * ⚠️  AUTO-POLLING REQUIRES EXPLICIT OPT-IN:
+ *       Pass --enable-polling (or -P) with VANT_AGREE_AUTO_SYNC=true,
+ *       or type "AGREE" when prompted.
  * 
  * Environment:
  *   VANT_GITHUB_REPO       - GitHub repo (default: from config)
  *   VANT_GITHUB_TOKEN     - GitHub token
- *   VANT_MCP_PORT         - MCP server port (default: 3457)
+ *   VANT_MCP_BIND         - MCP bind address (default: 127.0.0.1)
  *   VANT_AGREE_AUTO_SYNC  - Required for polling: set to "true" to agree
  * 
  * What it does:
@@ -62,12 +62,12 @@ const network = require(path.join(__dirname, '../lib/network'));
 const args = process.argv.slice(2);
 
 // Show help
-if (args.includes('--help') || args.includes('-h')) {
+if (args.includes('--help') || args.includes('-h') || args[0] === 'help') {
     console.log(`
 Vant Node Runner
 
-Usage: node bin/node.js [-h|--help] [-m|--mcp] [-p|--mcp-port <port>]
-       node bin/node.js -P|--enable-polling [-i|--poll-interval <sec>]
+Usage: vant node [-h|--help] [-m|--mcp] [-p|--mcp-port <port>]
+       vant node -P|--enable-polling [-i|--poll-interval <sec>]
 
 Options:
   -h, --help          Show this help
@@ -77,9 +77,15 @@ Options:
   -i, --poll-interval    Polling interval in seconds (default: 60)
   -v, --verbose      Verbose output
 
-⚠️  AUTO-POLLING REQUIRES TWO CONFIRMATIONS:
-    1. Set VANT_AGREE_AUTO_SYNC=true (env var)
-    2. Type "AGREE" when prompted
+Environment:
+  VANT_GITHUB_REPO       GitHub repo (default from config)
+  VANT_GITHUB_TOKEN      GitHub token
+  VANT_MCP_BIND          MCP bind address (default: 127.0.0.1)
+  VANT_AGREE_AUTO_SYNC   Set true to agree to polling
+
+AUTO-POLLING OPT-IN:
+    Pass --enable-polling (or -P) with VANT_AGREE_AUTO_SYNC=true,
+    or type "AGREE" when prompted.
 `);
     process.exit(0);
 }
@@ -239,6 +245,23 @@ class VantNode {
     }
     
     /**
+     * Apply an answer to the polling prompt. AGREE turns polling on; any
+     * other answer keeps manual sync mode.
+     */
+    confirmPollingAnswer(answer) {
+        if (String(answer || '').trim().toUpperCase() === 'AGREE') {
+            this.options.enablePolling = true;
+            this.confirmedPolling = true;
+            this.log('✓ Auto-polling confirmed via stdin');
+            return true;
+        }
+        this.log('✗ Auto-polling NOT confirmed. Running in manual sync mode.');
+        this.options.enablePolling = false;
+        this.confirmedPolling = false;
+        return false;
+    }
+
+    /**
      * Prompt for polling confirmation via stdin
      */
     async promptPollingConfirmation() {
@@ -250,13 +273,7 @@ class VantNode {
             
             rl.question('Type "AGREE" to confirm auto-polling: ', (answer) => {
                 rl.close();
-                if (answer.trim().toUpperCase() === 'AGREE') {
-                    this.confirmedPolling = true;
-                    this.log('✓ Auto-polling confirmed via stdin');
-                } else {
-                    this.log('✗ Auto-polling NOT confirmed. Running in manual sync mode.');
-                    this.options.enablePolling = false;
-                }
+                this.confirmPollingAnswer(answer);
                 resolve();
             });
         });

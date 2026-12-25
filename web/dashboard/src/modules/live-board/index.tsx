@@ -34,6 +34,7 @@ import {
   type SavedLiveBoardView,
 } from "./views";
 import { EventDetailDrawer } from "./drawer";
+import { FieldLabel } from "../../frame/FieldLabel";
 
 export {
   LIVE_BOARD_BASE_TITLE,
@@ -139,6 +140,9 @@ const FAMILY_ROUTES: Record<string, string> = {
   consciousness: "/nature",
   dream: "/nature",
   nature: "/nature",
+  leisure: "/nature",
+  tempo: "/nature",
+  universe: "/origins",
   genesis: "/origins",
 };
 
@@ -951,7 +955,7 @@ export default function LiveBoard() {
                         : "Copy link"}
                 </button>
               </Help>
-              <Help text="Open the live board tour again. The tour covers stream status, Pod today, filters, and event rows.">
+              <Help text="Open the live board tour again. The tour covers stream status, pause and resume, Pod today, filters, event rows, and next-step links.">
                 <button
                   type="button"
                   onClick={() => setTourStep(0)}
@@ -1118,10 +1122,11 @@ export default function LiveBoard() {
               className="min-w-[12rem] flex-1 rounded border border-line bg-paper px-2 py-1 text-xs"
             />
           </Help>
-          <label className="flex items-center gap-1 text-xs text-ink-soft">
-            <Help text="Show events with one status, or all statuses.">
-              <span>Status</span>
-            </Help>
+          <FieldLabel
+            className="flex items-center gap-1 text-xs text-ink-soft"
+            label={<><span>Status</span></>}
+            help="Show events with one status, or all statuses."
+          >
             <select
               aria-label="Filter live board events by status"
               data-testid="live-board-status"
@@ -1136,7 +1141,7 @@ export default function LiveBoard() {
                 </option>
               ))}
             </select>
-          </label>
+          </FieldLabel>
           {hasFilters ? (
             <Help text="Remove the event group, status, and search filters.">
               <button

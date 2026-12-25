@@ -41,14 +41,14 @@ Rules that matter in practice:
 | `config.ini` | `bin/sync.js`, `bin/setup.js`, `bin/init.js` | `vant setup` and `vant init` write it as an install record. `bin/sync.js` reads `GITHUB_REPO` from it (override path with `CONFIG_PATH`). |
 | `config.example.ini`, `settings.example.ini` | - | Reference cards for key names. No runtime module reads `settings.ini` or `mood.ini`. |
 
-Persist runtime settings with `vant config set <key> <value>` or an environment variable. Do not put secrets in `config.ini`; `GITHUB_TOKEN`, `VANT_MCP_API_KEY`, and `VANT_AUTH_KEY` are read from the environment or brain config.
+Persist runtime settings with `vant config set <key> <value>` or an environment variable. Do not put secrets in `config.ini`; `GITHUB_TOKEN` is read from the environment, and the auth resolver reads `VANT_AUTH_KEY`, the optional OS keychain (`VANT_KEYCHAIN`), its deprecated aliases (`VANT_API_KEY`, `VANT_MCP_API_KEY`), or persisted `mcp.apiKey`.
 
 ## Environment variable inventory
 
 `lib/config.js` registers two inventories:
 
 - `ENV_REGISTRY`: 96 general runtime env vars, with key mapping, type, fallback, and secret flag. This powers `vant config list env`, `vant config get`, and typo detection.
-- `PER_DOMAIN_ENV`: 80 module-owned vars (for example `VANT_SUDO_*`, `VANT_REMOTE_*`, `VANT_STORAGE_*`, and `VANT_MESH_*`). The owning module is the reader of record.
+- `PER_DOMAIN_ENV`: 81 module-owned vars (for example `VANT_SUDO_*`, `VANT_REMOTE_*`, `VANT_STORAGE_*`, and `VANT_MESH_*`). The owning module is the reader of record.
 
 `vant config list env` prints the live resolved values (secrets masked by default). The counts above describe this release; the command output is the source of truth for an installed tree.
 
@@ -83,10 +83,10 @@ Provider tokens are registered so `vant config list env` reports them as known v
 |----------|----------|-------------|
 | `VANT_MCP_PORT` | No | MCP server port (default `3457`). |
 | `VANT_MCP_BIND` | No | MCP bind address (default `127.0.0.1`). |
-| `VANT_MCP_REQUIRE_KEY` | No | Require an API key on the MCP door (`true`/`false`). Equivalent to brain config `mcp.requireKey`. |
+| `VANT_MCP_REQUIRE_KEY` | No | Require a credential on `/mcp/exec` and `/mcp/events` (`true`/`false`). Equivalent to brain config `mcp.requireKey`. |
 | `VANT_MCP_API_KEY` | No | API key for MCP authentication (registered as `mcp.apiKey`); the door auth resolver also treats it as a deprecated alias for `VANT_AUTH_KEY`. |
-| `VANT_MCP_SERVE_WEB` | No | Directory of a built dashboard for Mode B static serving (`mcp.serveWeb`). |
-| `VANT_MCP_RATE_LIMIT` | No | Per-client MCP door rate limit. |
+| `VANT_MCP_SERVE_WEB` | No | Frontend directory containing `dist/index.html` for Mode B static serving (`mcp.serveWeb`). |
+| `VANT_MCP_RATE_LIMIT` | No | Per-client MCP door rate limit: requests per 30-second window (default `240`; `0` disables). |
 | `VANT_MCP_TRUST_PROXY` | No | Alias of `VANT_TRUST_PROXY` (kept for existing deployments). |
 | `VANT_TRUST_PROXY` | No | Trust proxy forwarding headers for the client identity (rate limits, blocks). Unset: the socket peer. Set `1`/`true` ONLY behind a proxy that overwrites the header. |
 
@@ -104,6 +104,7 @@ Provider tokens are registered so `vant config list env` reports them as known v
 | `VANT_HEALTH_PORT` | No | Health/metrics HTTP port (default `3468`). |
 | `VANT_HEALTH_BIND` | No | Health HTTP bind address (default `127.0.0.1`). |
 | `VANT_AUTH_KEY` | No | Canonical transport API key. `VANT_API_KEY` and `VANT_MCP_API_KEY` remain accepted aliases. |
+| `VANT_KEYCHAIN` | No | Set to `1` or `true` to read the auth key from the OS keychain after `VANT_AUTH_KEY` and before the deprecated aliases. |
 
 ### Brain, ports, and runtime
 
@@ -192,7 +193,7 @@ vant config egress redact openai # allow|redact|block, per provider
 vant config egress block         # global egress.mode
 ```
 
-MCP auth is optional on loopback. Set `mcp.requireKey true` and `mcp.apiKey` (or `VANT_MCP_REQUIRE_KEY=true` and `VANT_AUTH_KEY`) before exposing the MCP port beyond loopback. `VANT_API_KEY` and `VANT_MCP_API_KEY` are deprecated aliases for `VANT_AUTH_KEY`. Clients send `X-API-Key: <key>` or `Authorization: Bearer <key>`.
+MCP auth is optional on loopback. Set `mcp.requireKey true` and `mcp.apiKey` (or `VANT_MCP_REQUIRE_KEY=true` and `VANT_AUTH_KEY`) before exposing the MCP port beyond loopback. `VANT_API_KEY` and `VANT_MCP_API_KEY` are deprecated aliases for `VANT_AUTH_KEY`. Clients send `X-API-Key: <key>` or `Authorization: Bearer <key>`. `GET /mcp/tools`, `GET /tools`, and `GET /health` stay readable when the gate is on.
 
 ---
 

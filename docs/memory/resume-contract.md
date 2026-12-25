@@ -29,11 +29,11 @@ vant resume
 | 4 | `lessons.md` | what bit whom |
 | 5 | `preferences.md` | how this install likes to work |
 | 6 | `errors.md` | mistakes not to repeat |
-| 7 | the proof | the newest stone in the brain, graded |
+| 7 | the proof | the canonical stone in the brain, graded |
 
 Reads follow dual mode: the brain's own copy wins, and the public template answers when the brain has none. `vant resume` prints the resolved path for each step and marks the ones that fall back to the public template.
 
-Step 7 is the difference between a memory and a hope. `vant resume` finds the newest stone in the brain and verifies it, so the briefing says whether the artifact you would restore from still matches the claim recorded when it was sealed.
+Step 7 is the difference between a memory and a hope. `vant resume` picks the canonical stone in the brain and verifies it: a stone under `boot/` or `horcrux/` wins, then a root stone. The briefing says whether the artifact you would restore from still matches the claim recorded when it was sealed.
 
 ## What to re-derive rather than trust
 
@@ -72,7 +72,7 @@ A stone in the brain that the decoder cannot parse is listed under `Images not g
 vant resume --check
 ```
 
-Exit 1 unless every canonical read exists and is readable, and the newest stone verifies. This is the CI form: a brain that lost its `lessons.md`, or a stone that stopped matching its claim, fails the build rather than quietly weakening the next session.
+Exit 1 unless every canonical read exists and is readable, and the canonical stone verifies. This is the CI form: a brain that lost its `lessons.md`, or a stone that stopped matching its claim, fails the build rather than quietly weakening the next session.
 
 `--brain` takes a plain brain name. A name with a path separator, or `..`, is a usage error rather than a path to resolve.
 

@@ -14,7 +14,7 @@ description: Deep dives - search architecture, rerank, NSC9 geometry, style, and
 | Page | Job |
 |------|-----|
 | [Search Architecture](/vant/advanced/search-architecture) | How search loads the corpus and ranks results |
-| [Rerank](/vant/advanced/rerank) | The rerank pipeline and model |
+| [Rerank](/vant/advanced/rerank) | Keyword reranking and token-budget compression |
 | [NSC9 Spec](/vant/advanced/nsc9-spec) | Quasicrystal addressing format |
 | [Schema](/vant/reference/schema) | Brain schema validation |
 | [Troubleshooting](/vant/advanced/troubleshooting) | Field guide to common failures |

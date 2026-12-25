@@ -55,4 +55,4 @@ A single line larger than `maxBytes` still lands, and the next write rotates it 
 
 ## Tests
 
-`tests/log-redaction.test.js` plants a GitHub token in a message, in the crew bus envelope dump, in a data object and in an emitted bus payload, and asserts that none survives. It rotates past the byte ceiling, ages a rotated copy past the retention age, drives a sink that cannot write, and keeps one control line unchanged. The ledger's own ceiling and its prune receipt are on the [log bounds](/operations/logs) page.
+`tests/log-redaction.test.js` plants a GitHub token in a message, in the crew bus envelope dump, in a data object and in an emitted bus payload, and asserts that none survives. It rotates past the byte ceiling, ages a rotated copy past the retention age, drives a sink that cannot write, and keeps one control line unchanged. The ledger's own ceiling and its prune receipt are on the [log bounds](/vant/operations/logs) page.

@@ -168,24 +168,37 @@ function _printImportReport(rep) {
     console.log('\n  ' + rep.message);
 }
 
-if (subcmd === '-h' || subcmd === '--help') {
+if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
     console.log(`
 Vant Brain Mode CLI - Brain source switching
 
 Usage:
-  vant brain mode             Show current mode
-  vant brain mode <mode>     Set mode (dual|public|private|remote)
-  vant brain modes           List available modes
-  vant brain pipeline        Show pipeline for current mode
-  vant brain set <key> <val> Set brain config
-  vant brain size             Bytes, files and line counts against the ceilings
-  vant brain compact          Reversible digest of large files (--dry-run)
-  vant brain restore [batch]  Put the archived originals back (--file rel)
-  vant brain archives         List the archive batches beside this brain
-  vant brain import <src>     Stage a foreign brain in quarantine (--name x)
-  vant brain imports [name]   List staged imports, or report one
-  vant brain adopt <name>     Promote a staged import (--to x, --yes)
-  vant brain delete <name>    Delete a brain's directories (plan, then --yes)
+  vant brain mode [dual|public|private|remote]  Show or set brain source mode
+  vant brain modes                              List available modes
+  vant brain pipeline [mode]                    Show pipeline for mode
+  vant brain current [--json]                   Active brain, path, source, mode
+  vant brain list                               List private and public brains
+  vant brain stack                              Show the brain stack
+  vant brain push <name> [private|public]       Push a brain onto the stack
+  vant brain pop <name>                         Remove a brain from the stack
+  vant brain switch <name> [private|public]     Switch to an existing brain
+  vant brain load <name> [private|public]       Load a brain
+  vant brain merge <key>                        Show same-key entries across brains
+  vant brain geo [list|load <barcode>|store <key> <json>|search <key>]
+  vant brain set <currentBrain|mode> <value>    Persist currentBrain or mode
+  vant brain get <currentBrain|mode|stack>      Read a persisted value
+  vant brain size [--json] [--lines] [--top <n>]  Bytes, files, and lines vs ceilings
+  vant brain compact [--dry-run] [--min-bytes <n>] [--json]
+                                                Reversible digest of large files
+  vant brain restore [batch] [--file <rel>] [--drop-archive] [--json]
+                                                Restore archived originals
+  vant brain archives [--json]                  List archive batches
+  vant brain import <src> --name <name> [--from <label>] [--by <who>] [--json]
+                                                Stage a foreign brain in quarantine
+  vant brain imports [name] [--json]            List staged imports, or report one
+  vant brain adopt <name> [--to <brain>] [--yes] [--by <who>] [--from <source>] [--json]
+                                                Promote a staged import
+  vant brain delete <name> [--yes]              Delete a brain's directories
 
 Modes:
   dual    - Private overrides public (default)

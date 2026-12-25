@@ -23,7 +23,7 @@ const version = require('../lib/version');
  *   vant update       - Check for new Vant releases
  *   vant rate         - Show local QoS rate limiter
  *   vant bump         - Bump version, commit, and tag release
- *   vant docs         - Build or serve docs
+ *   vant docs         - Stamp docs version or serve locally
  *   vant node         - Run as persistent node (MCP and/or opt-in polling)
  *   vant mcp          - Run MCP server for AI tools
  *   vant play         - Drive a world through the gamestruct lane (L1)
@@ -609,16 +609,15 @@ if (!cmd || cmd === 'help' || cmd === 'vant') {
 Usage: vant <command> [options]
 
 Start here:
-  vant init         First five minutes — config.ini, .env, operator grant, cheatsheet
+  vant init         First five minutes: config.ini, .env, operator grant, cheatsheet
                     (--yes for agents; a piped stdin runs those defaults too)
-  vant qc           First-user battery — 9 end-to-end round-trips, all green = ready
-  vant doctor       Hardening self-check — 11 checks, unknown is not a pass (--security, --json)
-  vant start        Wake — load the brain + health check
-
-Core:
+  vant qc           First-user battery: 9 end-to-end round-trips, all green = ready
+  vant doctor       Hardening self-check: 11 checks, unknown is not a pass (--security, --json)
   vant start        Startup: migrate, seed, then health (sync opt-in with --sync)
                     first run asks to seed a brain; --brain-name <x> names it,
                     --seed-starter seeds silently, --no-seed opts out
+
+Core:
   vant health      System diagnostics
   vant sync        Pull/push brain
   vant load       Load brain files
@@ -627,8 +626,8 @@ Core:
 
 Additional:
   vant audit     Security audit
-  vant clean     Unified cleanup (logs, tmp, cache, prune)
-  vant branch    Branch management
+  vant clean     Unified cleanup (logs, tmp, cache, prune, marked scratch brains)
+  vant branch    Brain branch manager (auto-commit/push brain writes)
   vant repos     External repo management
   vant teams     Organization/Team management
   vant governance Governance decisions
@@ -659,9 +658,9 @@ Memory (Unified API - sandbox + RLS secured):
   vant memory <cmd>                       Full memory CLI (state|learn|query|...)
 
 Development:
-  vant test         Run smoke tests
+  vant test         Legacy test runner (smoke, core, full modes)
   vant test core    Run core test suite
-  vant test full    Run all tests (~1,800 declared cases across 200+ /test suites)
+  vant test full    Legacy full mode; use node tests/run-all.js for the wall
   vant test-all     17-check self-test (health/search/islands/lib exports)
   vant validate    Schema + audit + circuits
   vant changelog   View changes
@@ -675,16 +674,16 @@ Sync:
 Brain:
   vant onboard     Browse brain files
   vant islands    Componentized brain boot
-  vant prune      Prune brain (LTC generation)
+  vant prune      Prune old or stale brain files
   vant succession Trust levels
   vant resolution Thought resolution
   vant lock       Brain write lock (acquire/release/status)
   vant horcrux    Backup/restore brain to images
   vant resume     The resume contract: what to read first, what to re-derive
-  vant stego      Stego brain recovery
+  vant stego      Encode or recover brain data in images
   vant migrate    Brain layout versioning (--status | --dry-run | --apply)
-  vant wal        Storage crash-recovery journal (--status | --drill | --reset <basePath>)
-  vant s3         Remote storage connectors — S3/R2/MinIO/B2 (--status | --test | --ls | --push | --pull)
+  vant wal        Storage crash-recovery journal (--status | --drill | --reset <basePath> --yes)
+  vant s3         Remote storage connectors: S3/R2/MinIO/B2 (--status | --test | --ls | --push | --pull)
   vant mirror     Storage replication (--status | --verify <path> | --resync)
 
 State:
@@ -694,7 +693,8 @@ State:
 Integrations:
   vant mcp        MCP server for AI tools
   vant node       Persistent node (MCP door and/or opt-in polling)
-  vant webhooks   Webhook management (placeholder verbs)
+  vant distributed Start as a distributed agent node (registry and consensus)
+  vant webhooks   Webhook intake (list is real; add/remove/test refuse)
   vant server     HTTP/HTTPS server with security chain
 
 Utilities:
@@ -707,18 +707,18 @@ Utilities:
   vant metrics   Metrics dashboard
   vant rls       Row-level security
   vant system    System diagnostics
-  vant universe  Genesis snapshots + manifests (Waves U1–U3)
+  vant universe  Genesis snapshots + manifests (Waves U1-U3)
   vant scenario  Governance scenario playbook (Wave U3)
   vant export    Provenance/compliance bundle (Wave U5)
-  vant bot       Bot utilities
+  vant bot       Telegram polling bot (needs TELEGRAM_BOT_TOKEN)
 
 System Utilities:
-  vant auth       Authentication
+  vant auth       Session status (account verbs are placeholders)
   vant citations  Citation management
   vant consensus  Consensus mechanisms
   vant framework  Framework utilities
   vant habitat    Workspace/RLS management (lib/habitat.js)
-  vant legal       Legal/compliance
+  vant legal       Legal status, gates, license, audit, and LEGAL.md text
   vant qos        Quality of Service
   vant rules      Rule management
   vant runop      Run operations
@@ -727,9 +727,9 @@ System Utilities:
   vant shell      Shell operations
   vant stream     Stream operations
   vant sudo      Privilege management
-  vant telegram   Telegram bot
-  vant docs       Docs build and local preview
-  vant islands-boot Island initialization
+  vant telegram   Telegram CLI placeholders (use vant bot for polling)
+  vant docs       Docs version stamp and local preview
+  vant islands-boot Boot from islands instead of a single brain
   vant tmp        Temp file management
   vant vaf        Validation framework
 
@@ -762,8 +762,8 @@ NSC9 Geometric:
         export VANT_AUTH_KEY=your-secret-key
   VANT_API_KEY and VANT_MCP_API_KEY remain deprecated aliases for VANT_AUTH_KEY.
   Use:  Header X-API-Key: <key> or Authorization: Bearer <key>
-  REST: server auth is optional by default — set VANT_SERVER_AUTH_REQUIRED=1
-        + VANT_AUTH_KEY (canonical; VANT_API_KEY is a deprecated alias) to require it
+  REST: server auth is optional by default; set --auth or VANT_SERVER_AUTH_REQUIRED=1
+        with VANT_AUTH_KEY (canonical; VANT_API_KEY is a deprecated alias) to require it
         (see: vant server --help)
 
 TTL:
@@ -780,6 +780,7 @@ Resolution:
 
 Headless (the serving pod):
   vant headless [--port <n>] [--api-port <n>] [--bind <addr>]
+  vant all        Legacy combined server name (prefer vant headless)
     Boots the combined pod: the MCP door IS the headless API (Rook's prime
     directive, #185/#187); the REST listener drops to health-only. The node
     registers for discovery; the ONE auth posture prints; a pairing code
@@ -798,21 +799,23 @@ Config:
 
 Maintenance:
   vant boot       Ghost boot (stego image)
-  vant stego      Encode/decode brain in images
-    vant bump      Bump version, commit, and tag release
-  vant update    Check for updates
-  vant rate      Show local QoS rate limiter
+  vant bump       Bump version, commit, and tag release
+  vant update     Check for updates
+  vant rate       Show local QoS rate limiter
 
 Setup:
-  vant setup     Interactive wizard
+  vant setup     Interactive config wizard (use vant init for first-run setup)
   vant help      Show help (this message)
 
 Security posture (EW8, #190):
-  Network doors authenticate differently — check the door you expose:
-    server   mcp.requireKey true + mcp.apiKey set; server additionally honors
-             --auth / VANT_SERVER_AUTH_REQUIRED for VANT_API_KEY.
-    mcp      same keys as server (mcp.requireKey / mcp.apiKey); set them
-             BEFORE exposing the MCP port beyond loopback.
+  Network doors authenticate differently; check the door you expose:
+    server   require auth with --auth or VANT_SERVER_AUTH_REQUIRED=1; the key
+             comes from VANT_AUTH_KEY (optional OS keychain), deprecated
+             aliases (VANT_API_KEY, VANT_MCP_API_KEY), or persisted mcp.apiKey.
+    mcp      require mcp.requireKey true or VANT_MCP_REQUIRE_KEY=true; the key
+             comes from VANT_AUTH_KEY (optional OS keychain), deprecated
+             aliases, or persisted mcp.apiKey. Set both BEFORE exposing the
+             MCP port beyond loopback.
     stdout   Loopback-bound plaintext by design; TLS + auth required before
              any non-loopback bind (--insecure is the explicit escape).
 `;

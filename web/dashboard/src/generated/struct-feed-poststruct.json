@@ -42,7 +42,7 @@
       "id": "language/code-residue",
       "page": "audit/index.html",
       "level": "warn",
-      "message": "3 source filenames in prose (wrap it in <code> or drop it)"
+      "message": "6 source filenames in prose (wrap it in <code> or drop it)"
     },
     {
       "id": "language/code-residue",
@@ -54,7 +54,7 @@
       "id": "language/code-residue",
       "page": "changelog/index.html",
       "level": "warn",
-      "message": "6 npm commands in prose (wrap it in <code> or drop it)"
+      "message": "5 npm commands in prose (wrap it in <code> or drop it)"
     },
     {
       "id": "language/code-residue",

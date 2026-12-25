@@ -4,7 +4,7 @@ permalink: /dashboard/runbook-connect
 layout: default
 title: "Runbook: Dashboard Connection"
 nav_order: 305
-description: Diagnose a Bolete dashboard that cannot reach its pod: properties, tokens, direct addresses, breakers, stale deploys, and the event stream.
+description: "Diagnose a Bolete dashboard that cannot reach its pod: properties, tokens, direct addresses, breakers, stale deploys, and the event stream."
 ---
 
 # Runbook: dashboard connection
@@ -100,7 +100,7 @@ curl -s "http://127.0.0.1:3457/health"
 vant health
 ```
 
-Expected from the pod's `/health`: JSON with `status: "ok"` or `ok: true`. Port 3457 is the MCP door default, set by `VANT_MCP_PORT`; bind is `VANT_MCP_BIND` and defaults to loopback. `vant mcp` serves the door. `vant all` serves the MCP door on 3457 and the REST API on 3456.
+Expected from the pod's `/health`: JSON with `status: "ok"` or `ok: true`. Port 3457 is the MCP door default, set by `VANT_MCP_PORT`; bind is `VANT_MCP_BIND` and defaults to loopback. `vant mcp` serves the door. `vant headless` serves the MCP door on 3457 and a health-only REST listener on 3456.
 
 If the pod answers locally but the dashboard bridge fails, the edge cannot reach the origin. A failed edge fetch returns `502` with `E_BRIDGE_UNREACHABLE` and logs `bridge.unreachable` in the app audit ledger. Check:
 
@@ -128,7 +128,7 @@ When the direct lane fails, read the exact message from Onboarding or Settings:
 - `Enter a valid URL with http:// or https://` or `Use an http:// or https:// address.`: the text is not a valid HTTP origin. Enter the origin only, with no path, query, or fragment.
 - `Plain http:// only works for a pod on your local network. Use https:// for any other address.`: a plain `http://` address must be a loopback or private-LAN host. Use `https://` for any public address. Nothing is saved.
 - `Something answered, but it is not a Vant pod.`: `/health` did not return `status: "ok"`. The address points at another service or the pod is unhealthy.
-- `The pod health check passed, but its action list did not load from this browser.`: `/mcp/tools` failed or did not return a tools array. CORS may block the read. `mcp.requireKey` does not block this read; it gates `/mcp/exec` and `/mcp/events`.
+- `The pod health check passed, but its action list did not load from this browser.`: `/mcp/tools` failed or did not return a tools array. CORS may block the read, or the pod may not expose that route. `mcp.requireKey` does not block this read; it gates `/mcp/exec` and `/mcp/events`.
 - `This browser cannot reach that address.`: no answer arrived. The pod is down, the address is wrong, or the browser blocked the request.
 
 Two browser rules explain most direct-lane failures:

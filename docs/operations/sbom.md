@@ -29,20 +29,20 @@ Exit codes: `0` clean, `1` a package the lock cannot identify or a stale `--chec
 
 | Row | Count |
 | --- | --- |
-| lock entries | 188 |
-| components | 184 |
+| lock entries | 186 |
+| components | 182 |
 | nested duplicates folded | 4 |
-| present in `node_modules` on this checkout | 174 of 184 (printed live; a bare checkout reports 0) |
-| marked `scope: excluded` (build and test only) | 180 |
-| graph edges over 184 nodes | 238 |
+| present in `node_modules` on this checkout | 172 of 182 (printed live; a bare checkout reports 0) |
+| marked `scope: excluded` (build and test only) | 178 |
+| graph edges over 182 nodes | 235 |
 | licences recorded as `NOASSERTION` | 3 |
 
-The four shipped packages are `gamestruct`, `jsqr`, `qrcode-generator` and `yaml`; the other 180 are the toolchain. The four folded entries are `semver@6.3.2` (twice), `eslint-visitor-keys@5.0.1` (three times) and `string-width@7.2.0` (twice): the lock resolves the same name and version at more than one path, and a purl is one package, so they are one component with one identity.
+The four shipped packages are `gamestruct`, `jsqr`, `qrcode-generator` and `yaml`; the other 178 are the toolchain. The four folded entries are `semver@6.3.2` (twice), `eslint-visitor-keys@5.0.1` (three times) and `string-width@7.2.0` (twice): the lock resolves the same name and version at more than one path, and a purl is one package, so they are one component with one identity.
 
 The counting rule is arithmetic anyone can re-run:
 
 ```text
-lock entries (188) = components (184) + folded duplicates (4) + problems (0)
+lock entries (186) = components (182) + folded duplicates (4) + problems (0)
 ```
 
 A fixture pin asserts that identity, so a component that silently disappears fails the suite instead of shrinking the document.

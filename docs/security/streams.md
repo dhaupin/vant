@@ -76,8 +76,8 @@ the default.
 **plain authenticated request** that streams `text/event-stream`, not a protocol
 upgrade, and it carries its own discipline: the `/mcp/exec` credential rule when
 `mcp.requireKey` is on, dashboard families only, sanitized payloads, a 32
-connection pod cap, per-connection event and byte caps, and a guest token
-re-verified at every beat so a mid-stream revoke ends the stream.
+connection pod cap, per-connection event and byte caps, and guest and operator
+seat tokens re-verified at every beat so a mid-stream revoke ends the stream.
 
 That is why this door refuses an authorised upgrade with a pointer instead of
 opening one: the surface exists, and it is not behind an upgrade.
@@ -99,7 +99,8 @@ naming the shape is not enough to pass.
 - **No depth or feature parity with the HTTP chain.** An upgrade runs the
   credential gate and the caps. It does not run VAF over a body (there is no
   body) or charge escrow per message.
-- **No streaming route ships today.** The 501 is deliberate: a connection nobody
-  implemented is worse than a refusal that names the surface which does exist.
+- **No protocol-upgrade streaming route ships today.** The 501 is deliberate: a
+  connection nobody implemented is worse than a refusal that names the surface
+  which does exist.
 
 Pin suite: `tests/upgrade-auth.test.js` (11 pins; U1-U4 discriminate, U5 is the control, U6-U9 drive the caps on a live socket, U10 is the structural gate, U11 proves an unusable cap set refuses).

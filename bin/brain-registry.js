@@ -18,7 +18,7 @@
 const args = process.argv.slice(2);
 const action = args[0];
 
-if (args.includes('--help') || args.includes('-h') || !action) {
+if (args.includes('--help') || args.includes('-h') || action === 'help' || !action) {
     console.log(`
 Vant Brain Registry - Brain inventory
 

@@ -32,8 +32,9 @@ functions/   Cloudflare Pages Functions (/api/* bridge and account routes,
 
 ## Help and docs
 
-- Help markers use the shared `Help` component from `src/frame/Tooltip.tsx`. The label or control stays intact and the `?` marker is a separate button next to it. Every module entry file and module folder carries at least one marker, and the Settings toggle shows or hides them. Copy stays plain, short, and free of en and em dashes.
+- Help markers use the shared `Help` component from `src/frame/Tooltip.tsx`. The label or control stays intact and the `?` marker is a separate button next to it, or stands alone when there is no label. Every module entry file and module folder carries at least one marker, and the Settings toggle shows or hides them. Copy stays plain, short, and free of en and em dashes.
 - Accessibility: signed-in pages and the lander carry a skip link and a `main` anchor. Overlays trap Tab and skip hidden or disabled controls. Body text meets WCAG AAA contrast (7:1) and controls meet AA (4.5:1) in both themes. Motion stops under `prefers-reduced-motion`.
+- Every module page shows a **Docs for this page** link to its section in `docs/dashboard/modules.md`. `src/frame/module-docs.ts` derives the anchor from the registry module id, with overrides for the two headings that differ, and `test/module-docs.test.ts` pins the mapping.
 - Shared confirmation dialogs use `Modal` from the same file and pass explanatory `detail` copy. `test/help-coverage.test.ts` pins both rules.
 - User docs live in `docs/dashboard/` with the compact route reference in `docs/reference/dashboard.md`. `docs/dashboard/tool-map.md` is generated from `labs/dashboard-coverage.json` by `node scripts/gen-dashboard-tool-map.js`.
 

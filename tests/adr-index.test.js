@@ -152,9 +152,12 @@ test('A7 the index names every record, and every record has a row', () => {
     if (rows.length !== 11) return { success: false, error: `index has ${rows.length} record rows, expected 11` };
     for (const rel of records()) {
         const number = rel.slice(0, 4);
+        const slug = rel.replace(/\.md$/, '');
         const row = rows.find((l) => l.startsWith('| ' + number + ' |'));
         if (!row) return { success: false, error: `${rel} has no index row` };
-        if (!row.includes('](' + rel + ')')) return { success: false, error: `the row for ${number} does not link ${rel}` };
+        const linksFile = row.includes('](' + rel + ')');
+        const linksPermalink = row.includes('](/vant/adr/' + slug + ')');
+        if (!linksFile && !linksPermalink) return { success: false, error: `the row for ${number} does not link ${rel}` };
     }
     return { success: true };
 });

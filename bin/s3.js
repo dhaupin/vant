@@ -24,8 +24,8 @@ const args = process.argv.slice(2);
 const has = (f) => args.includes(f);
 const argAfter = (f) => { const i = args.indexOf(f); return i >= 0 ? args[i + 1] : null; };
 
-if (has('-h') || has('--help') || args.length === 0) {
-    console.log(`Vant Remote — S3-compatible storage connectors (S3 / R2 / MinIO / B2)
+if (has('-h') || has('--help') || has('help') || args.length === 0) {
+    console.log(`Vant Remote - S3-compatible storage connectors (S3 / R2 / MinIO / B2)
 
 Usage:
   vant s3 --status               Config summary (no secrets printed)
@@ -126,7 +126,7 @@ async function main() {
         process.exit(r.errors > 0 ? 1 : 0);
     }
 
-    console.error('Unknown option — try vant s3 --help');
+    console.error('Unknown option - try vant s3 --help');
     process.exit(2);
 }
 

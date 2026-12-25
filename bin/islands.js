@@ -4,10 +4,11 @@
  * CLI wrapper using runtime - lib/islands.js and lib/mcp.js
  * 
  * Usage:
- *   node bin/islands.js list                        # List islands via runtime
- *   node bin/islands.js create <name> --triggers x,y  # Create via runtime
- *   node bin/islands.js trigger <query>           # Find triggers via runtime
- *   node bin/islands.js mcp                        # Start MCP server
+ *   vant islands status (or --status)              Count available and hydrated islands
+ *   vant islands list                              List islands via runtime
+ *   vant islands create <name> [--triggers x,y]    Create via runtime
+ *   vant islands trigger <query>                   Find triggers via runtime
+ *   vant islands mcp                               Start MCP server
  */
 
 const path = require('path');
@@ -51,7 +52,7 @@ const opts = process.argv.slice(3);
             case 'create': {
                 const name = opts[0];
                 if (!name) {
-                    console.error('Usage: create <name> [--triggers x,y,z]');
+                    console.error('Usage: vant islands create <name> [--triggers x,y,z]');
                     process.exit(2);
                 }
                 const triggersIdx = opts.indexOf('--triggers');
@@ -72,7 +73,7 @@ const opts = process.argv.slice(3);
             case 'load': {
                 const name = opts[0];
                 if (!name) {
-                    console.error('Usage: load <name> [--as <agentId>]');
+                    console.error('Usage: vant islands load <name> [--as <agentId>]');
                     process.exit(2);
                 }
                 // (pass 85) --as <agentId>: load AS a specific agent - its
@@ -146,12 +147,13 @@ const opts = process.argv.slice(3);
 Islands CLI (runtime wrapper)
 
 Usage:
-  islands list                        # List via lib/islands.js
-  islands create <name> --triggers x,y  # Create via runtime
-  islands trigger <query>             # Find triggers
-  islands load <name> [--as <agentId>]  # Load content (optionally as an agent)
-  islands boundaries                  # List RLS-gated islands + rules
-  islands mcp                         # Start MCP server
+  vant islands status (or --status)      Count available and hydrated islands
+  vant islands list                      List islands via lib/islands.js
+  vant islands create <name> [--triggers x,y]  Create via runtime
+  vant islands trigger <query>           Find triggers
+  vant islands load <name> [--as <agentId>]  Load content (optionally as an agent)
+  vant islands boundaries                List RLS-gated islands + rules
+  vant islands mcp                       Start MCP server
 
 Runtime: lib/islands.js + lib/mcp.js
                 `);

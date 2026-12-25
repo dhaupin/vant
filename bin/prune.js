@@ -13,17 +13,44 @@
  *   vant prune -l|--list
  */
 
-// -h/--help
 const args = process.argv.slice(2);
+
+function help() {
+    console.log(`
+Vant Prune CLI
+
+Usage: vant prune [options]
+
+Options:
+  -h, --help         Show this help
+  -d, --dry-run      Preview without making changes (always wins)
+  -f, --force        Run for real (a plain run is a preview unless prune.autoClean is true)
+  -D, --daemon       Run the cleanup loop in the foreground
+  -s, --stats        Show prune statistics
+  -l, --list         List prunable files
+  --stale-days=<n>   Age threshold in days (default: prune.staleDays, 90)
+  --interval=<ms>    Loop interval in ms (default: 86400000)
+  --no-fluff         --list only: skip the fluff check
+  --all-brains       Also scan every other private brain (default: the active
+                     brain only; models/public is never in scope)
+  --verbose          Loop: log every tick
+
+Environment:
+  VANT_PRUNE_STALE_DAYS   Age threshold in days (default: 90)
+  VANT_PRUNE_AUTO_CLEAN   Set true to run without --force (default: false)
+
+Examples:
+  vant prune --dry-run
+  vant prune --list
+  vant prune --force
+  vant prune --stats
+  vant prune --daemon --interval=21600000
+`);
+}
+
+// -h/--help wins anywhere on the command line
 if (args.includes('-h') || args.includes('--help')) {
-    console.log('Usage: vant prune [-h|--help] [-d|--dry-run] [-f|--force] [-D|--daemon] [-s|--stats] [-l|--list]');
-    console.log('');
-    console.log('  -h, --help     Show this help');
-    console.log('  -d, --dry-run  Preview without changes');
-    console.log('  -f, --force   Force prune without confirmation');
-    console.log('  -D, --daemon  Run the cleanup loop (foreground)');
-    console.log('  -s, --stats   Show prune statistics');
-    console.log('  -l, --list    List prunable files');
+    help();
     process.exit(0);
 }
 
@@ -202,49 +229,6 @@ async function runDaemon(argv) {
     // Run immediately then on interval
     await tick();
     setInterval(tick, interval);
-}
-
-/**
- * Show help
- */
-function help() {
-    console.log(`
-Vant Prune CLI v0.8.6
-
-Usage: node bin/prune.js <command> [options]
-
-Commands:
-  (none)          Run prune once
-  -d, --dry-run   Preview without making changes (always wins)
-  -f, --force     Run for real (a plain run is a preview)
-  -D, --daemon    Run the cleanup loop in the foreground
-  -s, --stats     Show prune statistics
-  -l, --list      List prunable files
-
-Options:
-  --stale-days=<n>   Age threshold in days (default: prune.staleDays, 90)
-  --interval=<ms>    Loop interval in ms (default: 86400000)
-  --no-fluff         --list only: skip the fluff check
-  --all-brains       Also scan every other private brain (default: the active
-                     brain only; models/public is never in scope)
-  --verbose          Loop: log every tick
-
-Examples:
-  # Preview what would be pruned
-  node bin/prune.js --dry-run
-
-  # List prunable files
-  node bin/prune.js --list
-
-  # Run actual prune
-  node bin/prune.js --force
-
-  # Check stats
-  node bin/prune.js --stats
-
-  # Run the loop (every 6 hours)
-  node bin/prune.js --daemon --interval=21600000
-`);
 }
 
 // Main

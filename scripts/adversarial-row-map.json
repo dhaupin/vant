@@ -713,8 +713,10 @@
     },
     "lib/tool-payload.js": {
       "class": "parsing",
-      "gap": {
-        "why": "tool payload parsing has no attack row"
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-25",
+        "why": "PR 818 changed only a comment in lib/tool-payload.js: the stdio duplicate-key refusal is a JSON-lane guarantee, not a YAML one. Parser behavior is unchanged and pinned by tests/tool-payload.test.js T2/T3/T8/T13; no shipped pack row names this module yet"
       }
     },
     "lib/trace.js": {

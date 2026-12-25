@@ -46,8 +46,8 @@ Retention is your policy, not a timer in the code. Three mechanisms exist: `vant
 What a delete removes, and what it keeps. Each statement was measured against the tree on 2026-12-13.
 
 - **A whole brain.** `vant brain delete <name>` is a plan by default: it names both directories (`models/private/<brain>/`, `models/public/<brain>/`), the file count and the byte count, and deletes nothing. `vant brain delete <name> --yes` removes both directory trees when present, pops the name from `models/state.json`, and prints `residue: none` only after checking that neither directory survives. It refuses a name that is not one safe segment, the active brain (`E_BRAIN_ACTIVE`: switch first, because the pointer must not name a directory that is gone), and a brain with no directory (`BRAIN_NOT_FOUND`). No receipt is written: the audit ledger lives inside the brain, so it goes with it, and the record of the delete is your git history. `tests/brain-delete.test.js` pins the plan, the delete, the stack repair, the three refusals and the residue probe.
-- **Named files.** `vant erase <subject> --file <rel> --apply` deletes the named files and writes an erasure receipt first; no receipt, no delete. See [Erasure](/security/erasure).
-- **One subject.** `vant subject delete` removes the brain files, traveler packet bodies and message rows that name the subject; the traveler index rows and audit rows stay. It keeps a signed receipt that verifies offline. See [Subject access](/legal/subject-access).
+- **Named files.** `vant erase <subject> --file <rel> --apply` deletes the named files and writes an erasure receipt first; no receipt, no delete. See [Erasure](/vant/security/erasure).
+- **One subject.** `vant subject delete` removes the brain files, traveler packet bodies and message rows that name the subject; the traveler index rows and audit rows stay. It keeps a signed receipt that verifies offline. See [Subject access](/vant/legal/subject-access).
 
 **What the tombstone keeps.** For a named-file or subject delete, the audit ledger is never rewritten. Such a delete leaves the ledger rows that name the action, the audit anchor, and the erasure receipts under `legal/erasures/` and `legal/subject-receipts/`. That is deliberate evidence that the delete happened; it is not a second copy of the deleted content. The subject receipt carries a one-way reference, never the plaintext id.
 
@@ -69,7 +69,7 @@ A credential is data you provide. Each one below is read from the environment (o
 
 ## What can leave the machine
 
-Every outbound call site is enumerated in [Data Flow](/security/data-flow) by a census test. This table lists the destinations, not the call sites: what can travel, and the default when you configure nothing.
+Every outbound call site is enumerated in [Data Flow](/vant/security/data-flow) by a census test. This table lists the destinations, not the call sites: what can travel, and the default when you configure nothing.
 
 | Destination | What can travel | Default | How to turn it off |
 |---|---|---|---|

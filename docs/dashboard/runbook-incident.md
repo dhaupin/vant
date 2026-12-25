@@ -4,7 +4,7 @@ permalink: /dashboard/runbook-incident
 layout: default
 title: "Runbook: Dashboard Incidents and Evidence"
 nav_order: 308
-description: Handle dashboard-related security incidents on Bolete: preserve evidence, disable accounts, revoke seats, rotate relay keys, and read app and pod audit records.
+description: "Handle dashboard-related security incidents on Bolete: preserve evidence, disable accounts, revoke seats, rotate relay keys, and read app and pod audit records."
 ---
 
 # Runbook: Dashboard incidents and evidence
@@ -13,7 +13,7 @@ This runbook covers the dashboard's own surfaces during an incident. The general
 
 The dashboard has three separate evidence surfaces:
 
-- **This app's events** in the `/audit` inbox. These are the dashboard Worker's own ledger rows: sign-in attempts, sessions, seat bind and refusal, account status changes, lander changes, and bridge refusals. Rows live for two weeks. They hold no emails, tokens, or session ids.
+- **This app's events** in the `/audit` inbox. These are the dashboard Worker's own ledger rows: sign-in attempts, sessions, seat bind and refusal, account status changes, and bridge refusals. Rows live for two weeks. They hold no emails, tokens, or session ids.
 - **The pod audit ledger** on `/audit`, read through `vant_audit_list`. This is the pod's own authority record for tool calls and system events. Retention and integrity are owned by the pod. The dashboard only displays what the pod returns.
 - **The browser action trail** on `/audit` for an operator seat. This is local to one browser. It holds up to 50 tool calls with tool name, time, success flag, and outcome code. It never holds arguments or results.
 
@@ -37,7 +37,7 @@ The pod ledger is usually the primary record. On `/audit`, an operator seat can 
 
 1. Sign in as an admin and bind an active operator seat in Settings.
 2. Open `/audit` and go to **Pod event history**.
-3. Set the limit to the largest useful value (50, 100, or 200).
+3. Set the limit to the largest useful value (25, 50, or 100).
 4. Search or filter by action if you need a narrower set.
 5. Choose **CSV** or **JSON** under **Export shown rows**. The file is built in this browser and adds no data to the pod. It contains only the rows shown after search and filters.
 6. Keep the original file untouched and record when and from which property it was exported.

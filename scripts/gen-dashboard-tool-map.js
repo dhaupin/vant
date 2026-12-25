@@ -101,7 +101,7 @@ function buildContent() {
     lines.push('layout: default');
     lines.push('title: Dashboard Tool Coverage Map');
     lines.push('nav_order: 309');
-    lines.push('description: Every pod door tool and where the Bolete dashboard exposes it: guided pages, the Tools explorer, or the CLI only.');
+    lines.push('description: "Every pod door tool and where the Bolete dashboard exposes it: guided pages, the Tools explorer, or the CLI only."');
     lines.push('---');
     lines.push('');
     lines.push('# Dashboard tool coverage map');

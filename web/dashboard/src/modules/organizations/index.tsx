@@ -5,6 +5,7 @@ import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery } from "../..
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
 import { actionErrorText, actionResult, type ActionResult } from "../../lib/action-result";
 import { Help } from "../../frame/Tooltip";
+import { FieldLabel } from "../../frame/FieldLabel";
 
 /**
  * Module: organizations (orgs -> departments -> teams -> roles -> assignments).
@@ -255,8 +256,11 @@ export function OrgDetailPanel({
         </p>
       ) : (
         <>
-          <label className={labelClass}>
-            <Help text="Choose which organization record to load. The list comes from teams_listOrgs.">Organization</Help>
+          <FieldLabel
+            className={labelClass}
+            label={<>Organization</>}
+            help="Choose which organization record to load. The list comes from teams_listOrgs."
+          >
             <select
               value={selectedId}
               onChange={(event) => {
@@ -273,7 +277,7 @@ export function OrgDetailPanel({
                 </option>
               ))}
             </select>
-          </label>
+          </FieldLabel>
           {orgs.length === 0 ? (
             <p className="mt-2 text-xs text-ink-soft">
               Create an organization first, then load its detail here.
@@ -1176,8 +1180,11 @@ function OrganizationsBody({ caps }: { caps: string[] }) {
         </div>
 
         <div className="mt-2 grid gap-2 sm:grid-cols-3">
-          <label className={labelClass}>
-            <Help text="Narrows the visible structure by organization, department, or team name, id, or description. It does not change pod data.">Search</Help>
+          <FieldLabel
+            className={labelClass}
+            label={<>Search</>}
+            help="Narrows the visible structure by organization, department, or team name, id, or description. It does not change pod data."
+          >
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -1185,9 +1192,12 @@ function OrganizationsBody({ caps }: { caps: string[] }) {
               spellCheck={false}
               className={inputClass}
             />
-          </label>
-          <label className={labelClass}>
-            <Help text="Show only one organization's branch. Choosing an organization resets the department filter.">Organization</Help>
+          </FieldLabel>
+          <FieldLabel
+            className={labelClass}
+            label={<>Organization</>}
+            help="Show only one organization's branch. Choosing an organization resets the department filter."
+          >
             <select
               value={orgFilter}
               onChange={(e) => {
@@ -1203,9 +1213,12 @@ function OrganizationsBody({ caps }: { caps: string[] }) {
                 </option>
               ))}
             </select>
-          </label>
-          <label className={labelClass}>
-            <Help text="Show only departments under the chosen organization, or all departments when no organization is chosen.">Department</Help>
+          </FieldLabel>
+          <FieldLabel
+            className={labelClass}
+            label={<>Department</>}
+            help="Show only departments under the chosen organization, or all departments when no organization is chosen."
+          >
             <select
               value={deptFilter}
               onChange={(e) => setDeptFilter(e.target.value)}
@@ -1218,7 +1231,7 @@ function OrganizationsBody({ caps }: { caps: string[] }) {
                 </option>
               ))}
             </select>
-          </label>
+          </FieldLabel>
         </div>
         {query || orgFilter || deptFilter ? (
           <Help text="Clears the search text and both filters so the full structure shows again.">
@@ -1641,33 +1654,42 @@ function ActionPanel({
               <Help text="Calls teams_createOrg. A new organization is the top level that departments can belong to.">Create organization</Help>
             </h3>
             <div className="mt-2 grid gap-3 sm:grid-cols-3">
-              <label className={labelClass}>
-                <Help text="Required. Display name for the new organization.">Name</Help>
+              <FieldLabel
+                className={labelClass}
+                label={<>Name</>}
+                help="Required. Display name for the new organization."
+              >
                 <input
                   value={orgName}
                   onChange={(e) => setOrgName(e.target.value)}
                   placeholder="Acme"
                   className={inputClass}
                 />
-              </label>
-              <label className={labelClass}>
-                <Help text="Optional plan label stored with the organization. Defaults to free.">Plan (optional)</Help>
+              </FieldLabel>
+              <FieldLabel
+                className={labelClass}
+                label={<>Plan (optional)</>}
+                help="Optional plan label stored with the organization. Defaults to free."
+              >
                 <input
                   value={orgPlan}
                   onChange={(e) => setOrgPlan(e.target.value)}
                   placeholder="free"
                   className={inputClass}
                 />
-              </label>
-              <label className={labelClass}>
-                <Help text="Optional short description of what this organization covers.">Description (optional)</Help>
+              </FieldLabel>
+              <FieldLabel
+                className={labelClass}
+                label={<>Description (optional)</>}
+                help="Optional short description of what this organization covers."
+              >
                 <input
                   value={orgDesc}
                   onChange={(e) => setOrgDesc(e.target.value)}
                   placeholder="What this organization covers"
                   className={inputClass}
                 />
-              </label>
+              </FieldLabel>
             </div>
             {missingNote("teams_createOrg")}
             <Help text="Sends teams_createOrg to the pod. On success the organization list refreshes and the new id is named in the banner above.">
@@ -1693,17 +1715,23 @@ function ActionPanel({
               <Help text="Calls teams_createDept. A department belongs to one organization and groups teams.">Create department</Help>
             </h3>
             <div className="mt-2 grid gap-3 sm:grid-cols-3">
-              <label className={labelClass}>
-                <Help text="Required. Display name for the new department.">Name</Help>
+              <FieldLabel
+                className={labelClass}
+                label={<>Name</>}
+                help="Required. Display name for the new department."
+              >
                 <input
                   value={deptName}
                   onChange={(e) => setDeptName(e.target.value)}
                   placeholder="Engineering"
                   className={inputClass}
                 />
-              </label>
-              <label className={labelClass}>
-                <Help text="Required. Parent organization that will own this department. The first organization is chosen by default.">Organization</Help>
+              </FieldLabel>
+              <FieldLabel
+                className={labelClass}
+                label={<>Organization</>}
+                help="Required. Parent organization that will own this department. The first organization is chosen by default."
+              >
                 <select
                   value={selectedDeptOrg}
                   onChange={(e) => setDeptOrg(e.target.value)}
@@ -1717,16 +1745,19 @@ function ActionPanel({
                     </option>
                   ))}
                 </select>
-              </label>
-              <label className={labelClass}>
-                <Help text="Optional short description of what this department owns.">Description (optional)</Help>
+              </FieldLabel>
+              <FieldLabel
+                className={labelClass}
+                label={<>Description (optional)</>}
+                help="Optional short description of what this department owns."
+              >
                 <input
                   value={deptDesc}
                   onChange={(e) => setDeptDesc(e.target.value)}
                   placeholder="What this department owns"
                   className={inputClass}
                 />
-              </label>
+              </FieldLabel>
             </div>
             {orgs.length === 0 ? (
               <p className="mt-2 text-xs text-ink-soft">
@@ -1762,17 +1793,23 @@ function ActionPanel({
               <Help text="Calls teams_createTeam. A team belongs to one department and can be referenced by roles and assignments.">Create team</Help>
             </h3>
             <div className="mt-2 grid gap-3 sm:grid-cols-3">
-              <label className={labelClass}>
-                <Help text="Required. Display name for the new team.">Name</Help>
+              <FieldLabel
+                className={labelClass}
+                label={<>Name</>}
+                help="Required. Display name for the new team."
+              >
                 <input
                   value={teamName}
                   onChange={(e) => setTeamName(e.target.value)}
                   placeholder="Platform"
                   className={inputClass}
                 />
-              </label>
-              <label className={labelClass}>
-                <Help text="Required. Parent department that will own this team. The first department is chosen by default.">Department</Help>
+              </FieldLabel>
+              <FieldLabel
+                className={labelClass}
+                label={<>Department</>}
+                help="Required. Parent department that will own this team. The first department is chosen by default."
+              >
                 <select
                   value={selectedTeamDept}
                   onChange={(e) => setTeamDept(e.target.value)}
@@ -1786,16 +1823,19 @@ function ActionPanel({
                     </option>
                   ))}
                 </select>
-              </label>
-              <label className={labelClass}>
-                <Help text="Optional short description of what this team delivers.">Description (optional)</Help>
+              </FieldLabel>
+              <FieldLabel
+                className={labelClass}
+                label={<>Description (optional)</>}
+                help="Optional short description of what this team delivers."
+              >
                 <input
                   value={teamDesc}
                   onChange={(e) => setTeamDesc(e.target.value)}
                   placeholder="What this team delivers"
                   className={inputClass}
                 />
-              </label>
+              </FieldLabel>
             </div>
             {depts.length === 0 ? (
               <p className="mt-2 text-xs text-ink-soft">
@@ -1831,17 +1871,23 @@ function ActionPanel({
               <Help text="Calls teams_createRole. A role can belong to an organization or team and carries a permission list.">Create role</Help>
             </h3>
             <div className="mt-2 grid gap-2 sm:grid-cols-4">
-              <label className={labelClass}>
-                <Help text="Required. Display name for the new role.">Name</Help>
+              <FieldLabel
+                className={labelClass}
+                label={<>Name</>}
+                help="Required. Display name for the new role."
+              >
                 <input
                   value={roleName}
                   onChange={(e) => setRoleName(e.target.value)}
                   placeholder="Tech lead"
                   className={inputClass}
                 />
-              </label>
-              <label className={labelClass}>
-                <Help text="Optional organization scope for this role. Choose None to leave it without an organization.">Organization (optional)</Help>
+              </FieldLabel>
+              <FieldLabel
+                className={labelClass}
+                label={<>Organization (optional)</>}
+                help="Optional organization scope for this role. Choose None to leave it without an organization."
+              >
                 <select
                   value={roleOrg}
                   onChange={(e) => setRoleOrg(e.target.value)}
@@ -1854,9 +1900,12 @@ function ActionPanel({
                     </option>
                   ))}
                 </select>
-              </label>
-              <label className={labelClass}>
-                <Help text="Optional team scope for this role. Choose None to leave it without a team.">Team (optional)</Help>
+              </FieldLabel>
+              <FieldLabel
+                className={labelClass}
+                label={<>Team (optional)</>}
+                help="Optional team scope for this role. Choose None to leave it without a team."
+              >
                 <select
                   value={roleTeam}
                   onChange={(e) => setRoleTeam(e.target.value)}
@@ -1869,9 +1918,12 @@ function ActionPanel({
                     </option>
                   ))}
                 </select>
-              </label>
-              <label className={labelClass}>
-                <Help text="Optional comma-separated permission names, for example canRead, canWrite. Spaces around each name are trimmed.">Permissions (separate with commas)</Help>
+              </FieldLabel>
+              <FieldLabel
+                className={labelClass}
+                label={<>Permissions (separate with commas)</>}
+                help="Optional comma-separated permission names, for example canRead, canWrite. Spaces around each name are trimmed."
+              >
                 <input
                   value={rolePermissions}
                   onChange={(e) => setRolePermissions(e.target.value)}
@@ -1879,7 +1931,7 @@ function ActionPanel({
                   spellCheck={false}
                   className={inputClass}
                 />
-              </label>
+              </FieldLabel>
             </div>
             <p className="mt-2 text-xs text-ink-soft">
               Separate permissions with commas. Spaces around them are trimmed.
@@ -1927,8 +1979,11 @@ function ActionPanel({
               ) : null}
             </div>
             <div className="mt-2 grid gap-3 sm:grid-cols-3">
-              <label className={labelClass}>
-                <Help text="Required. The agent this assignment applies to. In edit mode the ID is read-only so the row stays fixed.">Agent ID</Help>
+              <FieldLabel
+                className={labelClass}
+                label={<>Agent ID</>}
+                help="Required. The agent this assignment applies to. In edit mode the ID is read-only so the row stays fixed."
+              >
                 <input
                   value={assignAgent}
                   onChange={(e) => setAssignAgent(e.target.value)}
@@ -1941,9 +1996,12 @@ function ActionPanel({
                       : inputClass
                   }
                 />
-              </label>
-              <label className={labelClass}>
-                <Help text="Optional organization this agent belongs to.">Organization (optional)</Help>
+              </FieldLabel>
+              <FieldLabel
+                className={labelClass}
+                label={<>Organization (optional)</>}
+                help="Optional organization this agent belongs to."
+              >
                 <select
                   value={assignOrg}
                   onChange={(e) => setAssignOrg(e.target.value)}
@@ -1956,9 +2014,12 @@ function ActionPanel({
                     </option>
                   ))}
                 </select>
-              </label>
-              <label className={labelClass}>
-                <Help text="Optional department this agent belongs to.">Department (optional)</Help>
+              </FieldLabel>
+              <FieldLabel
+                className={labelClass}
+                label={<>Department (optional)</>}
+                help="Optional department this agent belongs to."
+              >
                 <select
                   value={assignDept}
                   onChange={(e) => setAssignDept(e.target.value)}
@@ -1971,9 +2032,12 @@ function ActionPanel({
                     </option>
                   ))}
                 </select>
-              </label>
-              <label className={labelClass}>
-                <Help text="Optional team this agent belongs to.">Team (optional)</Help>
+              </FieldLabel>
+              <FieldLabel
+                className={labelClass}
+                label={<>Team (optional)</>}
+                help="Optional team this agent belongs to."
+              >
                 <select
                   value={assignTeam}
                   onChange={(e) => setAssignTeam(e.target.value)}
@@ -1986,9 +2050,19 @@ function ActionPanel({
                     </option>
                   ))}
                 </select>
-              </label>
-              <label className={labelClass}>
-                <Help text="Optional role id from the known roles list. The role supplies this agent's permissions.">Role ID (optional)</Help>
+              </FieldLabel>
+              <FieldLabel
+                className={labelClass}
+                label="Role ID (optional)"
+                help="Optional role id from the known roles list. The role supplies this agent's permissions."
+                after={
+                  <datalist id="known-role-ids">
+                    {roles.map((role) => (
+                      <option key={role.id} value={role.id} label={role.name} />
+                    ))}
+                  </datalist>
+                }
+              >
                 <input
                   value={assignRole}
                   onChange={(e) => setAssignRole(e.target.value)}
@@ -1997,14 +2071,12 @@ function ActionPanel({
                   spellCheck={false}
                   className={inputClass}
                 />
-                <datalist id="known-role-ids">
-                  {roles.map((role) => (
-                    <option key={role.id} value={role.id} label={role.name} />
-                  ))}
-                </datalist>
-              </label>
-              <label className={labelClass}>
-                <Help text="Optional agent id of this agent's manager.">Reports to (optional)</Help>
+              </FieldLabel>
+              <FieldLabel
+                className={labelClass}
+                label={<>Reports to (optional)</>}
+                help="Optional agent id of this agent's manager."
+              >
                 <input
                   value={assignReportsTo}
                   onChange={(e) => setAssignReportsTo(e.target.value)}
@@ -2012,7 +2084,7 @@ function ActionPanel({
                   spellCheck={false}
                   className={inputClass}
                 />
-              </label>
+              </FieldLabel>
             </div>
             <p className="mt-2 text-xs text-ink-soft">
               {editing
@@ -2053,8 +2125,11 @@ function ActionPanel({
               <Help text="Calls teams_hasPermission to ask whether an agent has a named permission. This is a read-only check and changes nothing.">Check a permission</Help>
             </h3>
             <div className="mt-2 grid gap-2 sm:grid-cols-2">
-              <label className={labelClass}>
-                <Help text="Required. Agent id whose permission you want to check.">Agent ID</Help>
+              <FieldLabel
+                className={labelClass}
+                label={<>Agent ID</>}
+                help="Required. Agent id whose permission you want to check."
+              >
                 <input
                   value={permAgent}
                   onChange={(e) => setPermAgent(e.target.value)}
@@ -2062,9 +2137,12 @@ function ActionPanel({
                   spellCheck={false}
                   className={inputClass}
                 />
-              </label>
-              <label className={labelClass}>
-                <Help text="Required. Permission name to check, for example canWrite.">Permission</Help>
+              </FieldLabel>
+              <FieldLabel
+                className={labelClass}
+                label={<>Permission</>}
+                help="Required. Permission name to check, for example canWrite."
+              >
                 <input
                   value={permName}
                   onChange={(e) => setPermName(e.target.value)}
@@ -2072,7 +2150,7 @@ function ActionPanel({
                   spellCheck={false}
                   className={inputClass}
                 />
-              </label>
+              </FieldLabel>
             </div>
             {missingNote("teams_hasPermission")}
             <Help text="Asks the pod whether this agent has the named permission. The answer is allowed, not allowed with a reason, or not checked when the pod refuses.">

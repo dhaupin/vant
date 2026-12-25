@@ -9,13 +9,13 @@ nav_order: 113
 
 # MCP Tools Reference
 
-Reference for the registered MCP tools. The live registry can grow as core libraries are auto-wired; the tables below track the registry as of 0.8.6 (354 tools). A running server exposes the current list via `tools/list` or `curl http://localhost:3457/tools`, and since 0.8.6 that list is the **exposed tier**, not the whole registry (see [Tool tiers](#tool-tiers) below).
+Reference for the registered MCP tools. The live registry can grow as core libraries are auto-wired; the tables below track the registry as of 0.8.6 (354 tools). A running server exposes the current list via `GET /mcp/tools` or the legacy `GET /tools`; the one-shot stdio lane takes a tool name directly and does not implement `tools/list`. Since 0.8.6 the door list is the **exposed tier**, not the whole registry (see [Tool tiers](#tool-tiers) below).
 
 Cross-org surfaces have their own sections below: [Agora and Mesh Tools](#agora-and-mesh-tools-13) (remote votes, ledger sync, consensus), [Market and Msg Tools](#market-and-msg-tools-8), and [Escrow Tools](#escrow-tools-5) (budgets, holds, ledger status). Escrow semantics in depth: [Escrow API](/vant/reference/escrow). Task-first usage: [Federation Playbooks](/vant/operations/federation-playbooks).
 
 ## Tool tiers
 
-A fresh install registers every tool but exposes only the **core** tier on the MCP HTTP door. The rest is opt-in, so "what can this agent do" has an answer and the default surface is not the whole catalog.
+A fresh install registers every tool but exposes only the **core** tier on the HTTP door and REST `/mcp/exec` face. The rest is opt-in, so "what can this agent do" has an answer and the default surface is not the whole catalog.
 
 | Tier | Who gets it | How |
 |------|-------------|-----|
@@ -33,11 +33,11 @@ vant tools enable --grant compute_eval
 vant tools disable compute_eval
 ```
 
-An enable or disable writes `tool:tier:enable` / `tool:tier:disable` to the audit chain with the actor. The settings live in the active brain at `state/tool-tiers.json`; `VANT_TOOL_TIER=core|extended|all` overrides the tier for one process (`all` is the operator's explicit "no tiers" choice).
+Enabling or disabling a non-core tool writes `tool:tier:enable` / `tool:tier:disable` to the audit chain with the actor. Enabling a core tool returns early without an audit row; disabling a core tool is refused (exit 1) and writes no audit row. The settings live in the active brain at `state/tool-tiers.json`; `VANT_TOOL_TIER=core|extended|all` overrides the tier for one process (`all` is the operator's explicit "no tiers" choice).
 
-**No oracle.** A tool outside the exposed set answers EXACTLY as an unknown tool: `{ "error": "not found", "tool": "<name>" }`, with the same HTTP status. A client cannot use the door to learn whether a hidden tool exists.
+**No oracle.** On the HTTP door and REST face, a tool outside the exposed set answers EXACTLY as an unknown tool: `{ "error": "not found", "tool": "<name>" }`, with the same status. A client cannot use the door to learn whether a hidden tool exists.
 
-**Boundary.** The MCP HTTP door (`/mcp/exec`, `/mcp/tools`, `/tools`), the one-shot stdio lane (`bin/mcp.js`), and the REST-face `/mcp/exec` route (`lib/api.js` `startMCP`) all apply the tier gate. A hidden tool gets the same `not found` answer as an unknown one. In-process `mcp.execute()` stays whole for the CLI, the agent crew and the test suites.
+**Boundary.** The MCP HTTP door (`/mcp/exec`, `/mcp/tools`, `/tools`), the one-shot stdio lane (`bin/mcp.js`), and the REST-face `/mcp/exec` route (`lib/api.js` `startMCP`) all apply the tier gate. The stdio lane returns the `not found` result for a hidden tool and JSON-RPC `-32601` for an unknown method. In-process `mcp.execute()` stays whole for the CLI, the agent crew and the test suites.
 
 **Guest labels.** `/tools` and `/mcp/tools` include each tool's door guest classification as `guestClass` (`read`, `write`, or `admin`) from `lib/guests.classifyTool`. Operator-seat tokens also add `allowed: true/false`. Non-operator dashboard panels treat only `guestClass: "read"` tools as usable reads and gate write-class reads behind the operator seat.
 
@@ -140,6 +140,7 @@ Commit changes.
 | Param | Type | What |
 |-------|------|------|
 | message | string | Commit message |
+| agentId | string | Optional commit actor id (default `mcp`) |
 
 **Example:**
 ```bash
@@ -349,7 +350,7 @@ vant_citations_format(commit="abc1234")    # {cited, citation} - miss reports ci
 ### Compute (multi-language eval)
 
 ```bash
-compute_eval(code="2+2", language="node")     # evaluate code in a restricted language (needs sudo)
+compute_eval(code="2+2", language="python")   # evaluate code; languages: python, julia, rust (needs sudo)
 compute_invoke(fn="julia.eval", args=[...])  # invoke a compute function
 compute_list()                               # list available compute functions
 compute_status()                             # get compute status
@@ -398,7 +399,7 @@ cron_cancel(id="nightly")          # cancel a scheduled task
 ### Embeddings
 
 ```bash
-vant_embed(text="The thing I want vectors for")   # embed text to a vector (512 dims)
+vant_embed(text="The thing I want vectors for")   # embed text to a vector (384 dims)
 vant_embed_similarity(textA="a", textB="b")    # cosine similarity
 ```
 
@@ -480,14 +481,16 @@ recursion_batch(operation=..., items=[...])  # batch process items recursively w
 recursion_retry(operation=...)               # retry an operation with exponential backoff
 ```
 
-### Remote (provider registry)
+### Remote (providers and remote call)
 
 ```bash
 vant_remote_listProviders()                              # list all remote providers
 vant_remote_addProvider(type="git", config=...)          # add a new remote provider
 vant_remote_removeProvider(id="p")                       # remove a remote provider
-vant_remote_call(host="acme", tool="brain_read", args=...)  # call a remote Vant MCP server
+vant_remote_call(host="acme", tool="brain_read", args=..., apiKey=...)  # POST /mcp/exec on the remote door
 ```
+
+`vant_remote_call` posts `{ tool, args }` to `/mcp/exec` on `host:port` (default port 3457) and returns the door's `result`. A failed call returns `{ success: false, error }`. The target must pass this install's sandbox network capability, domain allowlist and SSRF wall. When the remote door sets `mcp.requireKey`, pass its key as `apiKey`; it travels in `X-API-Key`.
 
 ### Resolution - see the table section above ([Track decision](#vant_resolution_track)).
 
@@ -501,15 +504,13 @@ Complete tool/param lists in [the Domains A-Z param tables](#domains-a-z-param-t
 
 ### vant_load_island
 
-Load island. Islands with a habitat boundary policy (`_island:<name>`) are RLS-gated at load (see [RLS island boundaries](/vant/reference/rls)): optional `userCtx` / `options` carry the caller's context; the current agent's habitat identity is used otherwise. Row-level filter/mask applies to island data.
+Load island. Islands with a habitat boundary policy (`_island:<name>`) are RLS-gated at load (see [RLS island boundaries](/vant/reference/rls)) using the current agent's habitat identity, or anonymous when none is present. Row-level filter/mask applies to island data. The MCP door does not accept a `userCtx` or brain override; use `islands_canAccess` to check a decision first.
 
 **Params:**
 
 | Param | Type | What |
 |-------|------|------|
 | name | string | Island name |
-| options.userCtx | object | Optional RLS context (else current agent / anonymous) |
-| options.brain | string | Optional brain override for corpus islands |
 
 **Example:**
 ```bash
@@ -890,6 +891,7 @@ Search brain.
 | Param | Type | What |
 |-------|------|------|
 | query | string | Search query |
+| limit | number | Optional result limit (default 10) |
 
 **Example:**
 ```bash
@@ -914,7 +916,7 @@ Rerank documents against the query.
 vant_rerank(query="authentication", docs=[{"title": "Token signing", "content": "Signed session tokens"}, {"title": "Session cookies", "content": "Cookie flags and expiry"}])
 ```
 
-The tool passes `docs` straight to `search.rerank()`. A plain string has no `title` or `content`, so it scores 0.
+The tool normalizes a plain string to `{ content: doc }` and passes the list to `search.rerank()`, so the string scores on its text.
 
 ---
 
@@ -1343,8 +1345,8 @@ Every published tool (except those documented fully in the sections above) as a 
 | Tool | Params (required first) | What it does |
 |------|-------------------------|--------------|
 | vant_sync | - | Read sync provider status (same result as vant_sync_status; does not push or pull) |
-| vant_sync_pullAny | - | Pull from any available provider (refuses a remote history rewrite unless force) |
-| vant_sync_pushAll | message | Push to all sync providers (fast-forward only; force accepts an unseen/rewritten remote tip) |
+| vant_sync_pullAny | force | Pull from any available provider (refuses a remote history rewrite unless force) |
+| vant_sync_pushAll | message, force | Push to all sync providers (fast-forward only; force accepts an unseen/rewritten remote tip) |
 | vant_sync_rebase | provider | Rebase stale provider |
 | vant_sync_status | - | Get sync status across providers |
 
@@ -1429,6 +1431,7 @@ Caught by the coverage crosscheck - no prose for these (yet); params are exact f
 | brain_evolution_status | - | Get current evolution session status |
 | vant_agents_delegate_mcp | id, task - required: id, task | Delegate WITH MCP to agent |
 | vant_agents_broadcast | message - required: message | Broadcast to all agents |
+| vant_compute_eval | code, lang | Evaluate code in another language (node, python, julia, go, ruby, php; lang defaults to node) |
 | vant_compute_invoke | func, args, lang - required: func | Invoke a function in another language |
 | vant_compute_status | - | Get compute status (available languages) |
 | market_getTrade | tradeId - required: tradeId | Get a trade by ID |
@@ -1528,7 +1531,7 @@ Record a pool-scoped spend: debits the member row AND the org pool. **Params:** 
 
 ## Habitat Tools (14) and door helpers
 
-Habitat is the RLS layer: workspaces (isolated containers), roles, and boundary policies. These replaced the dead `vant_environment_*` family in pass 81 - "environment" was a planned subsystem that never shipped (scrapped in favor of habitat), but its 7 tools stayed registered against a module that never existed: every call was MODULE_NOT_FOUND. All habitat tools route through the shared instance (`lib/habitat.js` `getShared()`), which boot adopts rather than replaces. Mutations auto-persist to the brain state store. Pass 82 added the enforcement surface (`vant_habitat_can`, `vant_habitat_check`, `vant_habitat_agentContext`) and agent identity - see [RLS](rls.md). Pass 86 added bearer tokens anchored to those identities (`vant_habitat_mintToken`, `vant_habitat_verifyToken`, `vant_habitat_revokeToken`), accepted by the MCP HTTP door as a verified RLS credential - see [RLS](rls.md).
+Habitat is the RLS layer: workspaces (isolated containers), roles, and boundary policies. These replaced the dead `vant_environment_*` family in pass 81 - "environment" was a planned subsystem that never shipped (scrapped in favor of habitat), but its 7 tools stayed registered against a module that never existed: every call was MODULE_NOT_FOUND. All habitat tools route through the shared instance (`lib/habitat.js` `getShared()`), which boot adopts rather than replaces. Mutations auto-persist to the brain state store. Pass 82 added the enforcement surface (`vant_habitat_can`, `vant_habitat_check`, `vant_habitat_agentContext`) and agent identity - see [RLS](/vant/reference/rls). Pass 86 added bearer tokens anchored to those identities (`vant_habitat_mintToken`, `vant_habitat_verifyToken`, `vant_habitat_revokeToken`), accepted by the MCP HTTP door as a verified RLS credential - see [RLS](/vant/reference/rls).
 
 The 14 habitat tools come first. The remaining helper tools in this section (`guest_*`, `relay_ride`, `pairing_voucher_*`, `security_pipeline_report`, and `era_*`) are door and lifecycle helpers covered before the next section.
 
@@ -1574,7 +1577,7 @@ Throwing enforcement form. Same params as `vant_habitat_can`; denial throws a co
 
 ### vant_habitat_agentContext
 
-RLS subject for a spawned agent: its workspace, roles, team, and brain. **Params:** `agentId` (string, required). Unknown agents return `{ error: "AGENT_NOT_FOUND: ..." }`. See [RLS](rls.md) for the identity model.
+RLS subject for a spawned agent: its workspace, roles, team, and brain. **Params:** `agentId` (string, required). Unknown agents return `{ error: "AGENT_NOT_FOUND: ..." }`. See [RLS](/vant/reference/rls) for the identity model.
 
 Same surface on the CLI: `vant habitat <status|list|init|use|roles|grant|policy|boundaries|can|identity|token>`.
 
@@ -2139,7 +2142,7 @@ Returns the turn record `{ kind: "act", ok, handle, verb, reason?, detail? }`.
 
 One brain turn where gamestruct chooses the act for a want.
 
-A world that streams its content says so: `world_observe` reports `ready:false` while it dresses, and the turn waits on `{ "world_ready": true }` before it spends an act (15 s by default, `readyMs` to change it). A world that never dresses is an honest `{ kind: "observe", ok: false }` refusal, and a door that does not publish `ready` is taken at its word.
+A world that streams its content says so: `world_observe` reports `ready:false` while it dresses, and the turn waits on `{ "world_ready": true }` for 15 seconds before it spends an act. A world that never dresses is an honest `{ kind: "observe", ok: false }` refusal, and a door that does not publish `ready` is taken at its word.
 
 **Params:**
 
@@ -2148,7 +2151,6 @@ A world that streams its content says so: `world_observe` reports `ready:false` 
 | want | string | Optional; what to pursue (absent = the want-list head) |
 | verb | string | Optional; restrict the choice to one verb |
 | role | string | Optional; restrict the choice to one role |
-| readyMs | number | Optional; how long to wait for `world_ready` (default 15000) |
 
 ### world_wait
 

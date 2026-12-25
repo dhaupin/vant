@@ -49,7 +49,7 @@ export default function Brain() {
                     </div>
                     <div className="card fx-reveal fx-d1">
                         <h3>Run your own</h3>
-                        <p>The Brain is part of the repo (web/dashboard, codename Bolete): open source under the same MIT, self-hostable from a clone, and every route ships its own Pages deploy.</p>
+                        <p>The Brain is part of the repo (web/dashboard, codename Bolete): open source under the same MIT, self-hostable from a clone, and the app and its Pages Functions ship as one Cloudflare Pages project.</p>
                         <a href="https://github.com/dhaupin/vant" className="learn-more">The repo →</a>
                     </div>
                 </div>

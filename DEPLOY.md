@@ -38,12 +38,18 @@ Dependencies are deliberately tiny: `yaml`, `gamestruct`, and the QR symbology l
 ### Install
 
 ```bash
-# From source (the npm `vant` package is an unrelated Vue UI library)
+# From npm (the package is vant-os; the npm `vant` package is an unrelated Vue UI library)
+npm install -g vant-os
+vant init      # first-run config.ini, .env skeleton, operator grant
+vant start
+
+# Or from source
 git clone https://github.com/dhaupin/vant.git
 cd vant
 npm ci
-node bin/vant.js init      # first-run config.ini, .env skeleton, operator grant
-node bin/vant.js start
+npm link      # puts the vant command on your PATH
+vant init
+vant start
 ```
 
 ### Configure
@@ -114,7 +120,10 @@ Run `vant migrate --status` (or `vant health`) any time you are unsure which lay
 The repo ships a remote-ready `Dockerfile` (node:26-alpine, multi-arch amd64/arm64) and a `docker-compose.yml` (long-running app + optional telegram bot).
 
 ```bash
-# Build the multi-arch image
+# Pull the 0.8.6 release image (latest follows main)
+docker pull dhaupin/vant:0.8.6
+
+# Or build the multi-arch image
 docker buildx build --platform linux/amd64,linux/arm64 -t dhaupin/vant --push .
 
 # Or compose: app (MCP 3457 + REST 3456) + bot, persistent brain volume
@@ -132,7 +141,7 @@ docker run -d --name vant \
   -v "$(pwd)/config.ini:/app/config.ini:ro" \
   -v vant-models:/app/models \
   --restart unless-stopped \
-  dhaupin/vant:latest
+  dhaupin/vant:0.8.6
 ```
 
 Notes:
@@ -610,11 +619,11 @@ Three jobs, tag-driven:
 
 | job | what it proves |
 |-----|----------------|
-| `publish` | npm Trusted Publishing (OIDC, no token exists); `prepublishOnly` runs the battery, so a red tree cannot mint a tarball; tag == packaged version; already-served versions skip loudly instead of failing a re-run |
+| `publish` | npm Trusted Publishing (OIDC, no token exists) for lane cuts; `prepublishOnly` runs the battery, so a red tree cannot mint a tarball; tag == packaged version; already-served versions skip loudly instead of failing a re-run. For the 0.8.6 manual-first cut, it packs and attests the registry-served tarball instead of pushing to npm |
 | `release` | the GH release object is cut from the pushed tag with notes extracted from the changelog, and the EXACT served tarball attached |
-| `verify` | registry latest == this tree, served sha512 == registry integrity, provenance present, the full pack ladder on the served tarball, and the GH source tarball diffs byte-identical against `git archive` of the release commit |
+| `verify` | registry latest == this tree, served sha512 == registry integrity, the release provenance, SBOM and cosign bundle pass `vant verify`, the full pack ladder on the served tarball, and the GH source tarball diffs byte-identical against `git archive` of the release commit. The 0.8.6 cut uses the explicit missing-attestation exception; later cuts require the npm registry attestation |
 
-The maiden cut of the 0.8.6 line is MANUAL-FIRST by the owner's ruling (vant#275): publish from a machine, then push the tag, so `verify` judges what is already served. `workflow_dispatch` with `mode=verify-only` re-runs the trust ladder against what is published without minting anything.
+Version 0.8.6 is manual-first by the owner's ruling (vant#275): publish from a machine, then push the tag, so `verify` judges what is already served. The tag lane packs the served tarball and attaches its SLSA provenance, SBOM and cosign bundle. `workflow_dispatch` with `mode=verify-only` re-runs the trust ladder against what is published without minting anything.
 
 ### 14.5 Promotion and the staging sync
 

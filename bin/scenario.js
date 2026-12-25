@@ -41,9 +41,9 @@ for (let i = 0; i < args.length; i++) {
     positionals.push(args[i]);
 }
 
-const _wantsHelp = args.includes('-h') || args.includes('--help');
+const _wantsHelp = args.includes('-h') || args.includes('--help') || args[0] === 'help';
 if (_wantsHelp || positionals.length === 0) {
-    const usage = ` — governance playbook (U3, prd-universe.md)
+    const usage = `Vant Scenario - governance playbook (U3, prd-universe.md)
 
 Usage:
   vant scenario crew <name> [--agents N] [--budget N] [--json]

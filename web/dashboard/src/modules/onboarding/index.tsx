@@ -6,6 +6,7 @@ import { useDoorOpen, useOperatorSeat } from "../../frame/conn";
 import { EmptyState, Progress } from "../../frame/ui";
 import { Help } from "../../frame/Tooltip";
 import { isLocalPodHost } from "../../lib/profile";
+import { FieldLabel } from "../../frame/FieldLabel";
 
 /**
  * Module: onboarding. The first-run connect walk: three typed steps, live
@@ -353,14 +354,17 @@ function DirectDoorStep() {
         Run the MCP door on the computer that hosts your pod, then enter its
         address below. The default local address is{" "}
         <span className="font-mono text-ink">http://localhost:3457</span>. The{" "}
-        <span className="font-mono text-ink">vant all</span> command also serves
-        the REST API on 3456.
+        <span className="font-mono text-ink">vant headless</span> command starts
+        the MCP door and a health-only REST listener on port 3456.
       </p>
       <CommandBlock command="vant mcp" />
       <div className="mt-3">
-        <label htmlFor="onboarding-pod-address" className="block text-xs text-ink-soft">
-          <Help text="The HTTP or HTTPS origin of your pod's MCP door, for example http://localhost:3457. Leave it empty and check to clear a saved address.">Pod address</Help>
-        </label>
+        <FieldLabel
+          htmlFor="onboarding-pod-address"
+          className="block text-xs text-ink-soft"
+          label="Pod address"
+          help="The HTTP or HTTPS origin of your pod's MCP door, for example http://localhost:3457. Leave it empty and check to clear a saved address."
+        />
         <div className="mt-1 flex flex-col gap-2 sm:flex-row">
           <input
             id="onboarding-pod-address"
@@ -483,20 +487,22 @@ function TokenStep() {
       </p>
       <CommandBlock command="vant guest issue --name dashboard" />
       <form onSubmit={submit} className="mt-3 flex flex-col items-stretch gap-2 sm:flex-row sm:items-end">
-        <input
-          type="password"
-          autoComplete="off"
-          spellCheck={false}
-          value={value}
-          onChange={(e) => {
-            setValue(e.target.value);
-            if (err) setErr(null);
-          }}
-          placeholder="vguest_..."
-          aria-label="Guest token"
-          title="Paste a vguest_ token issued on the pod. It is never logged."
-          className="block min-w-0 w-full rounded-md border border-line bg-paper px-2 py-1 font-mono text-xs outline-none focus:border-accent sm:w-56"
-        />
+        <Help text="Paste a vguest_ token issued on the pod. A signed-in account saves it on the server; a signed-out tab keeps it only until close.">
+          <input
+            type="password"
+            autoComplete="off"
+            spellCheck={false}
+            value={value}
+            onChange={(e) => {
+              setValue(e.target.value);
+              if (err) setErr(null);
+            }}
+            placeholder="vguest_..."
+            aria-label="Guest token"
+            title="Paste a vguest_ token issued on the pod. It is never logged."
+            className="block min-w-0 w-full rounded-md border border-line bg-paper px-2 py-1 font-mono text-xs outline-none focus:border-accent sm:w-56"
+          />
+        </Help>
         <Help text="Saves the pasted token on the server when you are signed in, or in this tab's session storage when you are not.">
           <button
             type="submit"

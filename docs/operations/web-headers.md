@@ -46,6 +46,6 @@ node scripts/check-web-headers.js --json    # machine report
 node scripts/check-web-headers.js --root <dir>   # grade another tree
 ```
 
-Pins: `tests/check-web-headers.test.js`, 13. Most build a fixture that lacks one required header or rule and assert the named code, so a checker that always passed would fail them; W1 grades the shipped tree and W12 grades case-insensitive header names. The suite header says plainly that the checker did not exist before this change, so the pins guard shipped behaviour and are not a two-way control.
+Pins: `tests/check-web-headers.test.js`, 14. Most build a fixture that lacks one required header or rule and assert the named code, so a checker that always passed would fail them; W1 grades the shipped tree and W12 grades case-insensitive header names. The last pin checks that every app declares Pages-only and no app ships a Dockerfile. The suite header says plainly that the checker did not exist before this change, so the pins guard shipped behaviour and are not a two-way control.
 
 Wiring `--check` into CI is the remaining step. It is not done yet.

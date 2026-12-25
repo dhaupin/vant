@@ -16,6 +16,16 @@ Common questions about Vant.
 
 Vant is persistent memory for AI agents, stored as plain files in your own repository (for example GitHub, GitLab, or Gitea). Agents read the memory when a session starts and write what they learned before it ends. A runtime underneath keeps the memory operations safe, and an MCP server exposes the whole surface as tools.
 
+### How do I install Vant?
+
+Install from npm as `vant-os`. The package installs the `vant` command; the npm package named `vant` is an unrelated Vue UI library, so do not install that one:
+
+```bash
+npm install -g vant-os
+```
+
+You can also pull the container image `dhaupin/vant:0.8.6` from Docker Hub or clone the repo for development. See [Install](/vant/getting-started/install) for every option.
+
 ### Do I need GitHub?
 
 No. Vant keeps your brain as plain files under `models/`, so a local install works offline. A git remote (GitHub, GitLab, Gitea, or Bitbucket) adds:

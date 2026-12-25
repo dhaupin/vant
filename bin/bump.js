@@ -10,9 +10,11 @@ const vaf = require("../lib/vaf");
 
 // -h/--help
 const args = process.argv.slice(2);
-if (args[0] === '-h' || args[0] === '--help') {
+if (args.includes('-h') || args.includes('--help') || args[0] === 'help') {
     console.log("Usage: vant bump <major|minor|patch> [--yes]");
+    console.log("       vant bump -M|--major | -m|--minor | -p|--patch [--yes]");
     console.log("  An explicit bump type plus --yes is required to apply.");
+    console.log("  Without --yes, prints the version it would bump and changes nothing.");
     process.exit(0);
 }
 /**

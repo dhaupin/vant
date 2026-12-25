@@ -6,6 +6,7 @@ import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery } from "../..
 import { AppLink } from "../../frame/AppLink";
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
 import { Help } from "../../frame/Tooltip";
+import { FieldLabel } from "../../frame/FieldLabel";
 
 /**
  * Module: sources. Views of the pod's citation ledger and the decision deltas
@@ -307,8 +308,11 @@ export function SourceActions({
         Add a citation or track a decision change. The pod checks each call and
         returns its answer. The pod host CLI remains available.
       </p>
-      <label className={sourceFieldLabel}>
-        <Help text="Choose which ledger write to prepare. Add citation records a commit as a source; Track decision change records a file change.">Action</Help>
+      <FieldLabel
+        className={sourceFieldLabel}
+        label={<>Action</>}
+        help="Choose which ledger write to prepare. Add citation records a commit as a source; Track decision change records a file change."
+      >
         <select
           value={active.action}
           onChange={(event) => {
@@ -324,42 +328,54 @@ export function SourceActions({
             </option>
           ))}
         </select>
-      </label>
+      </FieldLabel>
       {active.action === "citationAdd" ? (
         <>
-          <label className={sourceFieldLabel}>
-            <Help text="Required. Commands hash of the commit to record as a citation source.">Commit hash</Help>
+          <FieldLabel
+            className={sourceFieldLabel}
+            label={<>Commit hash</>}
+            help="Required. Commands hash of the commit to record as a citation source."
+          >
             <input
               value={fields.commit ?? ""}
               onChange={(event) => setField("commit", event.target.value)}
               placeholder="abc1234"
               className={`${sourceFieldInput} font-mono text-xs`}
             />
-          </label>
-          <label className={sourceFieldLabel}>
-            <Help text="Optional short reason this commit matters. It is stored beside the citation.">Context (optional)</Help>
+          </FieldLabel>
+          <FieldLabel
+            className={sourceFieldLabel}
+            label={<>Context (optional)</>}
+            help="Optional short reason this commit matters. It is stored beside the citation."
+          >
             <input
               value={fields.context ?? ""}
               onChange={(event) => setField("context", event.target.value)}
               placeholder="Why this commit matters"
               className={sourceFieldInput}
             />
-          </label>
+          </FieldLabel>
         </>
       ) : null}
       {active.action === "resolutionTrack" ? (
         <>
-          <label className={sourceFieldLabel}>
-            <Help text="Required. File name the decision change applies to, for example identity.md.">File name</Help>
+          <FieldLabel
+            className={sourceFieldLabel}
+            label={<>File name</>}
+            help="Required. File name the decision change applies to, for example identity.md."
+          >
             <input
               value={fields.file ?? ""}
               onChange={(event) => setField("file", event.target.value)}
               placeholder="identity.md"
               className={`${sourceFieldInput} font-mono text-xs`}
             />
-          </label>
-          <label className={sourceFieldLabel}>
-            <Help text="Required. Plain text describing what changed and why. The pod records it as the decision delta.">Decision change</Help>
+          </FieldLabel>
+          <FieldLabel
+            className={sourceFieldLabel}
+            label={<>Decision change</>}
+            help="Required. Plain text describing what changed and why. The pod records it as the decision delta."
+          >
             <textarea
               value={fields.change ?? ""}
               onChange={(event) => setField("change", event.target.value)}
@@ -367,25 +383,31 @@ export function SourceActions({
               placeholder="What changed and why"
               className={sourceFieldInput}
             />
-          </label>
-          <label className={sourceFieldLabel}>
-            <Help text="Optional agent or user id credited with this change.">Changed by (optional)</Help>
+          </FieldLabel>
+          <FieldLabel
+            className={sourceFieldLabel}
+            label={<>Changed by (optional)</>}
+            help="Optional agent or user id credited with this change."
+          >
             <input
               value={fields.changedBy ?? ""}
               onChange={(event) => setField("changedBy", event.target.value)}
               placeholder="agent or user id"
               className={sourceFieldInput}
             />
-          </label>
-          <label className={sourceFieldLabel}>
-            <Help text="Optional branch name where this change happened.">Branch (optional)</Help>
+          </FieldLabel>
+          <FieldLabel
+            className={sourceFieldLabel}
+            label={<>Branch (optional)</>}
+            help="Optional branch name where this change happened."
+          >
             <input
               value={fields.branch ?? ""}
               onChange={(event) => setField("branch", event.target.value)}
               placeholder="main"
               className={`${sourceFieldInput} font-mono text-xs`}
             />
-          </label>
+          </FieldLabel>
         </>
       ) : null}
       <p className="mt-3 rounded border border-err/40 bg-err/10 p-2 text-xs text-err">
@@ -677,22 +699,25 @@ function SourcesBody({
       {canFormat ? (
         <section data-testid="sources-verify">
           <h2 className="text-sm font-semibold">
-            <Help text="Checks whether a commit is already in the citation ledger. This read only; it adds or changes nothing.">Verify a citation</Help>
+            <Help text="Checks whether a commit is already in the citation ledger. This check is read-only; it adds or changes nothing.">Verify a citation</Help>
           </h2>
           <p className="mt-1 text-xs text-ink-soft">
             Check whether a commit is already recorded as a source. This only
             reads the citation ledger.
           </p>
           <div className="mt-2 flex flex-wrap items-end gap-2">
-            <label className="min-w-0 flex-1 text-xs font-medium">
-              <Help text="Required. Commit hash to look up in the citation ledger.">Commit hash</Help>
+            <FieldLabel
+              className="min-w-0 flex-1 text-xs font-medium"
+              label={<>Commit hash</>}
+              help="Required. Commit hash to look up in the citation ledger."
+            >
               <input
                 value={commit}
                 onChange={(event) => setCommit(event.target.value)}
                 placeholder="abc1234"
                 className="mt-1 w-full rounded border border-line bg-paper px-2 py-1 font-mono text-xs"
               />
-            </label>
+            </FieldLabel>
             <Help text="Asks the pod whether this commit is cited. The answer shows the citation or says it is not in the ledger.">
               <button
                 type="button"
@@ -746,15 +771,18 @@ function SourcesBody({
             read its changes, or track a new change below as an operator.
           </p>
           <div className="mt-2 flex flex-wrap items-end gap-2">
-            <label className="min-w-0 flex-1 text-xs font-medium">
-              <Help text="Required. File name whose recorded decision changes you want to read.">File name</Help>
+            <FieldLabel
+              className="min-w-0 flex-1 text-xs font-medium"
+              label={<>File name</>}
+              help="Required. File name whose recorded decision changes you want to read."
+            >
               <input
                 value={file}
                 onChange={(event) => setFile(event.target.value)}
                 placeholder="identity.md"
                 className="mt-1 w-full rounded border border-line bg-paper px-2 py-1 font-mono text-xs"
               />
-            </label>
+            </FieldLabel>
             <Help text="Reads the pod's recorded decision changes for this file.">
               <button
                 type="button"

@@ -4,7 +4,7 @@ permalink: /dashboard/enterprise
 layout: default
 title: Dashboard for Enterprises
 nav_order: 303
-description: Deploy and operate the Bolete dashboard on Cloudflare Pages: build settings, environment variables, accounts, operator seats, audit, relay mount, headers, and rollback.
+description: "Deploy and operate the Bolete dashboard on Cloudflare Pages: build settings, environment variables, accounts, operator seats, audit, relay mount, headers, and rollback."
 ---
 
 # Bolete for enterprises
@@ -198,7 +198,7 @@ The dashboard deploys as static assets plus Pages Functions in one Pages project
 
 To roll back, redeploy a known-good commit from the Pages project. The static build and Functions deploy together, and the deploy stamp changes with them. Reload open clients after the rollback so their shell and `/api/build` agree.
 
-Schema changes in `BOLETE_KV` are bounded to the documented keys: `acct:`, `code:`, `throttle:`, `sess:`, `meta:bootstrap-admin`, `aud:`, and `dashboard:settings`. Missing or corrupt rows are read as defaults or skipped (a corrupt OTP row counts as expired and a corrupt session row as no session), not repaired by guesswork. Sessions and OTP rows carry native TTLs, and the audit ledger ages out after 14 days.
+Schema changes in `BOLETE_KV` are bounded to the documented keys: `acct:`, `code:`, `throttle:`, `sess:`, `meta:bootstrap-admin`, `aud:`, `lander:content`, and `dashboard:settings`. Missing or corrupt rows are read as defaults or skipped (a corrupt OTP row counts as expired and a corrupt session row as no session), not repaired by guesswork. Sessions and OTP rows carry native TTLs, and the audit ledger ages out after 14 days.
 
 ## Related
 

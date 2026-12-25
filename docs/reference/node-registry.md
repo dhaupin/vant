@@ -30,7 +30,7 @@ Registration enforces a quarantine gate: a quarantined agent is refused with `{ 
 ## Usage
 
 ```javascript
-const registry = require('vant/lib/node-registry');
+const registry = require('vant-os/lib/node-registry');
 
 // Register a peer (sync; ids become vetting anchors)
 registry.register({ id: 'acme-1', name: 'acme-node', host: '192.0.2.10', port: 4891 });

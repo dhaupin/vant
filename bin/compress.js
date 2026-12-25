@@ -44,7 +44,7 @@ function _checkWrite() {
 
 const args = process.argv.slice(2);
 
-if (!args[0] || args[0] === '--help' || args[0] === '-h') {
+if (!args[0] || args[0] === '--help' || args[0] === '-h' || args[0] === 'help') {
     console.log(`
 ╔═══════════════════════════════════════╗
 ║    vant compress - Entropy Encoder     ║
@@ -56,6 +56,7 @@ Options:
   -o, --output <dir>    Output directory (default: models/latent)
   -w, --window <num>   Window size (default: 8)
   -t, --threshold <num> Entropy threshold 0-1 (default: 0.85)
+  -d, --decompress   Decompress a .vpatch file back to its content
   -a, --adaptive     Enable adaptive threshold (auto mu + k*sigma)
   -k, --sensitivity <num>  k-factor for threshold (default: 1.5)
   -s, --stats          Show entropy statistics only

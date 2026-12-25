@@ -29,6 +29,7 @@ import {
   type TmpSpace,
 } from "./model";
 import { runTmpClear, runTmpDelete, runTmpPut } from "./actions";
+import { FieldLabel } from "../../frame/FieldLabel";
 
 /**
  * Module: files (/files, prd-web.md §14).
@@ -492,10 +493,11 @@ export function FilesOperatorBody({ tools }: { tools: AccessTool[] }) {
               applyDir();
             }}
           >
-            <label className="flex-1 text-xs text-ink-soft">
-              <Help text="Folder under models to list, for example public or private/vant. Leave it empty to list the models root.">
-                Directory under models
-              </Help>
+            <FieldLabel
+              className="flex-1 text-xs text-ink-soft"
+              label={<>Directory under models</>}
+              help="Folder under models to list, for example public or private/vant. Leave it empty to list the models root."
+            >
               <input
                 value={dirInput}
                 onChange={(event) => setDirInput(event.target.value)}
@@ -503,7 +505,7 @@ export function FilesOperatorBody({ tools }: { tools: AccessTool[] }) {
                 aria-label="Storage directory under models"
                 className="mt-1 w-full rounded border border-line bg-paper px-2 py-1 font-mono text-xs text-ink"
               />
-            </label>
+            </FieldLabel>
             <button
               type="submit"
               className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
@@ -539,10 +541,11 @@ export function FilesOperatorBody({ tools }: { tools: AccessTool[] }) {
               applyFile();
             }}
           >
-            <label className="flex-1 text-xs text-ink-soft">
-              <Help text="Path to one file under models, for example public/vant/identity.md. The pod refuses paths outside the models root.">
-                File path under models
-              </Help>
+            <FieldLabel
+              className="flex-1 text-xs text-ink-soft"
+              label={<>File path under models</>}
+              help="Path to one file under models, for example public/vant/identity.md. The pod refuses paths outside the models root."
+            >
               <input
                 value={fileInput}
                 onChange={(event) => setFileInput(event.target.value)}
@@ -550,7 +553,7 @@ export function FilesOperatorBody({ tools }: { tools: AccessTool[] }) {
                 aria-label="Storage file path under models"
                 className="mt-1 w-full rounded border border-line bg-paper px-2 py-1 font-mono text-xs text-ink"
               />
-            </label>
+            </FieldLabel>
             <button
               type="submit"
               className="rounded border border-line px-2 py-1 text-xs hover:bg-ink/5"
@@ -598,10 +601,11 @@ export function FilesOperatorBody({ tools }: { tools: AccessTool[] }) {
             area between local tools, agents, and the web. Shared is the default. List and read
             work here; put, delete, and clear need an operator seat and a review step.
           </p>
-          <label className="mt-3 block text-xs text-ink-soft">
-            <Help text="Choose workspace for CLI scratch files or shared for the handoff area between tools, agents, and the web. Listing and reading work for both spaces.">
-              Tmp space
-            </Help>
+          <FieldLabel
+            className="mt-3 block text-xs text-ink-soft"
+            label={<>Tmp space</>}
+            help="Choose workspace for CLI scratch files or shared for the handoff area between tools, agents, and the web. Listing and reading work for both spaces."
+          >
             <select
               value={space}
               onChange={(event) => {
@@ -620,7 +624,7 @@ export function FilesOperatorBody({ tools }: { tools: AccessTool[] }) {
                 </option>
               ))}
             </select>
-          </label>
+          </FieldLabel>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <button
               type="button"
@@ -721,10 +725,11 @@ export function FilesOperatorBody({ tools }: { tools: AccessTool[] }) {
               Names stay flat in the space. Content is limited to 1 MB and goes through{" "}
               <span className="font-mono">vant_tmp_put</span> after review.
             </p>
-            <label className="mt-2 block text-xs text-ink-soft">
-              <Help text="A flat file name inside the selected tmp space, for example handoff.txt. Slashes and parent paths are refused.">
-                File name
-              </Help>
+            <FieldLabel
+              className="mt-2 block text-xs text-ink-soft"
+              label={<>File name</>}
+              help="A flat file name inside the selected tmp space, for example handoff.txt. Slashes and parent paths are refused."
+            >
               <input
                 value={tmpNameInput}
                 onChange={(event) => {
@@ -737,11 +742,12 @@ export function FilesOperatorBody({ tools }: { tools: AccessTool[] }) {
                 disabled={tmpPutAccess !== "usable" || tmpWriteBusy}
                 className="mt-1 w-full rounded border border-line bg-surface px-2 py-1 font-mono text-xs text-ink disabled:opacity-50"
               />
-            </label>
-            <label className="mt-2 block text-xs text-ink-soft">
-              <Help text="The text to write into the tmp file, up to 1 MB. Review put shows the pending write before anything changes.">
-                Text content
-              </Help>
+            </FieldLabel>
+            <FieldLabel
+              className="mt-2 block text-xs text-ink-soft"
+              label={<>Text content</>}
+              help="The text to write into the tmp file, up to 1 MB. Review put shows the pending write before anything changes."
+            >
               <textarea
                 value={tmpContentInput}
                 onChange={(event) => {
@@ -755,7 +761,7 @@ export function FilesOperatorBody({ tools }: { tools: AccessTool[] }) {
                 disabled={tmpPutAccess !== "usable" || tmpWriteBusy}
                 className="mt-1 w-full rounded border border-line bg-surface px-2 py-1 font-mono text-xs text-ink disabled:opacity-50"
               />
-            </label>
+            </FieldLabel>
             {tmpPutError ? (
               <p role="alert" className="mt-1 text-xs text-err" data-testid="files-tmp-put-error">
                 {tmpPutError}

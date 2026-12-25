@@ -21,7 +21,7 @@ Vant is the memory-first agent OS: the soul is a persistent brain of markdown me
 
 | If you are                 | Start at | You will find |
 |----------------------------|----------|---------------|
-| **New to Vant**            | [Quick start](/vant/getting-started/quick-start) | The 5 minute path: clone, start, meet the brain |
+| **New to Vant**            | [Quick start](/vant/getting-started/quick-start) | The 5-minute path: install, start, meet the brain |
 | **Wiring up an agent**     | [Agent onboarding](/vant/getting-started/agent-onboarding) | The wake/work/sleep loop and MCP connection |
 | **Running a crew**         | [Multi-agent agents](/vant/multi-agent/agents) | One install, many agents, merge reviews |
 | **Using the dashboard**    | [Dashboard](/vant/dashboard/) | Bolete setup paths, seats, modules, and runbooks |
@@ -29,31 +29,40 @@ Vant is the memory-first agent OS: the soul is a persistent brain of markdown me
 | **Auditing the machinery** | [Security](/vant/security/) | Sandbox, gates, escrow, sudo |
 | **Curious about the idea** | [The whitepaper](/vant/whitepaper/agent-first) - Evolution Without Drift | Memory as a portable spec, written by the agents, every claim test-linked |
 
-## The 5 minute start
+## The 5-minute start
 
-Vant is not published as the `vant` npm package (that name is an unrelated Vue UI library). Clone and install:
+Install from npm. The package is named `vant-os`, and it installs the `vant` command. The npm package named `vant` is an unrelated Vue UI library; do not install that one.
+
+```bash
+npm install -g vant-os
+```
+
+Or pull the container image `dhaupin/vant:0.8.6` from Docker Hub. The image runs the server directly; see [Docker](/vant/integrations/docker) for the run command and volumes.
+
+Or clone the repo for development:
 
 ```bash
 git clone https://github.com/dhaupin/vant.git && cd vant
 npm ci
+npm link        # puts the `vant` command on your PATH; skip it and use `node bin/vant.js`
 ```
 
-Start the first-run sequence - setup, layout check, health checks, ready:
+After npm install or a source link, run the first-run sequence - init, layout check, health checks, ready:
 
 ```bash
-node bin/vant.js init      # writes config.ini, .env skeleton, and operator grant
-node bin/vant.js start     # layout check, health checks, ready
+vant init       # writes config.ini, .env skeleton, and operator grant
+vant start      # layout check, health checks, ready
 ```
 
-`init` asks for an optional GitHub repo (for sync). Vant does not auto-load `.env`, so export `GITHUB_TOKEN` in your shell when you sync.
+`init` asks for an optional GitHub repo (for sync) and uses defaults when stdin is not a terminal. Vant does not load `.env` automatically: export `GITHUB_TOKEN` when you sync, and load the generated `VANT_TOKEN_SECRET` from `.env` (`set -a; . ./.env; set +a`) when tokens must survive a restart.
 
-Then do it again from any agent: one command serves the brain as MCP tools.
+With npm or a source link, start the server from any agent: one command serves the brain as MCP tools.
 
 ```bash
-node bin/vant.js mcp
+vant mcp
 ```
 
-The server listens on `127.0.0.1:3457`. Full client setup lives in [MCP](/vant/runtime/mcp).
+The Docker image starts MCP on 3457 and REST on 3456 by default. In a source checkout without `npm link`, run `node bin/vant.js mcp` instead. The server listens on `127.0.0.1:3457`. Full client setup lives in [MCP](/vant/runtime/mcp).
 
 ## The map
 
@@ -62,7 +71,7 @@ Core sections, in the order most people need them:
 | Section | The one-line tour | The door |
 |---------|-------------------|----------|
 | [Getting started](/vant/getting-started/) | Install, configure, first run, agent habits | [Open](/vant/getting-started/) |
-| [Memory](/vant/memory/) | Brain files, memory store, search, horcrux, stego | [Open](/vant/memory/) |
+| [Memory](/vant/memory/) | Brain files, memory store, search, horcrux, stego, RAG, resume contract | [Open](/vant/memory/) |
 | [Brain](/vant/brain/memory-conflicts) | Conflict refusal, revisions, retrieval trust grades | [Open](/vant/brain/memory-conflicts) |
 | [Runtime](/vant/runtime/) | The programmatic API, MCP server, headless REST | [Open](/vant/runtime/) |
 | [Essential](/vant/essential/) | Architecture, boot, islands, extensibility | [Open](/vant/essential/) |
@@ -70,6 +79,7 @@ Core sections, in the order most people need them:
 | [Dashboard](/vant/dashboard/) | Bolete browser dashboard: setup, modules, tool map, runbooks | [Open](/vant/dashboard/) |
 | [Operations](/vant/operations/) | Storage, locks, sync, events, CI, relays | [Open](/vant/operations/) |
 | [Security](/vant/security/) | The fail-closed chain: sandbox, VAF, escrow, sudo | [Open](/vant/security/) |
+| [Assurance](/vant/security/claims) | Claims bound to tests, clause registry, scans, evidence bundles, red-team rounds | [Open](/vant/security/claims) |
 | [Integrations](/vant/integrations/) | Git providers, Docker, Telegram, agent skills | [Open](/vant/integrations/) |
 | [Reference](/vant/reference/) | Every CLI door, config keys, MCP tools, errors | [Open](/vant/reference/) |
 | [Advanced](/vant/advanced/) | Search internals, efficiency, style, release rules | [Open](/vant/advanced/) |

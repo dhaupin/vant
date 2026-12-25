@@ -17,18 +17,17 @@ const _pos = require('../lib/cli-args').positionals;
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'help';
 
-if (subcmd === '-h' || subcmd === '--help') {
+if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
     console.log(`
 Vant Msg CLI - Messaging system
 
 Usage:
   vant msg send <to> <message>    Send message to user/channel
-  vant msg list                  List recent messages
-  vant msg read <id>             Read message by ID
+  vant msg list                  List recent messages (alias: inbox)
+  vant msg read <id>             Read message by ID (aliases: show, view)
   vant msg channels              List available channels
   vant msg join <channel>        Join a channel
   vant msg leave <channel>       Leave a channel
-  vant msg inbox                 Show inbox
   vant msg unread                Show unread count
 `);
     process.exit(0);

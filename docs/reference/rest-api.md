@@ -9,24 +9,25 @@ description: The headless server - booting, security chain, and every built-in p
 
 # Headless Server & REST API
 
-The headless server is the embedder door: plain HTTP routes on `lib/server.js`, registered by `lib/api.js`. It is how CI, containers, and any non-Node client drive Vant. Every registered route is a thin proxy to an MCP tool, so a response is simply that tool's result JSON - the MCP door (port 3457) stays the tool catalog; the REST sidecar's own `/tools` is retired (`410 Gone`, issue #187).
+The headless server is the embedder door: plain HTTP routes on `lib/server.js`. The `server` face (`vant server`) serves only the built-in endpoints below. The REST rows (brain, streams, trust, market) are registered by `lib/api.js` and armed programmatically with `api.startREST()` or `api.startAll()`; each registered route is a thin proxy to an MCP tool, so a response is simply that tool's result JSON. The MCP door (port 3457) stays the tool catalog; the REST sidecar's own `/tools` is retired (`410 Gone`, issue #187).
 
 Vant has three wire surfaces, and all three default to loopback: the MCP tool door on port 3457 (see [MCP Server](/vant/runtime/mcp)), this REST sidecar on port 3456, and the signed crew bus between nodes (see [Agora](/vant/operations/agora)). The MCP door and REST sidecar are HTTP; the crew bus carries HMAC-signed webhook envelopes.
 
 ## Booting it
 
+The bare server face (built-ins only, no REST rows):
+
 ```bash
-# Start the server (CLI)
 vant server
 
 # With TLS (production)
 vant server --cert /path/to/cert.pem --key /path/to/key.pem
 ```
 
-Or programmatically:
+The REST rows require the programmatic API:
 
 ```javascript
-const api = require('vant/lib/api');
+const api = require('vant-os/lib/api');
 
 // REST routes only (default port 3456)
 await api.startREST({ port: 3456 });
@@ -38,7 +39,7 @@ await api.startAll();
 The `lib/server.js` class is also directly constructable:
 
 ```javascript
-const { Server } = require('vant/lib/server');
+const { Server } = require('vant-os/lib/server');
 
 const server = new Server({
   port: 3456,
@@ -76,8 +77,8 @@ TLS turns on automatically when `VANT_SERVER_CERT` and `VANT_SERVER_KEY` are bot
 Every request passes the server's security chain before a route runs:
 
 1. **VAF** - input validation on the URL and the body (path traversal, injection, size guards)
-2. **QoS** - rate limiting plus concurrency: per-client rate limit (60/min default), a circuit breaker that opens after 5 consecutive failures and retries after 60s, and a bulkhead capping concurrent requests at 10. Responses carry `X-RateLimit-Limit` and `X-RateLimit-Remaining` headers (remaining is a static placeholder today)
-3. **API key check** - when `VANT_SERVER_AUTH_REQUIRED=1` (or the `server.authRequired` config), the `x-api-key` header must carry a valid key. `VANT_AUTH_KEY` is the canonical source; `VANT_API_KEY` and `VANT_MCP_API_KEY` still work as deprecated aliases (warn-once), and a persisted `mcp.apiKey` in the brain config is consulted last
+2. **QoS** - rate limiting plus concurrency: per-client rate limit (60/min default), a circuit breaker that opens after 5 consecutive failures and retries after 60s, and a bulkhead capping concurrent requests at 10. Responses carry `X-RateLimit-Limit` and `X-RateLimit-Remaining` headers (remaining is always `0` today)
+3. **API key check** - when `VANT_SERVER_AUTH_REQUIRED=1`, the server starts with `--auth`, or the `server.authRequired` config is set, the `x-api-key` header must carry a valid key. `VANT_AUTH_KEY` is the canonical source; the optional OS keychain (`VANT_KEYCHAIN=1` or `true`) is consulted next; `VANT_API_KEY` and `VANT_MCP_API_KEY` still work as deprecated aliases (warn-once), and a persisted `mcp.apiKey` in the brain config is consulted last
 4. **Escrow** - budget tracking for mutating requests: every POST to `/call` and every matched `POST`, `PUT`, `PATCH`, or `DELETE` route checks `canSpend('request', 10)` and is refused (`429`, `ESCROW_DENIED`) when the budget is exhausted. `GET` routes are not charged.
 5. Every response carries an `X-Request-Id` header for tracing and the rate-limit headers above; every POST answer (2xx or refusal) also carries `Cache-Control: no-store` and `Pragma: no-cache`, so a mutated write can never be replayed from a shared cache
 
@@ -87,12 +88,12 @@ Cross-origin browser access is opt-in. The door sends no `Access-Control-Allow-O
 
 A refusal the door RAISES keeps its class rather than collapsing into a 200: an unknown tool is `404` (`NOT_FOUND`), a missing or invalid API key is `401`, a capability or permission denial (a sandbox `canWrite` refusal, an RLS denial) is `403` with its own code, a malformed body or a JSON-RPC shape violation is `400`, and rate/escrow pressure is `429` with `Retry-After`. The hint comes from one table (`errors.RETRY_AFTER_RULES`): a refusal that knows its window puts `details.retryAfterSeconds` on the error and that value wins; otherwise the code's rule applies - the limiter's TTL for the QoS codes, the seconds to the next `escrow.dayReset` boundary for `E_DAILY_CAP_EXCEEDED`, 60s for the budget family and the 1-minute limiters, 1h for the escrow quota window (`ESCROW_LIMIT`), and 1s for `E_SHED`. A hard cap that waiting cannot clear (`E_QUOTA`, `E_MAX_LEDGER`, a step or wall-clock agent ceiling) sends NO `Retry-After`, and no code gets a silent default.
 
-A refusal a tool RETURNS is different. **A returned refusal keeps its 200.** Many tools answer with a refusal object instead of throwing one: `{ ok: false, code }`, `{ error, code }`, or the schema gate's `{ error: "MCP_INPUT_INVALID" }`. The door answers `200` and puts that object in the body, because the object is the tool's answer, not the door's verdict. A 4xx would replace the body with a door error body, so the caller would lose the workId, the batch rows or the partial result it asked for. The code is still classed by `httpStatusFor`, so a client that wants a status can map it. See [Returned Refusals Keep Their 200](/reference/errors#returned-refusals-keep-their-200).
+A refusal a tool RETURNS is different. **A returned refusal keeps its 200.** Many tools answer with a refusal object instead of throwing one: `{ ok: false, code }`, `{ error, code }`, or the schema gate's `{ error: "MCP_INPUT_INVALID" }`. The door answers `200` and puts that object in the body, because the object is the tool's answer, not the door's verdict. A 4xx would replace the body with a door error body, so the caller would lose the workId, the batch rows or the partial result it asked for. The code is still classed by `httpStatusFor`, so a client that wants a status can map it. See [Returned Refusals Keep Their 200](/vant/reference/errors#returned-refusals-keep-their-200).
 
 The QoS knobs are administrable in-process:
 
 ```javascript
-const { QoS } = require('vant/lib/qos');
+const { QoS } = require('vant-os/lib/qos');
 
 const qos = new QoS({
   maxPerMinute: 120,   // rate limit
@@ -160,7 +161,7 @@ before any registered route runs:
 | GET | `/brain` | RETIRED on a face with no router (`server`): `410 Gone` with a pointer to the MCP brain verbs; the `api` face's router serves the `/brain*` rows below instead |
 | POST | `/call` | Execute any tool; accepts the JSON-RPC 2.0 `tools/call` envelope or flat `{ "tool", "args" }` |
 
-`POST /call` answers `200` when the tool returns a refusal object. The refusal is the tool's answer; the door keeps the transport honest. A refusal the door raises still answers its mapped status. See [Returned Refusals Keep Their 200](/reference/errors#returned-refusals-keep-their-200).
+`POST /call` answers `200` when the tool returns a refusal object. The refusal is the tool's answer; the door keeps the transport honest. A refusal the door raises still answers its mapped status. See [Returned Refusals Keep Their 200](/vant/reference/errors#returned-refusals-keep-their-200).
 
 ```bash
 curl http://localhost:3456/health
@@ -241,7 +242,7 @@ serve the REST rows. Its full surface:
 
 | Method | Path | What |
 |--------|------|------|
-| GET | `/tools` | Tool list alias (same payload as `/mcp/tools`) |
+| GET | `/tools` | Legacy tool-list alias; returns the tool array directly (unwrapped), not the `{ tools: [...] }` object |
 | GET | `/mcp/tools` | `{ tools: [...] }` - the catalog |
 | POST | `/mcp/exec` | Execute a tool: `{ tool, args }`; credential-gated when `mcp.requireKey` is on |
 | GET | `/mcp/events` | Sanitized, throttled SSE event tap (`/events` alias); 15s beat, pod cap 32 |

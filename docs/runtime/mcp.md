@@ -36,7 +36,7 @@ The default port is **3457** and the default bind address is `127.0.0.1`.
 | GET | `/mcp/events` | Server-sent event stream (alias: `/events`) |
 | GET | `/health` | Liveness check with `face`, `version`, `status`, and `timestamp` |
 
-`GET /mcp/tools` returns `{ "tools": [...] }`. The legacy `GET /tools` returns the array directly. Each tool row carries `name`, `description`, `inputSchema`, and `guestClass` (`read`, `write`, or `admin`). A valid operator seat token adds an `allowed` flag for each tool.
+`GET /mcp/tools` returns `{ "tools": [...] }`. The legacy `GET /tools` returns the array directly. Each tool row carries `name`, `description`, `inputSchema`, and `guestClass` (`read`, `write`, or `admin`). A valid operator seat token in the `Authorization: Bearer` header adds an `allowed` flag for each tool. `GET /mcp/tools`, `GET /tools`, and `GET /health` stay readable when `mcp.requireKey` is on; they expose only the exposed tier and liveness fields.
 
 ### Execute a tool
 
@@ -59,7 +59,7 @@ The standalone REST sidecar on port 3456 is a separate surface. It has its own `
 
 ### Event stream
 
-`GET /mcp/events` (or `GET /events`) streams server events as `text/event-stream`. When `mcp.requireKey` is on, this endpoint requires the same credential rule as `/mcp/exec`. It accepts dashboard event families only, sanitizes payloads, caps the pod at 32 concurrent taps, and re-checks guest tokens while the stream is open.
+`GET /mcp/events` (or `GET /events`) streams server events as `text/event-stream`. When `mcp.requireKey` is on, this endpoint requires the same credential rule as `/mcp/exec`. It accepts dashboard event families only, sanitizes payloads, caps the pod at 32 concurrent taps, and re-checks guest and operator seat tokens while the stream is open. The optional `?beat=<ms>` query sets the heartbeat interval, clamped to 500 to 15000 ms (default 15000). Each tap also stops after 5000 events or 1e6 bytes.
 
 ### Port and bind
 
@@ -68,10 +68,16 @@ Change the port with `VANT_MCP_PORT` or `-p/--port`. Change the bind address wit
 ```bash
 VANT_MCP_PORT=4000 vant mcp --server
 node bin/mcp.js --server --port 4000
-VANT_MCP_BIND=0.0.0.0 vant mcp --server
+VANT_MCP_BIND=0.0.0.0 vant mcp --server   # plaintext off loopback; use a TLS reverse proxy and mcp.requireKey
 ```
 
+The MCP door has no TLS listener and does not refuse a non-loopback bind. A non-loopback bind serves plaintext and relaxes only the Host check; enable `mcp.requireKey` and put a TLS reverse proxy in front of it.
+
 `vant mcp` with extra flags delegates to `bin/mcp.js`, so `--port`, `--stdio`, and `--help` work through the main CLI.
+
+### Static frontend (Mode B)
+
+Set `VANT_MCP_SERVE_WEB` (or `mcp.serveWeb`) to a frontend directory with a built `dist/index.html` to serve that build at `/` from the MCP door. A relative path resolves from the process working directory. The browser can then call `/mcp/*` on the same origin without a proxy hop. Static `GET` and `HEAD` requests run after the door's Host guard and rate limiter. Client routes fall back to `index.html`, while dot-led paths and paths outside `dist/` are refused. If `dist/index.html` is missing, serving stays off and the door logs a warning.
 
 ### TLS
 
@@ -79,7 +85,7 @@ The MCP door has no built-in TLS listener. For remote access, bind it to loopbac
 
 ## Tool Tiers
 
-A fresh install exposes only the `core` tier. The MCP HTTP door lists and runs only exposed tools. A hidden tool answers the same `{ "error": "not found", "tool": "..." }` result as an unknown tool, so the door does not reveal whether a hidden tool exists.
+A fresh install exposes only the `core` tier. The HTTP door, one-shot stdio lane, and REST-face `/mcp/exec` route apply this gate. On the HTTP door and REST face, a hidden tool answers the same `{ "error": "not found", "tool": "..." }` result as an unknown tool, so the door does not reveal whether a hidden tool exists. The stdio lane returns that `not found` result for a hidden tool and JSON-RPC `-32601` for an unknown method.
 
 | Tier | How it is exposed |
 |------|-------------------|
@@ -102,7 +108,7 @@ The current core tier is `brain_read`, `brain_list`, `brain_current`, `brain_sta
 
 ## Authentication
 
-Open on loopback by default. Set the key, then enable the gate:
+The door listens on `127.0.0.1` and auth is optional by default. Set the key, then enable the gate:
 
 ```bash
 # Canonical environment variables
@@ -114,7 +120,7 @@ vant config set mcp.apiKey your-secret-key
 vant config set mcp.requireKey true
 ```
 
-When `mcp.requireKey` is on, POST `/mcp/exec` and GET `/mcp/events` require a credential. Send the shared key in `x-api-key` or `Authorization: Bearer`. A valid habitat token (`vant_...`), guest token (`vguest_...`), or operator seat token (`vopcap_...`) also satisfies the door boundary and carries its own identity and limits.
+When `mcp.requireKey` is on, POST `/mcp/exec` and GET `/mcp/events` require a credential. `GET /mcp/tools`, `GET /tools`, and `GET /health` stay readable. Send the shared key in `x-api-key` or `Authorization: Bearer`. A valid habitat token (`vant_...`), guest token (`vguest_...`), or operator seat token (`vopcap_...`) also satisfies the door boundary and carries its own identity and limits.
 
 ```bash
 curl -X POST http://127.0.0.1:3457/mcp/exec \
@@ -123,9 +129,9 @@ curl -X POST http://127.0.0.1:3457/mcp/exec \
   -d '{"tool": "vant_health"}'
 ```
 
-`VANT_AUTH_KEY` is the canonical auth variable. `VANT_API_KEY` and `VANT_MCP_API_KEY` are deprecated aliases that still work for this release and warn once when used. The resolver order is explicit key, `VANT_AUTH_KEY`, deprecated aliases, persisted `mcp.apiKey`, then none.
+`VANT_AUTH_KEY` is the canonical auth variable. `VANT_API_KEY` and `VANT_MCP_API_KEY` are deprecated aliases that still work for this release and warn once when used. The resolver order is explicit key, `VANT_AUTH_KEY`, optional OS keychain when `VANT_KEYCHAIN` is `1` or `true`, deprecated aliases, persisted `mcp.apiKey`, then none.
 
-Do not put a credential in a URL query string. Both HTTP doors refuse credential-shaped query parameters (`token`, `api_key`, `key`, `secret`, `password`, `signature`, and similar names) before routing.
+Do not put a credential in a URL query string. Both HTTP doors refuse credential-shaped query parameters (`token`, `access_token`, `api_key`, `apikey`, `api-key`, `key`, `auth`, `secret`, `password`, `passwd`, `sig`, `signature`, and `bearer`) before routing.
 
 The MCP door applies a per-client request limiter (default 240 requests per 30-second window; `VANT_MCP_RATE_LIMIT` overrides it). The client identity is `vaf.getClientAddress`: the SOCKET peer unless the deployment opts into a trusted proxy with `VANT_TRUST_PROXY=1` (`VANT_MCP_TRUST_PROXY` is its alias), because a forwarded header is client-supplied and keying a budget on it bounds nothing. Repeated failed key attempts are counted at this door and at the REST door: past the threshold the address is blocked for five minutes and every credential - including the correct one - answers `403 BLOCKED_IP` until the operator lifts it with `vant vaf unblock <ip>`.
 
@@ -137,14 +143,15 @@ The MCP door applies a per-client request limiter (default 240 requests per 30-s
 | `VANT_MCP_BIND` | `127.0.0.1` | Listen address |
 | `VANT_MCP_REQUIRE_KEY` | `false` | Require a credential on `/mcp/exec` and `/mcp/events` |
 | `VANT_AUTH_KEY` | unset | Canonical auth key |
+| `VANT_KEYCHAIN` | unset | Set to `1` or `true` to read the auth key from the OS keychain after `VANT_AUTH_KEY` |
 | `VANT_API_KEY`, `VANT_MCP_API_KEY` | unset | Deprecated aliases for `VANT_AUTH_KEY` |
 | `VANT_MCP_RATE_LIMIT` | `240` per 30 s | Per-client request budget; `0` disables |
 | `VANT_MCP_TRUST_PROXY` | unset | Alias of `VANT_TRUST_PROXY` (kept for existing deployments) |
 | `VANT_TRUST_PROXY` | unset | Set to `1`/`true` only behind a trusted proxy; the client identity is then the left-most `x-forwarded-for` hop. Default: the socket peer |
 | `VANT_TOOL_TIER` | `core` | Expose `core`, `extended`, or `all` |
-| `VANT_MCP_SERVE_WEB` | unset | Directory of a built frontend served at `/` by the door |
+| `VANT_MCP_SERVE_WEB` | unset | Frontend directory containing `dist/index.html`; served at `/` when present |
 
-`mcp.requireKey` and `mcp.apiKey` can also be stored with `vant config set`. The port and bind address are read from the environment.
+`mcp.requireKey`, `mcp.apiKey`, and `mcp.serveWeb` can also be stored with `vant config set`. The port and bind address are read from the environment.
 
 ### Permission keys
 
@@ -152,21 +159,22 @@ The MCP door has no separate `config.ini` parser. The `VANT_*` variables above, 
 
 ## Security Chain
 
-Every `POST /mcp/exec` request goes through these gates before a handler runs:
+Every `POST /mcp/exec` request passes these gates before a handler runs:
 
-1. **Door authentication** when `mcp.requireKey` is on.
-2. **Credential checks** for guest tokens, operator seat tokens, and habitat tokens.
-3. **Tier gate** on the resolved tool. A hidden tool looks unknown. The Host header must be loopback (DNS-rebinding guard), cross-origin POSTs are refused, and bodies must be `application/json`.
-4. **Guest policy** when a guest token is present: role capability map, per-guest tool allowlist, admin-authority refusal, read budget, write budget, and response cap.
+1. **Transport guards** on the door: when the door binds to loopback (the default), the Host header must also be a loopback name; an explicit non-loopback bind relaxes only the Host check. Credential-shaped query parameters are refused, a POST with a non-loopback `Origin` header is refused, POST bodies must be `application/json`, and the per-client rate limiter runs.
+2. **Door authentication** when `mcp.requireKey` is on.
+3. **Payload gate**: the request body is capped at 1 MiB, and JSON text is checked for duplicate keys, excessive depth, and oversized strings before dispatch; undeclared arguments are refused in the shared executor.
+4. **Credential checks** for explicit guest tokens, operator seat tokens, and habitat tokens.
 5. **Operator seat policy** when a seat token is present: fixed tool allowlist and safe config key allowlist.
-6. **Payload gate**: the request body is capped at 1 MiB, and JSON text is checked for duplicate keys, excessive depth, oversized strings, and undeclared arguments before dispatch.
-7. **Shared security pipeline**: sandbox capability gate, VAF input validation, QoS rate limit, and escrow approval or quota, then the tool handler.
+6. **Tier gate** on the resolved tool. A hidden tool looks unknown. `vant_call` pivots are resolved before the operator, tier, and guest gates.
+7. **Guest policy** when a guest token is present: role capability map, per-guest tool allowlist, admin-authority refusal, read budget, write budget, and response cap.
+8. **Shared security pipeline**: sandbox capability gate, VAF input validation, QoS rate limit, and escrow approval or quota, then the tool handler.
 
 The pipeline and payload rules are shared with the CLI and REST surfaces. See [Tool Payloads](/vant/security/tool-payloads), [Sandbox](/vant/security/sandbox), [VAF](/vant/security/vaf), and [Escrow](/vant/security/escrow).
 
 ## Core Tool Examples
 
-The core tools below work without extra tool enablement. Four core tools are write-class by the door name classifier; see [Tool Tiers](#tool-tiers).
+The core tools below work without extra tool enablement. Four core tools (`brain_current`, `brain_stack`, `vant_boot_status`, and `vant_sync_status`) are write-class by the door name classifier; see [Tool Tiers](#tool-tiers).
 
 ### Read a brain file
 
@@ -257,7 +265,7 @@ node bin/mcp.js --server
 echo '{"method":"brain_list","params":{},"id":1}' | vant mcp --stdio
 ```
 
-The `method` value is an exposed tool name. A hidden or unknown tool returns the same `not found` refusal. Payload text checks apply before dispatch, and a malformed or oversized request returns a JSON-RPC parse error (`-32700`).
+The `method` value is an exposed tool name. A hidden tool returns the `not found` result; an unknown method returns a JSON-RPC error with code `-32601` and message `Method not found: <name>`. Payload text checks apply before dispatch; malformed JSON or an oversized request returns a JSON-RPC parse error (`-32700`).
 
 Do not configure a standard MCP stdio client to launch `vant mcp --stdio`. Use the HTTP endpoints, or bridge them through a client that supports custom JSON tools.
 
@@ -277,7 +285,7 @@ Success returns `{ "result": ... }` with HTTP 200. Tool-level refusals stay in `
 
 A thrown refusal or fault uses the shared HTTP status table. The body carries a typed `error`, usually a `code`, and a `requestId` for faults. A 500-class response never echoes internal paths or stack text.
 
-Pre-dispatch auth, guest, and operator seat refusals return HTTP 401, 403, or 429 with a JSON-RPC error body:
+Credential, guest, and operator seat refusals on `POST /mcp/exec` return HTTP 401, 403, or 429 with a JSON-RPC error body:
 
 ```json
 {
@@ -287,12 +295,15 @@ Pre-dispatch auth, guest, and operator seat refusals return HTTP 401, 403, or 42
 }
 ```
 
-Common codes:
+URL credential refusals (`401`) and `/mcp/events` auth refusals use a flat `{ "error": ... }` body instead; the URL refusal also carries `code`, `requestId`, and `params`. Door rate-limit refusals use a JSON-RPC `-32000` error with `RATE_LIMIT_EXCEEDED` in `data`.
+
+Common refusals and codes:
 
 - `E_TOOL_ARGUMENT_UNKNOWN` - the tool schema does not declare that argument
 - `VAF_PATH_BLOCKED` - a path failed traversal or containment checks
 - `RATE_LIMITED` or `RATE_LIMIT_EXCEEDED` - the QoS or door limiter refused the call
-- `STORAGE_LIMIT_EXCEEDED` - a body or payload exceeded its cap
+- `E_TOOL_PAYLOAD_TOO_LARGE` - an in-process or stdio payload exceeded its 1 MiB character cap; the HTTP body cap answers 413 with JSON-RPC `-32700`
+- `STORAGE_LIMIT_EXCEEDED` - a storage request exceeded its cap
 - `not found` - unknown, hidden, or refused-by-tier tool
 
 See the [Errors reference](/vant/reference/errors) for the full code catalog.

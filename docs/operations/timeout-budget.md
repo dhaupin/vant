@@ -56,7 +56,7 @@ Nothing is executed: the arithmetic arm accepts only digits, spaces and `+ - * /
 
 | number | value |
 | --- | --- |
-| numeric timeout sites in `lib/` | **109** |
+| numeric timeout sites in `lib/` | **117** |
 | of those, nested under an envelope | **1** |
 | bounded | 0 |
 | violations | 0 |
@@ -64,11 +64,11 @@ Nothing is executed: the arithmetic arm accepts only digits, spaces and `+ - * /
 
 The one nested site is a real finding:
 
-**`lib/remote.js:206`** passes `timeout: timeoutMs` to `network.fetch` inside a `Promise.race` whose arm is `setTimeout(..., timeoutMs)`. Both fire together, so the provider's own rejection is replaced by the generic envelope rejection. The fix is one line: drop the inner timeout (the envelope already bounds it) or pass `timeoutMs - 1`. It is recorded as a reviewed gap because `lib/remote.js` is not the scanner's file, and a gap prints on every run instead of disappearing.
+**`lib/remote.js:316`** passes `timeout: timeoutMs` to `network.fetch` inside a `Promise.race` whose arm is `setTimeout(..., timeoutMs)`. Both fire together, so the provider's own rejection is replaced by the generic envelope rejection. The fix is one line: drop the inner timeout (the envelope already bounds it) or pass `timeoutMs - 1`. It is recorded as a reviewed gap because `lib/remote.js` is not the scanner's file, and a gap prints on every run instead of disappearing.
 
-## Why 108 of 109 sites are not judged
+## Why 116 of 117 sites are not judged
 
-Most numeric timeouts in `lib/` are not nested under an envelope. A `setTimeout` in a cron loop, a socket idle timeout, a retry delay: these are timers, not inner budgets, and judging them against an envelope that does not exist would be invention. The scan prints the honest denominator (`1 of 109`) on every run so the narrowness is visible rather than implied.
+Most numeric timeouts in `lib/` are not nested under an envelope. A `setTimeout` in a cron loop, a socket idle timeout, a retry delay: these are timers, not inner budgets, and judging them against an envelope that does not exist would be invention. The scan prints the honest denominator (`1 of 117`) on every run so the narrowness is visible rather than implied.
 
 The envelopes that existed before this scan are correct in the places it can read: `lib/network.js` and `lib/qos.js` build the budget and the timer from one `ms`, `lib/sudo.js` uses `HEALTH_CHECK_TIMEOUT_MS` for the arm alone, and `lib/pipeline.js` and `lib/server.js` pass a deadline parameter through without nesting a second timer inside it.
 

@@ -9,7 +9,7 @@
  * The routes replace the single hand-written index.html lander (retired
  * to git history in pass 350, was the design reference):
  *   /          the lander
- *   /install   install paths (clone canon, Docker Hub image, npm posture)
+ *   /install   install paths (npm as vant-os, Docker Hub image, source clone)
  *   /security  disclosure path + the fail-closed chain
  *   /showcase  the portfolio of real Vant installs (case-study cards)
  *   /terms     terms of use
@@ -72,7 +72,7 @@ export default {
             meta: {
                 title: 'Install - Vant',
                 description:
-                    'Install Vant: clone and npm ci (the canon path), or docker pull dhaupin/vant for production. Node 20.19+, git, nothing else.',
+                    'Install Vant from npm as vant-os, pull the dhaupin/vant image from Docker Hub, or clone the repo. Node 20.19+, one command to start.',
             },
         },
         {
@@ -143,7 +143,7 @@ export default {
             meta: {
                 title: 'Status - Vant',
                 description:
-                    'Vant surfaces status: every public asset swept from the edge with 35 days of uptime history, an ongoing-issue alert spot, and an honest fallback.',
+                    'Vant status page: live edge checks, 35-day uptime history, and active alerts for the public Vant surfaces when the monitor is on.',
             },
         },
         {

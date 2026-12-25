@@ -7,7 +7,7 @@ The Vant public home site: React pages prerendered at build time by prestruct, p
 | Route | Content |
 |-------|---------|
 | `/` | Product overview, quick start, MCP command, and FAQ |
-| `/install` | Clone and Docker install paths, requirements, and first-run steps |
+| `/install` | npm and Docker install paths, source development path, requirements, and first-run steps |
 | `/brain` | Overview of the Bolete dashboard and the public instance |
 | `/security` | Private disclosure path and the fail-closed security chain |
 | `/showcase` | Public Vant installs and the submission issue composer |
@@ -67,7 +67,9 @@ The public checker API for agents is documented in [docs/ailments-api.md](docs/a
 
 ## Public copy rules
 
-- The npm package named `vant` is an unrelated Vue UI library. Installation is clone plus `npm ci` only; do not tell readers to install from npm.
+- Vant ships on npm as `vant-os` (the command is `vant`). The npm package named `vant` is an unrelated Vue UI library: never tell readers to install the bare `vant` package from npm.
+- The Docker Hub image is `dhaupin/vant`, with release tags such as `0.8.6` and `latest` for main. Source install is clone plus `npm ci` and `npm link` for development.
+- Present npm and Docker as live install paths.
 - Node requirements must match the root `package.json`: 20.19 or newer, below 27.
 - The site has no analytics and no visitor accounts. The status monitor stores aggregate public endpoint checks in D1, and the ailments checker API computes answers in memory. State these facts plainly and do not claim the site is only static files.
 - Use plain English, short sentences, and plain hyphens, not typographic dashes.

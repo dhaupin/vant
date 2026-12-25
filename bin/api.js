@@ -7,7 +7,7 @@
  *   vant api status                # Show API status
  *   vant api routes               # List the REST route table
  *   vant api tools                # List the MCP tools
- *   vant api call <endpoint>      # Call endpoint
+ *   vant api call <tool>          # Call one MCP tool with empty args
  */
 
 const args = process.argv.slice(2);
@@ -16,7 +16,7 @@ const subcmd = args[0] || 'status';
 // Bare `node bin/api.js` (the CI smoke invocation) shows the usage screen.
 // `vant api` with no subcommand is handled by bin/vant.js as all-mode; the
 // utility CLI requires a subcommand (status/routes/tools/call/docs).
-if (args.length === 0 || subcmd === '-h' || subcmd === '--help') {
+if (args.length === 0 || subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
     console.log(`
 Vant API CLI - API utilities
 
@@ -24,8 +24,8 @@ Usage:
   vant api status                   Show API status
   vant api routes                   List the REST route table (capability per route)
   vant api tools                    List the MCP tools
-  vant api call <endpoint>         Call endpoint
-  vant api docs                     Show API docs
+  vant api call <tool>              Call one MCP tool with empty args
+  vant api docs                     Show API docs summary (MCP tool count)
 `);
     process.exit(0);
 }
@@ -72,7 +72,7 @@ async function run() {
     } else if (subcmd === 'call' || subcmd === 'request' || subcmd === 'get') {
         const endpoint = args[1];
         if (!endpoint) {
-            console.error('Usage: vant api call <endpoint>');
+            console.error('Usage: vant api call <tool>');
             process.exit(2);
         }
         const mcp = require('../lib/mcp');
