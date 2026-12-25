@@ -196,9 +196,9 @@ const PINS = [
         match: [/Usage: vant test-all/]
     },
     {
-        name: 'format-test --help runs the smoke and exits 0',
+        name: 'format-test --help shows the usage and exits 0',
         bin: 'format-test.js', args: ['--help'], exit: 0,
-        match: [/Format\.js Test Suite/, /format\.detect/]
+        match: [/Usage:\s+vant format-test/, /Show this help/]
     },
 ];
 

@@ -3608,7 +3608,14 @@ const API_CENSUS_CHILD = `${CHILD_STDOUT_GUARD}
         out.statusWallSecretless = st1 === true;
         let st2 = null;
         try { st2 = a2.getAuthStatus(KEY); } catch (e) { st2 = { threw: String(e.code || e.message).slice(0, 40) }; }
-        out.statusShapeAuthed = !!(st2 && !st2.threw && st2.requireAuth === true && typeof st2.authFailures === 'number' && st2.authFailures >= 1);
+        let rawStatus = null;
+        try {
+            const raw = new a2.API({ requireAuth: true });
+            raw.authenticate('definitely-wrong-census-key');
+            rawStatus = raw.getAuthStatus();
+        } catch (e) { rawStatus = { threw: String(e.code || e.message).slice(0, 40) }; }
+        out.statusShapeAuthed = !!(st2 && !st2.threw && st2.requireAuth === true && typeof st2.authFailures === 'number' && st2.authFailures === 0
+            && rawStatus && !rawStatus.threw && rawStatus.requireAuth === true && typeof rawStatus.authFailures === 'number' && rawStatus.authFailures >= 1);
         // ---- rung 3: the memory + shared handoff families (bare doors)
         try { await a2.memoryState('census-api-mem', 'v2'); out.memStateRecall = (await a2.memoryRecall('census-api-mem')) === 'v2'; } catch (e) { out.memStateRecall = false; }
         try { await a2.memoryLearn('census-api-learn', 'content api'); out.memLearnQuery = (await a2.memoryQuery('census-api-learn')) === 'content api'; } catch (e) { out.memLearnQuery = false; }

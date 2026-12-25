@@ -311,7 +311,7 @@ Digest (sha256 of `name<TAB>class` lines, sorted by name): `542ed00c91665ce80c2b
 | `vant_network_fetchJson` | UNKNOWN | - |
 | `vant_network_online` | UNKNOWN | - |
 | `vant_remote_addProvider` | UNKNOWN | `remote` |
-| `vant_remote_call` | RETURNS | `config` |
+| `vant_remote_call` | RETURNS | `config`, `taint` |
 | `vant_remote_listProviders` | UNKNOWN | `remote` |
 | `vant_remote_removeProvider` | UNKNOWN | `remote` |
 | `vant_rerank` | RETURNS | - |
