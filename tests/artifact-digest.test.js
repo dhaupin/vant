@@ -173,7 +173,7 @@ async function main() {
     // ---- the wiring: a helper nobody calls pins nothing ------------------
     const wf = fs.readFileSync(WORKFLOW, 'utf8');
     const emitIdx = wf.indexOf('artifact-digest.js manifest');
-    const verifyIdx = wf.indexOf('artifact-digest.js verify');
+    const verifyIdx = wf.indexOf('artifact-digest.js verify "$ASSET"');
     ok('A13a the release job emits the manifest beside the tarball',
         emitIdx !== -1 && /vant-os-\$BLOCK_VERSION\.tgz\.sha256|\.tgz\.sha256/.test(wf), 'no manifest step in release.yml');
     ok('A13b the verify job checks the asset against it with --strict',
