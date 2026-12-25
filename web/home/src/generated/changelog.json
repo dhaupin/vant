@@ -352,7 +352,7 @@
       "title": "the dashboard stays a viewer, and packs list evidence instead of policy",
       "sections": [
         {
-          "name": "Round 343: read-only compliance adapters, declarative evidence packs, and the viewer contract (T1065-VANT-28CM4)",
+          "name": "Round 343: read-only compliance adapters, declarative evidence packs, and the viewer contract (T1078-VANT-KXWGM)",
           "items": [
             "**Versioned contract.** `web/kit/contracts/adapter-contract.js` defines `vant-adapters/1`: one upstream endpoint (`/mcp/exec`), a fixed read-only tool allowlist, egress limits (8 queries, 64 KiB response cap, 8 second timeout, no retries), typed refusal codes, and a declarative pack validator. `scripts/vendor-relay-kit.js` vendors a byte-identical copy into `web/dashboard/functions/lib/adapter-contract.cjs` with `.sha256` pins, like the traveler contract.",
             "**Declarative packs.** `compliance-packs/public/iso27001-baseline/` maps three ISO/IEC 27001:2022 Annex A controls to four read-only evidence queries, all allowed on the operator seat that runs the dashboard export. It lives outside the crashtest `packs/` directory. `packstruct lint compliance-packs/ --deep` passes, the contract validator refuses functions, unknown fields, write tools, duplicate ids, and excess queries with `E_PACK_SHAPE`, and `compliance-packs/sync.mjs` writes the bundle plus its `.sha256` pin. Root scripts `compliance:lint` and `compliance:sync` run both.",

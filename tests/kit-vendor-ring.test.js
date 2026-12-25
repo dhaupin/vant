@@ -35,6 +35,8 @@ const PAIRS = [
     ['web/dashboard/functions/lib/traveler-contract.d.cts', 'web/kit/contracts/traveler-contract.d.ts'],
     ['web/relay/functions/lib/traveler-contract.cjs', 'web/kit/contracts/traveler-contract.js'],
     ['web/relay/functions/lib/traveler-contract.d.cts', 'web/kit/contracts/traveler-contract.d.ts'],
+    ['web/dashboard/functions/lib/adapter-contract.cjs', 'web/kit/contracts/adapter-contract.js'],
+    ['web/dashboard/functions/lib/adapter-contract.d.cts', 'web/kit/contracts/adapter-contract.d.ts'],
     ['web/dashboard/src/frame/CarrierShare.tsx', 'web/kit/components/carrier-share.tsx'],
     ['web/dashboard/src/frame/StructAudit.tsx', 'web/kit/components/struct-audit.tsx']
 ];

@@ -640,6 +640,8 @@ const VENDOR_RING_CHILD = `${CHILD_STDOUT_GUARD}
             'web/dashboard/functions/lib/traveler-contract.d.cts.sha256',
             'web/relay/functions/lib/traveler-contract.cjs.sha256',
             'web/relay/functions/lib/traveler-contract.d.cts.sha256',
+            'web/dashboard/functions/lib/adapter-contract.cjs.sha256',
+            'web/dashboard/functions/lib/adapter-contract.d.cts.sha256',
             'web/dashboard/src/frame/CarrierShare.tsx.sha256',
             // (ring grew 2026-10-28) the STRUCT-audit wave vendored the kit
             // struct-audit.tsx into the dashboard frame - the script lens
@@ -653,6 +655,7 @@ const VENDOR_RING_CHILD = `${CHILD_STDOUT_GUARD}
             const base = path.basename(rel);
             if (base.startsWith('relay-contract.')) return base.endsWith('.d.cts') ? 'web/kit/contracts/relay-contract.d.ts' : 'web/kit/contracts/relay-contract.js';
             if (base.startsWith('traveler-contract.')) return base.endsWith('.d.cts') ? 'web/kit/contracts/traveler-contract.d.ts' : 'web/kit/contracts/traveler-contract.js';
+            if (base.startsWith('adapter-contract.')) return base.endsWith('.d.cts') ? 'web/kit/contracts/adapter-contract.d.ts' : 'web/kit/contracts/adapter-contract.js';
             if (base.startsWith('CarrierShare.')) return 'web/kit/components/carrier-share.tsx';
             if (base.startsWith('StructAudit.')) return 'web/kit/components/struct-audit.tsx';
             return null;
@@ -3607,7 +3610,14 @@ const API_CENSUS_CHILD = `${CHILD_STDOUT_GUARD}
         out.statusWallSecretless = st1 === true;
         let st2 = null;
         try { st2 = a2.getAuthStatus(KEY); } catch (e) { st2 = { threw: String(e.code || e.message).slice(0, 40) }; }
-        out.statusShapeAuthed = !!(st2 && !st2.threw && st2.requireAuth === true && typeof st2.authFailures === 'number' && st2.authFailures >= 1);
+        let rawStatus = null;
+        try {
+            const raw = new a2.API({ requireAuth: true });
+            raw.authenticate('definitely-wrong-census-key');
+            rawStatus = raw.getAuthStatus();
+        } catch (e) { rawStatus = { threw: String(e.code || e.message).slice(0, 40) }; }
+        out.statusShapeAuthed = !!(st2 && !st2.threw && st2.requireAuth === true && typeof st2.authFailures === 'number' && st2.authFailures === 0
+            && rawStatus && !rawStatus.threw && rawStatus.requireAuth === true && typeof rawStatus.authFailures === 'number' && rawStatus.authFailures >= 1);
         // ---- rung 3: the memory + shared handoff families (bare doors)
         try { await a2.memoryState('census-api-mem', 'v2'); out.memStateRecall = (await a2.memoryRecall('census-api-mem')) === 'v2'; } catch (e) { out.memStateRecall = false; }
         try { await a2.memoryLearn('census-api-learn', 'content api'); out.memLearnQuery = (await a2.memoryQuery('census-api-learn')) === 'content api'; } catch (e) { out.memLearnQuery = false; }

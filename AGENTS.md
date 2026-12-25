@@ -4019,7 +4019,7 @@ Laws:
 
 ## Discovery: 2026-12-22 - Round 343 (the compliance adapter boundary, its vendored contract and its pack scripts)
 
-Round 343 (T1065-VANT-28CM4) added the read-only adapter proof behind ADR 0011: the dashboard stays a viewer, packs are declarative data outside `packs/`, and the pod keeps the authority for enforcement, permissions, and audit. The contract and script rules future agents need:
+Round 343 (T1078-VANT-KXWGM) added the read-only adapter proof behind ADR 0011: the dashboard stays a viewer, packs are declarative data outside `packs/`, and the pod keeps the authority for enforcement, permissions, and audit. The contract and script rules future agents need:
 
 - **Edit the kit source, never the vendored copy.** `web/kit/contracts/adapter-contract.js` and `.d.ts` are the source for `vant-adapters/1`, the read-only allowlist, the egress limits, the typed codes, and the pack validator. `node scripts/vendor-relay-kit.js` writes the byte-identical `.cjs` and `.d.cts` copies into `web/dashboard/functions/lib/` with `.sha256` pins; `node scripts/vendor-relay-kit.js --check` fails on drift. Change the kit file, run the vendor script, and commit both sides together.
 - **Pack scripts pair with a sync pin.** Root `compliance:lint` runs `packstruct lint compliance-packs/ --deep` and `compliance:sync` runs `node compliance-packs/sync.mjs`. The sync checks each manifest with the contract `validatePack`, then writes `web/dashboard/functions/lib/compliance-packs.json` and its `.sha256` pin; `node compliance-packs/sync.mjs --check` fails when a pack changes without a re-sync. Keep evidence packs in `compliance-packs/`, not in the crashtest `packs/` directory.

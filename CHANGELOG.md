@@ -273,7 +273,7 @@ A translated door call on the dashboard relay (`relay.call`, `relay.sync`, `rela
 
 ## [0.8.6] - the dashboard stays a viewer, and packs list evidence instead of policy
 
-### Round 343: read-only compliance adapters, declarative evidence packs, and the viewer contract (T1065-VANT-28CM4)
+### Round 343: read-only compliance adapters, declarative evidence packs, and the viewer contract (T1078-VANT-KXWGM)
 
 The dashboard now has a server-side adapter boundary (ADR 0011) without becoming a policy engine:
 

@@ -1440,8 +1440,8 @@
       "team": "frame-auth",
       "check": "query-param-trust",
       "severity": "major",
-      "verdict": "pass",
-      "evidence": "query value validated before use"
+      "verdict": "n/a",
+      "evidence": "no query-string read"
     },
     {
       "id": "frame-auth:sanitizer-wired",
@@ -1541,7 +1541,7 @@
       "check": "event-source-url",
       "severity": "major",
       "verdict": "pass",
-      "evidence": "1 EventSource URL(s), guarded"
+      "evidence": "2 EventSource URL(s), guarded"
     },
     {
       "id": "frame-events:fetch-signal",
