@@ -135,7 +135,7 @@ test('this tree passes with zero unreviewed findings and no stale allow entry', 
 });
 
 // ---------- 6. the debt is pinned, and escrow keeps its 0 ----------
-test('the deferred list is pinned (a new offender cannot join it silently)', () => {
+test('the deferred list is empty (no zero-swallowing debt remains)', () => {
     const { allowed } = scan(ROOT, ['lib', 'bin']);
     const deferred = allowed.filter((r) => r.decision === 'deferred');
     // 37 -> 36 (vant#588): lib/connectors/node.js stopped reading `timeout ||`
@@ -144,11 +144,11 @@ test('the deferred list is pinned (a new offender cannot join it silently)', () 
     // every one of them a cap, a lifetime, a depth, a session ttl or an id
     // budget whose zero is the STRICTEST setting, so `||` flipped it back to
     // the permissive default. They are `??` now and their rows are retired.
-    // What stays deferred is the deadline family (`timeout || 30000`), where
-    // honouring a 0 would REMOVE the bound - the unsafe direction.
-    assert.strictEqual(deferred.length, 26,
-        'deferred offenders changed: ' + deferred.length + ' (retire one with `??`, or review a new one)');
-    for (const d of deferred) assert.ok(d.why && d.why.length > 10, 'a deferred entry explains itself: ' + d.file);
+    // 26 -> 0 (known-gaps wave): the remaining deadline/threshold/ttl rows use
+    // `??` too, so a caller's deliberate 0 survives instead of restoring a
+    // permissive fallback. Any new zero-swallow is an unreviewed finding.
+    assert.strictEqual(deferred.length, 0,
+        'deferred offenders changed: ' + deferred.length + ' (a new offender must be fixed, not deferred)');
 });
 
 test('escrow keeps `defaultBudget: 0` (the fail-open the issue names)', () => {

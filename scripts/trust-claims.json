@@ -62,7 +62,7 @@
     },
     {
       "id": "T7",
-      "claim": "Every pinned crew peer signs its envelope, so one compromised pinned node cannot forge a peer; unpinned peers stay in the auto window unless VANT_CREW_SIGNATURES is required.",
+      "claim": "Every pinned crew peer signs its envelope, so one compromised pinned node cannot forge a peer; the default posture is required and refuses unpinned peers, with explicit auto or legacy opt-ins warned by doctor.",
       "mechanism": "lib/crew-bus.js",
       "test": "tests/crew-bus-identity.test.js",
       "pins": ["M1", "M2"],

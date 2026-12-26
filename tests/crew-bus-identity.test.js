@@ -42,6 +42,7 @@ require('./scratch-brain').scratchBrain('crew-bus-identity-' + Date.now().toStri
 
 const agentKeys = require(path.join(ROOT, 'lib', 'agent-keys.js'));
 const crewBus = require(path.join(ROOT, 'lib', 'crew-bus.js'));
+const recordAlg = require(path.join(ROOT, 'lib', 'record-alg.js'));
 const canonical = require(path.join(ROOT, 'lib', 'state', 'canonical.js'));
 const event = require(path.join(ROOT, 'lib', 'event.js'));
 
@@ -58,7 +59,9 @@ function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
 
 function receiver(mode) {
     const name = 'recv-' + (++ports);
-    const bus = crewBus.createBus({ name, port: ports, secret: SECRET, signatures: mode || 'auto' });
+    const opts = { name, port: ports, secret: SECRET };
+    if (mode) opts.signatures = mode;
+    const bus = crewBus.createBus(opts);
     return bus;
 }
 
@@ -86,6 +89,12 @@ function wire(bus, body) {
     });
 }
 
+/** Sign the body with the full algorithm/kid/sig record shape. */
+function signedBody(principal, unsigned) {
+    const sealed = recordAlg.seal(principal, unsigned);
+    return { ...unsigned, alg: sealed.alg, kid: sealed.kid, sig: sealed.sig };
+}
+
 async function main() {
     // Pin the sender identity once; every envelope below is `from: alpha`.
     agentKeys.ensure('alpha');
@@ -98,8 +107,7 @@ async function main() {
         bus.onDispatch('m1', (env) => got.push(env.payload));
         const pinned = agentKeys.enroll('alpha', alphaKey);
         const unsigned = unsignedFor('alpha', 'm1', { n: 1 });
-        const sig = agentKeys.sign('alpha', unsigned);
-        wire(bus, { ...unsigned, sig });
+        wire(bus, signedBody('alpha', unsigned));
         await sleep(20);
         check('M1 pinned peer + valid signature dispatches', pinned && got.length === 1 && got[0].n === 1,
             'dispatched=' + got.length + ' pinned=' + pinned);
@@ -134,32 +142,39 @@ async function main() {
         agentKeys.enroll('alpha', alphaKey);
         agentKeys.ensure('mallory');
         const unsigned = unsignedFor('alpha', 'm3', { n: 3 });
-        const sig = agentKeys.sign('mallory', unsigned); // signed, but not by alpha
-        wire(bus, { ...unsigned, sig });
+        wire(bus, signedBody('mallory', unsigned)); // signed, but not by alpha
         await sleep(20);
         check('M3 signature by a different identity is REFUSED (bad-signature)', dispatched === 0,
             'dispatched=' + dispatched);
         await bus.stop();
     }
 
-    // ---------- M4 — required mode refuses an unpinned peer (no silent legacy)
+    // ---------- M4 — default/required mode refuses an unpinned peer (no silent legacy)
     {
         const bus = receiver('required');
         let dispatched = 0;
         bus.onDispatch('m4', () => dispatched++);
-        // No key is pinned for 'nobody' — auto mode tolerates this (legacy
-        // window), required mode must not.
+        // No key is pinned for 'nobody' — explicit auto tolerates this (legacy
+        // window); default required mode must not.
         wire(bus, unsignedFor('nobody', 'm4', {}));
+        await sleep(20);
+        const defaultBus = receiver();
+        let defaultDispatched = 0;
+        defaultBus.onDispatch('m4c', () => defaultDispatched++);
+        wire(defaultBus, unsignedFor('nobody', 'm4c', {}));
         await sleep(20);
         const autoBus = receiver('auto');
         let autoDispatched = 0;
         autoBus.onDispatch('m4b', () => autoDispatched++);
         wire(autoBus, unsignedFor('nobody', 'm4b', {}));
         await sleep(20);
-        check('M4 required mode refuses an unpinned peer; auto mode keeps the legacy window',
-            dispatched === 0 && autoDispatched === 1,
-            'required=' + dispatched + ' auto=' + autoDispatched);
+        check('M4 default/required refuses an unpinned peer; explicit auto keeps the legacy window',
+            dispatched === 0 && defaultDispatched === 0 && autoDispatched === 1 &&
+                defaultBus.status().signatures === 'required',
+            'required=' + dispatched + ' default=' + defaultDispatched + ' auto=' + autoDispatched +
+                ' mode=' + defaultBus.status().signatures);
         await bus.stop();
+        await defaultBus.stop();
         await autoBus.stop();
     }
 
@@ -170,7 +185,7 @@ async function main() {
         bus.onDispatch('m5', (env) => got.push(env.payload));
         agentKeys.enroll('alpha', alphaKey);
         const oldUnsigned = unsignedFor('alpha', 'm5', { gen: 'old' });
-        const oldBody = { ...oldUnsigned, sig: agentKeys.sign('alpha', oldUnsigned) };
+        const oldBody = signedBody('alpha', oldUnsigned);
         wire(bus, oldBody);
         await sleep(20);
         const deliveredBefore = got.length;
@@ -186,7 +201,7 @@ async function main() {
         const afterReplay = got.length;
 
         const freshUnsigned = unsignedFor('alpha', 'm5', { gen: 'new' });
-        wire(bus, { ...freshUnsigned, sig: agentKeys.sign('alpha', freshUnsigned) });
+        wire(bus, signedBody('alpha', freshUnsigned));
         await sleep(20);
 
         check('M5 a replayed pre-rotation envelope is refused; the rotated key works',
@@ -205,7 +220,7 @@ async function main() {
         event.on('crew:peer:refused', (e) => refusals.push(e));
         const rev = await bus.revokePeer('alpha');
         const unsigned = unsignedFor('alpha', 'm6', {});
-        wire(bus, { ...unsigned, sig: agentKeys.sign('alpha', unsigned) });
+        wire(bus, signedBody('alpha', unsigned));
         await sleep(20);
         check('M6 revokePeer mints epoch 1 and the revoked key is REFUSED',
             rev.record && rev.record.epoch === 1 && dispatched === 0 &&
@@ -251,7 +266,7 @@ async function main() {
         const newKey = agentKeys.publicKeyFor('alpha');
         const repinned = agentKeys.enroll('alpha', newKey, { chain: agentKeys.chainFor('alpha') });
         const unsigned = unsignedFor('alpha', 'm8', { back: true });
-        wire(bus, { ...unsigned, sig: agentKeys.sign('alpha', unsigned) });
+        wire(bus, signedBody('alpha', unsigned));
         await sleep(20);
         // The REVOKED key can never be pinned again.
         const revokedKeys = agentKeys.revocations('alpha').map((r) => r.key);
@@ -284,18 +299,18 @@ async function main() {
         };
         const record = { ...unsigned, signature: agentKeys.sign('host', unsigned) };
         const envUnsigned = unsignedFor('host', 'revocation', { record }, { keyEpoch: 0 });
-        wire(bus, { ...envUnsigned, sig: agentKeys.sign('host', envUnsigned) });
+        wire(bus, signedBody('host', envUnsigned));
         await sleep(20);
 
         const zombieUnsigned = unsignedFor('zombie', 'm9', {});
-        wire(bus, { ...zombieUnsigned, sig: agentKeys.sign('zombie', zombieUnsigned) });
+        wire(bus, signedBody('zombie', zombieUnsigned));
         await sleep(20);
 
         // Now a STALE copy of the same record must be refused on the wire too.
         const staleRefusals = [];
         event.on('crew:revocation:refused', (e) => staleRefusals.push(e));
         const staleUnsigned = unsignedFor('host', 'revocation', { record: { ...record, epoch: 1 } });
-        wire(bus, { ...staleUnsigned, sig: agentKeys.sign('host', staleUnsigned) });
+        wire(bus, signedBody('host', staleUnsigned));
         await sleep(20);
 
         check('M9 a signed revocation applies over the wire, is not dispatched as data, and a replay is refused',

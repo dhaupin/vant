@@ -4372,3 +4372,17 @@ Laws:
 - **Freshness uses the clock guard everywhere, including webhooks.** Replay windows, seal ages, watermarks and rotation overlap refuse typed on an untrusted wall clock.
 
 Still open: the rows listed in `docs/security/known-gaps.md` (unconfigured sandbox, auto-mode mesh peers, opt-in encryption, budget zero fallbacks, config knob, dependency advisories, door lockout and self-attested model provenance). No PR #831 follow-up gap remains.
+
+## Discovery: 2026-12-26 - known-gaps wave (T1128-VANT-F0VRG through T1133-VANT-HQXQJ)
+
+Six parallel tasks closed six known-gaps rows: door auth lockout at REST/MCP/WebSocket upgrade, the 22 deferred zero-default fallbacks, the dead `VANT_TEST` knob, dev-only advisories with blocking strict CI, the mesh signature default, and the boot network floor. The unconfigured-sandbox row remains, narrowed to untouched standalone library use.
+
+Laws:
+- **Every door counts failed auth, including the upgrade door.** A lockout helper with no caller is not a control; return 403 with `Retry-After` once the durable lockout trips and clear failures on success.
+- **A zero budget is a value, not an absence.** Use `??` for caps, limits, TTLs and quotas; a deferred allowlist is a visible debt and must reach zero.
+- **A knob with no reader gates nothing.** Delete the dead setting and its scanner exception instead of documenting the trap.
+- **A dev-chain advisory is still a finding.** Bump the lockfile, make the strict census block CI, and regenerate `NOTICE.md` plus the SBOM with it.
+- **A mesh default must fail closed.** `required` refuses unpinned peers; explicit `auto`/`legacy` opt-ins stay for compatibility, and doctor warns on explicit `auto` even with zero peers.
+- **Boot always names the sandbox posture.** `canNetwork` comes from the boot scopes, and sync enforces the gate for every configured sandbox; the one remaining gap is untouched standalone library use.
+
+Still open in `docs/security/known-gaps.md`: untouched standalone sandbox default-deny, repository permissions, opt-in encryption at rest, third-party trust, and self-attested model provenance.
