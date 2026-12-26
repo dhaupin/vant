@@ -776,22 +776,7 @@ export async function forward(
   options: { requireSeat?: boolean } = {},
 ): Promise<Response> {
   const { origin, path, property, init } = await bridgeOptions(context, request);
-  // The public exec and event routes are seat-only. A caller with no resolved
-  // pod token must fail closed at the edge instead of relying on the pod's
-  // default mcp.requireKey=false, which would turn the bridge into an
-  // anonymous proxy to the pod's tool surface. Refuse before the rate budget,
-  // origin check, body read, or upstream fetch.
   const hasCredential = init.headers instanceof Headers && init.headers.has("Authorization");
-  if (options.requireSeat === true && !hasCredential) {
-    return json(
-      {
-        error: "E_BRIDGE_NO_TOKEN",
-        property,
-        detail: "A valid dashboard seat or guest token is required for this route.",
-      },
-      401,
-    );
-  }
   // Spend the edge budget before any refusal branch writes to the ledger: an
   // anonymous caller must not drive unbounded ledger rows from a misconfigured
   // origin or an open breaker.
@@ -808,6 +793,21 @@ export async function forward(
         hint: "Add this pod address in the Pages project settings.",
       },
       503,
+    );
+  }
+  // The public exec and event routes are seat-only. A caller with no resolved
+  // pod token must fail closed at the edge instead of relying on the pod's
+  // default mcp.requireKey=false, which would turn the bridge into an
+  // anonymous proxy to the pod's tool surface. Refuse after the unconfigured
+  // bridge refusal and before body read or upstream fetch.
+  if (options.requireSeat === true && !hasCredential) {
+    return json(
+      {
+        error: "E_BRIDGE_NO_TOKEN",
+        property,
+        detail: "A valid dashboard seat or guest token is required for this route.",
+      },
+      401,
     );
   }
   const gate = breakerGate(property);

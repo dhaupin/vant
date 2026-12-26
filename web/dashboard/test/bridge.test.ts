@@ -153,7 +153,44 @@ describe("bridge audit fixes", () => {
     expect(res.headers.get("Retry-After")).toBeNull();
   });
 
-  it("anonymous POST /api/mcp/exec fails closed 401 before origin lookup or fetch", async () => {
+  it("anonymous POST /api/mcp/exec fails closed 401 before body read or fetch when the bridge is configured", async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    const request = new Request("https://dash.example/api/mcp/exec?p=local", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ tool: "vant_health", args: {} }),
+    });
+    const context = {
+      request,
+      env: { VANT_PROPERTY_LOCAL_ORIGIN: "https://pod.example.com", VANT_EDGE_RATE_PER_MIN: "10000" },
+      params: {},
+    } as unknown as PagesContext;
+    const res = await execPost(context);
+    expect(res.status).toBe(401);
+    const body = (await res.json()) as { error?: string; property?: string };
+    expect(body.error).toBe("E_BRIDGE_NO_TOKEN");
+    expect(body.property).toBe("local");
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("anonymous GET /api/mcp/events fails closed 401 before fetch when the bridge is configured", async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    const request = new Request("https://dash.example/api/mcp/events?p=local");
+    const context = {
+      request,
+      env: { VANT_PROPERTY_LOCAL_ORIGIN: "https://pod.example.com", VANT_EDGE_RATE_PER_MIN: "10000" },
+      params: {},
+    } as unknown as PagesContext;
+    const res = await eventsGet(context);
+    expect(res.status).toBe(401);
+    expect(((await res.json()) as { error?: string }).error).toBe("E_BRIDGE_NO_TOKEN");
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("an unconfigured bridge still answers typed 503 naming the missing origin before seat auth", async () => {
     const fetchSpy = vi.fn();
     vi.stubGlobal("fetch", fetchSpy);
     const request = new Request("https://dash.example/api/mcp/exec?p=missing", {
@@ -163,22 +200,10 @@ describe("bridge audit fixes", () => {
     });
     const context = { request, env: {}, params: {} } as unknown as PagesContext;
     const res = await execPost(context);
-    expect(res.status).toBe(401);
-    const body = (await res.json()) as { error?: string; property?: string };
-    expect(body.error).toBe("E_BRIDGE_NO_TOKEN");
-    expect(body.property).toBe("missing");
-    expect(res.headers.get("cache-control")).toBe("no-store");
-    expect(fetchSpy).not.toHaveBeenCalled();
-  });
-
-  it("anonymous GET /api/mcp/events fails closed 401 before origin lookup or fetch", async () => {
-    const fetchSpy = vi.fn();
-    vi.stubGlobal("fetch", fetchSpy);
-    const request = new Request("https://dash.example/api/mcp/events?p=missing");
-    const context = { request, env: {}, params: {} } as unknown as PagesContext;
-    const res = await eventsGet(context);
-    expect(res.status).toBe(401);
-    expect(((await res.json()) as { error?: string }).error).toBe("E_BRIDGE_NO_TOKEN");
+    expect(res.status).toBe(503);
+    const body = (await res.json()) as { error?: string; hint?: string };
+    expect(body.error).toContain("VANT_PROPERTY_MISSING_ORIGIN");
+    expect(body.hint).toBeTruthy();
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
