@@ -256,10 +256,9 @@ pin('D16 an unreadable input is unknown, and unknown is NEVER ok', () => {
 
 // ------------------------------------------------ crew-signatures (round 350) ---
 //
-// `docs/security/known-gaps.md` states the gap in prose; D1's catalogue only
-// counted that the page exists. These pin the POSTURE: strict is a pass, an
-// open deprecation window is a warn, and the default is only a gap once there
-// are peers to accept (a fresh install must not be told it is exposed).
+// The crew bus now defaults to `required`; the doctor grades the configured
+// posture: `required` is a pass, explicit `auto` is always a warn (it accepts
+// an unpinned peer with the shared HMAC secret), and `legacy` is a warn.
 
 pin('C1 required refuses an unpinned peer: a pass, whatever the peer count', () => {
     for (const peers of [0, 3]) {
@@ -269,18 +268,19 @@ pin('C1 required refuses an unpinned peer: a pass, whatever the peer count', () 
     }
 });
 
-pin('C2 auto WITH peers is a warn that names the fix', () => {
+pin('C2 explicit auto WITH peers is a warn that names the fix', () => {
     const r = byId(doctor.evaluate(Object.assign(healthyFacts(), { crew: { mode: 'auto', peers: 2 } })), 'crew-signatures');
     assert.strictEqual(r.status, 'warn', JSON.stringify(r));
     assert.ok(/2 peer/.test(r.detail), 'the row does not name the peer count: ' + r.detail);
-    assert.ok(/VANT_CREW_SIGNATURES=required/.test(r.remedy), 'the remedy does not name the fix: ' + r.remedy);
+    assert.ok(/VANT_CREW_SIGNATURES=auto/.test(r.remedy), 'the remedy does not name the override: ' + r.remedy);
+    assert.ok(/required is the default/.test(r.remedy), 'the remedy does not name the safe default: ' + r.remedy);
 });
 
-pin('C3 auto with NO peers is a pass - a fresh install is not exposed', () => {
+pin('C3 explicit auto with NO peers is still a warn - it is a deliberate weak mode', () => {
     const r = byId(doctor.evaluate(Object.assign(healthyFacts(), { crew: { mode: 'auto', peers: 0 } })), 'crew-signatures');
-    assert.strictEqual(r.status, 'ok', 'the default posture on a single install must not read as a gap: ' + JSON.stringify(r));
-    assert.ok(/no registered peers/.test(r.detail), 'the pass does not explain itself: ' + r.detail);
-    assert.ok(/VANT_CREW_SIGNATURES=required/.test(r.detail), 'the pass does not name the mesh posture: ' + r.detail);
+    assert.strictEqual(r.status, 'warn', 'an explicit auto override is a gap even before a peer registers: ' + JSON.stringify(r));
+    assert.ok(/HMAC secret/.test(r.detail), 'the warning does not explain the risk: ' + r.detail);
+    assert.ok(/required is the default/.test(r.remedy), 'the remedy does not name the safe default: ' + r.remedy);
 });
 
 pin('C4 legacy checks no asymmetric signature: a warn naming the deprecation window', () => {

@@ -10,6 +10,18 @@
       "title": "product links everywhere and typed relay edge errors",
       "sections": [
         {
+          "name": "Round 384: known-gaps wave closes door lockout, zero defaults, dead knob, dev advisories, mesh default and boot network (T1128-VANT-F0VRG through T1133-VANT-HQXQJ)",
+          "items": [
+            "Door lockout: failed auth at the REST door, MCP door and WebSocket upgrade now calls the durable `Auth` attempt tracker; a locked door answers 403 with `Retry-After`, success clears the failure count, and `maxAge`/`requestTimeout` keep a named `0` with `??`.",
+            "Zero defaults: the 22 deferred `||` fallbacks on budget, cap, limit, TTL and quota names move to `??`; the deferred allowlist is empty and the scanner reports 0 deferred, 0 stale.",
+            "Test knob: the unread `VANT_TEST` / `test.mode` / `config.isTest()` knob and its scanner gap are deleted; the config-reader scan reports 0 gaps.",
+            "Dev advisories: `cross-spawn` moves to 7.1.2 and `semver` to 7.8.6; CI now runs blocking `npm run audit:dev:strict`; `NOTICE.md` and the SBOM are regenerated.",
+            "Mesh signatures: the crew-bus default posture is `required` and refuses unpinned peers; explicit `auto` and `legacy` opt-ins remain, and `vant doctor --security` warns on explicit `auto` even with zero peers.",
+            "Sandbox network: boot always configures an explicit posture naming `canNetwork` from the scopes, and sync enforces the network gate for configured sandboxes with no boot-floor exception; the unconfigured-sandbox known-gap row now speaks only for untouched standalone library use.",
+            "Docs and gaps: the closed rows are removed from `docs/security/known-gaps.md`; threat model, trust, doctor, CI, defaults, environment and ADR 0007 follow the new posture."
+          ]
+        },
+        {
           "name": "Round 383: npm minor bump moves the packstruct and poststruct family cuts",
           "items": [
             "Dependency update: `@typescript-eslint/eslint-plugin` and `@typescript-eslint/parser` move to 8.77.0, `typescript` to 5.9.3, `packstruct` to 1.2.0 and `poststruct` to 1.7.0. The family cut pins in `scripts/audit-deps.js`, the govstruct compliance map, `packs/README.md`, `docs/integrations/fleet-boundary.md` and `poststruct.config.js` move with them; `NOTICE.md` and `.github/sbom/vant-os.cdx.json` are regenerated from the new lockfile."

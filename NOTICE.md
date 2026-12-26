@@ -110,7 +110,7 @@ the test wall, and their obligations apply to this repository, not to the consum
 | cliui | 9.0.1 | ISC |
 | convert-source-map | 2.0.0 | MIT |
 | crashtest | 1.4.0 | MIT |
-| cross-spawn | 7.0.6 | MIT |
+| cross-spawn | 7.1.2 | MIT |
 | debug | 4.4.3 | MIT |
 | deep-is | 0.1.4 | MIT |
 | devtools-protocol | 0.0.1724436 | BSD-3-Clause |
@@ -183,7 +183,7 @@ the test wall, and their obligations apply to this repository, not to the consum
 | puppeteer-core | 25.19.0 | Apache-2.0 |
 | qified | 0.10.1 | MIT |
 | semver | 6.3.2 | ISC |
-| semver | 7.8.5 | ISC |
+| semver | 7.8.6 | ISC |
 | shebang-command | 2.0.0 | MIT |
 | shebang-regex | 3.0.0 | MIT |
 | string-width | 7.2.0 | MIT |

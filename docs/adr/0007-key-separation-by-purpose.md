@@ -35,7 +35,7 @@ If one material served every purpose, then the weakest use would expose the stro
 
 ## Consequences
 
-A compromise of the passphrase does not yield the MAC key, and a route-secret holder cannot speak as a pinned peer or sign its ballots; the default `auto` mode still accepts an unpinned peer, which is the open mesh gap. The cost is operational: the shared pair means one rotation touches two surfaces at once, and a brain encrypted with one passphrase cannot be opened with another without a re-encrypt of every record. The KDF cost floor is a literal (scrypt N=16384, r=8, p=1), not an operator knob; parameters ride each record so raising the cost later does not orphan old data.
+A compromise of the passphrase does not yield the MAC key, and a route-secret holder cannot speak as a pinned peer or sign its ballots; an explicit `auto` opt-in still accepts an unpinned peer, while the default `required` posture refuses that peer. The cost is operational: the shared pair means one rotation touches two surfaces at once, and a brain encrypted with one passphrase cannot be opened with another without a re-encrypt of every record. The KDF cost floor is a literal (scrypt N=16384, r=8, p=1), not an operator knob; parameters ride each record so raising the cost later does not orphan old data.
 
 ## Alternatives rejected
 

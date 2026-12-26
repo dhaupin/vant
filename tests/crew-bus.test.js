@@ -293,8 +293,10 @@ async function main() {
 
     await test('twin buses in one process do not cross-dispatch', async () => {
         const got = [];
-        const busX = createBus({ name: 'x-node', port: PORT_C, secret: SECRET });
-        const busY = createBus({ name: 'y-node', port: PORT_C + 1, secret: SECRET });
+        // Explicit auto opt-in: this pin drives unsigned synthetic envelopes
+        // through the webhooks seam to grade twin-bus isolation.
+        const busX = createBus({ name: 'x-node', port: PORT_C, secret: SECRET, signatures: 'auto' });
+        const busY = createBus({ name: 'y-node', port: PORT_C + 1, secret: SECRET, signatures: 'auto' });
         busX.onDispatch('ping', (env) => got.push(['x', env.payload]));
         busY.onDispatch('ping', (env) => got.push(['y', env.payload]));
         // Fire the webhooks-layer event for each bus's route directly —
@@ -311,7 +313,7 @@ async function main() {
     });
 
     await test('dispatcher errors are contained', async () => {
-        const bus = createBus({ name: 'boom-node', port: PORT_C, secret: SECRET });
+        const bus = createBus({ name: 'boom-node', port: PORT_C, secret: SECRET, signatures: 'auto' });
         bus.onDispatch('explode', () => { throw new Error('handler blew up'); });
         const event = require(path.join(ROOT, 'lib/event.js'));
         event.emit('webhook:crew.explode', { webhook: 'boom-node', source: 'vant-crew', event: 'crew.explode', body: { event: 'crew.explode', from: 'peer', type: 'explode', payload: {}, ts: 1, nonce: 1 } });
@@ -321,7 +323,7 @@ async function main() {
     });
 
     await test('malformed envelopes are dropped without throwing', async () => {
-        const bus = createBus({ name: 'drop-node', port: PORT_C, secret: SECRET });
+        const bus = createBus({ name: 'drop-node', port: PORT_C, secret: SECRET, signatures: 'auto' });
         let dispatched = 0;
         bus.onDispatch('msg2', () => dispatched++);
         const event = require(path.join(ROOT, 'lib/event.js'));
@@ -382,7 +384,7 @@ async function main() {
     });
 
     await test('cross-version matrix: v(n) -> v(n) dispatches, minor diffs tolerated', async () => {
-        const bus = createBus({ name: 'ver-node', port: PORT_C, secret: SECRET });
+        const bus = createBus({ name: 'ver-node', port: PORT_C, secret: SECRET, signatures: 'auto' });
         let dispatched = [];
         bus.onDispatch('vping', (env) => dispatched.push(env.payload.n));
         const event = require(path.join(ROOT, 'lib/event.js'));
@@ -401,7 +403,7 @@ async function main() {
     });
 
     await test('cross-version matrix: future MAJOR refused loudly + mismatch event; receiver stays healthy', async () => {
-        const bus = createBus({ name: 'fut-node', port: PORT_C, secret: SECRET });
+        const bus = createBus({ name: 'fut-node', port: PORT_C, secret: SECRET, signatures: 'auto' });
         let dispatched = 0;
         bus.onDispatch('fping', () => dispatched++);
         const event = require(path.join(ROOT, 'lib/event.js'));
@@ -421,7 +423,7 @@ async function main() {
         // the receiver to v2 for this test only (guarded seam), meet it
         // with a true v1 sender, then restore. Zero (v0) is refused by the
         // validator itself: no v0 wire shape ever existed to parse.
-        const bus = createBus({ name: 'old-node', port: PORT_C, secret: SECRET });
+        const bus = createBus({ name: 'old-node', port: PORT_C, secret: SECRET, signatures: 'auto' });
         let dispatched = 0;
         bus.onDispatch('oping', () => dispatched++);
         const event = require(path.join(ROOT, 'lib/event.js'));
@@ -444,7 +446,7 @@ async function main() {
     });
 
     await test('validator treats major 0 as malformed (no v0 wire shape to parse)', async () => {
-        const bus = createBus({ name: 'zero-node', port: PORT_C, secret: SECRET });
+        const bus = createBus({ name: 'zero-node', port: PORT_C, secret: SECRET, signatures: 'auto' });
         let dispatched = 0;
         bus.onDispatch('zping', () => dispatched++);
         const event = require(path.join(ROOT, 'lib/event.js'));
@@ -455,7 +457,7 @@ async function main() {
     });
 
     await test('malformed version stamps are dropped, not guessed', async () => {
-        const bus = createBus({ name: 'badver-node', port: PORT_C, secret: SECRET });
+        const bus = createBus({ name: 'badver-node', port: PORT_C, secret: SECRET, signatures: 'auto' });
         let dispatched = 0;
         bus.onDispatch('bping', () => dispatched++);
         const event = require(path.join(ROOT, 'lib/event.js'));
@@ -476,7 +478,7 @@ async function main() {
         // scoped payload the receiver cannot access must still die — at
         // the version gate (major mismatch), and even at the same major
         // the scope gate refuses on the receiver's own resolvers.
-        const bus = createBus({ name: 'widen-node', port: PORT_C, secret: SECRET, agentId: 'widen-outsider-agent' });
+        const bus = createBus({ name: 'widen-node', port: PORT_C, secret: SECRET, agentId: 'widen-outsider-agent', signatures: 'auto' });
         let dispatched = 0;
         bus.onDispatch('wping', () => dispatched++);
         const event = require(path.join(ROOT, 'lib/event.js'));

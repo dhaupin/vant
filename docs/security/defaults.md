@@ -61,7 +61,7 @@ The VAF keys come from the config layer (`vant config set` writes the brain conf
 
 - Defaults that depend on the install. The repo default branch, branch protection and repository permissions live in GitHub, not in this tree.
 - The stealth defaults of a third-party provider. A connector sends to the endpoint in its config; the endpoint is the operator's choice.
-- A default that a boot posture overrides. `vant start` configures a sandbox, so the `gate.unconfigured` row describes standalone library use and a stock install before its first boot.
+- A default that a boot posture overrides. Boot always configures an explicit posture (including `canNetwork` from the boot scopes), so the `gate.unconfigured` row describes standalone library use only.
 
 ## The review cadence
 

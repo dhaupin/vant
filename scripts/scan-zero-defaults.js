@@ -103,25 +103,6 @@ const ALLOW = [
     { file: 'lib/event.js', key: 'max', decision: 'ok', why: 'the Math.max(1, ...) beside it fixes the floor; `|| 1` only replaces NaN' },
     { file: 'lib/tempo.js', key: 'minMs', decision: 'ok', why: 'a floor: the Math.max(1000, ...) beside it enforces the minimum' },
     { file: 'lib/resolution.js', key: 'limit', decision: 'ok', why: 'page size; the default is the documented page' },
-    // ---- deferred: 0 is a real intent and `||` swallows it (reported to PM)
-    { file: 'bin/qc.js', key: 'timeoutMs', decision: 'deferred', why: '0 would mean "no deadline"; `??` keeps it' },
-    { file: 'lib/compute.js', key: 'timeout', decision: 'deferred', why: '0 would mean "no deadline"; `??` keeps it' },
-    { file: 'lib/connectors/base.js', key: 'timeout', decision: 'deferred', why: '0 would mean "no deadline"; `??` keeps it' },
-    { file: 'lib/connectors/rust.js', key: 'timeout', decision: 'deferred', why: '0 would mean "no deadline"; `??` keeps it' },
-    { file: 'lib/connectors/sidecar.js', key: 'timeout', decision: 'deferred', why: '0 would mean "no deadline"; `??` keeps it' },
-    { file: 'lib/consensus.js', key: 'threshold', decision: 'deferred', why: 'a 0 acceptance threshold is "any vote passes"; `?? 0.51` keeps it' },
-    { file: 'lib/escrow.js', key: 'circuitTimeout', decision: 'deferred', why: '0 would mean "no circuit deadline"; `??` keeps it' },
-    { file: 'lib/escrow.js', key: 'quotaWindow', decision: 'deferred', why: '0 window is a distinct intent; `??` keeps it' },
-    { file: 'lib/event.js', key: 'maxListeners', decision: 'deferred', why: 'Node reads 0 listeners as UNLIMITED, so `|| 100` turns "no cap" into a cap' },
-    { file: 'lib/node-registry.js', key: 'timeout', decision: 'deferred', why: '0 would mean "no deadline"; `??` keeps it' },
-    { file: 'lib/sandbox.js', key: 'circuitTimeout', decision: 'deferred', why: '0 would mean "no circuit deadline"; `??` keeps it' },
-    { file: 'lib/sandbox.js', key: 'timeout', decision: 'deferred', why: '0 would mean "no deadline"; `??` keeps it' },
-    { file: 'lib/server.js', key: 'maxAge', decision: 'deferred', why: 'maxAge 0 is "do not cache"; `|| 86400` caches for a day' },
-    { file: 'lib/server.js', key: 'requestTimeout', decision: 'deferred', why: '0 would mean "no deadline"; `??` keeps it' },
-    // ---- already migrated, kept as live examples of the target shape
-    { file: 'lib/network.js', key: 'cacheTTL', decision: 'deferred', why: 'cacheTTL 0 is "do not cache"; `|| 60000` caches a minute' },
-    { file: 'lib/network.js', key: 'circuitTimeout', decision: 'deferred', why: '0 would mean "no circuit deadline"; `??` keeps it' },
-    { file: 'lib/qos.js', key: 'timeout', decision: 'deferred', why: '0 would mean "no deadline"; `??` keeps it' },
     { file: 'lib/search.js', key: 'limit', decision: 'ok', why: 'result cap held at >= 1 by Math.max(1, ...)' },
     // ---- the identifier shape (`x.ttl || DEFAULT_TTL`), same law
     { file: 'bin/changelog.js', key: 'limit', decision: 'ok', why: 'parseInt fallback floored by Math.max(1, ...)' },
@@ -130,10 +111,6 @@ const ALLOW = [
     { file: 'lib/notices.js', key: 'timeoutMs', decision: 'ok', why: 'parseInt fallback for a pull deadline' },
     { file: 'lib/settlement.js', key: 'timeoutMs', decision: 'ok', why: 'parseInt fallback inside Math.min(..., 60000)' },
     { file: 'lib/traveler.js', key: 'timeoutMs', decision: 'ok', why: 'parseInt fallback inside Math.max(..., 250)' },
-    { file: 'lib/memory.js', key: 'ttl', decision: 'deferred', why: 'ttl 0 is "no expiry from this call"; `||` restores DEFAULT_TTL' },
-    { file: 'lib/shell.js', key: 'timeout', decision: 'deferred', why: '0 would mean "no deadline"; `|| DEFAULT_TIMEOUT` restores 30s' },
-    { file: 'lib/sidecar.js', key: 'startTimeout', decision: 'deferred', why: '0 would mean "no start deadline"; `||` restores START_TIMEOUT' },
-    { file: 'lib/sudo.js', key: 'ttl', decision: 'deferred', why: 'a 0 sudo ttl means "expired at once"; `|| policy.maxTTL` extends the grant' },
 ];
 
 const IDENT = /[A-Za-z_$][\w$]*/g;

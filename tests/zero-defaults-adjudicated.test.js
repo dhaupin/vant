@@ -17,9 +17,9 @@
  *   mcp traveler-ledger limit                  "give me the count, no ids"
  *
  * All ten are presence checks now (`??`) and their deferred rows are retired.
- * The rows that STAY deferred are the deadline family (`timeout || 30000`):
- * honouring a 0 there removes the bound, which is the unsafe direction, so the
- * default is right and the row says so.
+ * The deadline/threshold/ttl rows that stayed deferred after T1022 were also
+ * converted to `??` in the known-gaps wave (T1129), so a caller's deliberate 0
+ * is kept there too and the deferred list is empty.
  *
  * DISCRIMINATION (measured on the pre-fix modules: 7 of 10 fail there): Z1-Z6
  * each answer the default instead of the zero, and Z7 is a SHAPE guard (the

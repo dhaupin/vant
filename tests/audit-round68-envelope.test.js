@@ -60,7 +60,9 @@ function makeBus(opts = {}) {
     const n = ++seq;
     const name = 'r68-recv-' + n;
     const b = bus.createBus();
-    b.configure({ name, port: 39000 + n, secret: 'shared-secret', agentId: opts.agentId || 'a-1' });
+    // Explicit auto opt-in: these pins drive unsigned synthetic envelopes
+    // through the intake seam to grade peer registration and scope handling.
+    b.configure({ name, port: 39000 + n, secret: 'shared-secret', agentId: opts.agentId || 'a-1', signatures: 'auto' });
     for (const peer of opts.peers || []) {
         b.registerNode({ name: peer, url: 'http://127.0.0.1:' + (39900 + n), secret: 'shared-secret' });
     }

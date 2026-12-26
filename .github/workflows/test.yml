@@ -886,8 +886,8 @@ jobs:
   # (vant#540) `--omit=dev --audit-level=high` (the ci job) owns what SHIPS; this
   # owns what BUILDS it. A compromised build tool runs with repo credentials and
   # rewrites the artifact, so the chain that produces it stops being the one
-  # surface nobody audits. REPORTED, not blocking - `--strict` is the mode that
-  # turns a dev advisory into a verdict, and the pin proves it.
+  # surface nobody audits. BLOCKING: the strict census exits 1 on any dev
+  # advisory at or above moderate, and the pin proves it.
   audit-dev:
     if: github.event_name != 'schedule' || github.event.schedule == '0 0 * * 0'
     runs-on: ubuntu-latest
@@ -906,8 +906,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Dev-chain census (reported)
-        run: node scripts/audit-deps.js --dev
+      - name: Dev-chain census (strict, blocking)
+        run: npm run audit:dev:strict
 
       - name: New dependencies print their provenance (pull requests)
         if: github.event_name == 'pull_request'
