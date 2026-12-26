@@ -4180,6 +4180,13 @@ Laws:
 - **A route fix carries its parity set.** Changing a relay surface string moves the dashboard caps, the solo caps, the `vant-dashboard` and `vant-relay` crashtest packs, and the relay README in one commit. A one-sided edit turns CI red.
 - **Read the live run before trusting the handler shape.** Driving the local stack showed the 200 SPA HTML on `GET /api/r/relay` and the untyped keyless 503; neither was visible in the unit tests before the probe.
 
+## Discovery: 2026-12-26 - the pod DNS guard read every IPv6 tail as IPv4 (T1127-VANT-3RET3)
+
+`lib/network.js` `_embeddedIPv4()` decoded the last 32 bits of ANY IPv6 literal as an IPv4 address. A public AAAA answer whose low hextets spelled an internal IPv4 was refused as internal: httpbin.org's `2600:1f18:2da1:d400:5c03:f07e:e0be:7edd` became `224.190.126.221` (multicast) and `_ipRefused()` blocked the hop. The decoder now parses all eight groups (dotted tail included) and returns an embedded IPv4 only for the prefixes that actually embed one: v4-mapped `::ffff:0:0/96`, v4-compatible `::/96`, v4-translated `::ffff:0:0:0/96`, and NAT64 `64:ff9b::/96`. Same parser shape as `web/kit/contracts/relay-contract.js` `embeddedIpv4()`. `isPrivateLanIP()` grades the literal before the embedded address so `::1` stays LAN loopback while `::` stays out.
+
+Laws:
+- **Only an embedding prefix embeds an IPv4 address.** Public IPv6 low bits are not an IPv4 endpoint; never judge an IPv6 literal by its last two hextets alone. Parse the prefix, or return no embedded address.
+- **A decoder change keeps the LAN carve-out.** `::` and `::1` decode through `::/96` to `0.0.0.0/0.0.0.1`; the `0.0.0.0/8` non-LAN pattern must not erase `::1`'s LAN membership.
 ## Discovery: 2026-12-26 - relay edge guards and caps CORS across the three flavors (T1088-VANT-C7R2E)
 
 Testing the pod <-> relay <-> dashboard seams found three parity gaps. The dashboard hop already refused redirects and local host names; the solo hop and SSE stream did not, so a public origin could answer 3xx to http, loopback or metadata past the origin check, and `localhost`, `*.localhost` and single-label hosts passed before the fetch. The solo edge now shares one `web/relay/functions/lib/host-guard.ts` helper across both doors, sends `redirect: "manual"` on both fetches and refuses 3xx answers (typed `E_RELAY_UPST` on the hop, 502 on the stream). The solo hop also reads its body through a streamed 1 MiB cap that cancels the request once crossed, and answers a fetch failure with a fixed sentence. Both the solo and dashboard hops now read the upstream answer under the 512 KiB cap while it streams and cancel the stream on overflow, instead of reading `up.text()` whole first.
