@@ -11,12 +11,12 @@
         "test": "vitest run"
     },
     "dependencies": {
-        "@base-ui/react": "1.9.0",
-        "@creadev.org/qos": "0.3.5",
-        "@creadev.org/security": "0.3.5",
-        "@tanstack/react-query": "5.108.8",
+        "@base-ui/react": "1.10.0",
+        "@creadev.org/qos": "0.6.0",
+        "@creadev.org/security": "0.4.0",
+        "@tanstack/react-query": "5.108.9",
         "@tanstack/react-router": "1.171.0",
-        "lucide-react": "1.94.0",
+        "lucide-react": "1.95.0",
         "qrcode.react": "4.2.0",
         "react": "19.3.1",
         "react-dom": "19.3.1",
@@ -26,10 +26,10 @@
         "@tailwindcss/vite": "4.3.5",
         "@types/react": "19.3.4",
         "@types/react-dom": "19.3.0",
-        "@vitejs/plugin-react": "6.3.1",
+        "@vitejs/plugin-react": "6.4.0",
         "tailwindcss": "4.3.5",
         "typescript": "7.1.2",
-        "vite": "8.4.4",
+        "vite": "8.4.5",
         "vitest": "5.1.2"
     },
     "__supplyChainPolicy": {
