@@ -1,7 +1,7 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 242,
+  "_headingCount": 243,
   "entries": [
     {
       "kind": "release",
@@ -23,6 +23,18 @@
             "The stream and 404 relay responses carry `x-content-type-options: nosniff` and `referrer-policy: no-referrer`, as the README states.",
             "`scripts/pilot-two-relays.js` gives its child pods `VANT_TOOL_TIER=all`, so `npm run pilot:relay` passes with the default tool tier. The operator-seat comments now say the allowlist includes the Security page's bounded `vant_sudo_*` controls."
           ]
+        }
+      ]
+    },
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the pin that measured the clock, and a failure detail that named nothing",
+      "sections": [
+        {
+          "name": "Round 357: a CI-red shard, a timing pin, and a smoke detail that hid the reason (T1081-VANT-88HPR)",
+          "items": []
         }
       ]
     },

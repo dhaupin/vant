@@ -4198,3 +4198,31 @@ Fix: `404`/`410` on the read is the verdict `PR-GONE` (exit 0, "nothing to gate"
 - **A lane keyed on a number from an EARLIER event must tolerate that number being reused or closed.** `workflow_run` payloads are snapshots; the world moves between the run and the reconcile. Treat "gone" as a verdict, never an error - the same rule as `E_NOT_FOUND` mapping to 404 rather than 500.
 - **Grade a CLI gate with a fake `gh` on `PATH`.** The pins (`tests/security-update-gate-cli.test.js`) put a shell script named `gh` first on `PATH` and select the answer by PR number, so the REAL exit-code path runs with no network and no token. Two traps met while writing it: a `case` statement matches the FIRST pattern, so `*pulls/777/files*` must precede `*pulls/777*` (otherwise the files call returns the PR object and `classify` throws on `.map`), and a minimal PR fixture must carry `base.ref` + `labels` or `classify` throws at its own line 80 - which reads as "the control case is broken" rather than "the fixture is thin".
 - **A release commit deserves a CI read, not just a green wall in your head.** The local wall says nothing about the six lanes that only run on `main` (`dependabot security automerge` is one of them). Two anonymous API calls - `/actions/runs?per_page=8` then `/actions/runs/<id>/jobs` - name the failing lane and step without a token.
+
+## Discovery: 2026-12-21 - Round 357 (the shard was red, the wall was green, and the detail named the weather)
+
+`sweep (4)` failed on `a68f73a` while that exact tree's serial wall ran **892 passed / 0 failed**. `node tests/run-all.js --shard=4/6` reproduced it in 3 minutes:
+
+```
+✗ messaging-envelope.test.js  ✗ fresh ts per make (the two differ or match within the same ms)
+```
+
+### The pin asserted an accident, not a property
+The assertion was `JSON.stringify({ts:a.ts,...}) === JSON.stringify({ts:b.ts,...})` - it required two `makeEnvelope()` calls to carry the SAME millisecond. On a loaded runner the tick is straddled and the pin fails with nothing wrong in the product (its own label admitted the ambiguity: "the two differ or match within the same ms"). Deterministic replacement: stub `Date.now` to a fixed sequence and assert each make reads the clock ONCE (`first.ts === n-1 && second.ts === n`), plus a separate nonce/prefix parity pin. Verified the product really is fresh-per-call by stubbing the clock and watching `1001, 1002`.
+
+**Law: a pin whose label contains "or" is usually two pins, one of which cannot be asserted.** Split it. And a pin that reads the wall clock must either bracket the call (`t0 <= ts <= t1`) or stub the clock - never compare two live reads to each other.
+
+### A failure detail that names the advisory instead of the failure
+`classifySmokeExit` (tests/ci.js) reported `(result.err || result.out).slice(0,300)`. A bin's FIRST stderr line is the one-time `[config] Sandbox not configured; allowing by default` advisory, so a red seed printed:
+
+```
+✗ smoke:build-test: [config] Sandbox not configured; allowing by default...
+```
+
+- a detail that says nothing. It now joins the first stderr line with the LAST three stdout lines, where `Results: N passed, 1 failed` and the failing check's name live. A failure detail must name the failure, not the weather.
+
+### Still open, and named as such
+The intermittent `smoke:build-test` non-zero exit (seen ~1 in 3 during a window when a wall AND a shard were running in the same tree; never reproduces standalone - 11 clean runs afterwards). It is recorded in `labs/TASKS.md` as open, not fixed: chasing it without a reproduction is how a real cause gets papered over. The next sighting now carries its verdict line.
+
+### Serial wall vs shard wall
+A serially-green tree can carry a shard-red flake, because a shard runs the same suites under more contention. For a release tip, run the SHARD that CI runs (`--shard=N/6`), not only the serial wall - 3 minutes instead of 18, and it is the lane that gates.

@@ -24,6 +24,23 @@ Relay edge:
 
 Pins: `web/relay/test/capabilities.test.ts` (wrong methods answer 405 with `Allow`; enabled-without-key answers 503 `E_RELAY_GATE_REQUIRED` on hops and streams), `tests/relay-parity.test.js` (19/19), `web/home/test/walk.test.mjs` (npm stop and Learn row).
 
+## [0.8.6] - the pin that measured the clock, and a failure detail that named nothing
+
+### Round 357: a CI-red shard, a timing pin, and a smoke detail that hid the reason (T1081-VANT-88HPR)
+
+`sweep (4)` went red on `a68f73a` while the same tree's serial wall was green (892/0). Two test-infrastructure defects, both reproduced locally:
+
+```
+node tests/run-all.js --shard=4/6
+  ✗ messaging-envelope.test.js  ✗ fresh ts per make (the two differ or match within the same ms)
+```
+
+1. **A pin that asserted an accident of the machine.** The pin required two `makeEnvelope()` calls to carry the SAME `ts` - i.e. both `Date.now()` reads inside one millisecond. On a loaded runner (and on a coarse-clock CI box) the tick is straddled and the pin fails, while nothing about the product changed. It now stubs the clock to a known sequence and asserts the real property - each make reads the clock once and never a module-load constant - so it is deterministic on any machine, plus a separate nonce/prefix parity pin.
+
+2. **A smoke failure whose detail named the advisory, not the failure.** `classifySmokeExit` reported the HEAD of stderr, and a battery prints its first-run "[config] Sandbox not configured" advisory there, so a red seed read `✗ smoke:build-test: [config] Sandbox not configured...` - a failure detail that says nothing about the failure. It now joins the head with the LAST lines of stdout, where the verdict sits.
+
+Pins: `messaging-envelope` (36, deterministic) - verified by stubbing `Date.now` and watching the product answer a fresh stamp per call; `ci-smoke-verdict` 9, `ci-seed` 5 unchanged.
+
 ## [0.8.6] - the lane that went red for a PR that was already gone
 
 ### Round 356: a vanished dependabot PR failed the security auto-merge lane (T1080-VANT-36QRM)
