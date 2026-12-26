@@ -144,8 +144,8 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@typescript-eslint/eslint-plugin": "8.76.0",
-    "@typescript-eslint/parser": "8.76.0",
+    "@typescript-eslint/eslint-plugin": "8.77.0",
+    "@typescript-eslint/parser": "8.77.0",
     "crashtest": "1.4.0",
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "7.1.1",
@@ -153,9 +153,9 @@
     "govstruct": "1.2.0",
     "memstruct": "^1.0.0",
     "monoforge": "^1.2.1",
-    "packstruct": "^1.1.5",
-    "poststruct": "^1.6.0",
-    "typescript": "5.8.3"
+    "packstruct": "^1.2.0",
+    "poststruct": "^1.7.0",
+    "typescript": "5.9.3"
   },
   "main": "index.js",
   "directories": {
