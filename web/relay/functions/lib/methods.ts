@@ -14,7 +14,13 @@ export function methods(
         return Promise.resolve(
             new Response(JSON.stringify({ error: "E_METHOD_NOT_ALLOWED", allow }), {
                 status: 405,
-                headers: { "Content-Type": "application/json", Allow: allow },
+                headers: {
+                    "Content-Type": "application/json",
+                    Allow: allow,
+                    "X-Content-Type-Options": "nosniff",
+                    "Referrer-Policy": "no-referrer",
+                    "Cache-Control": "no-store",
+                },
             }),
         );
     };

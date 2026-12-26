@@ -657,7 +657,24 @@ function makeFakeD1() {
                 return { changes: before - db.endpoints.length };
             }
             if (low.includes('select value from status_meta')) return { first: db.meta.has(args[0]) ? { value: db.meta.get(args[0]) } : null };
-            if (low.includes('into status_meta')) { db.meta.set(args[0], args[1]); return { changes: 1 }; }
+            if (low.includes('delete from status_meta')) {
+                const [key, value] = args;
+                if (!db.meta.has(key) || (args.length > 1 && db.meta.get(key) !== value)) return { changes: 0 };
+                db.meta.delete(key);
+                return { changes: 1 };
+            }
+            if (low.includes('into status_meta')) {
+                const [key, value, cutoff] = args;
+                // The sweep claim is a conditional upsert (WHERE value < cutoff):
+                // a live claim must answer changes=0, a stale/absent one succeeds.
+                if (low.includes('where status_meta.value <')) {
+                    if (!db.meta.has(key)) { db.meta.set(key, value); return { changes: 1 }; }
+                    if (String(db.meta.get(key)) < String(cutoff)) { db.meta.set(key, value); return { changes: 1 }; }
+                    return { changes: 0 };
+                }
+                db.meta.set(key, value);
+                return { changes: 1 };
+            }
             if (low.includes('update status_alerts set active = 0')) {
                 let ch = 0;
                 for (const a of db.alerts) { if (a.active === 1) { a.active = 0; a.cleared_at = args[0]; ch++; } }
@@ -2307,6 +2324,22 @@ function checkVerdictRows(packName, verdicts) {
         if (!(p.name in EXPECTED)) {
             check(`${p.name} is in the EXPECTED table`, false, 'shipped pack has no expected-verdict row — add its honest rows (the gate is whitelist-driven on top of this)');
         }
+    }
+
+    // The home site wire arm rides makeFakeD1; keep its status_meta claim SQL
+    // honest (conditional upsert + value-matched DELETE), or a future cold
+    // sweep check would measure a fake that always wins the slot.
+    {
+        const db = makeFakeD1();
+        const claim = async (value, cutoff) => (await db.prepare('INSERT INTO status_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value WHERE status_meta.value < ?').bind('sweep_claim', value, cutoff).run()).meta.changes;
+        const release = async (value) => (await db.prepare('DELETE FROM status_meta WHERE key = ? AND value = ?').bind('sweep_claim', value).run()).meta.changes;
+        const claimOk = (await claim('2026-01-01T10:00:00.000Z', '2026-01-01T09:58:00.000Z')) === 1
+            && (await claim('2026-01-01T10:00:05.000Z', '2026-01-01T09:58:05.000Z')) === 0;
+        const takeoverOk = (await claim('2026-01-01T10:10:00.000Z', '2026-01-01T10:08:00.000Z')) === 1;
+        const releaseOk = (await release('2026-01-01T10:00:00.000Z')) === 0
+            && (await release('2026-01-01T10:10:00.000Z')) === 1
+            && (await db.prepare('SELECT value FROM status_meta WHERE key = ?').bind('sweep_claim').first()) === null;
+        check('site-wire fake D1 honors the sweep claim upsert and value-matched release', claimOk && takeoverOk && releaseOk, 'conditional sweep_claim semantics drifted');
     }
 
     // --- run every pack against the real sandbox routes

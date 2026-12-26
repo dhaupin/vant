@@ -10,6 +10,46 @@
       "title": "product links everywhere and typed relay edge errors",
       "sections": [
         {
+          "name": "Round 366: home XSS/status and CI gate truth (T1087-VANT-K1EFX)",
+          "items": [
+            "Home `/changelog` `esc()` escaped angle brackets but not quotes, and its markdown-link regex accepted quotes and non-http(s) schemes inside `href`. The renderer now escapes both quotes and allowlists only absolute `http`/`https` URLs, including an entity-aware link pass. Home `/audit` now renders non-http(s) `sourceHref` values as plain text, matching the kit gate.",
+            "Public status `maybeSweep` used a read-then-run check, so concurrent cold requests could run duplicate sweeps. It now takes an atomic D1 claim in `status_meta` (stale-claim takeover after 120 s), re-checks `last_sweep`, releases the claim in `finally`, and coalesces concurrent callers. Probe timeout timers clear in `finally`.",
+            "CI's `web-relay` job now runs `npm --prefix web/relay run test`; the `crashtest-base` grader overlays the PR's `web/` tree so Functions/pack boundaries are graded against PR code. `check-issue-refs` now scans `web/`, `packs/`, `.github/` and living root docs (baseline refreshed to 204 refs), and `check-claims-tests` skips nested `node_modules` trees. The stale `AGENTS.md` claim that CI does not build relay/dashboard is fixed."
+          ]
+        },
+        {
+          "name": "Round 365: pod core, service, and identity ledger barrage fixes (T1086-VANT-8WPRH)",
+          "items": [
+            "Critical guest escalation closed: `vant_boot_init`/`vant_boot_reset` (which could grant `admin`/`exec`), `compute_invoke`/`compute_eval` and their aliases, brain backup/restore, `vant_sync_pushAll`/`vant_sync_pullAny`/`vant_sync_rebase`, remote provider add/remove, and `escrow_create`/`escrow_hold`/`escrow_release`/workspace spend recording are now operator-only in both `GUEST_AUTHORITY_TOOLS` and their `lib/mcp.js` handlers. `api.startMCP()` now enforces `mcp.requireKey` on `/mcp/exec` with the shared key (`x-api-key` or `Authorization: Bearer`); identity tokens (guest, operator seat, habitat) are refused on that REST face because it has no guest, seat, or RLS context, while the MCP door still accepts them with their limits. `vant_call` is one hop only on every face and re-runs the guest gate, so deep nesting cannot bypass hidden-tool or role checks. CLI command lookup uses own properties.",
+            "Guest and operator-seat ledgers now take per-brain locks around issue/verify/revoke and reload fresh state inside the lock, so concurrent revocations cannot be lost. Corrupt, unreadable, or malformed-row ledgers (including a bad guest `tools` allowlist or a null seat row) refuse with typed errors (`E_GUESTS_LEDGER_CORRUPT`/`UNREADABLE`, `E_OPERATOR_SEATS_LEDGER_CORRUPT`/`UNREADABLE`) and keep evidence copies instead of overwriting with an empty roster or throwing a raw TypeError.",
+            "Webhook `rotate()` scrubs the retiring route secret from `sealKeys`, so the seal lane expires it with the overlap window. `sync.rebase` now runs pull/push remote-rewrite guards, supports `force`/override, records tips, and rejects prototype-chain provider names; `vant_sync_rebase` forwards `force`. S3 GET reads keep the abort timer/signal through body consumption with a 32 MiB cap; `refLike` rejects empty, `.`, and `..` segments.",
+            "BrainStorage refuses symlink escape on read/write/list/query and gates `has()` through its read check and isolation; Cache enforces `maxPools` at zero/lowered settings and refuses non-JSON values typed; snapshot manifest rows validate before restore/delete (id/label/createdAt, traversal/absolute/NUL paths, duplicates). Encrypt normalizes and validates 8..64-byte salts across `encrypt`/`sealLane`/`nonceUsage`; VAF path/file checks require strings (including falsy non-strings) and enforce `required`; `checkStackHealth()` walks each stacked brain in its own active context and awaits async brain health."
+          ]
+        },
+        {
+          "name": "Round 364: relay and dashboard barrage fixes (T1085-VANT-NY5SH)",
+          "items": [
+            "Pod relay: `_travelerShapeRel` now matches the full kit structural law (`av`, `signers`, 512 KiB slots, 512 steps, seq); the ride nonce table checks membership before eviction and fails closed when 4,096 live nonces fill; hop forwards 4xx/5xx answers raw and caps outbound answers at 512 KiB (UTF-8 bytes); `relay.sync` refuses batches over 64 before any door call; and the pod bridge stops a batch on in-band door refusals (`isError`, `ok:false`, truncated) with `E_RIDE_DISPATCH`, matching the dashboard relay.",
+            "Solo relay: adds a bounded per-isolate per-IP pre-auth budget (`VANT_EDGE_RATE_PER_MIN`, default 120/min, 429 `E_EDGE_THROTTLED` with `Retry-After` and bounded buckets), links client aborts to outbound hop/stream fetches with cleanup, cancels discarded upstream bodies on redirect and non-2xx answers, refuses present malformed seals with 401 and forwards only validated complete seals, and adds `nosniff`/`no-referrer`/`no-store` to 405 responses.",
+            "Dashboard relay: in-band pod refusals (`result.isError`, `result.ok:false`, truncated markers) now fail the call and stop the family with `E_RELAY_UPST`; `relay.sync` over 64 refuses before fetch; hops send `x-relay-forward` HMAC; malformed seals refuse 401; posture-off 404 is JSON with nosniff/no-referrer. The bridge refuses pod 3xx with 502 `E_BRIDGE_UNREACHABLE`, refuses redirects on guest and operator seat verification with a 1 MiB answer cap, enforces the 1 MiB cap on `/api/mcp/exec`, adds a same-origin/JSON guard (`E_CROSS_ORIGIN` 403, `E_JSON_REQUIRED` 415) on every cookie-authenticated mutation, including the relay browser lane and auth routes, clears the fallback property cookie on both sign-out paths, and ships an enforcing dashboard CSP."
+          ]
+        },
+        {
+          "name": "Round 363: pod hop path guards and fixed error sentence match the edges (T1084-VANT-CR1VG)",
+          "items": [
+            "`_dispatchHop` in `lib/api.js` checked only for a leading `/` and no `..` in the path. It accepted paths over 512 characters, paths with control characters, and scheme-relative paths such as `//evil.example/x`, then called `network.fetch`. Both edges refused those shapes before any fetch with `E_RELAY_BAD_PATH`. The pod guard now applies the same 512-character cap and control-character scan, and resolves `new URL(path, base)` to check that the joined URL keeps the guarded origin.",
+            "A pod hop fetch failure echoed raw error text in the ack (`upstream unreachable: getaddrinfo ENOTFOUND ...`), while the solo and dashboard hops now answer a fixed sentence. Both pod catch branches now answer `The hop target could not be reached.` with `E_RELAY_UPST`."
+          ]
+        },
+        {
+          "name": "Round 362: relay.sync batches work on the pod and malformed entries refuse typed (T1083-VANT-T2B9H)",
+          "items": [
+            "The pod bridge guard (`lib/api.js` `relay.sync`) required top-level string `name` and `content`, so a valid batched `{ entries: [{ name, content }] }` payload was refused `E_RIDE_DECODE` before any door call. The guard's own error message promised `{ entries: [..] }`, the translator already looped the batch, and the dashboard relay accepted the same batch.",
+            "When a payload carried valid top-level `name` and `content` plus a malformed `entries` array such as `[null]`, both faces selected `entries` and crashed on `en.name`. The pod webhook answered `E_DISPATCH` with a TypeError message in the reply; the dashboard handler rejected with a bare 500.",
+            "Both guards now validate the shape they will use: either one `{ name, content }` or a non-empty `{ entries: [...] }` batch where every entry is an object with string `name` and `content`. An empty `entries` array falls back to the single shape, matching the translator. A malformed batch refuses before any door call: the pod answers `E_RIDE_DECODE` inside the 200 ack, and the dashboard answers `E_RELAY_NEEDS_ENVELOPE`."
+          ]
+        },
+        {
           "name": "Round 361: solo stream bound and dashboard bridge answer guard (T1082-VANT-PAMJV)",
           "items": [
             "`GET /api/r/events` opened an upstream SSE fetch for every request that passed the gate, with no cap on live streams per isolate. A holder of the gate key could open an unbounded number of long-lived upstream connections, while `POST /api/r/relay` was bounded at 16 in flight plus 64 waiting.",

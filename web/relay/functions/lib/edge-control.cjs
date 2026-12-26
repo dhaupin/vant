@@ -16,6 +16,11 @@
  *     maxStreams run at once and the next stream is REFUSED (drop-new,
  *     no queue). A stream holds its slot until it ends, errors, or the
  *     client cancels.
+ *   - a small per-isolate, per-client-IP fixed-window request budget that
+ *     runs BEFORE body reads and HMAC work on the relay and stream doors.
+ *     Its map is bounded (old expired windows are pruned, then the oldest
+ *     live bucket is evicted) so a spray of client addresses cannot grow
+ *     memory without limit.
  *   - `retryAfterSec` is the honest retry hint for the refusal.
  *   - `hmacHex` is the forward credential: HMAC-SHA256 over the exact
  *     forward request (method, origin, path, body). The edge sends the
@@ -40,10 +45,17 @@ const LIMITS = Object.freeze({
 });
 
 const CODE_QUEUE_FULL = 'E_RELAY_QUEUE_FULL';
+const CODE_EDGE_THROTTLED = 'E_EDGE_THROTTLED';
 
 const STREAM_LIMITS = Object.freeze({
     maxStreams: 16,
     retryAfterSec: 1
+});
+
+// Fixed-window request budget. Defaults match the dashboard edge's rateGate.
+const RATE_LIMITS = Object.freeze({
+    perMinuteDefault: 120,
+    bucketCap: 5000
 });
 
 let _inFlight = 0;
@@ -55,6 +67,10 @@ let _streamsInFlight = 0;
 let _streamsAccepted = 0;
 let _streamsRefused = 0;
 let _streamsCompleted = 0;
+let _rateChecked = 0;
+let _rateRefused = 0;
+let _rateNow = null;
+const _rateBuckets = new Map();
 
 /** One token. `release` is idempotent and hands the slot to the next waiter. */
 function _slot() {
@@ -140,6 +156,64 @@ function acquireStream(limits = STREAM_LIMITS) {
     };
 }
 
+/** Strict positive integer or the default. Bad values never disable the gate. */
+function _perMinute(env) {
+    const raw = env && env.VANT_EDGE_RATE_PER_MIN;
+    const s = typeof raw === 'number' ? String(raw) : (typeof raw === 'string' ? raw.trim() : '');
+    if (!/^\d+$/.test(s)) return RATE_LIMITS.perMinuteDefault;
+    const n = Number(s);
+    return Number.isSafeInteger(n) && n > 0 ? n : RATE_LIMITS.perMinuteDefault;
+}
+
+/**
+ * Spend one request from the per-client-IP fixed-window budget.
+ * @param {object} env - Pages env (reads VANT_EDGE_RATE_PER_MIN)
+ * @param {string} ip - CF-Connecting-IP or 'local' when the header is absent
+ * @param {number} [nowMs] - test seam; defaults to the edge clock, then Date.now()
+ * @returns {null | {ok:false, code:string, retryAfterSeconds:number}}
+ */
+function checkRequestBudget(env, ip, nowMs) {
+    const limit = _perMinute(env);
+    const now = (typeof nowMs === 'number' && Number.isFinite(nowMs))
+        ? nowMs
+        : (_rateNow ? _rateNow() : Date.now());
+    const window = Math.floor(now / 60000);
+    const key = (typeof ip === 'string' && ip.length) ? ip : 'local';
+    if (!_rateBuckets.has(key) && _rateBuckets.size >= RATE_LIMITS.bucketCap) {
+        for (const [bucketKey, bucket] of _rateBuckets) {
+            if (bucket.window !== window) _rateBuckets.delete(bucketKey);
+        }
+        if (_rateBuckets.size >= RATE_LIMITS.bucketCap) {
+            const oldest = _rateBuckets.keys().next().value;
+            if (oldest !== undefined) _rateBuckets.delete(oldest);
+        }
+    }
+    const bucket = _rateBuckets.get(key);
+    _rateChecked++;
+    if (!bucket || bucket.window !== window) {
+        // Delete before set so a fresh window moves the key to the newest
+        // eviction slot instead of keeping its original insertion order.
+        if (bucket) _rateBuckets.delete(key);
+        _rateBuckets.set(key, { window, count: 1 });
+        return null;
+    }
+    bucket.count++;
+    if (bucket.count > limit) {
+        _rateRefused++;
+        return {
+            ok: false,
+            code: CODE_EDGE_THROTTLED,
+            retryAfterSeconds: Math.max(1, Math.ceil(((window + 1) * 60000 - now) / 1000))
+        };
+    }
+    return null;
+}
+
+/** Test seam only: inject a clock for the fixed-window budget. */
+function setRateClock(fn) {
+    _rateNow = typeof fn === 'function' ? fn : null;
+}
+
 /** Operator-facing counters. No secret, no body, no client identity. */
 function stats() {
     return {
@@ -153,7 +227,11 @@ function stats() {
         streamsAccepted: _streamsAccepted,
         streamsRefused: _streamsRefused,
         streamsCompleted: _streamsCompleted,
-        streamLimits: STREAM_LIMITS
+        streamLimits: STREAM_LIMITS,
+        rateChecked: _rateChecked,
+        rateRefused: _rateRefused,
+        rateBuckets: _rateBuckets.size,
+        rateLimits: RATE_LIMITS
     };
 }
 
@@ -169,6 +247,10 @@ function reset() {
     _streamsAccepted = 0;
     _streamsRefused = 0;
     _streamsCompleted = 0;
+    _rateChecked = 0;
+    _rateRefused = 0;
+    _rateBuckets.clear();
+    _rateNow = null;
 }
 
 /**
@@ -191,4 +273,9 @@ async function hmacHex(secret, message) {
     return [...new Uint8Array(mac)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-module.exports = { LIMITS, STREAM_LIMITS, CODE_QUEUE_FULL, acquire, acquireStream, stats, reset, hmacHex };
+module.exports = {
+    LIMITS, STREAM_LIMITS, RATE_LIMITS,
+    CODE_QUEUE_FULL, CODE_EDGE_THROTTLED,
+    acquire, acquireStream, checkRequestBudget, setRateClock,
+    stats, reset, hmacHex
+};

@@ -64,6 +64,11 @@ const SYSTEM = { system: true }; // system-initiated transport: the per-call san
             res.end(JSON.stringify({ refusal: 'duplicate' }));
             return;
         }
+        if (url === '/allow500') {
+            res.writeHead(500, { 'Content-Type': 'text/plain' });
+            res.end('upstream error body');
+            return;
+        }
         if (url === '/text') {
             res.writeHead(200, { 'Content-Type': 'text/plain' });
             res.end('plain text body');
@@ -208,6 +213,45 @@ const SYSTEM = { system: true }; // system-initiated transport: the per-call san
     c2ok = !!(c2.resolved && /duplicate/.test(c2.resolved));
     report('C2 allowStatus still resolves the opted-in body (control)', c2ok,
         c2.error ? 'THREW ' + c2.error.code + ' ' + c2.error.message : String(c2.resolved).slice(0, 60));
+
+    // ------------------------------------------------------------------ N5 ---
+    // An allowed 5xx still resolves its body (the allowStatus promise) but
+    // counts against the peer's circuit like any other 5xx. Before the fix the
+    // resolved fetch called recordSuccess for every allowStatus answer, so a
+    // peer returning 500 repeatedly never opened the circuit.
+    const threshold = Number(network.CONFIG.CIRCUIT_THRESHOLD) || 3;
+    const allow500Opts = { cache: false, circuit: true, allowStatus: [500], ...SYSTEM };
+    network.resetCircuit(base + '/allow500');
+    const allowed5xx = [];
+    for (let i = 0; i < threshold; i++) {
+        allowed5xx.push(await rejects(() => network.fetch(base + '/allow500', allow500Opts)));
+    }
+    const allowed5xxBodiesOk = allowed5xx.every((r) => !r.error && r.resolved === 'upstream error body');
+    const afterAllowed5xx = await rejects(() => network.fetch(base + '/allow500', allow500Opts));
+    const openedErr = afterAllowed5xx.error || {};
+    report('N5 allowed 5xx resolves its body but still opens the circuit after the failure threshold',
+        allowed5xxBodiesOk && !afterAllowed5xx.resolved && openedErr.code === 'NETWORK_CIRCUIT_OPEN',
+        JSON.stringify({
+            bodiesOk: allowed5xxBodiesOk,
+            probe: afterAllowed5xx.resolved ? 'RESOLVED' : openedErr.code,
+            threshold
+        }));
+
+    // ------------------------------------------------------------------ C4 ---
+    // Control: an allowed 4xx is a domain answer, not a peer failure. After
+    // more than the failure threshold of allowed 409s the circuit stays closed
+    // and the next request on the origin still resolves.
+    network.resetCircuit(base + '/409');
+    let allowed4xxOk = true;
+    for (let i = 0; i < threshold + 1; i++) {
+        const r = await rejects(() => network.fetch(base + '/409', { cache: false, circuit: true, allowStatus: [409], ...SYSTEM }));
+        if (r.error || !r.resolved || !/duplicate/.test(r.resolved)) allowed4xxOk = false;
+    }
+    const afterAllowed4xx = await rejects(() => network.fetch(base + '/text', { cache: false, circuit: true, ...SYSTEM }));
+    report('C4 allowed 4xx answers stay circuit success (control)',
+        allowed4xxOk && !afterAllowed4xx.error && afterAllowed4xx.resolved === 'plain text body',
+        JSON.stringify({ allowed4xxOk, probe: afterAllowed4xx.error ? afterAllowed4xx.error.code : 'ok' }));
+    network.resetCircuit(base + '/');
 
     // ------------------------------------------------------------------ C3 ---
     // Control: a clean 2xx still returns its body, and a GET is still cached.

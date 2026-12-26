@@ -1987,10 +1987,23 @@ function makeFakeD1() {
                 return { changes: before - db.endpoints.length };
             }
             if (low.includes('select value from status_meta')) return { first: db.meta.has(args[0]) ? { value: db.meta.get(args[0]) } : null };
-            if (low.includes('into status_meta')) {
+            if (low.includes('delete from status_meta')) {
                 const [key, value] = args;
+                if (!db.meta.has(key) || (args.length > 1 && db.meta.get(key) !== value)) return { changes: 0 };
+                db.meta.delete(key);
+                return { changes: 1 };
+            }
+            if (low.includes('into status_meta')) {
+                const [key, value, cutoff] = args;
+                // The sweep claim is a conditional upsert (WHERE value < cutoff):
+                // a live claim must answer changes=0, a stale/absent one succeeds.
+                if (low.includes('where status_meta.value <')) {
+                    if (!db.meta.has(key)) { db.meta.set(key, value); return { changes: 1 }; }
+                    if (String(db.meta.get(key)) < String(cutoff)) { db.meta.set(key, value); return { changes: 1 }; }
+                    return { changes: 0 };
+                }
                 db.meta.set(key, value);
-                return { changes: db.meta.has(key) ? 1 : 1 };
+                return { changes: 1 };
             }
             if (low.includes('update status_alerts set active = 0')) {
                 let ch = 0;

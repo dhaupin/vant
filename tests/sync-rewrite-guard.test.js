@@ -42,6 +42,7 @@ const sync = require(path.join(ROOT, 'lib', 'sync'));
 const A = 'a'.repeat(40);   // last accepted tip
 const B = 'b'.repeat(40);   // a local/ahead commit
 const C = 'c'.repeat(40);   // an unseen remote tip
+const D = 'd'.repeat(40);   // a second unseen remote tip
 const Z = '0'.repeat(40);   // an older remote tip (the rewind target)
 
 let pass = 0, fail = 0;
@@ -214,6 +215,51 @@ section('R2 control: the first pull of a branch is accepted');
     ok('R11a the dry run applies nothing', f11.seen.pull === 0, JSON.stringify(row11));
     ok('R11b it lists the remote-only file as added', !!(row11 && row11.applied && row11.applied.added && row11.applied.added.includes('remote-only')), JSON.stringify(row11 && row11.applied));
     ok('R11c it still names the remote verdict', !!(row11 && row11.remote && row11.remote.verdict === 'first'), JSON.stringify(row11 && row11.remote));
+
+    // ----------------------------------------------------------- R12 ---
+    section('R12 rebase runs the pull guard, records tips and honors force');
+    const f12 = makeFake({ remote: A, head: B, anchors: {} });
+    await sync.pullAny().catch(() => {});            // records tip A
+    const pullBefore12 = f12.seen.pull;
+    f12.fake.remoteHead = async () => C;
+    f12.fake.isAncestor = async () => false;         // rewrite: neither reaches the other
+    let r12;
+    try { r12 = await sync.rebase(f12.name); } catch (e) { r12 = e; }
+    ok('R12a rebase refuses a rewritten remote', !!(r12 && r12.success === false && r12.code === 'SYNC_CONFLICT'), JSON.stringify(r12));
+    ok('R12b the refusal reaches no pull and no push', f12.seen.pull === pullBefore12 && f12.seen.push === 0, JSON.stringify(f12.seen));
+    let r12f;
+    try { r12f = await sync.rebase(f12.name, { force: true }); } catch (e) { r12f = e; }
+    ok('R12c explicit force rebases the rewritten remote', !!(r12f && r12f.success === true && r12f.pushed === true), JSON.stringify(r12f));
+    ok('R12d the override pulled and pushed once', f12.seen.pull === pullBefore12 + 1 && f12.seen.push === 1, JSON.stringify(f12.seen));
+    f12.fake.remoteHead = async () => D;
+    let r12e;
+    try { r12e = await sync.rebase(f12.name); } catch (e) { r12e = e; }
+    ok('R12e the tip recorded by the forced rebase guards the next rewrite', !!(r12e && r12e.success === false && r12e.code === 'SYNC_CONFLICT'), JSON.stringify(r12e));
+
+    // ----------------------------------------------------------- R13 ---
+    section('R13 rebase push guard refuses a remote that moved unseen');
+    const f13 = makeFake({ remote: A, head: B, anchors: { [A + '>' + B]: true } });
+    await sync.pullAny().catch(() => {});            // records tip A
+    const pullBefore13 = f13.seen.pull;
+    let headCalls = 0;
+    f13.fake.remoteHead = async () => (++headCalls <= 1 ? B : C);
+    f13.fake.headSha = async () => B;
+    f13.fake.isAncestor = async (x, y) => (x === A && y === B);
+    let r13;
+    try { r13 = await sync.rebase(f13.name); } catch (e) { r13 = e; }
+    ok('R13a rebase push guard refuses the unseen remote move', !!(r13 && r13.success === false && r13.code === 'SYNC_CONFLICT'), JSON.stringify(r13));
+    ok('R13b pull landed once and push never ran', f13.seen.pull === pullBefore13 + 1 && f13.seen.push === 0, JSON.stringify(f13.seen));
+
+    // ----------------------------------------------------------- R14 ---
+    section('R14 prototype-chain provider names are not providers');
+    clearAll();
+    for (const key of ['__proto__', 'constructor', 'toString']) {
+        const v = await sync.verifyProvider(key);
+        ok('R14 verifyProvider(' + key + ') answers not_found', !!(v && v.verified === false && v.reason === 'not_found'), JSON.stringify(v));
+        let rb;
+        try { rb = await sync.rebase(key); } catch (e) { rb = { threw: e.message }; }
+        ok('R14b rebase(' + key + ') answers NOT_FOUND without throwing', !!(rb && rb.success === false && rb.code === 'NOT_FOUND'), JSON.stringify(rb));
+    }
 
     // ------------------------------------------------------------ end ---
     clearAll();

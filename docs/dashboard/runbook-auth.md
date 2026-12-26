@@ -190,10 +190,20 @@ Seat lifetime and release:
 
 A guest seat can read what the pod allows to that guest. Admin pages and write-class actions need an admin account with an active operator seat. For example, saving dashboard display settings returns 403 `E_OPERATOR_SEAT_REQUIRED` unless the session has an active operator seat for that property.
 
+## CSRF guard and exec body cap
+
+State-changing API routes require same-origin fetch metadata and JSON. This covers `/api/mcp/exec`, `/api/session`, `/api/auth/request-otp`, `/api/auth/verify-otp`, `/api/auth/session`, `/api/users/set-status`, `/api/users`, `/api/lander`, `/api/dashboard-settings`, and `/api/r/relay`:
+
+- 403 `E_CROSS_ORIGIN`: `Origin` or `Referer` does not match the dashboard, or `Sec-Fetch-Site` is `cross-site` or `same-site`.
+- 415 `E_JSON_REQUIRED`: a POST, PUT, or PATCH carried a non-JSON `Content-Type`.
+- The guard runs before any rate budget, body read, or store access. It applies only to methods that change state. Requests with no browser fetch metadata and a JSON (or absent) `Content-Type` still pass, so server-to-server clients and signed relay senders keep working.
+- `/api/mcp/exec` is capped at 1 MiB of UTF-8 bytes and answers 413 `E_BODY_TOO_LARGE` over the cap.
+- Guest and operator seat checks against the pod do not follow redirects. A pod 3xx answers 503 `E_GUEST_VERIFY_FAILED` or `E_OPERATOR_VERIFY_FAILED`. The check answer shares the 1 MiB cap; an oversized or unreadable answer also answers 503.
+
 ## Sign out and return to sign-in
 
-- **Sign out (end session)** deletes the server-side session and clears the `bdash_session` cookie. The response can still answer `{ ok: true }` when the session is already gone. Any pod tokens saved on the server are removed with the session.
-- **Sign out (forget token)** in tab-only mode forgets the token for this tab and clears the tab's stored copy. The server session is not involved.
+- **Sign out (end session)** deletes the server-side session and clears the `bdash_session` cookie. The response can still answer `{ ok: true }` when the session is already gone. Any pod tokens saved on the server are removed with the session. It also calls `DELETE /api/session?p=<property>` so a fallback property cookie clears.
+- **Sign out (forget token)** in tab-only mode forgets the token for this tab and clears the tab's stored copy. It also calls `DELETE /api/session?p=<property>` so an HttpOnly `vg_session_<property>` fallback cookie is expired on the server. Even if that call fails, local state still clears.
 - The confirmation dialog is required. It explains which kind of sign-out is about to run.
 - Signing out clears the tab's channel keys too. You must redeem a pairing voucher again to bind a new e2e channel key.
 

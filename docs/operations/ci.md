@@ -52,7 +52,7 @@ Vant uses GitHub Actions for CI. The workflow files under `.github/workflows/` a
 | `ceiling-wall` | Runs the wider wall sample on the newest Node version on `main` pushes and the weekly schedule |
 | `slow-timers` | Runs the four live-fire timer suites with real durations on the weekly schedule or manual dispatch |
 | `crashtest` | Runs the attack packs on the real harness with the known-findings whitelist. The matrix runs `tests/ci-crashtest-gate.js --phase=b` over four shards |
-| `crashtest-base` | Runs the contract half from the PR merge base so a PR cannot weaken its own grading |
+| `crashtest-base` | Runs the contract half from the PR merge base so a PR cannot weaken its own grading; overlays the PR's `lib/`, `bin/`, and `web/` code onto the base tree |
 | `crashtest-contract` | Runs the crashtest contract table |
 | `crashtest-nightly-contract` | Runs the contract table on the nightly schedule |
 | `crashtest-nightly` | Runs the full nightly crashtest fleet on the nightly schedule |

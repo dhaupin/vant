@@ -102,7 +102,7 @@ vant tools enable vant_search_hybrid
 vant tools enable --grant vant_lock
 ```
 
-The current tree has 354 registered tools: 15 core, 280 extended, and 59 admin. The registry grows over time, so use `vant tools list --json` for the live counts. The full catalog is in [MCP Tools Reference](/vant/reference/mcp-tools).
+The current tree has 354 registered tools: 15 core, 264 extended, and 75 admin. The registry grows over time, so use `vant tools list --json` for the live counts. The full catalog is in [MCP Tools Reference](/vant/reference/mcp-tools).
 
 The current core tier is `brain_read`, `brain_list`, `brain_current`, `brain_stack`, `brain_load`, `brain_migration_status`, `vant_health`, `vant_boot_status`, `vant_sandbox_status`, `vant_island_status`, `vant_framework_status`, `vant_config_get`, `vant_sync_status`, `escrow_status`, and `compute_status`. Four of these (`brain_current`, `brain_stack`, `vant_boot_status`, and `vant_sync_status`) are classified `write` by the door name classifier, so the core tier is not a read-only guarantee.
 
@@ -120,7 +120,9 @@ vant config set mcp.apiKey your-secret-key
 vant config set mcp.requireKey true
 ```
 
-When `mcp.requireKey` is on, POST `/mcp/exec` and GET `/mcp/events` require a credential. `GET /mcp/tools`, `GET /tools`, and `GET /health` stay readable. Send the shared key in `x-api-key` or `Authorization: Bearer`. A valid habitat token (`vant_...`), guest token (`vguest_...`), or operator seat token (`vopcap_...`) also satisfies the door boundary and carries its own identity and limits.
+When `mcp.requireKey` is on, POST `/mcp/exec` and GET `/mcp/events` require a credential. `GET /mcp/tools`, `GET /tools`, and `GET /health` stay readable. Send the shared key in `x-api-key` or `Authorization: Bearer`. On the MCP door, a valid habitat token (`vant_...`), guest token (`vguest_...`), or operator seat token (`vopcap_...`) also satisfies the boundary and carries its own identity and limits.
+
+The REST-face `/mcp/exec` route started by `api.startMCP()` is a separate server. When `mcp.requireKey` is on, it accepts only the shared key (`x-api-key` or `Authorization: Bearer`) and refuses identity tokens with `401`, because that face has no guest role, seat allowlist, or RLS subject binding. The MCP door accepts valid identity tokens.
 
 ```bash
 curl -X POST http://127.0.0.1:3457/mcp/exec \
@@ -166,7 +168,7 @@ Every `POST /mcp/exec` request passes these gates before a handler runs:
 3. **Payload gate**: the request body is capped at 1 MiB, and JSON text is checked for duplicate keys, excessive depth, and oversized strings before dispatch; undeclared arguments are refused in the shared executor.
 4. **Credential checks** for explicit guest tokens, operator seat tokens, and habitat tokens.
 5. **Operator seat policy** when a seat token is present: fixed tool allowlist and safe config key allowlist.
-6. **Tier gate** on the resolved tool. A hidden tool looks unknown. `vant_call` pivots are resolved before the operator, tier, and guest gates.
+6. **Tier gate** on the resolved tool. A hidden tool looks unknown. `vant_call` pivots are resolved before the operator, tier, and guest gates. `vant_call` is one hop only: a nested `vant_call` is refused with `MCP_INPUT_INVALID`, and the handoff re-runs the guest gate.
 7. **Guest policy** when a guest token is present: role capability map, per-guest tool allowlist, admin-authority refusal, read budget, write budget, and response cap.
 8. **Shared security pipeline**: sandbox capability gate, VAF input validation, QoS rate limit, and escrow approval or quota, then the tool handler.
 

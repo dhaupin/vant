@@ -6,6 +6,8 @@ import {
 } from "../../lib/relay-contract.cjs";
 import { refusedIpLiteral, refusedLocalName } from "../../lib/host-guard";
 import { acquireStream } from "../../lib/edge-control.cjs";
+import { cancelResponseBody } from "../../lib/body";
+import { rateLimitResponse } from "../../lib/rate-guard";
 import { methods } from "../../lib/methods";
 
 /**
@@ -117,6 +119,10 @@ export const onRequestGet: Handler = async (context) => {
         });
     }
 
+    // 2b. pre-auth request budget: spend it before body/signature parsing.
+    const limited = rateLimitResponse(context);
+    if (limited) return limited;
+
     // 3. the gate: HMAC over the exact declaration bytes
     const url = new URL(context.request.url);
     const origin = url.searchParams.get("origin") ?? "";
@@ -200,6 +206,11 @@ export const onRequestGet: Handler = async (context) => {
         //    stream HOP_TIMEOUT_MS in) - so the timer is cleared once headers land.
         const connect = new AbortController();
         const connectTimer = setTimeout(() => connect.abort(new Error("connect timeout")), HOP_TIMEOUT_MS);
+        const onClientAbort = (): void => {
+            connect.abort(context.request.signal.reason ?? new Error("client aborted"));
+        };
+        if (context.request.signal.aborted) onClientAbort();
+        else context.request.signal.addEventListener("abort", onClientAbort, { once: true });
         let up: Response | Error;
         try {
             up = await fetch(new URL(path, target), {
@@ -219,14 +230,17 @@ export const onRequestGet: Handler = async (context) => {
             );
         } finally {
             clearTimeout(connectTimer);
+            context.request.signal.removeEventListener("abort", onClientAbort);
         }
         if (!(up instanceof Response)) {
             return json(502, { ok: false, error: "The stream target could not be reached." });
         }
         if (up.status >= 300 && up.status < 400) {
+            await cancelResponseBody(up);
             return json(502, { ok: false, error: "The stream target answered with a redirect. This relay does not follow redirects." });
         }
         if (!(up.status >= 200 && up.status < 300)) {
+            await cancelResponseBody(up);
             return json(502, { ok: false, error: "The stream target answered outside posture (non-2xx)." });
         }
         if (!up.body) {

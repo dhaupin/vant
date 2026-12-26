@@ -925,7 +925,7 @@ eslint 10 removes `.eslintrc*`, `.eslintignore`, and `--ext`, and its recommende
 1. `git merge origin/staging` into a `promote/axolotl-to-staging` branch (never merge on `axolotl` itself until conflicts are resolved and verified), then `git merge origin/main` into it, then PR -> `staging`.
 2. Conflict law: resolve the MANIFESTS first (higher version wins; keep the integration branch's newer line where it carries a migration, e.g. eslint 10 flat config), then regenerate each lock with `npm install --package-lock-only` (npm 10) and `git add`. Never hand-merge a lock.
 3. After the `staging -> main` merge: `git push origin origin/main:staging` (the required sync), then the same fast-forward onto `axolotl` — a promotion leaves both branches one merge behind, and syncing all three keeps the next round conflict-free.
-4. Verify on the merged tree before promoting: `npm ci`, `lint`, `lint:web`, `lint:deps`, `lint:locks`, `lint:pins`, `lint:prestruct`, `struct:check`, `lint:claims`, `lint:docs`, plus each web app's own build/test (`web/home` test:run + `build:home`, `web/dashboard` build + vitest, `web/relay` build). CI does not build relay/dashboard — only `web/home` — so a local build is the only signal for those two.
+4. Verify on the merged tree before promoting: `npm ci`, `lint`, `lint:web`, `lint:deps`, `lint:locks`, `lint:pins`, `lint:prestruct`, `struct:check`, `lint:claims`, `lint:docs`, plus each web app's own build/test (`web/home` test:run + `build:home`, `web/dashboard` build + vitest, `web/relay` build). CI runs typecheck, pins, and build for `web/home`, `web/dashboard`, and `web/relay`; a local build is still useful for preview and visual checks.
 
 ### The root cause of the whole PR backlog: dependabot targets `main`
 Every dependabot PR in this session was computed against `main`, which lags `axolotl` by dozens of commits, so most arrived stale (#413/#414/#415/#416 were already present; #419/#421 superseded; #417/#418/#420 needed a rebuild). The fix is one key: `target-branch: axolotl` (or `staging`) in `.github/dependabot.yml`. Until that lands, expect the same rebuild tax weekly.
@@ -1295,7 +1295,7 @@ The `ci` job ran 14 gates and skipped 7 that `check:battery` ran by hand, so a d
 ### What landed (`.github/workflows/test.yml`, one PR, four commits)
 
 - **`ci` job, three new steps**: eslint (`lint` + `lint:web`), the three `lint:docs` halves CI never ran (`check-docs-style.js`, `check-docs-links.js`, `check-docs-frontmatter.js`), and the surface census (`lint:coverage`, `lint:helpers`, `lint:locks`, `struct:check`). ~8.4s combined.
-- **`web-dashboard` + `web-relay` jobs** (parallel, so the wall stays a MAX not a sum): each installs only its own app's deps with `cache-dependency-path` on its own lockfile. Dashboard: typecheck -> vitest (25 files / 183 pins) -> build. Relay: typecheck -> build (no test script yet).
+- **`web-dashboard` + `web-relay` jobs** (parallel, so the wall stays a MAX not a sum): each installs only its own app's deps with `cache-dependency-path` on its own lockfile. Dashboard: typecheck -> vitest (25 files / 183 pins) -> build. Relay: typecheck -> tests -> build.
 - **Neither web app declares `eslint` or an eslint config of its own.** `npm --prefix web/dashboard run lint` resolves the POD's binary + root config through the parent `node_modules`, so it only works in a tree with root deps installed, and it lints exactly what `lint:web` already lints. An isolated job fails `sh: 1: eslint: not found`. Do not add a per-app lint step; the app scripts being non-self-contained is its own (filed) wart.
 - **`ceiling` job on Node 24**: smoke doors + `release-verify` on every push/PR, one wall shard on main + the weekly cron (mirrors `floor`'s cadence).
 
@@ -4202,3 +4202,74 @@ Laws:
 
 The same pass found a dashboard bridge gap. `forwardDoorCalls` read each pod answer with `lastUp.text()` whole and outside its error catch. A pod answer whose body broke mid-read rejected the handler into a bare 500, and an oversized answer had no cap. The bridge now reads pod answers through `readCappedResponse(lastUp, BODY_LIMIT_BYTES)` (1 MiB, cancelled on overflow) and returns a typed `E_RELAY_UPST` ack with a fixed sentence for a broken or oversized body. Pins: `web/dashboard/test/relay-partial-failure.test.ts`.
 - **Read every upstream answer inside the guarded block.** An `await response.text()` after the fetch `try` is an unhandled failure path. Cap the read and map body breakage to the same typed ack as a fetch refusal.
+
+## Discovery: 2026-12-26 - relay.sync batches were refused on the pod and malformed entries crashed both faces (T1083-VANT-T2B9H)
+
+The pod relay bridge (`lib/api.js` `RELAY_BRIDGE_FAMILIES['relay.sync']`) checked only top-level `name` and `content` in its guard, while its error message and `toDoor` translator both handled `{ entries: [...] }`. Measured before the fix: a valid batched sync answered `E_RIDE_DECODE` with zero door calls, while the dashboard relay accepted the same batch. Separately, a payload with valid top-level `name`/`content` plus `entries: [null]` passed both guards, then both faces chose `entries` and threw on `en.name`: the pod webhook replied `E_DISPATCH` with the TypeError message, and the dashboard handler rejected into a bare 500.
+
+Both guards now validate the branch they select: a non-empty `entries` array must contain only objects with string `name` and `content`; otherwise a single `{ name, content }` is required. An empty `entries` array falls back to the single shape, as the translator already does. A malformed batch refuses before any door call with `E_RIDE_DECODE` on the pod and `E_RELAY_NEEDS_ENVELOPE` on the dashboard.
+
+Laws:
+- **A guard must accept every shape its translator handles.** When the error message names a second payload shape, the guard must test that shape too, or valid traffic is refused.
+- **Validate the branch you will select.** Checking one branch and then reading another lets a mixed payload crash the handler.
+- **A malformed entry is a typed refusal, not a TypeError.** Validate each batched entry's object shape and string fields before translating it to a door call.
+
+## Discovery: 2026-12-26 - pod hop path guard and error sentence lagged the edges (T1084-VANT-CR1VG)
+
+The solo and dashboard relay hops guard path length (512), control characters and origin retention, and answer a fetch failure with a fixed sentence. The pod relay hop (`lib/api.js` `_dispatchHop`) checked only a leading `/` and no `..`, so it accepted a 513-character path, a path with a NUL byte, and `//evil.example/x`, then called `network.fetch`; it also returned `upstream unreachable: ` plus the raw error message. The pod guard now shares the 512 cap, control-character scan and `new URL(path, base)` origin check, and both catch branches answer `E_RELAY_UPST` with `The hop target could not be reached.` Pins: `tests/relay.test.js` 7b and 7c.
+
+Laws:
+- **The pod hop is a hop guard too.** Edge parity fixes must be checked against `_dispatchHop`, not only the Web Functions. The pod is the third renderer of the same contract.
+- **A path guard checks the URL the parser builds.** Leading `/` plus no `..` still admits control characters, oversized strings and scheme-relative paths. Cap length, reject controls, and compare the joined origin.
+- **Do not echo fetch errors in an ack.** Raw error text names DNS hosts and network detail. Map hop failures to a fixed sentence on every face.
+
+## Discovery: 2026-12-26 - relay and dashboard barrage fixes (T1085-VANT-NY5SH)
+
+A ten-agent barrage found relay and dashboard gaps that the single-surface passes missed. Pod `_travelerShapeRel` accepted packets the kit refuses (oversized slots, more than 512 steps, bad `av`/`signers`); the ride nonce table evicted the oldest live nonce before checking membership, so the oldest nonce replayed once 4,096 entries filled; pod hop turned 4xx/5xx answers into `E_RELAY_UPST` and buffered up to the 32 MiB network default; both faces silently cut `relay.sync` batches after 64. Solo relay had no pre-auth request budget, ignored client abort on outbound fetches, coerced malformed seals into forwarded credentials, and sent 405 responses without hardening headers. Dashboard relay counted in-band pod refusals (`result.isError`, `result.ok:false`, truncated markers) as success, omitted `x-relay-forward` on hops, and returned a bare posture-off 404; the dashboard bridge followed pod redirects, skipped the 1 MiB cap on `/api/mcp/exec`, left cookie mutations without an Origin/CSRF check, left the fallback property cookie alive after sign-out, and shipped only a Report-Only CSP.
+
+All are fixed with focused pins: pod travel/hop/nonce/sync tests, solo edge hardening and capability tests, dashboard relay hardening-r2 tests, and dashboard bridge-auth hardening tests. A fresh-eyes second pass also added rate-bucket refresh on window rollover, discarded-body cancellation on redirect and non-2xx upstream answers, guard coverage on every cookie-auth mutation (including auth routes and the relay browser lane), redirect refusal plus a 1 MiB cap on guest/seat verification answers, and a structural pin that every mutation handler calls the guard. The pod bridge had the same in-band refusal blind spot as the dashboard: door refusals marked only by `result.isError`, `result.ok:false`, or truncated now stop the batch with `E_RIDE_DISPATCH`.
+
+Laws:
+- **The pod and both edges are three renderers of one relay contract.** A guard fix on one face must be checked against the other two; shape law, caps, status parity, seals, and error sentences all drift separately.
+- **A refusal inside HTTP 200 is still a refusal.** Read `result.isError`, `result.ok:false`, and truncated markers before recording success or continuing a batch — on every bridge, not just the dashboard.
+- **Spend a pre-auth budget before parsing or crypto.** Unauthenticated callers must not drive body reads, HMAC checks, or queue waits without bound.
+- **An abort is a resource release.** Link client disconnects to outbound fetches so slots and sockets free promptly.
+- **A cookie needs a server-side expiry path.** An HttpOnly fallback cookie survives client-side state clears unless sign-out calls the server route that expires it.
+- **A guard covers every mutation route, not the first one found.** Enumerate routes in a structural test so a new mutation handler cannot ship unguarded.
+- **A verification redirect is an untrusted detour.** Refuse 3xx (`redirect: "manual"`, including opaque redirects) and cap the answer body before treating it as token proof.
+- **A bucket must refresh its position on rollover.** Otherwise eviction can pick the live bucket instead of the oldest.
+- **Cancel discarded upstream bodies.** Early returns on redirect or non-2xx answers leak the stream.
+
+## Discovery: 2026-12-26 - pod core and service barrage fixes (T1086-VANT-8WPRH)
+
+The same barrage found a critical guest escalation: `vant_boot_init` and `vant_boot_reset` were guest-callable, so an extended-tier guest could grant itself admin/exec scopes, and `compute_invoke`/`compute_eval` lacked guest authority guards. Other guest-callable operator verbs included brain backup/restore, `vant_sync_pushAll`, remote provider add/remove, and escrow release/spend recording. `api.startMCP()` ignored `mcp.requireKey`, and REST `/mcp/exec` checked tier only on the outer `vant_call` name. Guest and operator-seat ledgers did lockless read-modify-write (a concurrent revoke could be lost) and overwrote corrupt ledgers as fresh empty rosters.
+
+Service fixes: webhook `rotate()` never retired the old route secret from the seal lane; `sync.rebase` bypassed remote-rewrite guards; S3 read timeout ended at response headers; provider lookups accepted prototype names; `refLike` accepted `a/../b`; BrainStorage followed symlinks and `has()` skipped its read gate; Cache did not enforce `maxPools` zero/lowered and leaked raw `JSON.stringify` TypeErrors; malformed snapshot manifest rows crashed; Encrypt accepted salts its decrypt refused; VAF path/file checks failed open on non-strings and `required`; `checkStackHealth` did not await async brain health; CLI command lookup used a prototype-chain map.
+
+All are fixed with focused pins listed under T1086 and the new status-census allowlist rows for the ledger and network fault codes. A fresh-eyes second pass found that the REST MCP face must accept only the shared key (identity tokens need the MCP door's guest/seat/RLS binding), that `vant_call` must be one hop only and re-run the guest gate at the handler (a 9-hop chain bypassed the door's depth-8 unwrap), that more sync/escrow sibling verbs needed the same authority guards, that malformed ledger rows (not just unreadable files) must refuse typed, and that snapshot manifests must validate ids, labels, timestamps and duplicate paths. The storage pass also found `checkStackHealth()` resolved storage for whichever brain was current, repeating its row for the whole stack; it now walks each brain in its own active context. VAF `checkFileExtension` checked truthiness before `typeof`, so falsy non-strings (`0`, `false`, `NaN`, `0n`) failed open.
+
+Laws:
+- **Authority verbs fail closed at the door and in the handler.** Add every new operator verb to both the guest classification set and the handler guard; one layer will be bypassed eventually.
+- **A lock protects a read-modify-write, not just a write.** Reload inside the lock so stale state cannot overwrite a concurrent revocation.
+- **Corrupt state is evidence, not empty state.** Distinguish ENOENT from corrupt and keep a copy before refusing.
+- **A cap, timeout, and rewrite guard belong on every path.** Rebasing, body reads after headers, and alternate entry points must use the same guard as the primary path.
+- **Identity tokens need the binding their door provides.** A face with no guest, seat, or RLS context must accept only the shared key; accepting an identity token there runs it unrestricted.
+- **A proxy hop is a privilege boundary.** Bound `vant_call` to one hop and re-run the guest gate at the handoff; a depth cap on one door leaves other entry points open.
+- **A manifest is untrusted input.** Validate ids and every path (traversal, absolute, NUL, duplicates) before restore/delete, not just the row shape.
+- **Ledger rows need the same validation as the file.** A malformed row that throws a raw TypeError breaks the corrupt-ledger contract.
+- **A stack check must activate each member's context.** A loop that swaps names without re-scoping reads the same current brain for every row.
+- **Check typeof before truthiness.** `0`, `false`, `NaN`, and `0n` are falsy valid values, so `!x` before a string check fails open on a non-string.
+
+## Discovery: 2026-12-26 - home XSS/status and CI gate truth (T1087-VANT-K1EFX)
+
+Home `/changelog` escaped angle brackets but not quotes inside its markdown-link URL, so a release note could inject an event handler attribute into the rendered anchor; the link scheme was not allowlisted. `/audit` rendered `sourceHref` raw into an anchor while the kit component used a safe-URL gate. Status `maybeSweep` read `last_sweep` and then probed without an atomic claim, so concurrent cold callers duplicated full sweeps, and probe timeouts never cleared on success.
+
+Repo gates: CI's `web-relay` job ran typecheck and build but no tests because a stale comment claimed no test script existed; `crashtest-base` overlaid `lib/` and `bin/` but graded a base `web/` tree; `check-issue-refs` skipped `web/`, `packs/`, `.github/` and root docs, leaving 39 references unscanned; `check-claims-tests` skipped only a top-level `node_modules`, so nested app dependencies were scanned. `AGENTS.md` also claimed CI did not build relay/dashboard.
+
+All are fixed with pins in `web/home/test/security-gaps.test.mjs`, `tests/repo-gates-hardening.test.js`, and `tests/crashtest-shard-plan.test.js`, and the issue-reference baseline was refreshed.
+
+Laws:
+- **Escape attributes, not just tags.** Quote escaping matters in any string interpolated into an HTML attribute; allowlist URL schemes too.
+- **A cold-cache sweep needs one atomic owner.** A read-then-run check duplicates work and load; claim in storage and coalesce callers.
+- **A trusted grader overlays every code tree under test.** If the grader reads web code, the PR's web code belongs in the base overlay.
+- **Scanner scope and skip rules are part of the claim.** A gate that misses whole trees or scans dependency trees overstates its coverage.

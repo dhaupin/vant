@@ -1,12 +1,17 @@
 import type { Handler, PagesContext } from "../types";
 import { establishSession, clearSession, json } from "../lib/bridge";
+import { mutationGuard } from "../lib/origin-guard";
 
 export const onRequestPost: Handler = async (context: PagesContext) => {
+  const refused = mutationGuard(context.request);
+  if (refused) return refused;
   const property = new URL(context.request.url).searchParams.get("p") ?? "local";
   return establishSession(context.request, context.env, property);
 };
 
 export const onRequestDelete: Handler = async (context: PagesContext) => {
+  const refused = mutationGuard(context.request);
+  if (refused) return refused;
   const property = new URL(context.request.url).searchParams.get("p") ?? "local";
   return clearSession(context.request, context.env, property);
 };

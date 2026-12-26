@@ -46,7 +46,9 @@ relay.ride payload = { ct }                 this pod is the ENDPOINT: the
             tunnel), and the door's answer re-envelopes into ack.reply.ct.
 ```
 
-The route also dispatches the bridge family: `relay.sync` (brain_write entries), `relay.lost` (posture heartbeat), `relay.call` (any door tool) and `relay.travel` (a `tr/1` or `tr/0` traveler packet).
+The route also dispatches the bridge family: `relay.sync` (one `{ name, content }` or a batched `{ entries: [{ name, content, format? }] }`, each entry needing string `name` and `content`), `relay.lost` (posture heartbeat), `relay.call` (any door tool) and `relay.travel` (a `tr/1` or `tr/0` traveler packet). A sync batch is limited to 64 entries; a larger or malformed batch refuses `E_RIDE_DECODE` before any door call. `relay.travel` applies the full traveler structural law: address, `av` and `signers` rules, 512 KiB of slots, at most 512 steps, and an append-only ledger.
+
+A `relay.hop` path follows the same rules as the edge hops: rooted, at most 512 characters, no `..`, no control characters, and the joined URL must keep the guarded origin. A bad path answers `E_RELAY_BAD_PATH` before any fetch. A hop fetch failure answers `E_RELAY_UPST` with the fixed sentence `The hop target could not be reached.` and no DNS or network detail. The outbound hop answer is capped at 512 KiB (UTF-8 bytes), matching the edges; a larger answer answers `E_RELAY_UPST` with a body-cap message. A 4xx or 5xx upstream answer rides back raw in `ack.reply.raw`. The pod hop follows a 3xx only through `network.fetch`'s own redirect wall (the new URL is re-checked, cross-origin credential headers are stripped, the hop count is bounded); the edge hops never follow a 3xx.
 
 Transport refusals ride HTTP statuses (the webhook transport's own): 401 unsigned/missigned/stale, 409 replay (identical signed bytes), 404 route missing (posture OFF is route-missing), 413 over 1 MiB. Application refusals ride typed replies INSIDE the 200 ack:
 
@@ -54,13 +56,13 @@ Transport refusals ride HTTP statuses (the webhook transport's own): 401 unsigne
 |------------|---------|
 | `E_RELAY_UNKNOWN_EVENT` | not a known relay event (hop, ride, or bridge family) |
 | `E_RELAY_BAD_ORIGIN` | the origin fails the posture's scheme/scope rule |
-| `E_RELAY_BAD_PATH` | unrooted/unsane path |
+| `E_RELAY_BAD_PATH` | unrooted/unsane path, over 512 chars, control characters, or a path that changes the origin |
 | `E_RELAY_NEEDS_ENVELOPE` | `ct` is not an AES-256-GCM envelope |
-| `E_RELAY_UPST` | upstream unreachable |
+| `E_RELAY_UPST` | upstream unreachable, or hop answer over 512 KiB (fixed sentence, no DNS detail) |
 | `E_RIDE_OFFLINE` | ride dispatch before posture + channel key |
 | `E_RIDE_DECODE` | wrong/stale channel key, bent inner payload |
-| `E_RIDE_REPLAY` | inner nonce already spent (TTL window) |
-| `E_RIDE_DISPATCH` | the door could not be reached |
+| `E_RIDE_REPLAY` | inner nonce already spent (TTL window), or the live nonce table is full (fail-closed; no live nonce is evicted) |
+| `E_RIDE_DISPATCH` | the door could not be reached or refused the call in-band (`isError` / `ok:false` / truncated) |
 | `E_RIDE_CLOCK_UNTRUSTED` | the clock guard refused the ride replay check after a wall jump |
 
 ## The kit: one contract, checksummed copies

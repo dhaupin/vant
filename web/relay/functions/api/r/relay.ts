@@ -1,6 +1,7 @@
 import type { Handler } from "../../types";
 import {
     LIMITS,
+    CODE_EDGE_THROTTLED,
     acquire,
     hmacHex,
 } from "../../lib/edge-control.cjs";
@@ -16,8 +17,9 @@ import {
     EDGE_ENV_KEYS,
     envelopeShape,
 } from "../../lib/relay-contract.cjs";
-import { readBodyText, readCappedResponse } from "../../lib/body";
+import { readBodyText, readCappedResponse, cancelResponseBody } from "../../lib/body";
 import { refusedIpLiteral, refusedLocalName } from "../../lib/host-guard";
+import { rateLimitResponse } from "../../lib/rate-guard";
 
 /**
  * SOLO-relay flavor, r/2 (pass 236 ruling): a PURE relay anyone hosts
@@ -176,6 +178,15 @@ export const onRequestPost: Handler = async (context) => {
         });
     }
 
+    // 2b. pre-auth request budget: spend it before reading the body or
+    // verifying a signature, so an unauthenticated caller cannot spend the
+    // isolate's CPU and memory without limit.
+    const limited = rateLimitResponse(context);
+    if (limited) {
+        logEdge({ event: "request_refused", code: CODE_EDGE_THROTTLED });
+        return limited;
+    }
+
     // body cap (the doors' shared posture) + raw bytes for the signature.
     // A declared length over the cap refuses before the read; a streamed
     // body is read under the same byte cap and cancelled once crossed, so
@@ -211,11 +222,18 @@ export const onRequestPost: Handler = async (context) => {
     let sealedPayload: { ct: string; seal: { sig: string; ts: number } } | null = null;
     if (crew.payload && typeof crew.payload === "object" && !Array.isArray(crew.payload)) {
         const p = crew.payload as { ct?: unknown; seal?: unknown };
-        if (typeof p.ct === "string" && p.seal && typeof p.seal === "object") {
-            const s = p.seal as { sig?: unknown; ts?: unknown };
-            if (typeof s.sig === "string" && typeof s.ts === "number") {
-                sealedPayload = { ct: p.ct, seal: { sig: s.sig, ts: s.ts } };
+        const sealPresent = Object.prototype.hasOwnProperty.call(p, "seal") && p.seal !== undefined;
+        if (sealPresent) {
+            const s = (p.seal && typeof p.seal === "object" && !Array.isArray(p.seal))
+                ? p.seal as { sig?: unknown; ts?: unknown }
+                : null;
+            if (s === null || typeof p.ct !== "string" || typeof s.sig !== "string"
+                || typeof s.ts !== "number" || !Number.isFinite(s.ts)) {
+                return plain(TRANSPORT_STATUS.UNAUTHENTICATED, {
+                    error: "Invalid seal: a present seal must be a complete { sig: string, ts: number } object over the ct.",
+                });
             }
+            sealedPayload = { ct: p.ct, seal: { sig: s.sig, ts: s.ts } };
         }
     }
     if (sealedPayload !== null) {
@@ -316,12 +334,9 @@ export const onRequestPost: Handler = async (context) => {
     //    its own — the seal IS the credential the rider sealed with its
     //    key, and the receiving pod's verify set honors it. No seal, no
     //    change: the bare { ct } forward stays byte-exact.
-    const frameCast = frame as { seal?: unknown };
-    const forwardSeal = frameCast.seal && typeof frameCast.seal === "object"
-        && (frameCast.seal as { sig?: unknown }).sig
-        && (frameCast.seal as { ts?: unknown }).ts
-        ? { sig: String((frameCast.seal as { sig: unknown }).sig), ts: Number((frameCast.seal as { ts: unknown }).ts) }
-        : null;
+    // Forward ONLY the complete seal validated at intake; never coerce a
+    // malformed object into an invalid upstream credential.
+    const forwardSeal = sealedPayload ? sealedPayload.seal : null;
     // Bounded fan-out (vant#605): at most LIMITS.maxInFlight forwards run
     // now, at most LIMITS.maxQueue wait, and the next request is refused
     // with Retry-After. Drop-new, never drop-accepted.
@@ -340,6 +355,13 @@ export const onRequestPost: Handler = async (context) => {
 
     const t0 = Date.now();
     let text: string;
+    const hopAbort = new AbortController();
+    const hopTimer = setTimeout(() => hopAbort.abort(new Error("hop timeout")), HOP_TIMEOUT_MS);
+    const onClientAbort = (): void => {
+        hopAbort.abort(context.request.signal.reason ?? new Error("client aborted"));
+    };
+    if (context.request.signal.aborted) onClientAbort();
+    else context.request.signal.addEventListener("abort", onClientAbort, { once: true });
     try {
         const forwardBody = JSON.stringify(forwardSeal ? { ct, seal: forwardSeal } : { ct });
         // The forward credential (vant#605): the upstream verifies this
@@ -359,9 +381,10 @@ export const onRequestPost: Handler = async (context) => {
             // the origin/path guards checked THIS url: a followed redirect
             // could swap in an unchecked host (http, loopback, metadata)
             redirect: "manual",
-            signal: AbortSignal.timeout(HOP_TIMEOUT_MS),
+            signal: hopAbort.signal,
         });
         if (up.status >= 300 && up.status < 400) {
+            await cancelResponseBody(up);
             logEdge({ event: "forward", ok: false, code: CODES.UPST, ms: Date.now() - t0 });
             return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
                 reply: { ok: false, code: CODES.UPST, error: "The hop target answered with a redirect. This relay does not follow redirects.", ms: Date.now() - t0 } });
@@ -380,6 +403,8 @@ export const onRequestPost: Handler = async (context) => {
         return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
             reply: { ok: false, code: CODES.UPST, error: "The hop target could not be reached.", ms: Date.now() - t0 } });
     } finally {
+        clearTimeout(hopTimer);
+        context.request.signal.removeEventListener("abort", onClientAbort);
         slot.release();
     }
     return ack({

@@ -101,3 +101,31 @@ describe("relay intake: a broken or oversized pod answer is a typed ack", () => 
     expect(cancelled).toBe(true);
   });
 });
+
+describe("relay intake: malformed relay.sync entries are a typed ack", () => {
+  it("a null or shape-bent entry refuses NEEDS_ENVELOPE before any door call", async () => {
+    const payloads = [
+      { entries: [null] },
+      { entries: [{ name: "a.md", content: "x" }, null] },
+      { name: "a.md", content: "x", entries: [null] },
+      { entries: [{ name: "a.md" }] },
+    ];
+    for (const payload of payloads) {
+      const fetchSpy = vi.fn();
+      vi.stubGlobal("fetch", fetchSpy);
+      const res = await onRequestPost(ctx({
+        event: "relay.sync",
+        from: "bolete-browser",
+        ts: Date.now(),
+        nonce: "n1",
+        payload,
+        v: { major: 2 },
+      }));
+      expect(res.status).toBe(200);
+      const ack = (await res.json()) as { reply?: { ok?: boolean; code?: string } };
+      expect(ack.reply?.ok, JSON.stringify(payload)).toBe(false);
+      expect(ack.reply?.code, JSON.stringify(payload)).toBe("E_RELAY_NEEDS_ENVELOPE");
+      expect(fetchSpy, JSON.stringify(payload)).not.toHaveBeenCalled();
+    }
+  });
+});

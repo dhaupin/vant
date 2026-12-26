@@ -243,6 +243,8 @@ async function main() {
             'the base tree lib/bin are not replaced by the PR implementation');
         assert(/cp -R lib/.test(runs) && /cp -R bin/.test(runs),
             'the PR implementation is not overlaid onto the base tree');
+        assert(/rm -rf [^\n]*\/web/.test(runs) && /cp -R web [^\n]*\/web/.test(runs),
+            'the PR web/ tree is not overlaid onto the base tree');
         const checkout = steps.find((s) => String(s.uses || '').startsWith('actions/checkout@'));
         assert(checkout && checkout.with && Number(checkout.with['fetch-depth']) === 0,
             'the base job checks out shallow: merge-base needs the shared history');

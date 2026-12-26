@@ -103,6 +103,71 @@ ok('7d. the face law agrees on a rewrite attempt (typed code)',
 const fam = face.BRIDGE_FAMILIES || [];
 ok('7e. relay.travel is a registered bridge family', fam.indexOf('relay.travel') !== -1, 'families=' + fam.join(','));
 
+// full kit-law parity: the pod's plain copy must agree with the kit on every
+// shape branch, not only the legal packet and seq rewrite.
+const faceAgrees = (packet) => {
+    const kr = T.travelerShape(packet);
+    return (kr ? kr.code : null) === face.TRAVEL_SHAPE_LAW(packet);
+};
+const v1 = Object.assign({}, two);
+delete v1.av;
+const v2 = Object.assign({}, v1, { av: 2, signers: ['b', 'a'] });
+const legalCases = [
+    two,
+    v1,
+    v2,
+    legacy,
+    Object.assign({}, two, { seq: undefined }),
+    Object.assign({}, two, { seq: '2' }),
+];
+ok('7f. face and kit accept the same legal v1/v2/tr-0 packets (absent or non-number seq accepted)',
+    legalCases.every((p) => faceAgrees(p) && T.travelerShape(p) === null && face.TRAVEL_SHAPE_LAW(p) === null),
+    JSON.stringify(legalCases.map((p) => ({ kit: T.travelerShape(p), face: face.TRAVEL_SHAPE_LAW(p) }))));
+const signerCases = [
+    Object.assign({}, v2, { av: 1 }),
+    Object.assign({}, v2, { av: '2' }),
+    Object.assign({}, v1, { signers: ['a'] }),
+    Object.assign({}, v2, { signers: [] }),
+    Object.assign({}, v2, { signers: 'a' }),
+    Object.assign({}, v2, { signers: Array.from({ length: T.TRAVEL_SIGNER_MAX + 1 }, (_, i) => 's' + i) }),
+    Object.assign({}, v2, { signers: ['a', 'a'] }),
+    Object.assign({}, v2, { signers: ['bad name'] }),
+];
+ok('7g. face and kit agree on av and signer-ring refusals (E_TRAVELER_SHAPE)',
+    signerCases.every((p) => faceAgrees(p) && face.TRAVEL_SHAPE_LAW(p) === 'E_TRAVELER_SHAPE'),
+    JSON.stringify(signerCases.map((p) => ({ kit: T.travelerShape(p), face: face.TRAVEL_SHAPE_LAW(p) }))));
+const manySteps = Array.from({ length: T.TRAVEL_STEP_MAX + 1 }, (_, i) => ({ seq: i + 1, op: 'hop', by: 'x', ts: i }));
+const ceilingCases = [
+    Object.assign({}, two, { slots: { wall: 'x'.repeat(T.TRAVEL_MAX_CTEXT + 1) } }),
+    Object.assign({}, two, { steps: manySteps, seq: manySteps.length }),
+];
+ok('7h. face and kit agree on slots ceiling (SHAPE) and 513-step ledger ceiling (STEP)',
+    faceAgrees(ceilingCases[0]) && face.TRAVEL_SHAPE_LAW(ceilingCases[0]) === 'E_TRAVELER_SHAPE'
+    && faceAgrees(ceilingCases[1]) && face.TRAVEL_SHAPE_LAW(ceilingCases[1]) === 'E_TRAVELER_STEP',
+    JSON.stringify(ceilingCases.map((p) => ({ kit: T.travelerShape(p), face: face.TRAVEL_SHAPE_LAW(p) }))));
+const maxSteps = manySteps.slice(0, T.TRAVEL_STEP_MAX);
+const maxPacket = Object.assign({}, two, { steps: maxSteps, seq: maxSteps.length });
+ok('7h-2. face and kit both accept a 512-step ledger at the ceiling (boundary)',
+    faceAgrees(maxPacket) && T.travelerShape(maxPacket) === null
+    && face.TRAVEL_SHAPE_LAW(maxPacket) === null,
+    JSON.stringify({ kit: T.travelerShape(maxPacket), face: face.TRAVEL_SHAPE_LAW(maxPacket) }));
+const otherCases = [
+    Object.assign({}, two, { seq: 99 }),
+    Object.assign({}, two, { seq: NaN }),
+    Object.assign({}, two, { steps: [] }),
+    Object.assign({}, two, { steps: [{ seq: '1', op: 'open' }] }),
+    Object.assign({}, two, { steps: [{ seq: 1, op: 7 }] }),
+    null,
+    'x',
+    [],
+    Object.assign({}, two, { tr: 9 }),
+    Object.assign({}, two, { tr: 'tr/9' }),
+    Object.assign({}, two, { id: '../etc/passwd' }),
+];
+ok('7i. face and kit agree on ledger, shape and schema refusals',
+    otherCases.every(faceAgrees),
+    JSON.stringify(otherCases.map((p) => ({ kit: T.travelerShape(p), face: face.TRAVEL_SHAPE_LAW(p) }))));
+
 console.log('\n--- RESULTS ---');
 console.log('  Passed:  ' + pass);
 console.log('  Failed:  ' + fail);

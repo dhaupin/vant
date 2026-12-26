@@ -7,7 +7,7 @@ import {
 } from "./accounts";
 import { storeFor } from "./kv";
 import { makeLedger } from "./ledger";
-import { bodyTooLargeResponse, readJsonBody } from "./body";
+import { BODY_LIMIT_BYTES, bodyTooLargeResponse, readBodyText, readCappedResponse, readJsonBody } from "./body";
 
 /**
  * The bridge (prd-web.md 3.1 + 3.6): the Worker forwards and streams -
@@ -176,6 +176,34 @@ async function auditSeat(
   }
 }
 
+/** A pod answer that must not be followed: a manual-mode 3xx, or an opaque
+ *  redirect (status 0) in a browser-like fetch runtime. */
+function isPodRedirect(res: Response): boolean {
+  return res.type === "opaqueredirect" || res.status === 0 || (res.status >= 300 && res.status < 400);
+}
+
+async function cancelPodBody(res: Response): Promise<void> {
+  try {
+    await res.body?.cancel();
+  } catch {
+    // body already closed or unreadable
+  }
+}
+
+/** Read a pod JSON answer under the bridge's shared 1 MiB cap. `ok: false` is
+ *  an unreadable or oversized body: verification treats it as unreachable,
+ *  never as proof that a seat token is valid. */
+async function readPodJson(res: Response): Promise<{ ok: true; body: unknown } | { ok: false }> {
+  const capped = await readCappedResponse(res, BODY_LIMIT_BYTES);
+  if (!capped.ok) return { ok: false };
+  if (!capped.text) return { ok: true, body: null };
+  try {
+    return { ok: true, body: JSON.parse(capped.text) as unknown };
+  } catch {
+    return { ok: true, body: null };
+  }
+}
+
 /** Verify an operator-seat token against the pod with a safe read call. */
 async function verifyOperatorToken(
   origin: string,
@@ -189,14 +217,20 @@ async function verifyOperatorToken(
         Authorization: `Bearer ${token}`,
       },
       body: JSON.stringify({ tool: "guest_list", args: {} }),
+      redirect: "manual",
       signal: AbortSignal.timeout(5_000),
     });
-    let body: unknown = null;
-    try {
-      body = await res.json();
-    } catch {
-      body = null;
+    if (isPodRedirect(res)) {
+      await cancelPodBody(res);
+      return { ok: false, kind: "unreachable" };
     }
+    if (res.status === 401) {
+      await cancelPodBody(res);
+      return { ok: false, kind: "refused" };
+    }
+    const read = await readPodJson(res);
+    if (!read.ok) return { ok: false, kind: "unreachable" };
+    const body = read.body;
     if (!res.ok || !body || typeof body !== "object" || Array.isArray(body)) {
       return { ok: false, kind: "refused" };
     }
@@ -248,16 +282,24 @@ async function verifyGuestToken(
         Authorization: `Bearer ${token}`,
       },
       body: JSON.stringify({ tool: "brain_list", args: {} }),
+      redirect: "manual",
       signal: AbortSignal.timeout(5_000),
     });
-    if (res.status === 401) return { ok: false, kind: "refused" };
+    if (isPodRedirect(res)) {
+      await cancelPodBody(res);
+      return { ok: false, kind: "unreachable" };
+    }
+    if (res.status === 401) {
+      await cancelPodBody(res);
+      return { ok: false, kind: "refused" };
+    }
     let body: unknown = null;
     if (res.status === 200 || res.status === 403 || res.status === 429) {
-      try {
-        body = await res.json();
-      } catch {
-        body = null;
-      }
+      const read = await readPodJson(res);
+      if (!read.ok) return { ok: false, kind: "unreachable" };
+      body = read.body;
+    } else {
+      await cancelPodBody(res);
     }
     if (res.status === 403) {
       const refusal = rpcRefusal(body);
@@ -710,6 +752,9 @@ export async function bridgeOptions(context: PagesContext, request: Request): Pr
   const init: RequestInit = {
     method: request.method,
     headers,
+    // The guarded origin is the only one the bridge may talk to: a pod 3xx
+    // is refused by forward() instead of followed to an unchecked host.
+    redirect: "manual",
   };
   if (!isStream) {
     init.signal = AbortSignal.timeout(
@@ -752,8 +797,34 @@ export async function forward(
     return json({ error: "E_BRIDGE_BREAKER", detail: gate.reason }, 503);
   }
 
+  // Every bridged POST (including /api/mcp/exec) rides the shared 1 MiB
+  // UTF-8 body cap before the pod sees a byte. A streamed body is cancelled
+  // once the cap is crossed; the capped text becomes the forwarded body.
+  if (request.method === "POST") {
+    const bodyRead = await readBodyText(request);
+    if (!bodyRead.ok) return bodyTooLargeResponse();
+    init.body = bodyRead.text;
+  }
+
   try {
     const upstream = await fetch(origin + path + upstreamSearch(request.url), init);
+    if (upstream.status >= 300 && upstream.status < 400) {
+      breakerNote(property, false);
+      if (hasCredential) ledgerRecord(context, "bridge.refused", { reason: "redirect", property });
+      try {
+        await upstream.body?.cancel();
+      } catch {
+        // redirect answer has no readable body
+      }
+      return json(
+        {
+          error: "E_BRIDGE_UNREACHABLE",
+          property,
+          detail: "The pod answered with a redirect. The bridge does not follow redirects.",
+        },
+        502,
+      );
+    }
     breakerNote(property, upstream.ok || (upstream.status >= 400 && upstream.status < 500));
     if (path === "/mcp/events") return streamResponse(upstream);
     const headers = new Headers();
