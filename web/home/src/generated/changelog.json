@@ -1,7 +1,7 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 241,
+  "_headingCount": 243,
   "entries": [
     {
       "kind": "release",
@@ -59,7 +59,7 @@
           ]
         },
         {
-          "name": "Round 360: the solo relay edge and dashboard caps match the hop guards (T1081-VANT-V0SY1)",
+          "name": "Round 360: the solo relay edge and dashboard caps match the hop guards (T1088-VANT-C7R2E)",
           "items": [
             "The solo relay (`web/relay/functions/api/r/relay.ts`) let `fetch` follow redirects on a `relay.hop` and had no dotted-name guard, so `localhost`, `*.localhost` and single-label hosts passed before the fetch. A public origin could redirect to http, loopback or the metadata address. The hop now sends `redirect: \"manual\"`, refuses a 3xx with typed `E_RELAY_UPST`, refuses local names with typed `E_RELAY_BAD_ORIGIN`, and answers a fetch failure with a fixed sentence (no DNS detail).",
             "The solo SSE stream-through (`web/relay/functions/api/r/events.ts`) had the same two gaps. It now refuses local names with 403, sends `redirect: \"manual\"`, refuses a 3xx with 502, and rejects a non-integer `ts` with 401 even when signed.",
@@ -82,6 +82,30 @@
             "The stream and 404 relay responses carry `x-content-type-options: nosniff` and `referrer-policy: no-referrer`, as the README states.",
             "`scripts/pilot-two-relays.js` gives its child pods `VANT_TOOL_TIER=all`, so `npm run pilot:relay` passes with the default tool tier. The operator-seat comments now say the allowlist includes the Security page's bounded `vant_sudo_*` controls."
           ]
+        }
+      ]
+    },
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the pin that measured the clock, and a failure detail that named nothing",
+      "sections": [
+        {
+          "name": "Round 357: a CI-red shard, a timing pin, and a smoke detail that hid the reason (T1081-VANT-88HPR)",
+          "items": []
+        }
+      ]
+    },
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "the lane that went red for a PR that was already gone",
+      "sections": [
+        {
+          "name": "Round 356: a vanished dependabot PR failed the security auto-merge lane (T1080-VANT-36QRM)",
+          "items": []
         }
       ]
     },

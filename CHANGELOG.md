@@ -59,7 +59,7 @@ Testing the solo relay stream door against the bounded hop door, and the dashboa
 
 Pins: `web/relay/test/edge-security.test.ts` (19 cases), `tests/edge-contract.test.js` E8 (slot bound, refusal shape, idempotent release, handler shape), `web/dashboard/test/relay-partial-failure.test.ts` (2 new broken/oversized pod answer cases), and both app typechecks.
 
-### Round 360: the solo relay edge and dashboard caps match the hop guards (T1081-VANT-V0SY1)
+### Round 360: the solo relay edge and dashboard caps match the hop guards (T1088-VANT-C7R2E)
 
 Testing the pod, relay and dashboard seams found five gaps:
 - The solo relay (`web/relay/functions/api/r/relay.ts`) let `fetch` follow redirects on a `relay.hop` and had no dotted-name guard, so `localhost`, `*.localhost` and single-label hosts passed before the fetch. A public origin could redirect to http, loopback or the metadata address. The hop now sends `redirect: "manual"`, refuses a 3xx with typed `E_RELAY_UPST`, refuses local names with typed `E_RELAY_BAD_ORIGIN`, and answers a fetch failure with a fixed sentence (no DNS detail).
@@ -87,6 +87,40 @@ Relay edge:
 - `scripts/pilot-two-relays.js` gives its child pods `VANT_TOOL_TIER=all`, so `npm run pilot:relay` passes with the default tool tier. The operator-seat comments now say the allowlist includes the Security page's bounded `vant_sudo_*` controls.
 
 Pins: `web/relay/test/capabilities.test.ts` (wrong methods answer 405 with `Allow`; enabled-without-key answers 503 `E_RELAY_GATE_REQUIRED` on hops and streams), `tests/relay-parity.test.js` (19/19), `web/home/test/walk.test.mjs` (npm stop and Learn row).
+
+## [0.8.6] - the pin that measured the clock, and a failure detail that named nothing
+
+### Round 357: a CI-red shard, a timing pin, and a smoke detail that hid the reason (T1081-VANT-88HPR)
+
+`sweep (4)` went red on `a68f73a` while the same tree's serial wall was green (892/0). Two test-infrastructure defects, both reproduced locally:
+
+```
+node tests/run-all.js --shard=4/6
+  ✗ messaging-envelope.test.js  ✗ fresh ts per make (the two differ or match within the same ms)
+```
+
+1. **A pin that asserted an accident of the machine.** The pin required two `makeEnvelope()` calls to carry the SAME `ts` - i.e. both `Date.now()` reads inside one millisecond. On a loaded runner (and on a coarse-clock CI box) the tick is straddled and the pin fails, while nothing about the product changed. It now stubs the clock to a known sequence and asserts the real property - each make reads the clock once and never a module-load constant - so it is deterministic on any machine, plus a separate nonce/prefix parity pin.
+
+2. **A smoke failure whose detail named the advisory, not the failure.** `classifySmokeExit` reported the HEAD of stderr, and a battery prints its first-run "[config] Sandbox not configured" advisory there, so a red seed read `✗ smoke:build-test: [config] Sandbox not configured...` - a failure detail that says nothing about the failure. It now joins the head with the LAST lines of stdout, where the verdict sits.
+
+Pins: `messaging-envelope` (36, deterministic) - verified by stubbing `Date.now` and watching the product answer a fresh stamp per call; `ci-smoke-verdict` 9, `ci-seed` 5 unchanged.
+
+## [0.8.6] - the lane that went red for a PR that was already gone
+
+### Round 356: a vanished dependabot PR failed the security auto-merge lane (T1080-VANT-36QRM)
+
+Measured on `main` at `080d089`, twice on the release commit:
+
+```
+dependabot security automerge   gate   failure
+   ✗ step: enable auto-merge for an eligible security update   (exit 1)
+```
+
+The gate's own exit table documents `0` for every VERDICT (`ELIGIBLE`, `INELIGIBLE`, `AUTO-MERGE-UNAVAILABLE`), so `1` could only come from `readPr` throwing. The lane learns its PR number from a FINISHED CI run, and Dependabot closes and recreates its security PRs - so a `workflow_run` can name a number that no longer exists. A 404 was answered as a hard failure, which puts a red check on the release commit for a PR that is already gone.
+
+Fixed: a `404`/`410` on the read is the verdict `PR-GONE` (exit 0, "nothing to gate"), the same shape as `AUTO-MERGE-UNAVAILABLE`. A `401` (bad credential) and a `5xx` still exit `1` - the fix must not turn every error green, and `G2`/`G5` pin that half.
+
+Pins: `tests/security-update-gate-cli.test.js` G1-G5 (a fake `gh` on `PATH` grades the real CLI's exit code; G1/G4 fail against the pre-fix script, G2/G3/G5 are the controls).
 
 ## [0.8.6] - the ledger that read as empty
 

@@ -305,7 +305,17 @@ function classifySmokeExit(name, result) {
   if (POSTURE_NONZERO[name]) {
     return { verdict: 'skip', detail: `exit ${result.code} by posture: ${POSTURE_NONZERO[name]}` };
   }
-  return { verdict: 'fail', detail: (result.err || result.out || '').trim().slice(0, 300) || `exit ${result.code}` };
+  // (round 357, T1081-VANT-88HPR) A failing bin must NAME its failure.
+  // This used to report the head of stderr, and a battery that prints a
+  // first-run advisory there ("[config] Sandbox not configured") reported the
+  // advisory as the reason while the actual verdict sat in the last lines of
+  // stdout. Measured on `sweep (4)`: `✗ smoke:build-test: [config] Sandbox not
+  // configured...` - a failure detail that says nothing about the failure.
+  const head = (result.err || '').trim().split('\n')[0].slice(0, 180);
+  const tailOf = (s) => (s || '').trim().split('\n').map((l) => l.trim()).filter(Boolean).slice(-3).join(' | ').slice(-300);
+  const tail = tailOf(result.out) || tailOf(result.err);
+  const detail = [head, tail].filter(Boolean).join('  ...  ');
+  return { verdict: 'fail', detail: (detail || `exit ${result.code}`).slice(0, 500) };
 }
 const binBudget = name => BIN_BUDGETS[name] || CONFIG.testTimeout;
 

@@ -137,7 +137,27 @@ await integrationLegs();
     pin('makeEnvelope deterministic ts+nonce fields exist', Number.isFinite(e.ts) && Number.isFinite(e.nonce));
     const a = M.makeEnvelope('t', {}, { from: 'x', nonce: 1 });
     const b = M.makeEnvelope('t', {}, { from: 'x', nonce: 1 });
-    pin('fresh ts per make (the two differ or match within the same ms — nonce parity holds)', JSON.stringify({ ts: a.ts, nonce: a.nonce, v: a.v }) === JSON.stringify({ ts: b.ts, nonce: b.nonce, v: b.v }));
+    // (round 357, T1081-VANT-88HPR) This pin used to assert the two envelopes
+    // carried the SAME `ts`, i.e. that both `Date.now()` reads landed inside one
+    // millisecond. That is an accident of the machine, not a property: measured
+    // red on CI `sweep (4)`/`080d089`+ and reproduced by `--shard=4/6` locally
+    // while the serial wall was green, because a loaded runner straddles the
+    // tick. The property worth pinning is that `makeEnvelope` reads the clock
+    // PER CALL (never a module-load constant) and passes the caller's nonce
+    // through - so the clock is stubbed to a known sequence and the assertion
+    // becomes deterministic on any machine.
+    pin('nonce parity: the caller nonce and event prefix survive a make', JSON.stringify({ nonce: a.nonce, v: a.v, ev: a.event }) === JSON.stringify({ nonce: b.nonce, v: b.v, ev: b.event }));
+    {
+        const realNow = Date.now;
+        let n = 1_700_000_000_000;
+        Date.now = () => ++n;
+        let first, second;
+        try {
+            first = M.makeEnvelope('t', {}, { from: 'x', nonce: 1 });
+            second = M.makeEnvelope('t', {}, { from: 'x', nonce: 1 });
+        } finally { Date.now = realNow; }
+        pin('fresh ts per make: each make reads the clock once (never a cached constant)', first.ts === n - 1 && second.ts === n && second.ts > first.ts);
+    }
 }
 
 console.log('\n=== messaging-envelope pins: ' + pass + ' passed, ' + fail + ' failed ===');

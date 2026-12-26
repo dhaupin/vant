@@ -9,7 +9,7 @@ import type { PagesContext } from "../functions/types";
  * and expect the wildcard CORS header the solo face sends. Without it the
  * browser blocks the read and a dashboard-relay cannot be added as a relay.
  *
- * T1081-VANT-V0SY1.
+ * T1088-VANT-C7R2E.
  */
 
 const KEY = "c".repeat(32);

@@ -9,7 +9,7 @@ import type { PagesContext } from "../functions/types";
  * so a public target could make the edge buffer an unbounded answer before
  * the refusal. The reader now caps the stream and cancels it on overflow.
  *
- * T1081-VANT-V0SY1.
+ * T1088-VANT-C7R2E.
  */
 
 const GATE = "r".repeat(32);

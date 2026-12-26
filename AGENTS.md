@@ -4180,7 +4180,7 @@ Laws:
 - **A route fix carries its parity set.** Changing a relay surface string moves the dashboard caps, the solo caps, the `vant-dashboard` and `vant-relay` crashtest packs, and the relay README in one commit. A one-sided edit turns CI red.
 - **Read the live run before trusting the handler shape.** Driving the local stack showed the 200 SPA HTML on `GET /api/r/relay` and the untyped keyless 503; neither was visible in the unit tests before the probe.
 
-## Discovery: 2026-12-26 - relay edge guards and caps CORS across the three flavors (T1081-VANT-V0SY1)
+## Discovery: 2026-12-26 - relay edge guards and caps CORS across the three flavors (T1088-VANT-C7R2E)
 
 Testing the pod <-> relay <-> dashboard seams found three parity gaps. The dashboard hop already refused redirects and local host names; the solo hop and SSE stream did not, so a public origin could answer 3xx to http, loopback or metadata past the origin check, and `localhost`, `*.localhost` and single-label hosts passed before the fetch. The solo edge now shares one `web/relay/functions/lib/host-guard.ts` helper across both doors, sends `redirect: "manual"` on both fetches and refuses 3xx answers (typed `E_RELAY_UPST` on the hop, 502 on the stream). The solo hop also reads its body through a streamed 1 MiB cap that cancels the request once crossed, and answers a fetch failure with a fixed sentence. Both the solo and dashboard hops now read the upstream answer under the 512 KiB cap while it streams and cancel the stream on overflow, instead of reading `up.text()` whole first.
 
@@ -4273,3 +4273,49 @@ Laws:
 - **A cold-cache sweep needs one atomic owner.** A read-then-run check duplicates work and load; claim in storage and coalesce callers.
 - **A trusted grader overlays every code tree under test.** If the grader reads web code, the PR's web code belongs in the base overlay.
 - **Scanner scope and skip rules are part of the claim.** A gate that misses whole trees or scans dependency trees overstates its coverage.
+## Discovery: 2026-12-21 - Round 356 (the release lane went red for a PR that was already gone)
+
+Grabbing the release refs (`axolotl`/`staging`/`main` all `080d089`) and reading the tip's CI found the only red on `main`, twice, on the release commit:
+
+```
+dependabot security automerge   gate   failure
+   ✗ step: enable auto-merge for an eligible security update   (Process completed with exit code 1)
+```
+
+### The finding
+`scripts/security-update-gate.js` documents its exit table as `0` for EVERY verdict (`ELIGIBLE`, `INELIGIBLE`, `AUTO-MERGE-UNAVAILABLE`) and `1` only for "cannot read the PR". The lane learns its PR number from a FINISHED CI run (`workflow_run` -> `repos/.../runs/<id>/pull_requests`), and Dependabot closes and recreates its security PRs - so the number can name a PR that no longer exists. A `404` was answered as a hard failure: a red check on the release commit, for a PR that is already gone, with the message "Process completed with exit code 1" and no reason.
+
+Fix: `404`/`410` on the read is the verdict `PR-GONE` (exit 0, "nothing to gate"); `401` and `5xx` still exit `1`. The distinction is the whole point - "no such PR" is a fact about the queue, "bad credentials" is a fact about the lane.
+
+### Laws learned
+- **A lane keyed on a number from an EARLIER event must tolerate that number being reused or closed.** `workflow_run` payloads are snapshots; the world moves between the run and the reconcile. Treat "gone" as a verdict, never an error - the same rule as `E_NOT_FOUND` mapping to 404 rather than 500.
+- **Grade a CLI gate with a fake `gh` on `PATH`.** The pins (`tests/security-update-gate-cli.test.js`) put a shell script named `gh` first on `PATH` and select the answer by PR number, so the REAL exit-code path runs with no network and no token. Two traps met while writing it: a `case` statement matches the FIRST pattern, so `*pulls/777/files*` must precede `*pulls/777*` (otherwise the files call returns the PR object and `classify` throws on `.map`), and a minimal PR fixture must carry `base.ref` + `labels` or `classify` throws at its own line 80 - which reads as "the control case is broken" rather than "the fixture is thin".
+- **A release commit deserves a CI read, not just a green wall in your head.** The local wall says nothing about the six lanes that only run on `main` (`dependabot security automerge` is one of them). Two anonymous API calls - `/actions/runs?per_page=8` then `/actions/runs/<id>/jobs` - name the failing lane and step without a token.
+
+## Discovery: 2026-12-21 - Round 357 (the shard was red, the wall was green, and the detail named the weather)
+
+`sweep (4)` failed on `a68f73a` while that exact tree's serial wall ran **892 passed / 0 failed**. `node tests/run-all.js --shard=4/6` reproduced it in 3 minutes:
+
+```
+✗ messaging-envelope.test.js  ✗ fresh ts per make (the two differ or match within the same ms)
+```
+
+### The pin asserted an accident, not a property
+The assertion was `JSON.stringify({ts:a.ts,...}) === JSON.stringify({ts:b.ts,...})` - it required two `makeEnvelope()` calls to carry the SAME millisecond. On a loaded runner the tick is straddled and the pin fails with nothing wrong in the product (its own label admitted the ambiguity: "the two differ or match within the same ms"). Deterministic replacement: stub `Date.now` to a fixed sequence and assert each make reads the clock ONCE (`first.ts === n-1 && second.ts === n`), plus a separate nonce/prefix parity pin. Verified the product really is fresh-per-call by stubbing the clock and watching `1001, 1002`.
+
+**Law: a pin whose label contains "or" is usually two pins, one of which cannot be asserted.** Split it. And a pin that reads the wall clock must either bracket the call (`t0 <= ts <= t1`) or stub the clock - never compare two live reads to each other.
+
+### A failure detail that names the advisory instead of the failure
+`classifySmokeExit` (tests/ci.js) reported `(result.err || result.out).slice(0,300)`. A bin's FIRST stderr line is the one-time `[config] Sandbox not configured; allowing by default` advisory, so a red seed printed:
+
+```
+✗ smoke:build-test: [config] Sandbox not configured; allowing by default...
+```
+
+- a detail that says nothing. It now joins the first stderr line with the LAST three stdout lines, where `Results: N passed, 1 failed` and the failing check's name live. A failure detail must name the failure, not the weather.
+
+### Still open, and named as such
+The intermittent `smoke:build-test` non-zero exit (seen ~1 in 3 during a window when a wall AND a shard were running in the same tree; never reproduces standalone - 11 clean runs afterwards). It is recorded in `labs/TASKS.md` as open, not fixed: chasing it without a reproduction is how a real cause gets papered over. The next sighting now carries its verdict line.
+
+### Serial wall vs shard wall
+A serially-green tree can carry a shard-red flake, because a shard runs the same suites under more contention. For a release tip, run the SHARD that CI runs (`--shard=N/6`), not only the serial wall - 3 minutes instead of 18, and it is the lane that gates.

@@ -6,7 +6,7 @@ import { STREAM_LIMITS, reset as resetEdgeControl } from "../functions/lib/edge-
 import type { PagesContext } from "../functions/types";
 
 /**
- * Solo relay SSRF edges (T1081-VANT-V0SY1, parity with the dashboard edge).
+ * Solo relay SSRF edges (T1088-VANT-C7R2E, parity with the dashboard edge).
  *
  * The solo hop forwarded every target the signed relay lane named and let
  * fetch follow redirects: a public origin could answer 3xx to http://,
