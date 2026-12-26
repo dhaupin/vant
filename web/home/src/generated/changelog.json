@@ -10,6 +10,10 @@
       "title": "product links everywhere and typed relay edge errors",
       "sections": [
         {
+          "name": "Round 359: the pod DNS guard no longer reads a public IPv6 tail as IPv4 (T1080-VANT-ZM623)",
+          "items": []
+        },
+        {
           "name": "Round 358: product links, preview review fixes, and typed relay edge errors (T1079-VANT-PAWFR)",
           "items": [
             "Product links now cover every surface: Vant home, docs, the Brain dashboard, npm (`vant-os`), and Creadev.org in README, AGENTS.md, DEPLOY.md, the docs nav and footer, the home menu and footer, the dashboard footer, sidebar Sites list and lander, and the relay page.",

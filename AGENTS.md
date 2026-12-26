@@ -4179,3 +4179,11 @@ Laws:
 - **A caps surface names the mounted route, not the contract nickname.** A client reads `surface` to find the edge route it can call; the kit's `ROUTES.relay` is `/relay` and matched neither the solo face nor the docs.
 - **A route fix carries its parity set.** Changing a relay surface string moves the dashboard caps, the solo caps, the `vant-dashboard` and `vant-relay` crashtest packs, and the relay README in one commit. A one-sided edit turns CI red.
 - **Read the live run before trusting the handler shape.** Driving the local stack showed the 200 SPA HTML on `GET /api/r/relay` and the untyped keyless 503; neither was visible in the unit tests before the probe.
+
+## Discovery: 2026-12-26 - the pod DNS guard read every IPv6 tail as IPv4 (T1080-VANT-ZM623)
+
+`lib/network.js` `_embeddedIPv4()` decoded the last 32 bits of ANY IPv6 literal as an IPv4 address. A public AAAA answer whose low hextets spelled an internal IPv4 was refused as internal: httpbin.org's `2600:1f18:2da1:d400:5c03:f07e:e0be:7edd` became `224.190.126.221` (multicast) and `_ipRefused()` blocked the hop. The decoder now parses all eight groups (dotted tail included) and returns an embedded IPv4 only for the prefixes that actually embed one: v4-mapped `::ffff:0:0/96`, v4-compatible `::/96`, v4-translated `::ffff:0:0:0/96`, and NAT64 `64:ff9b::/96`. Same parser shape as `web/kit/contracts/relay-contract.js` `embeddedIpv4()`. `isPrivateLanIP()` grades the literal before the embedded address so `::1` stays LAN loopback while `::` stays out.
+
+Laws:
+- **Only an embedding prefix embeds an IPv4 address.** Public IPv6 low bits are not an IPv4 endpoint; never judge an IPv6 literal by its last two hextets alone. Parse the prefix, or return no embedded address.
+- **A decoder change keeps the LAN carve-out.** `::` and `::1` decode through `::/96` to `0.0.0.0/0.0.0.1`; the `0.0.0.0/8` non-LAN pattern must not erase `::1`'s LAN membership.
