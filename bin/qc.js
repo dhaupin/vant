@@ -146,7 +146,7 @@ function cli(bin, args, opts = {}) {
     const child = spawnSync('node', [path.join(ROOT, 'bin', bin), ...args], {
         cwd: ROOT,
         encoding: 'utf8',
-        timeout: opts.timeoutMs || 90000,
+        timeout: opts.timeoutMs ?? 90000,
         input: opts.input || undefined,
         env: Object.assign({}, process.env, opts.env || {})
     });

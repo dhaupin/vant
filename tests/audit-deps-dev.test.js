@@ -168,6 +168,29 @@ test('D5 an unreadable audit report is a tool fault, not a clean bill', () => {
         `expected exit 2 naming a tool fault, got ${r.status}: ${r.text.slice(0, 200)}`);
 });
 
+test('D8 CI runs the strict dev-chain verdict and the live lock is past both advisory ranges', () => {
+    const yml = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'test.yml'), 'utf8');
+    const at = yml.search(/^ {2}audit-dev:/m);
+    const rest = at === -1 ? '' : yml.slice(at);
+    const next = rest.slice(1).search(/^ {2}[a-z0-9-]+:/m);
+    const job = next === -1 ? rest : rest.slice(0, next + 1);
+    const strictRun = /npm run audit:dev:strict|audit-deps\.js --dev[^\n]*--strict/.test(job);
+    const nonStrictRun = /run:\s*(?:node scripts\/audit-deps\.js --dev|npm run audit:dev)\s*$/m.test(job);
+    const scripts = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).scripts || {};
+    const lock = JSON.parse(fs.readFileSync(path.join(ROOT, 'package-lock.json'), 'utf8'));
+    const cross = lock.packages && lock.packages['node_modules/cross-spawn'] && lock.packages['node_modules/cross-spawn'].version;
+    const semver = lock.packages && lock.packages['node_modules/semver'] && lock.packages['node_modules/semver'].version;
+    const gte = (v, min) => {
+        const a = String(v || '').split('.').map(Number), b = min.split('.').map(Number);
+        for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] > b[i];
+        return true;
+    };
+    return ok(at !== -1 && strictRun && !nonStrictRun
+        && /--dev[^"']*--strict/.test(scripts['audit:dev:strict'] || '')
+        && gte(cross, '7.1.1') && gte(semver, '7.8.6'),
+    `expected audit-dev to run strict and lock past cross-spawn 7.1.1 / semver 7.8.6, got job=${at !== -1} strict=${strictRun} nonStrict=${nonStrictRun} cross=${cross} semver=${semver} strictScript=${scripts['audit:dev:strict']}`);
+});
+
 console.log('\n--- a new dep prints where it comes from ---');
 
 function registry(handler) {

@@ -237,6 +237,10 @@
         }
       ]
     },
+    "lib/event.js": {
+      "class": "not-sensitive",
+      "why": "Event emitter and in-process pub/sub with no authority boundary; T1129 only changed the listener bound fallbacks to preserve an explicit 0. Pinned by tests/event.test.js and tests/zero-is-a-value.test.js"
+    },
     "lib/format.js": {
       "class": "parsing",
       "rows": [

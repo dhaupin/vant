@@ -102,9 +102,12 @@ async function main() {
             'docker runbook command drifted');
 
         const gaps = read('docs/security/known-gaps.md');
-        report('known gaps count matches the scans',
-            gaps.includes('records 26 deferred') && gaps.includes('reports one gap') &&
-            gaps.includes('VANT_TEST') && !gaps.includes('36 deferred') && !gaps.includes('Three config knobs'),
+        report('known gaps match the closed rows',
+            gaps.includes('Untouched standalone library use') &&
+            gaps.includes('Default deny for the untouched standalone stub') &&
+            !gaps.includes('records 26 deferred') && !gaps.includes('reports one gap') &&
+            !gaps.includes('VANT_TEST') && !gaps.includes('The boot network floor is permissive') &&
+            !gaps.includes('Door auth lockout is not wired') && !gaps.includes('The build chain is reported'),
             'known-gaps stale count or row');
 
         const horcrux = read('docs/memory/horcrux.md');

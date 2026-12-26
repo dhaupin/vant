@@ -9,7 +9,7 @@
  * - 22 vars that `lib/config.js` ITSELF declares and reads were unregistered —
  *   the whole `recursion` family (made live in round 6), the escrow runaway
  *   caps, `escrow.persistBudgets`, `webhook.corsOrigins` (round 4b's CORS
- *   allowlist), the webhook replay ledger/TTL, `VANT_CONFIG`, `VANT_TEST`. So
+ *   allowlist), the webhook replay ledger/TTL, `VANT_CONFIG`. So
  *   `vant config list env` omitted knobs an operator can set, and setting one
  *   correctly answered "unknown VANT_* var (typo)".
  * - 50 more are dialed directly by their owning domain module (lib/sudo.js,
@@ -113,7 +113,7 @@ test('a genuine typo is still reported', () => {
 
 test('`vant config list env` shows the knobs config.js reads', () => {
     const listed = new Set(config.listEnvConfig().map((r) => r.key));
-    const want = ['webhook.corsOrigins', 'webhook.replayTtlMs', 'escrow.persistBudgets', 'test.mode', 'config.path'];
+    const want = ['webhook.corsOrigins', 'webhook.replayTtlMs', 'escrow.persistBudgets', 'config.path'];
     const missing = want.filter((k) => !listed.has(k));
     return missing.length === 0 ? { success: true } : { success: false, error: 'not listed: ' + missing.join(', ') };
 });

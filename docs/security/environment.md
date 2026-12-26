@@ -145,7 +145,7 @@ This table lists the variables operators use most. The full declared registry is
 | `VANT_GUESTS_READ_WINDOW_MS` | Fixed window in milliseconds for guest read and write budgets (default 60000) |
 | `VANT_GUESTS_MAX_RESPONSE_BYTES` | Guest response cap in bytes (default 262144; 0 disables) |
 | `VANT_GUESTS_MAX` | Maximum guest identities in the ledger (default 100) |
-| `VANT_CREW_SIGNATURES` | Mesh envelope signature posture: `auto`, `required`, or `legacy` |
+| `VANT_CREW_SIGNATURES` | Mesh envelope signature posture: `required` (default), `auto`, or `legacy` |
 
 ## Limitations
 

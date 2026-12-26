@@ -23,6 +23,8 @@ const { spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 
+// Explicit auto opt-in: this pin drives the genesis ceremony over shared-HMAC envelopes.
+process.env.VANT_CREW_SIGNATURES = 'auto';
 const ROOT = path.resolve(__dirname, '..');
 // A suite that writes protocol state must not write the operator's live
 // brain: mint a throwaway one and point every pinned path at it.

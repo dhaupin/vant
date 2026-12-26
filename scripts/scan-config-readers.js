@@ -72,12 +72,6 @@ const ALLOW_LIST = [
             'to choose the file it parses, so no other module can read it'
     },
     {
-        keys: ['test.mode'],
-        gap: true,
-        reason: 'GAP: config.isTest() reads VANT_TEST but no lib or bin module calls isTest(), so the ' +
-            'knob gates nothing today'
-    },
-    {
         keys: ['msg.maxPublishDepth'],
         reason: 'read by lib/msg.js _publishMaxDepth(), which passes it as the guard override on every ' +
             'publish; tests/depth-limit-truth.test.js pins both directions (depth 1 blocks a nested ' +

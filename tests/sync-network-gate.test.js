@@ -8,8 +8,9 @@
  * The class is closed now, and these pins hold BOTH halves of that:
  *
  *   N1  a stock install (no boot, no config) still syncs - no new refusals
- *   N2  vant's own boot floor (read/write/execute) is not an operator deny,
- *       so a booted stock install still syncs (the naive gate flip failed here)
+ *   N2  a boot without the network scope explicitly names canNetwork false and
+ *       sync refuses typed (no boot-floor exception)
+ *   N2b a boot that names network explicitly allows sync (control)
  *   N3  a sandbox the HOST configured without canNetwork refuses, typed
  *   N4  the refusal reaches the real entry point (sync.push), not just the probe
  *   N5  a durable `network` grant re-allows it, read back from the ledger
@@ -66,19 +67,44 @@ async function test(name, fn) {
         assert.match(out, /ALLOWED/);
     });
 
-    await test('N2: the boot floor is not an operator deny (booted stock install syncs)', async () => {
+    await test('N2: a boot without network scope names canNetwork false and sync refuses typed', async () => {
         const out = await runNode(`
             (async () => {
                 await require(${BOOT}).init({ taskId: 'net448', scopes: ['read'], debug: false });
                 const sb = require(${SB}).defaultSandbox;
-                require(${SYNC})._checkNetwork();
-                console.log('ALLOWED gui=' + sb._explicitlyConfigured + ' floor=' + sb._bootConfigured +
-                    ' canNet=' + sb.can('canNetwork') + ' scopes=' + sb.scopes.join(','));
+                const caps = sb.getCapabilities();
+                try {
+                    require(${SYNC})._checkNetwork();
+                    console.log('ALLOWED gui=' + sb._explicitlyConfigured + ' canNet=' + sb.can('canNetwork') +
+                        ' capNet=' + caps.canNetwork);
+                } catch (e) {
+                    console.log('THREW ' + (e.code || 'no-code') + ' gui=' + sb._explicitlyConfigured +
+                        ' canNet=' + sb.can('canNetwork') + ' capNet=' + caps.canNetwork);
+                }
             })();
         `, { cwd: scratch, env, timeoutMs: 60000 });
-        assert.match(out, /ALLOWED/);
-        assert.match(out, /gui=true floor=true/, 'boot must record its own floor, not an operator posture');
-        assert.match(out, /canNet=false/, 'control: a stock boot grants no network capability');
+        assert.match(out, /THREW NETWORK_DENIED/, 'a boot without network scope must refuse sync: ' + out);
+        assert.match(out, /gui=true/, 'boot must configure the sandbox explicitly');
+        assert.match(out, /canNet=false/);
+        assert.match(out, /capNet=false/, 'boot must name canNetwork false explicitly');
+        assert.doesNotMatch(out, /ALLOWED/);
+    });
+
+    await test('N2b: a boot that names network explicitly allows sync (control)', async () => {
+        const out = await runNode(`
+            (async () => {
+                await require(${BOOT}).init({ taskId: 'net448', scopes: ['read', 'network'], debug: false });
+                const sb = require(${SB}).defaultSandbox;
+                const caps = sb.getCapabilities();
+                require(${SYNC})._checkNetwork();
+                console.log('ALLOWED gui=' + sb._explicitlyConfigured + ' canNet=' + sb.can('canNetwork') +
+                    ' capNet=' + caps.canNetwork);
+            })();
+        `, { cwd: scratch, env, timeoutMs: 60000 });
+        assert.match(out, /ALLOWED/, 'an explicit network scope must allow sync: ' + out);
+        assert.match(out, /gui=true/);
+        assert.match(out, /canNet=true/);
+        assert.match(out, /capNet=true/, 'boot must name canNetwork true explicitly');
     });
 
     await test('N3: a host-configured sandbox without canNetwork refuses, naming the capability', async () => {

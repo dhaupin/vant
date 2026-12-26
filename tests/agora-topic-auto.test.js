@@ -18,6 +18,8 @@
 
 const path = require('path');
 
+// Explicit auto opt-in: this pin drives auto-topic ballots over shared-HMAC envelopes.
+process.env.VANT_CREW_SIGNATURES = 'auto';
 const ROOT = path.resolve(__dirname, '..');
 const HOST_BRAIN = 'agauto-h-' + Date.now().toString(36);
 const MEMBER_BRAIN = 'agauto-m-' + Date.now().toString(36);

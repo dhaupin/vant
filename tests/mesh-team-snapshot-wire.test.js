@@ -29,6 +29,9 @@
 
 'use strict';
 
+// Explicit auto opt-in: this pin drives the roster wire over shared-HMAC envelopes.
+process.env.VANT_CREW_SIGNATURES = 'auto';
+
 const { spawn } = require('child_process');
 const net = require('net');
 const fs = require('fs');

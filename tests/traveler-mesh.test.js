@@ -30,6 +30,8 @@ const net = require('net');
 const os = require('os');
 const path = require('path');
 
+// Explicit auto opt-in: this pin drives the traveler landing over shared-HMAC envelopes.
+process.env.VANT_CREW_SIGNATURES = 'auto';
 const ROOT = path.resolve(__dirname, '..');
 const HOST_BRAIN = 'trmesh-h-' + Date.now().toString(36);
 const MEMBER_BRAIN = 'trmesh-m-' + Date.now().toString(36);

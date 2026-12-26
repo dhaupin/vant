@@ -20,6 +20,8 @@
 
 const path = require('path');
 
+// Explicit auto opt-in: this pin drives the rotation ceremony over shared-HMAC envelopes.
+process.env.VANT_CREW_SIGNATURES = 'auto';
 const ROOT = path.resolve(__dirname, '..');
 const HOST_BRAIN = 'akrot-h-' + Date.now().toString(36);
 const MEMBER_BRAIN = 'akrot-m-' + Date.now().toString(36);
