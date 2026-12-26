@@ -12,8 +12,8 @@
     },
     "dependencies": {
         "@base-ui/react": "1.10.0",
-        "@creadev.org/qos": "0.6.0",
-        "@creadev.org/security": "0.4.0",
+        "@creadev.org/qos": "0.7.2",
+        "@creadev.org/security": "0.5.1",
         "@tanstack/react-query": "5.108.9",
         "@tanstack/react-router": "1.171.0",
         "lucide-react": "1.95.0",
