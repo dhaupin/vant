@@ -166,6 +166,26 @@ test('isDomainAllowed works for string', () => {
 });
 
 // ============================================
+// IPv6 SITE-LOCAL (fec0::/10)
+// ============================================
+
+test('isInternalIP refuses IPv6 site-local fec0::/10 and keeps near-misses public', () => {
+    const network = require(path.join(ROOT, 'lib', 'network'));
+    const refused = ['fec0::1', 'fec1::1', 'fee0::1', 'feff::1', 'FEC0:0:0:0:0:0:0:1', '[fec0::1]'];
+    const allowed = ['fe8::1', 'fc0::1', 'fd0::1', '2606:4700:4700::1111', '2001:4860:4860::8888'];
+    const bad = [];
+    for (const h of refused) if (network.isInternalIP(h) !== true) bad.push('refused ' + h);
+    for (const h of allowed) if (network.isInternalIP(h) !== false) bad.push('allowed ' + h);
+    return { success: bad.length === 0, error: bad.join(', ') };
+});
+
+test('isPrivateLanIP never admits IPv6 site-local fec0::/10', () => {
+    const network = require(path.join(ROOT, 'lib', 'network'));
+    const bad = ['fec0::1', 'fec1::1', 'feff::1'].filter((h) => network.isPrivateLanIP(h) !== false);
+    return { success: bad.length === 0, error: 'admitted ' + bad.join(', ') };
+});
+
+// ============================================
 // ALLOWLIST / DNS REBINDING
 // ============================================
 

@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.8.6] - product links everywhere and typed relay edge errors
 
+### Round 382: parity, pack-row and verified-gap wave closes PR #831 leftovers and five reviewed findings (T1117-VANT-GTJT1 through T1126-VANT-8ZHVF)
+
+- IPv6 and kits: `fec0::/10` parity lands in `lib/network.js` and the relay kit contract, with vendored hashes refreshed and pod, solo and dashboard parity pinned; the network-wall pack row now refuses site-local and keeps the real near-misses allowed.
+- Stack and runtime: trust stack stats read each brain's ledger in an isolated hydrate under `withActiveBrain`; audit stack helpers read each brain under `withActiveBrain`; `lib/context.js` replaces its fixed shell `execSync` with fixed-argv `execFileSync`; webhook freshness, replay, seal and watermark decisions use the clock guard.
+- Packs and rows: new `packs/public/vant-lib-rows` closes all 22 remaining adversarial gap modules with real rows; the row map, packs README and crashtest contract are updated.
+- Web and state: the dashboard bridge requires a resolved seat for `/api/mcp/exec` and `/api/mcp/events` (401 `E_BRIDGE_NO_TOKEN` before fetch); islands manifests use null-prototype maps and safe-name own-property lookups; market trade holds get unique trade-scoped ids.
+
+Pins: `tests/open-gap-fec0-parity.test.js`, `tests/open-gap-trust-stack.test.js`, `tests/open-gap-context-exec.test.js`, `tests/open-gap-islands-proto.test.js`, `tests/open-gap-market-holdid.test.js`, `tests/open-gap-audit-stack.test.js`, `tests/open-gap-webhook-clock.test.js`, `web/dashboard/test/bridge.test.ts`, `tests/crashtest-packs.test.js`.
+
 ### Round 381: open-gap wave closes audit, lease, stack, connector and web gaps (T1103-VANT-G1S8S through T1116-VANT-TK2PR)
 
 - Audit and lease: `audit.readHead` treats an unsigned anchor as forged when `VANT_TOKEN_SECRET` is set; brain-lock refresh/release/takeover take a cross-process guard and compare tokens in constant time.

@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { onRequestPost as execPost } from "../functions/api/mcp/exec";
+import { onRequestGet as eventsGet } from "../functions/api/mcp/events";
 import {
   breakerGate,
   breakerNote,
@@ -27,7 +29,10 @@ function fakeContext(env: Record<string, string> = {}): PagesContext {
   } as unknown as PagesContext;
 }
 
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 describe("bridge audit fixes", () => {
   it("podTokenFor answers null (not a throw) on a malformed cookie escape", async () => {
@@ -146,6 +151,84 @@ describe("bridge audit fixes", () => {
     const res = await forward(context, request);
     expect(res.status).toBe(200);
     expect(res.headers.get("Retry-After")).toBeNull();
+  });
+
+  it("anonymous POST /api/mcp/exec fails closed 401 before body read or fetch when the bridge is configured", async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    const request = new Request("https://dash.example/api/mcp/exec?p=local", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ tool: "vant_health", args: {} }),
+    });
+    const context = {
+      request,
+      env: { VANT_PROPERTY_LOCAL_ORIGIN: "https://pod.example.com", VANT_EDGE_RATE_PER_MIN: "10000" },
+      params: {},
+    } as unknown as PagesContext;
+    const res = await execPost(context);
+    expect(res.status).toBe(401);
+    const body = (await res.json()) as { error?: string; property?: string };
+    expect(body.error).toBe("E_BRIDGE_NO_TOKEN");
+    expect(body.property).toBe("local");
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("anonymous GET /api/mcp/events fails closed 401 before fetch when the bridge is configured", async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    const request = new Request("https://dash.example/api/mcp/events?p=local");
+    const context = {
+      request,
+      env: { VANT_PROPERTY_LOCAL_ORIGIN: "https://pod.example.com", VANT_EDGE_RATE_PER_MIN: "10000" },
+      params: {},
+    } as unknown as PagesContext;
+    const res = await eventsGet(context);
+    expect(res.status).toBe(401);
+    expect(((await res.json()) as { error?: string }).error).toBe("E_BRIDGE_NO_TOKEN");
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("an unconfigured bridge still answers typed 503 naming the missing origin before seat auth", async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    const request = new Request("https://dash.example/api/mcp/exec?p=missing", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ tool: "vant_health", args: {} }),
+    });
+    const context = { request, env: {}, params: {} } as unknown as PagesContext;
+    const res = await execPost(context);
+    expect(res.status).toBe(503);
+    const body = (await res.json()) as { error?: string; hint?: string };
+    expect(body.error).toContain("VANT_PROPERTY_MISSING_ORIGIN");
+    expect(body.hint).toBeTruthy();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("a valid guest seat still forwards the exec call with its Bearer token", async () => {
+    const seen: Array<string | null> = [];
+    vi.stubGlobal("fetch", async (_url: string | URL | Request, init?: RequestInit) => {
+      seen.push(new Headers(init?.headers).get("Authorization"));
+      return new Response(JSON.stringify({ result: { ok: true } }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    });
+    const request = new Request("https://dash.example/api/mcp/exec?p=local", {
+      method: "POST",
+      headers: { "content-type": "application/json", Authorization: "Bearer vguest_test" },
+      body: JSON.stringify({ tool: "vant_health", args: {} }),
+    });
+    const context = {
+      request,
+      env: { VANT_PROPERTY_LOCAL_ORIGIN: "https://pod.example.com", VANT_EDGE_RATE_PER_MIN: "10000" },
+      params: {},
+    } as unknown as PagesContext;
+    const res = await execPost(context);
+    expect(res.status).toBe(200);
+    expect(seen).toEqual(["Bearer vguest_test"]);
   });
 
   it("rateGate stays bounded under spoofed-IP spray", () => {

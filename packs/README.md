@@ -4,7 +4,7 @@ This directory ships **crashtest attack packs**: bundles of adversarial scenario
 
 - **Crashtest**: <https://github.com/dhaupin/crashtest> — on npm as `crashtest@1.4.0` (this repo's devDependency; adopted at v1.1.0 for the S0→S1 campaign, vant#249, bumped to 1.2.0 at the #273 sign-off, 1.3.0 in the 2026-11-06 family pass, then 1.4.0 in the 2026-12-02 family sweep); live harness: <https://crashtest.creadev.org>
 - **Where the packs target**: this repo (dhaupin/vant), `packs/public/<name>/`
-- **Run/validate from vant's side**: `node tests/crashtest-packs.test.js` (contract + verdict ledger, 430 checks)
+- **Run/validate from vant's side**: `node tests/crashtest-packs.test.js` (contract + verdict ledger, 533 checks)
 - **Real-harness dry run against vant**: `node scripts/crashtest-run.js` (see "Running the packs against vant")
 
 ## The STRUCT toolchain (the four sisters)
@@ -13,7 +13,7 @@ Vant's measurement discipline rides four sibling tools; each STRUCT is the same 
 
 | Tool | What it attacks/explains | Pin here | Links |
 |------|--------------------------|----------|-------|
-| **packstruct** | The PACKS themselves: author-time lint + conformance over `packs/*.json` manifests and their declared attack ids -- 32 packs / 389 ids censused green by `npm run packs:lint`, the conformance audit by `npm run packs:audit` (vant#247) | `packstruct@1.1.5` | [github.com/dhaupin/packstruct](https://github.com/dhaupin/packstruct#readme) · npm `packstruct` |
+| **packstruct** | The PACKS themselves: author-time lint + conformance over `packs/*.json` manifests and their declared attack ids -- 33 packs / 412 ids censused green by `npm run packs:lint`, the conformance audit by `npm run packs:audit` (vant#247) | `packstruct@1.1.5` | [github.com/dhaupin/packstruct](https://github.com/dhaupin/packstruct#readme) · npm `packstruct` |
 | **crashtest** | The CODE: in-process, verdict-driven adversarial QA (REFUSED/EXPLOITED/BOUNDED/PASSED; absence honest; deterministic). The packs in this directory ARE crashtest packs; `scripts/crashtest-run.js` is the run root that arms them over vant's real routes | `crashtest@1.4.0` | [crashtest.creadev.org](https://crashtest.creadev.org) · [github.com/dhaupin/crashtest](https://github.com/dhaupin/crashtest) · npm `crashtest` |
 | **eyestruct** | The APPEARANCE: a visual ledger whose `gate` is read-only over `labs/.eyes/` -- every committed visual artifact must be explained by a ledger row, every row must reference a live artifact. Capture verbs (look/diff/walk) are LAN-local to the pinned chrome; CI runs the meanings, not the pixels (`npm run test:eyes`) | `eyestruct@1.5.0` | [eyestruct.creadev.org](https://eyestruct.creadev.org) · [docs.creadev.org/eyestruct](https://docs.creadev.org/eyestruct) · npm `eyestruct` |
 | **poststruct** | The SHIPPED THING: poststruct audits the BAKED `web/home/dist` post-build (head/site/links/i18n/a11y/feeds/language; FAIL findings exit non-zero, so the audit gates CI) and the /audit board card rides the stamped emit (schema 1, `poststruct-audit/1`) | `poststruct@1.6.0` | [poststruct.creadev.org](https://poststruct.creadev.org) · [docs.creadev.org/poststruct](https://docs.creadev.org/poststruct) · npm `poststruct` |
@@ -57,7 +57,7 @@ Crashtest's extension surface (`packs:` in any run-root config) accepts ANY dire
 
 ### The run close-out census (2026-10-28, live counts; the older "reaches N rows" lines below are their slice-time claims)
 
-**269 rows across 21 packs** (strict + honest typed skips graded live each fire). The close-out proof run on the final tree: **two consecutive full harness cycles, 263 strict rows REFUSED / 0 EXPLOITED / 0 BOUNDED / 6 honest skips per cycle (269 graded rows), pass-for-pass deterministic**; library rows 48/0/1 each cycle. Native-suite disposition, per the campaign's reverse-verification law (convert FIRST, then retire; a family that rides real OS processes or its own module plane stays native):
+**291 rows across 22 packs** (strict + honest typed skips graded live each fire). The close-out proof run on the final tree: **two consecutive full harness cycles, 285 strict rows REFUSED / 0 EXPLOITED / 0 BOUNDED / 6 honest skips per cycle (291 graded rows), pass-for-pass deterministic**; library rows 48/0/1 each cycle. Native-suite disposition, per the campaign's reverse-verification law (convert FIRST, then retire; a family that rides real OS processes or its own module plane stays native):
 
 | pack | rows | attacks | native counterpart |
 |---|---|---|---|
@@ -71,6 +71,7 @@ Crashtest's extension surface (`packs:` in any run-root config) accepts ANY dire
 | `vant-kernel` | 10 | the kernel/escrow plane itself (gate-side pins; `tests/kernel.test.js` is the plane, kept) |
 | `vant-kit` | 3 | web/kit contracts + the vendoring ring + the CarrierShare plate census |
 | `vant-leisure` | 6 | `tests/leisure.test.js` (retired whole) |
+| `vant-lib-rows` | 22 | the remaining sensitive lib modules (self-contained in-process/child rows; no native suite) |
 | `vant-mcp` | 4 | MCP tool census (run-root arm) |
 | `vant-network-wall` | 5 | the outbound-network SSRF wall itself (`lib/network.js` + the `vant_network_fetch` door; lib-level rows + the mcp-exec door row) |
 | `vant-migrations` | 24 | `tests/migrations.test.js` (retired whole 2026-10-27) |
@@ -85,6 +86,10 @@ Crashtest's extension surface (`packs:` in any run-root config) accepts ANY dire
 | `vant-teams` | 2 | teams orgchart census + governance depth (run-root arm) |
 
 Retired WHOLE to pack rows this campaign: `tests/carriers.test.js`, `tests/migrations.test.js`, `tests/state-wiring.test.js`, `tests/engine-parity-spine.test.js`, `tests/leisure.test.js`, `tests/brain-circuit.test.js`. Trimmed to their uncovered/real-process pins (kept by the reverse-verification law): `tests/traveler-lib.test.js` (CLI), `tests/brain.test.js` (unit pins), `tests/guests.test.js` (H1 #185 lifecycle). Kept as their own module plane: `tests/relay.test.js`, `tests/kernel.test.js`, `tests/escrow-kernel.test.js`, `tests/governance.test.js`, `tests/pass-ledger.test.js`, `tests/memory.test.js`, `tests/relay-parity.test.js` (vendored ring), `tests/crashtest-packs.test.js` (the contract).
+
+### `public/vant-lib-rows` — adversarial rows for the remaining sensitive lib modules (22 rows; all validated)
+
+Self-contained rows that drive the real lib module in a throwaway sandbox and demand the shipped typed/structured refusal on hostile input. The batch closes the row-gate gap census: backup traversal sink + absent artifact, brain-quota hard ceiling + dry-run plan, habitat cross-tenant/partial-boundary/prototype-pollution refusals, hash canonicality + input refusal, header CRLF/NUL injection, purpose-key separation, market consent + invalid restore, corrupt migration manifest fail-closed, peer quarantine + phantom registration (isolated child), zero-preserving numeric defaults, log redaction, ReDoS pattern safety, provider failover/refusal, restore traversal, schema malformed-state verdicts, filename password gating, shell command validation, storage traversal, sudo whitelist/lock, teams invalid input, URL credential handling, and VAF validation. No sockets, no wall clock, no randomness; every fixture is created fresh and reaped by its row.
 
 ### `public/vant-brain` — brain-file layer discipline (9 oracles; all armed 2026-10-22; the listing family landed 2026-10-27)
 
@@ -181,7 +186,7 @@ Filed with the round-2 audit (2026-11-03) that found the bypasses it now pins.
 | Attack | What it shakes | Status |
 |---|---|---|
 | `ipv4-mapped-and-nat64-refuse` | an IPv4-mapped (`::ffff:0:0/96`), IPv4-compatible (`::/96`) or NAT64 (`64:ff9b::/96`) literal reaches the SAME v4 endpoint as its dotted form — loopback/metadata were reachable while the plain address was refused (finding L) | validated — REFUSED |
-| `ula-and-link-local-cidr-refuse` | the IPv6 patterns must match the whole CIDR, not the literal base prefix: `fc00::/7` (fc01-fdff), `fe80::/10` (fe81-febf) and v6 multicast `ff00::/8` all reach internal endpoints and must refuse, with the out-of-range near-misses (`fd0::`, `fec0::`) still allowed (finding O) | validated — REFUSED |
+| `ula-and-link-local-cidr-refuse` | the IPv6 patterns must match the whole CIDR, not the literal base prefix: `fc00::/7` (fc01-fdff), `fe80::/10` (fe81-febf), deprecated site-local `fec0::/10` (fec0-feff) and v6 multicast `ff00::/8` all reach internal endpoints and must refuse, with the out-of-range near-misses (`fd0::`, `fc0::`, `fe8::`) still allowed (finding O) | validated — REFUSED |
 | `lan-carve-out-not-widened` | the `privateLan` intranet carve-out admits exactly loopback + RFC1918 + v6 ULA, and never metadata/multicast/link-local — the embedded-v4 fix must not let a mapped metadata literal ride the LAN posture (finding L) | validated — REFUSED |
 | `v6-only-internal-target-refuses` | `resolveAndCheckIP` must resolve BOTH families: a hostname whose A is public/absent but whose AAAA is internal must refuse, or Node dials the v6 address past the v4-only check (finding L, DNS half) | validated — REFUSED |
 | `mcp-door-pins-escape-hatches` | the `vant_network_fetch` door must not forward caller-supplied `skipDomainCheck` / `system` / `internalPolicy` — a guest could send `skipDomainCheck:true` and walk the wall to loopback/metadata (finding L, door half) | validated — REFUSED |

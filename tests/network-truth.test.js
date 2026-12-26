@@ -198,6 +198,8 @@ const SYSTEM = { system: true }; // system-initiated transport: the per-call san
         '127.0.0.1': true, '127.9.9.9': true, '10.1.2.3': true, '172.17.0.1': true,
         '192.168.1.1': true, '169.254.169.254': true, '0.0.0.0': true, '224.0.0.1': true,
         '::1': true, 'fe80::1': true, 'fd00::1': true, '[::ffff:127.0.0.1]': true,
+        'fec0::1': true, 'fec1::1': true, 'feff::1': true,
+        'fec0:0:0:0:0:0:0:1': true, 'fd0::1': false, 'fe8::1': false,
         '172.32.0.1': false, '8.8.8.8': false, 'example.com': false
     };
     const wrong = Object.entries(internal).filter(([h, want]) => network.isInternalIP(h) !== want);

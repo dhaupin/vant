@@ -1520,6 +1520,35 @@ const EXPECTED = {
         // census child, honest skip in-suite, live x2 in the fires.
         'kit-plate-census': 'skip',
     },
+    // (row-gap closure wave, 2026-12-26) self-contained rows for the remaining
+    // sensitive lib modules that had no shipped pack row. Every row drives the
+    // real lib module in-process (or an isolated child for the stateful
+    // node-registry quarantine fixture), earns strict REFUSED, and touches no
+    // network or wall clock.
+    'vant-lib-rows': {
+        'backup-stack-write-refusals': 'REFUSED',
+        'brain-quota-growth-ceiling-refuses': 'REFUSED',
+        'habitat-tenant-and-proto-refuses': 'REFUSED',
+        'hash-canonical-and-input-refuses': 'REFUSED',
+        'header-value-injection-refuses': 'REFUSED',
+        'keys-purpose-separation-refuses': 'REFUSED',
+        'market-consent-and-restore-refuses': 'REFUSED',
+        'migrations-corrupt-manifest-refuses': 'REFUSED',
+        'node-registry-quarantine-and-phantom-refuses': 'REFUSED',
+        'num-zero-preserved': 'REFUSED',
+        'redact-secret-masking': 'REFUSED',
+        'regex-safety-redos-refuses': 'REFUSED',
+        'remote-failover-and-ref-refuses': 'REFUSED',
+        'restore-verify-traversal-refuses': 'REFUSED',
+        'schema-malformed-state-refuses': 'REFUSED',
+        'secret-filename-password-refuses': 'REFUSED',
+        'shell-command-validator-refuses': 'REFUSED',
+        'storage-path-traversal-refuses': 'REFUSED',
+        'sudo-whitelist-and-lock-refuses': 'REFUSED',
+        'teams-invalid-input-refuses': 'REFUSED',
+        'url-credential-query-refuses': 'REFUSED',
+        'vaf-validation-refuses': 'REFUSED',
+    },
     'vant-mcp': {
                 'tools-registry-census': 'skip',
 'unknown-tool-honesty': 'REFUSED',

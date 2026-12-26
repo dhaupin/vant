@@ -167,6 +167,22 @@ ok('7c. ts freshness gates BOTH lanes (stale is 401 everywhere)',
     && !/browserLane[^;]*FRESHNESS/.test(intakeSource.replace(/\s+/g, ' ')),
     'freshness is checked after lane resolution, unsplit');
 
+// ---- 8. kit/contract IPv6 site-local parity (fec0::/10) ----
+const dashContract = require(path.join(ROOT, 'web/dashboard/functions/lib/relay-contract.cjs'));
+const soloContract = require(path.join(ROOT, 'web/relay/functions/lib/relay-contract.cjs'));
+const siteLocal = ['fec0::1', 'fec1::1', 'fee0::1', 'feff::1', 'FEC0:0:0:0:0:0:0:1'];
+const publicNear = ['2606:4700:4700::1111', '2001:4860:4860::8888', 'fd0::1', 'fc0::1', 'fe8::1'];
+ok('8a. kit isPrivateIp refuses IPv6 site-local fec0::/10',
+    siteLocal.every((h) => kit.isPrivateIp(h) === true),
+    JSON.stringify(siteLocal.map((h) => [h, kit.isPrivateIp(h)])));
+ok('8b. kit isPrivateIp keeps public and out-of-range forms allowed (no near-miss over-block)',
+    publicNear.every((h) => kit.isPrivateIp(h) === false),
+    JSON.stringify(publicNear.map((h) => [h, kit.isPrivateIp(h)])));
+ok('8c. both vendored relay contracts carry the same site-local refusal (pod/kit parity)',
+    siteLocal.every((h) => dashContract.isPrivateIp(h) === true && soloContract.isPrivateIp(h) === true)
+    && publicNear.every((h) => dashContract.isPrivateIp(h) === false && soloContract.isPrivateIp(h) === false),
+    'vendored copies drift from kit head');
+
 console.log('\n--- RESULTS ---');
 console.log('  Passed:  ' + passNum);
 console.log('  Failed:  ' + failNum);

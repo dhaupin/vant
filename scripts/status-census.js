@@ -92,6 +92,7 @@ const FAULT_ALLOWLIST = {
     E_GRANTS_WRITE: 'the persistent-grants ledger append failed',
     E_ISLAND_MANIFEST_UNREADABLE: 'the islands manifest cannot be read',
     E_KEYS_STATE_UNREADABLE: 'the agent-keys state exists but cannot be read',
+    E_TRUST_STATE_UNREADABLE: 'a brain trust ledger exists but cannot be read; the stack row reports the fault instead of serving stale rows',
     E_KEY_AUDIT_REQUIRED: 'the key recovery could not be audited, so the key was not released',
     E_LAYOUT_MARKER_CORRUPT: 'the layout marker cannot be read or parsed',
     E_LAYOUT_MARKER_EVIDENCE: 'the layout marker disagrees with the files on disk',

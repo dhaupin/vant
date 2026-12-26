@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "name": "vant-lib-rows",
+  "description": "Self-contained adversarial rows for the remaining sensitive lib modules: each row drives the real lib module in-process (or an isolated child probe for stateful peer/quarantine fixtures), proves the shipped refusal on malicious input, and stays socket-free and deterministic. Covers backup, brain-quota, habitat, hash, header-value, keys, market, migrations, node-registry, num, redact, regex-safety, remote, restore-verify, schema, secret, shell, storage, sudo, teams, url-credential and vaf.",
+  "version": "0.1.0",
+  "entry": "index.mjs"
+}

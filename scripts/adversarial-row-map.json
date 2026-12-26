@@ -62,14 +62,12 @@
     },
     "lib/backup.js": {
       "class": "storage",
-      "gap": {
-        "why": "piggyback push and staleness ledger have no adversarial row"
-      },
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1115 backup stack loop uses withActiveBrain; the gap stays tracked; pinned by tests/open-gap-stack-loops.test.js"
-      }
+      "rows": [
+        {
+          "pack": "vant-lib-rows",
+          "attack": "backup-stack-write-refusals"
+        }
+      ]
     },
     "lib/brain-path-cli.js": {
       "class": "storage",
@@ -82,9 +80,12 @@
     },
     "lib/brain-quota.js": {
       "class": "storage",
-      "gap": {
-        "why": "growth ceiling and reversible compaction are pinned by tests/brain-quota, not by a pack row"
-      }
+      "rows": [
+        {
+          "pack": "vant-lib-rows",
+          "attack": "brain-quota-growth-ceiling-refuses"
+        }
+      ]
     },
     "lib/brain.js": {
       "class": "storage",
@@ -265,26 +266,30 @@
     },
     "lib/habitat.js": {
       "class": "authz",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1089-T1102 habitat RLS and guest authority hardening; no shipped pack names this module; pinned by tests/harden-authz.test.js and tests/harden-pod-core-review.test.js"
-      },
-      "gap": {
-        "why": "workspace tokens and mode checks have no attack row"
-      }
+      "rows": [
+        {
+          "pack": "vant-lib-rows",
+          "attack": "habitat-tenant-and-proto-refuses"
+        }
+      ]
     },
     "lib/hash.js": {
       "class": "crypto",
-      "gap": {
-        "why": "the one hash surface has no attack row; canonical-bytes is pinned by a test, not a pack row"
-      }
+      "rows": [
+        {
+          "pack": "vant-lib-rows",
+          "attack": "hash-canonical-and-input-refuses"
+        }
+      ]
     },
     "lib/header-value.js": {
       "class": "parsing",
-      "gap": {
-        "why": "header value parsing has no attack row"
-      }
+      "rows": [
+        {
+          "pack": "vant-lib-rows",
+          "attack": "header-value-injection-refuses"
+        }
+      ]
     },
     "lib/health-human.js": {
       "class": "not-sensitive",
@@ -322,9 +327,12 @@
     },
     "lib/keys.js": {
       "class": "crypto",
-      "gap": {
-        "why": "purpose-key separation has no attack row"
-      }
+      "rows": [
+        {
+          "pack": "vant-lib-rows",
+          "attack": "keys-purpose-separation-refuses"
+        }
+      ]
     },
     "lib/ledger.js": {
       "class": "storage",
@@ -345,14 +353,12 @@
     },
     "lib/market.js": {
       "class": "authz",
-      "gap": {
-        "why": "listing lifecycle has no attack row in a shipped pack"
-      },
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1105 market stack walk uses withActiveBrain and reads per-brain status; the gap stays tracked; pinned by tests/open-gap-stack-walks.test.js"
-      }
+      "rows": [
+        {
+          "pack": "vant-lib-rows",
+          "attack": "market-consent-and-restore-refuses"
+        }
+      ]
     },
     "lib/mcp.js": {
       "class": "authz",
@@ -386,14 +392,12 @@
     },
     "lib/migrations.js": {
       "class": "storage",
-      "gap": {
-        "why": "vant-migrations exercises it but names it through a loader, so no literal lib/migrations.js link exists for the gate to credit"
-      },
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1114 manifest shape validation and rollback fail closed on corrupt snapshots; no shipped pack names the module literally; the gap stays tracked; pinned by tests/open-gap-migration-rollback.test.js"
-      }
+      "rows": [
+        {
+          "pack": "vant-lib-rows",
+          "attack": "migrations-corrupt-manifest-refuses"
+        }
+      ]
     },
     "lib/network.js": {
       "class": "transport",
@@ -406,9 +410,12 @@
     },
     "lib/node-registry.js": {
       "class": "authz",
-      "gap": {
-        "why": "peer registry quarantine has no attack row"
-      }
+      "rows": [
+        {
+          "pack": "vant-lib-rows",
+          "attack": "node-registry-quarantine-and-phantom-refuses"
+        }
+      ]
     },
     "lib/node-support.js": {
       "class": "not-sensitive",
@@ -416,9 +423,12 @@
     },
     "lib/num.js": {
       "class": "parsing",
-      "gap": {
-        "why": "numeric defaults and zero handling have no attack row"
-      }
+      "rows": [
+        {
+          "pack": "vant-lib-rows",
+          "attack": "num-zero-preserved"
+        }
+      ]
     },
     "lib/onboard.js": {
       "class": "not-sensitive",
@@ -487,15 +497,21 @@
     },
     "lib/redact.js": {
       "class": "parsing",
-      "gap": {
-        "why": "redaction patterns have no attack row"
-      }
+      "rows": [
+        {
+          "pack": "vant-lib-rows",
+          "attack": "redact-secret-masking"
+        }
+      ]
     },
     "lib/regex-safety.js": {
       "class": "parsing",
-      "gap": {
-        "why": "filter expression safety has no attack row"
-      }
+      "rows": [
+        {
+          "pack": "vant-lib-rows",
+          "attack": "regex-safety-redos-refuses"
+        }
+      ]
     },
     "lib/remote-transport.js": {
       "class": "transport",
@@ -508,14 +524,12 @@
     },
     "lib/remote.js": {
       "class": "transport",
-      "gap": {
-        "why": "provider response handling has no adversarial row"
-      },
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1116 remote stack config reads use withActiveBrain; provider branch delete is pinned by tests/open-gap-branch-provider-delete.test.js P9; the gap stays tracked"
-      }
+      "rows": [
+        {
+          "pack": "vant-lib-rows",
+          "attack": "remote-failover-and-ref-refuses"
+        }
+      ]
     },
     "lib/replay-watermark.js": {
       "class": "transport",
@@ -528,14 +542,12 @@
     },
     "lib/restore-verify.js": {
       "class": "storage",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1089-T1102 restore verification reader hardening; no shipped pack names this module; pinned by tests/harden-backup-crypto.test.js"
-      },
-      "gap": {
-        "why": "restore verification has no attack row"
-      }
+      "rows": [
+        {
+          "pack": "vant-lib-rows",
+          "attack": "restore-verify-traversal-refuses"
+        }
+      ]
     },
     "lib/rls.js": {
       "class": "authz",
@@ -574,14 +586,12 @@
     },
     "lib/schema.js": {
       "class": "parsing",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1089-T1102 schema validation hardening; no shipped pack names this module; pinned by tests/harden-authz.test.js and tests/harden-misc-lib.test.js"
-      },
-      "gap": {
-        "why": "schema validation has no attack row"
-      }
+      "rows": [
+        {
+          "pack": "vant-lib-rows",
+          "attack": "schema-malformed-state-refuses"
+        }
+      ]
     },
     "lib/scope.js": {
       "class": "authz",
@@ -603,9 +613,12 @@
     },
     "lib/secret.js": {
       "class": "crypto",
-      "gap": {
-        "why": "secret handling has no attack row"
-      }
+      "rows": [
+        {
+          "pack": "vant-lib-rows",
+          "attack": "secret-filename-password-refuses"
+        }
+      ]
     },
     "lib/security-pipeline.js": {
       "class": "authz",
@@ -627,14 +640,12 @@
     },
     "lib/shell.js": {
       "class": "authz",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1089-T1102 shell command validator hardening; no shipped pack names this module; pinned by tests/harden-misc-lib.test.js and tests/harden-scripts-gates.test.js"
-      },
-      "gap": {
-        "why": "the shell command validator has no attack row"
-      }
+      "rows": [
+        {
+          "pack": "vant-lib-rows",
+          "attack": "shell-command-validator-refuses"
+        }
+      ]
     },
     "lib/sidecar.js": {
       "class": "authz",
@@ -662,14 +673,12 @@
     },
     "lib/storage.js": {
       "class": "storage",
-      "gap": {
-        "why": "the storage doors have no attack row of their own; traversal rows live in vant-brain against lib/brain"
-      },
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1115 storage stack list/read/exists/count use withActiveBrain; the gap stays tracked; pinned by tests/open-gap-stack-loops.test.js"
-      }
+      "rows": [
+        {
+          "pack": "vant-lib-rows",
+          "attack": "storage-path-traversal-refuses"
+        }
+      ]
     },
     "lib/storage/brain.js": {
       "class": "storage",
@@ -697,14 +706,12 @@
     },
     "lib/sudo.js": {
       "class": "authz",
-      "gap": {
-        "why": "grant scopes and TTL have no attack row"
-      },
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-21",
-        "why": "T1023 drops an EMPTY grant row (a bookkeeping leak), not a live grant: can() still answers true for an unexpired scope, and the escalation whitelist and the lock are untouched. Pinned both ways by tests/bounds-closed.test.js B4/B4c"
-      }
+      "rows": [
+        {
+          "pack": "vant-lib-rows",
+          "attack": "sudo-whitelist-and-lock-refuses"
+        }
+      ]
     },
     "lib/system.js": {
       "class": "authz",
@@ -734,14 +741,12 @@
     },
     "lib/teams.js": {
       "class": "authz",
-      "gap": {
-        "why": "org/dept/team creation has no attack row in a shipped pack"
-      },
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1105 team stack walk reads per-brain snapshots under withActiveBrain; the gap stays tracked; pinned by tests/open-gap-stack-walks.test.js"
-      }
+      "rows": [
+        {
+          "pack": "vant-lib-rows",
+          "attack": "teams-invalid-input-refuses"
+        }
+      ]
     },
     "lib/tempo.js": {
       "class": "storage",
@@ -809,20 +814,21 @@
     },
     "lib/url-credential.js": {
       "class": "crypto",
-      "gap": {
-        "why": "URL credential handling has no attack row"
-      }
+      "rows": [
+        {
+          "pack": "vant-lib-rows",
+          "attack": "url-credential-query-refuses"
+        }
+      ]
     },
     "lib/vaf.js": {
       "class": "parsing",
-      "gap": {
-        "why": "the validation framework has no attack row"
-      },
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-21",
-        "why": "T1023/#817 changed the failed-attempt table's lifetime and the request log's write pattern, not the validation decisions this module's gap row is about. Pinned by tests/bounds-closed.test.js B2/B3/V1-V3 (a block releases its row, the table holds a ceiling, a flood is not quadratic)"
-      }
+      "rows": [
+        {
+          "pack": "vant-lib-rows",
+          "attack": "vaf-validation-refuses"
+        }
+      ]
     },
     "lib/version.js": {
       "class": "not-sensitive",

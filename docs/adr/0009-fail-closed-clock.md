@@ -31,7 +31,7 @@ The guard existed and answered from an in-memory flag. Nothing set the flag, so 
 
 Every decision now costs one pair of clock readings, and a host that steps its clock stops serving freshness-dependent work until the clock is trusted again. That is the trade: a stopped door during a clock fault, instead of an open door during one. The guard does not fix the clock and does not judge an absolute time; it says whether this process may compare two readings right now.
 
-The guard is now called by the expiry and TTL seams in escrow, sudo, QoS, network, memory, persistent grants, habitat tokens, and the REST relay ride. The remaining named gap is webhook freshness: the replay window and seal-age check in `lib/webhooks.js` still compare `Date.now()` directly, as stated in [Known Gaps](/vant/security/known-gaps).
+The guard is now called by the expiry and TTL seams in escrow, sudo, QoS, network, memory, persistent grants, habitat tokens, the REST relay ride, and webhook freshness/replay/seal and watermark checks in `lib/webhooks.js` (T1126-VANT-8ZHVF). No named webhook wall-clock gap remains.
 
 ## Alternatives rejected
 
@@ -45,5 +45,5 @@ The guard is now called by the expiry and TTL seams in escrow, sudo, QoS, networ
 - `lib/clock-guard.js` line 185 and line 210: `withinWindow` and the hold check (`isBefore`) call `assertTrusted`, so the decision cannot skip the sample.
 - `lib/clock-guard.js` line 236: the shared guard a caller adopts.
 - `tests/clock-window.test.js`: the pins, six of which fail against the pre-fix guard, with one labelled control.
-- `docs/security/known-gaps.md` line 24 (row "Webhook freshness trusts the wall clock"): the remaining wall-clock gap beside the decision.
+- `tests/open-gap-webhook-clock.test.js`: the pins for the closed webhook freshness, replay, seal and rotation clock gap.
 - `lib/escrow.js` lines 110 to 113: one caller seam that requires the guard and creates it, and line 117 asserts trust before the expiry decision.

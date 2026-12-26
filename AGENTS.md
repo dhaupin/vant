@@ -4348,3 +4348,20 @@ Laws:
 - **Response bodies are untrusted until the cap is applied.** Refuse redirects on credentialed connectors and stream-cap probe bodies, discarding refused bytes.
 
 Still open: pod/kit `fec0::/10` parity after the base row moved; `trust.getStackTrustStats` process-global ledger hydrate; the `lib/context.js` execSync known gap; the remaining adversarial gap rows that still have no shipped pack row (teams, forum/market, migrations, remote, storage, backup, schema, vaf and peers).
+
+## Discovery: 2026-12-26 - parity and verified-gap wave (T1117-VANT-GTJT1 through T1126-VANT-8ZHVF)
+
+Ten parallel tasks closed every gap named in the previous section plus five verified findings: pod and kit `fec0::/10` parity, isolated trust stack hydrates, fixed-argv context git read, 22 new shipped pack rows, dashboard bridge seat gate, islands null-prototype manifest lookups, trade-scoped market hold ids, audit stack reads under `withActiveBrain`, and webhook clock-guard coverage.
+
+Laws:
+- **One IP policy lives in the kit contract.** The pod `lib/network.js` and the relay kit contract both refuse full `fec0::/10`; edge-local helper copies drift, so the contract is the one law and near-miss forms stay allowed.
+- **A stack walk over a singleton ledger needs a per-brain hydrate.** `withActiveBrain` restores the active brain, but a module-level `_hydrateState` or singleton trust map still reuses the first brain's rows; read each brain's state in isolation.
+- **Audit stack reads need the same per-brain context.** `pushBrain` no-ops on a name already on the stack, and `removeBrain()` restores nothing; duplicate ledger rows wear the wrong brain label.
+- **A fixed shell string is still a shell.** `execFileSync` with an argv array removes the shell, ignores stderr deliberately and lets the failure path stay silent.
+- **A gap row closes only when a shipped pack proves it.** Rows must name the real module and attack and earn REFUSED; close all 22 gap modules in `packs/public/vant-lib-rows` and keep the row gate strict-clean.
+- **A dashboard bridge must enforce the seat the docs promise.** The pod default `mcp.requireKey=false` is not auth; anonymous exec/events answer 401 before any origin lookup or fetch.
+- **Manifest maps are attacker input.** Null-prototype tables plus safe-name own-property lookups stop `__proto__`/`constructor` reads and Object.prototype pollution.
+- **A hold id must be unique per trade, not per listing and buyer.** Mint the trade id first and keep it stable in the trade row so concurrent same-buyer buys settle independently.
+- **Freshness uses the clock guard everywhere, including webhooks.** Replay windows, seal ages, watermarks and rotation overlap refuse typed on an untrusted wall clock.
+
+Still open: the rows listed in `docs/security/known-gaps.md` (unconfigured sandbox, auto-mode mesh peers, opt-in encryption, budget zero fallbacks, config knob, dependency advisories, door lockout and self-attested model provenance). No PR #831 follow-up gap remains.

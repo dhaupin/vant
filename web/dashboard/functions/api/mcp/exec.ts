@@ -6,7 +6,7 @@ import { mutationGuard } from "../../lib/origin-guard";
 export const onRequestPost: Handler = async (context: PagesContext) => {
   const refused = mutationGuard(context.request);
   if (refused) return refused;
-  return forward(context, context.request);
+  return forward(context, context.request, { requireSeat: true });
 };
 
 export const onRequest: Handler = methods({ POST: onRequestPost }, "POST");

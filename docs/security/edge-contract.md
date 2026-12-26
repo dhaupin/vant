@@ -24,7 +24,7 @@ Two components sit between a caller and the pod: the solo relay edge (`web/relay
 
 ### What it forwards
 
-A `relay.hop` envelope only. The payload names an explicit public `https` origin and a rooted path. `localhost`, `*.localhost` and single-label host names are refused along with private, loopback, link-local, IPv6 site-local (`fec0::/10`) and cloud-metadata addresses. A redirect answer (`3xx`) is never followed: the hop answers with a typed `E_RELAY_UPST` refusal. The forwarded body is `{ ct }`, or `{ ct, seal }` with the validated complete seal when the sender shipped one. Plaintext never hops. A client disconnect aborts the outbound fetch and frees the forward or stream slot. The SSE stream-through (`GET /api/r/events`) applies the same origin, path and redirect guards.
+A `relay.hop` envelope only. The payload names an explicit public `https` origin and a rooted path. `localhost`, `*.localhost` and single-label host names are refused along with private, loopback, link-local, IPv6 site-local (`fec0::/10`) and cloud-metadata addresses. The shared relay contract kit (`isPrivateIp`) and the pod network wall refuse the same IPv6 site-local block. A redirect answer (`3xx`) is never followed: the hop answers with a typed `E_RELAY_UPST` refusal. The forwarded body is `{ ct }`, or `{ ct, seal }` with the validated complete seal when the sender shipped one. Plaintext never hops. A client disconnect aborts the outbound fetch and frees the forward or stream slot. The SSE stream-through (`GET /api/r/events`) applies the same origin, path and redirect guards.
 
 ### The forward credential
 

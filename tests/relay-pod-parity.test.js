@@ -216,6 +216,12 @@ async function main() {
                 exact && exact.ok === true && exact.raw && exact.raw.length === 512 * 1024,
                 JSON.stringify({ ok: exact && exact.ok, len: exact && exact.raw && exact.raw.length, error: exact && exact.error }));
 
+            const siteLocal = await dispatchHop('https://[fec0::1]', '/site-local');
+            ok('4d. pod hop refuses IPv6 site-local fec0::/10 before any dial (typed E_RELAY_UPST)',
+                siteLocal && siteLocal.ok === false && siteLocal.code === 'E_RELAY_UPST'
+                && siteLocal.error === 'The hop target could not be reached.' && siteLocal.raw === undefined,
+                JSON.stringify(siteLocal));
+
             const savedFetch = network.fetch;
             let seen = null;
             network.fetch = async (url, opts) => { seen = { url: String(url), opts }; return '{"stub":true}'; };
