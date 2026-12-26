@@ -75,7 +75,7 @@ One row per surface. The enforcement point is the function that answers the ques
 | Traveler | `lib/traveler.js` | `lib/traveler.js:404` (`contentAddress`) | `tests/traveler-transport-address.test.js`, `tests/traveler-route-binding.test.js` | S T R I D E | [traveler](/vant/security/abuse-cases#traveler) | A privileged hop approval is bound to one traveler and station and burned on use (`E_APPROVAL_SPENT`). A compromised operator approval key can still authorize a hop. |
 | Mesh peer | `lib/crew-bus.js` | `lib/crew-bus.js:452` (`_verifyInbound`), `lib/crew-bus.js:594` (envelope HMAC) | `tests/messaging-envelope.test.js`, `tests/crew-bus-identity.test.js` | S T R I D E | [mesh-peer](/vant/security/abuse-cases#mesh-peer) | A peer with no pinned identity key is still accepted in the default `auto` posture. Pin every peer or set `VANT_CREW_SIGNATURES=required`. |
 | Relay | `lib/api.js` | `lib/api.js:1709` (`relaySend`) | `tests/relay.test.js`, `tests/edge-contract.test.js` | S T I D E | none | The relay edge and sidecar queues are bounded per isolate, not globally. The channel key is the operator's to keep. |
-| Model provider | `lib/network.js` | `lib/network.js:193` (SSRF wall) | `tests/audit-lib-net.test.js` | S T I D | none | Metering is not reconciled to provider usage, so an over-spend is visible only on the bill (vant#634). |
+| Model provider | `lib/network.js` | `lib/network.js:196` (SSRF wall) | `tests/audit-lib-net.test.js` | S T I D | none | Metering is not reconciled to provider usage, so an over-spend is visible only on the bill (vant#634). |
 | Crypto | `lib/encrypt.js` | `lib/encrypt.js:403` (`verifyToken`) | `tests/encrypt.test.js`, `tests/crypto-agility.test.js` | S T R I D E | [crypto](/vant/security/abuse-cases#crypto) | Records name their cipher and signed records name `alg` and `kid`. Only one AEAD ships, and legacy records keep their read path inside the documented window. |
 | Horcrux | `lib/transform.js` | `lib/transform.js:2521` (`restore`) | `tests/audit-round57-horcruxpath.test.js`, `tests/horcrux-census.test.js`, `tests/horcrux-create-guard.test.js` | S T R I D E | [horcrux](/vant/security/abuse-cases#horcrux) | Shards carry content hashes and a quorum, and create refuses an existing target unless forced. A restore still depends on the archive digest checks. |
 | Search context | `lib/search.js` | `lib/search.js:672` (`queryBrain`) | `tests/audit-round54-querybrain.test.js`, `tests/search-trust.test.js` | S T R I D E | [search-context](/vant/security/abuse-cases#search-context) | Retrieval grades hits from recorded provenance and labels unknown content as quoted evidence. A model can still obey a quoted payload; the gate blocks authority, not persuasion. |
@@ -142,7 +142,7 @@ The compute connector runs untrusted snippets in a worker thread with `resourceL
 
 | STRIDE | Threat | Answer |
 |---|---|---|
-| S | A call reaches a look-alike host. | The domain allowlist and the SSRF wall (`lib/network.js:193`). |
+| S | A call reaches a look-alike host. | The domain allowlist and the SSRF wall (`lib/network.js:196`). |
 | T | A prompt is changed between the budget check and the send. | Same process, same call; the escrow decision and the send are one dispatch. |
 | R | A spend is not attributed to an identity. | Escrow rows carry the identity (`lib/pipeline.js:933`). |
 | I | A prompt carries a secret to a provider. | `lib/egress-filter.js` redacts matched values by default on the way out; block mode refuses known credential shapes. |

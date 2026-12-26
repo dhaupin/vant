@@ -16,18 +16,9 @@ export function isIpLiteralHost(host: string): boolean {
         && (host.indexOf(":") !== -1 || /^[0-9.]+$/.test(host));
 }
 
-/** Deprecated IPv6 site-local block fec0::/10: not public-routable, but not in
- *  the contract's ULA/link-local/multicast checks. */
-function isSiteLocalIpv6(host: string): boolean {
-    const first = host.split(":", 1)[0];
-    if (!/^[0-9a-f]{1,4}$/i.test(first)) return false;
-    const n = parseInt(first, 16);
-    return n >= 0xfec0 && n <= 0xfeff;
-}
-
 /** True when the host is an IP literal the edge refuses. */
 export function refusedIpLiteral(host: string): boolean {
-    return isIpLiteralHost(host) && (isHardPrivateIp(host) || isPrivateIp(host) || isSiteLocalIpv6(host));
+    return isIpLiteralHost(host) && (isHardPrivateIp(host) || isPrivateIp(host));
 }
 
 /** True for a DNS name the edge refuses before any fetch. An IP literal is

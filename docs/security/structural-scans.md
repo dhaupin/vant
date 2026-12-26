@@ -36,11 +36,11 @@ Ledger, in three classes:
 | a door | `lib/server.js`, `lib/mcp.js` | the listener and TLS termination are this file's job |
 | a fixed argv or a fixed string | `lib/shell.js`, `lib/connectors/*` | execFile with an argv array, or `git remote get-url origin` with no caller data |
 
-One measured bypass is printed every run: `lib/context.js` runs `execSync('git diff --stat HEAD 2>/dev/null || echo ""')`. The command is fixed and carries no caller data, but it is a shell string that hides its own failure; `execFile` is the fix.
+The former measured bypass is closed: `lib/context.js` now runs `execFileSync('git', ['diff', '--stat', 'HEAD'])` with a fixed argv array, no shell and stderr ignored. `scripts/audit-runtime.js` reports zero known gaps.
 
 ### What is a ratchet, not a gate
 
-`fs`. At this cut **97 files** under `lib/` call the `fs` built-in directly, at **675 call sites**. A gate that is red on every run for 97 files is a gate that gets disabled in a week, and routing state IO through `lib/storage/*` is its own piece of work. So the census is a ceiling, not a verdict on today's tree:
+`fs`. At this cut **97 files** under `lib/` call the `fs` built-in directly, at **674 call sites**. A gate that is red on every run for 97 files is a gate that gets disabled in a week, and routing state IO through `lib/storage/*` is its own piece of work. So the census is a ceiling, not a verdict on today's tree:
 
 - `scripts/runtime-fs-baseline.json` records `files` and `calls`.
 - A tree above either number fails with `E_FS_CENSUS_GROWTH`. This is the issue's own example made mechanical: the present 97 files pass, a 98th `require('fs')` does not, and the finding names the file and line.

@@ -90,7 +90,11 @@ describe("dashboard bridge hardening", () => {
     const big = "{\"tool\":\"x\",\"args\":{\"value\":\"" + "a".repeat(1024 * 1024) + "\"}}";
     const request = new Request("https://dash.example/api/mcp/exec?p=local", {
       method: "POST",
-      headers: { "content-type": "application/json", "CF-Connecting-IP": "198.51.100.70" },
+      headers: {
+        "content-type": "application/json",
+        Authorization: "Bearer vguest_test_token",
+        "CF-Connecting-IP": "198.51.100.70",
+      },
       body: big,
     });
     const res = await execPost(pages(request));
@@ -111,7 +115,11 @@ describe("dashboard bridge hardening", () => {
     });
     const request = new Request("https://dash.example/api/mcp/exec?p=local", {
       method: "POST",
-      headers: { "content-type": "application/json", "CF-Connecting-IP": "198.51.100.71" },
+      headers: {
+        "content-type": "application/json",
+        Authorization: "Bearer vguest_test_token",
+        "CF-Connecting-IP": "198.51.100.71",
+      },
       body: stream,
       duplex: "half",
     } as RequestInit);
@@ -131,7 +139,11 @@ describe("dashboard bridge hardening", () => {
     expect(new TextEncoder().encode(body).byteLength).toBeGreaterThan(BODY_LIMIT_BYTES);
     const request = new Request("https://dash.example/api/mcp/exec?p=local", {
       method: "POST",
-      headers: { "content-type": "application/json", "CF-Connecting-IP": "198.51.100.72" },
+      headers: {
+        "content-type": "application/json",
+        Authorization: "Bearer vguest_test_token",
+        "CF-Connecting-IP": "198.51.100.72",
+      },
       body,
     });
     const res = await execPost(pages(request));
@@ -153,7 +165,11 @@ describe("dashboard bridge hardening", () => {
     expect(new TextEncoder().encode(body).byteLength).toBe(BODY_LIMIT_BYTES);
     const request = new Request("https://dash.example/api/mcp/exec?p=local", {
       method: "POST",
-      headers: { "content-type": "application/json", "CF-Connecting-IP": "198.51.100.72" },
+      headers: {
+        "content-type": "application/json",
+        Authorization: "Bearer vguest_test_token",
+        "CF-Connecting-IP": "198.51.100.72",
+      },
       body,
     });
     const res = await execPost(pages(request));
@@ -174,7 +190,10 @@ describe("dashboard bridge hardening", () => {
     const payload = JSON.stringify({ tool: "vant_health", args: {} });
     const request = new Request("https://dash.example/api/mcp/exec?p=local", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: {
+        "content-type": "application/json",
+        Authorization: "Bearer vguest_test_token",
+      },
       body: payload,
     });
     const res = await execPost(pages(request));
@@ -238,7 +257,11 @@ describe("dashboard mutation origin guard", () => {
     vi.stubGlobal("fetch", fetchSpy);
     const request = new Request("https://dash.example/api/mcp/exec?p=local", {
       method: "POST",
-      headers: { "content-type": "application/json", "CF-Connecting-IP": "198.51.100.73" },
+      headers: {
+        "content-type": "application/json",
+        Authorization: "Bearer vguest_test_token",
+        "CF-Connecting-IP": "198.51.100.73",
+      },
       body: "{}",
     });
     const res = await execPost(pages(request));

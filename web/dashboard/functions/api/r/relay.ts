@@ -70,14 +70,6 @@ function keepsOrigin(path: string, target: URL): boolean {
     }
 }
 
-/** Deprecated IPv6 site-local block fec0::/10: not public-routable. */
-function isSiteLocalIpv6(host: string): boolean {
-    const first = host.split(":", 1)[0];
-    if (!/^[0-9a-f]{1,4}$/i.test(first)) return false;
-    const n = parseInt(first, 16);
-    return n >= 0xfec0 && n <= 0xfeff;
-}
-
 /** Browser-lane seat credentials: guest tokens or scoped operator-seat tokens. */
 function isBrowserSeatToken(token: string): boolean {
     return token.startsWith("vguest_") || token.startsWith("vopcap_");
@@ -669,7 +661,7 @@ export const onRequestPost: Handler = async (context) => {
     }
     const ipLiteral = /^[0-9a-f:.]+$/i.test(host) && (host.indexOf(":") !== -1 || /^[0-9.]+$/.test(host));
     if (ipLiteral) {
-        if (isHardPrivateIp(host) || isPrivateIp(host) || isSiteLocalIpv6(host)) {
+        if (isHardPrivateIp(host) || isPrivateIp(host)) {
             return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
                 reply: { ok: false, code: CODES.BAD_ORIGIN, error: "This relay refuses private, loopback, link-local, and cloud metadata addresses." } });
         }

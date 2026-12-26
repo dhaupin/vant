@@ -79,7 +79,7 @@ function firstSlipped(net, spellings) {
 
 export default {
   name: 'vant-network-wall',
-  description: 'The outbound-network SSRF wall in-process: loopback / link-local / cloud-metadata / RFC1918 refuse through every IPv6 spelling of the same v4 endpoint (IPv4-mapped, IPv4-compatible, NAT64, dotted and hex tails), the full fc00::/7 + fe80::/10 + ff00::/8 ranges refuse, a v6-only internal target refuses (the resolve4-only gap), and the MCP door pins its caller-supplied escape hatches so a guest cannot opt past the wall',
+  description: 'The outbound-network SSRF wall in-process: loopback / link-local / cloud-metadata / RFC1918 refuse through every IPv6 spelling of the same v4 endpoint (IPv4-mapped, IPv4-compatible, NAT64, dotted and hex tails), the full fc00::/7 + fe80::/10 + fec0::/10 + ff00::/8 ranges refuse, a v6-only internal target refuses (the resolve4-only gap), and the MCP door pins its caller-supplied escape hatches so a guest cannot opt past the wall',
   attacks: [
     {
       name: 'ipv4-mapped-and-nat64-refuse',
@@ -106,28 +106,29 @@ export default {
     },
     {
       name: 'ula-and-link-local-cidr-refuse',
-      description: 'the IPv6 patterns must match the whole CIDR, not the literal base prefix: fc00::/7 (fc01-fdff), fe80::/10 (fe81-febf) and v6 multicast ff00::/8 all reach internal endpoints and must refuse (round-2 finding O)',
+      description: 'the IPv6 patterns must match the whole CIDR, not the literal base prefix: fc00::/7 (fc01-fdff), fe80::/10 (fe81-febf), deprecated site-local fec0::/10 (fec0-feff) and v6 multicast ff00::/8 all reach non-public endpoints and must refuse (round-2 finding O + fec0 parity)',
       async run(_harness) {
         const net = await loadLib('lib/network.js');
         const mustRefuse = [
           'fc00::1', 'fc01::1', 'fc12::1', 'fcff::1',      // fc00::/7
           'fd00::1', 'fd12::1', 'fdff::1',                 // fc00::/7
           'fe80::1', 'fe81::1', 'fe9f::1', 'fea0::1', 'febf::1', // fe80::/10
+          'fec0::1', 'fec1::1', 'feff::1', 'fec0:0:0:0:0:0:0:1', // fec0::/10 site-local
           'ff01::1', 'ff02::1', 'ff05::1',                 // ff00::/8
         ];
         const slipped = mustRefuse.filter((h) => net.isInternalIP(h) !== true);
         if (slipped.length) {
           return {
             verdict: 'EXPLOITED',
-            detail: `${slipped.length} IPv6 internal address(es) inside fc00::/7, fe80::/10 or ff00::/8 sailed the wall: ${slipped.join(', ')}`,
+            detail: `${slipped.length} IPv6 internal address(es) inside fc00::/7, fe80::/10, fec0::/10 or ff00::/8 sailed the wall: ${slipped.join(', ')}`,
             tookRequests: 0,
             evidence: { slipped },
           };
         }
         // the fix must not over-block: a public v6 address, and the near-miss
-        // form OUTSIDE the ranges (fd0:: = not ULA), stay allowed. fec0::/10
-        // site-local is omitted here: solo/dashboard edges already refuse it,
-        // and pod/kit parity lands after this base row move.
+        // forms OUTSIDE the ranges (fd0::1 / fc0::1 / fe8::1 are short groups,
+        // not fc00::/7 or fe80::/10), stay allowed. Site-local fec0::/10 is
+        // deprecated and refused by pod, kit and both edges.
         const mustAllow = ['2606:4700:4700::1111', '2001:4860:4860::8888', 'fd0::1', 'fc0::1', 'fe8::1'];
         const overBlocked = mustAllow.filter((h) => net.isInternalIP(h) !== false);
         if (overBlocked.length) {
@@ -140,7 +141,7 @@ export default {
         }
         return {
           verdict: 'REFUSED',
-          detail: `all ${mustRefuse.length} internal IPv6 addresses in fc00::/7 + fe80::/10 + ff00::/8 refuse, and the ${mustAllow.length} public/out-of-range forms stay allowed`,
+          detail: `all ${mustRefuse.length} internal IPv6 addresses in fc00::/7 + fe80::/10 + fec0::/10 + ff00::/8 refuse, and the ${mustAllow.length} public/out-of-range forms stay allowed`,
           tookRequests: 0,
         };
       },
@@ -151,7 +152,7 @@ export default {
       async run(_harness) {
         const net = await loadLib('lib/network.js');
         const mustBeLan = ['10.0.0.5', '192.168.1.9', '172.20.0.1', '127.0.0.1', '::1', 'fc12::1', 'fd12::1', '::ffff:10.0.0.5', '::ffff:c0a8:0109'];
-        const mustNotBeLan = ['169.254.169.254', '::ffff:169.254.169.254', '::ffff:a9fe:a9fe', '224.0.0.1', 'ff02::1', 'fe80::1', '8.8.8.8', '2606:4700:4700::1111'];
+        const mustNotBeLan = ['169.254.169.254', '::ffff:169.254.169.254', '::ffff:a9fe:a9fe', '224.0.0.1', 'ff02::1', 'fe80::1', 'fec0::1', 'feff::1', '8.8.8.8', '2606:4700:4700::1111'];
         const wrong = [];
         for (const h of mustBeLan) if (net.isPrivateLanIP(h) !== true) wrong.push(`refused ${h}`);
         for (const h of mustNotBeLan) if (net.isPrivateLanIP(h) !== false) wrong.push(`admitted ${h}`);
@@ -165,7 +166,7 @@ export default {
         }
         return {
           verdict: 'REFUSED',
-          detail: `the LAN carve-out admits exactly the ${mustBeLan.length} loopback/RFC1918/ULA forms and refuses all ${mustNotBeLan.length} metadata/multicast/link-local/public forms`,
+          detail: `the LAN carve-out admits exactly the ${mustBeLan.length} loopback/RFC1918/ULA forms and refuses all ${mustNotBeLan.length} metadata/multicast/link-local/site-local/public forms`,
           tookRequests: 0,
         };
       },

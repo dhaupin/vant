@@ -287,7 +287,8 @@ function embeddedIpv4(low) {
  * IP public-ness (pure, no runtime APIs) - unchanged from r/1: the
  * outbound SSRF wall when an EDGE renderer forwards. Refuses: loopback,
  * RFC1918, CGNAT 100.64/10, link-local 169.254/16 (cloud metadata),
- * 0.0.0.0/8, ULA fc00::/7, link-local fe80::/10, multicast/reserved.
+ * 0.0.0.0/8, ULA fc00::/7, link-local fe80::/10, site-local fec0::/10,
+ * multicast/reserved.
  * An IPv6 literal that EMBEDS an IPv4 address (v4-mapped ::ffff:0:0/96,
  * v4-compatible ::/96, v4-translated ::ffff:0:0/96, NAT64 64:ff9b::/96)
  * is judged by the IPv4 it reaches. Fail-closed on the unknown
@@ -324,9 +325,13 @@ function isPrivateIp(ip) {
         const embedded = embeddedIpv4(low);
         if (embedded !== null) return isPrivateIp(embedded);
         const first = low.split(':')[0];
-        if (/^fe[89ab]/.test(first)) return true;
-        if (/^f[cd]/.test(first)) return true;
-        if (/^ff/.test(first)) return true;
+        if (/^[0-9a-f]{1,4}$/.test(first)) {
+            const n = parseInt(first, 16);
+            if (n >= 0xfe80 && n <= 0xfebf) return true;   // link-local fe80::/10
+            if (n >= 0xfec0 && n <= 0xfeff) return true;   // site-local fec0::/10
+            if (n >= 0xfc00 && n <= 0xfdff) return true;   // ULA fc00::/7
+            if (n >= 0xff00 && n <= 0xffff) return true;   // multicast ff00::/8
+        }
         return false;
     }
     return true;

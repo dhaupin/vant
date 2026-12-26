@@ -478,6 +478,10 @@ async function run() {
     const garbage = policyP('not-an-origin', {});
     ok('16g. an unparseable origin refuses typed through the SAME language (E_RELAY_BAD_ORIGIN)',
         garbage.ok === false && garbage.code === 'E_RELAY_BAD_ORIGIN');
+    const siteLocalIntranet = policyP('http://[fec0::1]:7717', { intranet: true });
+    ok('16h. INTRANET posture NEVER admits IPv6 site-local fec0::/10 (refused typed before fetch)',
+        siteLocalIntranet.ok === false && siteLocalIntranet.code === 'E_RELAY_BAD_ORIGIN',
+        JSON.stringify(siteLocalIntranet));
 
     // ---- 17. THE DOOR-FACE RIDE CORRIDOR (pass 271 e2e rung): the same
     // ride core answers the relay_ride DOOR verb — one law, both faces.

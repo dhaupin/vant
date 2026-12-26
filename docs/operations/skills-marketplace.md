@@ -154,7 +154,7 @@ The U6.6 disposition is FINAL: the whole credentialed-execution class (`launch`,
 | `payloadKind: 'launch'` | refused at LISTING time (`E_SKILL_PAYLOAD_KIND`) - documented boundary |
 | empty / >64KB payload | `E_SKILL_PAYLOAD` (validated AT delivery, before any state change) |
 | trade on revoked listing | `E_SKILL_REVOKED` |
-| hold id reuse across a buyer's concurrent buys | **open gap**: `buySkill()` still mints the escrow hold id as `skill:<listingId>:<buyerId>`, so two open buys of the same listing by one buyer can share one hold id. A per-trade hold id is still a code follow-up in `lib/market.js`. |
+| hold id reuse across a buyer's concurrent buys | fixed: the trade id is minted before the escrow hold and the hold id is per-trade (`skill:<tradeId>` for skills, `trade:<tradeId>` for generic trades), stored in the trade row for settlement; two concurrent buys by one buyer never share a hold |
 | stale expired holds starving the escrow | fixed (QC pass-204): expired holds are pruned at escrow load and cannot exhaust `maxHolds` |
 | broke buyer | `E_SKILL_BUDGET` - the hold cannot even open |
 | gate off | `E_SKILLS_DISABLED` (CLI exit 3 on a bare query) |
@@ -190,6 +190,7 @@ The TTL clamp is also dual-path now: `market.skillsTradeTtlMs` is clamped to 60s
 | **QC self-buy refused** at buy time | same (QC pass-204) |
 | **QC settle identity** (third-party/anonymous refused; debit lands on the real buyer exactly once) | same (QC pass-204) |
 | **QC expired-hold prune** (starvation regress) | `tests/escrow.test.js` (QC pass-204) |
+| **per-trade escrow hold ids** (concurrent same-buyer buys stay independent) | `tests/open-gap-market-holdid.test.js` |
 | gate B door floor (`/tools >= 328`) | `tests/e2e-grand-tour.test.js` gate B |
 
 ---
