@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.8.6] - product links everywhere and typed relay edge errors
 
+### Round 360: the solo relay edge and dashboard caps match the hop guards (T1081-VANT-V0SY1)
+
+Testing the pod, relay and dashboard seams found five gaps:
+- The solo relay (`web/relay/functions/api/r/relay.ts`) let `fetch` follow redirects on a `relay.hop` and had no dotted-name guard, so `localhost`, `*.localhost` and single-label hosts passed before the fetch. A public origin could redirect to http, loopback or the metadata address. The hop now sends `redirect: "manual"`, refuses a 3xx with typed `E_RELAY_UPST`, refuses local names with typed `E_RELAY_BAD_ORIGIN`, and answers a fetch failure with a fixed sentence (no DNS detail).
+- The solo SSE stream-through (`web/relay/functions/api/r/events.ts`) had the same two gaps. It now refuses local names with 403, sends `redirect: "manual"`, refuses a 3xx with 502, and rejects a non-integer `ts` with 401 even when signed.
+- `POST /api/r/relay` read a chunked body whole before checking the 1 MiB cap. It now streams through a capped reader and cancels the body once the cap is crossed. Shared guard helpers live in `web/relay/functions/lib/host-guard.ts` and `body.ts`.
+- The dashboard-relay capabilities page (`web/dashboard/functions/api/r/capabilities.ts`) sent no CORS header, while the solo caps page sends `access-control-allow-origin: *`. The dashboard Settings and Chain clients fetch another relay's caps cross-origin, so a dashboard-relay could not be added as a relay in a browser. The mounted 200 now carries the same wildcard header; the 404 stays unwidened.
+- Both relay hops read the whole upstream answer with `up.text()` and checked the 512 KiB cap afterwards, so a public target could make the edge buffer an unbounded answer. The solo and dashboard hops now read the answer under the byte cap and cancel the stream once it is crossed.
+
+Pins: `web/relay/test/edge-security.test.ts` (18 cases), `web/dashboard/test/relay-caps-cors.test.ts` (3 cases) and `web/dashboard/test/relay-response-cap.test.ts` (2 cases).
+
 ### Round 358: product links, preview review fixes, and typed relay edge errors (T1079-VANT-PAWFR)
 
 Readiness links and preview review:

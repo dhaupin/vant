@@ -15,9 +15,9 @@ import {
     HOP_TIMEOUT_MS,
     EDGE_ENV_KEYS,
     envelopeShape,
-    isPrivateIp,
-    isHardPrivateIp,
 } from "../../lib/relay-contract.cjs";
+import { readBodyText, readCappedResponse } from "../../lib/body";
+import { refusedIpLiteral, refusedLocalName } from "../../lib/host-guard";
 
 /**
  * SOLO-relay flavor, r/2 (pass 236 ruling): a PURE relay anyone hosts
@@ -177,16 +177,14 @@ export const onRequestPost: Handler = async (context) => {
     }
 
     // body cap (the doors' shared posture) + raw bytes for the signature.
-    // The declared length is refused before the body is read, so a huge
-    // request cannot make the edge buffer it just to answer 413.
-    const declared = Number(context.request.headers.get("content-length") || "0");
-    if (Number.isFinite(declared) && declared > BODY_LIMIT) {
+    // A declared length over the cap refuses before the read; a streamed
+    // body is read under the same byte cap and cancelled once crossed, so
+    // a chunked request cannot make the edge buffer it just to answer 413.
+    const bodyRead = await readBodyText(context.request, BODY_LIMIT);
+    if (!bodyRead.ok) {
         return plain(TRANSPORT_STATUS.TOO_LARGE, { error: "Body too large (1 MiB cap)" });
     }
-    const raw = await context.request.text();
-    if (new TextEncoder().encode(raw).length > BODY_LIMIT) {
-        return plain(TRANSPORT_STATUS.TOO_LARGE, { error: "Body too large (1 MiB cap)" });
-    }
+    const raw = bodyRead.text;
 
     // 3. THE GATE: two credential lanes, the header law AND the SEALED lane.
     // (r/2 SEALED lane) A COMPLETE seal inside the payload ({ sig, ts } over
@@ -283,11 +281,13 @@ export const onRequestPost: Handler = async (context) => {
         return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
             reply: { ok: false, code: CODES.BAD_ORIGIN, error: "Hop hostname malformed." } });
     }
-    if (/^[0-9a-f:.]+$/i.test(host) && (host.indexOf(":") !== -1 || /^[0-9.]+$/.test(host))) {
-        if (isHardPrivateIp(host) || isPrivateIp(host)) {
-            return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
-                reply: { ok: false, code: CODES.BAD_ORIGIN, error: "Private/loopback/link-local/metadata hop targets are refused on the edge." } });
-        }
+    if (refusedIpLiteral(host)) {
+        return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
+            reply: { ok: false, code: CODES.BAD_ORIGIN, error: "Private/loopback/link-local/metadata hop targets are refused on the edge." } });
+    }
+    if (refusedLocalName(host)) {
+        return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
+            reply: { ok: false, code: CODES.BAD_ORIGIN, error: "The hop origin must be a public dotted host name. Localhost and single-label hosts are refused." } });
     }
 
     // path guard: rooted, sane.
@@ -356,19 +356,29 @@ export const onRequestPost: Handler = async (context) => {
                 [FORWARD_HEADER]: forwardSig,
             },
             body: forwardBody,
+            // the origin/path guards checked THIS url: a followed redirect
+            // could swap in an unchecked host (http, loopback, metadata)
+            redirect: "manual",
             signal: AbortSignal.timeout(HOP_TIMEOUT_MS),
         });
-        text = await up.text();
-        if (text.length > MAX_CTEXT) {
+        if (up.status >= 300 && up.status < 400) {
             logEdge({ event: "forward", ok: false, code: CODES.UPST, ms: Date.now() - t0 });
             return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
-                reply: { ok: false, code: CODES.UPST, error: "The hop target answered beyond the body cap.", ms: Date.now() - t0 } });
+                reply: { ok: false, code: CODES.UPST, error: "The hop target answered with a redirect. This relay does not follow redirects.", ms: Date.now() - t0 } });
         }
+        const answer = await readCappedResponse(up, MAX_CTEXT);
+        if (!answer.ok) {
+            logEdge({ event: "forward", ok: false, code: CODES.UPST, ms: Date.now() - t0 });
+            return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
+                reply: { ok: false, code: CODES.UPST, error: answer.tooLarge ? "The hop target answered beyond the body cap." : "The hop target could not be reached.", ms: Date.now() - t0 } });
+        }
+        text = answer.text;
         logEdge({ event: "forward", ok: true, status: up.status, ms: Date.now() - t0 });
-    } catch (e) {
+    } catch {
+        // Fixed sentence: a fetch error message can name DNS or network detail.
         logEdge({ event: "forward", ok: false, code: CODES.UPST, ms: Date.now() - t0 });
         return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
-            reply: { ok: false, code: CODES.UPST, error: "Upstream unreachable: " + (e instanceof Error ? e.message : "unknown"), ms: Date.now() - t0 } });
+            reply: { ok: false, code: CODES.UPST, error: "The hop target could not be reached.", ms: Date.now() - t0 } });
     } finally {
         slot.release();
     }

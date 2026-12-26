@@ -15,8 +15,8 @@ Two components sit between a caller and the pod: the solo relay edge (`web/relay
 
 ### What it accepts
 
-- **Method.** `POST` only. Pages mounts `onRequestPost`; the edge has no second verb, and any other method is the platform's refusal.
-- **Body.** At most 1 MiB. A declared `content-length` over the cap is refused before the body is read; the byte length is checked again after the read.
+- **Method.** `POST` only. Every other method answers `405` JSON `E_METHOD_NOT_ALLOWED` with `Allow: POST`.
+- **Body.** At most 1 MiB. A declared `content-length` over the cap is refused before the body is read; a streamed body is read under the same byte cap and cancelled once the cap is crossed.
 - **Authentication.** Two lanes, both mandatory:
   - `X-Signature-256`: HMAC-SHA256 hex over the raw body bytes, keyed by `VANT_RELAY_GATE_KEY`.
   - A complete seal in the payload (`{ ct, sig, ts }`) verified with the same verify set, for the keyless last mile.
@@ -24,7 +24,7 @@ Two components sit between a caller and the pod: the solo relay edge (`web/relay
 
 ### What it forwards
 
-A `relay.hop` envelope only. The payload names an explicit public `https` origin and a rooted path. Private, loopback, link-local and cloud-metadata addresses are refused. The forwarded body is `{ ct }`, or `{ ct, seal }` when the sender shipped a seal. Plaintext never hops.
+A `relay.hop` envelope only. The payload names an explicit public `https` origin and a rooted path. `localhost`, `*.localhost` and single-label host names are refused along with private, loopback, link-local and cloud-metadata addresses. A redirect answer (`3xx`) is never followed: the hop answers with a typed `E_RELAY_UPST` refusal. The forwarded body is `{ ct }`, or `{ ct, seal }` when the sender shipped a seal. Plaintext never hops. The SSE stream-through (`GET /api/r/events`) applies the same origin, path and redirect guards.
 
 ### The forward credential
 
@@ -46,7 +46,7 @@ keyed by `VANT_RELAY_GATE_KEY`. A pod that trusts the relay verifies that digest
 | Forwards in flight | 16 | The next request waits |
 | Forwards waiting | 64 | The next request is refused |
 | Body | 1 MiB | `413` |
-| Hop answer | 512 KiB | Typed `E_RELAY_UPST` in the ack |
+| Hop answer | 512 KiB (read while streaming, cancelled on overflow) | Typed `E_RELAY_UPST` in the ack |
 | Hop timeout | 15 s | Typed `E_RELAY_UPST` in the ack |
 
 The policy is **drop-new**. A request that was accepted is never silently dropped: it either runs or waits. Only a request that arrives when both bounds are full is refused, and that refusal is explicit:

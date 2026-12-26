@@ -4179,3 +4179,14 @@ Laws:
 - **A caps surface names the mounted route, not the contract nickname.** A client reads `surface` to find the edge route it can call; the kit's `ROUTES.relay` is `/relay` and matched neither the solo face nor the docs.
 - **A route fix carries its parity set.** Changing a relay surface string moves the dashboard caps, the solo caps, the `vant-dashboard` and `vant-relay` crashtest packs, and the relay README in one commit. A one-sided edit turns CI red.
 - **Read the live run before trusting the handler shape.** Driving the local stack showed the 200 SPA HTML on `GET /api/r/relay` and the untyped keyless 503; neither was visible in the unit tests before the probe.
+
+## Discovery: 2026-12-26 - relay edge guards and caps CORS across the three flavors (T1081-VANT-V0SY1)
+
+Testing the pod <-> relay <-> dashboard seams found three parity gaps. The dashboard hop already refused redirects and local host names; the solo hop and SSE stream did not, so a public origin could answer 3xx to http, loopback or metadata past the origin check, and `localhost`, `*.localhost` and single-label hosts passed before the fetch. The solo edge now shares one `web/relay/functions/lib/host-guard.ts` helper across both doors, sends `redirect: "manual"` on both fetches and refuses 3xx answers (typed `E_RELAY_UPST` on the hop, 502 on the stream). The solo hop also reads its body through a streamed 1 MiB cap that cancels the request once crossed, and answers a fetch failure with a fixed sentence. Both the solo and dashboard hops now read the upstream answer under the 512 KiB cap while it streams and cancel the stream on overflow, instead of reading `up.text()` whole first.
+
+The dashboard-relay caps page (`web/dashboard/functions/api/r/capabilities.ts`) answered 200 with no CORS header while the solo caps page sent `access-control-allow-origin: *`. The dashboard's own Settings and Chain clients fetch another relay's caps cross-origin, so a dashboard-relay could not be added as a relay in a browser. Live check before the fix: `https://brain.creadev.org/api/r/capabilities` had no ACAO, `https://relay.creadev.org/api/r/capabilities` had `*`. Both mounted caps pages now send the wildcard header; the 404 stays unwidened.
+
+Laws:
+- **Edge guards belong in every flavor.** A guard fixed on one renderer is not fixed on the others. The solo hop and stream are separate handlers from the dashboard hop: check both when a hop guard changes.
+- **A streamed body cap must cancel while reading.** Checking `text().length` after `request.text()` buffered the whole chunked body first. A declared `Content-Length` is only an early refusal.
+- **Caps are cross-origin readable by contract.** A caps page is the public posture proof a browser reads before trusting a relay. Test the header, not only the body shape.

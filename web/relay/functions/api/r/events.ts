@@ -3,9 +3,8 @@ import {
     SIGNATURE_HEADER,
     EDGE_ENV_KEYS,
     HOP_TIMEOUT_MS,
-    isPrivateIp,
-    isHardPrivateIp,
 } from "../../lib/relay-contract.cjs";
+import { refusedIpLiteral, refusedLocalName } from "../../lib/host-guard";
 import { methods } from "../../lib/methods";
 
 /**
@@ -121,7 +120,7 @@ export const onRequestGet: Handler = async (context) => {
     const origin = url.searchParams.get("origin") ?? "";
     const path = url.searchParams.get("path") ?? "";
     const tsRaw = url.searchParams.get("ts") ?? "";
-    const declaration = url.search + ""; // the signed bytes = the query
+    const declaration = url.search; // the signed bytes = the query
     const presented = context.request.headers.get(SIGNATURE_HEADER);
     if (presented === null || presented.length === 0) {
         return json(401, {
@@ -130,6 +129,9 @@ export const onRequestGet: Handler = async (context) => {
     }
     if (!(await signatureVerdictOk(declaration, presented, secret))) {
         return json(401, { error: "Invalid signature" });
+    }
+    if (!/^\d{1,16}$/.test(tsRaw)) {
+        return json(401, { error: "Invalid declaration: ts must be an integer epoch in milliseconds" });
     }
     const ts = parseInt(tsRaw, 10);
     if (!Number.isFinite(ts) || Math.abs(Date.now() - ts) > FRESHNESS_WINDOW_MS) {
@@ -156,13 +158,17 @@ export const onRequestGet: Handler = async (context) => {
     if (!host || host.length > 253) {
         return json(403, { ok: false, error: "Stream hostname malformed." });
     }
-    if (/^[0-9a-f:.]+$/i.test(host) && (host.indexOf(":") !== -1 || /^[0-9.]+$/.test(host))) {
-        if (isHardPrivateIp(host) || isPrivateIp(host)) {
-            return json(403, {
-                ok: false,
-                error: "Private/loopback/link-local/metadata stream targets are refused on the edge.",
-            });
-        }
+    if (refusedIpLiteral(host)) {
+        return json(403, {
+            ok: false,
+            error: "Private/loopback/link-local/metadata stream targets are refused on the edge.",
+        });
+    }
+    if (refusedLocalName(host)) {
+        return json(403, {
+            ok: false,
+            error: "Stream origin must be a public dotted host name. Localhost and single-label hosts are refused.",
+        });
     }
     if (!path.startsWith("/") || path.length > 512 || path.includes("..") || _HAS_CONTROL_CHARS.test(path)
         || !keepsOrigin(path, target)) {
@@ -183,6 +189,9 @@ export const onRequestGet: Handler = async (context) => {
             "cache-control": "no-store",
             "x-vant-relay": "r/2",
         },
+        // the origin/path guards checked THIS url: a followed redirect
+        // could swap in an unchecked host (http, loopback, metadata)
+        redirect: "manual",
         signal: connect.signal,
     }).then(
         (r) => r,
@@ -191,6 +200,9 @@ export const onRequestGet: Handler = async (context) => {
     clearTimeout(connectTimer);
     if (up instanceof Error || !(up instanceof Response)) {
         return json(502, { ok: false, error: "The stream target could not be reached." });
+    }
+    if (up.status >= 300 && up.status < 400) {
+        return json(502, { ok: false, error: "The stream target answered with a redirect. This relay does not follow redirects." });
     }
     if (!(up.status >= 200 && up.status < 300)) {
         return json(502, { ok: false, error: "The stream target answered outside posture (non-2xx)." });

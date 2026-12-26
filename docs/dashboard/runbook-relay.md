@@ -70,6 +70,7 @@ A mounted relay answers 200 with a caps shape. Check these fields:
 - `gated` is true when a gate key is set.
 - `gateReady` is true only when `VANT_RELAY_GATE_KEY` is present and at least 16 characters.
 - `surface` lists `POST /api/r/relay`.
+- A mounted 200 carries `access-control-allow-origin: *`, so another dashboard's Settings and Chain cards can verify this relay from the browser. The solo relay sends the same header. The 404 stays without CORS widening.
 
 An unmounted relay answers 404 `{ "error": "Not Found" }`. That is the same posture answer as an unmounted pod route.
 

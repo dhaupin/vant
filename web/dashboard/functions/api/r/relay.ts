@@ -1,7 +1,7 @@
 import type { Handler, PagesContext } from "../../types";
 import { clientIp, forward as podBridgeForward, podTokenFor, rateGate } from "../../lib/bridge";
 import { methods } from "../../lib/methods";
-import { BODY_LIMIT_BYTES, readBodyText } from "../../lib/body";
+import { BODY_LIMIT_BYTES, readBodyText, readCappedResponse } from "../../lib/body";
 import {
     CAPS_VERSION,
     SIGNATURE_HEADER,
@@ -631,11 +631,12 @@ export const onRequestPost: Handler = async (context) => {
             return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
                 reply: { ok: false, code: CODES.UPST, error: "The hop target answered with a redirect. This relay does not follow redirects.", ms: Date.now() - t0 } });
         }
-        text = await up.text();
-        if (text.length > MAX_CTEXT) {
+        const answer = await readCappedResponse(up, MAX_CTEXT);
+        if (!answer.ok) {
             return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
-                reply: { ok: false, code: CODES.UPST, error: "The hop target answered with a body over the size cap.", ms: Date.now() - t0 } });
+                reply: { ok: false, code: CODES.UPST, error: answer.tooLarge ? "The hop target answered with a body over the size cap." : "The hop target could not be reached.", ms: Date.now() - t0 } });
         }
+        text = answer.text;
     } catch {
         // Fixed sentence: a fetch error message can name DNS or network detail.
         return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
