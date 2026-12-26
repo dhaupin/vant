@@ -38,6 +38,8 @@ const { spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 
+// Explicit auto opt-in: this pin drives the JV standup over shared-HMAC envelopes.
+process.env.VANT_CREW_SIGNATURES = 'auto';
 const ROOT = path.resolve(__dirname, '..');
 process.chdir(ROOT);
 

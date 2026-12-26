@@ -24,6 +24,8 @@
 
 const path = require('path');
 
+// Explicit auto opt-in: this pin drives the shared-HMAC genesis ring, not signature posture.
+process.env.VANT_CREW_SIGNATURES = 'auto';
 const ROOT = path.resolve(__dirname, '..');
 // Port arbitration: a live mesh may hold the historical 4890-4899 range.
 // Derive a per-run base so the suite never fights the operator's install.

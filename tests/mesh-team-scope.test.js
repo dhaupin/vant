@@ -31,6 +31,9 @@
 
 'use strict';
 
+// Explicit auto opt-in: this pin drives team-scoped mesh traffic over shared-HMAC envelopes.
+process.env.VANT_CREW_SIGNATURES = 'auto';
+
 const { spawn } = require('child_process');
 const net = require('net');
 const fs = require('fs');

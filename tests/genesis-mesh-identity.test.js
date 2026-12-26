@@ -19,6 +19,8 @@
 
 const path = require('path');
 
+// Explicit auto opt-in: this pin drives the shared-HMAC genesis mesh, not signature posture.
+process.env.VANT_CREW_SIGNATURES = 'auto';
 const ROOT = path.resolve(__dirname, '..');
 // A live mesh may hold 4890-4903; derive a per-run base so this suite never
 // fights the operator's install.

@@ -23,6 +23,8 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 
+// Explicit auto opt-in: this pin drives the cross-install federation over shared-HMAC envelopes.
+process.env.VANT_CREW_SIGNATURES = 'auto';
 const ROOT = path.resolve(__dirname, '..');
 
 let passed = 0, failed = 0;
