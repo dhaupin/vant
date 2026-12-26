@@ -125,7 +125,7 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canWrite` | gate.check | `lib/audit.js:47` | `const verdict = require('./gate').checkCapability('canWrite', { scope: 'audit' });` |
 | `canRead` | gate.check | `lib/audit.js:60` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'audit' });` |
 | `canWrite` | gate.check | `lib/boot.js:550` | `const check = gate.checkCapability('canWrite', { scope: 'boot' }) \|\| {};` |
-| `canWrite` | gate.check | `lib/brain-lock.js:194` | `verdict = require('./gate').checkCapability('canWrite', { scope: 'brain-lock' });` |
+| `canWrite` | gate.check | `lib/brain-lock.js:195` | `verdict = require('./gate').checkCapability('canWrite', { scope: 'brain-lock' });` |
 | `canRead` | brain._requireCapability | `lib/brain.js:723` | `_requireCapability('canRead', 'brain.get');` |
 | `canWrite` | brain._requireCapability | `lib/brain.js:2779` | `_requireCapability('canWrite', 'brain.writeTo');` |
 | `canWrite` | brain._requireCapability | `lib/brain.js:4285` | `_requireCapability('canWrite', 'brain.write:other-brain');` |
@@ -135,13 +135,13 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canRead` | gate.check | `lib/config.js:65` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'config' });` |
 | `canNetwork` | gate.check | `lib/connectors/hermes.js:128` | `const verdict = gate.checkCapability('canNetwork', { scope: 'hermes' });` |
 | `canRead` | gate.check | `lib/context.js:111` | `const verdict = gate.checkCapability('canRead', { scope: 'context' });` |
-| `canWrite` | gate.check | `lib/forum.js:1178` | `? gate.checkCapability('canWrite', { scope: 'forum' })` |
+| `canWrite` | gate.check | `lib/forum.js:1179` | `? gate.checkCapability('canWrite', { scope: 'forum' })` |
 | `canRead` | gate.check | `lib/health.js:57` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'health' });` |
 | `canRead` | gate.check | `lib/islands.js:71` | `if (!gate.checkCapability('canRead', { scope: 'islands' }).allowed) {` |
 | `canWrite` | gate.check | `lib/lineage.js:34` | `if (!gate.checkCapability('canWrite', { scope: 'lineage' }).allowed) {` |
 | `canRead` | gate.check | `lib/lineage.js:72` | `if (!gate.checkCapability('canRead', { scope: 'lineage' }).allowed) {` |
 | `canTrade` | module.gate | `lib/market.js:890` | `const capability = _checkCapability('canTrade');` |
-| `canWrite (write tools)` | mcp.classifier | `lib/mcp.js:7163` | `const isWrite = _isMcpWriteMethod(name);` |
+| `canWrite (write tools)` | mcp.classifier | `lib/mcp.js:7182` | `const isWrite = _isMcpWriteMethod(name);` |
 | `canWrite` | gate.check | `lib/memory.js:166` | `gate.requireCapability('canWrite', { scope: 'memory', operation: 'write' });` |
 | `canRead` | gate.check | `lib/memory.js:170` | `gate.requireCapability('canRead', { scope: 'memory', operation: 'read' });` |
 | `canNetwork` | sandbox.can | `lib/network.js:899` | `if (!system && sb && typeof sb.can === 'function' && !sb.can('canNetwork')) {` |

@@ -4335,3 +4335,16 @@ Laws:
 - **Write evidence through `hash.sha256` plus `atomicWriteFile`.** Direct `createHash` and `fs.writeFileSync` break both the hash-canon and atomic-writes gates; the evidence name is the content digest plus stamp, so an atomic overwrite writes identical bytes.
 
 Still open (named for the next wave): `audit.readHead` can lower a signed head when a secret is set (existing pin conflict); brain-lock refresh/release races; stack walks in teams/forum/market/escrow; pod/kit IPv6 `fec0::/10` parity (the base crashtest row still pins `fec0::` as an allowed near-miss, so the base row must move before lib/network changes); vendored mycelium redirect/header handling and the hash-pinned legacy Rust `getArgs`; CarrierShare `btoa` Unicode, traveler-contract legacy `schemaRize` shape and unbounded status probe text; dashboard account list slicing and KV typed errors; pod guest-callable shell/cron verbs; migrations malformed manifest rollback; dead stack loops and branch provider delete.
+
+## Discovery: 2026-12-26 - open-gaps wave (T1103-VANT-G1S8S through T1116-VANT-TK2PR)
+
+Fourteen parallel tasks closed the PR #831 follow-up gaps: audit unsigned anchors, brain-lock refresh/release races, teams/forum/market/escrow stack walks, the crashtest base row, Mycelium redirect/body cap, Rust legacy `getArgs`, Unicode CarrierShare, traveler kit `schemaRize`, home status probe cap, dashboard accounts/KV, guest shell/cron authority, migration manifest rollback, dead stack loops and provider branch delete.
+
+Laws:
+- **A refreshed lease needs a second ownership read under a guard.** Read-check-write in the outer loop loses the race; the guard plus constant-time token match keeps a peer's newer lease intact.
+- **A stack walk must not mutate process-wide brain state.** Use `withActiveBrain`; a `pushBrain` no-op for a name already on the stack made every row read the current brain.
+- **A corrupt snapshot manifest is evidence, not a skipped failed attempt.** Validate every manifest field up front and fail closed before touching the live tree.
+- **Vendor fixes update the pin and its README together.** Mycelium now refuses redirects and caps response bodies; its vendor hash, Rust legacy refusal and traveler/carrier hashes were refreshed with their pins.
+- **Response bodies are untrusted until the cap is applied.** Refuse redirects on credentialed connectors and stream-cap probe bodies, discarding refused bytes.
+
+Still open: pod/kit `fec0::/10` parity after the base row moved; `trust.getStackTrustStats` process-global ledger hydrate; the `lib/context.js` execSync known gap; the remaining adversarial gap rows that still have no shipped pack row (teams, forum/market, migrations, remote, storage, backup, schema, vaf and peers).

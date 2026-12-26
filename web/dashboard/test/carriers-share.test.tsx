@@ -37,6 +37,15 @@ describe("CarrierShare (vendored kit copy)", () => {
     expect(html).toContain(ADDR);
   });
 
+  it("encodes a Unicode SVG artifact as UTF-8 base64 (btoa alone throws)", () => {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg"><text>café 😀</text></svg>`;
+    const expected = Buffer.from(svg, "utf8").toString("base64");
+    const html = renderToString(
+      <CarrierShare lane="svg" artifact={svg} address={ADDR} />,
+    );
+    expect(html).toContain(`data:image/svg+xml;base64,${expected}`);
+  });
+
   it("refuses an UNKNOWN lane typed (E_CARRIER_SHAPE), never guesses", () => {
     const html = renderToString(
       <CarrierShare lane="pigeon" address={ADDR} />,

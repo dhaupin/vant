@@ -13,11 +13,26 @@ import type { KVNamespaceLike, PagesContext } from "../types";
 export const KV_BINDING = "BOLETE_KV";
 
 export class StoreUnavailableError extends Error {
-  constructor() {
+  constructor(message?: string, options?: { cause?: unknown }) {
     super(
-      `This site's account store is not set up. Add a ${KV_BINDING} binding in the Pages project settings.`,
+      message ??
+        `This site's account store is not set up. Add a ${KV_BINDING} binding in the Pages project settings.`,
+      options,
     );
     this.name = "StoreUnavailable";
+  }
+}
+
+/** A configured binding answered an operation by failing (network, quota,
+ *  platform error). The failure is typed and still an instance of
+ *  StoreUnavailableError so existing route catches answer one honest 503
+ *  shape instead of leaking a raw 500 or pretending the store is empty. */
+export class StoreFailureError extends StoreUnavailableError {
+  readonly code = "E_STORE_FAILURE";
+
+  constructor(cause?: unknown) {
+    super("The account store could not be reached. Try again later.", { cause });
+    this.name = "StoreFailureError";
   }
 }
 
@@ -131,60 +146,88 @@ export function storeFor(context: PagesContext): KVStore {
     }
     return null; // not a shape we can read
   };
-  const callPositional = async (prefix: string): Promise<Array<{ name: string }> | null> => {
+  const callPositional = async (
+    prefix: string,
+  ): Promise<{ rows: Array<{ name: string }> | null; error?: unknown }> => {
     try {
       const answer = (await (realList as unknown as (p: string) => Promise<unknown>)(prefix)) as
         | Array<{ name: string }>
         | RealListPage
         | undefined;
-      return normalizeRows(answer);
-    } catch {
-      return null; // positional not spoken here either; caller falls back to its object answer
+      return { rows: normalizeRows(answer) };
+    } catch (error) {
+      return { rows: null, error };
     }
   };
+  const failure = (cause: unknown): StoreUnavailableError =>
+    cause instanceof StoreUnavailableError ? cause : new StoreFailureError(cause);
 
   return {
     async get(key) {
-      return get(key);
+      try {
+        return await get(key);
+      } catch (error) {
+        throw failure(error);
+      }
     },
     async put(key, value, options) {
-      await put(key, value, options);
+      try {
+        await put(key, value, options);
+      } catch (error) {
+        throw failure(error);
+      }
     },
     async delete(key) {
-      await del(key);
+      try {
+        await del(key);
+      } catch (error) {
+        throw failure(error);
+      }
     },
     async list(prefix) {
-      let objectAnswer: Awaited<ReturnType<typeof realList>>;
+      let objectAnswer: Awaited<ReturnType<typeof realList>> | undefined;
+      let objectError: unknown;
       try {
         objectAnswer = await realList({ prefix, limit: 1000 });
-      } catch {
+      } catch (error) {
+        objectError = error;
+      }
+      if (objectError !== undefined) {
         // The binding tolerates only the positional contract on this
         // shelf (old adapters, custom shims): read positionally and
-        // normalize whatever shape comes back.
+        // normalize whatever shape comes back. If that fails too, the
+        // store is failing, not empty: surface the typed failure.
         const positional = await callPositional(prefix);
-        return positional ?? [];
+        if (positional.rows) return positional.rows;
+        throw failure(positional.error ?? objectError);
       }
       if (!objectAnswer || typeof objectAnswer !== "object") {
         // A null/primitive page answer is not a page; try the positional
         // contract once, then answer an honest empty list.
         const positional = await callPositional(prefix);
-        return positional ?? [];
+        if (positional.rows) return positional.rows;
+        if (positional.error !== undefined) throw failure(positional.error);
+        return [];
       }
       if (!Array.isArray(objectAnswer)) {
         // The platform page-walk path (real workerd namespaces only).
         const rows: Array<{ name: string }> = [];
         let page: unknown = objectAnswer;
-        for (let i = 0; i < MAX_LIST_PAGES; i++) {
-          if (!page || typeof page !== "object") return rows;
-          const current = page as RealListPage;
-          const keys = Array.isArray(current.keys) ? current.keys : [];
-          for (const key of keys as unknown[]) {
-            const name = key && typeof key === "object" ? (key as { name?: unknown }).name : undefined;
-            if (typeof name === "string") rows.push({ name });
+        try {
+          for (let i = 0; i < MAX_LIST_PAGES; i++) {
+            if (!page || typeof page !== "object") return rows;
+            const current = page as RealListPage;
+            const keys = Array.isArray(current.keys) ? current.keys : [];
+            for (const key of keys as unknown[]) {
+              const name = key && typeof key === "object" ? (key as { name?: unknown }).name : undefined;
+              if (typeof name === "string") rows.push({ name });
+            }
+            if (current.list_complete) return rows;
+            if (typeof current.cursor !== "string") return rows; // nothing to follow; stop quietly
+            page = await realList({ prefix, cursor: current.cursor, limit: 1000 });
           }
-          if (current.list_complete) return rows;
-          if (typeof current.cursor !== "string") return rows; // nothing to follow; stop quietly
-          page = await realList({ prefix, cursor: current.cursor, limit: 1000 });
+        } catch (error) {
+          throw failure(error);
         }
         return rows;
       }
@@ -193,7 +236,7 @@ export function storeFor(context: PagesContext): KVStore {
       // The positional re-ask decides: whoever holds more truth rides.
       const objectRows = normalizeRows(objectAnswer) ?? [];
       const positional = await callPositional(prefix);
-      if (positional && positional.length > objectRows.length) return positional;
+      if (positional.rows && positional.rows.length > objectRows.length) return positional.rows;
       return objectRows;
     },
   };

@@ -31,7 +31,7 @@ The three gates are:
 
 | Gate | Where | What it refuses |
 |---|---|---|
-| `assertArguments` | `lib/tool-payload.js:422`, called at `lib/mcp.js:7136` | an argument the tool's schema does not declare (`E_TOOL_ARGUMENT_UNKNOWN`) |
+| `assertArguments` | `lib/tool-payload.js:422`, called at `lib/mcp.js:7155` | an argument the tool's schema does not declare (`E_TOOL_ARGUMENT_UNKNOWN`) |
 | `checkPathTraversal` | `lib/vaf.js:517` | `..`, absolute paths and shell characters (`VAF_PATH_BLOCKED`) |
 | an allow-list | `lib/islands.js:346` (`RUNTIME_ISLANDS`), `lib/skills.js:171` (`_safeModulePath`) | a module name that is not a house module (`E_ISLAND_RUNTIME_UNKNOWN`, `E_SKILL_MODULE_REFUSED`) |
 

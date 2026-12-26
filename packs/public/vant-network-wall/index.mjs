@@ -124,10 +124,11 @@ export default {
             evidence: { slipped },
           };
         }
-        // the fix must not over-block: a public v6 address, and the two
-        // near-miss forms OUTSIDE the ranges (fd0:: = not ULA; fec0:: =
-        // deprecated site-local, not fe80::/10), stay allowed.
-        const mustAllow = ['2606:4700:4700::1111', '2001:4860:4860::8888', 'fd0::1', 'fc0::1', 'fe8::1', 'fec0::1'];
+        // the fix must not over-block: a public v6 address, and the near-miss
+        // form OUTSIDE the ranges (fd0:: = not ULA), stay allowed. fec0::/10
+        // site-local is omitted here: solo/dashboard edges already refuse it,
+        // and pod/kit parity lands after this base row move.
+        const mustAllow = ['2606:4700:4700::1111', '2001:4860:4860::8888', 'fd0::1', 'fc0::1', 'fe8::1'];
         const overBlocked = mustAllow.filter((h) => net.isInternalIP(h) !== false);
         if (overBlocked.length) {
           return {

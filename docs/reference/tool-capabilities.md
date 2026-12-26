@@ -86,10 +86,10 @@ Three questions per tool, each answered by the function the runtime asks:
 | `context_inspect` | read | read | `canExecute` |
 | `context_layers` | write | write | `canExecute` |
 | `context_refresh` | write | write | `canExecute` |
-| `cron_cancel` | write | write | `canExecute` |
-| `cron_list` | read | read | `canExecute` |
-| `cron_run` | write | write | `canExecute` |
-| `cron_schedule` | write | write | `canExecute` |
+| `cron_cancel` | write | admin | `canExecute` |
+| `cron_list` | read | admin | `canExecute` |
+| `cron_run` | write | admin | `canExecute` |
+| `cron_schedule` | write | admin | `canExecute` |
 | `era_close` | write | write | `canExecute` |
 | `era_current` | write | write | `canExecute` |
 | `era_list` | read | read | `canExecute` |
@@ -321,9 +321,9 @@ Three questions per tool, each answered by the function the runtime asks:
 | `vant_search_multiquery` | write | write | `canRead` |
 | `vant_search_semantic` | write | write | `canRead` |
 | `vant_set_memory` | write | write | `canExecute` |
-| `vant_shell_capture` | write | write | `canExecute` |
-| `vant_shell_exec` | write | write | `canExecute` |
-| `vant_shell_spawn` | write | write | `canExecute` |
+| `vant_shell_capture` | write | admin | `canExecute` |
+| `vant_shell_exec` | write | admin | `canExecute` |
+| `vant_shell_spawn` | write | admin | `canExecute` |
 | `vant_stego_decode` | write | write | `canExecute` |
 | `vant_stego_encode` | write | write | `canExecute` |
 | `vant_storage_cp` | write | admin | `canExecute` |
@@ -384,9 +384,9 @@ Three questions per tool, each answered by the function the runtime asks:
 |---|---|---|
 | Door class | read | 74 |
 | Door class | write | 280 |
-| Guest verdict | read | 70 |
-| Guest verdict | write | 200 |
-| Guest verdict | admin | 84 |
+| Guest verdict | read | 69 |
+| Guest verdict | write | 194 |
+| Guest verdict | admin | 91 |
 | Delegation capability | `canExecute` | 344 |
 | Delegation capability | `canRead` | 7 |
 | Delegation capability | `canSpawn` | 2 |
@@ -403,7 +403,7 @@ node scripts/tool-contract.js --probe --sample agent_list,compute_list
 ```
 
 The rule: a tool is READ-ONLY when BOTH name-based classifiers answer `read`,
-the door class and the guest verdict. On this tree that is 66 of 354 tools.
+the door class and the guest verdict. On this tree that is 65 of 354 tools.
 
 The probe runs the sample through the real dispatch path, each call in its own
 child process with `VANT_BRAIN` pointed at a fresh temp directory, and
@@ -428,7 +428,7 @@ prints how many ran and how many were skipped.
 The probe sees the brain tree only. A write to a log outside it, to another
 directory, or over the network is invisible to the snapshot. It also grades one
 call per tool, so a write that fires on the second call, or only under a flag,
-is out of reach. The read-only class is 66 of 354 tools; the sample is 13.
+is out of reach. The read-only class is 65 of 354 tools; the sample is 13.
 
 ## What this proves
 
@@ -450,7 +450,7 @@ new tool that lands without a row is a red gate.
   missing row is not a hole; it is the stricter class.
 - **A read row is measured, not assumed.** The probe above grades a sample of
   the read-only class against a temp brain and refuses a write. It is evidence
-  for those tools, not a proof for all 66. A domain verb that reads like a read
+  for those tools, not a proof for all 65. A domain verb that reads like a read
   verb needs an explicit override (`vant_memory_state` and `market_list` carry
   one), and a tool that mutates under a read name is a defect in the classifier
   that the probe reports as a write.
