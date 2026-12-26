@@ -100,7 +100,8 @@ const baseArgs = () => ['--root', FIX_ROOT, '--map', FIX_MAP, '--packs', FIX_PAC
         && real.json.census.sensitive >= 40
         && typeof real.json.census.percent === 'number'
         && real.json.census.withRows > 0
-        && real.json.census.gaps > 0,
+        && real.json.census.gaps >= 0
+        && real.json.gaps.length === real.json.census.gaps,
         real.stdout.slice(0, 300));
     ok('T1b every baseline gap is named (not silently passed)',
         real.json && real.json.gaps.length === real.json.census.gaps

@@ -6,6 +6,175 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.8.6] - product links everywhere and typed relay edge errors
 
+### Round 382: parity, pack-row and verified-gap wave closes PR #831 leftovers and five reviewed findings (T1117-VANT-GTJT1 through T1126-VANT-8ZHVF)
+
+- IPv6 and kits: `fec0::/10` parity lands in `lib/network.js` and the relay kit contract, with vendored hashes refreshed and pod, solo and dashboard parity pinned; the network-wall pack row now refuses site-local and keeps the real near-misses allowed.
+- Stack and runtime: trust stack stats read each brain's ledger in an isolated hydrate under `withActiveBrain`; audit stack helpers read each brain under `withActiveBrain`; `lib/context.js` replaces its fixed shell `execSync` with fixed-argv `execFileSync`; webhook freshness, replay, seal and watermark decisions use the clock guard.
+- Packs and rows: new `packs/public/vant-lib-rows` closes all 22 remaining adversarial gap modules with real rows; the row map, packs README and crashtest contract are updated.
+- Web and state: the dashboard bridge requires a resolved seat for `/api/mcp/exec` and `/api/mcp/events` (401 `E_BRIDGE_NO_TOKEN` before fetch); islands manifests use null-prototype maps and safe-name own-property lookups; market trade holds get unique trade-scoped ids.
+
+Pins: `tests/open-gap-fec0-parity.test.js`, `tests/open-gap-trust-stack.test.js`, `tests/open-gap-context-exec.test.js`, `tests/open-gap-islands-proto.test.js`, `tests/open-gap-market-holdid.test.js`, `tests/open-gap-audit-stack.test.js`, `tests/open-gap-webhook-clock.test.js`, `web/dashboard/test/bridge.test.ts`, `tests/crashtest-packs.test.js`.
+
+### Round 381: open-gap wave closes audit, lease, stack, connector and web gaps (T1103-VANT-G1S8S through T1116-VANT-TK2PR)
+
+- Audit and lease: `audit.readHead` treats an unsigned anchor as forged when `VANT_TOKEN_SECRET` is set; brain-lock refresh/release/takeover take a cross-process guard and compare tokens in constant time.
+- Stack and tools: teams/forum/market/escrow stack walks and 29 stack loops use `withActiveBrain`; branch providers implement `deleteBranch`; guest shell/cron verbs are admin-class with handler guards, moving tiers to 15 core / 246 extended / 93 admin.
+- Connectors and migrations: Mycelium refuses redirects and caps response bodies at 32 MiB; legacy Rust `getArgs` refuses typed; migration manifests are shape-validated and corrupt newest snapshots fail closed; the crashtest base row drops `fec0::1` (pod/kit parity remains a follow-up).
+- Web: CarrierShare and traveler-contract kit copies handle Unicode and canonical legacy shapes with refreshed hashes; home status probes stream-cap at 512 KiB; dashboard account listing validates before cap and KV errors stay typed.
+- Gates: new open-gap suites and adversarial row map/no-row annotations; generated tool docs and runtime counts refreshed.
+
+Pins: `tests/open-gap-audit-readhead.test.js`, `tests/open-gap-brain-lock.test.js`, `tests/open-gap-stack-walks.test.js`, `tests/open-gap-stack-loops.test.js`, `tests/open-gap-mycelium.test.js`, `tests/open-gap-rust-getargs.test.js`, `tests/open-gap-traveler-kit.test.js`, `tests/open-gap-guest-shell-cron.test.js`, `tests/open-gap-migration-rollback.test.js`, `tests/open-gap-branch-provider-delete.test.js`, `web/home/test/open-gap-status-probe.test.mjs`, `web/dashboard/test/open-gap-accounts-kv.test.ts`.
+
+### Round 380: repo gates fail closed on discovery, paths and bounded children (T1102-VANT-T3VR0)
+
+- `check-web-headers` discovers any `web/<app>` shell, requires the `/*` HTML rule, parses unquoted/token-list SRI attributes and null-prototype blocks; `check-package-posture` normalizes `./` and backslash entries; `check-docs-certification` fails closed on empty sections/tables and own-property param names; `check-docs-nav` reads CRLF frontmatter; `check-changelog-parity` verifies in a temp tree never rewriting committed JSON; `repro-build` and `audit-packs-gate` give child calls deadlines.
+- CI repair: the dashboard crashtest harness defaults JSON bodies to `application/json` so the mutation guard exercises handlers, the runtime fs baseline shrinks to 674 calls, tool tiers are 15 core / 253 extended / 86 admin, and stale source-string pins are updated.
+- Follow-up CI repair: threat-model citations follow the moved lines; `bin/help.js` hydrates config for its one advisory; VAF block suites clear their blocks for the next shard suite; mutation pins track the attributable-verified taint rule with a T15 pin; pod/kit `fec0::/10` parity waits for the base crashtest row to move; the adversarial row map classifies the 40 newly changed lib modules and five touched gap modules (four new pack rows, audited no-row annotations citing the harden pins).
+
+Pins: `tests/harden-scripts-gates.test.js`.
+
+### Round 379: misc libs bound metrics, shell output and per-brain stack configs (T1101-VANT-1ZXCW)
+
+- Config, docs and conformance use own-property lookups; `health-verdict` grades missing checks unknown; schema validates own keys and array shapes; metrics sanitizes Prometheus names and labels; shell validates before budget/lock, releases in `finally` and caps stderr at 1 MiB; objects refuses malformed stores typed; compute/branch/docs/theme/legal stack configs read each brain via `withActiveBrain`.
+
+Pins: `tests/harden-misc-lib.test.js`.
+
+### Round 378: pod identity binding and eleven more admin-class operator verbs (T1100-VANT-0345P)
+
+- `x-habitat-token` guest and seat tokens bind as identity from either header; conflicting identity headers answer 401 and an invalid explicit guest token answers 401.
+- Eleven more guest-callable operator verbs (`vant_config_set`, branch/brain switch and commit/push/remove, escrow workspace budget/member limits, `vant_audit_log`) are admin-class with handler guards. Tool counts are now 15 core, 253 extended and 86 admin; contract, refusal-matrix and stats pages are regenerated.
+
+Pins: `tests/harden-pod-core-review.test.js`.
+
+### Round 377: relay adversarial review closes IPv6 site-local and dashboard parity gaps (T1099-VANT-MS3TS)
+
+- Method dispatch uses own properties; solo and dashboard edges refuse IPv6 site-local `fec0::/10`; dashboard rate buckets refresh insertion order on rollover; malformed seals answer 401 before fetch; the dashboard hop cancels 3xx bodies and links client aborts; in-band refusal catches `result.error` alone. Pod and kit `fec0::/10` parity remains open (base crashtest pack still treats `fec0::` as a near-miss control).
+
+Pins: `web/relay/test/relay-adversarial-harden.test.ts`, `web/dashboard/test/relay-adversarial-harden.test.ts`.
+
+### Round 376: dashboard dispatch, KV rows and fetch cleanup (T1098-VANT-VRKEF)
+
+- Methods dispatch and UI label maps use own-property lookups; users fallback 405 sends `Allow`; KV list tolerates malformed rows; compliance and email fetches refuse redirects and release bodies; compliance counts 3xx as breaker failures.
+
+Pins: `web/dashboard/test/dashboard-harden.test.ts`.
+
+### Round 375: home admin and ailments readers cap JSON bodies (T1097-VANT-CCHJ8)
+
+- Ailments POST and status admin read bodies through capped JSON readers (512 KiB / 16 KiB, cancel on overflow); admin auth is checked before parsing; `status-math` refuses endpoint URLs with embedded credentials.
+
+Pins: `web/home/test/kit-home-harden.test.mjs`.
+
+### Round 374: CLI own-property lookups and null-prototype model maps (T1096-VANT-NQSBT)
+
+- `help`, `test-core`, `error`, `bump`, `conform` and `tempo` use own-property lookups and typed usage refusals; traveler JSON reads refuse typed; load/node use null-prototype maps so a `__proto__` model file cannot pollute the model.
+
+Pins: `tests/harden-cli-bins.test.js`.
+
+### Round 373: backup and crypto readers verify before writing (T1095-VANT-HN3R9)
+
+- Stego `decodeSvg` tries literal passwords first; zip-store read enforces the write name law and directory bounds; restore-verify names `MANIFEST` for a missing chunk; entropy-patch verifies the seed before writing and never overwrites the patch; horcrux-drill detects extra files; horcrux-census validates array shards; key-escrow verify rejects cross-split shares; stone-secrets skip throwing getters and mark the scan truncated.
+
+Pins: `tests/harden-backup-crypto.test.js`.
+
+### Round 372: brain stack configs, provenance paths and skill manifests (T1094-VANT-7G9FX)
+
+- Citations resolve per call and stack reads use `withActiveBrain`; zen/consciousness/brain/format stack configs use `withActiveBrain` and null-prototype maps; model-provenance and prompt-template refuse brain traversal, ignore invalid `VANT_BRAIN` and own-property overrides; skills normalizes corrupt manifest rows; subject export records unreadable directories; search-trust strips control characters.
+
+Pins: `tests/harden-brain.test.js`.
+
+### Round 371: runtime world, recursion, event and QoS guards (T1093-VANT-WK29B)
+
+- `world._act` requires explicit `ok:true`; recursion lookup releases depth on all exits; event-types/anomaly/qos use own-property lookups; anomaly handles IPv6 hosts, missing emit and inherited codes; kernel gate journals consumer-thrown `KernelError`; watch stack configs use `withActiveBrain`.
+
+Pins: `tests/harden-runtime.test.js`.
+
+### Round 370: connector output caps, literal escaping and temp dirs (T1092-VANT-CF0H5)
+
+- BaseConnector and Rust cap output at 1 MiB and settle once; Ruby/Julia/PHP/Go/Python/Rust emit escaped literals and validate function identifiers; Go runs a temp `main.go`; Rust uses mkdtemp and caller timeout; GitHub/Gitea validate raw owner/repo segments and malformed tree rows; Pinecone refuses redirects with its Api-Key; CrewAI skips malformed skill rows; Sidecar stops/kills handles on failure and clear.
+
+Pins: `tests/harden-connectors.test.js`.
+
+### Round 369: crew snapshots persist provenance and read stack brains (T1091-VANT-CSJMA)
+
+- Team snapshots persist kind/alg/kid so accepted rosters survive restart; governance and msg stack getters read each brain's own state via `withActiveBrain`; agent-isolation invalid-path revoke refuses and keeps brain-wide grants; delegation `capabilityFor` uses own-property lookup.
+
+Pins: `tests/harden-crew.test.js`.
+
+### Round 368: authz rethrow, taint attribution, scoped renewals and trust floor (T1090-VANT-F1HRW)
+
+- Pipeline rethrows thrown `RLS_DENIED`/`ESCROW_DENIED` and refuses when the sandbox module is unloadable; `gate.checkCapability` refuses a sandbox without `can()`; taint verified markers need `verifiedBy`; persistent-grants renew keeps the matched scope and refuses non-string/unknown replay fields; rules trust floor counts only grants covering the asked scope; sandbox/habitat workspace and role lookups use own properties; succession corrupt public fallback fails closed.
+
+Pins: `tests/harden-authz.test.js`.
+
+### Round 367: WAL, audit chain and single-flight claim lock fixes (T1089-VANT-ZS21S)
+
+- WAL checks the torn tail on every append and canonicalizes intent/replay keys; `audit.batch` chains seq/prev and shares the cut/tamper guard before rewriting the anchor; `audit.log` records a failed anchor signature before overwrite; state-store anchor dedupe reads the ledger; single-flight claim lock refuses same-process re-entry and takeover races; install-lock records zero-byte torn-lock takeovers.
+
+Pins: `tests/harden-state-wal.test.js`.
+
+### Round 366: home XSS/status and CI gate truth (T1087-VANT-K1EFX)
+
+A ten-agent barrage found gaps outside the relay surfaces:
+- Home `/changelog` `esc()` escaped angle brackets but not quotes, and its markdown-link regex accepted quotes and non-http(s) schemes inside `href`. The renderer now escapes both quotes and allowlists only absolute `http`/`https` URLs, including an entity-aware link pass. Home `/audit` now renders non-http(s) `sourceHref` values as plain text, matching the kit gate.
+- Public status `maybeSweep` used a read-then-run check, so concurrent cold requests could run duplicate sweeps. It now takes an atomic D1 claim in `status_meta` (stale-claim takeover after 120 s), re-checks `last_sweep`, releases the claim in `finally`, and coalesces concurrent callers. Probe timeout timers clear in `finally`.
+- CI's `web-relay` job now runs `npm --prefix web/relay run test`; the `crashtest-base` grader overlays the PR's `web/` tree so Functions/pack boundaries are graded against PR code. `check-issue-refs` now scans `web/`, `packs/`, `.github/` and living root docs (baseline refreshed to 204 refs), and `check-claims-tests` skips nested `node_modules` trees. The stale `AGENTS.md` claim that CI does not build relay/dashboard is fixed.
+
+Pins: `web/home/test/security-gaps.test.mjs`, `tests/repo-gates-hardening.test.js`, `tests/crashtest-shard-plan.test.js`, `tests/issue-refs.test.js`, `tests/claims-tests.test.js`, workflow posture suites.
+
+### Round 365: pod core, service, and identity ledger barrage fixes (T1086-VANT-8WPRH)
+
+- Critical guest escalation closed: `vant_boot_init`/`vant_boot_reset` (which could grant `admin`/`exec`), `compute_invoke`/`compute_eval` and their aliases, brain backup/restore, `vant_sync_pushAll`/`vant_sync_pullAny`/`vant_sync_rebase`, remote provider add/remove, and `escrow_create`/`escrow_hold`/`escrow_release`/workspace spend recording are now operator-only in both `GUEST_AUTHORITY_TOOLS` and their `lib/mcp.js` handlers. `api.startMCP()` now enforces `mcp.requireKey` on `/mcp/exec` with the shared key (`x-api-key` or `Authorization: Bearer`); identity tokens (guest, operator seat, habitat) are refused on that REST face because it has no guest, seat, or RLS context, while the MCP door still accepts them with their limits. `vant_call` is one hop only on every face and re-runs the guest gate, so deep nesting cannot bypass hidden-tool or role checks. CLI command lookup uses own properties.
+- Guest and operator-seat ledgers now take per-brain locks around issue/verify/revoke and reload fresh state inside the lock, so concurrent revocations cannot be lost. Corrupt, unreadable, or malformed-row ledgers (including a bad guest `tools` allowlist or a null seat row) refuse with typed errors (`E_GUESTS_LEDGER_CORRUPT`/`UNREADABLE`, `E_OPERATOR_SEATS_LEDGER_CORRUPT`/`UNREADABLE`) and keep evidence copies instead of overwriting with an empty roster or throwing a raw TypeError.
+- Webhook `rotate()` scrubs the retiring route secret from `sealKeys`, so the seal lane expires it with the overlap window. `sync.rebase` now runs pull/push remote-rewrite guards, supports `force`/override, records tips, and rejects prototype-chain provider names; `vant_sync_rebase` forwards `force`. S3 GET reads keep the abort timer/signal through body consumption with a 32 MiB cap; `refLike` rejects empty, `.`, and `..` segments.
+- BrainStorage refuses symlink escape on read/write/list/query and gates `has()` through its read check and isolation; Cache enforces `maxPools` at zero/lowered settings and refuses non-JSON values typed; snapshot manifest rows validate before restore/delete (id/label/createdAt, traversal/absolute/NUL paths, duplicates). Encrypt normalizes and validates 8..64-byte salts across `encrypt`/`sealLane`/`nonceUsage`; VAF path/file checks require strings (including falsy non-strings) and enforce `required`; `checkStackHealth()` walks each stacked brain in its own active context and awaits async brain health.
+
+Status-census allowlist adds the new ledger and network fault codes. Pins: `tests/mcp-api-auth.test.js`, `tests/mcp-guest-authority.test.js`, `tests/cli-proto-command.test.js`, `tests/guest-seat-ledger-hardening.test.js`, `tests/encrypt-salt-truth.test.js`, `tests/vaf-path-truth.test.js`, `tests/storage-cache-hardening.test.js`, `tests/webhook-sync-network-hardening.test.js`, `tests/sync-rewrite-guard.test.js`.
+
+### Round 364: relay and dashboard barrage fixes (T1085-VANT-NY5SH)
+
+- Pod relay: `_travelerShapeRel` now matches the full kit structural law (`av`, `signers`, 512 KiB slots, 512 steps, seq); the ride nonce table checks membership before eviction and fails closed when 4,096 live nonces fill; hop forwards 4xx/5xx answers raw and caps outbound answers at 512 KiB (UTF-8 bytes); `relay.sync` refuses batches over 64 before any door call; and the pod bridge stops a batch on in-band door refusals (`isError`, `ok:false`, truncated) with `E_RIDE_DISPATCH`, matching the dashboard relay.
+- Solo relay: adds a bounded per-isolate per-IP pre-auth budget (`VANT_EDGE_RATE_PER_MIN`, default 120/min, 429 `E_EDGE_THROTTLED` with `Retry-After` and bounded buckets), links client aborts to outbound hop/stream fetches with cleanup, cancels discarded upstream bodies on redirect and non-2xx answers, refuses present malformed seals with 401 and forwards only validated complete seals, and adds `nosniff`/`no-referrer`/`no-store` to 405 responses.
+- Dashboard relay: in-band pod refusals (`result.isError`, `result.ok:false`, truncated markers) now fail the call and stop the family with `E_RELAY_UPST`; `relay.sync` over 64 refuses before fetch; hops send `x-relay-forward` HMAC; malformed seals refuse 401; posture-off 404 is JSON with nosniff/no-referrer. The bridge refuses pod 3xx with 502 `E_BRIDGE_UNREACHABLE`, refuses redirects on guest and operator seat verification with a 1 MiB answer cap, enforces the 1 MiB cap on `/api/mcp/exec`, adds a same-origin/JSON guard (`E_CROSS_ORIGIN` 403, `E_JSON_REQUIRED` 415) on every cookie-authenticated mutation, including the relay browser lane and auth routes, clears the fallback property cookie on both sign-out paths, and ships an enforcing dashboard CSP.
+
+Pins: `tests/relay.test.js`, `tests/traveler.test.js`, `tests/relay-pod-parity.test.js`, `web/relay/test/edge-hardening.test.ts`, `web/relay/test/capabilities.test.ts`, `web/dashboard/test/relay-hardening-r2.test.ts`, `web/dashboard/test/bridge-auth-hardening.test.ts`, `web/dashboard/test/account-menu.test.tsx`.
+
+### Round 363: pod hop path guards and fixed error sentence match the edges (T1084-VANT-CR1VG)
+
+Testing the pod relay hop against the solo and dashboard edge hop guards found two parity gaps:
+- `_dispatchHop` in `lib/api.js` checked only for a leading `/` and no `..` in the path. It accepted paths over 512 characters, paths with control characters, and scheme-relative paths such as `//evil.example/x`, then called `network.fetch`. Both edges refused those shapes before any fetch with `E_RELAY_BAD_PATH`. The pod guard now applies the same 512-character cap and control-character scan, and resolves `new URL(path, base)` to check that the joined URL keeps the guarded origin.
+- A pod hop fetch failure echoed raw error text in the ack (`upstream unreachable: getaddrinfo ENOTFOUND ...`), while the solo and dashboard hops now answer a fixed sentence. Both pod catch branches now answer `The hop target could not be reached.` with `E_RELAY_UPST`.
+
+Pins: `tests/relay.test.js` 7b and 7c (65/65).
+
+### Round 362: relay.sync batches work on the pod and malformed entries refuse typed (T1083-VANT-T2B9H)
+
+Testing the `relay.sync` bridge lane across the pod relay and dashboard relay found two gaps:
+- The pod bridge guard (`lib/api.js` `relay.sync`) required top-level string `name` and `content`, so a valid batched `{ entries: [{ name, content }] }` payload was refused `E_RIDE_DECODE` before any door call. The guard's own error message promised `{ entries: [..] }`, the translator already looped the batch, and the dashboard relay accepted the same batch.
+- When a payload carried valid top-level `name` and `content` plus a malformed `entries` array such as `[null]`, both faces selected `entries` and crashed on `en.name`. The pod webhook answered `E_DISPATCH` with a TypeError message in the reply; the dashboard handler rejected with a bare 500.
+- Both guards now validate the shape they will use: either one `{ name, content }` or a non-empty `{ entries: [...] }` batch where every entry is an object with string `name` and `content`. An empty `entries` array falls back to the single shape, matching the translator. A malformed batch refuses before any door call: the pod answers `E_RIDE_DECODE` inside the 200 ack, and the dashboard answers `E_RELAY_NEEDS_ENVELOPE`.
+
+Pins: `tests/relay.test.js` 15a-2 and 15a-3 (63/63), `web/dashboard/test/relay-partial-failure.test.ts` (new loop over four malformed payloads).
+
+### Round 361: solo stream bound and dashboard bridge answer guard (T1082-VANT-PAMJV)
+
+Testing the solo relay stream door against the bounded hop door, and the dashboard bridge against the bounded hop answer, found two gaps:
+- `GET /api/r/events` opened an upstream SSE fetch for every request that passed the gate, with no cap on live streams per isolate. A holder of the gate key could open an unbounded number of long-lived upstream connections, while `POST /api/r/relay` was bounded at 16 in flight plus 64 waiting.
+- `web/relay/functions/lib/edge-control.cjs` now owns a second, separate drop-new pool for live streams: at most 16 per isolate and no queue. The 17th stream answers `503` with `Retry-After: 1` and `{ ok: false, code: "E_RELAY_QUEUE_FULL", inFlight: 16, retryAfter: 1 }` before any fetch.
+- `events.ts` holds its slot through a wrapper stream and releases it when the upstream ends, errors, or the client cancels. Refusal paths before the handoff release the slot in a `finally` block.
+- The dashboard bridge (`web/dashboard/functions/api/r/relay.ts`) read each pod answer with `lastUp.text()` whole and outside its error catch. A pod answer whose body stream broke mid-read rejected the handler into a bare 500, and a fast or huge answer had no edge cap. `forwardDoorCalls` now reads the pod answer through `readCappedResponse(lastUp, BODY_LIMIT_BYTES)` (1 MiB, cancelled on overflow) and answers a broken or oversized body as a typed `E_RELAY_UPST` ack with a fixed sentence.
+
+Pins: `web/relay/test/edge-security.test.ts` (19 cases), `tests/edge-contract.test.js` E8 (slot bound, refusal shape, idempotent release, handler shape), `web/dashboard/test/relay-partial-failure.test.ts` (2 new broken/oversized pod answer cases), and both app typechecks.
+
+### Round 360: the solo relay edge and dashboard caps match the hop guards (T1088-VANT-C7R2E)
+
+Testing the pod, relay and dashboard seams found five gaps:
+- The solo relay (`web/relay/functions/api/r/relay.ts`) let `fetch` follow redirects on a `relay.hop` and had no dotted-name guard, so `localhost`, `*.localhost` and single-label hosts passed before the fetch. A public origin could redirect to http, loopback or the metadata address. The hop now sends `redirect: "manual"`, refuses a 3xx with typed `E_RELAY_UPST`, refuses local names with typed `E_RELAY_BAD_ORIGIN`, and answers a fetch failure with a fixed sentence (no DNS detail).
+- The solo SSE stream-through (`web/relay/functions/api/r/events.ts`) had the same two gaps. It now refuses local names with 403, sends `redirect: "manual"`, refuses a 3xx with 502, and rejects a non-integer `ts` with 401 even when signed.
+- `POST /api/r/relay` read a chunked body whole before checking the 1 MiB cap. It now streams through a capped reader and cancels the body once the cap is crossed. Shared guard helpers live in `web/relay/functions/lib/host-guard.ts` and `body.ts`.
+- The dashboard-relay capabilities page (`web/dashboard/functions/api/r/capabilities.ts`) sent no CORS header, while the solo caps page sends `access-control-allow-origin: *`. The dashboard Settings and Chain clients fetch another relay's caps cross-origin, so a dashboard-relay could not be added as a relay in a browser. The mounted 200 now carries the same wildcard header; the 404 stays unwidened.
+- Both relay hops read the whole upstream answer with `up.text()` and checked the 512 KiB cap afterwards, so a public target could make the edge buffer an unbounded answer. The solo and dashboard hops now read the answer under the byte cap and cancel the stream once it is crossed.
+
+Pins: `web/relay/test/edge-security.test.ts` (18 cases), `web/dashboard/test/relay-caps-cors.test.ts` (3 cases) and `web/dashboard/test/relay-response-cap.test.ts` (2 cases).
 ### Round 359: the pod DNS guard no longer reads a public IPv6 tail as IPv4 (T1080-VANT-ZM623)
 
 `lib/network.js` `_embeddedIPv4()` decoded the last 32 bits of every IPv6 literal as `a.b.c.d`. A public AAAA answer was therefore judged by its low hextets: httpbin.org's `2600:1f18:2da1:d400:5c03:f07e:e0be:7edd` became `224.190.126.221` and the DNS guard refused the hop as multicast. The decoder now parses the full eight groups and returns an embedded IPv4 only for the prefixes that embed one: v4-mapped (`::ffff:0:0/96`), v4-compatible (`::/96`), v4-translated (`::ffff:0:0:0/96`) and NAT64 (`64:ff9b::/96`), with a hex or dotted tail. Public IPv6 addresses whose low bits spell an internal IPv4 (`2606:4700:4700::a00:1`, `...::7f00:1`, `...::a9fe:a9fe`) now pass; mapped/compatible/NAT64 loopback and metadata forms still refuse. `isPrivateLanIP()` keeps `::1` as LAN loopback.
@@ -29,6 +198,40 @@ Relay edge:
 - `scripts/pilot-two-relays.js` gives its child pods `VANT_TOOL_TIER=all`, so `npm run pilot:relay` passes with the default tool tier. The operator-seat comments now say the allowlist includes the Security page's bounded `vant_sudo_*` controls.
 
 Pins: `web/relay/test/capabilities.test.ts` (wrong methods answer 405 with `Allow`; enabled-without-key answers 503 `E_RELAY_GATE_REQUIRED` on hops and streams), `tests/relay-parity.test.js` (19/19), `web/home/test/walk.test.mjs` (npm stop and Learn row).
+
+## [0.8.6] - the pin that measured the clock, and a failure detail that named nothing
+
+### Round 357: a CI-red shard, a timing pin, and a smoke detail that hid the reason (T1081-VANT-88HPR)
+
+`sweep (4)` went red on `a68f73a` while the same tree's serial wall was green (892/0). Two test-infrastructure defects, both reproduced locally:
+
+```
+node tests/run-all.js --shard=4/6
+  ✗ messaging-envelope.test.js  ✗ fresh ts per make (the two differ or match within the same ms)
+```
+
+1. **A pin that asserted an accident of the machine.** The pin required two `makeEnvelope()` calls to carry the SAME `ts` - i.e. both `Date.now()` reads inside one millisecond. On a loaded runner (and on a coarse-clock CI box) the tick is straddled and the pin fails, while nothing about the product changed. It now stubs the clock to a known sequence and asserts the real property - each make reads the clock once and never a module-load constant - so it is deterministic on any machine, plus a separate nonce/prefix parity pin.
+
+2. **A smoke failure whose detail named the advisory, not the failure.** `classifySmokeExit` reported the HEAD of stderr, and a battery prints its first-run "[config] Sandbox not configured" advisory there, so a red seed read `✗ smoke:build-test: [config] Sandbox not configured...` - a failure detail that says nothing about the failure. It now joins the head with the LAST lines of stdout, where the verdict sits.
+
+Pins: `messaging-envelope` (36, deterministic) - verified by stubbing `Date.now` and watching the product answer a fresh stamp per call; `ci-smoke-verdict` 9, `ci-seed` 5 unchanged.
+
+## [0.8.6] - the lane that went red for a PR that was already gone
+
+### Round 356: a vanished dependabot PR failed the security auto-merge lane (T1080-VANT-36QRM)
+
+Measured on `main` at `080d089`, twice on the release commit:
+
+```
+dependabot security automerge   gate   failure
+   ✗ step: enable auto-merge for an eligible security update   (exit 1)
+```
+
+The gate's own exit table documents `0` for every VERDICT (`ELIGIBLE`, `INELIGIBLE`, `AUTO-MERGE-UNAVAILABLE`), so `1` could only come from `readPr` throwing. The lane learns its PR number from a FINISHED CI run, and Dependabot closes and recreates its security PRs - so a `workflow_run` can name a number that no longer exists. A 404 was answered as a hard failure, which puts a red check on the release commit for a PR that is already gone.
+
+Fixed: a `404`/`410` on the read is the verdict `PR-GONE` (exit 0, "nothing to gate"), the same shape as `AUTO-MERGE-UNAVAILABLE`. A `401` (bad credential) and a `5xx` still exit `1` - the fix must not turn every error green, and `G2`/`G5` pin that half.
+
+Pins: `tests/security-update-gate-cli.test.js` G1-G5 (a fake `gh` on `PATH` grades the real CLI's exit code; G1/G4 fail against the pre-fix script, G2/G3/G5 are the controls).
 
 ## [0.8.6] - the ledger that read as empty
 

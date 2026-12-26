@@ -43,6 +43,8 @@ That path is now counted per `(key, salt)` pair and **refuses** at the budget wi
 | `VANT_GCM_NONCE_BUDGET` | unset | raise or lower it (a positive integer) |
 | `Encrypt.nonceUsage(key, salt)` | - | `{used, budget, remaining}` for a pinned key |
 
+A pinned salt may be a Buffer or an even-length hex string, 8 to 64 bytes. Encrypt, sealLane, and nonceUsage normalize and validate the same shape and length, so a write that succeeds always has a readable record. The default salt remains 16 random bytes per message.
+
 **Rekeying means a new salt** - that is what changes the derived key, and every ciphertext carries its own salt, so old data still decrypts after a rekey.
 
 That counter is per process: it bounds one long-lived runtime, not a fleet. An install that pins a salt should also rotate it on a schedule (a salt per reporting period, say), because a restart resets the count.
@@ -103,7 +105,7 @@ A passphrase is not a key. `Encrypt.encrypt(data, passphrase)` derives one with 
 | `N` | 16384 (2^14) | CPU/memory cost (~16 MiB per derivation) |
 | `r` | 8 | block size |
 | `p` | 1 | parallelism |
-| salt | 16 bytes, random per message | carried in the record |
+| salt | 16 random bytes per message (pinned salts: 8 to 64 bytes) | carried in the record |
 | measured cost | ~32-44 ms | this runner class, 5-run mean |
 
 For comparison, the old path used PBKDF2-SHA256 with 100,000 iterations, ~14.7 ms on the same runner. scrypt at these parameters is the write policy.

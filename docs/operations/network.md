@@ -123,7 +123,7 @@ const one = network.getCircuitStatus('https://api.example.com');
 console.log(one.state.state);  // 'open' | 'closed' | 'unknown'
 ```
 
-Network runs the breaker in full mode with one row per origin. After repeated failures an origin opens; it uses exponential backoff (1s base, 30s ceiling) and retries when the backoff expires. A successful call closes that origin's breaker. `fetch` throws `NETWORK_CIRCUIT_OPEN` while an origin is open. Internal/reserved addresses are additionally guarded by `resolveAndCheckIP` (SSRF gate).
+Network runs the breaker in full mode with one row per origin. After repeated failures an origin opens; it uses exponential backoff (1s base, 30s ceiling) and retries when the backoff expires. A successful call closes that origin's breaker. `fetch` throws `NETWORK_CIRCUIT_OPEN` while an origin is open. Internal/reserved addresses are additionally guarded by `resolveAndCheckIP` (SSRF gate). The IPv6 internal set covers loopback, ULA (`fc00::/7`), link-local (`fe80::/10`), deprecated site-local (`fec0::/10`) and multicast (`ff00::/8`), and the private-LAN carve-out never admits site-local.
 
 ---
 

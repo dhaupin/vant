@@ -24,7 +24,7 @@ The dashboard has three connection paths:
 | Signed-out page shows the lander instead of a module | No live account session and no tab token | Sign in, or use `/onboarding` for a tab-only seat |
 | Red property selector says `(not attached)` | Missing or misspelled `VANT_PROPERTY_<ID>_ORIGIN` | `GET /api/properties` |
 | `VANT_PROPERTY_<ID>_ORIGIN is not configured` (503) | Env var absent for the active property | Pages project settings, Production and Preview |
-| `The pod is not reachable right now` or `E_BRIDGE_UNREACHABLE` (502) | Edge fetch failed: pod down, DNS, TLS, or firewall | Pod `/health` and edge egress path |
+| `The pod is not reachable right now` or `E_BRIDGE_UNREACHABLE` (502) | Edge fetch failed: pod down, DNS, TLS, firewall, or the pod answered with a redirect (the bridge and seat checks do not follow redirects) | Pod `/health`, edge egress path, and pod redirect config |
 | `The pod paused calls ... (breaker open)` (503) | 5 consecutive upstream failures opened the breaker | Wait 15 seconds, then `GET /api/breakers` and the last error |
 | `This page is out of date` | Shell and Functions deploy stamps differ | Reload; compare `GET /api/build` with the page stamp |
 | `Your access token was rejected` | Guest token is missing, expired, revoked, or for another pod | Re-issue with `vant guest issue`, bind again |
@@ -117,7 +117,7 @@ curl -s -i "https://brain.example.com/api/health?p=local" \
   -H "Cookie: bdash_session=<your session cookie>"
 ```
 
-A healthy forwarded answer carries the pod's health JSON. A missing origin returns 503 with the `VANT_PROPERTY_..._ORIGIN is not configured` message. A failed fetch returns 502 `E_BRIDGE_UNREACHABLE`. The pod's own auth or 4xx answer is returned as the upstream status and counts as reachable for the breaker.
+A healthy forwarded answer carries the pod's health JSON. A missing origin returns 503 with the `VANT_PROPERTY_..._ORIGIN is not configured` message. A failed fetch, or a pod 3xx redirect (never followed), returns 502 `E_BRIDGE_UNREACHABLE`. The pod's own auth or 4xx answer is returned as the upstream status and counts as reachable for the breaker.
 
 ## Step 4: Check the direct pod address lane
 

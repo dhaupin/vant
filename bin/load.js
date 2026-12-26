@@ -134,7 +134,7 @@ function loadModel(modelPath) {
         return isFile && ['.md', '.txt', '.json', '.yaml', '.yml'].includes(ext);
     });
 
-    const model = {};
+    const model = Object.create(null);
     files.forEach(file => {
         const filePath = path.join(modelPath, file);
         const content = store.read(path.relative(allowed, path.resolve(filePath)), 'utf8');

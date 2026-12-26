@@ -10,8 +10,8 @@ Every route answers a wrong method with 405 JSON `{ "error": "E_METHOD_NOT_ALLOW
 
 | Route | Auth | What it does |
 |-------|------|--------------|
-| `POST /api/mcp/exec` | Pod token from the session, a guest Bearer token, or the bound session cookie | Forwards the JSON body to the pod's `POST /mcp/exec` and returns its answer. |
-| `GET /api/mcp/events` | Same token resolution; the HttpOnly session cookie is enough | Forwards the pod's SSE stream (`GET /mcp/events`). The fixed upstream timeout does not apply to the stream. |
+| `POST /api/mcp/exec` | Required: pod token from the session, a guest Bearer token, or the bound session cookie | Forwards the JSON body to the pod's `POST /mcp/exec` and returns its answer. A request with no resolvable token answers 401 `E_BRIDGE_NO_TOKEN` before any origin lookup, budget spend, or fetch. |
+| `GET /api/mcp/events` | Required: same token resolution; the HttpOnly session cookie is enough | Forwards the pod's SSE stream (`GET /mcp/events`). A request with no resolvable token answers 401 `E_BRIDGE_NO_TOKEN` before any origin lookup or fetch. The fixed upstream timeout does not apply to the stream. |
 | `GET /api/mcp/tools` | Same token resolution | Forwards to the pod's `GET /tools`. |
 | `GET /api/health` | Same token resolution | Forwards to the pod's `GET /health`. |
 | `GET /api/build` | Public | Returns `{ stamp }` from `VANT_BUILD_STAMP`, then `CF_PAGES_COMMIT_SHA`, or `null`. Never cached. |

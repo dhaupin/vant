@@ -56,6 +56,12 @@ and local hash of every file.
    `_screen()` grades each document with `searchTrust.indexVerdict`, quarantines
    a tainted one, and `indexBrain` reports what it dropped. The adapter used to
    reach `connector.addBulk` directly and bypass the trust verdict entirely.
+7. `lib/connectors/mycelium.js` refuses redirects (`redirect: 'manual'` plus an
+   explicit 3xx/opaqueredirect refusal that cancels the body), omits ambient
+   credentials, and bounds response reads at 32 MiB with a content-length
+   pre-check, reader cancellation on overflow, and typed timeout/read errors.
+   The `X-Mycelium-Token` header can no longer be replayed to a redirect target,
+   and a runaway sidecar answer cannot exhaust memory.
 
 ## Re-vendoring
 

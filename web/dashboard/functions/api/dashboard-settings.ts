@@ -4,6 +4,7 @@ import { ensureAdmin } from "../lib/auth_guard";
 import { methods } from "../lib/methods";
 import { clientIp, rateGate } from "../lib/bridge";
 import { bodyTooLargeResponse, readJsonBody } from "../lib/body";
+import { mutationGuard } from "../lib/origin-guard";
 import {
   DEFAULT_DASHBOARD_SETTINGS,
   dashboardSettingsStore,
@@ -70,6 +71,8 @@ export const onRequestGet: Handler = async (context: PagesContext) => {
 };
 
 export const onRequestPut: Handler = async (context: PagesContext) => {
+  const refused = mutationGuard(context.request);
+  if (refused) return refused;
   const budget = rateGate(context, "dashboard-settings", clientIp(context.request));
   if (budget) return budget;
   const property = propertyOf(context.request);

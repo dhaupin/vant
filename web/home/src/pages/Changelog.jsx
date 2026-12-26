@@ -57,13 +57,45 @@ export default function Changelog() {
 
 // The changelog carries inline markdown that reads well raw (`code`, **bold**,
 // plain links). Render exactly those three shapes; nothing else gets
-// interpreted. Escape everything first, then re-apply the safe spans.
-function esc(s) {
-    return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+// interpreted. Escape everything first (including quotes, so an href can
+// never break out of its attribute), then re-apply the safe spans.
+export function esc(s) {
+    return String(s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;')
 }
-function inlineMd(s) {
+
+function unescAttribute(s) {
+    return s
+        .replace(/&quot;/g, '"')
+        .replace(/&#39;/g, "'")
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&amp;/g, '&')
+}
+
+/** Only absolute http/https URLs may become an anchor href. */
+export function safeHref(raw) {
+    if (typeof raw !== 'string') return null
+    const value = raw.trim()
+    if (!value) return null
+    try {
+        const parsed = new URL(value)
+        return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.href : null
+    } catch {
+        return null
+    }
+}
+
+export function inlineMd(s) {
     return esc(s)
         .replace(/`([^`]+)`/g, '<code>$1</code>')
         .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-        .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" rel="noopener">$1</a>')
+        .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (match, label, rawUrl) => {
+            const href = safeHref(unescAttribute(rawUrl))
+            return href ? `<a href="${esc(href)}" rel="noopener noreferrer">${label}</a>` : match
+        })
 }

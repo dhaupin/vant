@@ -33,10 +33,15 @@ const https = require('https');
 
 const ROOT = path.resolve(__dirname, '..');
 const BASELINE = path.join(ROOT, 'labs', 'issue-refs.json');
-// Living code and docs. The dated history (CHANGELOG.md, AGENTS.md) is
-// deliberately out of scope: an era entry keeps its era wording, and a ref
-// there describes a decision as it was recorded, not a live pointer.
-const SCAN_DIRS = ['lib', 'bin', 'tests', 'scripts', 'docs'];
+// Living code and docs across every shipped tree, including the web apps,
+// the packs and the CI workflows. The dated history (CHANGELOG.md, AGENTS.md)
+// and its generated mirror (web/home/src/generated/changelog.json) stay out
+// of scope: an era entry keeps its era wording, and a ref there describes a
+// decision as it was recorded, not a live pointer.
+const SCAN_DIRS = ['lib', 'bin', 'tests', 'scripts', 'docs', 'web', 'packs', '.github'];
+const ROOT_HISTORY = new Set(['CHANGELOG.md', 'AGENTS.md']);
+const SKIP_DIRS = new Set(['node_modules', 'dist', 'coverage']);
+const SKIP_PATHS = new Set(['web/home/src/generated']);
 const REF_RE = /vant#(\d+)/g;
 
 function walk(dir, out = []) {
@@ -44,8 +49,9 @@ function walk(dir, out = []) {
     try { entries = fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true }); } catch (e) { return out; }
     for (const ent of entries) {
         const rel = path.join(dir, ent.name);
+        const relPosix = rel.split(path.sep).join('/');
         if (ent.isDirectory()) {
-            if (ent.name === 'node_modules' || ent.name.startsWith('.')) continue;
+            if (SKIP_DIRS.has(ent.name) || ent.name.startsWith('.') || SKIP_PATHS.has(relPosix)) continue;
             walk(rel, out);
         } else if (/\.(js|cjs|mjs|ts|tsx|md|json|yml|yaml|ini)$/.test(ent.name)) {
             out.push(rel);
@@ -54,10 +60,21 @@ function walk(dir, out = []) {
     return out;
 }
 
+/** Root-level living docs (not the dated CHANGELOG/AGENTS history). */
+function rootDocs() {
+    try {
+        return fs.readdirSync(ROOT, { withFileTypes: true })
+            .filter((ent) => ent.isFile() && /\.md$/.test(ent.name) && !ROOT_HISTORY.has(ent.name))
+            .map((ent) => ent.name);
+    } catch (e) {
+        return [];
+    }
+}
+
 /** Every `vant#NNN` in the tree, with the files that cite it. */
 function collectRefs() {
     const refs = new Map();
-    for (const rel of SCAN_DIRS.flatMap((d) => walk(d))) {
+    for (const rel of SCAN_DIRS.flatMap((d) => walk(d)).concat(rootDocs())) {
         if (rel === path.join('labs', 'issue-refs.json')) continue;
         let src;
         try { src = fs.readFileSync(path.join(ROOT, rel), 'utf8'); } catch (e) { continue; }

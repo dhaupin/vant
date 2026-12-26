@@ -43,6 +43,29 @@ function VerdictChip({ verdict, mock }) {
     )
 }
 
+/** Remote feed data becomes an href only when it parses as absolute http(s). */
+export function safeExternalUrl(value) {
+    const raw = typeof value === 'string' ? value.trim() : ''
+    if (!raw) return null
+    try {
+        const parsed = new URL(raw)
+        return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.href : null
+    } catch {
+        return null
+    }
+}
+
+/** A non-http(s) sourceHref renders as plain text, never an active link. */
+export function SourceHref({ href }) {
+    if (typeof href !== 'string' || !href) return null
+    const safe = safeExternalUrl(href)
+    return (
+        <p className="struct-href">
+            {safe ? <a href={safe} target="_blank" rel="noopener noreferrer">{href}</a> : <span>{href}</span>}
+        </p>
+    )
+}
+
 export default function StructAudit() {
     return (
         <section>
@@ -91,11 +114,7 @@ export default function StructAudit() {
                                 <p className="struct-absent">{feed.error || 'absent (no reason stated)'}</p>
                             )}
 
-                            {feed.sourceHref ? (
-                                <p className="struct-href">
-                                    <a href={feed.sourceHref} target="_blank" rel="noopener noreferrer">{feed.sourceHref}</a>
-                                </p>
-                            ) : null}
+                            {feed.sourceHref ? <SourceHref href={feed.sourceHref} /> : null}
                         </div>
                     ))}
                 </div>
