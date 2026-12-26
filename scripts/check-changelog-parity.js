@@ -38,24 +38,36 @@ const problems = [];
 // ---- 1. parity: fresh parse vs committed generated file ----
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cl-parity-'));
 const committedJson = fs.readFileSync(COMMITTED, 'utf8');
+let freshBytes = null;
+let parseFailure = null;
 
-// Re-run the parser against a synthetic tree identical to the real one
-// (its output path is fixed relative to itself, so compare via a temp checkout
-// of just the script + a fresh generate into the REAL location is too invasive;
-// instead: parse in-place, capture the file's bytes, and restore the committed
-// file exactly afterwards. The mtime churn is acceptable; content is honest.)
-const freshBytes = (() => {
-    const before = fs.readFileSync(COMMITTED, 'utf8');
-    try {
-        execFileSync(process.execPath, [PARSER], { cwd: ROOT, stdio: 'pipe' });
-        return fs.readFileSync(COMMITTED, 'utf8');
-    } finally {
-        fs.writeFileSync(COMMITTED, before); // restore committed bytes
-    }
-})();
-fs.rmSync(tmp, { recursive: true, force: true });
+// Parse in a throwaway tree shaped like the repo (web/home/scripts beside
+// CHANGELOG.md): the parser resolves its paths from its own location. The old
+// in-place run rewrote the committed generated file and restored it, so a
+// killed or concurrent gate could leave stale bytes in the worktree.
+try {
+    const tmpScripts = path.join(tmp, 'web', 'home', 'scripts');
+    fs.mkdirSync(tmpScripts, { recursive: true });
+    fs.copyFileSync(PARSER, path.join(tmpScripts, 'parse-changelog.mjs'));
+    fs.copyFileSync(CHANGELOG, path.join(tmp, 'CHANGELOG.md'));
+    execFileSync(process.execPath, [path.join(tmpScripts, 'parse-changelog.mjs')], {
+        cwd: tmp,
+        stdio: 'pipe',
+        timeout: 30000
+    });
+    freshBytes = fs.readFileSync(path.join(tmp, 'web', 'home', 'src', 'generated', 'changelog.json'), 'utf8');
+} catch (e) {
+    parseFailure = e;
+} finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+}
 
-if (freshBytes !== committedJson) {
+if (parseFailure) {
+    problems.push(
+        'could not re-parse CHANGELOG.md with web/home/scripts/parse-changelog.mjs: ' +
+        (parseFailure.message || String(parseFailure))
+    );
+} else if (freshBytes !== committedJson) {
     // Pinpoint the drift so the fix is one read away.
     const a = committedJson.split('\n');
     const b = freshBytes.split('\n');

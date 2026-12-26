@@ -437,7 +437,8 @@ function check(name, ok, detail) {
     //         admitted fc01-fdff (most of fc00::/7), and v6 multicast
     //         (ff00::/8) had no pattern at all - every one reaches an
     //         internal endpoint. Match the whole CIDR; do not over-block the
-    //         out-of-range near-misses (`fd0::`, `fec0::`).
+    //         out-of-range near-misses (`fd0::`, `fb00::`). `fec0::/10` is
+    //         deprecated IPv6 site-local and IS refused (separate pattern).
     check('O1: isInternalIP refuses the full fe80::/10 link-local range (not just fe80:)',
         lNet.isInternalIP('fe81::1') === true && lNet.isInternalIP('fe9f::1') === true
         && lNet.isInternalIP('fea0::1') === true && lNet.isInternalIP('febf::1') === true,
@@ -447,10 +448,14 @@ function check(name, ok, detail) {
         && lNet.isInternalIP('fd12::1') === true && lNet.isInternalIP('fdff::1') === true
         && lNet.isInternalIP('ff02::1') === true,
         `-> fc01=${lNet.isInternalIP('fc01::1')} fdff=${lNet.isInternalIP('fdff::1')} ff02=${lNet.isInternalIP('ff02::1')}`);
-    check('O3: the widened CIDRs do not over-block (fd0:: and fec0:: are out of range)',
+    check('O3: the widened CIDRs do not over-block (fd0:: and fb00:: are out of range)',
         lNet.isInternalIP('fd0::1') === false && lNet.isInternalIP('fe8::1') === false
-        && lNet.isInternalIP('fec0::1') === false && lNet.isInternalIP('2606:4700:4700::1111') === false,
-        `-> fd0=${lNet.isInternalIP('fd0::1')} fec0=${lNet.isInternalIP('fec0::1')} pub=${lNet.isInternalIP('2606:4700:4700::1111')}`);
+        && lNet.isInternalIP('fb00::1') === false && lNet.isInternalIP('2606:4700:4700::1111') === false,
+        `-> fd0=${lNet.isInternalIP('fd0::1')} fb00=${lNet.isInternalIP('fb00::1')} pub=${lNet.isInternalIP('2606:4700:4700::1111')}`);
+    check('O4: IPv6 site-local fec0::/10 is refused by the SSRF wall and not admitted as LAN',
+        lNet.isInternalIP('fec0::1') === true && lNet.isInternalIP('feff::1') === true
+        && lNet.isInternalIP('feff:abcd::1') === true && lNet.isPrivateLanIP('fec0::1') === false,
+        `-> fec0=${lNet.isInternalIP('fec0::1')} feff=${lNet.isInternalIP('feff::1')} lan=${lNet.isPrivateLanIP('fec0::1')}`);
 
     // ---- N. The sync test-provider DI seam must be EXCLUSIVE.
     //         getConfiguredProviders() used to APPEND registered fakes to the

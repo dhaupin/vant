@@ -97,7 +97,9 @@ const TOOL_LABELS: Record<string, string> = {
 };
 
 export function toolLabel(name: string, description?: string): string | null {
-  if (TOOL_LABELS[name]) return TOOL_LABELS[name];
+  // Own-property lookup only: a pod-supplied tool name such as "constructor"
+  // must not resolve Object.prototype and return a function as its label.
+  if (Object.prototype.hasOwnProperty.call(TOOL_LABELS, name)) return TOOL_LABELS[name];
   const first = (description ?? "").split(/[.(;\u2014-]/)[0].trim();
   if (!first || first.length > 48) return null;
   return first.charAt(0).toUpperCase() + first.slice(1);

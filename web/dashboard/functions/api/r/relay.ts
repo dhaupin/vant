@@ -2,7 +2,7 @@ import type { Handler, PagesContext } from "../../types";
 import { clientIp, forward as podBridgeForward, podTokenFor, rateGate } from "../../lib/bridge";
 import { methods } from "../../lib/methods";
 import { mutationGuard } from "../../lib/origin-guard";
-import { BODY_LIMIT_BYTES, readBodyText, readCappedResponse } from "../../lib/body";
+import { BODY_LIMIT_BYTES, readBodyText, readCappedResponse, cancelResponseBody } from "../../lib/body";
 import {
     CAPS_VERSION,
     SIGNATURE_HEADER,
@@ -68,6 +68,14 @@ function keepsOrigin(path: string, target: URL): boolean {
     } catch (_e) {
         return false;
     }
+}
+
+/** Deprecated IPv6 site-local block fec0::/10: not public-routable. */
+function isSiteLocalIpv6(host: string): boolean {
+    const first = host.split(":", 1)[0];
+    if (!/^[0-9a-f]{1,4}$/i.test(first)) return false;
+    const n = parseInt(first, 16);
+    return n >= 0xfec0 && n <= 0xfeff;
 }
 
 /** Browser-lane seat credentials: guest tokens or scoped operator-seat tokens. */
@@ -157,13 +165,15 @@ interface CrewEnvelope {
 }
 
 /** A pod door refusal can ride inside an HTTP 200 `{ result }` body:
- *  result.isError, result.ok === false, or a truncated answer. */
+ *  result.isError, result.ok === false, a truncated answer, or an in-band
+ *  `result.error` (the mcp executor answers its refusals in-band, matching
+ *  the pod bridge's `_dispatchBridge`). */
 function inBandRefusal(parsed: unknown): boolean {
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return false;
     const result = (parsed as { result?: unknown }).result;
     if (!result || typeof result !== "object" || Array.isArray(result)) return false;
     const rec = result as Record<string, unknown>;
-    return rec.isError === true || rec.ok === false || rec.truncated === true;
+    return rec.isError === true || rec.ok === false || rec.truncated === true || Boolean(rec.error);
 }
 
 /** The bridge forward (shared by every translate-to-door family): each
@@ -425,7 +435,14 @@ export const onRequestPost: Handler = async (context) => {
         let authenticated = false;
         if (crew.payload && typeof crew.payload === "object" && !Array.isArray(crew.payload)) {
             const p = crew.payload as { ct?: unknown; seal?: unknown };
-            if (typeof p.ct === "string" && p.seal !== undefined && p.seal !== null) {
+            const sealPresent = Object.prototype.hasOwnProperty.call(p, "seal") && p.seal !== undefined;
+            if (sealPresent) {
+                // Parity with the solo edge: a PRESENT seal is the credential
+                // lane. A malformed seal (including null or beside a non-string
+                // ct) refuses 401 instead of falling back to the header lane.
+                if (typeof p.ct !== "string") {
+                    return plain(TRANSPORT_STATUS.UNAUTHENTICATED, { error: "The seal shape is invalid." });
+                }
                 const seal = validSeal(p.seal);
                 if (seal === null) {
                     return plain(TRANSPORT_STATUS.UNAUTHENTICATED, { error: "The seal shape is invalid." });
@@ -652,7 +669,7 @@ export const onRequestPost: Handler = async (context) => {
     }
     const ipLiteral = /^[0-9a-f:.]+$/i.test(host) && (host.indexOf(":") !== -1 || /^[0-9.]+$/.test(host));
     if (ipLiteral) {
-        if (isHardPrivateIp(host) || isPrivateIp(host)) {
+        if (isHardPrivateIp(host) || isPrivateIp(host) || isSiteLocalIpv6(host)) {
             return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
                 reply: { ok: false, code: CODES.BAD_ORIGIN, error: "This relay refuses private, loopback, link-local, and cloud metadata addresses." } });
         }
@@ -701,6 +718,16 @@ export const onRequestPost: Handler = async (context) => {
     }
     const t0 = Date.now();
     let text: string;
+    // Link a client disconnect and the hop timeout to the same abort signal,
+    // matching the solo edge: either one cancels the outbound fetch. The
+    // listener stays until the answer is fully read (not only until headers).
+    const hopAbort = new AbortController();
+    const hopTimer = setTimeout(() => hopAbort.abort(new Error("hop timeout")), HOP_TIMEOUT_MS);
+    const onClientAbort = (): void => {
+        hopAbort.abort(context.request.signal.reason ?? new Error("client aborted"));
+    };
+    if (context.request.signal.aborted) onClientAbort();
+    else context.request.signal.addEventListener("abort", onClientAbort, { once: true });
     try {
         const forwardBody = JSON.stringify(forwardSeal ? { ct, seal: forwardSeal } : { ct });
         const forwardSig = await hmacHex(
@@ -718,9 +745,10 @@ export const onRequestPost: Handler = async (context) => {
             // the origin/path guards checked THIS url: a followed redirect
             // could swap in an unchecked host (http, loopback, metadata)
             redirect: "manual",
-            signal: AbortSignal.timeout(HOP_TIMEOUT_MS),
+            signal: hopAbort.signal,
         });
         if (up.status >= 300 && up.status < 400) {
+            await cancelResponseBody(up);
             return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
                 reply: { ok: false, code: CODES.UPST, error: "The hop target answered with a redirect. This relay does not follow redirects.", ms: Date.now() - t0 } });
         }
@@ -734,6 +762,9 @@ export const onRequestPost: Handler = async (context) => {
         // Fixed sentence: a fetch error message can name DNS or network detail.
         return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
             reply: { ok: false, code: CODES.UPST, error: "The hop target could not be reached.", ms: Date.now() - t0 } });
+    } finally {
+        clearTimeout(hopTimer);
+        context.request.signal.removeEventListener("abort", onClientAbort);
     }
     return ack({
         received: true,

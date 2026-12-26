@@ -325,6 +325,7 @@ function isPrivateIp(ip) {
         if (embedded !== null) return isPrivateIp(embedded);
         const first = low.split(':')[0];
         if (/^fe[89ab]/.test(first)) return true;
+        if (/^fe[c-f]/.test(first)) return true; // deprecated IPv6 site-local fec0::/10
         if (/^f[cd]/.test(first)) return true;
         if (/^ff/.test(first)) return true;
         return false;

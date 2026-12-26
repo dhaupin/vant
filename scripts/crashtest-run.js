@@ -1238,6 +1238,14 @@ const DASH_CHILD = `
             const endpoint = String(meta.endpoint || 'request-otp');
             const method = String(meta.method || 'POST').toUpperCase();
             const headers = Object.assign({}, meta.headers || {});
+            // JSON API clients send application/json. Fetch would otherwise
+            // synthesize text/plain for a string body, which the dashboard's
+            // mutation guard refuses with 415 E_JSON_REQUIRED before the
+            // handler runs. Default every body-carrying shape to JSON unless
+            // the shape names its own content-type.
+            if (typeof meta.body === 'string' && !Object.keys(headers).some((k) => k.toLowerCase() === 'content-type')) {
+                headers['content-type'] = 'application/json';
+            }
             // cookie riding (batch 1 + batch 2): useMintedCookie = the ride's
             // LAST minted session; useCookie: '<shape name>' = a NAMED mint
             // (e.g. ok-admin vs ok-viewer) - existing cookie strings COMBINE

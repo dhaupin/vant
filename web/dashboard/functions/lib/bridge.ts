@@ -621,6 +621,9 @@ export function rateGate(context: PagesContext, scope: string, ip: string): Resp
   }
   const bucket = buckets.get(key);
   if (!bucket || bucket.window !== now) {
+    // Delete before set so a fresh window moves the key to the newest
+    // eviction slot instead of keeping its original insertion order.
+    if (bucket) buckets.delete(key);
     buckets.set(key, { window: now, count: 1 });
     return null;
   }

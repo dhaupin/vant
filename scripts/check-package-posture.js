@@ -45,6 +45,11 @@ const FORBIDDEN_FILE_PATTERNS = [
     { re: /\.(pem|key|p12|pfx)$/i, code: 'PACK_SHIP_KEY', why: 'key material must never ship' }
 ];
 
+/** Normalize a `files` entry the way npm reads it: POSIX separators, no leading `./`. */
+function normalizeEntry(entry) {
+    return path.posix.normalize(String(entry).replace(/\\/g, '/')).replace(/^\.\//, '');
+}
+
 function checkPkg(pkg) {
     const findings = [];
     const warnings = [];
@@ -64,10 +69,12 @@ function checkPkg(pkg) {
     if (!files) {
         findings.push({ code: 'PACK_NO_FILES', why: 'no `files` whitelist: npm would ship the whole working tree' });
     } else {
-        for (const entry of files) {
-            if (typeof entry !== 'string' || entry.startsWith('!')) continue;
+        const entries = files
+            .filter((entry) => typeof entry === 'string' && !entry.startsWith('!'))
+            .map((entry) => ({ raw: entry, norm: normalizeEntry(entry) }));
+        for (const { raw, norm } of entries) {
             for (const rule of FORBIDDEN_FILE_PATTERNS) {
-                if (rule.re.test(entry)) findings.push({ code: rule.code, entry, why: rule.why });
+                if (rule.re.test(norm)) findings.push({ code: rule.code, entry: raw, why: rule.why });
             }
         }
         // (vant#782) A `web/` entry ships frontend source (and a private app's
@@ -75,12 +82,12 @@ function checkPkg(pkg) {
         // the pod reads only `web/<app>/dist`, which was already excluded - so
         // this is a refusal. Negations (`!web/...`) are skipped above: they
         // only ever subtract.
-        const webEntry = files.find((f) => typeof f === 'string' && /^web\/?$/.test(f))
-            || files.find((f) => typeof f === 'string' && /^web\//.test(f));
+        const webEntry = entries.find((e) => /^web\/?$/.test(e.norm))
+            || entries.find((e) => /^web\//.test(e.norm));
         if (webEntry) {
             findings.push({
                 code: 'PACK_SHIP_WEB',
-                entry: webEntry,
+                entry: webEntry.raw,
                 why: 'frontend source ships in the package; the apps deploy separately (web/<app>) and the pod reads only their dist/ builds (vant#782)'
             });
         }
@@ -119,4 +126,4 @@ function main(argv) {
 }
 
 if (require.main === module) process.exit(main(process.argv.slice(2)));
-module.exports = { checkPkg, PUBLISHER_HOOKS, INSTALL_HOOKS, FORBIDDEN_FILE_PATTERNS };
+module.exports = { checkPkg, normalizeEntry, PUBLISHER_HOOKS, INSTALL_HOOKS, FORBIDDEN_FILE_PATTERNS };

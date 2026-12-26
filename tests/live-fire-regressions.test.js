@@ -247,11 +247,13 @@ async function main() {
         cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe']
     });
     let serverUp = false;
+    let serverErr = '';
     child.stdout.on('data', (d) => { if (String(d).includes('Server on')) serverUp = true; });
-    for (let i = 0; i < 40 && !serverUp; i++) await wait(100);
+    child.stderr.on('data', (d) => { serverErr += String(d); if (String(d).includes('Server on')) serverUp = true; });
+    for (let i = 0; i < 150 && !serverUp; i++) await wait(100);
 
     await test('MCP binds loopback, not all interfaces', async () => {
-        assert(serverUp, 'MCP server did not report startup');
+        assert(serverUp, 'MCP server did not report startup' + (serverErr ? ': ' + serverErr.slice(-200) : ''));
         // Host gate is the observable half of the loopback posture: a hostile
         // Host on a loopback-bound server is refused (a LAN-exposed server
         // would have relaxed this gate).

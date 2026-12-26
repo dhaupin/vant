@@ -141,7 +141,7 @@ async function post(port, body) {
             const liveCore = surface.tools.filter((t) => t.tier === 'core').map((t) => t.name).sort();
             assert.deepStrictEqual(liveCore, coreNames, 'surface core tools differ from TOOL_TIER_CORE');
             assert.strictEqual(surface.total, 354, 'live tool count drifted from docs: ' + surface.total);
-            assert.deepStrictEqual(surface.counts, { core: 15, extended: 264, admin: 75 },
+            assert.deepStrictEqual(surface.counts, { core: 15, extended: 253, admin: 86 },
                 'live tier counts drifted from docs: ' + JSON.stringify(surface.counts));
 
             const runtimeDoc = fs.readFileSync(path.join(ROOT, 'docs/runtime/mcp.md'), 'utf8');

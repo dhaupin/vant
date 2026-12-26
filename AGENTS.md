@@ -4273,6 +4273,7 @@ Laws:
 - **A cold-cache sweep needs one atomic owner.** A read-then-run check duplicates work and load; claim in storage and coalesce callers.
 - **A trusted grader overlays every code tree under test.** If the grader reads web code, the PR's web code belongs in the base overlay.
 - **Scanner scope and skip rules are part of the claim.** A gate that misses whole trees or scans dependency trees overstates its coverage.
+
 ## Discovery: 2026-12-21 - Round 356 (the release lane went red for a PR that was already gone)
 
 Grabbing the release refs (`axolotl`/`staging`/`main` all `080d089`) and reading the tip's CI found the only red on `main`, twice, on the release commit:
@@ -4319,3 +4320,20 @@ The intermittent `smoke:build-test` non-zero exit (seen ~1 in 3 during a window 
 
 ### Serial wall vs shard wall
 A serially-green tree can carry a shard-red flake, because a shard runs the same suites under more contention. For a release tip, run the SHARD that CI runs (`--shard=N/6`), not only the serial wall - 3 minutes instead of 18, and it is the lane that gates.
+
+## Discovery: 2026-12-26 - parallel hardening wave (T1089-VANT-ZS21S through T1102-VANT-T3VR0)
+
+Fourteen parallel tasks hardened state/WAL/locks, authz, crew, connectors, runtime, brain, backup/crypto, CLI, home, dashboard, relay, pod identity/authority, misc libs and repo gates. Every domain landed a pre-fix pin suite; the CI follow-up closed the earlier relay/pod barrage failures (the crashtest fake JSON requests lacked `content-type`, the fs census grew by one, tool tiers moved to 15/253/86, and four pins matched old source strings).
+
+Laws:
+- **A lock that is only a file lock lets same-process re-entry through.** Single-flight claim/takeover must reject a second in-process caller before taking the file lock, or both callers read back their own token.
+- **A batch append must chain like a single append.** `audit.batch` rows carry seq/prev and share the cut/tamper guard with `audit.log` before rewriting the anchor.
+- **Stack getters need each brain's active context, not a push/pop loop around shared stack state.** `withActiveBrain` is the one pattern that exposes each brain's own configs and records.
+- **Any keyed map lookup from caller input is a prototype lookup unless it uses own-property checks.** This wave converted role, tool, method, label and config maps across pod, dashboard, relay, brain and CLI surfaces.
+- **A test harness that emulates JSON HTTP clients must send `application/json`.** Fetch synthesizes `text/plain` for a string body, which the dashboard mutation guard rightly refuses with 415 before any handler runs.
+- **Null-prototype maps are still containers to scan-bounds.** Moving config maps to `Object.create(null)` needs a reviewed bounded row (one entry per brain name), not an accidental scanner miss.
+- **Write evidence through `hash.sha256` plus `atomicWriteFile`.** Direct `createHash` and `fs.writeFileSync` break both the hash-canon and atomic-writes gates; the evidence name is the content digest plus stamp, so an atomic overwrite writes identical bytes.
+
+Follow-up landed with the wave: the pod SSRF wall, the kit `isPrivateIp` contract and the pod origin policy now refuse IPv6 site-local `fec0::/10`, closing the parity gap the relay review named; the kit hash pins are regenerated.
+
+Still open (named for the next wave): `audit.readHead` can lower a signed head when a secret is set (existing pin conflict); brain-lock refresh/release races; stack walks in teams/forum/market/escrow; vendored mycelium redirect/header handling and the hash-pinned legacy Rust `getArgs`; CarrierShare `btoa` Unicode, traveler-contract legacy `schemaRize` shape and unbounded status probe text; dashboard account list slicing and KV typed errors; pod guest-callable shell/cron verbs; migrations malformed manifest rollback; dead stack loops and branch provider delete.

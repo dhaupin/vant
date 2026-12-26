@@ -3,7 +3,6 @@
  * Shows all available commands with descriptions
  */
 
-const vaf = require("../lib/vaf");
 const theme = require("../lib/theme");
 const path = require('path');
 const fs = require('fs');
@@ -897,10 +896,12 @@ const ALIASES = {
     '--version': 'version'
 };
 
+const own = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
+
 function showHelp(command) {
     const cols = process.stdout.columns || 80;
     
-    if (command && COMMANDS[command]) {
+    if (command && own(COMMANDS, command)) {
         // Show specific command help
         const c = COMMANDS[command];
         console.log('\n  Command: vant ' + command);
@@ -952,17 +953,20 @@ if (args[0] && String(args[0]).startsWith('-') && !['-h', '--help'].includes(arg
 }
 
 const cmd = args[0] || '';
-const target = ALIASES[cmd] || cmd;
+if (cmd.length > 20) {
+    console.error('help: command name too long (max 20)');
+    process.exit(2);
+}
+const target = own(ALIASES, cmd) ? ALIASES[cmd] : cmd;
 
 // Show specific help if command is provided, otherwise show all.
 // (gap pass) An UNKNOWN name used to fall through to the whole list: asking
 // `vant help travler` printed 120+ lines and never said the name was wrong.
 // Say it, and point at the two doors that can answer.
 const asked = args[0] && args[0] !== 'help' ? target : null;
-if (asked && !COMMANDS[asked]) {
+if (asked && !own(COMMANDS, asked)) {
     console.log('\n  No help entry for: vant ' + asked);
     console.log('  Run `vant help` for every command, or `vant ' + asked + ' --help` for its own usage.\n');
 } else {
     showHelp(asked);
 }
-    if (cmd) vaf.check(cmd, {type: "string", name: "cmd", maxLength: 20});

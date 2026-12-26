@@ -79,6 +79,16 @@ export type CappedResponse =
   | { ok: true; text: string }
   | { ok: false; tooLarge: boolean };
 
+/** Release an upstream answer body the relay will not read (for example a
+ *  redirect answer). */
+export async function cancelResponseBody(response: Response): Promise<void> {
+  try {
+    await response.body?.cancel();
+  } catch {
+    // stream already closed
+  }
+}
+
 /** Read an upstream answer under a byte cap, cancelling the stream on overflow. */
 export async function readCappedResponse(response: Response, limit: number): Promise<CappedResponse> {
   const declared = response.headers.get("content-length");

@@ -23,6 +23,11 @@ import {
     setAlert, clearAlert, runSweep,
 } from '../../_lib/status.js'
 import { adminKeyMatch, validEndpointSpec } from '../../_lib/status-math.js'
+import { readJsonCapped } from '../../_lib/request-body.js'
+
+// Admin actions carry one key, one alert, or one endpoint spec; 16 KiB is
+// generous for those and caps unauthenticated body parsing before auth.
+const MAX_ADMIN_BODY_BYTES = 16 * 1024
 
 export async function onRequestPost(context) {
     const env = context.env
@@ -34,15 +39,26 @@ export async function onRequestPost(context) {
     if (adminKey.length < 8) {
         return json(503, { error: 'STATUS_ADMIN_KEY is not set (or shorter than 8 chars). Add it in the Pages settings env vars; it never lives in code.' })
     }
-    let body = null
-    try { body = await context.request.json() } catch (e) { body = null }
+    // Check a supplied header key before reading or parsing the body: a
+    // bad header key never gets to drive JSON parsing at all.
+    const headerKey = context.request.headers.get('x-admin-key') || ''
+    const headerOk = headerKey !== '' && adminKeyMatch(headerKey, adminKey)
+    if (headerKey !== '' && !headerOk) {
+        return json(403, { error: 'invalid admin key' })
+    }
+    const read = await readJsonCapped(context.request, MAX_ADMIN_BODY_BYTES)
+    if (!read.ok) {
+        return json(413, { error: `request body is larger than ${MAX_ADMIN_BODY_BYTES} bytes` })
+    }
+    const body = read.value
     if (!body || typeof body !== 'object') {
         return json(400, { error: 'json body required' })
     }
-    const headerKey = context.request.headers.get('x-admin-key') || ''
-    const providedKey = typeof body.key === 'string' ? body.key : ''
-    if (!adminKeyMatch(headerKey || providedKey, adminKey)) {
-        return json(403, { error: 'invalid admin key' })
+    if (!headerOk) {
+        const providedKey = typeof body.key === 'string' ? body.key : ''
+        if (!adminKeyMatch(providedKey, adminKey)) {
+            return json(403, { error: 'invalid admin key' })
+        }
     }
     try {
         await ensureSchema(db)

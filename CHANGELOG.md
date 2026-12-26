@@ -6,6 +6,93 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.8.6] - product links everywhere and typed relay edge errors
 
+### Round 380: repo gates fail closed on discovery, paths and bounded children (T1102-VANT-T3VR0)
+
+- `check-web-headers` discovers any `web/<app>` shell, requires the `/*` HTML rule, parses unquoted/token-list SRI attributes and null-prototype blocks; `check-package-posture` normalizes `./` and backslash entries; `check-docs-certification` fails closed on empty sections/tables and own-property param names; `check-docs-nav` reads CRLF frontmatter; `check-changelog-parity` verifies in a temp tree never rewriting committed JSON; `repro-build` and `audit-packs-gate` give child calls deadlines.
+- CI repair: the dashboard crashtest harness defaults JSON bodies to `application/json` so the mutation guard exercises handlers, the runtime fs baseline shrinks to 674 calls, tool tiers are 15 core / 253 extended / 86 admin, and stale source-string pins are updated.
+
+Pins: `tests/harden-scripts-gates.test.js`.
+
+### Round 379: misc libs bound metrics, shell output and per-brain stack configs (T1101-VANT-1ZXCW)
+
+- Config, docs and conformance use own-property lookups; `health-verdict` grades missing checks unknown; schema validates own keys and array shapes; metrics sanitizes Prometheus names and labels; shell validates before budget/lock, releases in `finally` and caps stderr at 1 MiB; objects refuses malformed stores typed; compute/branch/docs/theme/legal stack configs read each brain via `withActiveBrain`.
+
+Pins: `tests/harden-misc-lib.test.js`.
+
+### Round 378: pod identity binding and eleven more admin-class operator verbs (T1100-VANT-0345P)
+
+- `x-habitat-token` guest and seat tokens bind as identity from either header; conflicting identity headers answer 401 and an invalid explicit guest token answers 401.
+- Eleven more guest-callable operator verbs (`vant_config_set`, branch/brain switch and commit/push/remove, escrow workspace budget/member limits, `vant_audit_log`) are admin-class with handler guards. Tool counts are now 15 core, 253 extended and 86 admin; contract, refusal-matrix and stats pages are regenerated.
+
+Pins: `tests/harden-pod-core-review.test.js`.
+
+### Round 377: relay adversarial review closes IPv6 site-local and dashboard parity gaps (T1099-VANT-MS3TS)
+
+- Method dispatch uses own properties; solo and dashboard edges refuse IPv6 site-local `fec0::/10`; dashboard rate buckets refresh insertion order on rollover; malformed seals answer 401 before fetch; the dashboard hop cancels 3xx bodies and links client aborts; in-band refusal catches `result.error` alone.
+- The same review's parity gap is closed: the pod SSRF wall (`lib/network.js`), the kit `isPrivateIp` contract and the pod origin policy refuse `fec0::/10` in every posture; the kit hash pins are regenerated.
+
+Pins: `web/relay/test/relay-adversarial-harden.test.ts`, `web/dashboard/test/relay-adversarial-harden.test.ts`.
+
+### Round 376: dashboard dispatch, KV rows and fetch cleanup (T1098-VANT-VRKEF)
+
+- Methods dispatch and UI label maps use own-property lookups; users fallback 405 sends `Allow`; KV list tolerates malformed rows; compliance and email fetches refuse redirects and release bodies; compliance counts 3xx as breaker failures.
+
+Pins: `web/dashboard/test/dashboard-harden.test.ts`.
+
+### Round 375: home admin and ailments readers cap JSON bodies (T1097-VANT-CCHJ8)
+
+- Ailments POST and status admin read bodies through capped JSON readers (512 KiB / 16 KiB, cancel on overflow); admin auth is checked before parsing; `status-math` refuses endpoint URLs with embedded credentials.
+
+Pins: `web/home/test/kit-home-harden.test.mjs`.
+
+### Round 374: CLI own-property lookups and null-prototype model maps (T1096-VANT-NQSBT)
+
+- `help`, `test-core`, `error`, `bump`, `conform` and `tempo` use own-property lookups and typed usage refusals; traveler JSON reads refuse typed; load/node use null-prototype maps so a `__proto__` model file cannot pollute the model.
+
+Pins: `tests/harden-cli-bins.test.js`.
+
+### Round 373: backup and crypto readers verify before writing (T1095-VANT-HN3R9)
+
+- Stego `decodeSvg` tries literal passwords first; zip-store read enforces the write name law and directory bounds; restore-verify names `MANIFEST` for a missing chunk; entropy-patch verifies the seed before writing and never overwrites the patch; horcrux-drill detects extra files; horcrux-census validates array shards; key-escrow verify rejects cross-split shares; stone-secrets skip throwing getters and mark the scan truncated.
+
+Pins: `tests/harden-backup-crypto.test.js`.
+
+### Round 372: brain stack configs, provenance paths and skill manifests (T1094-VANT-7G9FX)
+
+- Citations resolve per call and stack reads use `withActiveBrain`; zen/consciousness/brain/format stack configs use `withActiveBrain` and null-prototype maps; model-provenance and prompt-template refuse brain traversal, ignore invalid `VANT_BRAIN` and own-property overrides; skills normalizes corrupt manifest rows; subject export records unreadable directories; search-trust strips control characters.
+
+Pins: `tests/harden-brain.test.js`.
+
+### Round 371: runtime world, recursion, event and QoS guards (T1093-VANT-WK29B)
+
+- `world._act` requires explicit `ok:true`; recursion lookup releases depth on all exits; event-types/anomaly/qos use own-property lookups; anomaly handles IPv6 hosts, missing emit and inherited codes; kernel gate journals consumer-thrown `KernelError`; watch stack configs use `withActiveBrain`.
+
+Pins: `tests/harden-runtime.test.js`.
+
+### Round 370: connector output caps, literal escaping and temp dirs (T1092-VANT-CF0H5)
+
+- BaseConnector and Rust cap output at 1 MiB and settle once; Ruby/Julia/PHP/Go/Python/Rust emit escaped literals and validate function identifiers; Go runs a temp `main.go`; Rust uses mkdtemp and caller timeout; GitHub/Gitea validate raw owner/repo segments and malformed tree rows; Pinecone refuses redirects with its Api-Key; CrewAI skips malformed skill rows; Sidecar stops/kills handles on failure and clear.
+
+Pins: `tests/harden-connectors.test.js`.
+
+### Round 369: crew snapshots persist provenance and read stack brains (T1091-VANT-CSJMA)
+
+- Team snapshots persist kind/alg/kid so accepted rosters survive restart; governance and msg stack getters read each brain's own state via `withActiveBrain`; agent-isolation invalid-path revoke refuses and keeps brain-wide grants; delegation `capabilityFor` uses own-property lookup.
+
+Pins: `tests/harden-crew.test.js`.
+
+### Round 368: authz rethrow, taint attribution, scoped renewals and trust floor (T1090-VANT-F1HRW)
+
+- Pipeline rethrows thrown `RLS_DENIED`/`ESCROW_DENIED` and refuses when the sandbox module is unloadable; `gate.checkCapability` refuses a sandbox without `can()`; taint verified markers need `verifiedBy`; persistent-grants renew keeps the matched scope and refuses non-string/unknown replay fields; rules trust floor counts only grants covering the asked scope; sandbox/habitat workspace and role lookups use own properties; succession corrupt public fallback fails closed.
+
+Pins: `tests/harden-authz.test.js`.
+
+### Round 367: WAL, audit chain and single-flight claim lock fixes (T1089-VANT-ZS21S)
+
+- WAL checks the torn tail on every append and canonicalizes intent/replay keys; `audit.batch` chains seq/prev and shares the cut/tamper guard before rewriting the anchor; `audit.log` records a failed anchor signature before overwrite; state-store anchor dedupe reads the ledger; single-flight claim lock refuses same-process re-entry and takeover races; install-lock records zero-byte torn-lock takeovers.
+
+Pins: `tests/harden-state-wal.test.js`.
+
 ### Round 366: home XSS/status and CI gate truth (T1087-VANT-K1EFX)
 
 A ten-agent barrage found gaps outside the relay surfaces:

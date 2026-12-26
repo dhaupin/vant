@@ -124,6 +124,15 @@ const ALLOW = [
     { file: 'lib/compute.js', name: '_connectors', decision: 'ok', why: 'one connector per language the tree ships; the key is a language name' },
     { file: 'lib/config.js', name: '_flags', decision: 'ok', why: 'flag names are code and test literals; a flag the tree never names is never set' },
     { file: 'lib/config.js', name: '_brainConfigs', decision: 'ok', why: 'one parsed config per brain; the brain set bounds it' },
+    { file: 'lib/brain.js', name: '_brainFrameworkConfigs', decision: 'ok', why: 'one config per brain name; the brain set bounds it' },
+    { file: 'lib/branch.js', name: '_brainBranchConfigs', decision: 'ok', why: 'one config per brain name; the brain set bounds it' },
+    { file: 'lib/compute.js', name: '_brainComputeConfigs', decision: 'ok', why: 'one config per brain name; the brain set bounds it' },
+    { file: 'lib/consciousness.js', name: '_brainConsciousnessConfigs', decision: 'ok', why: 'one config per brain name; the brain set bounds it' },
+    { file: 'lib/docs.js', name: '_brainDocsConfigs', decision: 'ok', why: 'one config per brain name; the brain set bounds it' },
+    { file: 'lib/governance.js', name: '_brainGovernanceConfigs', decision: 'ok', why: 'one config per brain name; the brain set bounds it' },
+    { file: 'lib/legal.js', name: '_brainLegalConfigs', decision: 'ok', why: 'one config per brain name; the brain set bounds it' },
+    { file: 'lib/theme.js', name: '_brainThemeConfigs', decision: 'ok', why: 'one config per brain name; the brain set bounds it' },
+    { file: 'lib/zen.js', name: '_brainZenConfigs', decision: 'ok', why: 'one config per brain name; the brain set bounds it' },
     { file: 'lib/qos.js', name: '_rateWarnLast', decision: 'ok', why: 'one timestamp per throttle kind (a warn family name written by lib/qos.js), so the domain is the code\'s own set' },
     { file: 'lib/succession.js', name: '_seenFaults', decision: 'ok', why: 'one row per succession fault key; keys are fault codes written by the tree' },
     { file: 'lib/context.js', name: '_cacheState', decision: 'ok', why: 'one cache state per brain name; bounded by the brain set' },
@@ -201,7 +210,7 @@ function scanText(text) {
         const m = DECL.exec(lines[i]);
         if (!m) continue;
         const name = m[1];
-        const kind = m[2].startsWith('new') ? m[3] : 'array';
+        const kind = m[2].startsWith('new') ? m[3] : (m[2].startsWith('Object.create') ? 'map' : 'array');
         const n = name.replace(/\$/g, '\\$');
         const setRe = new RegExp('\\b' + n + '\\s*\\.\\s*' + WRITE_METHODS + '\\s*\\(\\s*([^,)]*)');
         const idxRe = new RegExp('\\b' + n + '\\s*\\[\\s*([^\\]]+)\\]\\s*=[^=]');

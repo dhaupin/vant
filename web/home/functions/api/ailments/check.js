@@ -32,6 +32,11 @@
 */
 import { checkAilments, maxPasteChars, registrySummary } from '../../_lib/ailments/matcher.js'
 import { renderReceipt } from '../../_lib/ailments/receipt.js'
+import { readJsonCapped } from '../../_lib/request-body.js'
+
+// The paste cap is 64k characters; 512 KiB fits even a fully JSON-escaped
+// 64k paste while still bounding the body stream before JSON.parse.
+const MAX_POST_BYTES = 512 * 1024
 
 function json(status, payload) {
 return new Response(JSON.stringify(payload) + '\n', {
@@ -94,8 +99,15 @@ error: 'POST body must be JSON: { "q": "<CLI output>" }.',
 fix: 'Send application/json with a q string field, or use GET ?q= for small pastes.',
 })
 }
-let body = null
-try { body = await context.request.json() } catch (e) { body = null }
+const read = await readJsonCapped(context.request, MAX_POST_BYTES)
+if (!read.ok) {
+return json(413, {
+ok: false,
+error: `POST body is larger than ${MAX_POST_BYTES} bytes.`,
+fix: `Send a smaller paste; the checker uses the first ${maxPasteChars()} characters.`,
+})
+}
+const body = read.value
 const q = body && typeof body.q === 'string' ? body.q : ''
 return checkPaste(q)
 } catch (e) {

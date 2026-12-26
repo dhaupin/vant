@@ -298,7 +298,7 @@ class VantNode {
             }
         }
         this.brainPath = modelPath;
-        const brain = {};
+        const brain = Object.create(null);
         
         if (!fs.existsSync(modelPath)) {
             this.warn('Brain not found at ' + modelPath);

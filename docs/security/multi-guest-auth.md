@@ -110,6 +110,8 @@ vant guest seat --name <name> [--expires 1h] [--brain <name>]
 
 Admin-class MCP tools are refused to guest tokens. This includes `guest_issue`, `guest_list`, `guest_revoke`, `pairing_voucher_generate`, `security_pipeline_report`, and the authority verbs. The door tool list (`GET /tools` or `/mcp/tools`) shows only exposed tiers, so admin and extended tools are hidden unless the tier includes them (the default is `core`). Use `vant tools list --tier` to see the current tier for every tool.
 
+Identity headers are cross-checked: a guest or seat token in `Authorization` or `x-habitat-token` binds as that identity. Conflicting identity tokens answer 401, and an invalid explicit guest token answers 401 instead of falling back to another credential. The admin-class surface also includes `vant_config_set`, the branch and brain switch/commit/push/remove verbs, escrow workspace budget and member limits, and `vant_audit_log`.
+
 ## Operator seat tokens
 
 `vant guest seat --name <name>` mints a short-lived, tool-scoped token for the dashboard admin seat: `vopcap_<hex id>_<hex secret>`. The default lifetime is one hour and the maximum is 24 hours. Only the SHA-256 hash is stored, in the brain-scoped `operator-seats.json` ledger. The ledger allows at most 100 active seats.
