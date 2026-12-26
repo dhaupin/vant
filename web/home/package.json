@@ -21,18 +21,18 @@
         "vite": ">=5"
     },
     "devDependencies": {
-        "@vitejs/plugin-react": "^6.3.1",
+        "@vitejs/plugin-react": "^6.4.0",
         "eslint": "^10.17.0",
         "eslint-plugin-react": "^7.37.5",
-        "prestruct": "1.7.0",
+        "prestruct": "1.8.0",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
         "react-router-dom": "^7.18.8",
-        "vite": "^8.4.4",
+        "vite": "^8.4.5",
         "vitest": "^5.1.2",
         "@eslint/js": "^10.0.1"
     },
     "dependencies": {
-        "three": "^0.187.0"
+        "three": "^0.188.0"
     }
 }
