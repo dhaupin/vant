@@ -4190,3 +4190,15 @@ Laws:
 - **Edge guards belong in every flavor.** A guard fixed on one renderer is not fixed on the others. The solo hop and stream are separate handlers from the dashboard hop: check both when a hop guard changes.
 - **A streamed body cap must cancel while reading.** Checking `text().length` after `request.text()` buffered the whole chunked body first. A declared `Content-Length` is only an early refusal.
 - **Caps are cross-origin readable by contract.** A caps page is the public posture proof a browser reads before trusting a relay. Test the header, not only the body shape.
+
+## Discovery: 2026-12-26 - solo relay live streams had no per-isolate bound (T1082-VANT-PAMJV)
+
+The solo relay bounded the `relay.hop` forward pool at 16 in flight plus 64 waiting, but `GET /api/r/events` had no bound. Every signed stream declaration opened a new long-lived upstream fetch, so one gate-key holder could fan out without limit. `web/relay/functions/lib/edge-control.cjs` now has a separate drop-new stream pool: 16 live streams per isolate, no queue, and the next stream answers 503 `E_RELAY_QUEUE_FULL` with `Retry-After: 1` before any fetch. The stream slot frees when the upstream ends, errors, or the client cancels. `events.ts` releases the slot on every refusal path before handoff via `finally`.
+
+Laws:
+- **A long-lived door needs its own bound.** Do not put streams in the hop queue: they hold a slot indefinitely and would block short hops behind them. Use a separate drop-new pool with no queue.
+- **Release a stream slot on cancel and error, not only on EOF.** A wrapper stream that calls `release` in `pull` done/error and `cancel` keeps the bound honest when clients walk away.
+- **Test the refusal before fetch.** The 17th stream must answer 503 without calling `fetch`, and a cancelled stream must free a slot for the next caller.
+
+The same pass found a dashboard bridge gap. `forwardDoorCalls` read each pod answer with `lastUp.text()` whole and outside its error catch. A pod answer whose body broke mid-read rejected the handler into a bare 500, and an oversized answer had no cap. The bridge now reads pod answers through `readCappedResponse(lastUp, BODY_LIMIT_BYTES)` (1 MiB, cancelled on overflow) and returns a typed `E_RELAY_UPST` ack with a fixed sentence for a broken or oversized body. Pins: `web/dashboard/test/relay-partial-failure.test.ts`.
+- **Read every upstream answer inside the guarded block.** An `await response.text()` after the fetch `try` is an unhandled failure path. Cap the read and map body breakage to the same typed ack as a fetch refusal.

@@ -10,6 +10,15 @@
       "title": "product links everywhere and typed relay edge errors",
       "sections": [
         {
+          "name": "Round 361: solo stream bound and dashboard bridge answer guard (T1082-VANT-PAMJV)",
+          "items": [
+            "`GET /api/r/events` opened an upstream SSE fetch for every request that passed the gate, with no cap on live streams per isolate. A holder of the gate key could open an unbounded number of long-lived upstream connections, while `POST /api/r/relay` was bounded at 16 in flight plus 64 waiting.",
+            "`web/relay/functions/lib/edge-control.cjs` now owns a second, separate drop-new pool for live streams: at most 16 per isolate and no queue. The 17th stream answers `503` with `Retry-After: 1` and `{ ok: false, code: \"E_RELAY_QUEUE_FULL\", inFlight: 16, retryAfter: 1 }` before any fetch.",
+            "`events.ts` holds its slot through a wrapper stream and releases it when the upstream ends, errors, or the client cancels. Refusal paths before the handoff release the slot in a `finally` block.",
+            "The dashboard bridge (`web/dashboard/functions/api/r/relay.ts`) read each pod answer with `lastUp.text()` whole and outside its error catch. A pod answer whose body stream broke mid-read rejected the handler into a bare 500, and a fast or huge answer had no edge cap. `forwardDoorCalls` now reads the pod answer through `readCappedResponse(lastUp, BODY_LIMIT_BYTES)` (1 MiB, cancelled on overflow) and answers a broken or oversized body as a typed `E_RELAY_UPST` ack with a fixed sentence."
+          ]
+        },
+        {
           "name": "Round 360: the solo relay edge and dashboard caps match the hop guards (T1081-VANT-V0SY1)",
           "items": [
             "The solo relay (`web/relay/functions/api/r/relay.ts`) let `fetch` follow redirects on a `relay.hop` and had no dotted-name guard, so `localhost`, `*.localhost` and single-label hosts passed before the fetch. A public origin could redirect to http, loopback or the metadata address. The hop now sends `redirect: \"manual\"`, refuses a 3xx with typed `E_RELAY_UPST`, refuses local names with typed `E_RELAY_BAD_ORIGIN`, and answers a fetch failure with a fixed sentence (no DNS detail).",

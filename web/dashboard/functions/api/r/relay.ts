@@ -203,9 +203,22 @@ async function forwardDoorCalls(
             lastErr = e instanceof Error ? e.message : "the bridge forward failed";
             lastUp = null;
         }
-        text = lastUp ? await lastUp.text() : "";
+        text = "";
         parsed = null;
-        try { parsed = text ? JSON.parse(text) : null; } catch (_e) { parsed = null; }
+        if (lastUp) {
+            // Cap the pod answer while reading and cancel on overflow. A broken
+            // body becomes a typed UPST ack, never a rejected handler.
+            const answer = await readCappedResponse(lastUp, BODY_LIMIT_BYTES);
+            if (!answer.ok) {
+                lastErr = answer.tooLarge
+                    ? "The pod answered with a body over the size cap."
+                    : "The pod's answer could not be read.";
+                doorOk = false;
+                break;
+            }
+            text = answer.text;
+            try { parsed = text ? JSON.parse(text) : null; } catch (_e) { parsed = null; }
+        }
         doorOk = !!lastUp && lastUp.status >= 200 && lastUp.status < 300
             && !(parsed && typeof parsed === "object" && (parsed as { error?: unknown }).error);
         // a refused call ends the family (the pod's _dispatchBridge law):

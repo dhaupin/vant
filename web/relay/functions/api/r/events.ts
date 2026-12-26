@@ -5,6 +5,7 @@ import {
     HOP_TIMEOUT_MS,
 } from "../../lib/relay-contract.cjs";
 import { refusedIpLiteral, refusedLocalName } from "../../lib/host-guard";
+import { acquireStream } from "../../lib/edge-control.cjs";
 import { methods } from "../../lib/methods";
 
 /**
@@ -56,7 +57,7 @@ function keepsOrigin(path: string, target: URL): boolean {
     }
 }
 
-function json(status: number, payload: unknown): Response {
+function json(status: number, payload: unknown, extraHeaders: Record<string, string> = {}): Response {
     // Small-arm hardening (pass 234, kept): every stream refusal answers
     // no-sniff and no-referrer (nothing here reveals the stream's contents).
     return new Response(JSON.stringify(payload), {
@@ -65,6 +66,7 @@ function json(status: number, payload: unknown): Response {
             "content-type": "application/json",
             "x-content-type-options": "nosniff",
             "referrer-policy": "no-referrer",
+            ...extraHeaders,
         },
     });
 }
@@ -175,53 +177,105 @@ export const onRequestGet: Handler = async (context) => {
         return json(400, { ok: false, error: "Stream path must be a rooted, sane URL path." });
     }
 
-    // 5. the stream-through: GET upstream, pipe BYTES verbatim (blind both
-    //    directions; the gate secret never rides upstream). SSE is long-
-    //    lived: the connect timeout applies only to first-byte reachability
-    //    (AbortSignal.timeout would also abort the BODY, killing every live
-    //    stream HOP_TIMEOUT_MS in) - so the timer is cleared once headers land.
-    const connect = new AbortController();
-    const connectTimer = setTimeout(() => connect.abort(new Error("connect timeout")), HOP_TIMEOUT_MS);
-    const up = await fetch(new URL(path, target), {
-        method: "GET",
-        headers: {
-            "accept": "text/event-stream",
-            "cache-control": "no-store",
-            "x-vant-relay": "r/2",
-        },
-        // the origin/path guards checked THIS url: a followed redirect
-        // could swap in an unchecked host (http, loopback, metadata)
-        redirect: "manual",
-        signal: connect.signal,
-    }).then(
-        (r) => r,
-        (e) => e
-    );
-    clearTimeout(connectTimer);
-    if (up instanceof Error || !(up instanceof Response)) {
-        return json(502, { ok: false, error: "The stream target could not be reached." });
-    }
-    if (up.status >= 300 && up.status < 400) {
-        return json(502, { ok: false, error: "The stream target answered with a redirect. This relay does not follow redirects." });
-    }
-    if (!(up.status >= 200 && up.status < 300)) {
-        return json(502, { ok: false, error: "The stream target answered outside posture (non-2xx)." });
-    }
-    if (!up.body) {
-        return json(502, { ok: false, error: "The stream target answered without a body to stream." });
+    // 5. hold a per-isolate stream slot (drop-new, no queue). A live stream
+    //    can hold its slot indefinitely, so the next stream is refused before
+    //    any upstream fetch and the slot frees on end, error, or client cancel.
+    const slot = acquireStream();
+    if (!slot.ok) {
+        return json(503, {
+            ok: false,
+            code: slot.code,
+            error: "This relay isolate is at its live-stream limit. Retry shortly.",
+            inFlight: slot.inFlight,
+            retryAfter: slot.retryAfter,
+        }, { "retry-after": String(slot.retryAfter) });
     }
 
-    // BYTE-VERBATIM pipe: the ReadableStream rides through untouched.
-    return new Response(up.body, {
-        status: 200,
-        headers: {
-            "content-type": up.headers.get("content-type") ?? "text/event-stream",
-            "cache-control": "no-store",
-            "x-relay-streamed": "r/2",
-            "x-content-type-options": "nosniff",
-            "referrer-policy": "no-referrer",
-        },
-    });
+    let handedOff = false;
+    try {
+        // 6. the stream-through: GET upstream, pipe BYTES verbatim (blind both
+        //    directions; the gate secret never rides upstream). SSE is long-
+        //    lived: the connect timeout applies only to first-byte reachability
+        //    (AbortSignal.timeout would also abort the BODY, killing every live
+        //    stream HOP_TIMEOUT_MS in) - so the timer is cleared once headers land.
+        const connect = new AbortController();
+        const connectTimer = setTimeout(() => connect.abort(new Error("connect timeout")), HOP_TIMEOUT_MS);
+        let up: Response | Error;
+        try {
+            up = await fetch(new URL(path, target), {
+                method: "GET",
+                headers: {
+                    "accept": "text/event-stream",
+                    "cache-control": "no-store",
+                    "x-vant-relay": "r/2",
+                },
+                // the origin/path guards checked THIS url: a followed redirect
+                // could swap in an unchecked host (http, loopback, metadata)
+                redirect: "manual",
+                signal: connect.signal,
+            }).then(
+                (r) => r,
+                (e: unknown) => (e instanceof Error ? e : new Error("fetch failed")),
+            );
+        } finally {
+            clearTimeout(connectTimer);
+        }
+        if (!(up instanceof Response)) {
+            return json(502, { ok: false, error: "The stream target could not be reached." });
+        }
+        if (up.status >= 300 && up.status < 400) {
+            return json(502, { ok: false, error: "The stream target answered with a redirect. This relay does not follow redirects." });
+        }
+        if (!(up.status >= 200 && up.status < 300)) {
+            return json(502, { ok: false, error: "The stream target answered outside posture (non-2xx)." });
+        }
+        if (!up.body) {
+            return json(502, { ok: false, error: "The stream target answered without a body to stream." });
+        }
+
+        // BYTE-VERBATIM pipe: bytes ride through untouched, and the wrapper
+        // returns the slot when the stream ends, errors, or the client cancels.
+        const reader = up.body.getReader();
+        let streamDone = false;
+        const release = (): void => {
+            if (streamDone) return;
+            streamDone = true;
+            slot.release();
+        };
+        const body = new ReadableStream<Uint8Array>({
+            async pull(controller) {
+                try {
+                    const { done, value } = await reader.read();
+                    if (done) {
+                        release();
+                        controller.close();
+                        return;
+                    }
+                    if (value) controller.enqueue(value);
+                } catch (error) {
+                    release();
+                    controller.error(error);
+                }
+            },
+            cancel(reason) {
+                release();
+                return reader.cancel(reason);
+            },
+        });
+        handedOff = true;
+        return new Response(body, {
+            status: 200,
+            headers: {
+                "content-type": up.headers.get("content-type") ?? "text/event-stream",
+                "cache-control": "no-store",
+                "x-relay-streamed": "r/2",
+                "x-content-type-options": "nosniff",
+                "referrer-policy": "no-referrer",
+            },
+        });
+    } finally {
+        if (!handedOff) slot.release();
+    }
 };
 
 export const onRequest: Handler = methods({ GET: onRequestGet }, "GET");

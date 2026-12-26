@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.8.6] - product links everywhere and typed relay edge errors
 
+### Round 361: solo stream bound and dashboard bridge answer guard (T1082-VANT-PAMJV)
+
+Testing the solo relay stream door against the bounded hop door, and the dashboard bridge against the bounded hop answer, found two gaps:
+- `GET /api/r/events` opened an upstream SSE fetch for every request that passed the gate, with no cap on live streams per isolate. A holder of the gate key could open an unbounded number of long-lived upstream connections, while `POST /api/r/relay` was bounded at 16 in flight plus 64 waiting.
+- `web/relay/functions/lib/edge-control.cjs` now owns a second, separate drop-new pool for live streams: at most 16 per isolate and no queue. The 17th stream answers `503` with `Retry-After: 1` and `{ ok: false, code: "E_RELAY_QUEUE_FULL", inFlight: 16, retryAfter: 1 }` before any fetch.
+- `events.ts` holds its slot through a wrapper stream and releases it when the upstream ends, errors, or the client cancels. Refusal paths before the handoff release the slot in a `finally` block.
+- The dashboard bridge (`web/dashboard/functions/api/r/relay.ts`) read each pod answer with `lastUp.text()` whole and outside its error catch. A pod answer whose body stream broke mid-read rejected the handler into a bare 500, and a fast or huge answer had no edge cap. `forwardDoorCalls` now reads the pod answer through `readCappedResponse(lastUp, BODY_LIMIT_BYTES)` (1 MiB, cancelled on overflow) and answers a broken or oversized body as a typed `E_RELAY_UPST` ack with a fixed sentence.
+
+Pins: `web/relay/test/edge-security.test.ts` (19 cases), `tests/edge-contract.test.js` E8 (slot bound, refusal shape, idempotent release, handler shape), `web/dashboard/test/relay-partial-failure.test.ts` (2 new broken/oversized pod answer cases), and both app typechecks.
+
 ### Round 360: the solo relay edge and dashboard caps match the hop guards (T1081-VANT-V0SY1)
 
 Testing the pod, relay and dashboard seams found five gaps:

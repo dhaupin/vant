@@ -12,6 +12,10 @@
  *   - a bounded slot pool: up to maxInFlight forwards run now, up to
  *     maxQueue wait, and the next request is REFUSED (drop-new). A
  *     request that was accepted is never silently dropped.
+ *   - a separate bounded pool for the long-lived SSE streams: up to
+ *     maxStreams run at once and the next stream is REFUSED (drop-new,
+ *     no queue). A stream holds its slot until it ends, errors, or the
+ *     client cancels.
  *   - `retryAfterSec` is the honest retry hint for the refusal.
  *   - `hmacHex` is the forward credential: HMAC-SHA256 over the exact
  *     forward request (method, origin, path, body). The edge sends the
@@ -37,11 +41,20 @@ const LIMITS = Object.freeze({
 
 const CODE_QUEUE_FULL = 'E_RELAY_QUEUE_FULL';
 
+const STREAM_LIMITS = Object.freeze({
+    maxStreams: 16,
+    retryAfterSec: 1
+});
+
 let _inFlight = 0;
 let _queued = 0;
 let _accepted = 0;
 let _refused = 0;
 let _completed = 0;
+let _streamsInFlight = 0;
+let _streamsAccepted = 0;
+let _streamsRefused = 0;
+let _streamsCompleted = 0;
 
 /** One token. `release` is idempotent and hands the slot to the next waiter. */
 function _slot() {
@@ -92,6 +105,41 @@ function acquire(limits = LIMITS) {
     };
 }
 
+/** One stream token. `release` is idempotent and never goes negative. */
+function _streamSlot() {
+    let done = false;
+    return {
+        ok: true,
+        release() {
+            if (done) return;
+            done = true;
+            _streamsCompleted++;
+            _streamsInFlight--;
+        }
+    };
+}
+
+/**
+ * Take a long-lived stream slot. Drop-new with no queue: a live stream can
+ * hold its slot indefinitely, so waiting streams would only build memory.
+ * @returns {{ok:true, release:Function} |
+ *           {ok:false, code:string, inFlight:number, retryAfter:number}}
+ */
+function acquireStream(limits = STREAM_LIMITS) {
+    if (_streamsInFlight < limits.maxStreams) {
+        _streamsInFlight++;
+        _streamsAccepted++;
+        return _streamSlot();
+    }
+    _streamsRefused++;
+    return {
+        ok: false,
+        code: CODE_QUEUE_FULL,
+        inFlight: _streamsInFlight,
+        retryAfter: limits.retryAfterSec
+    };
+}
+
 /** Operator-facing counters. No secret, no body, no client identity. */
 function stats() {
     return {
@@ -100,7 +148,12 @@ function stats() {
         accepted: _accepted,
         refused: _refused,
         completed: _completed,
-        limits: LIMITS
+        limits: LIMITS,
+        streamsInFlight: _streamsInFlight,
+        streamsAccepted: _streamsAccepted,
+        streamsRefused: _streamsRefused,
+        streamsCompleted: _streamsCompleted,
+        streamLimits: STREAM_LIMITS
     };
 }
 
@@ -112,6 +165,10 @@ function reset() {
     _refused = 0;
     _completed = 0;
     _waiters.length = 0;
+    _streamsInFlight = 0;
+    _streamsAccepted = 0;
+    _streamsRefused = 0;
+    _streamsCompleted = 0;
 }
 
 /**
@@ -134,4 +191,4 @@ async function hmacHex(secret, message) {
     return [...new Uint8Array(mac)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-module.exports = { LIMITS, CODE_QUEUE_FULL, acquire, stats, reset, hmacHex };
+module.exports = { LIMITS, STREAM_LIMITS, CODE_QUEUE_FULL, acquire, acquireStream, stats, reset, hmacHex };

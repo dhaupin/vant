@@ -2,6 +2,7 @@ import { createHmac } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { onRequestPost } from "../functions/api/r/relay";
 import { onRequestGet as eventsGet } from "../functions/api/r/events";
+import { STREAM_LIMITS, reset as resetEdgeControl } from "../functions/lib/edge-control.cjs";
 import type { PagesContext } from "../functions/types";
 
 /**
@@ -69,6 +70,7 @@ function ackOf(res: Response): Promise<{ dispatched?: number; reply?: { ok?: boo
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  resetEdgeControl();
 });
 
 describe("solo relay hop: public origin guard", () => {
@@ -266,5 +268,44 @@ describe("solo relay SSE stream-through: origin guard and redirects", () => {
     const res = await eventsGet(eventsCtx("https://stream.example", "/feed", String(Date.now()) + "x"));
     expect(res.status).toBe(401);
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe("solo relay SSE stream-through: per-isolate live-stream bound", () => {
+  it("holds the bound, refuses the next stream 503 before fetch, and frees a slot on cancel", async () => {
+    let fetchCalls = 0;
+    vi.stubGlobal("fetch", async () => {
+      fetchCalls += 1;
+      const stream = new ReadableStream<Uint8Array>({});
+      return new Response(stream, { status: 200, headers: { "content-type": "text/event-stream" } });
+    });
+    const held: Response[] = [];
+    let after: Response | null = null;
+    try {
+      for (let i = 0; i < STREAM_LIMITS.maxStreams; i++) {
+        const res = await eventsGet(eventsCtx("https://stream.example", "/feed", String(Date.now())));
+        expect(res.status, `stream ${i}`).toBe(200);
+        held.push(res);
+      }
+      expect(fetchCalls).toBe(STREAM_LIMITS.maxStreams);
+
+      const refused = await eventsGet(eventsCtx("https://stream.example", "/feed", String(Date.now())));
+      expect(refused.status).toBe(503);
+      expect(refused.headers.get("retry-after")).toBe(String(STREAM_LIMITS.retryAfterSec));
+      const body = (await refused.json()) as { ok?: boolean; code?: string; inFlight?: number; retryAfter?: number };
+      expect(body.ok).toBe(false);
+      expect(body.code).toBe("E_RELAY_QUEUE_FULL");
+      expect(body.inFlight).toBe(STREAM_LIMITS.maxStreams);
+      expect(body.retryAfter).toBe(STREAM_LIMITS.retryAfterSec);
+      expect(fetchCalls).toBe(STREAM_LIMITS.maxStreams);
+
+      await held[0].body?.cancel();
+      after = await eventsGet(eventsCtx("https://stream.example", "/feed", String(Date.now())));
+      expect(after.status).toBe(200);
+      expect(fetchCalls).toBe(STREAM_LIMITS.maxStreams + 1);
+    } finally {
+      for (const res of held) await res.body?.cancel().catch(() => undefined);
+      if (after) await after.body?.cancel().catch(() => undefined);
+    }
   });
 });

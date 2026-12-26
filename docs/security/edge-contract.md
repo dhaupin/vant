@@ -48,6 +48,7 @@ keyed by `VANT_RELAY_GATE_KEY`. A pod that trusts the relay verifies that digest
 | Body | 1 MiB | `413` |
 | Hop answer | 512 KiB (read while streaming, cancelled on overflow) | Typed `E_RELAY_UPST` in the ack |
 | Hop timeout | 15 s | Typed `E_RELAY_UPST` in the ack |
+| Live SSE streams in flight (solo) | 16 | The next stream is refused before any fetch |
 
 The policy is **drop-new**. A request that was accepted is never silently dropped: it either runs or waits. Only a request that arrives when both bounds are full is refused, and that refusal is explicit:
 
@@ -58,6 +59,8 @@ Retry-After: 1
 ```
 
 The bounds are per isolate. Workers isolates do not share memory, so this is a local backpressure valve, not a global rate limit. The platform's own concurrency is the outer bound.
+
+Live streams use a separate drop-new pool with no queue: at most 16 streams per isolate. A live stream can hold its slot indefinitely, so waiting streams would only build memory. The next stream answers `503` with `Retry-After: 1` and `{ ok: false, code: "E_RELAY_QUEUE_FULL", inFlight: 16, retryAfter: 1 }` before any upstream fetch. A slot frees when the stream ends, errors, or the client cancels.
 
 ### What it logs
 

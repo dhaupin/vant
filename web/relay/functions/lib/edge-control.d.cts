@@ -6,9 +6,15 @@ export declare const LIMITS: {
     readonly retryAfterSec: number;
 };
 
+export declare const STREAM_LIMITS: {
+    readonly maxStreams: number;
+    readonly retryAfterSec: number;
+};
+
 export declare const CODE_QUEUE_FULL: string;
 
 export type EdgeLimits = typeof LIMITS;
+export type EdgeStreamLimits = typeof STREAM_LIMITS;
 
 export interface EdgeSlot {
     ok: true;
@@ -23,6 +29,13 @@ export interface EdgeRefusal {
     retryAfter: number;
 }
 
+export interface EdgeStreamRefusal {
+    ok: false;
+    code: string;
+    inFlight: number;
+    retryAfter: number;
+}
+
 export interface EdgeStats {
     inFlight: number;
     queued: number;
@@ -30,9 +43,15 @@ export interface EdgeStats {
     refused: number;
     completed: number;
     limits: EdgeLimits;
+    streamsInFlight: number;
+    streamsAccepted: number;
+    streamsRefused: number;
+    streamsCompleted: number;
+    streamLimits: EdgeStreamLimits;
 }
 
 export declare function acquire(limits?: EdgeLimits): EdgeSlot | Promise<EdgeSlot> | EdgeRefusal;
+export declare function acquireStream(limits?: EdgeStreamLimits): EdgeSlot | EdgeStreamRefusal;
 export declare function stats(): EdgeStats;
 export declare function reset(): void;
 export declare function hmacHex(secret: string, message: string): Promise<string>;
