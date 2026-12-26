@@ -30,6 +30,7 @@ const SWEEP_STALE_SECONDS_DEFAULT = 600
 const SWEEP_CLAIM_KEY = 'sweep_claim'
 const SWEEP_CLAIM_STALE_MS = 120000
 const PROBE_TIMEOUT_MS = 10000
+const PROBE_MAX_BODY_BYTES = 512 * 1024
 const HISTORY_DAYS = 35
 const MONITOR_SELF_STALE_SECONDS = 6 * 3600
 
@@ -47,6 +48,63 @@ function json(status, payload) {
 
 function hijack(signalController) {
     return () => signalController.abort('status probe timeout')
+}
+
+async function discardResponseBody(res) {
+    try {
+        if (res && res.body && typeof res.body.cancel === 'function') await res.body.cancel()
+    } catch (_e) {
+        // The body may already be closed or locked; nothing else to clean up.
+    }
+}
+
+/** Read a probe response body under a hard byte cap, cancelling on overflow. */
+async function readResponseTextCapped(res, maxBytes) {
+    const declared = res && res.headers && typeof res.headers.get === 'function'
+        ? res.headers.get('content-length')
+        : null
+    if (declared !== null && declared !== undefined && declared !== '') {
+        const n = Number(declared)
+        if (Number.isFinite(n) && n > maxBytes) {
+            await discardResponseBody(res)
+            return { ok: false, tooLarge: true }
+        }
+    }
+
+    const body = res && res.body
+    if (!body || typeof body.getReader !== 'function') {
+        const text = res && typeof res.text === 'function' ? await res.text() : ''
+        if (new TextEncoder().encode(text).byteLength > maxBytes) return { ok: false, tooLarge: true }
+        return { ok: true, text }
+    }
+
+    const reader = body.getReader()
+    const decoder = new TextDecoder()
+    const chunks = []
+    const textChunks = []
+    let total = 0
+    let textBytes = 0
+    try {
+        for (;;) {
+            const { done, value } = await reader.read()
+            if (done) break
+            const chunk = value instanceof Uint8Array ? value : new Uint8Array(value || [])
+            total += chunk.byteLength
+            if (total > maxBytes) {
+                try { await reader.cancel() } catch (_e) { /* stream already closed */ }
+                return { ok: false, tooLarge: true }
+            }
+            chunks.push(chunk)
+        }
+        for (const chunk of chunks) {
+            textBytes += chunk.byteLength
+            textChunks.push(decoder.decode(chunk, { stream: true }))
+        }
+        textChunks.push(decoder.decode())
+        return { ok: true, text: textChunks.join(''), bytes: textBytes }
+    } finally {
+        try { reader.releaseLock() } catch (_e) { /* already released */ }
+    }
 }
 
 /** One HTTP check of a configured endpoint. Never throws. */
@@ -69,36 +127,46 @@ async function probeEndpoint(endpoint) {
         }
         const res = await fetch(url, { method: 'GET', redirect: 'follow', headers, signal: controller.signal })
         const latency = Date.now() - started
-        const bodyText = await res.text()
-        if (kind === 'json-ok') {
-            let parsed = null
-            try { parsed = JSON.parse(bodyText) } catch (e) { parsed = null }
-            ok = res.ok && parsed !== null && typeof parsed === 'object' && !parsed.error
-            state = ok ? 'up' : 'down'
-            if (!ok) detail = res.ok ? 'json parse failed or error key present' : 'http ' + res.status
-        } else if (kind === 'github-ci') {
-            let runs = null
-            try { runs = JSON.parse(bodyText) } catch (e) { runs = null }
-            const list = runs && Array.isArray(runs.workflow_runs) ? runs.workflow_runs : []
-            const latest = list.find((r) => r && r.status === 'completed') || null
-            const maxStaleHours = Number(options.maxStaleHours) > 0 ? Number(options.maxStaleHours) : 26
-            if (!res.ok) {
+
+        if (!res.ok) {
+            await discardResponseBody(res)
+            state = 'down'
+            detail = 'http ' + res.status
+        } else if (kind === 'json-ok' || kind === 'github-ci') {
+            const read = await readResponseTextCapped(res, PROBE_MAX_BODY_BYTES)
+            if (!read.ok) {
                 state = 'down'
-                detail = 'http ' + res.status
-            } else if (!latest) {
-                state = 'degraded'
-                detail = 'no completed runs visible'
+                detail = 'response body exceeds ' + PROBE_MAX_BODY_BYTES + ' bytes'
             } else {
-                const ageHours = (Date.now() - Date.parse(latest.run_started_at || latest.updated_at || '')) / 3600000
-                const stale = !(ageHours >= 0 && ageHours <= maxStaleHours)
-                ok = latest.conclusion === 'success' && !stale
-                state = ok ? 'up' : (latest.conclusion === 'success' ? 'degraded' : 'down')
-                detail = 'run ' + (latest.conclusion || 'unknown') + ', ' + (Number.isFinite(ageHours) ? ageHours.toFixed(1) : '?') + 'h old' + (stale ? ' (stale window ' + maxStaleHours + 'h)' : '')
+                const bodyText = read.text
+                if (kind === 'json-ok') {
+                    let parsed = null
+                    try { parsed = JSON.parse(bodyText) } catch (e) { parsed = null }
+                    ok = parsed !== null && typeof parsed === 'object' && !parsed.error
+                    state = ok ? 'up' : 'down'
+                    if (!ok) detail = 'json parse failed or error key present'
+                } else {
+                    let runs = null
+                    try { runs = JSON.parse(bodyText) } catch (e) { runs = null }
+                    const list = runs && Array.isArray(runs.workflow_runs) ? runs.workflow_runs : []
+                    const latest = list.find((r) => r && r.status === 'completed') || null
+                    const maxStaleHours = Number(options.maxStaleHours) > 0 ? Number(options.maxStaleHours) : 26
+                    if (!latest) {
+                        state = 'degraded'
+                        detail = 'no completed runs visible'
+                    } else {
+                        const ageHours = (Date.now() - Date.parse(latest.run_started_at || latest.updated_at || '')) / 3600000
+                        const stale = !(ageHours >= 0 && ageHours <= maxStaleHours)
+                        ok = latest.conclusion === 'success' && !stale
+                        state = ok ? 'up' : (latest.conclusion === 'success' ? 'degraded' : 'down')
+                        detail = 'run ' + (latest.conclusion || 'unknown') + ', ' + (Number.isFinite(ageHours) ? ageHours.toFixed(1) : '?') + 'h old' + (stale ? ' (stale window ' + maxStaleHours + 'h)' : '')
+                    }
+                }
             }
         } else {
-            ok = res.ok
-            state = ok ? 'up' : 'down'
-            if (!ok) detail = 'http ' + res.status
+            await discardResponseBody(res)
+            ok = true
+            state = 'up'
         }
         return {
             ok: !!ok,
@@ -416,4 +484,5 @@ export {
     getEndpoints, addEndpoint, removeEndpoint,
     runSweep, maybeSweep, getSummary,
     getActiveAlert, setAlert, clearAlert,
+    probeEndpoint, PROBE_MAX_BODY_BYTES, readResponseTextCapped,
 }

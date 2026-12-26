@@ -64,6 +64,11 @@
       "class": "storage",
       "gap": {
         "why": "piggyback push and staleness ledger have no adversarial row"
+      },
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1115 backup stack loop uses withActiveBrain; the gap stays tracked; pinned by tests/open-gap-stack-loops.test.js"
       }
     },
     "lib/brain-path-cli.js": {
@@ -342,6 +347,11 @@
       "class": "authz",
       "gap": {
         "why": "listing lifecycle has no attack row in a shipped pack"
+      },
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1105 market stack walk uses withActiveBrain and reads per-brain status; the gap stays tracked; pinned by tests/open-gap-stack-walks.test.js"
       }
     },
     "lib/mcp.js": {
@@ -378,6 +388,11 @@
       "class": "storage",
       "gap": {
         "why": "vant-migrations exercises it but names it through a loader, so no literal lib/migrations.js link exists for the gate to credit"
+      },
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1114 manifest shape validation and rollback fail closed on corrupt snapshots; no shipped pack names the module literally; the gap stays tracked; pinned by tests/open-gap-migration-rollback.test.js"
       }
     },
     "lib/network.js": {
@@ -495,6 +510,11 @@
       "class": "transport",
       "gap": {
         "why": "provider response handling has no adversarial row"
+      },
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1116 remote stack config reads use withActiveBrain; provider branch delete is pinned by tests/open-gap-branch-provider-delete.test.js P9; the gap stays tracked"
       }
     },
     "lib/replay-watermark.js": {
@@ -644,6 +664,11 @@
       "class": "storage",
       "gap": {
         "why": "the storage doors have no attack row of their own; traversal rows live in vant-brain against lib/brain"
+      },
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1115 storage stack list/read/exists/count use withActiveBrain; the gap stays tracked; pinned by tests/open-gap-stack-loops.test.js"
       }
     },
     "lib/storage/brain.js": {
@@ -711,6 +736,11 @@
       "class": "authz",
       "gap": {
         "why": "org/dept/team creation has no attack row in a shipped pack"
+      },
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1105 team stack walk reads per-brain snapshots under withActiveBrain; the gap stays tracked; pinned by tests/open-gap-stack-walks.test.js"
       }
     },
     "lib/tempo.js": {
@@ -1182,6 +1212,114 @@
         "reviewedBy": "agent-safety",
         "at": "2026-12-26",
         "why": "T1089-T1102 zen state own-property hardening; no shipped pack names this module; pinned by tests/harden-brain.test.js"
+      }
+    },
+    "lib/boot.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1115 stack loop hardening: boot config reads use withActiveBrain instead of pushBrain/removeBrain; no shipped pack names this module; pinned by tests/open-gap-stack-loops.test.js and tests/boot.test.js"
+      }
+    },
+    "lib/brain-lock.js": {
+      "class": "authz",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1104 brain-lock refresh/release race hardening: guarded re-read, constant-time token check and stale guard reclaim; no shipped pack attacks lease races; pinned by tests/open-gap-brain-lock.test.js and tests/brain-lock.test.js"
+      }
+    },
+    "lib/canvas.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1115 stack-safe canvas store keying and sync helpers; no shipped pack names this module; pinned by tests/open-gap-stack-loops.test.js and tests/canvas.test.js"
+      }
+    },
+    "lib/connector.js": {
+      "class": "transport",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1115 stack loop hardening for connector config reads; no shipped pack names this module; pinned by tests/open-gap-stack-loops.test.js and tests/connector.test.js"
+      }
+    },
+    "lib/connectors/mycelium.js": {
+      "class": "transport",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1107 mycelium redirect refusal, credential omission and 32 MiB streamed response cap; no shipped pack names this connector; pinned by tests/open-gap-mycelium.test.js, tests/mycelium-pin.test.js and tests/vector-mode-parity.test.js"
+      }
+    },
+    "lib/context.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1115 stack-loop fix for context assembly and version reads; no shipped pack names this module; pinned by tests/open-gap-stack-loops.test.js and tests/context-brain-scope.test.js"
+      }
+    },
+    "lib/embed.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1115 stack-loop fix for embedding store reads; no shipped pack names this module; pinned by tests/open-gap-stack-loops.test.js and tests/embed.test.js"
+      }
+    },
+    "lib/error.js": {
+      "class": "not-sensitive",
+      "why": "error class and status formatting only; T1115 stack-loop fix uses withActiveBrain and adds no security boundary; pinned by tests/open-gap-stack-loops.test.js and tests/error.test.js"
+    },
+    "lib/forum.js": {
+      "class": "authz",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1105 forum stack walk reads per-brain state under withActiveBrain; no shipped pack names this module; pinned by tests/open-gap-stack-walks.test.js and tests/forum.test.js"
+      }
+    },
+    "lib/health.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1115 stack-loop fix for health stack reads; no shipped pack names this module; pinned by tests/open-gap-stack-loops.test.js and tests/health.test.js"
+      }
+    },
+    "lib/lineage.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1115 stack-loop fix for lineage reads; no shipped pack names this module; pinned by tests/open-gap-stack-loops.test.js and tests/lineage.test.js"
+      }
+    },
+    "lib/registry.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1115 stack-loop fix for registry reads; no shipped pack names this module; pinned by tests/open-gap-stack-loops.test.js and tests/registry-persistence.test.js"
+      }
+    },
+    "lib/resolution.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1115 stack-loop fix for resolution reads; no shipped pack names this module; pinned by tests/open-gap-stack-loops.test.js and tests/resolution.test.js"
+      }
+    },
+    "lib/update.js": {
+      "class": "transport",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1115 stack-loop fix for update stack reads; no shipped pack names this module; pinned by tests/open-gap-stack-loops.test.js and tests/update.test.js"
       }
     }
   }

@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.8.6] - product links everywhere and typed relay edge errors
 
+### Round 381: open-gap wave closes audit, lease, stack, connector and web gaps (T1103-VANT-G1S8S through T1116-VANT-TK2PR)
+
+- Audit and lease: `audit.readHead` treats an unsigned anchor as forged when `VANT_TOKEN_SECRET` is set; brain-lock refresh/release/takeover take a cross-process guard and compare tokens in constant time.
+- Stack and tools: teams/forum/market/escrow stack walks and 29 stack loops use `withActiveBrain`; branch providers implement `deleteBranch`; guest shell/cron verbs are admin-class with handler guards, moving tiers to 15 core / 246 extended / 93 admin.
+- Connectors and migrations: Mycelium refuses redirects and caps response bodies at 32 MiB; legacy Rust `getArgs` refuses typed; migration manifests are shape-validated and corrupt newest snapshots fail closed; the crashtest base row drops `fec0::1` (pod/kit parity remains a follow-up).
+- Web: CarrierShare and traveler-contract kit copies handle Unicode and canonical legacy shapes with refreshed hashes; home status probes stream-cap at 512 KiB; dashboard account listing validates before cap and KV errors stay typed.
+- Gates: new open-gap suites and adversarial row map/no-row annotations; generated tool docs and runtime counts refreshed.
+
+Pins: `tests/open-gap-audit-readhead.test.js`, `tests/open-gap-brain-lock.test.js`, `tests/open-gap-stack-walks.test.js`, `tests/open-gap-stack-loops.test.js`, `tests/open-gap-mycelium.test.js`, `tests/open-gap-rust-getargs.test.js`, `tests/open-gap-traveler-kit.test.js`, `tests/open-gap-guest-shell-cron.test.js`, `tests/open-gap-migration-rollback.test.js`, `tests/open-gap-branch-provider-delete.test.js`, `web/home/test/open-gap-status-probe.test.mjs`, `web/dashboard/test/open-gap-accounts-kv.test.ts`.
+
 ### Round 380: repo gates fail closed on discovery, paths and bounded children (T1102-VANT-T3VR0)
 
 - `check-web-headers` discovers any `web/<app>` shell, requires the `/*` HTML rule, parses unquoted/token-list SRI attributes and null-prototype blocks; `check-package-posture` normalizes `./` and backslash entries; `check-docs-certification` fails closed on empty sections/tables and own-property param names; `check-docs-nav` reads CRLF frontmatter; `check-changelog-parity` verifies in a temp tree never rewriting committed JSON; `repro-build` and `audit-packs-gate` give child calls deadlines.

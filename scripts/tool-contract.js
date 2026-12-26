@@ -58,7 +58,7 @@ const PROBE_SAMPLE = [
     'agent_list',
     'brain_list',
     'brain_geo_list',
-    'cron_list',
+    'carriers_list',
     'era_list',
     'stream_list',
     'traveler_list',

@@ -102,7 +102,7 @@ vant tools enable vant_search_hybrid
 vant tools enable --grant vant_lock
 ```
 
-The current tree has 354 registered tools: 15 core, 253 extended, and 86 admin. The registry grows over time, so use `vant tools list --json` for the live counts. The full catalog is in [MCP Tools Reference](/vant/reference/mcp-tools).
+The current tree has 354 registered tools: 15 core, 246 extended, and 93 admin. The registry grows over time, so use `vant tools list --json` for the live counts. The full catalog is in [MCP Tools Reference](/vant/reference/mcp-tools).
 
 The current core tier is `brain_read`, `brain_list`, `brain_current`, `brain_stack`, `brain_load`, `brain_migration_status`, `vant_health`, `vant_boot_status`, `vant_sandbox_status`, `vant_island_status`, `vant_framework_status`, `vant_config_get`, `vant_sync_status`, `escrow_status`, and `compute_status`. Four of these (`brain_current`, `brain_stack`, `vant_boot_status`, and `vant_sync_status`) are classified `write` by the door name classifier, so the core tier is not a read-only guarantee.
 

@@ -25,7 +25,7 @@
       "local": "../../connectors/mycelium.js",
       "source": "integrations/vant/lib/connectors/mycelium.js",
       "upstream_sha256": "a317b8f9c0e52dee3057241ab70ea6efba8f1c18492e3086ad4e1f9f5ed13a89",
-      "local_sha256": "83ef57207d6d025d03eaf806f96c26b454c6e5374e7ffd7ac5fba520dc002a12"
+      "local_sha256": "7498099800cca9e00a205807c26c7cefb9468184affa677c2f2492a58ca771d4"
     },
     {
       "local": "../../adapters/mycelium.js",
@@ -66,6 +66,12 @@
       "what": "connect() accepts contract 2 only; contract 1 and any newer contract refuse with E_MYCELIUM_CONTRACT_UNSUPPORTED (the supported number is exported as MyceliumConnector.SUPPORTED_CONTRACT so vant doctor prints the enforced value)",
       "why": "contract 1 has no /get-many, /compare-and-set or /write-batch, so accepting it moved the failure from connect() to the first caller that needed a missing route (vant#711)",
       "issue": "dhaupin/vant#711"
+    },
+    {
+      "file": "../../connectors/mycelium.js",
+      "marker": "[vant-vendor] patch 3",
+      "what": "_request() sets redirect: 'manual' and credentials: 'omit', refuses 3xx/opaqueredirect answers (cancelling the refused body) before any body read, and reads the response through a 32 MiB bounded stream with a content-length pre-check, reader cancellation on overflow, and typed timeout/read errors; MAX_RESPONSE_BYTES exports the static limit",
+      "why": "the X-Mycelium-Token header rides every request and a followed 3xx could replay it to another origin; an unbounded sidecar answer could grow process memory"
     },
     {
       "file": "../../adapters/mycelium.js",

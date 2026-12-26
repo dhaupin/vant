@@ -223,19 +223,34 @@ function schemaRize(t) {
     if (t.tr === TRAVEL_VERSION) {
         return Object.assign({}, t, { seq: t.steps.length });
     }
-    // legacy normalize: keep every slot verbatim (the payload is the part),
-    // migrate the ledger with ONE truthful rize step, stamp the migration.
-    const withStamp = Object.assign({}, t, {
+    // legacy normalize: mirror lib/traveler.js schemaRize's canonical shape
+    // (slots verbatim, ledger gains ONE truthful rize step, current `v`,
+    // defaults for `from` and `slots`, sorted signer ring). Build it
+    // explicitly instead of spreading legacy keys, so stale `v` or unknown
+    // fields cannot leak into the current shape. The id stays the legacy
+    // one: the kit never computes the address (the sender's hash layer does).
+    const legacyFrom = String(t.tr || 'tr/0');
+    const baseSteps = Array.isArray(t.steps) ? t.steps : [];
+    const steps = baseSteps.concat([{
+        seq: baseSteps.length + 1,
+        op: 'rize',
+        by: t.from || 'unknown',
+        from: legacyFrom,
+        ts: 0
+    }]);
+    const migrated = {
         tr: TRAVEL_VERSION,
-        // (vant#559) A legacy packet has no address generation; the rizer
-        // lifts it to the current one so the caller re-addresses under v2.
-        // The id stays the legacy one until that re-address happens.
         av: TRAVEL_ADDRESS_VERSION,
-        steps: (t.steps ? t.steps : []).concat([{ seq: (t.steps ? t.steps.length : 0) + 1, op: 'rize', by: t.from || 'unknown', from: t.tr, ts: 0 }]),
-        rized: { from: t.tr, to: TRAVEL_VERSION }
-    });
-    withStamp.seq = withStamp.steps.length;
-    return withStamp;
+        id: t.id,
+        from: t.from || 'vant-traveler',
+        seq: steps.length,
+        steps,
+        slots: t.slots || {},
+        v: { major: 2 },
+        rized: { from: legacyFrom, to: TRAVEL_VERSION }
+    };
+    if (t.signers !== undefined) migrated.signers = _ring(t.signers);
+    return migrated;
 }
 
 module.exports = {

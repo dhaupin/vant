@@ -139,14 +139,18 @@ check('O2 a repeat verification does not append a second row', () => {
     assert(alarms.length === 1, 'events after three verifications: ' + alarms.length + ', expected 1');
 });
 
-check('O3 CONTROL: an airgapped install keeps the round-59 posture', () => {
+check('O3 CONTROL: an airgapped install raises no offsite alarm and catches an unsigned anchor downgrade locally', () => {
     reset();
     delete process.env.VANT_AUDIT_ANCHOR_DIR;
     seed(4);
     cutAndReanchor(1);
     const v = audit.verify();
     assert(v.offsite && v.offsite.configured === false, 'offsite was not inert: ' + JSON.stringify(v.offsite));
-    assert(v.valid === true, 'a locally re-anchored cut did not verify clean without a sink');
+    // A signing secret is configured in this suite, so the unsigned re-anchor
+    // is a downgrade of the signed head now caught locally (open-gap). No
+    // offsite alarm is raised because no sink exists.
+    assert(v.anchorForged === true, 'the unsigned lowered head was not caught locally: ' + JSON.stringify(v.anchor));
+    assert(v.valid === false, 'an unsigned lowered head verified valid without a sink');
     assert(v.tampered === false, 'an unconfigured install raised a tamper');
     assert(alarms.length === 0, 'an unconfigured install raised an event: ' + JSON.stringify(alarms));
     assert(!fs.existsSync(anchorFile()), 'an anchor file was written without a sink');
