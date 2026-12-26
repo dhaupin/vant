@@ -18,6 +18,8 @@ Connect this repo to a Cloudflare Pages project with these settings:
 
 The Mode R functions under `functions/` deploy automatically with the project. The repo ships no Wrangler config.
 
+The relay posture page also links the product surfaces: [Vant home](https://vant.creadev.org), [docs](https://docs.creadev.org/vant/), [dashboard](https://brain.creadev.org), [npm vant-os](https://www.npmjs.com/package/vant-os), and [Creadev.org](https://creadev.org). The command installs with `npm install -g vant-os`.
+
 Set these two variables in Pages settings for both Production and Preview:
 
 ```text
@@ -27,9 +29,10 @@ VANT_RELAY_GATE_KEY=<256-bit hex>      # mint one with: vant relay gate
 
 The gate key must be at least 16 characters; `vant relay gate` mints a 256-bit hex value.
 
-- Both unset or disabled: no `/api/r` surface answers. The capability route and hop route return 404.
-- Enabled without a gate key: `/api/r/relay` and `/api/r/events` refuse with 503. `/api/r/capabilities` still answers 200 with `gateReady: false`, so operators and clients can see why relay calls are closed.
+- Both unset or disabled: no `/api/r` surface answers. The capability, hop, and stream routes return 404.
+- Enabled without a gate key: `/api/r/relay` and `/api/r/events` refuse with 503 and the typed code `E_RELAY_GATE_REQUIRED`. `/api/r/capabilities` still answers 200 with `gateReady: false`, so operators and clients can see why relay calls are closed.
 - Enabled with a gate key: the hop and stream routes verify the key.
+- Any other method on an `/api/r/*` route answers 405 `E_METHOD_NOT_ALLOWED` with the allowed verbs in `Allow`.
 
 ## Surfaces
 

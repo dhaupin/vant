@@ -181,7 +181,8 @@ function bootFullPod(brain, opts) {
                 VANT_MCP_REQUIRE_KEY: 'true',
                 VANT_MCP_API_KEY: opts.mcpKey,
                 VANT_RELAY_GATE: opts.gate,
-                VANT_RELAY_CHANNEL: opts.channel
+                VANT_RELAY_CHANNEL: opts.channel,
+                VANT_TOOL_TIER: 'all'
             }),
             stdio: ['ignore', 'pipe', 'pipe']
         });

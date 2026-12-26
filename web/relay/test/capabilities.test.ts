@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { onRequestGet } from "../functions/api/r/capabilities";
+import { onRequestGet, onRequest as capsOnRequest } from "../functions/api/r/capabilities";
+import { onRequest as relayOnRequest } from "../functions/api/r/relay";
+import { onRequest as eventsOnRequest } from "../functions/api/r/events";
 import type { PagesContext } from "../functions/types";
 import { readPosture, whatItIs } from "../src/posture";
 
@@ -47,7 +49,7 @@ describe("a mounted relay states its posture and never its secret", () => {
         expect(caps.gated).toBe(true);
         expect(caps.gateReady).toBe(true);
         expect(caps.e2e).toBe("envelope-required");
-        expect(caps.surface).toContain("POST /relay");
+        expect(caps.surface).toContain("POST /api/r/relay");
         expect(caps.surface).toContain("GET /api/r/events");
         expect(caps.posture).toContain("solo-relay");
     });
@@ -77,5 +79,42 @@ describe("a mounted relay states its posture and never its secret", () => {
             json: async () => ({ error: "boom" }),
         };
         expect(await readPosture(asReply(broken))).toEqual({ state: "down" });
+    });
+});
+
+describe("wrong methods and the keyless posture fail closed with typed JSON", () => {
+    const req = (method: string, url: string, body?: string) =>
+        new Request(url, { method, body, headers: body ? { "content-type": "application/json" } : undefined });
+    const ctx = (request: Request, env: Record<string, unknown>): PagesContext => ({ request, env, params: {} });
+
+    it("GET on the POST-only hop route answers 405 E_METHOD_NOT_ALLOWED, never SPA HTML", async () => {
+        const res = await relayOnRequest(ctx(req("GET", "https://relay.example/api/r/relay"), {}));
+        expect(res.status).toBe(405);
+        expect(res.headers.get("allow")).toBe("POST");
+        expect(res.headers.get("content-type")).toContain("application/json");
+        expect(await res.json()).toEqual({ error: "E_METHOD_NOT_ALLOWED", allow: "POST" });
+    });
+
+    it("POST on the GET-only caps and stream routes answers 405 with Allow: GET", async () => {
+        for (const run of [capsOnRequest, eventsOnRequest]) {
+            const res = await run(ctx(req("POST", "https://relay.example/api/r/capabilities"), {}));
+            expect(res.status).toBe(405);
+            expect(res.headers.get("allow")).toBe("GET");
+            expect(await res.json()).toEqual({ error: "E_METHOD_NOT_ALLOWED", allow: "GET" });
+        }
+    });
+
+    it("enabled without a gate key answers 503 E_RELAY_GATE_REQUIRED on hops and streams", async () => {
+        const env = { VANT_RELAY_ENABLED: "1" };
+        const hop = await relayOnRequest(ctx(req("POST", "https://relay.example/api/r/relay", "{}"), env));
+        expect(hop.status).toBe(503);
+        const hopBody = await hop.json();
+        expect(hopBody.ok).toBe(false);
+        expect(hopBody.code).toBe("E_RELAY_GATE_REQUIRED");
+        const stream = await eventsOnRequest(ctx(req("GET", "https://relay.example/api/r/events?origin=https://up.example&path=/s&ts=1"), env));
+        expect(stream.status).toBe(503);
+        const streamBody = await stream.json();
+        expect(streamBody.ok).toBe(false);
+        expect(streamBody.code).toBe("E_RELAY_GATE_REQUIRED");
     });
 });

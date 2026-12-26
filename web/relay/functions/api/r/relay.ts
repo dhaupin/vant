@@ -4,6 +4,7 @@ import {
     acquire,
     hmacHex,
 } from "../../lib/edge-control.cjs";
+import { methods } from "../../lib/methods";
 import {
     CAPS_VERSION,
     SIGNATURE_HEADER,
@@ -47,8 +48,8 @@ import {
  *                      verify with the same gate secret; the secret never
  *                      rides upstream (vant#605).
  *
- * Method: POST only. Pages mounts onRequestPost, so every other method is
- * the platform's 405/404 - the edge has no second verb.
+ * Method: POST only. onRequest answers every other verb with a typed 405
+ * JSON (E_METHOD_NOT_ALLOWED), never the SPA fallback HTML.
  *
  * Ack shape (r/2): { received, event, handlers, dispatched, reply } - the
  * forward's answer rides the SAME post's ack back (reply.raw verbatim).
@@ -161,7 +162,7 @@ export const onRequestPost: Handler = async (context) => {
 
     // 1. posture: an unmounted relay routes nowhere.
     if (!enabled(env)) {
-        return new Response(JSON.stringify({ error: "Not Found" }), { status: 404 });
+        return plain(404, { error: "Not Found" });
     }
 
     // 2. key gate: fail-closed (no secret = nothing to verify against).
@@ -169,6 +170,7 @@ export const onRequestPost: Handler = async (context) => {
     if (secret === null) {
         return plain(503, {
             ok: false,
+            code: "E_RELAY_GATE_REQUIRED",
             error:
                 "This solo relay is gated but has no gate secret set - it accepts nothing until the operator sets VANT_RELAY_GATE_KEY in Pages settings.",
         });
@@ -378,3 +380,5 @@ export const onRequestPost: Handler = async (context) => {
         reply: { ok: true, raw: text, ms: Date.now() - t0 },
     });
 };
+
+export const onRequest: Handler = methods({ POST: onRequestPost }, "POST");

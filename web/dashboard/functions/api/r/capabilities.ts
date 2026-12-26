@@ -1,6 +1,6 @@
 import type { Handler } from "../../types";
 import {
-    FLAVORS, ROUTES, EDGE_ENV_KEYS, capsShape,
+    FLAVORS, EDGE_ENV_KEYS, capsShape,
 } from "../../lib/relay-contract.cjs";
 import { providerPosture } from "../../lib/provider";
 import { methods } from "../../lib/methods";
@@ -40,7 +40,7 @@ export const onRequestGet: Handler = async (context) => {
     const gateReady = typeof rawGate === "string" && rawGate.length >= 16;
     const caps = capsShape(FLAVORS.DASHBOARD, gateReady, {
         e2e: EDGE_E2E,
-        surface: [`POST ${ROUTES.relay}`],
+        surface: ["POST /api/r/relay"],
         events: "bridge families served: relay.sync (ingest), relay.lost (beacon), relay.call (api bridge); relay.hop forwards; rides decode at the pod",
         posture: EDGE_POSTURE,
     });
