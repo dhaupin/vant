@@ -15,8 +15,10 @@
  * Relative imports are the trap. A mirror does `from "./error-status.ts"`, and
  * the moment the file moves to a temp dir that specifier resolves to nothing.
  * So `emit()` rewrites every relative specifier: a `.ts` sibling is emitted
- * recursively beside it, anything else (a `.cjs` helper, a `.js` module) is
- * rewritten to an absolute `file://` URL so it resolves from anywhere.
+ * recursively beside it (including an extensionless import that resolves to
+ * a `.ts` file or a folder `index.ts`), anything else (a `.cjs` helper, a
+ * `.js` module) is rewritten to an absolute `file://` URL so it resolves
+ * from anywhere.
  *
  * When `typescript` is absent (a bare tree with no devDeps) both helpers fall
  * back to the runtime's own stripping, which is what a modern node does anyway.
@@ -61,6 +63,10 @@ function stageTypeScript(entry) {
         const rewritten = compiled.replace(SPECIFIER, (m, pre, spec, post) => {
             const target = path.resolve(path.dirname(abs), spec);
             if (/\.ts$/.test(target)) return pre + './' + emit(target) + post;
+            if (!/\.[cm]?[jt]s$/.test(target)) {
+                if (fs.existsSync(target + '.ts')) return pre + './' + emit(target + '.ts') + post;
+                if (fs.existsSync(path.join(target, 'index.ts'))) return pre + './' + emit(path.join(target, 'index.ts')) + post;
+            }
             return pre + pathToFileURL(target).href + post;
         });
         fs.writeFileSync(path.join(dir, outName), rewritten);
