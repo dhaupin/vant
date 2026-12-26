@@ -3,6 +3,7 @@
  * Shows all available commands with descriptions
  */
 
+require("../lib/config"); // hydrate config so the sandbox advisory prints once (parent skips lib/vaf for help)
 const theme = require("../lib/theme");
 const path = require('path');
 const fs = require('fs');

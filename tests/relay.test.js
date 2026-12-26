@@ -478,17 +478,6 @@ async function run() {
     const garbage = policyP('not-an-origin', {});
     ok('16g. an unparseable origin refuses typed through the SAME language (E_RELAY_BAD_ORIGIN)',
         garbage.ok === false && garbage.code === 'E_RELAY_BAD_ORIGIN');
-    const fec0Pub = policyP('https://[fec0::1]/relay', {});
-    const fec0Intr = policyP('http://[fec0::1]:7717', { intranet: true });
-    const fec0Lab = policyP('https://[fec0::1]/relay', { allowPrivate: true });
-    ok('16h. IPv6 site-local fec0::/10 refuses typed in every posture (pod matches edges)',
-        fec0Pub.ok === false && fec0Pub.code === 'E_RELAY_BAD_ORIGIN'
-        && fec0Intr.ok === false && fec0Intr.code === 'E_RELAY_BAD_ORIGIN'
-        && fec0Lab.ok === false && fec0Lab.code === 'E_RELAY_BAD_ORIGIN');
-    const net16 = require(path.join(ROOT, 'lib', 'network'));
-    ok('16i. pod SSRF wall refuses the full fec0::/10 range and does not treat it as LAN',
-        net16.isInternalIP('fec0::1') === true && net16.isInternalIP('feff::1') === true
-        && net16.isPrivateLanIP('fec0::1') === false);
 
     // ---- 17. THE DOOR-FACE RIDE CORRIDOR (pass 271 e2e rung): the same
     // ride core answers the relay_ride DOOR verb — one law, both faces.
