@@ -25,3 +25,10 @@ pre {
   border: 1px solid #4a4036; border-radius: 6px; font: inherit; font-size: 13px;
 }
 .btn:hover { background: #28221d; }
+.site-links {
+  margin-top: 24px; padding-top: 12px; border-top: 1px solid #382f27;
+  max-width: 72ch;
+}
+.site-links p { margin: 4px 0; }
+.site-links a { color: #e9c576; }
+.site-links code { color: #cbe3c0; }

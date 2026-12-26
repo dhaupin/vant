@@ -2,6 +2,8 @@
 
 > **Production deployment** - local, Docker, cloud, edge. Deny-by-default security chain, git-backed sync, multi-brain layout, multi-agent crews.
 
+**Links:** [Vant home](https://vant.creadev.org) · [Docs](https://docs.creadev.org/vant) · [Brain dashboard](https://brain.creadev.org) · [npm](https://www.npmjs.com/package/vant-os) · [Creadev.org](https://creadev.org) · [GitHub](https://github.com/dhaupin/vant)
+
 Every claim in this guide is checked against the code on `axolotl` (v0.8.6). Where a command is not implemented, this guide says so instead of guessing.
 
 ---
@@ -386,16 +388,20 @@ node -e "console.log(require('./lib/sandbox').canRead())"   # Direct sandbox pro
 | Audit findings | [labs/archives/audits/AUDIT_FINDINGS.md](labs/archives/audits/AUDIT_FINDINGS.md) |
 | Task tracker | [labs/TASKS.md](labs/TASKS.md) |
 | Web frontend PRD | [labs/prd-web.md](labs/prd-web.md) |
+| Vant home | https://vant.creadev.org |
 | Docs site | https://docs.creadev.org/vant |
+| Brain dashboard | https://brain.creadev.org |
+| npm package | https://www.npmjs.com/package/vant-os |
+| Creadev.org | https://creadev.org |
 | CLI reference | https://docs.creadev.org/vant/reference/cli |
 
 ## 12. Frontends on Cloudflare Pages (set up YOUR dashboard now)
 
-The web frontends (see `labs/prd-web.md`) deploy to Cloudflare Pages. Each frontend is its OWN Pages project with its OWN subdomain. Three of them exist: the home site (`vant.creadev.org`, source in `web/home/` as a React + prestruct app - build with `npm run build:home`, artifact `web/home/dist/`, gitignored by the `web/*/dist/` rule), the dashboard (`brain.creadev.org`, this section), and the relay (its own P6 project).
+The web frontends (see `labs/prd-web.md`) deploy to Cloudflare Pages. Each frontend is its OWN Pages project with its OWN subdomain. Three of them exist: the home site ([vant.creadev.org](https://vant.creadev.org), source in `web/home/` as a React + prestruct app - build with `npm run build:home`, artifact `web/home/dist/`, gitignored by the `web/*/dist/` rule), the dashboard ([brain.creadev.org](https://brain.creadev.org), this section), and the relay (its own P6 project).
 
 ### 12.0 The home site setup (vant.creadev.org - the self-contained easy one)
 
-The project to create in the CF dashboard: connect this repo, production branch `axolotl` (or `main` after merge), then point the build at the frontend dir - no framework guessing. The static artifact ships itself; the bindings in step 2 below (the /status monitor's D1 + env surface) are the only other panel work:
+The project to create in the CF dashboard: connect this repo, production branch `main`, then point the build at the frontend dir - no framework guessing. The static artifact ships itself; the bindings in step 2 below (the /status monitor's D1 + env surface) are the only other panel work:
 
 | Setting | Value | Why |
 |---------|-------|-----|
@@ -433,7 +439,7 @@ Whatever lands ships pre-gated: `web/home/test/config.test.mjs` (rides test.yml)
 ### 12.1 Setup walkthrough (dashboard)
 
 0. **Run the local half first:** `npm run pilot:pages` (`scripts/pilot-pages-deploy.js`) proves everything certifiable from this repo - both flavor builds, the checksummed kit, and the env-var surface you are about to set reconciled against the vars the functions actually read - and prints the checklist fresh. It exits 1 on any drift; fix before touching the panel.
-1. **Create the Pages project** in the CF dashboard: connect this git repo, production branch `axolotl` (or `main` after merge).
+1. **Create the Pages project** in the CF dashboard: connect this git repo, production branch `main`.
 2. **Configure the build** in project settings:
 
    | Setting | Value |
@@ -619,11 +625,11 @@ Three jobs, tag-driven:
 
 | job | what it proves |
 |-----|----------------|
-| `publish` | npm Trusted Publishing (OIDC, no token exists) for lane cuts; `prepublishOnly` runs the battery, so a red tree cannot mint a tarball; tag == packaged version; already-served versions skip loudly instead of failing a re-run. For the 0.8.6 manual-first cut, it packs and attests the registry-served tarball instead of pushing to npm |
-| `release` | the GH release object is cut from the pushed tag with notes extracted from the changelog, and the EXACT served tarball attached |
-| `verify` | registry latest == this tree, served sha512 == registry integrity, the release provenance, SBOM and cosign bundle pass `vant verify`, the full pack ladder on the served tarball, and the GH source tarball diffs byte-identical against `git archive` of the release commit. The 0.8.6 cut uses the explicit missing-attestation exception; later cuts require the npm registry attestation |
+| `publish` | npm Trusted Publishing (OIDC, no token exists) for lane cuts; `prepublishOnly` runs the battery, so a red tree cannot mint a tarball; tag == packaged version; already-served versions skip loudly instead of failing a re-run. For the 0.8.6 manual-first cut, it packs and attests the registry-served tarball into the `release-provenance` artifact and digests it instead of pushing to npm |
+| `release` | downloads the required `release-provenance` artifact, verifies its digest and files, cuts the GH release object from the pushed tag with notes extracted from the changelog, and attaches the tarball, provenance files and reproduction digest |
+| `verify` | the version's dist-tag (`latest`, or `next` for prereleases) == this tree, served sha512 == registry integrity, the release provenance, SBOM and cosign bundle pass `vant verify`, the full pack ladder on the served tarball, and the GH source tarball diffs byte-identical against `git archive` of the release commit. The 0.8.6 cut uses the explicit missing-attestation exception; later cuts require the npm registry attestation |
 
-Version 0.8.6 is manual-first by the owner's ruling (vant#275): publish from a machine, then push the tag, so `verify` judges what is already served. The tag lane packs the served tarball and attaches its SLSA provenance, SBOM and cosign bundle. `workflow_dispatch` with `mode=verify-only` re-runs the trust ladder against what is published without minting anything.
+Version 0.8.6 is manual-first by the owner's ruling (vant#275): publish from a machine, then push the tag, so `verify` judges what is already served. The tag lane packs the served tarball and attaches its SLSA provenance, SBOM and cosign bundle from the digest-checked provenance artifact. `workflow_dispatch` with `mode=verify-only` re-runs the trust ladder against what is published without minting anything.
 
 ### 14.5 Promotion and the staging sync
 

@@ -9,7 +9,7 @@ description: The Bolete dashboard - what it is, its architecture, seats and role
 
 # Dashboard (Bolete)
 
-Bolete is the Vant dashboard in `web/dashboard`. It is a guest identity with a browser: the browser holds a dashboard account session or a guest seat, and the pod's MCP door remains the authority for every read and write. The dashboard renders what the door answers. It does not keep a second policy and it does not invent data.
+Bolete is the Vant dashboard in `web/dashboard`. It is a guest identity with a browser: the browser holds a dashboard account session or a guest seat, and the pod's MCP door remains the authority for every read and write. The dashboard renders what the door answers. It does not keep a second policy and it does not invent data. The public instance is [brain.creadev.org](https://brain.creadev.org).
 
 This page is the overview. The rest of the dashboard docs expand each audience path and each runbook:
 

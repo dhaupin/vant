@@ -583,11 +583,13 @@ function SitesCrosslinks({ onClose }: { onClose: () => void }) {
   const links = [
     ["https://vant.creadev.org", "Vant Home"],
     ["https://docs.creadev.org/vant", "Docs"],
+    ["https://www.npmjs.com/package/vant-os", "npm"],
     // The status board (vant#260 wave 19): the twelve-surface uptime board.
     ["https://vant.creadev.org/status", "Status"],
     // The ailment checker (vant#260 wave 18): paste CLI output, get the
     // known-issue rows back - dashboard-side crosslink.
     ["https://vant.creadev.org/ailments", "Ailment checker"],
+    ["https://creadev.org", "Creadev.org"],
     ["https://github.com/dhaupin/vant/issues", "Contact"],
   ] as const;
   return (

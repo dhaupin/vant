@@ -50,6 +50,7 @@ export const WALK = [
     { label: 'Releases', href: 'https://github.com/dhaupin/vant/releases' },
     { label: 'GitHub', href: 'https://github.com/dhaupin/vant' },
     { label: 'Docs', href: 'https://docs.creadev.org/vant/' },
+    { label: 'npm', href: 'https://www.npmjs.com/package/vant-os' },
     { label: 'Contact', href: '/contact' },
 ]
 
@@ -60,6 +61,7 @@ export const LEARN = [
     { label: 'Quick start', href: 'https://docs.creadev.org/vant/getting-started/quick-start' },
     { label: 'Agent onboarding', href: 'https://docs.creadev.org/vant/getting-started/agent-onboarding' },
     { label: 'Install guide', href: 'https://docs.creadev.org/vant/getting-started/install' },
+    { label: 'Deploy', href: 'https://docs.creadev.org/vant/getting-started/deploy' },
     { label: 'The brain', href: 'https://docs.creadev.org/vant/memory/brain' },
     { label: 'Brain search', href: 'https://docs.creadev.org/vant/memory/search' },
     { label: 'MCP', href: 'https://docs.creadev.org/vant/runtime/mcp' },

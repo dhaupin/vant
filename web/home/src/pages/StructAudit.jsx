@@ -1,8 +1,8 @@
 /**
  * src/pages/StructAudit.jsx (vant-home)
  * =====================================
- * The combined STRUCT audit page (vant issue #264, step a - the
- * mock-feed static skeleton). Like /showcase, this page is static by
+ * The combined STRUCT audit page (vant issue #264; the mock-skeleton era
+ * closed once all five stamped feeds landed). Like /showcase, this page is static by
  * design: the cards prerender at build time from src/struct-feeds.mjs
  * (the pure-data law), so crawlers and no-JS visitors read the whole
  * board and no network call ships to the browser.
@@ -16,12 +16,11 @@
  *                 law, wave 19·31: the ledger in scripts/audit-deps.js
  *                 is the only door a dependency rides through)
  *
- * EPOCH LAW (honest by construction): every card that is inline data
- * carries the MOCK SKELETON badge next to its verdict; with issue #264's
- * steps b + c + d landed AND poststruct's npm package live (2026-11-02),
- * all five cards ride live stamped emits (src/generated/struct-feed*.json)
- * and no mock row remains. The skeleton epoch ended with the poststruct
- * landing; the shape stays fixed (kit head:
+ * EPOCH LAW (honest by construction): with issue #264's steps b + c + d
+ * landed, poststruct's npm package live (2026-11-02), and the depstruct
+ * census row joined (wave 19-31), all five cards ride live stamped emits
+ * (src/generated/struct-feed*.json) and no mock flag remains. The shape
+ * stays fixed (kit head:
  * web/kit/components/struct-audit.tsx - the single shape source the
  * dashboard flavor already consumes vendored + hash-pinned).
  */

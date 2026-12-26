@@ -527,5 +527,7 @@
     url: https://vant.creadev.org
   - title: Brain Dashboard
     url: https://brain.creadev.org
+  - title: npm (vant-os)
+    url: https://www.npmjs.com/package/vant-os
   - title: creadev.org
     url: https://creadev.org

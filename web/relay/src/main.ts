@@ -70,7 +70,7 @@ function render(state: State, recheck: () => void): void {
         // (the traveler carrier, tr/1) the honest ride CARAVE law, stated
         // from the plain posture: every pod-bound family (ride, sync, lost,
         // call AND the traveler packet) crosses a solo relay only as
-        // ciphertext inside a sealed hop — the edge forwards { ct }
+        // ciphertext inside a sealed hop - the edge forwards { ct }
         // byte-verbatim and never decodes it; the door of arrival opens the seal
         // and lands the ledger. Plaintext never hops, no downgrade, ever.
         const travelTitle = el("h2", null, "What travels through this relay");
@@ -78,14 +78,14 @@ function render(state: State, recheck: () => void): void {
         travel.className = "soft";
         travel.style.whiteSpace = "pre-line";
         travel.textContent =
-            "One carrier law: SEALED HOPS ONLY. Every pod-bound event — the ride,\n" +
+            "One carrier law: SEALED HOPS ONLY. Every pod-bound event (the ride,\n" +
             "the bridge families (sync | lost | call) and the traveler pin\n" +
-            "(relay.travel, tr/1) — crosses this relay as an AES-256-GCM\n" +
+            "(relay.travel, tr/1)) crosses this relay as an AES-256-GCM\n" +
             "envelope inside relay.hop { origin, path, ct }. This relay forwards\n" +
             "the ciphertext byte-verbatim and CANNOT read, mint, or decode a\n" +
             "traveler: the content address and ledger live at the sender and the\n" +
             "door of arrival. Plaintext never hops; an unsealed hop refuses typed\n" +
-            "E_RELAY_NEEDS_ENVELOPE — no downgrade, ever.";
+            "E_RELAY_NEEDS_ENVELOPE - no downgrade, ever.";
         root.appendChild(travelTitle);
         root.appendChild(travel);
 
@@ -100,14 +100,13 @@ function render(state: State, recheck: () => void): void {
         fb.className = "soft";
         fb.style.whiteSpace = "pre-line";
         fb.textContent =
-            "This relay is INTERCHANGEABLE. When any primary relay (e.g.\n" +
-            "brain.creadev.org) goes dark, ANY other r/2 relay like this one\n" +
-            "can take a slot in a client's chain - the client owns the chain\n" +
-            "order, never the relay. Nothing lives here to migrate: no\n" +
-            "logins, no instance info, no profiles. Every hop body arrives\n" +
-            "as an AES-256-GCM envelope - encrypted by the client BEFORE it\n" +
-            "touches this host - and this relay forwards it byte-verbatim,\n" +
-            "holding no key to open it.";
+            "This relay is INTERCHANGEABLE. When any primary relay goes dark,\n" +
+            "ANY other r/2 relay like this one can take a slot in a client's\n" +
+            "chain - the client owns the chain order, never the relay.\n" +
+            "Nothing lives here to migrate: no logins, no instance info, no\n" +
+            "profiles. Every hop body arrives as an AES-256-GCM envelope -\n" +
+            "encrypted by the client BEFORE it touches this host - and this\n" +
+            "relay forwards it byte-verbatim, holding no key to open it.";
         root.appendChild(fbTitle);
         root.appendChild(fb);
     }

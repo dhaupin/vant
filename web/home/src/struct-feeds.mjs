@@ -2,7 +2,7 @@
  * src/struct-feeds.mjs (vant-home)
  * ================================
  * The pure-data underbelly of the combined STRUCT audit page (vant issue
- * #264, step a - the mock-feed static skeleton). Shrugs at the same law
+ * #264; all five rows ride live stamped emits). Shrugs at the same law
  * walk.mjs/showcase.mjs hold: no React, no network, prerender-safe,
  * importable in plain vitest.
  *
@@ -16,7 +16,7 @@
  *   findings: [{ id, page?, level: 'fail'|'warn'|'info', message }]
  *   verdict derivation: verdictOf - PASS | FINDINGS | ABSENT
  *
- * EPOCH LAW: inline data wears its MOCK SKELETON badge. ALL FOUR rows
+ * EPOCH LAW: inline data would wear its MOCK SKELETON badge. ALL FIVE rows
  * are now LIVE (issue #264 steps b, c, d, + the poststruct npm landing
  * 2026-11-02): the crashtest stamped verdict ledger, the packstruct
  * dual-emit row (lint --deep --json + the audit gate's own verdict
