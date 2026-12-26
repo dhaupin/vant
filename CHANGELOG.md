@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.8.6] - product links everywhere and typed relay edge errors
 
+### Round 383: npm minor bump moves the packstruct and poststruct family cuts
+
+- Dependency update: `@typescript-eslint/eslint-plugin` and `@typescript-eslint/parser` move to 8.77.0, `typescript` to 5.9.3, `packstruct` to 1.2.0 and `poststruct` to 1.7.0. The family cut pins in `scripts/audit-deps.js`, the govstruct compliance map, `packs/README.md`, `docs/integrations/fleet-boundary.md` and `poststruct.config.js` move with them; `NOTICE.md` and `.github/sbom/vant-os.cdx.json` are regenerated from the new lockfile.
+
 ### Round 382: parity, pack-row and verified-gap wave closes PR #831 leftovers and five reviewed findings (T1117-VANT-GTJT1 through T1126-VANT-8ZHVF)
 
 - IPv6 and kits: `fec0::/10` parity lands in `lib/network.js` and the relay kit contract, with vendored hashes refreshed and pod, solo and dashboard parity pinned; the network-wall pack row now refuses site-local and keeps the real near-misses allowed.
