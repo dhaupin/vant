@@ -24,6 +24,8 @@ A request with another content type returns 400 with a fix line.
 
 The matcher uses at most the first 64,000 characters of `q`. Longer input is truncated and the response sets `"truncated": true`. A missing or blank paste returns 400.
 
+The POST reader caps the request body at 512 KiB of UTF-8 bytes. A declared larger `Content-Length` is refused without reading the stream, and a chunked body is cancelled at the first chunk over the cap (413).
+
 ## Success response
 
 Status 200 with JSON:
@@ -62,6 +64,7 @@ Errors return JSON with `ok: false` and a short `error`:
 |--------|------|-------|
 | 400 | Missing or blank paste | `{ ok: false, error, fix }` |
 | 400 | POST body is not JSON content type | `{ ok: false, error, fix }` |
+| 413 | POST body over 512 KiB cap | `{ ok: false, error, fix }` |
 | 500 | Unexpected handler failure | `{ ok: false, error: "Ailment check unavailable; check the Workers logs." }` |
 
 A 200 answer with zero rows means no row in this registry matched the paste. It does not mean the install is healthy.

@@ -84,8 +84,10 @@ function bump(type = DEFAULT_BUMP) {
     } else if (type === 'minor') {
         v.minor++;
         v.patch = 0;
-    } else {
+    } else if (type === 'patch') {
         v.patch++;
+    } else {
+        throw new Error('Unknown bump type: ' + type);
     }
     
     return formatVersion(v);
@@ -148,7 +150,7 @@ const TYPE_FLAGS = { '-p': 'patch', '--patch': 'patch', '-m': 'minor', '--minor'
 function main() { _checkRead();
     const argv = process.argv.slice(2);
     const positional = argv.filter(a => !a.startsWith('-'));
-    const bumpType = argv.map(a => TYPE_FLAGS[a]).find(Boolean)
+    const bumpType = argv.map(a => Object.prototype.hasOwnProperty.call(TYPE_FLAGS, a) ? TYPE_FLAGS[a] : undefined).find(Boolean)
         || positional.find(a => ['major', 'minor', 'patch'].includes(a));
     const confirmed = argv.includes('--yes');
 

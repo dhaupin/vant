@@ -15,7 +15,7 @@
  *      a shrink passes, and a missing baseline disarms nothing
  *   5. vendored code is skipped (a copied body is pinned by hash elsewhere)
  *   6. every ledger row still matches a live require (a stale blessing fails)
- *   7. the one known gap is pinned by name, and it names the fix
+ *   7. no known gap remains; the closed lib/context.js row names execFileSync
  */
 const assert = require('assert');
 const fs = require('fs');
@@ -116,15 +116,16 @@ test('P11 no ledger row is stale (a blessing that matches nothing fails)', () =>
     const { stale } = scan(ROOT);
     assert.deepStrictEqual(stale, []);
 });
-test('P12 the ledger is not silently permissive: 3 site classes are named', () => {
+test('P12 the ledger is not silently permissive: 3 site classes are named and no known gap remains', () => {
     const files = new Set(ALLOW.map((a) => a.file));
     for (const expected of ['lib/network.js', 'lib/shell.js', 'lib/server.js']) {
         assert.ok(files.has(expected), expected + ' must be a named row, not a directory exemption');
     }
     const gap = ALLOW.filter((a) => a.decision === 'gap');
-    assert.strictEqual(gap.length, 1, 'one measured bypass is printed on every run');
-    assert.strictEqual(gap[0].file, 'lib/context.js');
-    assert.ok(/execFile/.test(gap[0].why), 'a gap row names the fix');
+    assert.strictEqual(gap.length, 0, 'the former context.js gap is fixed; a new gap must be reviewed by name');
+    const contextRow = ALLOW.find((a) => a.file === 'lib/context.js' && a.mods === 'child_process');
+    assert.ok(contextRow && contextRow.decision === 'ok', 'the closed context.js row is reviewed');
+    assert.ok(/execFileSync/.test(contextRow.why), 'the closed row names the argv-only fix');
 });
 test('P13 the fs census is measured on this tree and printed', () => {
     const { fsCensus } = scan(ROOT);

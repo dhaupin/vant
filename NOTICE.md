@@ -85,16 +85,16 @@ the test wall, and their obligations apply to this repository, not to the consum
 | @resvg/resvg-js-win32-x64-msvc | 2.6.2 (optional) | MPL-2.0 |
 | @types/estree | 1.0.11 | MIT |
 | @types/json-schema | 7.0.15 | MIT |
-| @typescript-eslint/eslint-plugin | 8.76.0 | MIT |
-| @typescript-eslint/parser | 8.76.0 | MIT |
-| @typescript-eslint/project-service | 8.76.0 | MIT |
-| @typescript-eslint/scope-manager | 8.76.0 | MIT |
-| @typescript-eslint/tsconfig-utils | 8.76.0 | MIT |
-| @typescript-eslint/type-utils | 8.76.0 | MIT |
-| @typescript-eslint/types | 8.76.0 | MIT |
-| @typescript-eslint/typescript-estree | 8.76.0 | MIT |
-| @typescript-eslint/utils | 8.76.0 | MIT |
-| @typescript-eslint/visitor-keys | 8.76.0 | MIT |
+| @typescript-eslint/eslint-plugin | 8.77.0 | MIT |
+| @typescript-eslint/parser | 8.77.0 | MIT |
+| @typescript-eslint/project-service | 8.77.0 | MIT |
+| @typescript-eslint/scope-manager | 8.77.0 | MIT |
+| @typescript-eslint/tsconfig-utils | 8.77.0 | MIT |
+| @typescript-eslint/type-utils | 8.77.0 | MIT |
+| @typescript-eslint/types | 8.77.0 | MIT |
+| @typescript-eslint/typescript-estree | 8.77.0 | MIT |
+| @typescript-eslint/utils | 8.77.0 | MIT |
+| @typescript-eslint/visitor-keys | 8.77.0 | MIT |
 | acorn | 8.19.0 | MIT |
 | acorn-jsx | 5.3.2 | MIT |
 | ajv | 6.15.0 | MIT |
@@ -172,12 +172,12 @@ the test wall, and their obligations apply to this repository, not to the consum
 | optionator | 0.9.4 | MIT |
 | p-limit | 3.1.0 | MIT |
 | p-locate | 5.0.0 | MIT |
-| packstruct | 1.1.5 | SEE LICENSE IN LICENSE (see the LICENSE file in the package) |
+| packstruct | 1.2.0 | SEE LICENSE IN LICENSE (see the LICENSE file in the package) |
 | path-exists | 4.0.0 | MIT |
 | path-key | 3.1.1 | MIT |
 | picocolors | 1.1.1 | ISC |
 | picomatch | 4.0.7 | MIT |
-| poststruct | 1.6.0 | SEE LICENSE IN LICENSE (see the LICENSE file in the package) |
+| poststruct | 1.7.0 | SEE LICENSE IN LICENSE (see the LICENSE file in the package) |
 | prelude-ls | 1.2.1 | MIT |
 | punycode | 2.3.1 | MIT |
 | puppeteer-core | 25.19.0 | Apache-2.0 |
@@ -193,7 +193,7 @@ the test wall, and their obligations apply to this repository, not to the consum
 | ts-api-utils | 2.5.0 | MIT |
 | type-check | 0.4.0 | MIT |
 | typed-query-selector | 2.12.4 | MIT |
-| typescript | 5.8.3 | Apache-2.0 |
+| typescript | 5.9.3 | Apache-2.0 |
 | update-browserslist-db | 1.4.0 | MIT |
 | uri-js | 4.4.1 | BSD-2-Clause |
 | webdriver-bidi-protocol | 1.0.2 | Apache-2.0 |
@@ -218,5 +218,5 @@ decides, and an entry whose package is gone fails as stale.
 | Package | Version | Lock value | Why this is accepted |
 | --- | --- | --- | --- |
 | monoforge | 1.2.1 | SEE LICENSE IN LICENSE | the struct-family tarball ships its own LICENSE file, so the lock records a pointer ("SEE LICENSE IN LICENSE") instead of an SPDX id |
-| packstruct | 1.1.5 | SEE LICENSE IN LICENSE | the struct-family tarball ships its own LICENSE file, so the lock records a pointer ("SEE LICENSE IN LICENSE") instead of an SPDX id |
-| poststruct | 1.6.0 | SEE LICENSE IN LICENSE | the struct-family tarball ships its own LICENSE file, so the lock records a pointer ("SEE LICENSE IN LICENSE") instead of an SPDX id |
+| packstruct | 1.2.0 | SEE LICENSE IN LICENSE | the struct-family tarball ships its own LICENSE file, so the lock records a pointer ("SEE LICENSE IN LICENSE") instead of an SPDX id |
+| poststruct | 1.7.0 | SEE LICENSE IN LICENSE | the struct-family tarball ships its own LICENSE file, so the lock records a pointer ("SEE LICENSE IN LICENSE") instead of an SPDX id |

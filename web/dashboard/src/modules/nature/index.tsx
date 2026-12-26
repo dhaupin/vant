@@ -64,7 +64,10 @@ const FIELD_LABELS: Record<string, string> = {
 };
 
 export function natureFamilyLabel(family: string): string {
-  return FAMILY_LABELS[family] ?? family;
+  // Pod-supplied family names must not resolve Object.prototype lookups.
+  return Object.prototype.hasOwnProperty.call(FAMILY_LABELS, family)
+    ? FAMILY_LABELS[family]
+    : family;
 }
 
 /** Newest first, only the nature families, capped to a readable list. */

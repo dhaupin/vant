@@ -161,6 +161,16 @@ export function validEndpointSpec(spec) {
     if (!/^https:\/\/[^\s]+$/.test(url) || url.length > 300) {
         return { ok: false, reason: 'url must be an https URL (max 300 chars)' }
     }
+    let parsed = null
+    try { parsed = new URL(url) } catch (e) { parsed = null }
+    if (!parsed || parsed.protocol !== 'https:' || !parsed.hostname) {
+        return { ok: false, reason: 'url must be a valid https URL (max 300 chars)' }
+    }
+    // The summary route publishes every endpoint URL. Embedded credentials
+    // would leak them to every public status visitor, so refuse them here.
+    if (parsed.username || parsed.password) {
+        return { ok: false, reason: 'url must not contain credentials (endpoint URLs are published on the status page)' }
+    }
     if (!ENDPOINT_KINDS.includes(kind)) {
         return { ok: false, reason: 'kind must be one of ' + ENDPOINT_KINDS.join(', ') }
     }

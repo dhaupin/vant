@@ -413,11 +413,17 @@ function errorText(error: unknown): string {
 }
 
 export function familyLabel(family: string): string {
-  return FAMILY_LABELS[family] ?? family;
+  // The family comes from the pod's SSE tapType; an inherited key such as
+  // "constructor" or "__proto__" must stay plain text, never a function/object.
+  return Object.prototype.hasOwnProperty.call(FAMILY_LABELS, family)
+    ? FAMILY_LABELS[family]
+    : family;
 }
 
 export function familyRoute(family: string): string | undefined {
-  return FAMILY_ROUTES[family];
+  return Object.prototype.hasOwnProperty.call(FAMILY_ROUTES, family)
+    ? FAMILY_ROUTES[family]
+    : undefined;
 }
 
 /** Newest first, filtered by family, capped to a readable recent list. */

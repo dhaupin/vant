@@ -4,6 +4,7 @@ import { makeLedger } from "../../lib/ledger";
 import { ensureAdmin } from "../../lib/auth_guard";
 import { clientIp, json, rateGate } from "../../lib/bridge";
 import { bodyTooLargeResponse, readJsonBody } from "../../lib/body";
+import { mutationGuard } from "../../lib/origin-guard";
 
 /**
  * POST /api/users/set-status  {emailHash, status: active|disabled}
@@ -23,6 +24,8 @@ import { bodyTooLargeResponse, readJsonBody } from "../../lib/body";
  */
 
 export const onRequestPost: Handler = async (context: PagesContext) => {
+  const refused = mutationGuard(context.request);
+  if (refused) return refused;
   const budget = rateGate(context, "users", clientIp(context.request));
   if (budget) return budget;
   const gate = await ensureAdmin(context);

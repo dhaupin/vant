@@ -124,6 +124,8 @@ route tables).
 
 `vant api` has two forms. Bare `vant api` starts the bare server face through `startFull({ mode: 'api' })` (the built-ins below, no REST rows). `vant api status|routes|tools|call|docs` runs the utility CLI in `bin/api.js`. The REST rows are armed programmatically (`api.startREST` or `api.startAll`); `vant server` is the bare face. `vant all` starts the MCP door plus the bare server face; it does not arm the REST rows.
 
+`api.startMCP()` also registers `/mcp/tools` and `/mcp/exec` on a `lib/server.js` face. That REST-face `/mcp/exec` enforces `mcp.requireKey` on its own: when the gate is on, it accepts only the shared API key (`x-api-key` or `Authorization: Bearer`) and refuses identity tokens (`vguest_...`, `vopcap_...`, `vant_...`) with `401`, because that face has no guest role, seat allowlist, or RLS subject binding. The MCP door (port 3457) accepts valid identity tokens with their limits. `/mcp/tools` stays readable on both faces.
+
 Every face's `/health` names the face it answered from, so a client that hit
 the wrong port can see it:
 
@@ -244,7 +246,7 @@ serve the REST rows. Its full surface:
 |--------|------|------|
 | GET | `/tools` | Legacy tool-list alias; returns the tool array directly (unwrapped), not the `{ tools: [...] }` object |
 | GET | `/mcp/tools` | `{ tools: [...] }` - the catalog |
-| POST | `/mcp/exec` | Execute a tool: `{ tool, args }`; credential-gated when `mcp.requireKey` is on |
+| POST | `/mcp/exec` | Execute a tool: `{ tool, args }`; credential-gated when `mcp.requireKey` is on (shared key or a valid habitat, guest, or operator seat token) |
 | GET | `/mcp/events` | Sanitized, throttled SSE event tap (`/events` alias); 15s beat, pod cap 32 |
 | GET | `/health` | `{ face: "mcp", version, status, timestamp }` |
 

@@ -354,9 +354,27 @@ async function main() {
         );
         const listingId = listed.id || listed.listingId || (listed.listing && listed.listing.id);
         assert(listingId, 'listing refused: ' + JSON.stringify(listed));
-        const held = escrow.hold('trade:' + listingId + ':m9-buyer', { amount: 5, agent: 'm9-other-agent' });
-        assert(held && held.held === true, 'the colliding pre-hold was refused: ' + JSON.stringify(held));
-        const out = await marketMod.trade(listingId, 'm9-buyer', { agentId: 'm9-buyer', consentGiven: true });
+        // The hold id is now per-trade. Seed the collision on the ACTUAL hold
+        // id the trade mints by wrapping the real escrow hold once; the second
+        // call still runs the real ownership check and answers held_by_other_agent.
+        const realHold = escrow.hold;
+        let seededHoldId = null;
+        escrow.hold = (holdId, condition) => {
+            if (!seededHoldId && String(holdId).startsWith('trade:')) {
+                const seed = realHold(holdId, { amount: 5, agent: 'm9-other-agent' });
+                assert(seed && seed.held === true, 'the colliding pre-hold was refused: ' + JSON.stringify(seed));
+                seededHoldId = holdId;
+            }
+            return realHold(holdId, condition);
+        };
+        let out;
+        try {
+            out = await marketMod.trade(listingId, 'm9-buyer', { agentId: 'm9-buyer', consentGiven: true });
+        } finally {
+            escrow.hold = realHold;
+            if (seededHoldId) escrow.release(seededHoldId, { agent: 'm9-other-agent' });
+        }
+        assert(seededHoldId, 'trade did not attempt an escrow hold');
         assert(out && out.error, 'the trade was not refused: ' + JSON.stringify(out));
         assert(!/unknown/.test(out.error), 'the refusal still prints "unknown": ' + out.error);
         assert(/held_by_other_agent/.test(out.error), 'the refusal does not name the reason: ' + out.error);
@@ -373,9 +391,26 @@ async function main() {
             { agentId: 'm10-seller', consentGiven: true }
         );
         assert(listed && listed.listingId, 'listing refused: ' + JSON.stringify(listed));
-        const held = escrow.hold('skill:' + listed.listingId + ':m10-buyer', { amount: 5, agent: 'm10-other-agent' });
-        assert(held && held.held === true, 'the colliding pre-hold was refused: ' + JSON.stringify(held));
-        const out = await marketMod.buySkill(listed.listingId, 'm10-buyer', { agentId: 'm10-buyer', consentGiven: true });
+        // The skill hold id is now skill:<tradeId>; seed the collision on the
+        // actual id via the real escrow hold, as in M9.
+        const realHold = escrow.hold;
+        let seededHoldId = null;
+        escrow.hold = (holdId, condition) => {
+            if (!seededHoldId && String(holdId).startsWith('skill:')) {
+                const seed = realHold(holdId, { amount: 5, agent: 'm10-other-agent' });
+                assert(seed && seed.held === true, 'the colliding pre-hold was refused: ' + JSON.stringify(seed));
+                seededHoldId = holdId;
+            }
+            return realHold(holdId, condition);
+        };
+        let out;
+        try {
+            out = await marketMod.buySkill(listed.listingId, 'm10-buyer', { agentId: 'm10-buyer', consentGiven: true });
+        } finally {
+            escrow.hold = realHold;
+            if (seededHoldId) escrow.release(seededHoldId, { agent: 'm10-other-agent' });
+        }
+        assert(seededHoldId, 'buySkill did not attempt an escrow hold');
         assert(out && out.error, 'the buy was not refused: ' + JSON.stringify(out));
         assert(!/unknown/.test(out.error), 'the refusal still prints "unknown": ' + out.error);
         assert(/held_by_other_agent/.test(out.error), 'the refusal does not name the reason: ' + out.error);

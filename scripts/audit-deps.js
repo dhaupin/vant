@@ -261,8 +261,8 @@ function checkNewDep(name, row, opts = {}) {
 const FAMILY_PINS = {
     'crashtest': '1.4.0',
     'eyestruct': '1.5.0',
-    'packstruct': '1.1.5',
-    'poststruct': '1.6.0',
+    'packstruct': '1.2.0',
+    'poststruct': '1.7.0',
     'govstruct': '1.2.0',
     'monoforge': '1.2.1',
 };

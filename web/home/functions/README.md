@@ -22,6 +22,8 @@ The migration file is `web/home/migrations/0001_status_monitor.sql`. Both paths 
 
 In **Settings -> Variables and Secrets** for Production and Preview, add **`STATUS_ADMIN_KEY`** as type **Secret**. Use a random value of at least 8 characters (`openssl rand -hex 24` works). It guards `POST /api/status/admin` for alert changes, endpoint changes, resets, and forced sweeps. Treat it like a password.
 
+Admin requests authenticate the header key before the body is parsed and read the body through a 16 KiB capped JSON reader; an oversized body answers 413 before touching D1. Endpoint URLs with embedded credentials are refused instead of published in the public summary.
+
 ### 3. `STATUS_SWEEP_SECONDS` (optional)
 
 Add as plain **Text**, default `600`. This is the minimum age of a sweep before a public GET of `/api/status/summary` triggers a fresh one. Public GETs cannot hammer the monitored endpoints; the throttle is the guarantee.

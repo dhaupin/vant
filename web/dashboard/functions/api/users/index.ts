@@ -42,6 +42,6 @@ export const onRequest: Handler = (context) => {
   if (method === "GET") return onRequestGet(context);
   if (method === "POST") return onRequestPost(context);
   return Promise.resolve(
-    json({ error: "E_METHOD_NOT_ALLOWED", allow: "GET, POST" }, 405),
+    json({ error: "E_METHOD_NOT_ALLOWED", allow: "GET, POST" }, 405, { Allow: "GET, POST" }),
   );
 };

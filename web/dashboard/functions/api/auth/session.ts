@@ -3,6 +3,7 @@ import { StoreUnavailableError, storeFor } from "../../lib/kv";
 import { SESSION_COOKIE, makeAccounts } from "../../lib/accounts";
 import { makeLedger } from "../../lib/ledger";
 import { clientIp, dashSessionId, json, rateGate } from "../../lib/bridge";
+import { mutationGuard } from "../../lib/origin-guard";
 
 /**
  * GET    /api/auth/session  -> the dashboard account state, honestly:
@@ -68,6 +69,8 @@ export const onRequestGet: Handler = async (context: PagesContext) => {
 };
 
 export const onRequestDelete: Handler = async (context: PagesContext) => {
+  const refused = mutationGuard(context.request);
+  if (refused) return refused;
   // Logout shares the identity probe's edge budget: a random bsess_ cookie
   // must not drive unbounded store writes or ledger rows.
   const budget = rateGate(context, "auth-session", clientIp(context.request));

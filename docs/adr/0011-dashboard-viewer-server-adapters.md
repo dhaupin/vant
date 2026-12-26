@@ -26,7 +26,7 @@ The repository already carries three related pieces. The `connections` module is
 - **Compliance packs are declarative data.** Packs live in `compliance-packs/`, not in the crashtest `packs/` directory. Each pack has a `pack.json` manifest and a data-only `evidence.mjs` entry that maps controls and standards to allow-listed read-only evidence queries. `packstruct lint --deep` checks the manifest shape and the contract validator refuses functions, unknown fields, write tools, duplicate ids, and excess queries with `E_PACK_SHAPE`.
 - **The first proof is read-only and bounded.** `GET /api/compliance` lists installed packs and adapter capabilities with no secrets or origins. `GET /api/compliance/export?pack=<id>&p=<property>` resolves the pod token and origin server-side, enforces the edge rate limit, the per-property breaker, the read-only allowlist, and the response cap, and returns a self-attested export with a sha256 digest over canonical JSON. Every refusal is a typed code. Audit rows record `adapter.export` or `adapter.refused` without tokens or personal data.
 - **The dashboard only presents.** The existing Connections module shows the installed packs, their controls, and the export control for an operator seat. A future packs page must use a distinct route and remain read-only for enforcement.
-- **Shared libraries come from npm.** The server-side adapter imports `@creadev.org/qos` for a bounded fetch and `@creadev.org/security` for input validation, both exact-pinned at 0.3.5 in the dashboard package.
+- **Shared libraries come from npm.** The server-side adapter imports `@creadev.org/qos` for a bounded fetch and `@creadev.org/security` for input validation, both exact-pinned at 0.5.1 (`@creadev.org/security`) and 0.7.2 (`@creadev.org/qos`) in the dashboard package.
 
 ## Consequences
 
@@ -54,5 +54,5 @@ The cost is scope. The adapter reads evidence only. A write connector needs its 
 - `web/dashboard/src/modules/connections/index.tsx`: the read-only Connections card that lists packs and runs an export for an operator seat.
 - `web/dashboard/src/api.ts`: the typed client schemas and calls for the compliance routes.
 - `web/dashboard/test/compliance.test.ts`: the pins for the contract, pack validation, bundle parity, catalog, export, refusals, breaker, and rate limit.
-- `web/dashboard/package.json`: the exact pins for `@creadev.org/qos` and `@creadev.org/security` at 0.3.5.
+- `web/dashboard/package.json`: the exact pins for `@creadev.org/qos` at 0.7.2 and `@creadev.org/security` at 0.5.1.
 - `web/dashboard/functions/README.md`: the route and env reference for operators.
