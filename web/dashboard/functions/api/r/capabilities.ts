@@ -18,13 +18,14 @@ const EDGE_E2E = "envelope-required";
 const EDGE_POSTURE =
     "dashboard-relay flavor (this deploy piggybacked as a relay on its own Pages functions): same r/2 webhook-native contract as the pod core (kit head, vendored); the edge holds no channel keys and no instance profile by construction; the gate IS the route HMAC secret (X-Signature-256 over the raw body bytes); hop targets verified https-only with IP-literal range checks (the edge has no DNS oracle - NAMES are verified by reachability at fetch time; the pod's DNS guard is strict by contrast)";
 
-function json(status: number, payload: unknown): Response {
+function json(status: number, payload: unknown, extra: Record<string, string> = {}): Response {
     return new Response(JSON.stringify(payload), {
         status,
         headers: {
             "content-type": "application/json",
             "x-content-type-options": "nosniff",
             "referrer-policy": "no-referrer",
+            ...extra,
         },
     });
 }
@@ -48,7 +49,12 @@ export const onRequestGet: Handler = async (context) => {
     // OFF posture merges nothing, so when the key is absent response
     // bytes match the provider-never-existed shape exactly.
     const { caps: providerCaps } = providerPosture(env);
-    return json(200, providerCaps ? { ...caps, provider: providerCaps } : caps);
+    // The caps page is public and secrets-free by contract: wildcard CORS
+    // lets another dashboard's Settings/Chain client verify this relay
+    // live (the solo face carries the same header on its mounted caps).
+    return json(200, providerCaps ? { ...caps, provider: providerCaps } : caps, {
+        "access-control-allow-origin": "*",
+    });
 };
 
 export const onRequest: Handler = methods({ GET: onRequestGet }, "GET");

@@ -159,6 +159,19 @@ function validCodeRecord(record: unknown): record is CodeRecord {
   );
 }
 
+/** A stored account row needs a finite creation time and known role/status;
+ *  a foreign or malformed JSON row under acct: must not become a roster row. */
+function validAccountRecord(record: unknown): record is AccountRecord {
+  if (!record || typeof record !== "object" || Array.isArray(record)) return false;
+  const rec = record as Partial<AccountRecord>;
+  return (
+    typeof rec.created === "number" &&
+    Number.isFinite(rec.created) &&
+    (rec.role === "admin" || rec.role === "viewer") &&
+    (rec.status === "active" || rec.status === "disabled")
+  );
+}
+
 // ---- key layout (single place so an audit reads one block) ----
 export const keys = {
   code: (eh: string) => `code:${eh}`,
@@ -543,20 +556,25 @@ export function makeAccounts(
     },
 
     async listAccounts() {
+      // Shape-gate the key names first, then read in bounded batches. The
+      // cap belongs to the valid rows after newest-first sorting: slicing by
+      // key order first would let corrupt rows or hash order hide new accounts.
       const names = (await store.list("acct:"))
         .map((r) => r.name)
-        .filter((n) => /^acct:[0-9a-f]{32}$/.test(n))
-        .slice(0, 200);
-      // independent reads: issued together, folded in name order below
-      const accounts = await Promise.all(names.map((name) => readJson<AccountRecord>(name)));
+        .filter((n) => /^acct:[0-9a-f]{32}$/.test(n));
       const rows: AccountsRow[] = [];
-      for (const [i, name] of names.entries()) {
-        const account = accounts[i];
-        if (!account) continue; // honest gaps, never fabricated rows
-        rows.push({ emailHash: name.slice("acct:".length), role: account.role, status: account.status, created: account.created });
+      const batchSize = 50;
+      for (let start = 0; start < names.length; start += batchSize) {
+        const batch = names.slice(start, start + batchSize);
+        const accounts = await Promise.all(batch.map((name) => readJson<AccountRecord>(name)));
+        for (const [i, name] of batch.entries()) {
+          const account = accounts[i];
+          if (!validAccountRecord(account)) continue; // honest gaps, never fabricated rows
+          rows.push({ emailHash: name.slice("acct:".length), role: account.role, status: account.status, created: account.created });
+        }
       }
-      rows.sort((a, b) => b.created - a.created);
-      return rows;
+      rows.sort((a, b) => b.created - a.created || (a.emailHash < b.emailHash ? -1 : a.emailHash > b.emailHash ? 1 : 0));
+      return rows.slice(0, 200);
     },
 
     async setAccountStatus(emailHash, status) {

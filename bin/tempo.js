@@ -124,7 +124,7 @@ if (subcmd === 'stop') {
 if (subcmd === 'end') {
     const ledger = tempo._readLedger();
     const id = budgetIdArg();
-    const b = ledger.budgets[id];
+    const b = ledger.budgets && Object.prototype.hasOwnProperty.call(ledger.budgets, id) ? ledger.budgets[id] : undefined;
     if (!b || b.state !== 'active') {
         console.error((!b ? '❌ Unknown budget: ' + id : 'Budget not active: ' + id + ' (state ' + b.state + ')'));
         process.exit(1);

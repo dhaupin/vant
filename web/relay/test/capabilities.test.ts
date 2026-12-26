@@ -92,6 +92,9 @@ describe("wrong methods and the keyless posture fail closed with typed JSON", ()
         expect(res.status).toBe(405);
         expect(res.headers.get("allow")).toBe("POST");
         expect(res.headers.get("content-type")).toContain("application/json");
+        expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+        expect(res.headers.get("referrer-policy")).toBe("no-referrer");
+        expect(res.headers.get("cache-control")).toBe("no-store");
         expect(await res.json()).toEqual({ error: "E_METHOD_NOT_ALLOWED", allow: "POST" });
     });
 
@@ -100,6 +103,9 @@ describe("wrong methods and the keyless posture fail closed with typed JSON", ()
             const res = await run(ctx(req("POST", "https://relay.example/api/r/capabilities"), {}));
             expect(res.status).toBe(405);
             expect(res.headers.get("allow")).toBe("GET");
+            expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+            expect(res.headers.get("referrer-policy")).toBe("no-referrer");
+            expect(res.headers.get("cache-control")).toBe("no-store");
             expect(await res.json()).toEqual({ error: "E_METHOD_NOT_ALLOWED", allow: "GET" });
         }
     });

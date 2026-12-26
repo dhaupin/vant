@@ -98,7 +98,7 @@ function main(argv) {
 
     const profileArg = valueOf('--profile');
     if (profileArg.given) {
-        if (!conformance.PROFILES[profileArg.value]) {
+        if (!Object.prototype.hasOwnProperty.call(conformance.PROFILES, profileArg.value)) {
             return fail(2, 'unknown profile ' + JSON.stringify(profileArg.value)
                 + ' (known: ' + Object.keys(conformance.PROFILES).join(', ') + ')');
         }

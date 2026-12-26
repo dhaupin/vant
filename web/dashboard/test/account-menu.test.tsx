@@ -109,7 +109,10 @@ describe("shared sign-out", () => {
       },
     });
 
-    expect(calls).toEqual([{ url: "/api/auth/session", method: "DELETE" }]);
+    expect(calls).toEqual([
+      { url: "/api/session?p=local", method: "DELETE" },
+      { url: "/api/auth/session", method: "DELETE" },
+    ]);
     expect(getState().account).toBeNull();
     expect(getState().boundFor).toEqual([]);
     expect(getState().operatorFor).toEqual([]);
@@ -129,21 +132,40 @@ describe("shared sign-out", () => {
     expect(getState().boundFor).toEqual([]);
   });
 
-  it("forgets only the active tab token when no account is signed in", async () => {
+  it("still ends the account session when the property-cookie clear fails", async () => {
+    actions.setAccount({ role: "admin" }, ["local"], ["local"]);
+    const calls: Array<{ url: string; method?: string }> = [];
+    await signOutSession({
+      signedIn: true,
+      property: "local",
+      fetcher: async (url, init) => {
+        calls.push({ url, method: init?.method });
+        if (calls.length === 1) throw new Error("cookie route unreachable");
+        return new Response("{}", { status: 200 });
+      },
+    });
+    expect(calls).toEqual([
+      { url: "/api/session?p=local", method: "DELETE" },
+      { url: "/api/auth/session", method: "DELETE" },
+    ]);
+    expect(getState().account).toBeNull();
+  });
+
+  it("forgets the active tab token and expires its property cookie when no account is signed in", async () => {
     actions.setToken("local", "vguest_local_token");
     actions.setToken("prod", "vguest_prod_token");
-    let called = false;
+    const calls: Array<{ url: string; method?: string }> = [];
 
     await signOutSession({
       signedIn: false,
       property: "local",
-      fetcher: async () => {
-        called = true;
+      fetcher: async (url, init) => {
+        calls.push({ url, method: init?.method });
         return new Response("{}", { status: 200 });
       },
     });
 
-    expect(called).toBe(false);
+    expect(calls).toEqual([{ url: "/api/session?p=local", method: "DELETE" }]);
     expect(getState().tokens.local).toBeUndefined();
     expect(getState().tokens.prod).toBe("vguest_prod_token");
   });

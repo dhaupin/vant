@@ -77,7 +77,7 @@ The REST door, the MCP door and the relay hop read their number from this module
 
 - `lib/server.js` and `lib/mcp.js` take the body cap from `capOf()`. A declared `Content-Length` over the cap answers **413 before one body byte is read**; a streamed body (no `Content-Length`) still stops at the cap.
 - `lib/server.js` accepts an explicit `requestLimit` only as a **tightening**. An option above the policy is clamped to the policy, so a caller cannot pick the weakest door.
-- `lib/api.js` reads the relay hop's answer under the `rest.body` cap. An answer over the cap is **refused** (`ok: false`, and the error names the cap); it is never returned as a silently truncated body.
+- `lib/api.js` caps the relay hop's outbound answer at 512 KiB (matching the relay edges), while the pod door-answer reader uses the `rest.body` 1 MiB cap. An answer over the cap is **refused** (`ok: false`, and the error names the cap); it is never returned as a silently truncated body.
 
 The webhook receiver, the traveler, the provider transport, the network transport and the stream shard still compare against their own number. The census test (`tests/limits-census.test.js`) lists each one with the exact call still to add, and fails when a door starts reading the policy without leaving that list.
 

@@ -9,6 +9,7 @@ import { OTP_TTL_SECONDS, REQUEST_COOLDOWN_SECONDS, makeAccounts } from "../../l
 import { makeLedger, verdictKind } from "../../lib/ledger";
 import { clientIp, json, rateGate } from "../../lib/bridge";
 import { bodyTooLargeResponse, readJsonBody } from "../../lib/body";
+import { mutationGuard } from "../../lib/origin-guard";
 
 /**
  * POST /api/auth/request-otp  {email}
@@ -19,6 +20,8 @@ import { bodyTooLargeResponse, readJsonBody } from "../../lib/body";
  */
 
 export const onRequestPost: Handler = async (context: PagesContext) => {
+  const refused = mutationGuard(context.request);
+  if (refused) return refused;
   const budget = rateGate(context, "auth", clientIp(context.request));
   if (budget) return budget;
 

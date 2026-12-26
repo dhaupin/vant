@@ -54,13 +54,13 @@ const SAFE_FRAME = new Set(['DENY', 'SAMEORIGIN']);
  * Header names are lowercased so a case difference is not drift.
  */
 function parseHeaders(text) {
-    const blocks = {};
+    const blocks = Object.create(null);
     let current = null;
     for (const raw of String(text).split(/\r?\n/)) {
         if (!raw.trim() || raw.trim().startsWith('#')) continue;
         if (!/^\s/.test(raw)) {
             current = raw.trim();
-            blocks[current] = blocks[current] || {};
+            if (!Object.prototype.hasOwnProperty.call(blocks, current)) blocks[current] = Object.create(null);
             continue;
         }
         if (!current) continue;
@@ -76,15 +76,26 @@ function parseHeaders(text) {
     return blocks;
 }
 
-/** The header map that applies to HTML: the /* rule, or any rule that matches it. */
+/** The header map that applies to the whole site: the /* rule. */
 function htmlHeaders(blocks) {
-    if (blocks['/*']) return { pattern: '/*', headers: blocks['/*'] };
-    for (const [pattern, headers] of Object.entries(blocks)) {
-        if (pattern === '/' || pattern === '/index.html' || pattern === '*') {
-            return { pattern, headers };
-        }
+    if (!blocks || !Object.prototype.hasOwnProperty.call(blocks, '/*')) return null;
+    return { pattern: '/*', headers: blocks['/*'] };
+}
+
+/** Parse HTML tag attributes. Quoted and unquoted (valid HTML) values both count. */
+function tagAttributes(tag) {
+    const attrs = Object.create(null);
+    const inner = String(tag)
+        .replace(/^<\s*[a-z][a-z0-9-]*/i, '')
+        .replace(/\/?>\s*$/, '');
+    const re = /([^\s=<>"'/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
+    let m;
+    while ((m = re.exec(inner)) !== null) {
+        const name = m[1].toLowerCase();
+        if (Object.prototype.hasOwnProperty.call(attrs, name)) continue;
+        attrs[name] = m[2] !== undefined ? m[2] : m[3] !== undefined ? m[3] : m[4] !== undefined ? m[4] : '';
     }
-    return null;
+    return attrs;
 }
 
 /** Off-origin script and stylesheet tags in an HTML file, with their attributes. */
@@ -93,18 +104,20 @@ function offOriginTags(html) {
     const re = /<(script|link)\b[^>]*>/gi;
     let m;
     while ((m = re.exec(html))) {
-        const tag = m[0];
         const kind = m[1].toLowerCase();
-        const urlMatch = /\b(?:src|href)\s*=\s*["']([^"']+)["']/i.exec(tag);
-        if (!urlMatch) continue;
-        const url = urlMatch[1];
+        const attrs = tagAttributes(m[0]);
+        const url = kind === 'script' ? attrs.src : attrs.href;
+        if (typeof url !== 'string' || url.length === 0) continue;
         if (!/^(https?:)?\/\//i.test(url)) continue;
-        if (kind === 'link' && !/\brel\s*=\s*["']stylesheet["']/i.test(tag)) continue;
+        if (kind === 'link') {
+            const rel = String(attrs.rel || '').toLowerCase().split(/\s+/).filter(Boolean);
+            if (!rel.includes('stylesheet')) continue;
+        }
         tags.push({
             kind,
             url,
-            integrity: /\bintegrity\s*=\s*["'](sha384-|sha512-)/i.test(tag),
-            crossorigin: /\bcrossorigin\b/i.test(tag)
+            integrity: /^sha(?:384|512)-/i.test(String(attrs.integrity || '').trim()),
+            crossorigin: Object.prototype.hasOwnProperty.call(attrs, 'crossorigin')
         });
     }
     return tags;
@@ -206,10 +219,29 @@ function gradeFrontend(root, name) {
     return { facts, findings, skipped: null };
 }
 
+/** Every frontend that ships a shell: the named set plus any new web/<app> tree. */
+function discoverFrontends(root) {
+    const names = new Set(FRONTEND_DIRS);
+    let entries = [];
+    try {
+        entries = fs.readdirSync(path.join(root, 'web'), { withFileTypes: true });
+    } catch (_e) {
+        entries = [];
+    }
+    for (const entry of entries) {
+        if (!entry.isDirectory() || names.has(entry.name)) continue;
+        const dir = path.join(root, 'web', entry.name);
+        if (fs.existsSync(path.join(dir, 'index.html')) || fs.existsSync(path.join(dir, 'public', '_headers'))) {
+            names.add(entry.name);
+        }
+    }
+    return [...names].sort((a, b) => a.localeCompare(b));
+}
+
 function run(opts) {
     const root = opts.root || ROOT;
     const report = { root, frontends: [], findings: 0 };
-    for (const name of FRONTEND_DIRS) {
+    for (const name of discoverFrontends(root)) {
         const res = gradeFrontend(root, name);
         report.frontends.push(res);
         report.findings += res.findings.length;
@@ -268,4 +300,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { parseHeaders, htmlHeaders, offOriginTags, gradeFrontend, run, FRONTEND_DIRS };
+module.exports = { parseHeaders, htmlHeaders, tagAttributes, offOriginTags, gradeFrontend, discoverFrontends, run, FRONTEND_DIRS };

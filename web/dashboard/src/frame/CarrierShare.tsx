@@ -59,6 +59,14 @@ export function decodeSentence(lane: string): string {
   }
 }
 
+/** UTF-8 safe base64 for SVG data URLs (btoa alone throws on non-Latin1). */
+function utf8Base64(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let binary = "";
+  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+  return btoa(binary);
+}
+
 function Fenced({ text }: { text: string }) {
   return (
     <pre className="mt-2 overflow-x-auto rounded border border-line bg-ink/5 p-2 text-xs text-ink">
@@ -137,14 +145,14 @@ export default function CarrierShare(p: CarrierShareProps): React.ReactElement {
       {p.lane === "svg" && p.artifact ? (
         <div className="mt-2">
           <img
-            src={`data:image/svg+xml;base64,${btoa(p.artifact)}`}
+            src={`data:image/svg+xml;base64,${utf8Base64(p.artifact)}`}
             alt="Sealed SVG stone"
             width={300}
             className="rounded border border-line bg-white"
           />
           <a
             download="vant-stone.svg"
-            href={`data:image/svg+xml;base64,${btoa(p.artifact)}`}
+            href={`data:image/svg+xml;base64,${utf8Base64(p.artifact)}`}
             className="mt-1 inline-block text-xs text-accent hover:underline"
           >
             Download the SVG file (starts only when you click)

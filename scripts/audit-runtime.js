@@ -97,8 +97,8 @@ const ALLOW = [
     { file: 'lib/adapters/memstruct.js', mods: 'child_process', decision: 'ok', why: 'execFileSync(\'git\', args) to read file mtimes for the freshness cache' },
     { file: 'lib/cron.js', mods: 'child_process', decision: 'ok', why: 'execFile with an argv array, a timeout, SIGKILL and a 1MB maxBuffer' },
 
-    // ---- measured bypasses: printed on every run until the fix lands
-    { file: 'lib/context.js', mods: 'child_process', decision: 'gap', why: 'execSync runs the fixed string \'git diff --stat HEAD 2>/dev/null || echo ""\': no caller data, but it is a shell string and it hides its own failure. execFile is the fix' },
+    // ---- closed gap: the former shell-string git read now uses fixed argv
+    { file: 'lib/context.js', mods: 'child_process', decision: 'ok', why: 'execFileSync(\'git\', [\'diff\', \'--stat\', \'HEAD\']) with a fixed argv array, no shell, stderr ignored and a 5000ms timeout; a git failure is silently skipped' },
 ];
 
 /**

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "note": "The fs census ceiling for scripts/audit-runtime.js. It may only SHRINK by choice: a migration lowers the count and runs --stamp-fs in the same commit. Growth fails the scan (E_FS_CENSUS_GROWTH); never stamp growth away.",
-  "stamped": "2026-12-20",
+  "stamped": "2026-12-26",
   "files": 97,
-  "calls": 675
+  "calls": 674
 }

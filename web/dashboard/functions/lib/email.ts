@@ -72,6 +72,14 @@ export async function sendOtpEmail(context: PagesContext, m: OTPMessage): Promis
   );
 }
 
+async function discardBody(res: Response): Promise<void> {
+  try {
+    await res.body?.cancel();
+  } catch {
+    // body already consumed or closed
+  }
+}
+
 async function sendViaResend(apiKey: string, from: string, m: OTPMessage, text: string): Promise<void> {
   let res: Response;
   try {
@@ -87,19 +95,16 @@ async function sendViaResend(apiKey: string, from: string, m: OTPMessage, text: 
         subject: SUBJECT,
         text,
       }),
+      redirect: "manual",
       signal: AbortSignal.timeout(10_000),
     });
   } catch {
     throw new EmailDeliveryError("The email sender could not be reached. Check the connection and try again.");
   }
+  // The provider's answer body is discarded on every outcome: a refusal body
+  // is never echoed and a success body is not needed after the 2xx status.
+  await discardBody(res);
   if (!res.ok) {
-    // Never echo the provider's response body to an anonymous caller: it is
-    // upstream text and only the status is the deployment's own answer.
-    try {
-      await res.body?.cancel();
-    } catch {
-      // body already consumed or closed
-    }
     throw new EmailDeliveryError(`The email sender refused the request (HTTP ${res.status}).`);
   }
 }
@@ -115,11 +120,13 @@ async function sendViaWebhook(url: string, token: unknown, m: OTPMessage, text: 
       method: "POST",
       headers,
       body: JSON.stringify({ to: m.to, subject: SUBJECT, text }),
+      redirect: "manual",
       signal: AbortSignal.timeout(10_000),
     });
   } catch {
     throw new EmailDeliveryError("The email sender could not be reached. Check the connection and try again.");
   }
+  await discardBody(res);
   if (!res.ok) {
     throw new EmailDeliveryError(`The email webhook refused the request (HTTP ${res.status}).`);
   }

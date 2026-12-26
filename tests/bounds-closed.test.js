@@ -79,13 +79,18 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
     await pin('B2 a blocked address releases its counter row', async () => {
         const ip = '198.51.100.7';
-        for (let i = 0; i < 6; i++) vaf.recordFailedAttempt(ip, 'pin');
-        // The table is process state, but the BLOCK LIST is persisted at the
-        // repo root and may hold rows from an earlier run - so assert on this
-        // address, not on a total.
-        const st = vaf.getStatus().state;
-        assert.strictEqual(st.failedAttempts, 0, 'the counter row survived the block: ' + st.failedAttempts);
-        assert.strictEqual(vaf.isBlocked(ip).blocked, true, 'the block itself did not land');
+        try {
+            for (let i = 0; i < 6; i++) vaf.recordFailedAttempt(ip, 'pin');
+            // The table is process state, but the BLOCK LIST is persisted at the
+            // repo root and may hold rows from an earlier run - so assert on this
+            // address, not on a total.
+            const st = vaf.getStatus().state;
+            assert.strictEqual(st.failedAttempts, 0, 'the counter row survived the block: ' + st.failedAttempts);
+            assert.strictEqual(vaf.isBlocked(ip).blocked, true, 'the block itself did not land');
+        } finally {
+            // Leave the shared block list clean for the next suite in the shard.
+            try { vaf.clearBlocked(ip); } catch (e) { /* absent */ }
+        }
     });
 
     await pin('B2c (control) an under-threshold address is still counted', async () => {
@@ -154,8 +159,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         // 200 rows is the buffer ceiling; reaching it flushes, so nothing is
         // left pending afterwards.
         vaf.flushAudit();
-        for (let i = 0; i < 200; i++) vaf.recordFailedAttempt('203.0.113.' + (100 + i), 'pin');
-        assert.strictEqual(vaf.flushAudit().flushed, 0, 'rows were still pending after a full buffer');
+        try {
+            for (let i = 0; i < 200; i++) vaf.recordFailedAttempt('203.0.113.' + (100 + i), 'pin');
+            assert.strictEqual(vaf.flushAudit().flushed, 0, 'rows were still pending after a full buffer');
+        } finally {
+            // These addresses lock out (6+ attempts per row would too on repeat);
+            // leave the shared block list clean for the next suite in the shard.
+            for (let i = 0; i < 200; i++) { try { vaf.clearBlocked('203.0.113.' + (100 + i)); } catch (e) { /* absent */ } }
+        }
     });
 
     await pin('V3 a block flushes its own context to the file', async () => {
@@ -164,12 +175,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         // FILE for the block's row rather than counting pending rows.
         const log = path.join(ROOT, '.audit.log');
         vaf.flushAudit();
-        for (let i = 0; i < 6; i++) vaf.recordFailedAttempt('203.0.113.250', 'pin');
-        const text = fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '';
-        const rows = text.trim().split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
-        const blockRow = rows.filter((r) => r.action === 'FAILED_ATTEMPT' && r.blocked === true).pop();
-        assert.ok(blockRow, 'the block row never reached the file (it was still buffered)');
-        assert.ok(blockRow.count > 5, 'the block row lost its count: ' + JSON.stringify(blockRow));
+        try {
+            for (let i = 0; i < 6; i++) vaf.recordFailedAttempt('203.0.113.250', 'pin');
+            const text = fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '';
+            const rows = text.trim().split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
+            const blockRow = rows.filter((r) => r.action === 'FAILED_ATTEMPT' && r.blocked === true).pop();
+            assert.ok(blockRow, 'the block row never reached the file (it was still buffered)');
+            assert.ok(blockRow.count > 5, 'the block row lost its count: ' + JSON.stringify(blockRow));
+        } finally {
+            try { vaf.clearBlocked('203.0.113.250'); } catch (e) { /* absent */ }
+        }
     });
 
     // ---- Round 304 (T1024): the remaining growth gaps -------------------

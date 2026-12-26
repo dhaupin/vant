@@ -37,6 +37,14 @@ function keyvals(name) {
     }
     return out;
 }
+function readJson(file, label) {
+    try {
+        return JSON.parse(fs.readFileSync(file, 'utf8'));
+    } catch (e) {
+        console.error('❌ refused: cannot read ' + label + ' ' + file + ' (' + e.message + ')');
+        process.exit(1);
+    }
+}
 
 const T = require(path.join(__dirname, '..', 'lib', 'traveler'));
 
@@ -74,7 +82,7 @@ function main() {
         let t = loadCurrent();
         const file = flag('file', null);
         if (file) {
-            const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+            const raw = readJson(file, 'packet');
             const v = T.verify(raw);
             if (!v.ok) { console.error('❌ refused at landing: ' + v.error); process.exit(1); }
             t = raw;
@@ -162,7 +170,7 @@ function main() {
     if (sub === 'verify') {
         let t = loadCurrent();
         const file = flag('file', null);
-        if (file) t = JSON.parse(fs.readFileSync(file, 'utf8'));
+        if (file) t = readJson(file, 'packet');
         if (!t) { console.error('❌ no current traveler (or pass --file).'); process.exit(1); }
         const v = T.verify(t);
         if (v.ok) { console.log('✅ verified: the address derives from the payload (' + t.id.slice(0, 16) + '…, seq=' + t.seq + ')'); }
@@ -205,7 +213,7 @@ function main() {
         let t = loadCurrent();
         const file = flag('file', null);
         if (file) {
-            const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+            const raw = readJson(file, 'packet');
             const lv = T.verify(raw);
             if (!lv.ok) { console.error('❌ refused at landing: ' + lv.error); process.exit(1); }
             t = raw;
@@ -235,7 +243,7 @@ function main() {
         let t = loadCurrent();
         const file = flag('file', null);
         if (file) {
-            const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+            const raw = readJson(file, 'packet');
             const lv = T.verify(raw);
             if (!lv.ok) { console.error('❌ refused at landing: ' + lv.error); process.exit(1); }
             t = raw;
@@ -244,9 +252,9 @@ function main() {
         const C = require(path.join(__dirname, '..', 'lib', 'carriers'));
         let stations = [];
         const stationsFile = flag('stations', null);
-        if (stationsFile) stations = JSON.parse(fs.readFileSync(stationsFile, 'utf8'));
+        if (stationsFile) stations = readJson(stationsFile, 'stations file');
         const templateFile = flag('template', null);
-        const template = templateFile ? JSON.parse(fs.readFileSync(templateFile, 'utf8')) : undefined;
+        const template = templateFile ? readJson(templateFile, 'template file') : undefined;
         // --stage by=..,op=..,part=.. (repeated); part may be a bare slot name
         for (let i = 0; i < args.length - 1; i++) {
             if (args[i] === '--stage') {
@@ -293,7 +301,7 @@ function main() {
                 if (k === 'seq') arrivals.push({ seq: parseInt(v, 10) });
             }
             if (args[i] === '--file') {
-                arrivals.push(JSON.parse(fs.readFileSync(args[i + 1], 'utf8')));
+                arrivals.push(readJson(args[i + 1], 'packet'));
             }
         }
         if (!arrivals.length) {

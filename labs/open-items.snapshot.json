@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "note": "Machine-visible open-item baseline for labs/TASKS.md + labs/MEM.md (pass-ledger lib/pass-ledger.js). ANY change to the census must update this file in the SAME commit as the ledger edit - a conscious act, never silent drift. Regenerate: npm run ledger:snapshot",
-  "stamped": "2026-12-20",
+  "stamped": "2026-12-26",
   "count": 14,
   "items": [
     {

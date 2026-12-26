@@ -40,7 +40,9 @@
  *   node scripts/security-update-gate.js --pr 123 --alert-state OPEN --apply
  *   node scripts/security-update-gate.js --json --pr 123 --alert-state OPEN
  *
- * Exit 0: a verdict was reached (ELIGIBLE, INELIGIBLE or AUTO-MERGE-UNAVAILABLE).
+ * Exit 0: a verdict was reached (ELIGIBLE, INELIGIBLE, AUTO-MERGE-UNAVAILABLE or
+ *         PR-GONE - the PR a finished run named no longer exists, so there is
+ *         nothing to gate).
  * Exit 1: the PR could not be read. Exit 2: usage. Exit 3: `--require-eligible`
  * and the verdict was not ELIGIBLE (the test harness uses this).
  */
@@ -161,7 +163,22 @@ function main() {
     try {
         data = readPr(repo, number);
     } catch (e) {
-        console.error('security-update-gate: cannot read PR ' + repo + '#' + number + ': ' + String((e && (e.stderr || e.message)) || e).split('\n')[0]);
+        const text = String((e && (e.stderr || e.message)) || e);
+        // (round 356, T1080-VANT-36QRM) A PR that VANISHED is not an error.
+        // Dependabot closes and recreates its security PRs, and the lane reads
+        // the PR number from a finished CI run - so a `workflow_run` can arrive
+        // for a number that no longer exists. Measured on main at 080d089: the
+        // lane went RED twice on `readPr` (404) with "Process completed with
+        // exit code 1", which puts a red check on the release commit for a PR
+        // that is already gone. Nothing to gate is a verdict (exit 0), the same
+        // way "AUTO-MERGE-UNAVAILABLE" is.
+        if (/404|410|Not Found|no pull requests found/i.test(text)) {
+            const gone = { repo, pr: Number(number), verdict: 'PR-GONE', why: 'the PR no longer exists, so there is nothing to gate', eligible: false, applied: false, note: 'nothing to do' };
+            if (json) console.log(JSON.stringify(gone, null, 2));
+            else console.log('security-update-gate: ' + repo + '#' + gone.pr + ' - ' + gone.verdict + '\n  ' + gone.why);
+            process.exit(0);
+        }
+        console.error('security-update-gate: cannot read PR ' + repo + '#' + number + ': ' + text.split('\n')[0]);
         process.exit(1);
     }
 

@@ -39,6 +39,8 @@ Enabling or disabling a non-core tool writes `tool:tier:enable` / `tool:tier:dis
 
 **Boundary.** The MCP HTTP door (`/mcp/exec`, `/mcp/tools`, `/tools`), the one-shot stdio lane (`bin/mcp.js`), and the REST-face `/mcp/exec` route (`lib/api.js` `startMCP`) all apply the tier gate. The stdio lane returns the `not found` result for a hidden tool and JSON-RPC `-32601` for an unknown method. In-process `mcp.execute()` stays whole for the CLI, the agent crew and the test suites.
 
+The REST-face `/mcp/exec` route (`api.startMCP`) also enforces `mcp.requireKey` with the shared API key only (`x-api-key` or `Authorization: Bearer`); identity tokens (`vguest_...`, `vopcap_...`, `vant_...`) are refused there with `401` because that face has no guest role, seat allowlist, or RLS subject binding. The MCP door accepts valid identity tokens with their limits. On every face `vant_call` is one hop only: a nested `vant_call` is refused with `MCP_INPUT_INVALID`, and the handoff re-runs the guest gate.
+
 **Guest labels.** `/tools` and `/mcp/tools` include each tool's door guest classification as `guestClass` (`read`, `write`, or `admin`) from `lib/guests.classifyTool`. Operator-seat tokens also add `allowed: true/false`. Non-operator dashboard panels treat only `guestClass: "read"` tools as usable reads and gate write-class reads behind the operator seat.
 
 **Workbench reads.** The `/workbench` dashboard page builds task trees from `vant_audit_list` work rows, joins `agent_list` for per-task agent seats, and reads `vant_list_branches`, `vant_branch_is_dirty`, `vant_branch_changed_brains`, and `vant_sync_status` for branch, changed-brain-file, and sync cards (the pod reports a provider count, not provider details). Pull request cards stay explicitly unavailable because this pod exposes no PR tool; the page invents no branch, diff, or PR state.
@@ -1347,7 +1349,7 @@ Every published tool (except those documented fully in the sections above) as a 
 | vant_sync | - | Read sync provider status (same result as vant_sync_status; does not push or pull) |
 | vant_sync_pullAny | force | Pull from any available provider (refuses a remote history rewrite unless force) |
 | vant_sync_pushAll | message, force | Push to all sync providers (fast-forward only; force accepts an unseen/rewritten remote tip) |
-| vant_sync_rebase | provider | Rebase stale provider |
+| vant_sync_rebase | provider, force | Rebase stale provider (force accepts a rewritten remote tip) |
 | vant_sync_status | - | Get sync status across providers |
 
 **teams**:

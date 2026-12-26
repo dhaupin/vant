@@ -280,9 +280,26 @@ async function callReadTool(
       body: JSON.stringify({ tool: query.tool, args: query.args }),
       timeout: EGRESS.timeoutMs,
       retries: EGRESS.retries,
+      // A pod 3xx is a redirect detour, never followed: it could change
+      // origin or path while the bearer token is attached to the request.
+      redirect: "manual",
     });
   } catch {
     return fail(502, CODES.UNREACHABLE, "The pod did not answer the evidence query.", "upstream");
+  }
+
+  if (res.status >= 300 && res.status < 400) {
+    try {
+      await res.body?.cancel();
+    } catch {
+      // redirect answer has no readable body
+    }
+    return fail(
+      502,
+      CODES.UPSTREAM_ERROR,
+      "The pod answered the evidence query with a redirect. The adapter does not follow redirects.",
+      "upstream",
+    );
   }
 
   const reading = await readCappedText(res, EGRESS.maxResponseBytes);

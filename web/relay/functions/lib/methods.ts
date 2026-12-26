@@ -9,12 +9,24 @@ export function methods(
     allow: string,
 ): Handler {
     return (context) => {
-        const handler = handlers[context.request.method];
-        if (handler) return handler(context);
+        // Own-property lookup only: method names like `constructor`, `toString`,
+        // or `__proto__` are valid HTTP tokens and must not resolve inherited
+        // Object.prototype members as handlers.
+        const method = context.request.method;
+        const handler = Object.prototype.hasOwnProperty.call(handlers, method)
+            ? handlers[method]
+            : undefined;
+        if (typeof handler === "function") return handler(context);
         return Promise.resolve(
             new Response(JSON.stringify({ error: "E_METHOD_NOT_ALLOWED", allow }), {
                 status: 405,
-                headers: { "Content-Type": "application/json", Allow: allow },
+                headers: {
+                    "Content-Type": "application/json",
+                    Allow: allow,
+                    "X-Content-Type-Options": "nosniff",
+                    "Referrer-Policy": "no-referrer",
+                    "Cache-Control": "no-store",
+                },
             }),
         );
     };
