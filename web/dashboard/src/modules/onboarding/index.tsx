@@ -357,6 +357,21 @@ function DirectDoorStep() {
         <span className="font-mono text-ink">vant headless</span> command starts
         the MCP door and a health-only REST listener on port 3456.
       </p>
+      <p className="mt-2 text-xs text-ink-soft">
+        No pod yet? Install Vant with{" "}
+        <span className="font-mono text-ink">npm install -g vant-os</span>, or pull{" "}
+        <span className="font-mono text-ink">dhaupin/vant:0.8.6</span> from Docker Hub.
+        See the{" "}
+        <a
+          href="https://vant.creadev.org/install"
+          target="_blank"
+          rel="noopener"
+          className="text-accent underline"
+        >
+          install guide
+        </a>{" "}
+        for setup steps.
+      </p>
       <CommandBlock command="vant mcp" />
       <div className="mt-3">
         <FieldLabel

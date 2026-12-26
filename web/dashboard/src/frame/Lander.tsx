@@ -108,12 +108,28 @@ export function Lander() {
           New to Vant? Start at the{" "}
           <a href="https://vant.creadev.org" rel="noopener" target="_blank" className="underline hover:text-ink">
             Vant home page
-          </a>{" "}
-          or open the{" "}
+          </a>
+          , open the{" "}
           <a href="https://docs.creadev.org/vant" rel="noopener" target="_blank" className="underline hover:text-ink">
             docs
           </a>
-          .
+          , or install the{" "}
+          <a href="https://www.npmjs.com/package/vant-os" rel="noopener" target="_blank" className="underline hover:text-ink">
+            npm package
+          </a>
+          . Made by{" "}
+          <a href="https://creadev.org" rel="noopener" target="_blank" className="underline hover:text-ink">
+            Creadev.org
+          </a>
+          . Read the{" "}
+          <a href="/terms" className="underline hover:text-ink">
+            Terms
+          </a>{" "}
+          and{" "}
+          <a href="/privacy" className="underline hover:text-ink">
+            Privacy
+          </a>{" "}
+          pages.
         </div>
       </footer>
 
@@ -154,8 +170,8 @@ function BuiltInGloss() {
       </h1>
       <p className="mt-2 max-w-2xl text-sm text-ink-soft">
         Sign in to see your running Vant pod at a glance: sessions, crews,
-        packets, and records. When signed out, only this page shows, plus any
-        text you add in settings.
+        packets, and records. When signed out, you can read this page, the
+        Connect page, and the legal pages, plus any text you add in settings.
       </p>
       <div className="mt-8 grid gap-3 sm:grid-cols-3">
         <div className="rounded-lg border border-line bg-surface p-4">
@@ -180,8 +196,8 @@ function BuiltInGloss() {
       <p className="mt-6 max-w-2xl text-xs text-ink-soft">
         Access comes from a running Vant pod. Ask the pod owner for a guest token,
         then follow the setup steps on the{" "}
-        <AppLink to="/onboarding">Connect page</AppLink> — no account needed for a
-        tab-only seat. Admins can also use a short-lived operator seat. New here?
+        <AppLink to="/onboarding">Connect page</AppLink>. No account is needed for
+        a tab-only seat. Admins can also use a short-lived operator seat. New here?
         Start with the links below.
       </p>
     </div>

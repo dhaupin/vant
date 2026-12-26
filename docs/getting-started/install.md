@@ -21,7 +21,7 @@ Get Vant up and running in minutes. Choose your preferred method:
 
 ## From npm
 
-Install Vant from npm as `vant-os`. The package installs the `vant` command. The npm package named `vant` is an unrelated Vue UI library; do not install that one.
+Install Vant from npm as [`vant-os`](https://www.npmjs.com/package/vant-os). The package installs the `vant` command. The npm package named `vant` is an unrelated Vue UI library; do not install that one.
 
 ```bash
 npm install -g vant-os

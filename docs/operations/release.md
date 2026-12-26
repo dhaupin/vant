@@ -31,14 +31,14 @@ A release runs under the owner's credentials at four points, and no agent can su
 
 - An npm account with 2FA that may claim the `vant-os` name. Gate: `npm whoami` prints the account.
 - The first publish of a brand-new package name, done by hand from the promoted tree. npm's OIDC trusted publishing cannot bootstrap a name the registry has never seen, so there is no automated first cut.
-- The two promotion PRs and the tag push.
+- The promotion PR, the `main` fast-forward push, and the tag push.
 - Docker Hub credentials for the push job (`DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` repository secrets) and the `docker-release` environment with required reviewers (Settings, Environments). A push to Docker Hub waits behind that approval.
 
 `package.json` holds the version the owner rules on, and `release.yml`'s `MANUAL_FIRST_VERSION` names the same string. While they match, the lane deliberately never pushes to npm: 0.8.6 is a hand publish, and the tag goes up afterwards so `already-served` carries the lane straight into `verify`.
 
 ## The ordered cut
 
-### 1. Promote `axolotl` into `staging`, then `main`
+### 1. Promote `axolotl` into `staging`, then fast-forward `main`
 
 `axolotl` is where batch passes land. Nothing ships from it. Read the queue before merging anything (`npm run queue`), because two open PRs can touch the same files.
 
@@ -47,12 +47,19 @@ git checkout -b promote/axolotl-to-staging origin/axolotl
 git merge origin/staging        # resolve manifests first: higher version wins
 git merge origin/main           # main moves independently - check it first
 git push -u origin promote/axolotl-to-staging
-gh pr create --base staging --head promote/axolotl-to-staging   # merge commit
+gh pr create --base staging --head promote/axolotl-to-staging --label promotion   # merge commit
 ```
 
-Repeat the same shape from `staging` into `main`. After a merge-commit promotion the two branches drift by one, so the fast-forward back is a required step, not a repair: `.github/workflows/staging-ff-sync.yml` performs it on every push to `main`, and `git push origin origin/main:staging` is the manual fallback.
+The `promotion` label satisfies the cadence gate, which accepts a PR into `staging` only when its head is `main` or it carries that label. Once the promotion PR is green and merged, fast-forward `main` to the merged `staging` commit:
 
-Gate: the `test` workflow is green on `axolotl` and on both promotion PRs. Promotion is never a fast-forward in both directions at once, so a clean merge is the proof, not a clean push.
+```bash
+git fetch origin
+git push origin origin/staging:main
+```
+
+Do not open a PR into `main`: the cadence gate refuses `main` as a PR base, because a PR there skips the integration lane. After the `staging` to `main` fast-forward, `.github/workflows/staging-ff-sync.yml` keeps `staging` at `main`; the manual fallback is `git push origin origin/main:staging`.
+
+Gate: the `test` workflow is green on `axolotl`, on the promotion PR, and on `main` after the fast-forward.
 
 ### 2. Verify the promoted tree locally
 

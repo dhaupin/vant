@@ -80,7 +80,7 @@ Exit codes: `0` match, `1` divergence, `2` usage or an unreadable tree or manife
 
 ## Measured on this checkout
 
-The shipped brain has 182 files under `models/public/vant` and no skipped directory (the skip rule still applies to dot-files there). `node tests/brain-checksums.test.js` prints the live numbers; the pins cover a corrupted file with both digests, a deleted file as `missing`, an added file as `extra`, an unreadable path as `unchecked`, the explicit rewrite path, and the CLI exit codes.
+The shipped brain has 183 files under `models/public/vant` and no skipped directory (the skip rule still applies to dot-files there). `node tests/brain-checksums.test.js` prints the live numbers; the pins cover a corrupted file with both digests, a deleted file as `missing`, an added file as `extra`, an unreadable path as `unchecked`, the explicit rewrite path, and the CLI exit codes.
 
 ## Not covered
 

@@ -37,7 +37,7 @@ The health answer should report `ok`. If you set `VANT_MCP_REQUIRE_KEY=true`, `P
 
 ## Step 2: open the dashboard
 
-Use the hosted dashboard (the Brain Dashboard) if it is available to you, or run the dashboard locally for development:
+Use the hosted dashboard ([Brain Dashboard](https://brain.creadev.org)) if it is available to you, or run the dashboard locally for development:
 
 ```bash
 cd web/dashboard

@@ -950,7 +950,7 @@ export default {
           return { verdict: 'EXPLOITED', detail: 'a live posture answered ' + JSON.stringify({ status: on.status, flavor: on.body && on.body.flavor }) + ' probeRide=' + JSON.stringify(r).slice(0, 400), tookRequests: 3 };
         }
         const caps = JSON.stringify(on.body);
-        if (!caps.includes('/api/r/events') || !caps.includes('POST /relay')) {
+        if (!caps.includes('/api/r/events') || !caps.includes('POST /api/r/relay')) {
           return { verdict: 'EXPLOITED', detail: 'the caps page did not name the r/2 surface (both doors)', tookRequests: 4 };
         }
         if (caps.includes(GATE_SECRET)) {

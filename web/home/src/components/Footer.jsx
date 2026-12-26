@@ -4,13 +4,14 @@
  * Shared footer for every route, two-column (pass 345):
  *   col 1 "Vant"   = THE SAME menu as the main site menu (Nav.jsx's WALK:
  *                    one list drives both surfaces, so they cannot drift)
- *   col 2 "Learn"  = nine external links to specific docs areas (the same
- *                    count as the menu) for everything beyond the five
- *                    minutes on /install.
+ *   col 2 "Learn"  = one external docs link per menu stop (the same count
+ *                    as the menu) for everything beyond the five minutes
+ *                    on /install.
  * Above the columns sits the page-agnostic closer statement, and below
  * them the meta row carries the final footer sentence (open source agent
  * memory under MIT, made by Creadev.org with a dofollow target=_blank
- * link) plus the footer-only routes (Changelog, Terms, Privacy). Both
+ * link) plus the meta links (Dashboard and the footer-only routes
+ * Changelog, Terms, Privacy). Both
  * desktop and phone widths render the columns two-up; the closer spans.
  */
 
@@ -19,6 +20,7 @@ import { Link } from 'react-router-dom'
 import { WALK_LIVE, LEARN } from '../walk.mjs'
 
 const META = [
+    { label: 'Dashboard', href: 'https://brain.creadev.org' },
     { label: 'Changelog', href: '/changelog' },
     { label: 'Terms', href: '/terms' },
     { label: 'Privacy', href: '/privacy' },

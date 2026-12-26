@@ -1,7 +1,8 @@
 import type { Handler } from "../../types";
 import {
-    FLAVORS, ROUTES, EDGE_ENV_KEYS, capsShape,
+    FLAVORS, EDGE_ENV_KEYS, capsShape,
 } from "../../lib/relay-contract.cjs";
+import { methods } from "../../lib/methods";
 
 /**
  * SOLO-relay flavor: GET /api/r/capabilities - the PUBLIC posture proof a
@@ -51,7 +52,7 @@ export const onRequestGet: Handler = async (context) => {
     const caps = capsShape(FLAVORS.SOLO, gateReady, {
         e2e: E2E_LAW,
         surface: [
-            `POST ${ROUTES.relay}`,
+            "POST /api/r/relay",
             "GET /api/r/events",
         ],
         events: "GET /api/r/events (SSE stream-through, R1: gated, byte-verbatim, blind)",
@@ -59,3 +60,5 @@ export const onRequestGet: Handler = async (context) => {
     });
     return json(200, caps, { "access-control-allow-origin": "*" });
 };
+
+export const onRequest: Handler = methods({ GET: onRequestGet }, "GET");

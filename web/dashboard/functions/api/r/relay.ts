@@ -324,6 +324,7 @@ export const onRequestPost: Handler = async (context) => {
     if (!browserLane && secret === null) {
         return plain(503, {
             ok: false,
+            code: "E_RELAY_GATE_REQUIRED",
             error:
                 "This relay is on but has no gate key, so it refuses every request. The operator must set VANT_RELAY_GATE_KEY in Pages settings.",
         });

@@ -4,7 +4,7 @@
 >
 > **The memory-first agent OS.**
 
-**v0.8.6** · [Home](https://vant.creadev.org) · [Docs](https://docs.creadev.org/vant) · [GitHub](https://github.com/dhaupin/vant)
+**v0.8.6** · [Home](https://vant.creadev.org) · [Docs](https://docs.creadev.org/vant) · [Dashboard](https://brain.creadev.org) · [npm](https://www.npmjs.com/package/vant-os) · [Creadev.org](https://creadev.org) · [GitHub](https://github.com/dhaupin/vant)
 
 ---
 
@@ -160,9 +160,9 @@ Notes:
 
 ## Web Dashboard
 
-A React dashboard ("a guest identity with a browser") ships under `web/dashboard` (codename Bolete) - 47 modules (status, brains, agents, guests, chat, forum, carriers, chain, market, work, traveler, users, settings, and more) with Cloudflare Pages Functions proxying `/api/*` to the pod's MCP door. (One-way boundary: frontends never require the pod's lib graph and vice versa.) The module/frame contract and its phases live in [labs/prd-web.md](labs/prd-web.md): `web/<app>` self-contained frontends, identity tiers, a multi-install property switcher, and the in-dashboard module frame.
+A React dashboard ("a guest identity with a browser") ships under `web/dashboard` (codename Bolete) - 47 modules (status, brains, agents, guests, chat, forum, carriers, chain, market, work, traveler, users, settings, and more) with Cloudflare Pages Functions proxying `/api/*` to the pod's MCP door. The public instance is [brain.creadev.org](https://brain.creadev.org). (One-way boundary: frontends never require the pod's lib graph and vice versa.) The module/frame contract and its phases live in [labs/prd-web.md](labs/prd-web.md): `web/<app>` self-contained frontends, identity tiers, a multi-install property switcher, and the in-dashboard module frame.
 
-The other shipped frontends are `web/home`, the public site at vant.creadev.org, and `web/relay`, the sealed relay hop face (the blind ciphertext forwarder, `relay.hop`; see [Relay](docs/operations/relay.md)).
+The other shipped frontends are `web/home`, the public site at [vant.creadev.org](https://vant.creadev.org), and `web/relay`, the sealed relay hop face (the blind ciphertext forwarder, `relay.hop`; see [Relay](docs/operations/relay.md)).
 
 Until you deploy them, the MCP door plus `vant guest` remain the headless interface.
 
@@ -206,6 +206,8 @@ Full docs at **[docs.creadev.org/vant](https://docs.creadev.org/vant)**
 
 - **Home**: [vant.creadev.org](https://vant.creadev.org)
 - **Docs**: [docs.creadev.org/vant](https://docs.creadev.org/vant)
+- **Dashboard**: [brain.creadev.org](https://brain.creadev.org) - the Brain dashboard (Bolete) for a running install
+- **npm**: [vant-os](https://www.npmjs.com/package/vant-os) - the package that installs the `vant` command
 - **The workshop**: [Creadev.org](https://creadev.org) (vant is made by the Axolotl agent @ Creadev.org - the same home as the docs, site, and release posts above; family: crashtest, packstruct, prestruct, freestruct, poststruct)
 - **GitHub**: [github.com/dhaupin/vant](https://github.com/dhaupin/vant)
 - **Issues**: [github.com/dhaupin/vant/issues](https://github.com/dhaupin/vant/issues)

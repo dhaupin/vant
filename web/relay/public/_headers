@@ -8,9 +8,10 @@
 # no nosniff and no referrer policy. It was the only frontend of the three
 # without one.
 #
-# The lander is a public page with no off-origin loads: src/ has no fetch,
-# no EventSource and no third-party script. The relay engine lives in
-# functions/, which is not covered by this file.
+# The lander is a public page with no off-origin loads: src/ fetches only the
+# same-origin /api/r/capabilities route, with no EventSource and no third-party
+# script. The relay engine lives in functions/, which is not covered by this
+# file.
 /*
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff

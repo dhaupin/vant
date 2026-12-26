@@ -43,6 +43,13 @@ export function Footer() {
           Vant Home
         </a>
         <a
+          href="https://www.npmjs.com/package/vant-os"
+          rel="noopener"
+          className="hover:underline"
+        >
+          npm
+        </a>
+        <a
           href="https://vant.creadev.org/status"
           rel="noopener"
           className="hover:underline"

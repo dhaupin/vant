@@ -11,8 +11,9 @@
  * floor only runs on a push to main.
  *
  * Pins:
- *   F1 a staged mirror importing a sibling `.ts` and a `.cjs` resolves (the
- *      loader's specifier rewrite, measured on the node running this suite)
+ *   F1 a staged mirror importing a sibling `.ts` (with or without the
+ *      extension) and a `.cjs` resolves (the loader's specifier rewrite,
+ *      measured on the node running this suite)
  *   F2 no suite spawns a child with `--experimental-strip-types`
  *   F3 no suite imports a `.ts` path directly; `tests/import-ts.js` is the door
  *
@@ -64,15 +65,18 @@ function suiteFiles() {
                 'exports.tag = (s) => "cjs:" + s;\n');
             fs.writeFileSync(path.join(dir, 'inner.ts'),
                 'export interface Tag { value: string }\nexport function wrap(t: Tag): string { return "<" + t.value + ">"; }\n');
+            fs.writeFileSync(path.join(dir, 'bare.ts'),
+                'export function bare(v: string): string { return "[" + v + "]"; }\n');
             fs.writeFileSync(path.join(dir, 'outer.ts'),
                 'import { wrap } from "./inner.ts";\n' +
+                'import { bare } from "./bare";\n' +
                 'import { tag } from "./helper.cjs";\n' +
-                'export function shout(v: string): string { return tag(wrap({ value: v })); }\n');
+                'export function shout(v: string): string { return tag(wrap({ value: bare(v) })); }\n');
 
             const staged = stageTypeScript(path.join(dir, 'outer.ts'));
             try {
                 const mod = await import(staged.url);
-                assert.strictEqual(mod.shout('x'), 'cjs:<x>');
+                assert.strictEqual(mod.shout('x'), 'cjs:<[x]>');
             } finally {
                 staged.cleanup();
             }

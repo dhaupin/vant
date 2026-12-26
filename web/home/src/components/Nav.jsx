@@ -6,8 +6,9 @@
  * flips data-theme on <html> and persists to localStorage.
  *
  * THE WALK (pass 342, trimmed in pass 344): the owner-directed tour lives
- * here as ONE ordered list (Home → Install → Brain → Security → Showcase →
- * Status → Releases → GitHub → Docs → Contact) that BOTH the menu and
+ * here as ONE ordered list (Home -> Install -> Brain -> Security -> Showcase ->
+ * Status -> Struct audit -> Ailments -> Releases -> GitHub -> Docs -> npm ->
+ * Contact) that BOTH the menu and
  * AppLayout's PageWalk read: the menu order and the walk order cannot
  * drift. Since pass 343 the Brain stop is INTERNAL (/brain, the marketing
  * page whose content links brain.creadev.org; see pages/Brain.jsx), so
@@ -21,9 +22,10 @@
  * organized IN SECTIONS like the dashboard's own nav (web/dashboard
  * SideNav: a registry with a section per item, tiny uppercase heads, items
  * under them, plus a drawer head and a close button; scrim click/Escape/
- * link tap close it). Bolete sections its 21 modules as observe/work/ops;
- * vant.creadev.org sections its destinations as
- * "Get going / The install / The family / More". Sections are
+ * link tap close it). Bolete sections its modules under five categories
+ * (observe, work, ops, missions, relay); vant.creadev.org sections its
+ * destinations as
+ * "Get going / The system / The family / More". Sections are
  * PRESENTATIONAL grouping only; the walk order stays WALK's order.
  */
 
@@ -54,12 +56,12 @@ const MENU_SECTIONS = [
         items: [WALK[0], WALK[1]],
     },
     {
-        head: 'The install',
+        head: 'The system',
         items: [WALK[2], WALK[3], WALK[4], WALK[5], WALK[6], WALK[7]],
     },
     {
         head: 'The family',
-        items: [WALK[8], WALK[9], WALK[10], WALK[11]],
+        items: [WALK[8], WALK[9], WALK[10], WALK[11], WALK[12]],
     },
     {
         head: 'More',

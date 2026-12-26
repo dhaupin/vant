@@ -285,6 +285,9 @@ Check your level at session start.
 
 - **Home**: [vant.creadev.org](https://vant.creadev.org)
 - **Docs**: [docs.creadev.org/vant](https://docs.creadev.org/vant)
+- **Dashboard**: [brain.creadev.org](https://brain.creadev.org)
+- **npm**: [vant-os](https://www.npmjs.com/package/vant-os)
+- **Creadev.org**: [creadev.org](https://creadev.org)
 - **GitHub**: [github.com/dhaupin/vant](https://github.com/dhaupin/vant)
 
 ### Docs TOC
@@ -4167,3 +4170,12 @@ Laws:
 - **A copy control is part of the command, not the layout.** The home terminal copy text walks all JSX children, because a span-wrapped `vant` binary was dropped and copied ` init`.
 - **Help markers stay siblings of form controls.** `FieldLabel` and `CheckboxLabel` render the help button beside the input and keep the label-to-control id link, so a label never nests a second button.
 - **Wall triage starts on the base.** A red suite can belong to the base or to checkout residue; run it alone on a clean base before editing.
+
+## Discovery: 2026-12-26 - relay edge methods, keyless codes, and surface links (T1079-VANT-PAWFR)
+
+The solo relay exported only `onRequestPost` / `onRequestGet`, so Pages answered a wrong method on `/api/r/*` with the SPA fallback HTML, and an enabled relay with no gate key answered 503 with prose only. `web/relay/functions/lib/methods.ts` now answers wrong methods with typed JSON 405 `E_METHOD_NOT_ALLOWED` and `Allow`; keyless 503s on solo hops, solo streams and dashboard-relay hops carry `code: "E_RELAY_GATE_REQUIRED"`. The dashboard-relay caps surface now lists the mounted route `POST /api/r/relay` (not the kit nickname `ROUTES.relay` = `/relay`), and both crashtest packs read the same string. The same pass linked the five product surfaces (home, docs, Brain dashboard, npm `vant-os`, Creadev.org) across the docs, home site, dashboard and relay page.
+
+Laws:
+- **A caps surface names the mounted route, not the contract nickname.** A client reads `surface` to find the edge route it can call; the kit's `ROUTES.relay` is `/relay` and matched neither the solo face nor the docs.
+- **A route fix carries its parity set.** Changing a relay surface string moves the dashboard caps, the solo caps, the `vant-dashboard` and `vant-relay` crashtest packs, and the relay README in one commit. A one-sided edit turns CI red.
+- **Read the live run before trusting the handler shape.** Driving the local stack showed the 200 SPA HTML on `GET /api/r/relay` and the untyped keyless 503; neither was visible in the unit tests before the probe.

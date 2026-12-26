@@ -854,7 +854,7 @@ vant build-test    # Build verification (cwd-independent)
 vant format-test   # format.js test suite (cwd-independent)
 ```
 
-`bin/test-core.js` still looks for a top-level `test/` directory, so its modes currently report no test files. The maintained sweep is `node tests/run-all.js` (`npm run sweep`), which runs the 883 suites under `tests/`.
+`bin/test-core.js` resolves the repo's `tests/` directory, so `vant test` runs its five smoke suites, `vant test core` runs the core set, and `vant test full` runs every `tests/*.test.js` file. The maintained sweep is `node tests/run-all.js` (`npm run sweep`), which runs the 891 suites under `tests/` with a per-suite timeout.
 
 Some dev tools are invoked with node directly rather than through the `vant` dispatcher:
 

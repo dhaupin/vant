@@ -40,7 +40,7 @@ import Changelog        from './pages/Changelog.jsx'
 
 // Client-navigation meta sync. The prerender bakes correct tags per route at
 // build time; this keeps title/og/canonical in step when the user navigates in
-// the SPA (template hook usePageMeta contract, minimized for five routes).
+// the SPA (template hook usePageMeta contract, kept in step with every route).
 const META = {
     '/':        { title: 'Vant - The memory-first agent OS', description: 'Vant is the memory-first agent OS: a brain of markdown memory files in your own repository, plus the transports, governance and runtime agents around it.' },
     '/install': { title: 'Install - Vant', description: 'Install Vant from npm as vant-os, pull the dhaupin/vant image from Docker Hub, or clone the repo. Node 20.19+, one command to start.' },

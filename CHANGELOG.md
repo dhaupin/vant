@@ -4,6 +4,26 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - product links everywhere and typed relay edge errors
+
+### Round 358: product links, preview review fixes, and typed relay edge errors (T1079-VANT-PAWFR)
+
+Readiness links and preview review:
+- Product links now cover every surface: Vant home, docs, the Brain dashboard, npm (`vant-os`), and Creadev.org in README, AGENTS.md, DEPLOY.md, the docs nav and footer, the home menu and footer, the dashboard footer, sidebar Sites list and lander, and the relay page.
+- Home: the drawer section "The install" is now "The system"; the walk gains an npm stop and a matching Learn link; the Ailments rows and their edge copies drop em dashes; Showcase says "The last card is ours"; stale comments are fixed.
+- Docs: the CLI reference describes what `vant test` runs now; the release guide promotes through `staging` and fast-forwards `main` (no PR into `main`); the clock and brain-file counts are refreshed; the install page links npm; the dashboard docs name brain.creadev.org.
+- Dashboard: the signed-out lander names the pages a visitor can read, links npm, Creadev.org, Terms and Privacy, and drops an em dash; the Connect page adds install guidance for npm and Docker.
+- Relay landing page: adds the five product links, the install command and a meta description; removes the unverified claim that brain.creadev.org is a primary relay; fixes the `_headers` comment about same-origin fetches.
+
+Relay edge:
+- `web/relay/functions/lib/methods.ts` dispatches every method on the solo relay routes. A wrong verb answers `405` JSON `E_METHOD_NOT_ALLOWED` with `Allow` instead of the SPA fallback HTML; `/api/r/relay` allows `POST`, `/api/r/capabilities` and `/api/r/events` allow `GET`.
+- A relay that is enabled without a gate key now carries `code: "E_RELAY_GATE_REQUIRED"` on the `503` from solo hops, solo streams and dashboard-relay hops.
+- The dashboard-relay capabilities surface names the mounted route `POST /api/r/relay`, matching the solo face and the runbook. The `vant-dashboard` and `vant-relay` crashtest packs read the same string.
+- The stream and 404 relay responses carry `x-content-type-options: nosniff` and `referrer-policy: no-referrer`, as the README states.
+- `scripts/pilot-two-relays.js` gives its child pods `VANT_TOOL_TIER=all`, so `npm run pilot:relay` passes with the default tool tier. The operator-seat comments now say the allowlist includes the Security page's bounded `vant_sudo_*` controls.
+
+Pins: `web/relay/test/capabilities.test.ts` (wrong methods answer 405 with `Allow`; enabled-without-key answers 503 `E_RELAY_GATE_REQUIRED` on hops and streams), `tests/relay-parity.test.js` (19/19), `web/home/test/walk.test.mjs` (npm stop and Learn row).
+
 ## [0.8.6] - the ledger that read as empty
 
 ### Round 355: a present-but-unreadable audit ledger reported "0 rows, BLIND, exit 0" (T1077-VANT-MT4K9)

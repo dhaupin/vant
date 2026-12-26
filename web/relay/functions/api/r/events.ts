@@ -6,6 +6,7 @@ import {
     isPrivateIp,
     isHardPrivateIp,
 } from "../../lib/relay-contract.cjs";
+import { methods } from "../../lib/methods";
 
 /**
  * SOLO-relay flavor: GET /api/r/events - the r/2 SSE stream-through
@@ -102,7 +103,7 @@ export const onRequestGet: Handler = async (context) => {
 
     // 1. posture
     if (!enabled(env)) {
-        return new Response(JSON.stringify({ error: "Not Found" }), { status: 404 });
+        return json(404, { error: "Not Found" });
     }
 
     // 2. key gate
@@ -110,6 +111,7 @@ export const onRequestGet: Handler = async (context) => {
     if (secret === null) {
         return json(503, {
             ok: false,
+            code: "E_RELAY_GATE_REQUIRED",
             error: "This relay is gated but has no gate secret set - it refuses all streams until the operator sets VANT_RELAY_GATE_KEY in Pages settings.",
         });
     }
@@ -204,6 +206,10 @@ export const onRequestGet: Handler = async (context) => {
             "content-type": up.headers.get("content-type") ?? "text/event-stream",
             "cache-control": "no-store",
             "x-relay-streamed": "r/2",
+            "x-content-type-options": "nosniff",
+            "referrer-policy": "no-referrer",
         },
     });
 };
+
+export const onRequest: Handler = methods({ GET: onRequestGet }, "GET");

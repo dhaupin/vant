@@ -38,7 +38,7 @@ describe('src/walk.mjs - the walk contract (one list, four surfaces)', () => {
     it('reads the tour in the owner order (#264 adds Struct audit, #260 adds Ailments)', () => {
         expect(WALK.map((s) => s.label)).toEqual([
             'Home', 'Install', 'Brain', 'Security', 'Showcase',
-            'Status', 'Struct audit', 'Ailments', 'Releases', 'GitHub', 'Docs', 'Contact',
+            'Status', 'Struct audit', 'Ailments', 'Releases', 'GitHub', 'Docs', 'npm', 'Contact',
         ])
     })
 
@@ -48,7 +48,7 @@ describe('src/walk.mjs - the walk contract (one list, four surfaces)', () => {
     })
 })
 
-describe('src/walk.mjs - the footer Learn contract (nine docs doors)', () => {
+describe('src/walk.mjs - the footer Learn contract (one docs door per menu stop)', () => {
     it('is the same count as the menu (the owner same-count rule)', () => {
         expect(LEARN.length).toBe(WALK.length)
     })
@@ -82,13 +82,13 @@ describe('hopChain - the menu-derived prev/next contract (externals ride along)'
         expect(fromAudit.externals).toEqual([])
         expect(fromAudit.internal.href).toBe('/ailments')
         const fwd = hopChain(WALK, ix('/ailments'), 1)
-        expect(fwd.externals.map((s) => s.label)).toEqual(['Releases', 'GitHub', 'Docs'])
+        expect(fwd.externals.map((s) => s.label)).toEqual(['Releases', 'GitHub', 'Docs', 'npm'])
         expect(fwd.internal.href).toBe('/contact')
     })
 
     it('collects the externals behind a prev hop too (Contact prev)', () => {
         const back = hopChain(WALK, ix('/contact'), -1)
-        expect(back.externals.map((s) => s.label)).toEqual(['Docs', 'GitHub', 'Releases'])
+        expect(back.externals.map((s) => s.label)).toEqual(['npm', 'Docs', 'GitHub', 'Releases'])
         expect(back.internal.href).toBe('/ailments')
     })
 
@@ -106,7 +106,7 @@ describe('hopChain - the menu-derived prev/next contract (externals ride along)'
         // full tour; WALK_LIVE is the same tour minus the unwired stop.
         expect(STATUS_LIVE).toBe(false)
         expect(WALK_LIVE).toEqual(WALK.filter((s) => s.href !== '/status'))
-        expect(WALK_LIVE.length).toBe(11)
+        expect(WALK_LIVE.length).toBe(12)
     })
 
     it('resolves gates by name the same VITE_<NAME>_LIVE way (future surfaces)', () => {

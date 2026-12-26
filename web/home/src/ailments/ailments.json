@@ -34,7 +34,7 @@
       "id": "AIL-2",
       "title": "state.json schema fault (corrupt content)",
       "severity": "actionable",
-      "meaning": "state.json exists but is unreadable or wrong-typed (truncated write, hand edit, partial file). This is a REAL fault and the runtime refuses loudly by design — restore the file from a backup, or remove it so a fresh default can be seeded.",
+      "meaning": "state.json exists but is unreadable or wrong-typed (truncated write, hand edit, partial file). This is a REAL fault and the runtime refuses loudly by design - restore the file from a backup, or remove it so a fresh default can be seeded.",
       "refs": [],
       "docs": null,
       "fixed_in": null,
@@ -42,20 +42,20 @@
       "re": "\\[brain\\] state\\.json schema fault(?![^\\n]*ENOENT)",
       "flags": "",
       "samples": [
-        "[brain] state.json schema fault — state.json is not valid JSON (refused: never reaches the runtime pointer)"
+        "[brain] state.json schema fault - state.json is not valid JSON (refused: never reaches the runtime pointer)"
       ]
     },
     {
       "id": "AIL-4",
       "title": "Starter brain seeded without asking",
       "severity": "nuisance",
-      "meaning": "A first `vant start` planted a starter brain (identity, goals, lessons, start) into models/private/<brain>/ of whatever directory you were standing in — no consent, location, or name ask. Nothing is broken and the files are yours to edit or delete; the consent ask is tracked at the linked issue.",
+      "meaning": "A first `vant start` planted a starter brain (identity, goals, lessons, start) into models/private/<brain>/ of whatever directory you were standing in - no consent, location, or name ask. Nothing is broken and the files are yours to edit or delete; the consent ask is tracked at the linked issue.",
       "refs": [
         257
       ],
       "docs": null,
       "fixed_in": null,
-      "note": "Surprise write, not corruption: delete the files or keep them — vant never re-seeds over an existing brain.",
+      "note": "Surprise write, not corruption: delete the files or keep them - vant never re-seeds over an existing brain.",
       "re": "Seeded starter brain: models/private/",
       "flags": "",
       "samples": [
@@ -90,8 +90,8 @@
       "re": "Install: (🌱 fresh|⏳ legacy|🧠 current)",
       "flags": "",
       "samples": [
-        "Install: 🌱 fresh — brain: 0 files",
-        "Install: 🧠 current — brain: 62 files"
+        "Install: 🌱 fresh - brain: 0 files",
+        "Install: 🧠 current - brain: 62 files"
       ]
     },
     {

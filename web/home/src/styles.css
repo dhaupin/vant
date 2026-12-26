@@ -84,8 +84,8 @@ nav.top { display: flex; align-items: center; justify-content: space-between; pa
 .brand:hover { text-decoration: none; }
 .brand-mark { width: 30px; height: 30px; border-radius: 8px; flex: none; background: var(--accent); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 1.05rem; letter-spacing: 0; }
 .top-links { display: flex; align-items: center; gap: 22px; font-size: 0.92rem; }
-/* the route set gained /changelog (pass 338): 10 links ride one line at
-   full desktop width, tightened further before the 780px mobile fold */
+/* the route links ride one line at full desktop width, tightened further
+   before the 780px mobile fold */
 @media (max-width: 1040px) { .top-links { gap: 14px; font-size: 0.88rem; } }
 .top-links a { color: var(--text-muted); }
 .top-links a:hover { color: var(--ink); text-decoration: none; }
@@ -106,7 +106,7 @@ nav.top { display: flex; align-items: center; justify-content: space-between; pa
 /* ---------- the bolete sidebar (pass 343) ---------- */
 /* The mobile menu is a full-height RIGHT drawer, structured in sections like
    the dashboard nav (bolete: observe/work/ops + Sites; here: Get going /
-   The install / The family / More). The menu icon stays on the right of
+   The system / The family / More). The menu icon stays on the right of
    the top bar; the drawer slides over the page with a scrim behind it.
    Scrim click, Escape, and link taps close it; body scroll locks while
    open. Sections are presentational; the walk order lives in Nav.jsx. */

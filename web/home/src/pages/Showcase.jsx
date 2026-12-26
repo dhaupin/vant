@@ -73,7 +73,7 @@ export default function Showcase() {
         <section>
             <div className="container">
                 <div className="sec-head"><span className="sec-idx">03</span><h1>Showcase</h1></div>
-                <p className="sub">Real Vant installs, real work. Each card below is a live deployment: what runs, what it solves, and the industry it ships in. The first one is ours, because somebody has to go first.</p>
+                <p className="sub">Real Vant installs, real work. Each card below is a live deployment: what runs, what it solves, and the industry it ships in. The last card is ours, because somebody has to go first.</p>
 
                 <div className="sc-grid">
                     {SHOWCASE.map((entry) => <ShowcaseCard key={entry.id} entry={entry} />)}

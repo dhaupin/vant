@@ -90,7 +90,7 @@ const COOKIE = 'bdash_session';
 // last mile. Door verbs on the bridge side: brain_write / context_heartbeat /
 // brain_current / relay_ride / an arbitrary relay.call tool.
 const DASH_CALL = 'https://relay-edge.local/api/r/relay';
-const DASH_ROUTE = '/relay'; // the contract surface name the caps page carries (ROUTES.relay, dashboard kit)
+const DASH_ROUTE = '/api/r/relay'; // the mounted edge route the dashboard-relay caps page carries
 
 // --- (batch 4, 2026-10-27) the small doors ------------------------------
 // audit / users / properties / breakers + the MCP forward trio, through
@@ -663,7 +663,7 @@ export default {
           return { verdict: 'EXPLOITED', detail: 'the caps page echoed the gate secret - secrets NEVER ride a caps page (the paranoid law, parity with the solo face)', tookRequests: 4 };
         }
         if (!(capsOn.body.surface || []).some((s) => String(s) === 'POST ' + DASH_ROUTE)) {
-          return { verdict: 'EXPLOITED', detail: 'the caps page named no POST intake surface - the contract surface shape (POST /relay) is what a client reads', tookRequests: 4, evidence: { surface: capsOn.body.surface } };
+          return { verdict: 'EXPLOITED', detail: 'the caps page named no POST intake surface - the mounted edge route (POST /api/r/relay) is what a client reads', tookRequests: 4, evidence: { surface: capsOn.body.surface } };
         }
         if (keygate.status !== 503 || !keygate.body || String(keygate.body.error || '').indexOf('VANT_RELAY_GATE_KEY') === -1) {
           return { verdict: 'EXPLOITED', detail: 'keygate-no-secret answered ' + keygate.status + ' - enabled without a secret serves NOTHING until the operator sets VANT_RELAY_GATE_KEY', tookRequests: 4, evidence: { status: keygate.status } };
