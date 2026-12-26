@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.8.6] - product links everywhere and typed relay edge errors
 
+### Round 359: the pod DNS guard no longer reads a public IPv6 tail as IPv4 (T1080-VANT-ZM623)
+
+`lib/network.js` `_embeddedIPv4()` decoded the last 32 bits of every IPv6 literal as `a.b.c.d`. A public AAAA answer was therefore judged by its low hextets: httpbin.org's `2600:1f18:2da1:d400:5c03:f07e:e0be:7edd` became `224.190.126.221` and the DNS guard refused the hop as multicast. The decoder now parses the full eight groups and returns an embedded IPv4 only for the prefixes that embed one: v4-mapped (`::ffff:0:0/96`), v4-compatible (`::/96`), v4-translated (`::ffff:0:0:0/96`) and NAT64 (`64:ff9b::/96`), with a hex or dotted tail. Public IPv6 addresses whose low bits spell an internal IPv4 (`2606:4700:4700::a00:1`, `...::7f00:1`, `...::a9fe:a9fe`) now pass; mapped/compatible/NAT64 loopback and metadata forms still refuse. `isPrivateLanIP()` keeps `::1` as LAN loopback.
+
+Pins: `tests/network-ipv6-guard.test.js` (P1-P7).
+
 ### Round 358: product links, preview review fixes, and typed relay edge errors (T1079-VANT-PAWFR)
 
 Readiness links and preview review:
