@@ -175,7 +175,7 @@ Testing the pod, relay and dashboard seams found five gaps:
 - Both relay hops read the whole upstream answer with `up.text()` and checked the 512 KiB cap afterwards, so a public target could make the edge buffer an unbounded answer. The solo and dashboard hops now read the answer under the byte cap and cancel the stream once it is crossed.
 
 Pins: `web/relay/test/edge-security.test.ts` (18 cases), `web/dashboard/test/relay-caps-cors.test.ts` (3 cases) and `web/dashboard/test/relay-response-cap.test.ts` (2 cases).
-### Round 359: the pod DNS guard no longer reads a public IPv6 tail as IPv4 (T1080-VANT-ZM623)
+### Round 359: the pod DNS guard no longer reads a public IPv6 tail as IPv4 (T1127-VANT-3RET3)
 
 `lib/network.js` `_embeddedIPv4()` decoded the last 32 bits of every IPv6 literal as `a.b.c.d`. A public AAAA answer was therefore judged by its low hextets: httpbin.org's `2600:1f18:2da1:d400:5c03:f07e:e0be:7edd` became `224.190.126.221` and the DNS guard refused the hop as multicast. The decoder now parses the full eight groups and returns an embedded IPv4 only for the prefixes that embed one: v4-mapped (`::ffff:0:0/96`), v4-compatible (`::/96`), v4-translated (`::ffff:0:0:0/96`) and NAT64 (`64:ff9b::/96`), with a hex or dotted tail. Public IPv6 addresses whose low bits spell an internal IPv4 (`2606:4700:4700::a00:1`, `...::7f00:1`, `...::a9fe:a9fe`) now pass; mapped/compatible/NAT64 loopback and metadata forms still refuse. `isPrivateLanIP()` keeps `::1` as LAN loopback.
 

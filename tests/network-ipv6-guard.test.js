@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Pod DNS guard IPv6 truth (T1080-VANT-ZM623)
+ * Pod DNS guard IPv6 truth (T1127-VANT-3RET3)
  *
  * `lib/network.js` `_embeddedIPv4()` read the last 32 bits of EVERY IPv6
  * literal as an IPv4 address. A public AAAA answer was thus judged by its low

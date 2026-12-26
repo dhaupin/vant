@@ -175,7 +175,7 @@
           ]
         },
         {
-          "name": "Round 359: the pod DNS guard no longer reads a public IPv6 tail as IPv4 (T1080-VANT-ZM623)",
+          "name": "Round 359: the pod DNS guard no longer reads a public IPv6 tail as IPv4 (T1127-VANT-3RET3)",
           "items": []
         },
         {
