@@ -24,6 +24,23 @@ Relay edge:
 
 Pins: `web/relay/test/capabilities.test.ts` (wrong methods answer 405 with `Allow`; enabled-without-key answers 503 `E_RELAY_GATE_REQUIRED` on hops and streams), `tests/relay-parity.test.js` (19/19), `web/home/test/walk.test.mjs` (npm stop and Learn row).
 
+## [0.8.6] - the lane that went red for a PR that was already gone
+
+### Round 356: a vanished dependabot PR failed the security auto-merge lane (T1080-VANT-36QRM)
+
+Measured on `main` at `080d089`, twice on the release commit:
+
+```
+dependabot security automerge   gate   failure
+   ✗ step: enable auto-merge for an eligible security update   (exit 1)
+```
+
+The gate's own exit table documents `0` for every VERDICT (`ELIGIBLE`, `INELIGIBLE`, `AUTO-MERGE-UNAVAILABLE`), so `1` could only come from `readPr` throwing. The lane learns its PR number from a FINISHED CI run, and Dependabot closes and recreates its security PRs - so a `workflow_run` can name a number that no longer exists. A 404 was answered as a hard failure, which puts a red check on the release commit for a PR that is already gone.
+
+Fixed: a `404`/`410` on the read is the verdict `PR-GONE` (exit 0, "nothing to gate"), the same shape as `AUTO-MERGE-UNAVAILABLE`. A `401` (bad credential) and a `5xx` still exit `1` - the fix must not turn every error green, and `G2`/`G5` pin that half.
+
+Pins: `tests/security-update-gate-cli.test.js` G1-G5 (a fake `gh` on `PATH` grades the real CLI's exit code; G1/G4 fail against the pre-fix script, G2/G3/G5 are the controls).
+
 ## [0.8.6] - the ledger that read as empty
 
 ### Round 355: a present-but-unreadable audit ledger reported "0 rows, BLIND, exit 0" (T1077-VANT-MT4K9)

@@ -4179,3 +4179,22 @@ Laws:
 - **A caps surface names the mounted route, not the contract nickname.** A client reads `surface` to find the edge route it can call; the kit's `ROUTES.relay` is `/relay` and matched neither the solo face nor the docs.
 - **A route fix carries its parity set.** Changing a relay surface string moves the dashboard caps, the solo caps, the `vant-dashboard` and `vant-relay` crashtest packs, and the relay README in one commit. A one-sided edit turns CI red.
 - **Read the live run before trusting the handler shape.** Driving the local stack showed the 200 SPA HTML on `GET /api/r/relay` and the untyped keyless 503; neither was visible in the unit tests before the probe.
+
+## Discovery: 2026-12-21 - Round 356 (the release lane went red for a PR that was already gone)
+
+Grabbing the release refs (`axolotl`/`staging`/`main` all `080d089`) and reading the tip's CI found the only red on `main`, twice, on the release commit:
+
+```
+dependabot security automerge   gate   failure
+   ✗ step: enable auto-merge for an eligible security update   (Process completed with exit code 1)
+```
+
+### The finding
+`scripts/security-update-gate.js` documents its exit table as `0` for EVERY verdict (`ELIGIBLE`, `INELIGIBLE`, `AUTO-MERGE-UNAVAILABLE`) and `1` only for "cannot read the PR". The lane learns its PR number from a FINISHED CI run (`workflow_run` -> `repos/.../runs/<id>/pull_requests`), and Dependabot closes and recreates its security PRs - so the number can name a PR that no longer exists. A `404` was answered as a hard failure: a red check on the release commit, for a PR that is already gone, with the message "Process completed with exit code 1" and no reason.
+
+Fix: `404`/`410` on the read is the verdict `PR-GONE` (exit 0, "nothing to gate"); `401` and `5xx` still exit `1`. The distinction is the whole point - "no such PR" is a fact about the queue, "bad credentials" is a fact about the lane.
+
+### Laws learned
+- **A lane keyed on a number from an EARLIER event must tolerate that number being reused or closed.** `workflow_run` payloads are snapshots; the world moves between the run and the reconcile. Treat "gone" as a verdict, never an error - the same rule as `E_NOT_FOUND` mapping to 404 rather than 500.
+- **Grade a CLI gate with a fake `gh` on `PATH`.** The pins (`tests/security-update-gate-cli.test.js`) put a shell script named `gh` first on `PATH` and select the answer by PR number, so the REAL exit-code path runs with no network and no token. Two traps met while writing it: a `case` statement matches the FIRST pattern, so `*pulls/777/files*` must precede `*pulls/777*` (otherwise the files call returns the PR object and `classify` throws on `.map`), and a minimal PR fixture must carry `base.ref` + `labels` or `classify` throws at its own line 80 - which reads as "the control case is broken" rather than "the fixture is thin".
+- **A release commit deserves a CI read, not just a green wall in your head.** The local wall says nothing about the six lanes that only run on `main` (`dependabot security automerge` is one of them). Two anonymous API calls - `/actions/runs?per_page=8` then `/actions/runs/<id>/jobs` - name the failing lane and step without a token.
