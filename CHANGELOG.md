@@ -10,7 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - `check-web-headers` discovers any `web/<app>` shell, requires the `/*` HTML rule, parses unquoted/token-list SRI attributes and null-prototype blocks; `check-package-posture` normalizes `./` and backslash entries; `check-docs-certification` fails closed on empty sections/tables and own-property param names; `check-docs-nav` reads CRLF frontmatter; `check-changelog-parity` verifies in a temp tree never rewriting committed JSON; `repro-build` and `audit-packs-gate` give child calls deadlines.
 - CI repair: the dashboard crashtest harness defaults JSON bodies to `application/json` so the mutation guard exercises handlers, the runtime fs baseline shrinks to 674 calls, tool tiers are 15 core / 253 extended / 86 admin, and stale source-string pins are updated.
-- Follow-up CI repair: threat-model citations follow the moved lines; `bin/help.js` hydrates config for its one advisory; VAF block suites clear their blocks for the next shard suite; mutation pins track the attributable-verified taint rule with a T15 pin; pod/kit `fec0::/10` parity waits for the base crashtest row to move.
+- Follow-up CI repair: threat-model citations follow the moved lines; `bin/help.js` hydrates config for its one advisory; VAF block suites clear their blocks for the next shard suite; mutation pins track the attributable-verified taint rule with a T15 pin; pod/kit `fec0::/10` parity waits for the base crashtest row to move; the adversarial row map classifies the 40 newly changed lib modules and five touched gap modules (four new pack rows, audited no-row annotations citing the harden pins).
 
 Pins: `tests/harden-scripts-gates.test.js`.
 
