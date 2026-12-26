@@ -9,8 +9,12 @@ export function methods(
   allow: string,
 ): Handler {
   return (context) => {
-    const handler = handlers[context.request.method];
-    if (handler) return handler(context);
+    const method = context.request.method;
+    // Own-property lookup only: an arbitrary HTTP method token such as
+    // "constructor" or "toString" must not resolve Object.prototype and be
+    // called as a handler (it returns a non-Response or throws).
+    const handler = Object.prototype.hasOwnProperty.call(handlers, method) ? handlers[method] : undefined;
+    if (typeof handler === "function") return handler(context);
     return Promise.resolve(
       new Response(JSON.stringify({ error: "E_METHOD_NOT_ALLOWED", allow }), {
         status: 405,

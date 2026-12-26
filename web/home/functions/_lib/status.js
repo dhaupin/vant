@@ -27,6 +27,8 @@ import {
 } from './status-math.js'
 
 const SWEEP_STALE_SECONDS_DEFAULT = 600
+const SWEEP_CLAIM_KEY = 'sweep_claim'
+const SWEEP_CLAIM_STALE_MS = 120000
 const PROBE_TIMEOUT_MS = 10000
 const HISTORY_DAYS = 35
 const MONITOR_SELF_STALE_SECONDS = 6 * 3600
@@ -51,7 +53,7 @@ function hijack(signalController) {
 async function probeEndpoint(endpoint) {
     const started = Date.now()
     const controller = new AbortController()
-    setTimeout(hijack(controller), PROBE_TIMEOUT_MS)
+    const timeout = setTimeout(hijack(controller), PROBE_TIMEOUT_MS)
     let ok = false
     let state = 'down'
     let detail = ''
@@ -112,6 +114,8 @@ async function probeEndpoint(endpoint) {
             detail: String((e && (e.reason || e.message)) || 'fetch failed').slice(0, 160),
             latencyMs: latency,
         }
+    } finally {
+        clearTimeout(timeout)
     }
 }
 
@@ -307,15 +311,54 @@ async function clearAlert(db) {
 /* ============================== SUMMARY ============================== */
 
 /**
- * Run a sweep only when the throttle says the data is cold.
+ * Atomically claim the sweep slot in D1. A claim older than
+ * SWEEP_CLAIM_STALE_MS is treated as abandoned (for example an isolate
+ * died mid-sweep) and may be taken over.
+ */
+async function claimSweep(db, claimAt) {
+    const cutoff = new Date(Date.parse(claimAt) - SWEEP_CLAIM_STALE_MS).toISOString()
+    const res = await db.prepare(
+        `INSERT INTO status_meta (key, value) VALUES (?, ?)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value
+         WHERE status_meta.value < ?`
+    ).bind(SWEEP_CLAIM_KEY, claimAt, cutoff).run()
+    return !!(res && res.meta && Number(res.meta.changes) > 0)
+}
+
+async function releaseSweepClaim(db, claimAt) {
+    try {
+        await db.prepare('DELETE FROM status_meta WHERE key = ? AND value = ?')
+            .bind(SWEEP_CLAIM_KEY, claimAt).run()
+    } catch (e) {
+        // The claim expires on its own if this release fails.
+    }
+}
+
+/**
+ * Run a sweep only when the throttle says the data is cold. Concurrent cold
+ * callers race for one D1 claim, so only one of them probes and the others
+ * return immediately (no overlapping sweeps, no duplicate checks).
  */
 async function maybeSweep(env, db) {
     const stale = Number(env.STATUS_SWEEP_SECONDS || '') || SWEEP_STALE_SECONDS_DEFAULT
+    const fresh = (at) => Number.isFinite(at) && (Date.now() - at) / 1000 < stale
     const last = await getMeta(db, 'last_sweep')
     const lastAt = last ? Date.parse(last) : 0
-    const fresh = Number.isFinite(lastAt) && (Date.now() - lastAt) / 1000 < stale
-    if (fresh) return { ran: false }
-    return { ran: true, ...(await runSweep(db, { force: true })) }
+    if (fresh(lastAt)) return { ran: false }
+    const claimAt = new Date().toISOString()
+    if (!(await claimSweep(db, claimAt))) {
+        return { ran: false, coalesced: true }
+    }
+    try {
+        // A sweep that finished between the first read and the claim leaves
+        // last_sweep fresh, so this caller skips instead of sweeping again.
+        const latest = await getMeta(db, 'last_sweep')
+        const latestAt = latest ? Date.parse(latest) : 0
+        if (fresh(latestAt)) return { ran: false }
+        return { ran: true, ...(await runSweep(db, { force: true })) }
+    } finally {
+        await releaseSweepClaim(db, claimAt)
+    }
 }
 
 /**

@@ -65,3 +65,67 @@ describe("relay intake: an earlier refused door call is never masked", () => {
     expect(ack.reply.answer).toEqual({ result: { ok: true } });
   });
 });
+
+describe("relay intake: a broken or oversized pod answer is a typed ack", () => {
+  it("a pod 200 whose body stream errors answers ok:false UPST instead of rejecting", async () => {
+    vi.stubGlobal("fetch", async () => new Response(new ReadableStream<Uint8Array>({
+      start(controller) { controller.error(new Error("socket reset at internal pod")); },
+    }), { status: 200, headers: { "content-type": "application/json" } }));
+    const res = await onRequestPost(ctx(sync([{ name: "a.md", content: "x" }])));
+    expect(res.status).toBe(200);
+    const ack = (await res.json()) as { reply?: { ok?: boolean; code?: string; error?: string } };
+    expect(ack.reply?.ok).toBe(false);
+    expect(ack.reply?.code).toBe("E_RELAY_UPST");
+    expect(ack.reply?.error ?? "").not.toContain("socket reset");
+  });
+
+  it("a pod answer over 1 MiB is refused typed and the stream is cancelled", async () => {
+    let pulls = 0;
+    let cancelled = false;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulls += 1;
+        if (pulls <= 8) controller.enqueue(new Uint8Array(600_000).fill(97));
+        else controller.close();
+      },
+      cancel() { cancelled = true; },
+    });
+    vi.stubGlobal("fetch", async () => new Response(stream, { status: 200 }));
+    const res = await onRequestPost(ctx(sync([{ name: "a.md", content: "x" }])));
+    const ack = (await res.json()) as { reply?: { ok?: boolean; code?: string; error?: string } };
+    expect(ack.reply?.ok).toBe(false);
+    expect(ack.reply?.code).toBe("E_RELAY_UPST");
+    expect(ack.reply?.error ?? "").toMatch(/size cap/i);
+    // eight chunks + close would be needed to drain the answer
+    expect(pulls).toBeLessThan(6);
+    expect(cancelled).toBe(true);
+  });
+});
+
+describe("relay intake: malformed relay.sync entries are a typed ack", () => {
+  it("a null or shape-bent entry refuses NEEDS_ENVELOPE before any door call", async () => {
+    const payloads = [
+      { entries: [null] },
+      { entries: [{ name: "a.md", content: "x" }, null] },
+      { name: "a.md", content: "x", entries: [null] },
+      { entries: [{ name: "a.md" }] },
+    ];
+    for (const payload of payloads) {
+      const fetchSpy = vi.fn();
+      vi.stubGlobal("fetch", fetchSpy);
+      const res = await onRequestPost(ctx({
+        event: "relay.sync",
+        from: "bolete-browser",
+        ts: Date.now(),
+        nonce: "n1",
+        payload,
+        v: { major: 2 },
+      }));
+      expect(res.status).toBe(200);
+      const ack = (await res.json()) as { reply?: { ok?: boolean; code?: string } };
+      expect(ack.reply?.ok, JSON.stringify(payload)).toBe(false);
+      expect(ack.reply?.code, JSON.stringify(payload)).toBe("E_RELAY_NEEDS_ENVELOPE");
+      expect(fetchSpy, JSON.stringify(payload)).not.toHaveBeenCalled();
+    }
+  });
+});

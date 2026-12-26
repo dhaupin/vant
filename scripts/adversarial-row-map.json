@@ -260,6 +260,11 @@
     },
     "lib/habitat.js": {
       "class": "authz",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 habitat RLS and guest authority hardening; no shipped pack names this module; pinned by tests/harden-authz.test.js and tests/harden-pod-core-review.test.js"
+      },
       "gap": {
         "why": "workspace tokens and mode checks have no attack row"
       }
@@ -479,9 +484,12 @@
     },
     "lib/remote-transport.js": {
       "class": "transport",
-      "gap": {
-        "why": "remote provider transport has no attack row"
-      }
+      "rows": [
+        {
+          "pack": "vant-spine",
+          "attack": "provider-deferral-retry-only"
+        }
+      ]
     },
     "lib/remote.js": {
       "class": "transport",
@@ -500,6 +508,11 @@
     },
     "lib/restore-verify.js": {
       "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 restore verification reader hardening; no shipped pack names this module; pinned by tests/harden-backup-crypto.test.js"
+      },
       "gap": {
         "why": "restore verification has no attack row"
       }
@@ -541,6 +554,11 @@
     },
     "lib/schema.js": {
       "class": "parsing",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 schema validation hardening; no shipped pack names this module; pinned by tests/harden-authz.test.js and tests/harden-misc-lib.test.js"
+      },
       "gap": {
         "why": "schema validation has no attack row"
       }
@@ -589,6 +607,11 @@
     },
     "lib/shell.js": {
       "class": "authz",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 shell command validator hardening; no shipped pack names this module; pinned by tests/harden-misc-lib.test.js and tests/harden-scripts-gates.test.js"
+      },
       "gap": {
         "why": "the shell command validator has no attack row"
       }
@@ -819,7 +842,7 @@
       "noRow": {
         "reviewedBy": "agent-safety",
         "at": "2026-12-21",
-        "why": "no shipped pack attacks the legal text lookup; the module reads one markdown file and returns coded objects. T1057 pins the input half: a hostile section label answers VALIDATION_FAILED instead of a raw RegExp throw, the label is escaped (data, never a pattern), and the section boundary no longer collides (\u00a71 must not match \u00a710) - tests/validator-input-truth.test.js L1-L5"
+        "why": "no shipped pack attacks the legal text lookup; the module reads one markdown file and returns coded objects. T1057 pins the input half: a hostile section label answers VALIDATION_FAILED instead of a raw RegExp throw, the label is escaped (data, never a pattern), and the section boundary no longer collides (§1 must not match §10) - tests/validator-input-truth.test.js L1-L5"
       }
     },
     "lib/stone-secrets.js": {
@@ -836,6 +859,329 @@
         "reviewedBy": "agent-safety",
         "at": "2026-12-21",
         "why": "a pure vocabulary (frozen READ_OPS/WRITE_OPS + classify). No pack attacks a string list; the verdict surfaces that consume it are the surfaces, and round 9 already has a crashtest home (packs/public/vant-verdict-surfaces). T1059 pins the shared decisions and keeps a third copy from appearing: tests/vocabulary-drift.test.js V1-V6"
+      }
+    },
+    "lib/anomaly.js": {
+      "class": "parsing",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 anomaly signal hardening; no shipped pack names this module; pinned by tests/harden-runtime.test.js and tests/anomaly.test.js"
+      }
+    },
+    "lib/citations.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 citation provenance traversal guard; no shipped pack names this module; pinned by tests/harden-brain.test.js"
+      }
+    },
+    "lib/connectors/base.js": {
+      "class": "parsing",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 connector hardening (output caps, redirect refusal, URL segments); no shipped pack names this connector; pinned by tests/harden-connectors.test.js"
+      }
+    },
+    "lib/connectors/crewai.js": {
+      "class": "parsing",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 connector hardening (output caps, redirect refusal, URL segments); no shipped pack names this connector; pinned by tests/harden-connectors.test.js"
+      }
+    },
+    "lib/connectors/gitea.js": {
+      "class": "transport",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 connector hardening (output caps, redirect refusal, URL segments); no shipped pack names this connector; pinned by tests/harden-connectors.test.js"
+      }
+    },
+    "lib/connectors/github.js": {
+      "class": "transport",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 connector hardening (output caps, redirect refusal, URL segments); no shipped pack names this connector; pinned by tests/harden-connectors.test.js"
+      }
+    },
+    "lib/connectors/go.js": {
+      "class": "parsing",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 connector hardening (output caps, redirect refusal, URL segments); no shipped pack names this connector; pinned by tests/harden-connectors.test.js"
+      }
+    },
+    "lib/connectors/julia.js": {
+      "class": "parsing",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 connector hardening (output caps, redirect refusal, URL segments); no shipped pack names this connector; pinned by tests/harden-connectors.test.js"
+      }
+    },
+    "lib/connectors/php.js": {
+      "class": "parsing",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 connector hardening (output caps, redirect refusal, URL segments); no shipped pack names this connector; pinned by tests/harden-connectors.test.js"
+      }
+    },
+    "lib/connectors/pinecone.js": {
+      "class": "transport",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 connector hardening (output caps, redirect refusal, URL segments); no shipped pack names this connector; pinned by tests/harden-connectors.test.js"
+      }
+    },
+    "lib/connectors/python.js": {
+      "class": "parsing",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 connector hardening (output caps, redirect refusal, URL segments); no shipped pack names this connector; pinned by tests/harden-connectors.test.js"
+      }
+    },
+    "lib/connectors/ruby.js": {
+      "class": "parsing",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 connector hardening (output caps, redirect refusal, URL segments); no shipped pack names this connector; pinned by tests/harden-connectors.test.js"
+      }
+    },
+    "lib/connectors/rust.js": {
+      "class": "parsing",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 connector hardening (output caps, redirect refusal, URL segments); no shipped pack names this connector; pinned by tests/harden-connectors.test.js"
+      }
+    },
+    "lib/connectors/s3.js": {
+      "class": "transport",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 S3 connector hardening (output caps, redirect refusal); no shipped pack names this connector; pinned by tests/audit-round67-connectors.test.js"
+      }
+    },
+    "lib/connectors/sidecar.js": {
+      "class": "transport",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 connector hardening (output caps, redirect refusal, URL segments); no shipped pack names this connector; pinned by tests/harden-connectors.test.js"
+      }
+    },
+    "lib/connectors/wire.js": {
+      "class": "transport",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 connector hardening (output caps, redirect refusal, URL segments); no shipped pack names this connector; pinned by tests/harden-connectors.test.js"
+      }
+    },
+    "lib/consciousness.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 consciousness own-property and traversal hardening; no shipped pack names this module; pinned by tests/harden-brain.test.js"
+      }
+    },
+    "lib/entropy-patch.js": {
+      "class": "crypto",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 entropy-patch reader hardening; no shipped pack names this module; pinned by tests/harden-backup-crypto.test.js"
+      }
+    },
+    "lib/event-types.js": {
+      "class": "parsing",
+      "rows": [
+        {
+          "pack": "vant-carriers",
+          "attack": "traveler-scope-escrow-durability"
+        }
+      ]
+    },
+    "lib/gate.js": {
+      "class": "authz",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 shared security gate hardening; no shipped pack names this module; pinned by tests/harden-authz.test.js and tests/harden-runtime.test.js"
+      }
+    },
+    "lib/governance.js": {
+      "class": "authz",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 governance decision hardening; no shipped pack names this module; pinned by tests/harden-crew.test.js and tests/governance.test.js"
+      }
+    },
+    "lib/horcrux-census.js": {
+      "class": "storage",
+      "rows": [
+        {
+          "pack": "vant-brain",
+          "attack": "horcrux-shard-corruption-is-named-and-refused"
+        }
+      ]
+    },
+    "lib/horcrux-drill.js": {
+      "class": "storage",
+      "rows": [
+        {
+          "pack": "vant-brain",
+          "attack": "horcrux-rehearsal-lands-the-brain-and-nothing-else"
+        }
+      ]
+    },
+    "lib/install-lock.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 install lock hardening; no shipped pack names this module; pinned by tests/harden-state-wal.test.js and tests/install-lock.test.js"
+      }
+    },
+    "lib/key-escrow.js": {
+      "class": "crypto",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 key recovery escrow reader hardening; no shipped pack names this module; pinned by tests/harden-backup-crypto.test.js"
+      }
+    },
+    "lib/metrics.js": {
+      "class": "parsing",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 in-process metric registry bounds and own-property hardening; no shipped pack names this module; pinned by tests/harden-misc-lib.test.js and tests/metrics.test.js"
+      }
+    },
+    "lib/model-provenance.js": {
+      "class": "parsing",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 model provenance traversal hardening; no shipped pack names this module; pinned by tests/harden-brain.test.js"
+      }
+    },
+    "lib/msg.js": {
+      "class": "crypto",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 agent messaging hardening; no shipped pack names this module; pinned by tests/harden-authz.test.js and tests/harden-state-wal.test.js"
+      }
+    },
+    "lib/objects.js": {
+      "class": "parsing",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 objects container parsing hardening; no shipped pack names this module; pinned by tests/harden-misc-lib.test.js and tests/objects.test.js"
+      }
+    },
+    "lib/pipeline.js": {
+      "class": "authz",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 security pipeline RLS and sandbox hardening; no shipped pack names this module; pinned by tests/harden-authz.test.js"
+      }
+    },
+    "lib/prompt-template.js": {
+      "class": "parsing",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 prompt template containment hardening; no shipped pack names this module; pinned by tests/harden-brain.test.js"
+      }
+    },
+    "lib/rules.js": {
+      "class": "parsing",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 global rules hardening; no shipped pack names this module; pinned by tests/harden-authz.test.js"
+      }
+    },
+    "lib/search-trust.js": {
+      "class": "parsing",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 search trust weighting hardening; no shipped pack names this module; pinned by tests/harden-brain.test.js"
+      }
+    },
+    "lib/security.js": {
+      "class": "authz",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 security layer hardening; no shipped pack names this module; pinned by tests/security.test.js"
+      }
+    },
+    "lib/single-flight.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 single-flight claim lock hardening; no shipped pack names this module; pinned by tests/harden-state-wal.test.js and tests/single-flight.test.js"
+      }
+    },
+    "lib/skills.js": {
+      "class": "parsing",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 skills manifest normalization hardening; no shipped pack names this module; pinned by tests/harden-brain.test.js"
+      }
+    },
+    "lib/stego.js": {
+      "class": "parsing",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 stego reader hardening; no shipped pack names this module; pinned by tests/harden-backup-crypto.test.js"
+      }
+    },
+    "lib/succession.js": {
+      "class": "authz",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 succession trust hardening; no shipped pack names this module; pinned by tests/harden-authz.test.js"
+      }
+    },
+    "lib/sync.js": {
+      "class": "transport",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 sync manager hardening; no shipped pack names this module; pinned by tests/harden-backup-crypto.test.js and tests/harden-misc-lib.test.js"
+      }
+    },
+    "lib/zen.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 zen state own-property hardening; no shipped pack names this module; pinned by tests/harden-brain.test.js"
       }
     }
   }

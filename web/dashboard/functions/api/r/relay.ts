@@ -1,7 +1,8 @@
 import type { Handler, PagesContext } from "../../types";
 import { clientIp, forward as podBridgeForward, podTokenFor, rateGate } from "../../lib/bridge";
 import { methods } from "../../lib/methods";
-import { BODY_LIMIT_BYTES, readBodyText } from "../../lib/body";
+import { mutationGuard } from "../../lib/origin-guard";
+import { BODY_LIMIT_BYTES, readBodyText, readCappedResponse, cancelResponseBody } from "../../lib/body";
 import {
     CAPS_VERSION,
     SIGNATURE_HEADER,
@@ -69,6 +70,14 @@ function keepsOrigin(path: string, target: URL): boolean {
     }
 }
 
+/** Deprecated IPv6 site-local block fec0::/10: not public-routable. */
+function isSiteLocalIpv6(host: string): boolean {
+    const first = host.split(":", 1)[0];
+    if (!/^[0-9a-f]{1,4}$/i.test(first)) return false;
+    const n = parseInt(first, 16);
+    return n >= 0xfec0 && n <= 0xfeff;
+}
+
 /** Browser-lane seat credentials: guest tokens or scoped operator-seat tokens. */
 function isBrowserSeatToken(token: string): boolean {
     return token.startsWith("vguest_") || token.startsWith("vopcap_");
@@ -105,8 +114,7 @@ function plain(status: number, payload: unknown): Response {
 }
 
 /** WebCrypto HMAC-SHA256 over the exact raw bytes + constant-time compare. */
-async function signatureVerdictOk(raw: string, presented: string, secret: string): Promise<boolean> {
-    if (!/^[0-9a-f]{64}$/i.test(presented)) return false;
+async function hmacHex(secret: string, message: string): Promise<string> {
     const enc = new TextEncoder();
     const key = await crypto.subtle.importKey(
         "raw",
@@ -115,12 +123,26 @@ async function signatureVerdictOk(raw: string, presented: string, secret: string
         false,
         ["sign"],
     );
-    const mac = await crypto.subtle.sign("HMAC", key, enc.encode(raw));
-    const hex = [...new Uint8Array(mac)].map((b) => b.toString(16).padStart(2, "0")).join("");
+    const mac = await crypto.subtle.sign("HMAC", key, enc.encode(message));
+    return [...new Uint8Array(mac)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** WebCrypto HMAC-SHA256 over the exact raw bytes + constant-time compare. */
+async function signatureVerdictOk(raw: string, presented: string, secret: string): Promise<boolean> {
+    if (!/^[0-9a-f]{64}$/i.test(presented)) return false;
+    const hex = await hmacHex(secret, raw);
     // constant-time: both sides are fixed 64-hex digests at this point
     let diff = 0;
     for (let i = 0; i < hex.length; i++) diff |= hex.charCodeAt(i) ^ presented.charCodeAt(i);
     return diff === 0;
+}
+
+/** A complete seal shape: a string sig and a finite numeric ts. */
+function validSeal(value: unknown): { sig: string; ts: number } | null {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+    const s = value as { sig?: unknown; ts?: unknown };
+    if (typeof s.sig !== "string" || typeof s.ts !== "number" || !Number.isFinite(s.ts)) return null;
+    return { sig: s.sig, ts: s.ts };
 }
 
 function enabled(env: Record<string, unknown>): boolean {
@@ -142,13 +164,25 @@ interface CrewEnvelope {
     v?: { major?: unknown };
 }
 
+/** A pod door refusal can ride inside an HTTP 200 `{ result }` body:
+ *  result.isError, result.ok === false, a truncated answer, or an in-band
+ *  `result.error` (the mcp executor answers its refusals in-band, matching
+ *  the pod bridge's `_dispatchBridge`). */
+function inBandRefusal(parsed: unknown): boolean {
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return false;
+    const result = (parsed as { result?: unknown }).result;
+    if (!result || typeof result !== "object" || Array.isArray(result)) return false;
+    const rec = result as Record<string, unknown>;
+    return rec.isError === true || rec.ok === false || rec.truncated === true || Boolean(rec.error);
+}
+
 /** The bridge forward (shared by every translate-to-door family): each
  *  translated door call crosses to the pod's /api/mcp/exec with the
  *  SERVER-side delegated bearer — the browser never holds a credential
  *  (pass-237 doctrine). The LAST forward's body is the answer: ok rides
- *  2xx + no error object; a pod 401 is typed POD_AUTH (a pod credential is
- *  required), any other refusal is typed UPST, and the FIRST refused call
- *  stops the family there. */
+ *  2xx + no top-level error and no in-band result refusal; a pod 401 is
+ *  typed POD_AUTH (a pod credential is required), any other refusal is
+ *  typed UPST, and the FIRST refused call stops the family there. */
 async function forwardDoorCalls(
     context: PagesContext,
     doorCalls: Array<{ tool: string; args: unknown }>,
@@ -203,11 +237,25 @@ async function forwardDoorCalls(
             lastErr = e instanceof Error ? e.message : "the bridge forward failed";
             lastUp = null;
         }
-        text = lastUp ? await lastUp.text() : "";
+        text = "";
         parsed = null;
-        try { parsed = text ? JSON.parse(text) : null; } catch (_e) { parsed = null; }
+        if (lastUp) {
+            // Cap the pod answer while reading and cancel on overflow. A broken
+            // body becomes a typed UPST ack, never a rejected handler.
+            const answer = await readCappedResponse(lastUp, BODY_LIMIT_BYTES);
+            if (!answer.ok) {
+                lastErr = answer.tooLarge
+                    ? "The pod answered with a body over the size cap."
+                    : "The pod's answer could not be read.";
+                doorOk = false;
+                break;
+            }
+            text = answer.text;
+            try { parsed = text ? JSON.parse(text) : null; } catch (_e) { parsed = null; }
+        }
         doorOk = !!lastUp && lastUp.status >= 200 && lastUp.status < 300
-            && !(parsed && typeof parsed === "object" && (parsed as { error?: unknown }).error);
+            && !(parsed && typeof parsed === "object" && (parsed as { error?: unknown }).error)
+            && !inBandRefusal(parsed);
         // a refused call ends the family (the pod's _dispatchBridge law):
         // a later success must never mask it behind a delivered ack
         if (!doorOk) break;
@@ -221,15 +269,31 @@ async function forwardDoorCalls(
     };
 }
 
-/** The pod's own safe refusal code from a JSON-RPC error body (E_* only).
- *  The free-text message is never echoed; the code is the actionable part. */
+/** The pod's own safe refusal code from a JSON-RPC error body or an
+ *  in-band `{ result }` refusal (E_* only). The free-text message is never
+ *  echoed; the code is the actionable part. */
 function podReasonCode(parsed: unknown): string | null {
     if (!parsed || typeof parsed !== "object") return null;
-    const err = (parsed as { error?: unknown }).error;
-    if (!err || typeof err !== "object") return null;
-    const rec = err as { reasonCode?: unknown; reason?: unknown };
-    for (const candidate of [rec.reasonCode, rec.reason]) {
-        if (typeof candidate === "string" && /^E_[A-Z0-9_]{2,63}$/.test(candidate)) return candidate;
+    const top = parsed as { error?: unknown; result?: unknown };
+    for (const src of [top, top.result]) {
+        if (!src || typeof src !== "object" || Array.isArray(src)) continue;
+        const rec = src as Record<string, unknown>;
+        const err = rec.error;
+        const candidates: unknown[] = [rec.reasonCode, rec.code];
+        if (typeof err === "string") {
+            candidates.push(err);
+        } else if (err && typeof err === "object" && !Array.isArray(err)) {
+            const e = err as Record<string, unknown>;
+            candidates.push(e.reasonCode, e.code, e.reason);
+            const data = e.data;
+            if (data && typeof data === "object" && !Array.isArray(data)) {
+                const d = data as Record<string, unknown>;
+                candidates.push(d.reasonCode, d.code);
+            }
+        }
+        for (const candidate of candidates) {
+            if (typeof candidate === "string" && /^E_[A-Z0-9_]{2,63}$/.test(candidate)) return candidate;
+        }
     }
     return null;
 }
@@ -284,8 +348,14 @@ export const onRequestPost: Handler = async (context) => {
 
     // 1. posture: an unmounted relay routes nowhere.
     if (!enabled(env)) {
-        return new Response(JSON.stringify({ error: "Not Found" }), { status: 404 });
+        return plain(404, { error: "Not Found" });
     }
+
+    // 1a. same-origin/JSON guard: a sibling site could otherwise drive the
+    //     cookie-backed browser lane (or spend an operator's relay budget)
+    //     with a simple cross-site POST.
+    const refused = mutationGuard(context.request);
+    if (refused) return refused;
 
     // 1b. edge budget: every relay POST spends its own per-IP scope before
     // any body read, pod bridge call or hop fetch.
@@ -352,6 +422,7 @@ export const onRequestPost: Handler = async (context) => {
     // honest edge-side memory; the byte-identical replay gate lives at the
     // pod's transport.
     let crew: CrewEnvelope | null = null;
+    let sealedPayload: { ct: string; seal: { sig: string; ts: number } } | null = null;
     if (!browserLane) {
         try {
             crew = JSON.parse(raw) as CrewEnvelope;
@@ -362,14 +433,21 @@ export const onRequestPost: Handler = async (context) => {
             return plain(400, { error: "Send a JSON envelope with event, from, ts, nonce, payload, and v." });
         }
         let authenticated = false;
-        let sealedPayload: { ct: string; seal: { sig: string; ts: number } } | null = null;
         if (crew.payload && typeof crew.payload === "object" && !Array.isArray(crew.payload)) {
             const p = crew.payload as { ct?: unknown; seal?: unknown };
-            if (typeof p.ct === "string" && p.seal && typeof p.seal === "object") {
-                const s = p.seal as { sig?: unknown; ts?: unknown };
-                if (typeof s.sig === "string" && typeof s.ts === "number") {
-                    sealedPayload = { ct: p.ct, seal: { sig: s.sig, ts: s.ts } };
+            const sealPresent = Object.prototype.hasOwnProperty.call(p, "seal") && p.seal !== undefined;
+            if (sealPresent) {
+                // Parity with the solo edge: a PRESENT seal is the credential
+                // lane. A malformed seal (including null or beside a non-string
+                // ct) refuses 401 instead of falling back to the header lane.
+                if (typeof p.ct !== "string") {
+                    return plain(TRANSPORT_STATUS.UNAUTHENTICATED, { error: "The seal shape is invalid." });
                 }
+                const seal = validSeal(p.seal);
+                if (seal === null) {
+                    return plain(TRANSPORT_STATUS.UNAUTHENTICATED, { error: "The seal shape is invalid." });
+                }
+                sealedPayload = { ct: p.ct, seal };
             }
         }
         if (sealedPayload !== null) {
@@ -496,13 +574,30 @@ export const onRequestPost: Handler = async (context) => {
         const bp = (crew.payload && typeof crew.payload === "object" && !Array.isArray(crew.payload))
             ? (crew.payload as { entries?: unknown[]; name?: unknown; content?: unknown; format?: unknown; tool?: unknown; method?: unknown; args?: unknown; ct?: unknown })
             : null;
-        if (bp === null || (incomingEvent === EVENTS.ride && typeof bp.ct !== "string")) {
+        if (bp === null) {
             return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
                 reply: { ok: false, code: CODES.NEEDS_ENVELOPE, error: "The bridge payload shape is invalid. Expected sync { name, content } or { entries: [...] }, lost {}, call { tool | method, args? }, or ride { ct } (the sealed envelope)." } });
         }
-        if (bp === null || (incomingEvent === EVENTS.sync && typeof bp.name !== "string" && !(Array.isArray(bp.entries) && bp.entries.length))) {
+        if (incomingEvent === EVENTS.ride && typeof bp.ct !== "string") {
             return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
-                reply: { ok: false, code: CODES.NEEDS_ENVELOPE, error: "The bridge payload shape is invalid. Expected sync { name, content } or { entries: [...] }, lost {}, or call { tool | method, args? }." } });
+                reply: { ok: false, code: CODES.NEEDS_ENVELOPE, error: "The bridge payload shape is invalid. Expected sync { name, content } or { entries: [...] }, lost {}, call { tool | method, args? }, or ride { ct } (the sealed envelope)." } });
+        }
+        if (incomingEvent === EVENTS.sync) {
+            const rawEntries = Array.isArray(bp.entries) && bp.entries.length > 0 ? bp.entries : null;
+            const entriesOk = rawEntries !== null && rawEntries.every((entry) => {
+                if (!entry || typeof entry !== "object" || Array.isArray(entry)) return false;
+                const rec = entry as { name?: unknown; content?: unknown };
+                return typeof rec.name === "string" && typeof rec.content === "string";
+            });
+            const singleOk = rawEntries === null && typeof bp.name === "string" && typeof bp.content === "string";
+            if (!entriesOk && !singleOk) {
+                return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
+                    reply: { ok: false, code: CODES.NEEDS_ENVELOPE, error: "The bridge payload shape is invalid. Expected sync { name, content } or { entries: [{ name, content, format? }] }." } });
+            }
+            if (rawEntries !== null && rawEntries.length > 64) {
+                return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
+                    reply: { ok: false, code: CODES.NEEDS_ENVELOPE, error: "A relay.sync batch carries at most 64 entries." } });
+            }
         }
         const entries: Array<{ name?: unknown; content?: unknown; format?: unknown }> =
             incomingEvent === EVENTS.sync && Array.isArray(bp.entries) && bp.entries.length
@@ -523,21 +618,26 @@ export const onRequestPost: Handler = async (context) => {
                 reply: { ok: false, code: CODES.NEEDS_ENVELOPE, error: "A bridge call needs a tool name (or method) and optional args. The pod checks the rest." } });
         }
         const fwd = await forwardDoorCalls(context, doorCalls, browserToken);
-        if (!fwd.ok) {
-            return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
-                reply: forwardRefusal(fwd) });
-        }
         // Sealed ride: the client reads reply.ok / reply.code and opens reply.ct.
         // Keep the pod's ride ack ({ ok, rode, ct } or a typed E_RIDE_* refusal)
-        // at the top of reply, never behind the generic family/answer wrapper.
+        // at the top of reply, never behind the generic family/answer wrapper,
+        // even when the pod marked the refusal in-band (result.ok=false).
         if (incomingEvent === EVENTS.ride) {
             const ride = (fwd.parsed as { result?: unknown } | null)?.result;
             if (ride && typeof ride === "object" && !Array.isArray(ride)) {
                 return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 1,
                     reply: { ...(ride as Record<string, unknown>), ms: fwd.ms } });
             }
+            if (!fwd.ok) {
+                return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
+                    reply: forwardRefusal(fwd) });
+            }
             return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
                 reply: { ok: false, code: CODES.UPST, error: "The pod's ride answer could not be read.", ms: fwd.ms } });
+        }
+        if (!fwd.ok) {
+            return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
+                reply: forwardRefusal(fwd) });
         }
         return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 1,
             reply: { ok: true, family: incomingEvent, answer: fwd.parsed, ms: fwd.ms } });
@@ -569,7 +669,7 @@ export const onRequestPost: Handler = async (context) => {
     }
     const ipLiteral = /^[0-9a-f:.]+$/i.test(host) && (host.indexOf(":") !== -1 || /^[0-9.]+$/.test(host));
     if (ipLiteral) {
-        if (isHardPrivateIp(host) || isPrivateIp(host)) {
+        if (isHardPrivateIp(host) || isPrivateIp(host) || isSiteLocalIpv6(host)) {
             return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
                 reply: { ok: false, code: CODES.BAD_ORIGIN, error: "This relay refuses private, loopback, link-local, and cloud metadata addresses." } });
         }
@@ -609,37 +709,62 @@ export const onRequestPost: Handler = async (context) => {
     //    stays credentialed even though this edge holds no rider keys —
     //    the seal IS the credential the rider sealed with its key, and
     //    the receiving pod's verify set honors it. No seal, no change.
-    const frameCast = frame as { seal?: unknown };
-    const forwardSeal = frameCast.seal && typeof frameCast.seal === "object"
-        && (frameCast.seal as { sig?: unknown }).sig
-        && (frameCast.seal as { ts?: unknown }).ts
-        ? { sig: String((frameCast.seal as { sig: unknown }).sig), ts: Number((frameCast.seal as { ts: unknown }).ts) }
-        : null;
+    //    Only an already-verified complete seal is forwarded; a present but
+    //    malformed seal was refused at the auth gate above.
+    const forwardSeal = sealedPayload !== null && sealedPayload.ct === ct ? sealedPayload.seal : null;
+    if (secret === null) {
+        return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
+            reply: { ok: false, code: CODES.UPST, error: "This relay has no gate key to credential the hop." } });
+    }
     const t0 = Date.now();
     let text: string;
+    // Link a client disconnect and the hop timeout to the same abort signal,
+    // matching the solo edge: either one cancels the outbound fetch. The
+    // listener stays until the answer is fully read (not only until headers).
+    const hopAbort = new AbortController();
+    const hopTimer = setTimeout(() => hopAbort.abort(new Error("hop timeout")), HOP_TIMEOUT_MS);
+    const onClientAbort = (): void => {
+        hopAbort.abort(context.request.signal.reason ?? new Error("client aborted"));
+    };
+    if (context.request.signal.aborted) onClientAbort();
+    else context.request.signal.addEventListener("abort", onClientAbort, { once: true });
     try {
+        const forwardBody = JSON.stringify(forwardSeal ? { ct, seal: forwardSeal } : { ct });
+        const forwardSig = await hmacHex(
+            secret,
+            ["POST", target.origin, path, forwardBody].join("\n"),
+        );
         const up = await fetch(new URL(path, target), {
             method: "POST",
-            headers: { "content-type": "application/json", "x-vant-relay": CAPS_VERSION },
-            body: JSON.stringify(forwardSeal ? { ct, seal: forwardSeal } : { ct }),
+            headers: {
+                "content-type": "application/json",
+                "x-vant-relay": CAPS_VERSION,
+                "x-relay-forward": forwardSig,
+            },
+            body: forwardBody,
             // the origin/path guards checked THIS url: a followed redirect
             // could swap in an unchecked host (http, loopback, metadata)
             redirect: "manual",
-            signal: AbortSignal.timeout(HOP_TIMEOUT_MS),
+            signal: hopAbort.signal,
         });
         if (up.status >= 300 && up.status < 400) {
+            await cancelResponseBody(up);
             return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
                 reply: { ok: false, code: CODES.UPST, error: "The hop target answered with a redirect. This relay does not follow redirects.", ms: Date.now() - t0 } });
         }
-        text = await up.text();
-        if (text.length > MAX_CTEXT) {
+        const answer = await readCappedResponse(up, MAX_CTEXT);
+        if (!answer.ok) {
             return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
-                reply: { ok: false, code: CODES.UPST, error: "The hop target answered with a body over the size cap.", ms: Date.now() - t0 } });
+                reply: { ok: false, code: CODES.UPST, error: answer.tooLarge ? "The hop target answered with a body over the size cap." : "The hop target could not be reached.", ms: Date.now() - t0 } });
         }
+        text = answer.text;
     } catch {
         // Fixed sentence: a fetch error message can name DNS or network detail.
         return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
             reply: { ok: false, code: CODES.UPST, error: "The hop target could not be reached.", ms: Date.now() - t0 } });
+    } finally {
+        clearTimeout(hopTimer);
+        context.request.signal.removeEventListener("abort", onClientAbort);
     }
     return ack({
         received: true,

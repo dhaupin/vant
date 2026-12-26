@@ -53,6 +53,8 @@ function main() {
     const res = spawnSync('npx', ['packstruct@1.1.4', 'audit-conformance', '.', '--loader', LOADER], {
         cwd: ROOT,
         encoding: 'utf8',
+        timeout: 240000,
+        maxBuffer: 16 * 1024 * 1024,
         env: Object.assign({}, process.env, { NO_COLOR: '1' }),
     });
 
@@ -61,6 +63,10 @@ function main() {
 
     if (res.error) {
         console.error(`audit gate could not run packstruct: ${res.error.message}`);
+        process.exit(1);
+    }
+    if (res.status === null || res.signal) {
+        console.error('audit gate: packstruct was terminated before a verdict' + (res.signal ? ` (${res.signal})` : ''));
         process.exit(1);
     }
     if (res.status === 2) {
@@ -108,4 +114,5 @@ function main() {
     process.exit(0);
 }
 
-main();
+if (require.main === module) main();
+module.exports = { main };

@@ -8,6 +8,7 @@ import {
 import { makeLedger, verdictKind } from "../../lib/ledger";
 import { clientIp, json, rateGate } from "../../lib/bridge";
 import { bodyTooLargeResponse, readJsonBody } from "../../lib/body";
+import { mutationGuard } from "../../lib/origin-guard";
 import { PROVIDER_ENV_KEYS } from "../../lib/provider";
 
 /**
@@ -36,6 +37,8 @@ function support(context: PagesContext): string | null {
 }
 
 export const onRequestPost: Handler = async (context: PagesContext) => {
+  const refused = mutationGuard(context.request);
+  if (refused) return refused;
   const budget = rateGate(context, "auth", clientIp(context.request));
   if (budget) return budget;
 

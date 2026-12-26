@@ -11,6 +11,7 @@ import { ensureAdmin } from "../lib/auth_guard";
 import { methods } from "../lib/methods";
 import { clientIp, rateGate } from "../lib/bridge";
 import { bodyTooLargeResponse, readJsonBody } from "../lib/body";
+import { mutationGuard } from "../lib/origin-guard";
 
 /**
  * /api/lander (wave 19.28, the OSS setting).
@@ -50,6 +51,8 @@ export const onRequestGet: Handler = async (context: PagesContext) => {
 };
 
 export const onRequestPut: Handler = async (context: PagesContext) => {
+  const refused = mutationGuard(context.request);
+  if (refused) return refused;
   const budget = rateGate(context, "lander", clientIp(context.request));
   if (budget) return budget;
   let gate: Awaited<ReturnType<typeof ensureAdmin>>;
@@ -84,6 +87,8 @@ export const onRequestPut: Handler = async (context: PagesContext) => {
 };
 
 export const onRequestDelete: Handler = async (context: PagesContext) => {
+  const refused = mutationGuard(context.request);
+  if (refused) return refused;
   const budget = rateGate(context, "lander", clientIp(context.request));
   if (budget) return budget;
   let gate: Awaited<ReturnType<typeof ensureAdmin>>;

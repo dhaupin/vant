@@ -830,7 +830,7 @@ async function bridgeSend(event: string, payload: Record<string, unknown>): Prom
 }
 
 /** relay.sync → brain_write on the door (single {name,content} or batched
- *  {entries:[{name,content,format?}]}, 64 cap enforced by the intake).
+ *  {entries:[{name,content,format?}]}; batches over 64 are refused by the intake).
  *  format rides the door's enum: md | json | yaml | txt. */
 export function bridgeSync(entry: { name: string; content: string; format?: string }): Promise<BridgeReply>;
 export function bridgeSync(entries: Array<{ name: string; content: string; format?: string }>): Promise<BridgeReply>;

@@ -93,7 +93,7 @@ function runTestFile(filename) {
 }
 
 async function runTests(mode = 'smoke') {
-    const tests = TEST_MODES[mode];
+    const tests = Object.prototype.hasOwnProperty.call(TEST_MODES, mode) ? TEST_MODES[mode] : undefined;
     if (!tests) {
         console.error(`Unknown mode: ${mode}`);
         console.error(`Available modes: ${Object.keys(TEST_MODES).join(', ')}`);

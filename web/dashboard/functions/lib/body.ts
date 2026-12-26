@@ -75,6 +75,64 @@ export async function readBodyText(
   return { ok: true, text: new TextDecoder().decode(bytes) };
 }
 
+export type CappedResponse =
+  | { ok: true; text: string }
+  | { ok: false; tooLarge: boolean };
+
+/** Release an upstream answer body the relay will not read (for example a
+ *  redirect answer). */
+export async function cancelResponseBody(response: Response): Promise<void> {
+  try {
+    await response.body?.cancel();
+  } catch {
+    // stream already closed
+  }
+}
+
+/** Read an upstream answer under a byte cap, cancelling the stream on overflow. */
+export async function readCappedResponse(response: Response, limit: number): Promise<CappedResponse> {
+  const declared = response.headers.get("content-length");
+  if (declared !== null && /^\d+$/.test(declared.trim()) && Number(declared.trim()) > limit) {
+    try {
+      await response.body?.cancel();
+    } catch {
+      // stream already closed
+    }
+    return { ok: false, tooLarge: true };
+  }
+  const body = response.body;
+  if (!body) return { ok: true, text: "" };
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value || value.byteLength === 0) continue;
+      total += value.byteLength;
+      if (total > limit) {
+        try {
+          await reader.cancel();
+        } catch {
+          // stream already closed
+        }
+        return { ok: false, tooLarge: true };
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return { ok: false, tooLarge: false };
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return { ok: true, text: new TextDecoder().decode(bytes) };
+}
+
 export type JsonBody =
   | { ok: true; value: unknown }
   | { ok: false; tooLarge: boolean };

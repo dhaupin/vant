@@ -91,6 +91,9 @@ function typed(fn) {
     const BAD = tag('wh-bad');
     const ROT = tag('wh-rotate');
     const WINDOW = tag('wh-window');
+    const SEAL = tag('wh-seal-rotate');
+    const SEAL_OLD = 'seal-old-' + process.pid + '-0123456789abcdef';
+    const SEAL_EXTRA = 'seal-extra-' + process.pid + '-0123456789abcdef';
 
     webhooks.register({ name: OPEN, source: 'hardening', secret: SECRET });
     webhooks.register({ name: GUARD, source: 'hardening', secret: SECRET, allowSources: ['10.0.0.0/8'] });
@@ -98,6 +101,8 @@ function typed(fn) {
     webhooks.register({ name: BAD, source: 'hardening', secret: SECRET, allowSources: ['::1'] });
     webhooks.register({ name: ROT, source: 'hardening', secret: 'rotate-old-' + process.pid });
     webhooks.register({ name: WINDOW, source: 'hardening', secret: 'rotate-window-' + process.pid });
+    webhooks.register({ name: SEAL, source: 'hardening', secret: SEAL_OLD, sealMode: true,
+        sealKeys: [SEAL_OLD, SEAL_EXTRA], eventKeyExpr: 'event' });
 
     const server = webhooks.startServer(0);
     await new Promise((r) => server.on('listening', r));
@@ -222,6 +227,31 @@ function typed(fn) {
         const fresh = await post(port, WINDOW, JSON.stringify({ type: 'ping', n: 12, ts: Date.now() }), out.secret);
         ok('H8b after the window the OLD secret is refused (401)', after.status === 401, JSON.stringify(after));
         ok('H8c ... and the NEW secret is unaffected', fresh.status === 200, JSON.stringify(fresh));
+    }
+
+    // ---------------------------------------------------------------- H8s ---
+    // Seal-lane rotation: a sealKeys copy of the retiring route secret must
+    // expire with the header secret, not stay accepted forever.
+    {
+        const sealReq = (ct, key) => post(port, SEAL,
+            JSON.stringify({ ct, seal: { sig: Encrypt.hmacSign(ct, key), ts: Date.now() } }), null);
+        let out = null;
+        // A 1000ms window keeps the three in-window requests safe under load;
+        // the 1200ms wait still proves the retired key expires on the clock.
+        try { out = webhooks.rotate(SEAL, { windowMs: 1000 }); } catch (e) { out = { error: e.message }; }
+        const insideOld = await sealReq('seal-ct-inside-old', SEAL_OLD);
+        const insideExtra = await sealReq('seal-ct-inside-extra', SEAL_EXTRA);
+        const insideNew = await sealReq('seal-ct-inside-new', out.secret);
+        ok('H8s control: the old route-secret seal works inside the overlap window', insideOld.status === 200, JSON.stringify(insideOld));
+        ok('H8s-b an independent mounted seal key still works', insideExtra.status === 200, JSON.stringify(insideExtra));
+        ok('H8s-c the new route secret seal works immediately', insideNew.status === 200, JSON.stringify(insideNew));
+        await sleep(1200);
+        const afterOld = await sealReq('seal-ct-after-old', SEAL_OLD);
+        const afterExtra = await sealReq('seal-ct-after-extra', SEAL_EXTRA);
+        const afterNew = await sealReq('seal-ct-after-new', out.secret);
+        ok('H8s-d after the window the retiring route-secret seal is refused (401)', afterOld.status === 401, JSON.stringify(afterOld));
+        ok('H8s-e the independent mounted seal key still works after the window', afterExtra.status === 200, JSON.stringify(afterExtra));
+        ok('H8s-f the new route secret seal still works after the window', afterNew.status === 200, JSON.stringify(afterNew));
     }
 
     // ---------------------------------------------------------------- H9 ---

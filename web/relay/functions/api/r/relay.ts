@@ -1,6 +1,7 @@
 import type { Handler } from "../../types";
 import {
     LIMITS,
+    CODE_EDGE_THROTTLED,
     acquire,
     hmacHex,
 } from "../../lib/edge-control.cjs";
@@ -15,9 +16,10 @@ import {
     HOP_TIMEOUT_MS,
     EDGE_ENV_KEYS,
     envelopeShape,
-    isPrivateIp,
-    isHardPrivateIp,
 } from "../../lib/relay-contract.cjs";
+import { readBodyText, readCappedResponse, cancelResponseBody } from "../../lib/body";
+import { refusedIpLiteral, refusedLocalName } from "../../lib/host-guard";
+import { rateLimitResponse } from "../../lib/rate-guard";
 
 /**
  * SOLO-relay flavor, r/2 (pass 236 ruling): a PURE relay anyone hosts
@@ -176,17 +178,24 @@ export const onRequestPost: Handler = async (context) => {
         });
     }
 
+    // 2b. pre-auth request budget: spend it before reading the body or
+    // verifying a signature, so an unauthenticated caller cannot spend the
+    // isolate's CPU and memory without limit.
+    const limited = rateLimitResponse(context);
+    if (limited) {
+        logEdge({ event: "request_refused", code: CODE_EDGE_THROTTLED });
+        return limited;
+    }
+
     // body cap (the doors' shared posture) + raw bytes for the signature.
-    // The declared length is refused before the body is read, so a huge
-    // request cannot make the edge buffer it just to answer 413.
-    const declared = Number(context.request.headers.get("content-length") || "0");
-    if (Number.isFinite(declared) && declared > BODY_LIMIT) {
+    // A declared length over the cap refuses before the read; a streamed
+    // body is read under the same byte cap and cancelled once crossed, so
+    // a chunked request cannot make the edge buffer it just to answer 413.
+    const bodyRead = await readBodyText(context.request, BODY_LIMIT);
+    if (!bodyRead.ok) {
         return plain(TRANSPORT_STATUS.TOO_LARGE, { error: "Body too large (1 MiB cap)" });
     }
-    const raw = await context.request.text();
-    if (new TextEncoder().encode(raw).length > BODY_LIMIT) {
-        return plain(TRANSPORT_STATUS.TOO_LARGE, { error: "Body too large (1 MiB cap)" });
-    }
+    const raw = bodyRead.text;
 
     // 3. THE GATE: two credential lanes, the header law AND the SEALED lane.
     // (r/2 SEALED lane) A COMPLETE seal inside the payload ({ sig, ts } over
@@ -213,11 +222,18 @@ export const onRequestPost: Handler = async (context) => {
     let sealedPayload: { ct: string; seal: { sig: string; ts: number } } | null = null;
     if (crew.payload && typeof crew.payload === "object" && !Array.isArray(crew.payload)) {
         const p = crew.payload as { ct?: unknown; seal?: unknown };
-        if (typeof p.ct === "string" && p.seal && typeof p.seal === "object") {
-            const s = p.seal as { sig?: unknown; ts?: unknown };
-            if (typeof s.sig === "string" && typeof s.ts === "number") {
-                sealedPayload = { ct: p.ct, seal: { sig: s.sig, ts: s.ts } };
+        const sealPresent = Object.prototype.hasOwnProperty.call(p, "seal") && p.seal !== undefined;
+        if (sealPresent) {
+            const s = (p.seal && typeof p.seal === "object" && !Array.isArray(p.seal))
+                ? p.seal as { sig?: unknown; ts?: unknown }
+                : null;
+            if (s === null || typeof p.ct !== "string" || typeof s.sig !== "string"
+                || typeof s.ts !== "number" || !Number.isFinite(s.ts)) {
+                return plain(TRANSPORT_STATUS.UNAUTHENTICATED, {
+                    error: "Invalid seal: a present seal must be a complete { sig: string, ts: number } object over the ct.",
+                });
             }
+            sealedPayload = { ct: p.ct, seal: { sig: s.sig, ts: s.ts } };
         }
     }
     if (sealedPayload !== null) {
@@ -283,11 +299,13 @@ export const onRequestPost: Handler = async (context) => {
         return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
             reply: { ok: false, code: CODES.BAD_ORIGIN, error: "Hop hostname malformed." } });
     }
-    if (/^[0-9a-f:.]+$/i.test(host) && (host.indexOf(":") !== -1 || /^[0-9.]+$/.test(host))) {
-        if (isHardPrivateIp(host) || isPrivateIp(host)) {
-            return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
-                reply: { ok: false, code: CODES.BAD_ORIGIN, error: "Private/loopback/link-local/metadata hop targets are refused on the edge." } });
-        }
+    if (refusedIpLiteral(host)) {
+        return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
+            reply: { ok: false, code: CODES.BAD_ORIGIN, error: "Private/loopback/link-local/metadata hop targets are refused on the edge." } });
+    }
+    if (refusedLocalName(host)) {
+        return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
+            reply: { ok: false, code: CODES.BAD_ORIGIN, error: "The hop origin must be a public dotted host name. Localhost and single-label hosts are refused." } });
     }
 
     // path guard: rooted, sane.
@@ -316,12 +334,9 @@ export const onRequestPost: Handler = async (context) => {
     //    its own — the seal IS the credential the rider sealed with its
     //    key, and the receiving pod's verify set honors it. No seal, no
     //    change: the bare { ct } forward stays byte-exact.
-    const frameCast = frame as { seal?: unknown };
-    const forwardSeal = frameCast.seal && typeof frameCast.seal === "object"
-        && (frameCast.seal as { sig?: unknown }).sig
-        && (frameCast.seal as { ts?: unknown }).ts
-        ? { sig: String((frameCast.seal as { sig: unknown }).sig), ts: Number((frameCast.seal as { ts: unknown }).ts) }
-        : null;
+    // Forward ONLY the complete seal validated at intake; never coerce a
+    // malformed object into an invalid upstream credential.
+    const forwardSeal = sealedPayload ? sealedPayload.seal : null;
     // Bounded fan-out (vant#605): at most LIMITS.maxInFlight forwards run
     // now, at most LIMITS.maxQueue wait, and the next request is refused
     // with Retry-After. Drop-new, never drop-accepted.
@@ -340,6 +355,13 @@ export const onRequestPost: Handler = async (context) => {
 
     const t0 = Date.now();
     let text: string;
+    const hopAbort = new AbortController();
+    const hopTimer = setTimeout(() => hopAbort.abort(new Error("hop timeout")), HOP_TIMEOUT_MS);
+    const onClientAbort = (): void => {
+        hopAbort.abort(context.request.signal.reason ?? new Error("client aborted"));
+    };
+    if (context.request.signal.aborted) onClientAbort();
+    else context.request.signal.addEventListener("abort", onClientAbort, { once: true });
     try {
         const forwardBody = JSON.stringify(forwardSeal ? { ct, seal: forwardSeal } : { ct });
         // The forward credential (vant#605): the upstream verifies this
@@ -356,20 +378,33 @@ export const onRequestPost: Handler = async (context) => {
                 [FORWARD_HEADER]: forwardSig,
             },
             body: forwardBody,
-            signal: AbortSignal.timeout(HOP_TIMEOUT_MS),
+            // the origin/path guards checked THIS url: a followed redirect
+            // could swap in an unchecked host (http, loopback, metadata)
+            redirect: "manual",
+            signal: hopAbort.signal,
         });
-        text = await up.text();
-        if (text.length > MAX_CTEXT) {
+        if (up.status >= 300 && up.status < 400) {
+            await cancelResponseBody(up);
             logEdge({ event: "forward", ok: false, code: CODES.UPST, ms: Date.now() - t0 });
             return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
-                reply: { ok: false, code: CODES.UPST, error: "The hop target answered beyond the body cap.", ms: Date.now() - t0 } });
+                reply: { ok: false, code: CODES.UPST, error: "The hop target answered with a redirect. This relay does not follow redirects.", ms: Date.now() - t0 } });
         }
+        const answer = await readCappedResponse(up, MAX_CTEXT);
+        if (!answer.ok) {
+            logEdge({ event: "forward", ok: false, code: CODES.UPST, ms: Date.now() - t0 });
+            return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
+                reply: { ok: false, code: CODES.UPST, error: answer.tooLarge ? "The hop target answered beyond the body cap." : "The hop target could not be reached.", ms: Date.now() - t0 } });
+        }
+        text = answer.text;
         logEdge({ event: "forward", ok: true, status: up.status, ms: Date.now() - t0 });
-    } catch (e) {
+    } catch {
+        // Fixed sentence: a fetch error message can name DNS or network detail.
         logEdge({ event: "forward", ok: false, code: CODES.UPST, ms: Date.now() - t0 });
         return ack({ received: true, event: incomingEvent, handlers: 0, dispatched: 0,
-            reply: { ok: false, code: CODES.UPST, error: "Upstream unreachable: " + (e instanceof Error ? e.message : "unknown"), ms: Date.now() - t0 } });
+            reply: { ok: false, code: CODES.UPST, error: "The hop target could not be reached.", ms: Date.now() - t0 } });
     } finally {
+        clearTimeout(hopTimer);
+        context.request.signal.removeEventListener("abort", onClientAbort);
         slot.release();
     }
     return ack({

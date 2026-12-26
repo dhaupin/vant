@@ -43,67 +43,82 @@ function pageUrl(permalink) {
     return p === '/' ? '/vant' : '/vant' + p;
 }
 
-const files = walk(DOCS, []).sort();
-const pages = new Map();
-const findings = [];
-
-function note(code, file, line, message) {
-    findings.push(gateJson.finding(code, path.relative(ROOT, file), line, message));
-}
-
-for (const file of files) {
-    const text = fs.readFileSync(file, 'utf8');
-    const frontmatter = text.match(/^---\n([\s\S]*?)\n---/);
-    if (!frontmatter) continue;
-    const permalink = (frontmatter[1].match(/^permalink:\s*(.+)$/m) || [])[1];
-    if (!permalink) continue;
-    const url = norm(pageUrl(permalink.replace(/^['"]|['"]$/g, '').trim()));
-    const title = (frontmatter[1].match(/^title:\s*(.+)$/m) || [])[1] || '';
-    pages.set(url, { file, title: title.replace(/^['"]|['"]$/g, '').trim() });
-}
-
-const navLines = fs.readFileSync(NAV, 'utf8').split('\n');
-const navEntries = new Map();
-let internalLinks = 0;
-for (let i = 0; i < navLines.length; i++) {
-    const m = navLines[i].match(/^\s*url:\s*(.+?)\s*$/);
-    if (!m) continue;
-    const target = m[1].trim().replace(/^['"]|['"]$/g, '').split(/[?#]/)[0];
-    if (/^(https?:|mailto:)/.test(target)) continue;
-    if (!target.startsWith('/vant')) continue;
-    internalLinks++;
-    const key = norm(target);
-    if (!navEntries.has(key)) navEntries.set(key, []);
-    navEntries.get(key).push(i + 1);
-}
-
-for (const [url, rows] of navEntries) {
-    if (rows.length > 1) {
-        note('duplicate-nav-url', NAV, rows[1], `nav lists ${url} ${rows.length} times (lines ${rows.join(', ')})`);
+function collectPages(files) {
+    const pages = new Map();
+    for (const file of files) {
+        // CRLF frontmatter is still frontmatter (check-docs-frontmatter normalizes
+        // it too). Without this, a CRLF page vanished from the map and its missing
+        // nav entry went unreported.
+        const text = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+        const frontmatter = text.match(/^---\n([\s\S]*?)\n---/);
+        if (!frontmatter) continue;
+        const permalink = (frontmatter[1].match(/^permalink:\s*(.+)$/m) || [])[1];
+        if (!permalink) continue;
+        const url = norm(pageUrl(permalink.replace(/^['"]|['"]$/g, '').trim()));
+        const title = (frontmatter[1].match(/^title:\s*(.+)$/m) || [])[1] || '';
+        pages.set(url, { file, title: title.replace(/^['"]|['"]$/g, '').trim() });
     }
-    if (!pages.has(url)) {
-        note('nav-url-missing-page', NAV, rows[0], `nav points to ${url}, but no docs page has that permalink`);
+    return pages;
+}
+
+function analyze(docsDir, navFile) {
+    const files = walk(docsDir, []).sort();
+    const pages = collectPages(files);
+    const findings = [];
+    const note = (code, file, line, message) => {
+        findings.push(gateJson.finding(code, path.relative(ROOT, file), line, message));
+    };
+
+    const navLines = fs.readFileSync(navFile, 'utf8').replace(/\r\n/g, '\n').split('\n');
+    const navEntries = new Map();
+    let internalLinks = 0;
+    for (let i = 0; i < navLines.length; i++) {
+        const m = navLines[i].match(/^\s*url:\s*(.+?)\s*$/);
+        if (!m) continue;
+        const target = m[1].trim().replace(/^['"]|['"]$/g, '').split(/[?#]/)[0];
+        if (/^(https?:|mailto:)/.test(target)) continue;
+        if (!target.startsWith('/vant')) continue;
+        internalLinks++;
+        const key = norm(target);
+        if (!navEntries.has(key)) navEntries.set(key, []);
+        navEntries.get(key).push(i + 1);
     }
-}
 
-for (const [url, page] of pages) {
-    if (!navEntries.has(url)) {
-        note('page-missing-from-nav', page.file, null, `page ${url} is not listed in docs/_data/nav.yml`);
+    for (const [url, rows] of navEntries) {
+        if (rows.length > 1) {
+            note('duplicate-nav-url', navFile, rows[1], `nav lists ${url} ${rows.length} times (lines ${rows.join(', ')})`);
+        }
+        if (!pages.has(url)) {
+            note('nav-url-missing-page', navFile, rows[0], `nav points to ${url}, but no docs page has that permalink`);
+        }
     }
+
+    for (const [url, page] of pages) {
+        if (!navEntries.has(url)) {
+            note('page-missing-from-nav', page.file, null, `page ${url} is not listed in docs/_data/nav.yml`);
+        }
+    }
+
+    return { files, pages, findings, internalLinks, navEntries };
 }
 
-if (json) {
-    const answer = gateJson.report('docs-nav', pages.size, findings);
-    gateJson.emit(answer);
-    process.exit(gateJson.exitCode(answer));
+if (require.main === module) {
+    const result = analyze(DOCS, NAV);
+    if (json) {
+        const answer = gateJson.report('docs-nav', result.pages.size, result.findings);
+        gateJson.emit(answer);
+        process.exit(gateJson.exitCode(answer));
+    }
+
+    if (result.findings.length === 0) {
+        console.log(`DOCS NAV: PASS (${result.pages.size} pages, ${result.internalLinks} internal nav links)`);
+        process.exit(0);
+    }
+    console.log(`DOCS NAV: FAIL (${result.findings.length} issue${result.findings.length === 1 ? '' : 's'})`);
+    for (const finding of result.findings) {
+        console.log(`  ${finding.file}${finding.line ? ':' + finding.line : ''} ${finding.message}`);
+    }
+    process.exit(1);
 }
 
-if (findings.length === 0) {
-    console.log(`DOCS NAV: PASS (${pages.size} pages, ${internalLinks} internal nav links)`);
-    process.exit(0);
-}
-console.log(`DOCS NAV: FAIL (${findings.length} issue${findings.length === 1 ? '' : 's'})`);
-for (const finding of findings) {
-    console.log(`  ${finding.file}${finding.line ? ':' + finding.line : ''} ${finding.message}`);
-}
-process.exit(1);
+module.exports = { analyze, collectPages, norm, pageUrl };

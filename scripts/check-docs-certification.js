@@ -37,16 +37,26 @@ function registry() {
     return methods instanceof Map ? methods : new Map(Object.entries(methods || {}));
 }
 
+/** Slice one `## ` section; null means the section heading is missing. */
+function sectionRegion(doc, heading) {
+    const start = doc.indexOf(heading);
+    if (start === -1) return null;
+    const next = doc.indexOf('\n## ', start + heading.length);
+    return doc.slice(start, next === -1 ? doc.length : next);
+}
+
 function sweepAZRequired(doc, reg) {
     // Sweep 1: "| tool | params - required: list |" vs schema.required
-    const start = doc.indexOf('## Domains A-Z param tables');
-    const region = doc.slice(start, doc.indexOf('\n## ', start + 10));
+    const region = sectionRegion(doc, '## Domains A-Z param tables');
+    if (region === null) return ['MISSING-SECTION ## Domains A-Z param tables']; // fail closed, never pass empty
     const problems = [];
     const re = /\| ([a-zA-Z_0-9]+) \| ([^|]*) \|/g;
     let m;
+    let rows = 0;
     while ((m = re.exec(region)) !== null) {
         const tool = m[1];
         if (tool === 'Tool') continue;
+        rows++;
         const entry = reg.get(tool);
         if (!entry) { problems.push(`MISSING-TOOL ${tool}`); continue; }
         const realReq = new Set((entry.inputSchema || {}).required || []);
@@ -57,19 +67,22 @@ function sweepAZRequired(doc, reg) {
             if (!docReq.has(r)) problems.push(`REQ-MISMATCH ${tool}: schema requires [${[...realReq]}] doc [${[...docReq]}]`);
         }
     }
+    if (rows === 0) problems.push('NO-TOOL-ROWS ## Domains A-Z param tables has no tool rows');
     return problems;
 }
 
 function sweepAZProps(doc, reg) {
     // Sweep 2: claimed params vs schema.properties, both directions
-    const start = doc.indexOf('## Domains A-Z param tables');
-    const region = doc.slice(start, doc.indexOf('\n## ', start + 10));
+    const region = sectionRegion(doc, '## Domains A-Z param tables');
+    if (region === null) return ['MISSING-SECTION ## Domains A-Z param tables']; // fail closed, never pass empty
     const problems = [];
     const re = /\| ([a-zA-Z_0-9]+) \| ([^|]*) \|/g;
     let m;
+    let rows = 0;
     while ((m = re.exec(region)) !== null) {
         const tool = m[1];
         if (tool === 'Tool') continue;
+        rows++;
         const entry = reg.get(tool);
         if (!entry) { problems.push(`MISSING-TOOL ${tool}`); continue; }
         const props = (entry.inputSchema || {}).properties || {};
@@ -78,19 +91,22 @@ function sweepAZProps(doc, reg) {
             .filter(k => /^[a-zA-Z_][a-zA-Z_0-9]*$/.test(k)));
         claimed.delete('required');
         for (const c of claimed) {
-            if (!props[c]) problems.push(`FICTION-PARAM ${tool}: doc claims '${c}' but schema declares {${Object.keys(props)}}`);
+            if (!Object.prototype.hasOwnProperty.call(props, c)) {
+                problems.push(`FICTION-PARAM ${tool}: doc claims '${c}' but schema declares {${Object.keys(props)}}`);
+            }
         }
         for (const r of (entry.inputSchema || {}).required || []) {
             if (!m[2].includes(r)) problems.push(`OMITTED-PARAM ${tool}: schema requires '${r}'`);
         }
     }
+    if (rows === 0) problems.push('NO-TOOL-ROWS ## Domains A-Z param tables has no tool rows');
     return problems;
 }
 
 function sweepHabitat(doc, reg) {
     // Sweep 3: the Habitat section's 14 subsections vs the registry
-    const start = doc.indexOf('## Habitat Tools');
-    const region = doc.slice(start, doc.indexOf('\n## ', start + 10));
+    const region = sectionRegion(doc, '## Habitat Tools');
+    if (region === null) return ['MISSING-SECTION ## Habitat Tools']; // fail closed, never pass empty
     const problems = [];
     const NOISE = new Set(['string', 'object', 'number', 'boolean', 'required',
         'optional', 'for', 'to', 'when', 'must', 'exist', 'the', 'and']);
@@ -102,6 +118,7 @@ function sweepHabitat(doc, reg) {
     // (even inside prose) is covered for the whole family.
     const bodies = [];
     while ((m = secRe.exec(region)) !== null) bodies.push({ tool: m[1], body: m[2] });
+    if (bodies.length === 0) problems.push('NO-HABITAT-SECTIONS ## Habitat Tools has no ### vant_habitat_* subsection');
     const claimedAll = new Set();
     for (const { body } of bodies) {
         (body.match(/Params:?\s*:?\s*([`a-zA-Z_0-9,\s()\[\]"]*?)(?:\.\n|(\*\*)|$)/) || ['', ''])
@@ -116,7 +133,7 @@ function sweepHabitat(doc, reg) {
             if (r[1] !== 'Param') claimedAll.add(r[1]);
         }
     }
-    for (const { tool, body } of bodies) {
+    for (const { tool } of bodies) {
         const entry = reg.get(tool);
         if (!entry) { problems.push(`MISSING-TOOL ${tool}`); continue; }
         const schema = entry.inputSchema || {};
@@ -193,4 +210,5 @@ function main() {
     process.exit(1);
 }
 
-main();
+if (require.main === module) main();
+module.exports = { sectionRegion, sweepAZRequired, sweepAZProps, sweepHabitat };

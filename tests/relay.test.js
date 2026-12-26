@@ -201,6 +201,42 @@ async function run() {
         noCt && noCt.ok === false && noCt.code === 'E_RELAY_NEEDS_ENVELOPE',
         JSON.stringify(noCt) || null);
 
+    // ---- 7b-7c. hop path guards + fixed upstream error sentence ----
+    const network = require(path.join(ROOT, 'lib', 'network'));
+    const savedNetworkFetch = network.fetch;
+    const hopCT = '00'.repeat(16) + ':' + '11'.repeat(12) + ':' + '22'.repeat(16) + ':aabb';
+    const hopWith = async (p, origin = 'https://pod.example.com') => {
+        const ds = { dispatched: 0 };
+        await relay._dispatchHop({ body: { event: 'relay.hop', payload: { origin, path: p, ct: hopCT } }, _dispatchState: ds });
+        return ds.reply;
+    };
+    const hopFetchCalls = [];
+    let longPath, ctrlPath, schemePath, backslashPath, leakReply, okPath, exactPath;
+    try {
+        network.fetch = async (url) => { hopFetchCalls.push(String(url)); return 'pong'; };
+        exactPath = await hopWith('/' + 'a'.repeat(511)); // exactly 512 chars
+        longPath = await hopWith('/' + 'a'.repeat(512)); // 513 chars, one over
+        ctrlPath = await hopWith('/ok' + String.fromCharCode(0) + 'bad');
+        schemePath = await hopWith('//evil.example/x');
+        backslashPath = await hopWith('/\\evil.example/x');
+        okPath = await hopWith('/x');
+        network.fetch = async () => { throw new Error('getaddrinfo ENOTFOUND internal.example'); };
+        leakReply = await hopWith('/x');
+    } finally {
+        network.fetch = savedNetworkFetch;
+    }
+    ok('7b. pod hop path guard accepts 512 chars and refuses 513, control chars and origin-changing paths before any fetch (edge parity)',
+        exactPath.ok === true && exactPath.raw === 'pong'
+        && longPath.code === 'E_RELAY_BAD_PATH' && ctrlPath.code === 'E_RELAY_BAD_PATH'
+        && schemePath.code === 'E_RELAY_BAD_PATH' && backslashPath.code === 'E_RELAY_BAD_PATH'
+        && hopFetchCalls.length === 2 && okPath.ok === true && okPath.raw === 'pong',
+        JSON.stringify({ exactPath, longPath, ctrlPath, schemePath, backslashPath, okPath, calls: hopFetchCalls.length }).slice(0, 260));
+    ok('7c. a hop fetch error answers a fixed sentence, not DNS detail',
+        leakReply && leakReply.ok === false && leakReply.code === 'E_RELAY_UPST'
+        && leakReply.error === 'The hop target could not be reached.'
+        && !String(leakReply.error).includes('ENOTFOUND'),
+        JSON.stringify(leakReply));
+
     // ---- 9-10. the RIDE loop over real sockets ----
     config.set('relay.channelKey', CHANNEL_KEY);
     const doorSeen = [];
@@ -330,6 +366,9 @@ async function run() {
     relay.setDoorTransport(async ({ bearer, body }) => {
         doorBridge.push({ bearer, body });
         const T = body && body.tool;
+        if (T === 'brain_write' && body.args.name === 'relay-refused') {
+            return { ok: true, status: 200, body: JSON.stringify({ result: { ok: false, code: 'E_WRITE_REFUSED' } }) };
+        }
         if (T === 'brain_write') return { ok: true, status: 200, body: JSON.stringify({ saved: true, name: body.args.name }) };
         if (T === 'context_heartbeat') return { ok: true, status: 200, body: JSON.stringify({ running: true }) };
         if (T === 'brain_current') return { ok: true, status: 200, body: JSON.stringify({ current: 'vant' }) };
@@ -350,6 +389,41 @@ async function run() {
         && b1Ans.json.reply.answer && b1Ans.json.reply.answer.saved === true
         && doorBridge.some((d) => d.body.tool === 'brain_write'),
         JSON.stringify(b1Ans.json).slice(0, 160));
+    const beforeBatch = doorBridge.length;
+    const bBatch = bridgeEnvelope('relay.sync', { entries: [
+        { name: 'relay-a', content: 'first' },
+        { name: 'relay-b', content: 'second' }
+    ] });
+    const bBatchAns = await postRelay(relayPort, bBatch.raw, { 'x-signature-256': bBatch.sig });
+    const batchWrites = doorBridge.slice(beforeBatch).filter((d) => d.body.tool === 'brain_write');
+    ok('15a-2. relay.sync accepts batched { entries } and lands each through the door',
+        bBatchAns.status === 200 && bBatchAns.json.reply && bBatchAns.json.reply.ok === true
+        && batchWrites.length === 2
+        && batchWrites.map((d) => d.body.args.name).join(',') === 'relay-a,relay-b',
+        JSON.stringify(bBatchAns.json || null).slice(0, 200));
+    const beforeBent = doorBridge.length;
+    const bBent = bridgeEnvelope('relay.sync', { name: 'relay-single', content: 'x', entries: [null] });
+    const bBentAns = await postRelay(relayPort, bBent.raw, { 'x-signature-256': bBent.sig });
+    ok('15a-3. a malformed batched entry refuses typed E_RIDE_DECODE and sends no door call',
+        bBentAns.status === 200 && bBentAns.json.reply && bBentAns.json.reply.ok === false
+        && bBentAns.json.reply.code === 'E_RIDE_DECODE'
+        && doorBridge.length === beforeBent,
+        JSON.stringify(bBentAns.json || null).slice(0, 200));
+    const beforeTooMany = doorBridge.length;
+    const bTooMany = bridgeEnvelope('relay.sync', { entries: Array.from({ length: 65 }, (_, i) => ({ name: 'relay-many-' + i, content: 'x' })) });
+    const bTooManyAns = await postRelay(relayPort, bTooMany.raw, { 'x-signature-256': bTooMany.sig });
+    ok('15a-4. a relay.sync batch over 64 entries refuses typed before any door call',
+        bTooManyAns.status === 200 && bTooManyAns.json.reply && bTooManyAns.json.reply.ok === false
+        && bTooManyAns.json.reply.code === 'E_RIDE_DECODE'
+        && doorBridge.length === beforeTooMany,
+        JSON.stringify(bTooManyAns.json || null).slice(0, 200));
+    const bRefused = bridgeEnvelope('relay.sync', { name: 'relay-refused', content: 'x' });
+    const bRefusedAns = await postRelay(relayPort, bRefused.raw, { 'x-signature-256': bRefused.sig });
+    ok('15a-5. an in-band door refusal (ok:false, no error text) answers E_RIDE_DISPATCH, never ok:true',
+        bRefusedAns.status === 200 && bRefusedAns.json.reply && bRefusedAns.json.reply.ok === false
+        && bRefusedAns.json.reply.code === 'E_RIDE_DISPATCH'
+        && /door refused brain_write/.test(String(bRefusedAns.json.reply.error)),
+        JSON.stringify(bRefusedAns.json || null).slice(0, 220));
     const b2 = bridgeEnvelope('relay.lost', {});
     const b2Ans = await postRelay(relayPort, b2.raw, { 'x-signature-256': b2.sig });
     ok('15b. relay.lost answers WHERE one stands (door posture truth, two translated calls)',

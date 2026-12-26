@@ -50,6 +50,10 @@ function bin(args, env) {
 }
 
 (async () => {
+    // Isolate this suite from any block rows another suite in the shard left in
+    // the shared .circuit-vaf.json; the visibility law grades only the rows this
+    // suite creates.
+    try { for (const row of vaf.blockedList()) vaf.clearBlocked(row.ip); } catch (e) { /* absent */ }
     unblockIt();
 
     await test('L1: blockedList names the address, the wait and the reason; an expired row is not listed', () => {

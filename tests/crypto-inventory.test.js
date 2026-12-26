@@ -103,7 +103,7 @@ report('C3 the write KDF is scrypt with the floor, and the legacy PBKDF2 record 
 // ---------------------------------------------------------------- C4 ---
 report('C4 salt is 16 bytes and random per message',
     encrypt.includes('const SALT_LEN = 16;')
-        && encrypt.includes('opts.salt || crypto.randomBytes(SALT_LEN)')
+        && encrypt.includes('hasPinnedSalt ? _normalizeSalt(opts.salt) : crypto.randomBytes(SALT_LEN)')
         && doc.includes('16 bytes, random per message'),
     'salt');
 

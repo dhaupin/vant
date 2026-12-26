@@ -38,7 +38,8 @@ function run() {
             console.error('Usage: vant error code <code>');
             process.exit(2);
         }
-        console.log('Error info:', error.CODES[code] || 'Unknown code');
+        const knownCode = Object.prototype.hasOwnProperty.call(error.CODES, code) ? error.CODES[code] : undefined;
+        console.log('Error info:', knownCode || 'Unknown code');
     } else if (subcmd === 'stats') {
         const stats = error.getStats();
         console.log(JSON.stringify(stats, null, 2));
@@ -51,7 +52,7 @@ function run() {
             console.error('Usage: vant error explain <code>');
             process.exit(2);
         }
-        const codeVal = error.CODES[code];
+        const codeVal = Object.prototype.hasOwnProperty.call(error.CODES, code) ? error.CODES[code] : undefined;
         console.log(`Error ${code}: ${codeVal || 'Unknown'} - ${getErrorDescription(code)}`);
     } else {
         console.log('Usage: vant error <command>');
@@ -70,7 +71,7 @@ function getErrorDescription(code) {
         RATE_LIMITED: 'Rate limit exceeded',
         TIMEOUT: 'Operation timed out'
     };
-    return descriptions[code] || 'No description available';
+    return Object.prototype.hasOwnProperty.call(descriptions, code) ? descriptions[code] : 'No description available';
 }
 
 run();

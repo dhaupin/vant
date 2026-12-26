@@ -53,8 +53,8 @@ flowchart LR
 |---|---|---|---|---|
 | Operator to CLI | local process | a command line, env and file paths | The operator is the principal; a write still passes VAF and the capability gate | `lib/vaf.js:958`, `lib/gate.js:169` |
 | Browser tab to REST door | inbound HTTP | a JSON body and a query string | `x-api-key` on a keyed door, then QoS, then escrow on a mutating verb | `lib/server.js:909` |
-| Browser tab to MCP door | inbound HTTP | a tool name and its arguments | `mcp.requireKey` accepts `x-api-key` or `Bearer`, then the guest classifier, then the payload gate | `lib/mcp.js:7745`, `lib/guests.js:538`, `lib/tool-payload.js:422` |
-| Guest to tool surface | in-process, after door auth | a role, a tool and a payload | Per-guest tool allow-list, write budget and response cap | `lib/guests.js:538`, `lib/guests.js:785`, `lib/guests.js:821` |
+| Browser tab to MCP door | inbound HTTP | a tool name and its arguments | `mcp.requireKey` accepts `x-api-key` or `Bearer`, then the guest classifier, then the payload gate | `lib/mcp.js:7745`, `lib/guests.js:684`, `lib/tool-payload.js:422` |
+| Guest to tool surface | in-process, after door auth | a role, a tool and a payload | Per-guest tool allow-list, write budget and response cap | `lib/guests.js:684`, `lib/guests.js:864`, `lib/guests.js:977` |
 | Model text to tool dispatch | in-process | a tool name and arguments chosen by a model | The model is never a principal: an undeclared argument is refused before a handler reads it | `lib/tool-payload.js:422` |
 | Agent to brain and storage | in-process | a path suffix and a value | Path containment refuses an escape, then the capability gate answers | `lib/storage/file.js:348`, `lib/gate.js:169` |
 | Webhook source to intake | inbound HTTP | an event body | HMAC over the raw body against that route's secret, then the event filter | `lib/webhooks.js:538` |

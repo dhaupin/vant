@@ -15,16 +15,16 @@ Two components sit between a caller and the pod: the solo relay edge (`web/relay
 
 ### What it accepts
 
-- **Method.** `POST` only. Pages mounts `onRequestPost`; the edge has no second verb, and any other method is the platform's refusal.
-- **Body.** At most 1 MiB. A declared `content-length` over the cap is refused before the body is read; the byte length is checked again after the read.
+- **Method.** `POST` only. Every other method answers `405` JSON `E_METHOD_NOT_ALLOWED` with `Allow: POST`, `x-content-type-options: nosniff`, `referrer-policy: no-referrer`, and `cache-control: no-store`.
+- **Body.** At most 1 MiB. A declared `content-length` over the cap is refused before the body is read; a streamed body is read under the same byte cap and cancelled once the cap is crossed.
 - **Authentication.** Two lanes, both mandatory:
   - `X-Signature-256`: HMAC-SHA256 hex over the raw body bytes, keyed by `VANT_RELAY_GATE_KEY`.
   - A complete seal in the payload (`{ ct, sig, ts }`) verified with the same verify set, for the keyless last mile.
-  An envelope with neither lane is refused with `401` before any outbound call. A stale timestamp is `401`.
+  An envelope with neither lane is refused with `401` before any outbound call. A stale timestamp is `401`. A payload that carries a seal with a malformed shape (not `{ sig: string, ts: number }`) also answers `401`; only a validated complete seal is forwarded.
 
 ### What it forwards
 
-A `relay.hop` envelope only. The payload names an explicit public `https` origin and a rooted path. Private, loopback, link-local and cloud-metadata addresses are refused. The forwarded body is `{ ct }`, or `{ ct, seal }` when the sender shipped a seal. Plaintext never hops.
+A `relay.hop` envelope only. The payload names an explicit public `https` origin and a rooted path. `localhost`, `*.localhost` and single-label host names are refused along with private, loopback, link-local, IPv6 site-local (`fec0::/10`) and cloud-metadata addresses. A redirect answer (`3xx`) is never followed: the hop answers with a typed `E_RELAY_UPST` refusal. The forwarded body is `{ ct }`, or `{ ct, seal }` with the validated complete seal when the sender shipped one. Plaintext never hops. A client disconnect aborts the outbound fetch and frees the forward or stream slot. The SSE stream-through (`GET /api/r/events`) applies the same origin, path and redirect guards.
 
 ### The forward credential
 
@@ -46,8 +46,10 @@ keyed by `VANT_RELAY_GATE_KEY`. A pod that trusts the relay verifies that digest
 | Forwards in flight | 16 | The next request waits |
 | Forwards waiting | 64 | The next request is refused |
 | Body | 1 MiB | `413` |
-| Hop answer | 512 KiB | Typed `E_RELAY_UPST` in the ack |
+| Hop answer | 512 KiB (read while streaming, cancelled on overflow) | Typed `E_RELAY_UPST` in the ack |
 | Hop timeout | 15 s | Typed `E_RELAY_UPST` in the ack |
+| Live SSE streams in flight (solo) | 16 | The next stream is refused before any fetch |
+| Pre-auth request budget | 120/min per client IP (`VANT_EDGE_RATE_PER_MIN`), 5000 buckets per isolate shared across both doors | 429 `E_EDGE_THROTTLED` with `Retry-After` and `retryAfterSeconds` before body read or HMAC |
 
 The policy is **drop-new**. A request that was accepted is never silently dropped: it either runs or waits. Only a request that arrives when both bounds are full is refused, and that refusal is explicit:
 
@@ -58,6 +60,10 @@ Retry-After: 1
 ```
 
 The bounds are per isolate. Workers isolates do not share memory, so this is a local backpressure valve, not a global rate limit. The platform's own concurrency is the outer bound.
+
+The pre-auth budget keys on `CF-Connecting-IP` only. `X-Forwarded-For` is never read, and a request without the header shares one `local` bucket. The budget is spent before body parsing, signature or seal verification, and queue acquisition, so an unauthenticated caller cannot spend the isolate's body or HMAC work without limit. Both the hop and stream doors share the budget.
+
+Live streams use a separate drop-new pool with no queue: at most 16 streams per isolate. A live stream can hold its slot indefinitely, so waiting streams would only build memory. The next stream answers `503` with `Retry-After: 1` and `{ ok: false, code: "E_RELAY_QUEUE_FULL", inFlight: 16, retryAfter: 1 }` before any upstream fetch. A slot frees when the stream ends, errors, or the client cancels; a client disconnect aborts the upstream fetch immediately.
 
 ### What it logs
 

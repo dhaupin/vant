@@ -51,7 +51,7 @@ const ROWS = [
     { id: 'webhook.bind', value: '127.0.0.1', code: [{ file: 'lib/config.js', re: /function webhookBind\(\) \{ return process\.env\.VANT_WEBHOOK_BIND \|\| '127\.0\.0\.1'; \}/ }] },
     { id: 'health.bind', value: '127.0.0.1', code: [{ file: 'lib/health.js', re: /process\.env\.VANT_HEALTH_BIND \|\| '127\.0\.0\.1'/ }] },
     { id: 'sidecar.host', value: '127.0.0.1', code: [{ file: 'lib/sidecar.js', re: /process\.env\.VANT_SIDECAR_HOST \|\| '127\.0\.0\.1'/ }] },
-    { id: 'guests.role', value: 'human', code: [{ file: 'lib/guests.js', re: /ROLE_CAPS\[opts\.role\] \? opts\.role : 'human'/ }] },
+    { id: 'guests.role', value: 'human', code: [{ file: 'lib/guests.js', re: /hasOwnProperty\.call\(ROLE_CAPS, opts\.role\) && Array\.isArray\(ROLE_CAPS\[opts\.role\]\) \? opts\.role : 'human'/ }] },
     { id: 'guests.trustLevel', value: 'medium', code: [{ file: 'lib/guests.js', re: /TRUST_LEVELS\.includes\(opts\.trustLevel\) \? opts\.trustLevel : 'medium'/ }] },
     { id: 'guests.writeBudget', value: '60 writes per 60 s', code: [{ file: 'lib/guests.js', re: /POLICY_DEFAULTS = \{ ratePerMin: 60, maxResponseBytes: 262144 \}/ }] },
     { id: 'guests.responseCap', value: '262144 bytes', code: [{ file: 'lib/guests.js', re: /POLICY_DEFAULTS = \{ ratePerMin: 60, maxResponseBytes: 262144 \}/ }] },

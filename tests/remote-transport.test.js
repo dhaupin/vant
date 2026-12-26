@@ -37,6 +37,10 @@ const errors = require('../lib/error');
     pin('refLike ok dotted/slash (npm-style scope)', refLike('docs/vant/axolotl.1') === 'docs/vant/axolotl.1');
     const throwers = [
         ['traversal', () => refLike('../../etc/passwd')],
+        ['embedded traversal', () => refLike('a/../b')],
+        ['trailing traversal', () => refLike('a/..')],
+        ['dot segment', () => refLike('a/./b')],
+        ['empty segment', () => refLike('a//b')],
         ['absolute path', () => refLike('/etc/shadow')],
         ['space', () => refLike('a b')],
         ['leading dash', () => refLike('-rf')],

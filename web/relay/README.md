@@ -39,10 +39,10 @@ The gate key must be at least 16 characters; `vant relay gate` mints a 256-bit h
 | Route | Gate | What it does |
 |-------|------|--------------|
 | `GET /api/r/capabilities` | Public, cross-origin readable | The posture proof: flavor `solo-relay`, caps `r/2`, gate state, event surface, and what the relay does not have. Returns 404 when the relay is disabled. This route sets a wildcard CORS header because its data is public and secret-free. |
-| `POST /api/r/relay` | `X-Signature-256` over the raw body bytes, or a complete sealed payload (`ct` plus `seal.sig` and `seal.ts`) | The hop intake for `relay.hop`. Checks posture and key, signature or seal, a 10-minute freshness window, https-only origin with private and metadata IP-literal refusal, rooted path, and AES-256-GCM ciphertext shape. Body cap is 1 MiB. Refusals on a valid envelope ride the 200 ack with a typed code. Forwards `{ ct }` byte-verbatim, plus the seal when the payload carried one. |
-| `GET /api/r/events?origin=...&path=...&ts=...` | `X-Signature-256` over the exact query string | The r/2 SSE stream-through. Checks posture, key, signature, freshness, and the same origin and path guards, then pipes the upstream stream body byte-verbatim. The relay holds no keys and does not decode. Stream content shapes stay hop-visible until an end-to-end feed wrapper exists. |
+| `POST /api/r/relay` | `X-Signature-256` over the raw body bytes, or a complete sealed payload (`ct` plus `seal.sig` and `seal.ts`) | The hop intake for `relay.hop`. Spends the per-client-IP pre-auth request budget (120/min by default, `VANT_EDGE_RATE_PER_MIN`; 429 `E_EDGE_THROTTLED` with `Retry-After`) before body read or HMAC. Checks posture and key, signature or seal, a 10-minute freshness window, https-only origin with private and metadata IP-literal refusal, dotted public host names (`localhost`, `*.localhost` and single-label hosts refused), rooted path, and AES-256-GCM ciphertext shape. A present seal with a malformed shape answers 401. Body cap is 1 MiB; a chunked body is cancelled once the cap is crossed. A client disconnect aborts the upstream fetch and frees the slot. A 3xx hop answer is refused typed `E_RELAY_UPST` and never followed; the hop answer is capped at 512 KiB while streaming and cancelled on overflow. Refusals on a valid envelope ride the 200 ack with a typed code. Forwards `{ ct }` byte-verbatim, plus only a validated complete seal when the payload carried one. |
+| `GET /api/r/events?origin=...&path=...&ts=...` | `X-Signature-256` over the exact query string | The r/2 SSE stream-through. Spends the same per-client-IP pre-auth request budget before signature work. Checks posture, key, signature, an integer freshness stamp, and the same origin and path guards (including the local-name and redirect refusal), then pipes the upstream stream body byte-verbatim. Live streams are bounded per isolate: 16 at once with no queue; the next stream answers 503 typed `E_RELAY_QUEUE_FULL` with `Retry-After: 1` before any upstream fetch. A client disconnect aborts the upstream fetch and frees the slot. The relay holds no keys and does not decode. Stream content shapes stay hop-visible until an end-to-end feed wrapper exists. |
 
-Every active capability, relay, and stream response carries `x-content-type-options: nosniff` and `referrer-policy: no-referrer`. The relay forwards to explicit public https origins only; it has no lab escape for plain http or private addresses.
+Every active capability, relay, and stream response carries `x-content-type-options: nosniff` and `referrer-policy: no-referrer`. Wrong-method 405, rate-limit 429, and live stream responses also carry `cache-control: no-store` and those headers. The relay forwards to explicit public https origins only; it has no lab escape for plain http or private addresses.
 
 ## The fallback role
 
@@ -50,7 +50,7 @@ When a primary relay goes dark (a shared host or an edge outage), any other `web
 
 - The Functions lib holds the checksummed kit contract plus the small flow-control module. There is no account store, KV, or ledger; the vendored files are source-pinned.
 - The runtime path has zero credential identifiers (`session`, `cookie`, `Bearer`, `channelKey`, `apiKey`) in its request handlers. `test/readme-truth.test.ts` measures this, so the relay cannot learn logins even if compromised.
-- No data cache and no store binding exist. The only module-scope state is the forward counter in `functions/lib/edge-control.cjs`, which holds no request data. The hop is stateless.
+- No data cache and no store binding exist. The only module-scope state is the forward and stream counters plus a bounded (5000-bucket) per-client-IP fixed-window request counter in `functions/lib/edge-control.cjs`, which holds an address key, minute window, and count only. The hop keeps no request body, envelope, or replay state.
 - Every hop body arrives as an AES-256-GCM envelope encrypted by the client before it reaches this host. The relay forwards ciphertext byte-verbatim and holds no key. The posture page states the same rule.
 
 Pins: `tests/relay-parity.test.js` (the kit and face parity checks, 19 pins), `web/relay/test/readme-truth.test.ts` (this deploy face), and the `vant-relay` crashtest pack.
@@ -67,7 +67,7 @@ The relay holds no channel keys and no instance profile by construction. It veri
 node tests/relay-parity.test.js        # kit/face parity checks and both vendored flavors
 node scripts/vendor-relay-kit.js --check
 npm --prefix web/relay ci             # dependencies from package-lock.json
-npm --prefix web/relay test           # posture, capabilities, and deploy-face truth suites
+npm --prefix web/relay test           # posture, capabilities, hardening, and deploy-face truth suites
 npm --prefix web/relay run typecheck  # tsc -b --noEmit
 ```
 

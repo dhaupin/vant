@@ -875,7 +875,7 @@ function _childExitCode(code, signal) {
     return typeof signum === 'number' ? 128 + signum : 1;
 }
 
-const script = COMMANDS[cmd];
+const script = Object.prototype.hasOwnProperty.call(COMMANDS, cmd) ? COMMANDS[cmd] : undefined;
 if (!script) {
     // Built-in commands
     if (cmd === 'version' || cmd === '--version' || cmd === '-v') {

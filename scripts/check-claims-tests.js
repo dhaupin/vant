@@ -47,8 +47,8 @@ const SCHEMA = 'vant.claims-tests/1';
 const TEXT_EXT = new Set(['.md']);
 
 const SKIP_DIRS = new Set([
-    'node_modules', '.git', 'labs', 'models', 'tests/tmp', '.agent_tmp',
-    '.scratch', '.tools', 'tmp', 'web/home/node_modules', '.mypy_cache'
+    '.git', 'labs', 'models', 'tests/tmp', '.agent_tmp',
+    '.scratch', '.tools', 'tmp', '.mypy_cache'
 ]);
 
 // A path that does not exist, kept on purpose. The reason has to name the real
@@ -106,11 +106,15 @@ const ID_SHAPE = /^[A-Z]{1,3}\d{1,3}(-[A-Za-z0-9]{1,4})?$/;
 const DECL_RE = /\b(?:test|pin|check|it|asyncTest|report|scenario)\(\s*['"`]([A-Za-z0-9][A-Za-z0-9._-]{0,40})/g;
 
 function scanned(rel) {
-    // `rel` came from path.*, so the separator is the platform's: a '/' literal
-    // cannot match on Windows (the cross-platform gate pins this shape).
-    const parts = rel.split(path.sep);
+    // walk() hands out '/'-joined paths on every host, but a direct caller may
+    // pass native separators. Split both so the skip rules hold on Windows too.
+    const parts = rel.split(/[\\/]+/);
+    // Any dependency tree is skipped, not only the root or web/home one:
+    // web/dashboard/node_modules and web/relay/node_modules carry hundreds of
+    // dependency READMEs that are not prose claims in this repo.
+    if (parts.includes('node_modules')) return false;
     for (let i = 1; i <= parts.length; i++) {
-        if (SKIP_DIRS.has(parts.slice(0, i).join(path.sep))) return false;
+        if (SKIP_DIRS.has(parts.slice(0, i).join('/'))) return false;
     }
     return TEXT_EXT.has(path.extname(rel));
 }
@@ -307,4 +311,4 @@ function main(argv) {
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { scan, report, main, resolves, idResolves, pinsIn, SCHEMA, STALE_REFS, RETIRED, NOT_A_PIN };
+module.exports = { scan, report, main, scanned, walk, resolves, idResolves, pinsIn, SCHEMA, STALE_REFS, RETIRED, NOT_A_PIN };

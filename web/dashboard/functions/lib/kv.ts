@@ -111,11 +111,21 @@ export function storeFor(context: PagesContext): KVStore {
   const normalizeRows = (
     answer: Array<{ name: string }> | RealListPage | undefined,
   ): Array<{ name: string }> | null => {
-    if (Array.isArray(answer)) return answer.map((r) => ({ name: r.name }));
-    if (answer && Array.isArray(answer.keys)) {
+    if (Array.isArray(answer)) {
+      // A row shaped wrong (null, primitive, non-string name) is skipped,
+      // never dereferenced into a raw TypeError out of the roster/audit path.
       const rows: Array<{ name: string }> = [];
-      for (const k of answer.keys as Array<{ name?: string }>) {
-        if (typeof k?.name === "string") rows.push({ name: k.name });
+      for (const r of answer as unknown[]) {
+        const name = r && typeof r === "object" ? (r as { name?: unknown }).name : undefined;
+        if (typeof name === "string") rows.push({ name });
+      }
+      return rows;
+    }
+    if (answer && typeof answer === "object" && Array.isArray(answer.keys)) {
+      const rows: Array<{ name: string }> = [];
+      for (const k of answer.keys as unknown[]) {
+        const name = k && typeof k === "object" ? (k as { name?: unknown }).name : undefined;
+        if (typeof name === "string") rows.push({ name });
       }
       return rows;
     }
@@ -154,28 +164,37 @@ export function storeFor(context: PagesContext): KVStore {
         const positional = await callPositional(prefix);
         return positional ?? [];
       }
+      if (!objectAnswer || typeof objectAnswer !== "object") {
+        // A null/primitive page answer is not a page; try the positional
+        // contract once, then answer an honest empty list.
+        const positional = await callPositional(prefix);
+        return positional ?? [];
+      }
       if (!Array.isArray(objectAnswer)) {
         // The platform page-walk path (real workerd namespaces only).
         const rows: Array<{ name: string }> = [];
-        let cursor: string | undefined;
-        let page: RealListPage = objectAnswer as RealListPage;
+        let page: unknown = objectAnswer;
         for (let i = 0; i < MAX_LIST_PAGES; i++) {
-          for (const key of page.keys ?? []) {
-            if (typeof key?.name === "string") rows.push({ name: key.name });
+          if (!page || typeof page !== "object") return rows;
+          const current = page as RealListPage;
+          const keys = Array.isArray(current.keys) ? current.keys : [];
+          for (const key of keys as unknown[]) {
+            const name = key && typeof key === "object" ? (key as { name?: unknown }).name : undefined;
+            if (typeof name === "string") rows.push({ name });
           }
-          if (page.list_complete) return rows;
-          if (typeof page.cursor !== "string") return rows; // nothing to follow; stop quietly
-          cursor = page.cursor;
-          page = (await realList({ prefix, cursor, limit: 1000 })) as RealListPage;
+          if (current.list_complete) return rows;
+          if (typeof current.cursor !== "string") return rows; // nothing to follow; stop quietly
+          page = await realList({ prefix, cursor: current.cursor, limit: 1000 });
         }
         return rows;
       }
       // Array answer: ambiguous between "honest array-shaped store" and
       // "positional shim that silently returned [] for the object arg".
       // The positional re-ask decides: whoever holds more truth rides.
+      const objectRows = normalizeRows(objectAnswer) ?? [];
       const positional = await callPositional(prefix);
-      if (positional && positional.length > objectAnswer.length) return positional;
-      return objectAnswer.map((r) => ({ name: r.name }));
+      if (positional && positional.length > objectRows.length) return positional;
+      return objectRows;
     },
   };
 }

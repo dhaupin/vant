@@ -25,10 +25,13 @@
  *   E6  the REAL handler floods: one 503 + Retry-After, 80 accepted calls
  *       complete after the gate opens (bounded fan-out, no dropped accept)
  *   E7  shape guards on the sources and the published contract
+ *   E8  live SSE streams are bounded per isolate: 16 held, the 17th refused
+ *       with a retry hint, cancel frees a slot; the stream handler wires it
  *
- * E1-E3 and E6 are behavioural. E4/E5 drive the real handler in a child,
+ * E1-E3, E6 and E8 are behavioural. E4/E5 drive the real handler in a child,
  * staged as ESM through tests/import-ts.js so the floor node (no type
- * stripping) can run this suite too. E7 is a shape guard and says so.
+ * stripping) can run this suite too. E7 and the shape half of E8 are shape
+ * guards and say so.
  *
  * Run: node tests/edge-contract.test.js
  */
@@ -189,6 +192,38 @@ async function main() {
         assert.strictEqual(out.flood.refused[0].retryAfter, String(edge.LIMITS.retryAfterSec));
         assert.strictEqual(out.flood.completed, edge.LIMITS.maxInFlight + edge.LIMITS.maxQueue,
             'accepted calls did not all complete: ' + out.flood.completed);
+        return true;
+    });
+
+    // ---------------------------------------------------------------- E8 ---
+    await pin('E8 live streams are bounded per isolate: 16 held, the 17th refused, cancel frees a slot', async () => {
+        edge.reset();
+        const held = [];
+        for (let i = 0; i < edge.STREAM_LIMITS.maxStreams; i++) {
+            const s = edge.acquireStream();
+            assert(s && s.ok === true, 'stream slot ' + i + ' was not granted');
+            held.push(s);
+        }
+        const over = edge.acquireStream();
+        assert(over && over.ok === false, 'the stream over the bound was granted');
+        assert.strictEqual(over.code, 'E_RELAY_QUEUE_FULL');
+        assert.strictEqual(over.inFlight, edge.STREAM_LIMITS.maxStreams);
+        assert.strictEqual(over.retryAfter, edge.STREAM_LIMITS.retryAfterSec);
+        assert.strictEqual(edge.stats().streamsRefused, 1);
+        held[0].release();
+        held[0].release();
+        assert.strictEqual(edge.stats().streamsInFlight, edge.STREAM_LIMITS.maxStreams - 1,
+            'release was not idempotent');
+        const next = edge.acquireStream();
+        assert(next && next.ok === true, 'a freed stream slot was not reusable');
+        next.release();
+        for (const s of held.slice(1)) s.release();
+        assert.strictEqual(edge.stats().streamsInFlight, 0);
+        assert.strictEqual(edge.stats().streamsCompleted, edge.STREAM_LIMITS.maxStreams + 1);
+        const evSrc = fs.readFileSync(path.join(ROOT, 'web/relay/functions/api/r/events.ts'), 'utf8');
+        assert(evSrc.includes('acquireStream'), 'the stream handler does not acquire a stream slot');
+        assert(evSrc.includes('slot.release()'), 'the stream handler never releases the slot');
+        assert(evSrc.includes('retry-after'), 'the stream 503 carries no retry hint');
         return true;
     });
 

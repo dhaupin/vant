@@ -77,16 +77,16 @@ const MUTATIONS = [
         module: 'lib/taint.js',
         suite: 'tests/taint-authority.test.js',
         find: "    return carrier(content, { source: o.source || fromUrl(url), trust: 'untrusted', fetchedAt: o.fetchedAt });",
-        replace: "    return carrier(content, { source: o.source || fromUrl(url), trust: 'verified', fetchedAt: o.fetchedAt });",
+        replace: "    return carrier(content, { source: o.source || fromUrl(url), trust: 'verified', verifiedBy: 'mutant', fetchedAt: o.fetchedAt });",
         proves: 'the fetch seam marks a fetched body VERIFIED, so the ingest door clears its own taint'
     },
     {
         id: 'T-DEFAULT',
         module: 'lib/taint.js',
         suite: 'tests/taint-authority.test.js',
-        find: "    const trust = TRUST.includes(o.trust) ? o.trust : 'untrusted';",
-        replace: "    const trust = TRUST.includes(o.trust) ? o.trust : 'verified';",
-        proves: 'an unrecognised trust value fails OPEN (reads as verified) instead of closed'
+        find: "    const verifiedBy = o.trust === 'verified' && typeof o.verifiedBy === 'string' && o.verifiedBy.trim()\n        ? o.verifiedBy.trim()\n        : null;\n    const trust = verifiedBy ? 'verified' : 'untrusted';",
+        replace: "    const verifiedBy = o.trust === 'verified' && typeof o.verifiedBy === 'string' && o.verifiedBy.trim()\n        ? o.verifiedBy.trim()\n        : null;\n    const trust = 'verified';",
+        proves: 'a bare or unrecognised trust value fails OPEN (reads as verified) instead of closed'
     },
     {
         id: 'T-WEAKSET',

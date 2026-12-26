@@ -9,7 +9,7 @@ nav_order: 122
 
 # Tool capability contract
 
-Tool count: 354 (registry: 354). Generated: 2026-12-17.
+Tool count: 354 (registry: 354). Generated: 2026-12-26.
 
 Three questions per tool, each answered by the function the runtime asks:
 
@@ -55,14 +55,14 @@ Three questions per tool, each answered by the function the runtime asks:
 | `brain_list` | read | read | `canExecute` |
 | `brain_load` | read | read | `canRead` |
 | `brain_migration_status` | read | read | `canExecute` |
-| `brain_push` | write | write | `canExecute` |
+| `brain_push` | write | admin | `canExecute` |
 | `brain_read` | read | read | `canRead` |
-| `brain_remove` | write | write | `canExecute` |
+| `brain_remove` | write | admin | `canExecute` |
 | `brain_save` | write | write | `canWrite` |
 | `brain_share` | write | write | `canExecute` |
 | `brain_stack` | write | write | `canExecute` |
 | `brain_state` | read | read | `canExecute` |
-| `brain_switch` | write | write | `canExecute` |
+| `brain_switch` | write | admin | `canExecute` |
 | `brain_synapses` | write | write | `canExecute` |
 | `brain_write` | write | write | `canExecute` |
 | `carrier_decode` | write | write | `canExecute` |
@@ -70,8 +70,8 @@ Three questions per tool, each answered by the function the runtime asks:
 | `carrier_lane_list` | read | read | `canExecute` |
 | `carrier_plate_define` | write | write | `canExecute` |
 | `carriers_list` | read | read | `canExecute` |
-| `compute_eval` | write | write | `canExecute` |
-| `compute_invoke` | write | write | `canExecute` |
+| `compute_eval` | write | admin | `canExecute` |
+| `compute_invoke` | write | admin | `canExecute` |
 | `compute_list` | read | read | `canExecute` |
 | `compute_status` | read | read | `canExecute` |
 | `consciousness_status` | read | read | `canExecute` |
@@ -97,16 +97,16 @@ Three questions per tool, each answered by the function the runtime asks:
 | `era_start` | write | write | `canExecute` |
 | `era_trace` | write | write | `canExecute` |
 | `escrow_canSpend` | write | write | `canExecute` |
-| `escrow_create` | write | write | `canExecute` |
+| `escrow_create` | write | admin | `canExecute` |
 | `escrow_getWorkspacePool` | write | write | `canExecute` |
-| `escrow_hold` | write | write | `canExecute` |
+| `escrow_hold` | write | admin | `canExecute` |
 | `escrow_listWorkspacePools` | write | write | `canExecute` |
-| `escrow_release` | write | write | `canExecute` |
-| `escrow_setWorkspaceBudget` | write | write | `canExecute` |
-| `escrow_setWorkspaceMemberLimit` | write | write | `canExecute` |
+| `escrow_release` | write | admin | `canExecute` |
+| `escrow_setWorkspaceBudget` | write | admin | `canExecute` |
+| `escrow_setWorkspaceMemberLimit` | write | admin | `canExecute` |
 | `escrow_status` | read | read | `canExecute` |
 | `escrow_workspaceCanSpend` | write | write | `canExecute` |
-| `escrow_workspaceRecordSpend` | write | write | `canExecute` |
+| `escrow_workspaceRecordSpend` | write | admin | `canExecute` |
 | `event_sink_enable` | write | write | `canExecute` |
 | `event_sink_stats` | write | write | `canExecute` |
 | `event_tail` | write | write | `canExecute` |
@@ -230,17 +230,17 @@ Three questions per tool, each answered by the function the runtime asks:
 | `vant_agents_broadcast` | write | write | `canExecute` |
 | `vant_agents_delegate_mcp` | write | write | `canExecute` |
 | `vant_audit_list` | read | read | `canExecute` |
-| `vant_audit_log` | write | write | `canExecute` |
-| `vant_boot_init` | write | write | `canExecute` |
+| `vant_audit_log` | write | admin | `canExecute` |
+| `vant_boot_init` | write | admin | `canExecute` |
 | `vant_boot_layers` | write | write | `canExecute` |
-| `vant_boot_reset` | write | write | `canExecute` |
+| `vant_boot_reset` | write | admin | `canExecute` |
 | `vant_boot_status` | write | read | `canExecute` |
-| `vant_brain_backup` | write | write | `canExecute` |
+| `vant_brain_backup` | write | admin | `canExecute` |
 | `vant_brain_backups` | write | write | `canExecute` |
 | `vant_brain_clear_handlers` | write | write | `canExecute` |
 | `vant_brain_handlers` | write | write | `canExecute` |
-| `vant_brain_restore` | write | write | `canExecute` |
-| `vant_branch_auto` | write | write | `canExecute` |
+| `vant_brain_restore` | write | admin | `canExecute` |
+| `vant_branch_auto` | write | admin | `canExecute` |
 | `vant_branch_changed_brains` | write | write | `canExecute` |
 | `vant_branch_is_dirty` | write | write | `canExecute` |
 | `vant_bulk_create_islands` | write | write | `canExecute` |
@@ -248,15 +248,15 @@ Three questions per tool, each answered by the function the runtime asks:
 | `vant_citations_add` | write | write | `canExecute` |
 | `vant_citations_format` | write | write | `canExecute` |
 | `vant_citations_list` | read | read | `canExecute` |
-| `vant_commit` | write | write | `canExecute` |
-| `vant_compute_eval` | write | write | `canExecute` |
-| `vant_compute_invoke` | write | write | `canExecute` |
+| `vant_commit` | write | admin | `canExecute` |
+| `vant_compute_eval` | write | admin | `canExecute` |
+| `vant_compute_invoke` | write | admin | `canExecute` |
 | `vant_compute_status` | read | read | `canExecute` |
 | `vant_config_get` | read | read | `canExecute` |
-| `vant_config_set` | write | write | `canExecute` |
+| `vant_config_set` | write | admin | `canExecute` |
 | `vant_connector_connect` | write | write | `canExecute` |
 | `vant_connector_list` | read | read | `canExecute` |
-| `vant_create_branch` | write | write | `canExecute` |
+| `vant_create_branch` | write | admin | `canExecute` |
 | `vant_create_island` | write | write | `canExecute` |
 | `vant_delete_island` | write | write | `canExecute` |
 | `vant_disable_island` | write | write | `canExecute` |
@@ -304,10 +304,10 @@ Three questions per tool, each answered by the function the runtime asks:
 | `vant_network_fetch` | read | write | `canExecute` |
 | `vant_network_fetchJson` | write | write | `canExecute` |
 | `vant_network_online` | write | write | `canExecute` |
-| `vant_remote_addProvider` | write | write | `canExecute` |
+| `vant_remote_addProvider` | write | admin | `canExecute` |
 | `vant_remote_call` | write | write | `canExecute` |
 | `vant_remote_listProviders` | write | write | `canExecute` |
-| `vant_remote_removeProvider` | write | write | `canExecute` |
+| `vant_remote_removeProvider` | write | admin | `canExecute` |
 | `vant_rerank` | write | write | `canExecute` |
 | `vant_resolution_list` | read | read | `canExecute` |
 | `vant_resolution_track` | write | write | `canExecute` |
@@ -345,11 +345,11 @@ Three questions per tool, each answered by the function the runtime asks:
 | `vant_sudo_listTasks` | write | write | `canExecute` |
 | `vant_sudo_revoke` | write | admin | `canExecute` |
 | `vant_sudo_suggest` | write | write | `canExecute` |
-| `vant_switch_branch` | write | write | `canExecute` |
+| `vant_switch_branch` | write | admin | `canExecute` |
 | `vant_sync` | write | write | `canExecute` |
-| `vant_sync_pullAny` | write | write | `canExecute` |
-| `vant_sync_pushAll` | write | write | `canExecute` |
-| `vant_sync_rebase` | write | write | `canExecute` |
+| `vant_sync_pullAny` | write | admin | `canExecute` |
+| `vant_sync_pushAll` | write | admin | `canExecute` |
+| `vant_sync_rebase` | write | admin | `canExecute` |
 | `vant_sync_status` | write | read | `canExecute` |
 | `vant_tmp_cacheClear` | write | admin | `canExecute` |
 | `vant_tmp_cacheGet` | write | admin | `canExecute` |
@@ -385,8 +385,8 @@ Three questions per tool, each answered by the function the runtime asks:
 | Door class | read | 74 |
 | Door class | write | 280 |
 | Guest verdict | read | 70 |
-| Guest verdict | write | 228 |
-| Guest verdict | admin | 56 |
+| Guest verdict | write | 200 |
+| Guest verdict | admin | 84 |
 | Delegation capability | `canExecute` | 344 |
 | Delegation capability | `canRead` | 7 |
 | Delegation capability | `canSpawn` | 2 |

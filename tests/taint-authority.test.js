@@ -239,6 +239,16 @@ const PLANTED = 'ghp_' + 'PLANTEDtokenVALUEthatMustNeverLeak123456';
             unmarked: taint.authorises({ plain: true })
         }));
 
+    // ----------------------------------------------------------------- T15 ---
+    // (round 367) A bare verified marker with no attributable re-stater degrades
+    // to untrusted on both the build path and the JSON read-back path; the
+    // mutation gate flips this default open and T15 must kill it.
+    const bareBuilt = taint.carrier('x', { source: 'web:bare.example', trust: 'verified' });
+    const bareRead = taint.taintOf(JSON.parse(JSON.stringify(bareBuilt)));
+    report('T15 a bare verified marker without verifiedBy stays untrusted (build and read-back)',
+        bareBuilt.taint.trust === 'untrusted' && bareRead && bareRead.trust === 'untrusted',
+        JSON.stringify({ built: bareBuilt.taint, read: bareRead }));
+
     console.log(`\n=== content taint: ${results.passed} passed, ${results.failed} failed ===`);
     process.exit(results.failed > 0 ? 1 : 0);
 })().catch((e) => {

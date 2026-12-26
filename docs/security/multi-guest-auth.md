@@ -75,9 +75,11 @@ On every `POST /mcp/exec`:
 1. A Bearer token starting `vguest_` goes to `guests.verify()`. The request carries `userId: 'guest:<id>'` for the whole execution. An unknown, expired, or revoked token returns 401.
 2. `guests.authorize(tool, guest)` runs before dispatch. Admin-class tools are refused to every guest, including guest management, sudo and habitat authority verbs, trust and team writes, pairing voucher generation, and security report generation.
 3. Unknown tool classes count as write and are denied to observers.
-4. The tool tier gate runs on the resolved tool. `vant_call` pivots are resolved before both the guest gate and the tier gate.
+4. The tool tier gate runs on the resolved tool. `vant_call` pivots are resolved before both the guest gate and the tier gate. `vant_call` is one hop only: a nested `vant_call` is refused with `MCP_INPUT_INVALID`, and the handoff re-runs the guest gate.
 5. When `mcp.requireKey` is on, a valid guest token satisfies the boundary like a habitat token. Shared `x-api-key` auth also satisfies the boundary; an explicit guest token in the `Authorization` header is still verified and enforces its guest policy.
 6. Every tool call can be narrowed by the guest's tool allowlist, read or write budget, and response cap.
+
+The REST-face `/mcp/exec` route started by `api.startMCP()` is a separate server. When `mcp.requireKey` is on, it requires the shared API key (`x-api-key` or `Authorization: Bearer`) and refuses identity tokens, including guest tokens, because that face has no guest role, seat allowlist, or RLS subject binding. Use the MCP door for guest tokens.
 
 The guest enumeration throttle is per identity, not per IP. The default read budget is 120 read-class calls per 60 seconds, and the write budget is 60 writes per 60 seconds. Exhaustion answers 429 with `E_GUEST_THROTTLED` and `retryAfterMs`. `VANT_GUESTS_READ_BUDGET`, `VANT_GUESTS_WRITE_BUDGET`, and `VANT_GUESTS_MAX_RESPONSE_BYTES` tune these bounds; `0` disables the matching bound. `VANT_GUESTS_READ_WINDOW_MS` sets the fixed window in milliseconds for both budgets (default 60000).
 
@@ -108,13 +110,15 @@ vant guest seat --name <name> [--expires 1h] [--brain <name>]
 
 Admin-class MCP tools are refused to guest tokens. This includes `guest_issue`, `guest_list`, `guest_revoke`, `pairing_voucher_generate`, `security_pipeline_report`, and the authority verbs. The door tool list (`GET /tools` or `/mcp/tools`) shows only exposed tiers, so admin and extended tools are hidden unless the tier includes them (the default is `core`). Use `vant tools list --tier` to see the current tier for every tool.
 
+Identity headers are cross-checked: a guest or seat token in `Authorization` or `x-habitat-token` binds as that identity. Conflicting identity tokens answer 401, and an invalid explicit guest token answers 401 instead of falling back to another credential. The admin-class surface also includes `vant_config_set`, the branch and brain switch/commit/push/remove verbs, escrow workspace budget and member limits, and `vant_audit_log`.
+
 ## Operator seat tokens
 
 `vant guest seat --name <name>` mints a short-lived, tool-scoped token for the dashboard admin seat: `vopcap_<hex id>_<hex secret>`. The default lifetime is one hour and the maximum is 24 hours. Only the SHA-256 hash is stored, in the brain-scoped `operator-seats.json` ledger. The ledger allows at most 100 active seats.
 
 A seat token is not a guest identity and has no guest role. The pod accepts it on `/mcp/exec` and `/mcp/events` even when `VANT_MCP_REQUIRE_KEY=true`, and enforces the fixed allowlist in `lib/operator-seat.js`. The allowlist covers the dashboard lanes: guest and pairing administration, safe `vant_config_get` keys, brain notes and search, memory, chat, forum, carriers and travelers, market, escrow, teams, consensus, nodes, and a few status and workspace tools. Host config writes, sudo, and arbitrary tools are refused with 403 `E_OPERATOR_TOOL_DENIED`.
 
-`vant_call` pivots are resolved before the seat allowlist check, so a pivot cannot reach a tool outside the allowlist. `vant_config_get` is limited to the fixed non-secret keys used by the dashboard Config panel.
+`vant_call` pivots are resolved before the seat allowlist check, so a pivot cannot reach a tool outside the allowlist. Nested `vant_call` chains are refused with `MCP_INPUT_INVALID`. `vant_config_get` is limited to the fixed non-secret keys used by the dashboard Config panel.
 
 The dashboard binds a seat only for a live active admin account. It verifies the token against the pod with a safe `guest_list` call before storing it server-side and records bind, refusal, and release events in the app audit ledger. A seat inherits the one-hour TTL, idles out after 30 minutes, and is released by `DELETE /api/session?p=<id>`. It also clears when the account is disabled or loses the admin role. A live operator seat takes precedence over a stale carried guest Bearer.
 

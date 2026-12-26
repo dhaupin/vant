@@ -17,13 +17,13 @@ Limits: the class is one hop of static reading, not a proof of what a tool retur
 
 | Class | Tools |
 |-------|-------|
-| RETURNS | 60 |
+| RETURNS | 59 |
 | THROWS | 17 |
-| BOTH | 2 |
+| BOTH | 3 |
 | UNKNOWN | 275 |
 | **Total** | **354** |
 
-Digest (sha256 of `name<TAB>class` lines, sorted by name): `542ed00c91665ce80c2ba21e1cd6907e39a451c328c2b8155c9ccf2af725bcee`
+Digest (sha256 of `name<TAB>class` lines, sorted by name): `457ee56a538b2c68298621b3d88385cdd20738315f345f760488961282363096`
 
 ## Matrix
 
@@ -250,7 +250,7 @@ Digest (sha256 of `name<TAB>class` lines, sorted by name): `542ed00c91665ce80c2b
 | `vant_branch_changed_brains` | UNKNOWN | `branch` |
 | `vant_branch_is_dirty` | UNKNOWN | `branch` |
 | `vant_bulk_create_islands` | UNKNOWN | - |
-| `vant_call` | RETURNS | - |
+| `vant_call` | BOTH | `guests` |
 | `vant_citations_add` | RETURNS | - |
 | `vant_citations_format` | RETURNS | - |
 | `vant_citations_list` | RETURNS | - |

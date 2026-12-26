@@ -48,7 +48,10 @@ const WORK_REFUSAL_TEXT: Record<string, string> = {
 
 /** Plain wording for a work:refused code; unknown codes stay general. */
 export function workRefusalText(code: string | null | undefined): string {
-  return (code && WORK_REFUSAL_TEXT[code]) || "The pod refused this task.";
+  const own = code && Object.prototype.hasOwnProperty.call(WORK_REFUSAL_TEXT, code)
+    ? WORK_REFUSAL_TEXT[code]
+    : null;
+  return own || "The pod refused this task.";
 }
 
 function workData(entry: PodAuditEntry): Record<string, unknown> {

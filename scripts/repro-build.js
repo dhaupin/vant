@@ -58,14 +58,21 @@ function sha256File(file) {
 function exportTree(ref, dir) {
     const archive = spawnSync('git', ['archive', '--format=tar', ref], {
         cwd: ROOT,
+        timeout: 120000,
         maxBuffer: 1024 * 1024 * 512
     });
-    if (archive.status !== 0) {
-        throw new Error('git archive ' + ref + ' failed: ' + String(archive.stderr || '').trim());
+    if (archive.error || archive.status !== 0) {
+        throw new Error('git archive ' + ref + ' failed: ' +
+            String((archive.error && archive.error.message) || archive.stderr || '').trim());
     }
-    const untar = spawnSync('tar', ['-x', '-C', dir], { input: archive.stdout, maxBuffer: 1024 * 1024 * 512 });
-    if (untar.status !== 0) {
-        throw new Error('tar failed: ' + String(untar.stderr || '').trim());
+    const untar = spawnSync('tar', ['-x', '-C', dir], {
+        input: archive.stdout,
+        timeout: 120000,
+        maxBuffer: 1024 * 1024 * 512
+    });
+    if (untar.error || untar.status !== 0) {
+        throw new Error('tar failed: ' +
+            String((untar.error && untar.error.message) || untar.stderr || '').trim());
     }
 }
 
@@ -127,7 +134,7 @@ function main() {
         process.exit(2);
     }
 
-    const npmVersion = spawnSync('npm', ['--version'], { encoding: 'utf8' }).stdout.trim();
+    const npmVersion = probeNpmVersion();
     const nodeVersion = process.version;
     const row = {
         ok: out.ok,
@@ -165,6 +172,13 @@ function main() {
     process.exit(out.ok ? 0 : 1);
 }
 
+/** Read the npm version with a deadline; a broken probe records 'unknown'. */
+function probeNpmVersion() {
+    const probe = spawnSync('npm', ['--version'], { encoding: 'utf8', timeout: 30000 });
+    if (probe.error || probe.status !== 0 || !probe.stdout) return 'unknown';
+    return String(probe.stdout).trim() || 'unknown';
+}
+
 if (require.main === module) main();
 
-module.exports = { build, packOnce, exportTree, safeRef, sha256File };
+module.exports = { build, packOnce, exportTree, probeNpmVersion, safeRef, sha256File };
