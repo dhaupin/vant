@@ -75,6 +75,20 @@ function isBrowserSeatToken(token: string): boolean {
     return token.startsWith("vguest_") || token.startsWith("vopcap_");
 }
 
+/** Parse an Authorization header strictly as `Bearer <token>`. A bare
+ *  prefix (`vguest_...` without the scheme) is malformed and must never
+ *  be treated as a credential lane. */
+function parseBearerHeader(raw: string | null): { ok: true; token: string | null } | { ok: false } {
+    if (raw === null) return { ok: true, token: null };
+    const trimmed = raw.trim();
+    if (trimmed.length === 0) return { ok: false };
+    const match = /^Bearer[ \t]+(\S+)$/i.exec(trimmed);
+    if (!match) return { ok: false };
+    const token = match[1];
+    if (token.length === 0 || token.length > 512 || !/^[!-~]+$/.test(token)) return { ok: false };
+    return { ok: true, token };
+}
+
 interface RelayAck {
     received: boolean;
     event: string;
@@ -193,7 +207,9 @@ async function forwardDoorCalls(
     // mcpRequireKey=false executed it unauthenticated - and a forged
     // `vguest_` prefix satisfied the browserLane gate above with nothing
     // left to verify it. Carry the caller's credential through so the pod
-    // validates what the edge only shape-checked.
+    // validates what the edge only shape-checked. The browser lane must also
+    // resolve a real seat at the edge; requireSeat makes a missing credential
+    // refuse with 401 before any pod fetch.
     const carried: Record<string, string> = {
         "content-type": "application/json",
         // the bridge's edge rate gate keys on this address: without it every
@@ -210,6 +226,7 @@ async function forwardDoorCalls(
         const callerAuth = context.request.headers.get("Authorization");
         if (callerAuth) carried["Authorization"] = callerAuth;
     }
+    const requireSeat = browserToken.length > 0;
     for (const dc of doorCalls) {
         try {
             const doorUrl = new URL(context.request.url);
@@ -224,7 +241,7 @@ async function forwardDoorCalls(
                 method: "POST",
                 headers: carried,
                 body: JSON.stringify(dc),
-            }));
+            }), { requireSeat });
         } catch (e) {
             lastErr = e instanceof Error ? e.message : "the bridge forward failed";
             lastUp = null;
@@ -366,8 +383,14 @@ export const onRequestPost: Handler = async (context) => {
     //     bridge helper the door forward uses, and accept a guest token or
     //     a scoped operator-seat token (vopcap_). podTokenFor already prefers
     //     a live admin operator seat over an old tab's carried guest token.
-    const rawAuth = context.request.headers.get("Authorization") ?? "";
-    const bearer = rawAuth.replace(/^Bearer /i, "").trim();
+    const rawAuth = context.request.headers.get("Authorization");
+    const parsedAuth = parseBearerHeader(rawAuth);
+    if (!parsedAuth.ok) {
+        return plain(TRANSPORT_STATUS.UNAUTHENTICATED, {
+            error: "E_RELAY_AUTH_INVALID",
+            detail: "The Authorization header must use Bearer <token>.",
+        });
+    }
     const noSignature = context.request.headers.get(SIGNATURE_HEADER) === null;
     const relayProperty = /^[a-z0-9-]{1,40}$/.test(new URL(context.request.url).searchParams.get("p") ?? "")
         ? (new URL(context.request.url).searchParams.get("p") as string)
@@ -375,10 +398,11 @@ export const onRequestPost: Handler = async (context) => {
     const relayToken = noSignature
         ? await podTokenFor(context, context.request, relayProperty)
         : null;
-    const resolvedToken = relayToken && isBrowserSeatToken(relayToken) ? relayToken : "";
-    const browserToken = noSignature ? resolvedToken : "";
-    const browserLane = noSignature
-        && (bearer.startsWith("vguest_") || isBrowserSeatToken(bearer) || browserToken.length > 0);
+    // Browser lane exists only when the bridge RESOLVED a real seat token.
+    // A bare prefix or an unverified Bearer never makes an anonymous request
+    // "browser lane" - the raw Authorization shape was checked above.
+    const browserToken = noSignature && relayToken && isBrowserSeatToken(relayToken) ? relayToken : "";
+    const browserLane = browserToken.length > 0;
 
     // 2b. key gate for the RELAY LANE (external webhook senders):
     // fail-closed (no secret = nothing to verify against).

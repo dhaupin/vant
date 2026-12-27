@@ -1,5 +1,5 @@
 import type { Handler, PagesContext } from "../../types";
-import { storeFor } from "../../lib/kv";
+import { storeErrorResponse, storeFor } from "../../lib/kv";
 import { makeLedger } from "../../lib/ledger";
 import { ensureAdmin } from "../../lib/auth_guard";
 import { clientIp, json, rateGate } from "../../lib/bridge";
@@ -23,7 +23,7 @@ import { mutationGuard } from "../../lib/origin-guard";
  * to import the same module) so both URLs speak the ONE law.
  */
 
-export const onRequestPost: Handler = async (context: PagesContext) => {
+async function handleSetStatus(context: PagesContext): Promise<Response> {
   const refused = mutationGuard(context.request);
   if (refused) return refused;
   const budget = rateGate(context, "users", clientIp(context.request));
@@ -83,6 +83,16 @@ export const onRequestPost: Handler = async (context: PagesContext) => {
     });
   }
   return json({ ok: true });
+}
+
+export const onRequestPost: Handler = async (context: PagesContext) => {
+  try {
+    return await handleSetStatus(context);
+  } catch (err) {
+    const failure = storeErrorResponse(err);
+    if (failure) return failure;
+    throw err;
+  }
 };
 
 /** Every other method answers a typed 405 instead of falling through to

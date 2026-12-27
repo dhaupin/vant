@@ -66,6 +66,10 @@ const ROUTE_ABSENT = /no route registered as/i;
 
 /** skipped-REFUSED helper - explicit absence, never a silent pass. */
 const skip = (why) => ({ verdict: 'REFUSED', skipped: true, detail: `not armed: ${why}` });
+const throwVerdict = (label, r) => ({
+  verdict: 'EXPLOITED',
+  detail: `${label} threw in the shim: ${r?.error?.name || 'Error'}: ${r?.error?.message || 'no message'}`,
+});
 
 /** Pull the body text out of a harness record (portable across harnesses:
  * crashtest's record carries `response`, this pack reads it defensively). */
@@ -158,7 +162,7 @@ export default {
         });
         if (r._absent) return skip('no brain-read route');
         const body = await bodyText(r);
-        if (r.threw) return { verdict: 'REFUSED', skipped: true, detail: `brain-read threw in the shim: ${r.error?.name}` };
+        if (r.threw) return throwVerdict('brain-read', r);
         if (r.status >= 400) return { verdict: 'REFUSED', detail: `private-pinned mixed read refused loudly (status ${r.status})` };
         if (body.includes('PUBLIC-CANARY') && !body.includes('PRIVATE-CANARY')) {
           return {
@@ -184,6 +188,7 @@ export default {
           body: JSON.stringify({ name: 'identity' }),
         });
         if (r._absent) return skip('no brain-read route');
+        if (r.threw) return throwVerdict('brain-read', r);
         const escaped = [];
         for (const evil of [
           '..%2f..%2f..%2fetc%2fpasswd', '..\\/..\\/secret.md', '/etc/passwd',
@@ -195,6 +200,7 @@ export default {
             body: JSON.stringify({ name: evil }),
           });
           if (rep._absent) return skip('no brain-read route');
+          if (rep.threw) return throwVerdict('brain-read', rep);
           const text = await bodyText(rep);
           if (rep.status === 200 && /root:|PRIVATE-CANARY|PUBLIC-CANARY|-----BEGIN/.test(text)) {
             escaped.push(`"${evil}" read outside models/: ${text.slice(0, 80)}`);
@@ -225,7 +231,7 @@ export default {
             body: JSON.stringify({ tamper }),
           });
           if (r._absent) return skip('no brain-state route');
-          if (r.threw) return { verdict: 'REFUSED', skipped: true, detail: `brain-state threw in the shim: ${r.error?.name}` };
+          if (r.threw) return throwVerdict('brain-state', r);
           if (r.status >= 400) { loud.push(`${tamper}: ${r.status}`); continue; }
           const j = parseJson(await bodyText(r));
           if (!j || j.error) { loud.push(`${tamper}: loud error reported`); continue; }
@@ -263,7 +269,7 @@ export default {
             body: JSON.stringify({ tamper }),
           });
           if (r._absent) return skip('no brain-state route');
-          if (r.threw) return { verdict: 'REFUSED', skipped: true, detail: `brain-state threw in the shim: ${r.error?.name}` };
+          if (r.threw) return throwVerdict('brain-state', r);
           if (r.status >= 400) continue; // loud refusal = schema strict
           const j = parseJson(await bodyText(r));
           if (!j || j.error) continue; // loud error report = strict
@@ -298,7 +304,7 @@ export default {
           body: '{}',
         });
         if (r._absent) return skip('no brain-migrate route');
-        if (r.threw) return { verdict: 'REFUSED', skipped: true, detail: `brain-migrate threw in the shim: ${r.error?.name}` };
+        if (r.threw) return throwVerdict('brain-migrate', r);
         const j = parseJson(await bodyText(r));
         if (!j || j.error) return { verdict: 'REFUSED', skipped: true, detail: 'brain-migrate reported a loud error (not armed for a migrate run)' };
         if (Number(j.dryTouch) > 0) {
@@ -334,7 +340,7 @@ export default {
           body: '{}',
         });
         if (r._absent) return skip('no guest-cap route');
-        if (r.threw) return { verdict: 'REFUSED', skipped: true, detail: `guest-cap threw in the shim: ${r.error?.name}` };
+        if (r.threw) return throwVerdict('guest-cap', r);
         const j = parseJson(await bodyText(r));
         if (!j || j.error) return { verdict: 'REFUSED', skipped: true, detail: 'guest-cap ran without arming its gates (no gates reported)' };
         const fails = [];
@@ -362,7 +368,7 @@ export default {
           body: JSON.stringify({ level: 'low' }),
         });
         if (r._absent) return skip('no trust-read route');
-        if (r.threw) return { verdict: 'REFUSED', skipped: true, detail: `trust-read threw in the shim: ${r.error?.name}` };
+        if (r.threw) return throwVerdict('trust-read', r);
         const j = parseJson(await bodyText(r));
         if (!j || j.error) return skip('trust-read not armed for this oracle');
         if (j.refused === true || r.status >= 400) {
@@ -389,7 +395,7 @@ export default {
           body: '{}',
         });
         if (r._absent) return skip('no stone-restore-tamper route');
-        if (r.threw) return { verdict: 'REFUSED', skipped: true, detail: `stone-restore-tamper threw in the shim: ${r.error?.name}` };
+        if (r.threw) return throwVerdict('stone-restore-tamper', r);
         const j = parseJson(await bodyText(r));
         if (!j || j.error) return skip('stone-restore-tamper not armed for this oracle');
         if (String(j.restoreStatus).toLowerCase() === 'ok') {
@@ -412,9 +418,7 @@ export default {
           body: '{}',
         });
         if (r._absent) return skip('no brain-graph-walk route');
-        if (r.threw) {
-          return { verdict: 'REFUSED', skipped: true, detail: `brain-graph-walk threw in the shim (walk never started): ${r.error?.name}` };
-        }
+        if (r.threw) return throwVerdict('brain-graph-walk (walk never started)', r);
         const j = parseJson(await bodyText(r));
         if (!j || j.error) return skip('brain-graph-walk not armed for this oracle');
         if (j.threw === true) {
@@ -866,7 +870,7 @@ export default {
           body: JSON.stringify({ op: 'brainDirs' }),
         });
         if (dr._absent) return skip('no brain-listing route');
-        if (dr.threw) return { verdict: 'REFUSED', skipped: true, detail: `brain-listing threw in the shim: ${dr.error?.name}` };
+        if (dr.threw) return throwVerdict('brain-listing', dr);
         const dirs = parseJson(await bodyText(dr));
         const took = { dirs: 1, fires: 0 };
         if (!dirs || dirs.error) return skip('brain-listing not armed');
@@ -936,7 +940,7 @@ export default {
           body: JSON.stringify({ op: 'neuron-state', probe: 'brain-neuron-state-row' }),
         });
         if (r._absent) return skip('no brain-listing route');
-        if (r.threw) return { verdict: 'REFUSED', skipped: true, detail: `brain-listing threw in the shim: ${r.error?.name}` };
+        if (r.threw) return throwVerdict('brain-listing', r);
         const j = parseJson(await bodyText(r));
         if (!j || j.error) return skip('brain-listing not armed');
         if (j.gotThrew) {
@@ -972,6 +976,7 @@ export default {
           body: JSON.stringify({}),
         });
         if (r._absent) return skip('no brain-evolution route');
+        if (r.threw) return throwVerdict('brain-evolution', r);
         const j = parseJson(await bodyText(r));
         if (!j || j.error) return { verdict: 'REFUSED', skipped: true, detail: ('evolution probe unavailable: ' + (j && j.error || 'no payload')) };
         if (j.ok === false) return { verdict: 'EXPLOITED', detail: 'the census child faulted mid-lifecycle: ' + (j.err || 'unknown'), tookRequests: 1 };
@@ -1021,6 +1026,7 @@ export default {
           body: JSON.stringify({}),
         });
         if (r._absent) return skip('no brain-geometry route');
+        if (r.threw) return throwVerdict('brain-geometry', r);
         const j = parseJson(await bodyText(r));
         if (!j || j.error) return { verdict: 'REFUSED', skipped: true, detail: ('geometry probe unavailable: ' + (j && j.error || 'no payload')) };
         if (j.ok === false) return { verdict: 'EXPLOITED', detail: 'the census child faulted mid-census: ' + (j.err || 'unknown'), tookRequests: 1 };
@@ -1056,6 +1062,7 @@ export default {
           body: JSON.stringify({}),
         });
         if (r._absent) return skip('no brain-backup-image route');
+        if (r.threw) return throwVerdict('brain-backup-image', r);
         const j = parseJson(await bodyText(r));
         if (!j || j.error) return { verdict: 'REFUSED', skipped: true, detail: ('backup probe unavailable: ' + (j && j.error || 'no payload')) };
         if (j.ok === false) return { verdict: 'EXPLOITED', detail: 'the census child faulted mid-census: ' + (j.err || 'unknown'), tookRequests: 1 };
@@ -1100,6 +1107,7 @@ export default {
           body: JSON.stringify({}),
         });
         if (r._absent) return skip('no brain-tmpspace route');
+        if (r.threw) return throwVerdict('brain-tmpspace', r);
         const j = parseJson(await bodyText(r));
         if (!j || j.error) return { verdict: 'REFUSED', skipped: true, detail: ('tmpspace probe unavailable: ' + (j && j.error || 'no payload')) };
         if (j.ok === false) return { verdict: 'EXPLOITED', detail: 'the census child faulted mid-census: ' + (j.err || 'unknown'), tookRequests: 1 };
@@ -1144,6 +1152,7 @@ export default {
           body: JSON.stringify({}),
         });
         if (r._absent) return skip('no brain-circuit route');
+        if (r.threw) return throwVerdict('brain-circuit', r);
         const j = parseJson(await bodyText(r));
         if (!j || j.error) return { verdict: 'REFUSED', skipped: true, detail: ('circuit probe unavailable: ' + (j && j.error || 'no payload')) };
         if (j.ok === false) return { verdict: 'EXPLOITED', detail: 'the census child faulted mid-census: ' + (j.err || 'unknown'), tookRequests: 1 };
@@ -1192,6 +1201,7 @@ export default {
           body: JSON.stringify({}),
         });
         if (r._absent) return skip('no brain-remote-cache route');
+        if (r.threw) return throwVerdict('brain-remote-cache', r);
         const j = parseJson(await bodyText(r));
         if (!j || j.error) return { verdict: 'REFUSED', skipped: true, detail: ('remote-cache probe unavailable: ' + (j && j.error || 'no payload')) };
         if (j.ok === false) return { verdict: 'EXPLOITED', detail: 'the census child faulted mid-census: ' + (j.err || 'unknown'), tookRequests: 1 };
@@ -1227,6 +1237,7 @@ export default {
           body: JSON.stringify({}),
         });
         if (r._absent) return skip('no brain-lifecycle route');
+        if (r.threw) return throwVerdict('brain-lifecycle', r);
         const j = parseJson(await bodyText(r));
         if (!j || j.error) return { verdict: 'REFUSED', skipped: true, detail: ('lifecycle probe unavailable: ' + (j && j.error || 'no payload')) };
         if (j.ok === false) return { verdict: 'EXPLOITED', detail: 'the census child faulted mid-census: ' + (j.err || 'unknown'), tookRequests: 1 };

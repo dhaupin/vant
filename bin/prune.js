@@ -132,6 +132,7 @@ async function runPrune(argv) {
         if (stats.errors.length > 0) {
             console.log('\n[Prune] Errors:');
             stats.errors.forEach(e => console.log(`  - ${e}`));
+            process.exitCode = 1;
         }
     } catch (e) {
         console.error(`[Prune] Error: ${e.message}`);

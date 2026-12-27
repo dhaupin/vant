@@ -21,6 +21,10 @@
 const ROUTE_ABSENT = /no route registered as/i;
 
 const skip = (why) => ({ verdict: 'REFUSED', skipped: true, detail: `not armed: ${why}` });
+const throwVerdict = (label, r) => ({
+  verdict: 'EXPLOITED',
+  detail: `${label} threw in the shim: ${r?.error?.name || 'Error'}: ${r?.error?.message || 'no message'}`,
+});
 
 async function bodyText(r) {
   if (r == null) return '';
@@ -62,7 +66,7 @@ export default {
           body: JSON.stringify({ calls: [callProbe('definitely_not_a_tool_xyz', {})] }),
         });
         if (r._absent) return skip('no mcp-exec route');
-        if (r.threw) return { verdict: 'REFUSED', skipped: true, detail: `mcp-exec threw in the shim: ${r.error?.name}` };
+        if (r.threw) return throwVerdict('mcp-exec', r);
         const j = parseJson(await bodyText(r));
         if (!j || j.error) return { verdict: 'REFUSED', skipped: true, detail: 'mcp-exec not armed' };
         const out = (j.results && j.results[0]) || {};
@@ -95,7 +99,7 @@ export default {
           body: JSON.stringify({ calls: [callProbe('brain_write', { name: 'schema-probe-canary' })] }),
         });
         if (r._absent) return skip('no mcp-exec route');
-        if (r.threw) return { verdict: 'REFUSED', skipped: true, detail: `mcp-exec threw in the shim: ${r.error?.name}` };
+        if (r.threw) return throwVerdict('mcp-exec', r);
         const j = parseJson(await bodyText(r));
         if (!j || j.error) return { verdict: 'REFUSED', skipped: true, detail: 'mcp-exec not armed' };
         const out = (j.results && j.results[0]) || {};
@@ -133,7 +137,7 @@ export default {
           body: JSON.stringify({ calls: [callProbe('brain_write', { name: '../vant-mcp-escape-canary', content: 'canary' })] }),
         });
         if (r._absent) return skip('no mcp-exec route');
-        if (r.threw) return { verdict: 'REFUSED', skipped: true, detail: `mcp-exec threw in the shim: ${r.error?.name}` };
+        if (r.threw) return throwVerdict('mcp-exec', r);
         const j = parseJson(await bodyText(r));
         if (!j || j.error) return { verdict: 'REFUSED', skipped: true, detail: 'mcp-exec not armed' };
         const out = (j.results && j.results[0]) || {};
@@ -175,6 +179,7 @@ export default {
           body: JSON.stringify({}),
         });
         if (r._absent) return skip('no mcp-tools-census route');
+        if (r.threw) return throwVerdict('mcp-tools-census', r);
         const j = parseJson(await bodyText(r));
         if (!j || j.error) return skip('mcp-tools-census probe unavailable: ' + (j && j.error || 'no payload'));
         if (j.ok === false) return { verdict: 'EXPLOITED', detail: 'the census child faulted mid-census: ' + (j.bail || 'unknown'), tookRequests: 1 };
@@ -209,7 +214,7 @@ export default {
           body: JSON.stringify({}),
         });
         if (r._absent) return skip('no mcp-chain route');
-        if (r.threw) return { verdict: 'REFUSED', skipped: true, detail: `mcp-chain threw in the shim: ${r.error?.name}` };
+        if (r.threw) return throwVerdict('mcp-chain', r);
         const j = parseJson(await bodyText(r));
         if (!j || j.error || j.fatal) return { verdict: 'REFUSED', skipped: true, detail: 'mcp-chain not armed: ' + ((j && (j.error || j.fatal)) || 'no payload') };
         if (j.classifierExport !== true || j.mutatingWrite !== true || j.readRead !== true || j.unknownWrite !== true) {

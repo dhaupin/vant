@@ -4,7 +4,7 @@ import {
   EmailSenderUnavailableError,
   sendOtpEmail,
 } from "../../lib/email";
-import { StoreUnavailableError, storeFor } from "../../lib/kv";
+import { StoreUnavailableError, storeErrorResponse, storeFor } from "../../lib/kv";
 import { OTP_TTL_SECONDS, REQUEST_COOLDOWN_SECONDS, makeAccounts } from "../../lib/accounts";
 import { makeLedger, verdictKind } from "../../lib/ledger";
 import { clientIp, json, rateGate } from "../../lib/bridge";
@@ -19,7 +19,7 @@ import { mutationGuard } from "../../lib/origin-guard";
  * UI renders - a refusal is never swallowed, a success never faked.
  */
 
-export const onRequestPost: Handler = async (context: PagesContext) => {
+async function handleRequestOtp(context: PagesContext): Promise<Response> {
   const refused = mutationGuard(context.request);
   if (refused) return refused;
   const budget = rateGate(context, "auth", clientIp(context.request));
@@ -93,6 +93,16 @@ export const onRequestPost: Handler = async (context: PagesContext) => {
   }
   await ledger.append(verdictKind(verdict));
   return json({ ok: true });
+}
+
+export const onRequestPost: Handler = async (context: PagesContext) => {
+  try {
+    return await handleRequestOtp(context);
+  } catch (err) {
+    const failure = storeErrorResponse(err);
+    if (failure) return failure;
+    throw err;
+  }
 };
 
 /** Every other method answers a typed 405 instead of falling through to

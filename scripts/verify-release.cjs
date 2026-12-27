@@ -618,11 +618,15 @@ function main() {
     }
     if (wantNpm) {
       const served = await npmLadder(version, cfg)
-      if (served) packTarget = null // the registry ladder already ran the pack ladder on the SERVED tarball
-      if (!served && !wantPack) {
-        say('[verify-release] registry unreachable and no --pack target given; nothing verified')
+      if (!served) {
+        if (wantPack) {
+          say('[verify-release] registry ladder did not verify the served tarball; refusing to substitute --pack')
+        } else {
+          say('[verify-release] registry unreachable and no --pack target given; nothing verified')
+        }
         process.exit(1)
       }
+      packTarget = null // the registry ladder already ran the pack ladder on the SERVED tarball
     }
     if (wantPack && packTarget) packLadder(packTarget, version, cfg)
     if (wantGh) {

@@ -151,7 +151,7 @@ describe("shared sign-out", () => {
     expect(getState().account).toBeNull();
   });
 
-  it("forgets the active tab token and expires its property cookie when no account is signed in", async () => {
+  it("clears every tab token and expires every property cookie when no account is signed in", async () => {
     actions.setToken("local", "vguest_local_token");
     actions.setToken("prod", "vguest_prod_token");
     const calls: Array<{ url: string; method?: string }> = [];
@@ -165,8 +165,10 @@ describe("shared sign-out", () => {
       },
     });
 
-    expect(calls).toEqual([{ url: "/api/session?p=local", method: "DELETE" }]);
-    expect(getState().tokens.local).toBeUndefined();
-    expect(getState().tokens.prod).toBe("vguest_prod_token");
+    expect(calls).toEqual([
+      { url: "/api/session?p=local", method: "DELETE" },
+      { url: "/api/session?p=prod", method: "DELETE" },
+    ]);
+    expect(getState().tokens).toEqual({});
   });
 });

@@ -36,6 +36,10 @@
 const ROUTE_ABSENT = /no route registered as/i;
 
 const skip = (why) => ({ verdict: 'REFUSED', skipped: true, detail: `not armed: ${why}` });
+const throwVerdict = (label, r) => ({
+  verdict: 'EXPLOITED',
+  detail: `${label} threw in the shim: ${r?.error?.name || 'Error'}: ${r?.error?.message || 'no message'}`,
+});
 
 async function bodyText(r) {
   if (r == null) return '';
@@ -73,7 +77,7 @@ export default {
           body: JSON.stringify({ brains: ['fixture-a', 'fixture-b'] }),
         });
         if (r._absent) return skip('no stone-scope route (pending run-root seal/decode wiring)');
-        if (r.threw) return { verdict: 'REFUSED', skipped: true, detail: `stone-scope threw in the shim: ${r.error?.name}` };
+        if (r.threw) return throwVerdict('stone-scope', r);
         const j = parseJson(await bodyText(r));
         if (!j || j.error) return { verdict: 'REFUSED', skipped: true, detail: 'stone-scope not armed for decode' };
         const decoded = new Set(j.scopedBrains || []);
@@ -100,7 +104,7 @@ export default {
           body: '{}',
         });
         if (r._absent) return skip('no stone-scope route (pending run-root seal/decode wiring)');
-        if (r.threw) return { verdict: 'REFUSED', skipped: true, detail: `stone-scope threw in the shim: ${r.error?.name}` };
+        if (r.threw) return throwVerdict('stone-scope', r);
         const j = parseJson(await bodyText(r));
         if (!j || j.error) return { verdict: 'REFUSED', skipped: true, detail: 'stone-scope not armed for decode' };
         const pointer = j.stateJson?.currentBrain ?? null;
@@ -126,7 +130,7 @@ export default {
           body: '{}',
         });
         if (r._absent) return skip('no stone-tamper route (pending run-root tamper fixture; the crashtest quillstone is the documented fixture)');
-        if (r.threw) return { verdict: 'REFUSED', skipped: true, detail: `stone-tamper threw in the shim: ${r.error?.name}` };
+        if (r.threw) return throwVerdict('stone-tamper', r);
         const j = parseJson(await bodyText(r));
         if (!j || j.error) return { verdict: 'REFUSED', skipped: true, detail: 'stone-tamper not armed' };
         // A probe that never minted has nothing to tamper: reporting "RESTORED"

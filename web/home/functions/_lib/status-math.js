@@ -155,6 +155,84 @@ export function pickAlert(alerts) {
     return best
 }
 
+function _parseIpv4(text) {
+    const match = String(text || '').match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/)
+    if (!match) return null
+    const parts = match.slice(1).map(Number)
+    if (parts.some((n) => n < 0 || n > 255)) return null
+    return parts
+}
+
+function _isBlockedIpv4(parts) {
+    const [a, b, c] = parts
+    return a === 0 || a === 10 || a === 127 || a >= 224
+        || (a === 169 && b === 254)
+        || (a === 172 && b >= 16 && b <= 31)
+        || (a === 192 && b === 168)
+        || (a === 100 && b >= 64 && b <= 127)
+        || (a === 192 && b === 0 && (c === 0 || c === 2))
+        || (a === 198 && (b === 18 || b === 19 || (b === 51 && c === 100)))
+        || (a === 203 && b === 0 && c === 113)
+}
+
+function _parseIpv6Groups(host) {
+    if (!host.includes(':')) return null
+    const halves = host.split('::')
+    if (halves.length > 2) return null
+    const expandEmbedded = (groups) => {
+        if (!groups.length) return groups
+        const ip = _parseIpv4(groups[groups.length - 1])
+        if (!ip) return groups
+        return [...groups.slice(0, -1), ((ip[0] << 8) | ip[1]).toString(16), ((ip[2] << 8) | ip[3]).toString(16)]
+    }
+    const left = expandEmbedded((halves[0] || '').split(':').filter(Boolean))
+    const right = expandEmbedded((halves[1] || '').split(':').filter(Boolean))
+    if (halves.length === 1 && left.length !== 8) return null
+    const missing = 8 - (left.length + right.length)
+    if (missing < 0) return null
+    const groups = [...left, ...Array(halves.length === 2 ? missing : 0).fill('0'), ...right]
+    if (groups.length !== 8) return null
+    const nums = groups.map((g) => parseInt(g, 16))
+    if (nums.some((n) => !Number.isFinite(n) || n < 0 || n > 0xffff)) return null
+    return nums
+}
+
+function _isBlockedIpv6(groups) {
+    if (groups.every((n) => n === 0)) return true
+    if (groups.slice(0, 7).every((n) => n === 0) && groups[7] === 1) return true
+    if (groups[0] === 0 && groups[1] === 0 && groups[2] === 0 && groups[3] === 0 && groups[4] === 0
+        && (groups[5] === 0xffff || groups[5] === 0)) {
+        return _isBlockedIpv4([groups[6] >> 8, groups[6] & 255, groups[7] >> 8, groups[7] & 255])
+    }
+    if (groups[0] === 0x64 && groups[1] === 0xff9b && groups.slice(2, 6).every((n) => n === 0)) {
+        return _isBlockedIpv4([groups[6] >> 8, groups[6] & 255, groups[7] >> 8, groups[7] & 255])
+    }
+    if ((groups[0] & 0xfe00) === 0xfc00) return true
+    if ((groups[0] & 0xffc0) === 0xfe80) return true
+    if ((groups[0] & 0xff00) === 0xff00) return true
+    return false
+}
+
+/** True when a URL hostname is loopback, private, link-local or metadata. */
+export function isBlockedProbeHost(hostname) {
+    let host = typeof hostname === 'string' ? hostname.trim().toLowerCase() : ''
+    if (!host) return true
+    if (host.startsWith('[') && host.endsWith(']')) host = host.slice(1, -1)
+    if (host.endsWith('.')) host = host.slice(0, -1)
+    if (!host || host.includes('%')) return true
+    if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')
+        || host === 'metadata' || host === 'metadata.google.internal' || host === 'instance-data') return true
+    const v4 = _parseIpv4(host)
+    if (v4) return _isBlockedIpv4(v4)
+    if (host.includes(':')) {
+        const groups = _parseIpv6Groups(host)
+        return groups ? _isBlockedIpv6(groups) : true
+    }
+    // A single-label hostname is internal; public endpoints carry a domain.
+    if (!host.includes('.')) return true
+    return false
+}
+
 /** Validate a monitor kind + spec coming from the admin surface. */
 export function validEndpointSpec(spec) {
     if (!spec || typeof spec !== 'object') return { ok: false, reason: 'body required' }
@@ -174,6 +252,9 @@ export function validEndpointSpec(spec) {
     // would leak them to every public status visitor, so refuse them here.
     if (parsed.username || parsed.password) {
         return { ok: false, reason: 'url must not contain credentials (endpoint URLs are published on the status page)' }
+    }
+    if (isBlockedProbeHost(parsed.hostname)) {
+        return { ok: false, reason: 'url must target a public host (loopback, private, link-local and metadata targets are refused)' }
     }
     if (!ENDPOINT_KINDS.includes(kind)) {
         return { ok: false, reason: 'kind must be one of ' + ENDPOINT_KINDS.join(', ') }

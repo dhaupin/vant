@@ -443,14 +443,17 @@ async function runPrune() {
         // (round-13) prune() answers a FLAT stats object (staleRemoved /
         // fluffRemoved / kept); `stats.pruned` never existed, so the summary
         // said "Pruned: 0" while files were deleted.
-        const st = result.stats || {};
+        const st = (result && result.stats) || result || {};
+        const errors = Array.isArray(st.errors) ? st.errors.slice() : [];
+        for (const err of errors) console.error('  [ERROR] prune: ' + err);
         return {
             cleaned: (Number(st.staleRemoved) || 0) + (Number(st.fluffRemoved) || 0),
-            skipped: Number(st.kept) || 0
+            skipped: Number(st.kept) || 0,
+            errors
         };
     } catch (e) {
-        log('Prune error: ' + e.message);
-        return { cleaned: 0, skipped: 0 };
+        console.error('  [ERROR] prune: ' + e.message);
+        return { cleaned: 0, skipped: 0, errors: [e.message] };
     }
 }
 
@@ -588,6 +591,7 @@ async function run() {
         const result = await runPrune();
         console.log(`  Pruned: ${result.cleaned}, Kept: ${result.skipped}`);
         totalCleaned += result.cleaned;
+        if (result.errors && result.errors.length > 0) process.exitCode = 1;
     }
     
     console.log('\n╔══════════════════════════════════════════╗');

@@ -1,5 +1,18 @@
-import { actions } from "../state";
+import { actions, getState } from "../state";
 import { timeoutSignal } from "../api";
+
+const PROPERTY_RE = /^[a-z0-9-]{1,40}$/;
+
+/** Every property with a local seat/token or channel key, plus the active one. */
+function knownProperties(active: string): string[] {
+  const s = getState();
+  const names = new Set<string>([active]);
+  for (const p of Object.keys(s.tokens)) names.add(p);
+  for (const p of s.boundFor) names.add(p);
+  for (const p of s.operatorFor) names.add(p);
+  for (const p of Object.keys(s.channelKeys)) names.add(p);
+  return [...names].filter((p) => PROPERTY_RE.test(p));
+}
 
 export type SignOutFetch = (url: string, init?: RequestInit) => Promise<Response>;
 
@@ -28,8 +41,9 @@ export async function signOutSession(input: {
   fetcher?: SignOutFetch;
 }): Promise<void> {
   const fetcher: SignOutFetch = input.fetcher ?? ((url, init) => fetch(url, init));
-  await clearPropertySeat(fetcher, input.property);
+  const properties = knownProperties(input.property);
   if (input.signedIn) {
+    await clearPropertySeat(fetcher, input.property);
     try {
       await fetcher("/api/auth/session", {
         method: "DELETE",
@@ -42,5 +56,10 @@ export async function signOutSession(input: {
     actions.clearAccount();
     return;
   }
-  actions.setToken(input.property, null);
+  // Tab-only sign-out must not leave other properties' tokens, seats or
+  // raw HttpOnly property cookies alive for the next switch of ?p=.
+  for (const property of properties) {
+    await clearPropertySeat(fetcher, property);
+  }
+  actions.clearAccount();
 }
