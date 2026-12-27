@@ -94,7 +94,11 @@ function _fail(r) {
             // (pass 88/#109 pattern) The crew's spawn persistence is async;
             // drain the save chain before exit or the roster never lands and
             // the NEXT process's `scenario task` refuses 'Agent not found'.
-            await require('../lib/agents').flush();
+            const saved = await require('../lib/agents').flush();
+            if (saved && typeof saved === 'object' && (saved.ok === false || saved.persisted === false)) {
+                console.error('Scenario refused: save REFUSED (' + ((saved.reason || saved.code) || 'lock unavailable') + '); roster not persisted');
+                process.exit(1);
+            }
             if (jsonOut) console.log(JSON.stringify(r, null, 2));
             else {
                 console.log(`\nScenario crew: ${name} (${r.crew.length} agents, pool ${r.budget} credits)`);

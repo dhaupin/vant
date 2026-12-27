@@ -85,9 +85,10 @@ const baseArgs = () => ['--root', FIX_ROOT, '--map', FIX_MAP, '--packs', FIX_PAC
 
     // The fixture tree: modules named by the cases, plus one pack that names
     // lib/good.js so a valid row can be credited.
-    for (const name of ['good', 'new-gateway', 'norow', 'gap', 'linked', 'safe']) {
+    for (const name of ['good', 'new-gateway', 'norow', 'gap', 'linked', 'safe', 'unmapped-existing']) {
         write(path.join(FIX_ROOT, 'lib', name + '.js'), '// fixture module ' + name + '\n');
     }
+    write(path.join(FIX_ROOT, 'tests', 'fixture.test.js'), '// fixture pin\n');
     write(path.join(FIX_PACKS, 'fixture-pack', 'index.mjs'),
         '// fixture pack: exercises lib/good.js and lib/gap.js\n'
         + "export default { name: 'fixture-pack', attacks: [ { name: 'fixture-attack' }, { name: 'second-attack' } ] };\n");
@@ -106,6 +107,15 @@ const baseArgs = () => ['--root', FIX_ROOT, '--map', FIX_MAP, '--packs', FIX_PAC
     ok('T1b every baseline gap is named (not silently passed)',
         real.json && real.json.gaps.length === real.json.census.gaps
         && real.json.gaps.every((g) => g.module.startsWith('lib/') && g.why.length > 5),
+        real.json && JSON.stringify(real.json.census));
+    ok('T1c the real-tree census reports lib modules and the unclassified backlog honestly',
+        real.json && real.json.census.libModules >= real.json.census.mapped
+        && real.json.census.unclassified === real.json.census.libModules - real.json.census.mapped
+        && real.json.census.unclassified === real.json.unclassified.length
+        && real.json.census.unclassified > 0
+        && typeof real.json.census.unclassifiedBaseline === 'number'
+        && real.json.census.unclassified <= real.json.census.unclassifiedBaseline
+        && real.json.unclassified.every((m) => m.startsWith('lib/') && m.endsWith('.js')),
         real.json && JSON.stringify(real.json.census));
 
     // ------------------------------------------------------------------ T2 ---
@@ -144,13 +154,21 @@ const baseArgs = () => ['--root', FIX_ROOT, '--map', FIX_MAP, '--packs', FIX_PAC
     const badDate = await gate(baseArgs());
     ok('T5b an annotation with an undated/malformed sign-off fails',
         badDate.code === 1 && /NO-ROW-UNAUDITED/.test(badDate.stdout) && /YYYY-MM-DD/.test(badDate.stdout), badDate.stdout);
-    writeMap({ 'lib/norow.js': { class: 'crypto', noRow: { reviewedBy: 'fixture-reviewer', at: '2026-12-13', why: 'the value is a constant the tree owns, not caller input' } } });
+    writeMap({ 'lib/norow.js': { class: 'crypto', noRow: { reviewedBy: 'fixture-reviewer', at: '2026-12-13', why: 'the value is a constant the tree owns, not caller input; pinned by tests/fixture.test.js' } } });
     const audited = await gateJson(baseArgs());
     ok('T5c an audited annotation passes and is listed as an annotation, not hidden',
         audited.code === 0 && audited.json && audited.json.annotations.length === 1
         && audited.json.annotations[0].reviewedBy === 'fixture-reviewer'
         && audited.json.census.auditedNoRow === 1,
         audited.stdout.slice(0, 300));
+    writeMap({ 'lib/norow.js': { class: 'crypto', noRow: { reviewedBy: 'fixture-reviewer', at: '2026-12-13', why: 'the value is a constant the tree owns, not caller input; pinned by tests/missing-pin.test.js' } } });
+    const missingPin = await gate(baseArgs());
+    ok('T5d a noRow why citing a nonexistent tests/*.test.js fails NO-ROW-PIN-MISSING',
+        missingPin.code === 1 && /NO-ROW-PIN-MISSING lib\/norow\.js/.test(missingPin.stdout), missingPin.stdout);
+    writeMap({ 'lib/norow.js': { class: 'crypto', noRow: { reviewedBy: 'fixture-reviewer', at: '2026-12-13', why: 'the value is a constant the tree owns, not caller input' } } });
+    const noPin = await gate(baseArgs());
+    ok('T5e a noRow why naming no tests/*.test.js pin fails NO-ROW-PIN-MISSING',
+        noPin.code === 1 && /NO-ROW-PIN-MISSING lib\/norow\.js/.test(noPin.stdout), noPin.stdout);
 
     // ------------------------------------------------------------------ T6 ---
     // A row that cites an attack the pack does not declare is a lie.
@@ -236,6 +254,39 @@ const baseArgs = () => ['--root', FIX_ROOT, '--map', FIX_MAP, '--packs', FIX_PAC
         const set = G.attacksOf("attacks: [ { name: 'a-one' }, { name: 'b-two' } ]");
         return set.has('a-one') && set.has('b-two');
     })());
+
+    // ----------------------------------------------------------------- T15 ---
+    // The census reports the mapped/unclassified split; the backlog is named in
+    // text and JSON, a changed unclassified file still fails, and the ratchet
+    // refuses growth above the baseline.
+    writeMap({ 'lib/good.js': { class: 'transport', rows: [{ pack: 'fixture-pack', attack: 'fixture-attack' }] } });
+    const backlog = await gateJson(baseArgs());
+    ok('T15a fixture census reports total/mapped/unclassified with the sorted list',
+        backlog.code === 0 && backlog.json && backlog.json.census.libModules === 7
+        && backlog.json.census.mapped === 1 && backlog.json.census.unclassified === 6
+        && backlog.json.unclassified.includes('lib/unmapped-existing.js')
+        && JSON.stringify(backlog.json.unclassified) === JSON.stringify([...backlog.json.unclassified].sort()),
+        backlog.stdout.slice(0, 300));
+    const backlogText = await gate(baseArgs());
+    ok('T15b human output names the unclassified count and list',
+        backlogText.code === 0 && /unclassified lib modules/.test(backlogText.stdout)
+        && /6 unclassified; baseline 104/.test(backlogText.stdout)
+        && /lib\/unmapped-existing\.js/.test(backlogText.stdout), backlogText.stdout);
+    const backlogChanged = await gate([...baseArgs(), '--files', 'lib/unmapped-existing.js']);
+    ok('T15c changing an unclassified existing module still fails UNCLASSIFIED',
+        backlogChanged.code === 1 && /UNCLASSIFIED lib\/unmapped-existing\.js/.test(backlogChanged.stdout), backlogChanged.stdout);
+    const GROWTH_ROOT = path.join(TMP, 'growth-tree');
+    write(path.join(GROWTH_ROOT, 'lib', 'known.js'), '// fixture\n');
+    for (let i = 0; i < 105; i++) write(path.join(GROWTH_ROOT, 'lib', 'u' + i + '.js'), '// fixture\n');
+    const GROWTH_MAP = path.join(TMP, 'growth-map.json');
+    write(GROWTH_MAP, JSON.stringify({
+        version: 1,
+        modules: { 'lib/known.js': { class: 'not-sensitive', why: 'fixture: no authority or caller input' } }
+    }, null, 2));
+    const growth = await gateJson(['--root', GROWTH_ROOT, '--map', GROWTH_MAP, '--packs', FIX_PACKS]);
+    ok('T15d unclassified growth over the baseline fails UNCLASSIFIED-GROWTH',
+        growth.code === 1 && growth.json && growth.json.census.unclassified === 105
+        && /UNCLASSIFIED-GROWTH/.test(growth.stdout), growth.stdout.slice(0, 300));
 
     clean();
     console.log('\n--- RESULTS ---');

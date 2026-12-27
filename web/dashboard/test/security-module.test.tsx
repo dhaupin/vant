@@ -825,6 +825,14 @@ describe("security C1 sudo controls", () => {
     const thrown = await runSudoAction("grant", { taskId: "task-1", scope: "write" });
     expect(thrown.bad).toBe(true);
     expect(thrown.text).toContain("refused — E_SUDO: The pod refused this request: denied");
+
+    vi.mocked(api.exec).mockRejectedValueOnce(
+      new api.ApiError("The pod refused this request: denied", "refused", 403, { code: "E_OPERATOR_TOOL_DENIED" }),
+    );
+    const operatorDenied = await runSudoAction("grant", { taskId: "task-1", scope: "write" });
+    expect(operatorDenied.bad).toBe(true);
+    expect(operatorDenied.text).toContain("refused — E_OPERATOR_TOOL_DENIED");
+    expect(operatorDenied.text).toContain("operator seat does not allow this tool");
   });
 
   it("renders the operator panel with confirmation and hides it for a guest seat", () => {
@@ -863,5 +871,27 @@ describe("security C1 sudo controls", () => {
     expect(html).toContain('data-testid="security-sudo-actions"');
     expect(html).not.toContain("Create a sudo task");
     expect(html).toContain("Grant a scope");
+  });
+
+  it("shows only seat-allowed sudo actions and points to the pod host CLI for changes", () => {
+    mock.tools = [
+      "vant_sudo_can",
+      "vant_sudo_getTask",
+      "vant_sudo_suggest",
+      { name: "vant_sudo_createTask", allowed: false },
+      { name: "vant_sudo_grant", allowed: false },
+      { name: "vant_sudo_revoke", allowed: false },
+      { name: "vant_sudo_escalate", allowed: false },
+    ];
+    mock.operatorSeat = true;
+    const html = renderToString(<Security />);
+    expect(html).toContain('data-testid="security-sudo-actions"');
+    expect(html).toContain("Check if a task can use a scope");
+    expect(html).not.toContain("Create a sudo task");
+    expect(html).not.toContain("Grant a scope");
+    expect(html).not.toContain("Review action");
+    expect(html).not.toContain("This changes sudo permissions.");
+    expect(html).toContain("not available to an operator seat");
+    expect(html).toContain("use the pod host CLI for those changes");
   });
 });

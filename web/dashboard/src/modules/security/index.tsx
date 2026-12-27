@@ -18,7 +18,7 @@ import { FieldLabel } from "../../frame/FieldLabel";
  *   agora_nodes               mesh peers
  *   vant_sandbox_status       sandbox counters and uptime
  *   vant_framework_status     framework, brain, and action count
- *   vant_sudo_*               sudo layer, tasks, scopes, and guided actions
+ *   vant_sudo_*               sudo layer, tasks, scopes, and seat-allowed actions
  *   vant_habitat_status       workspaces and row-level boundaries
  * Every card handles missing tools, refusals, empty lists, and loading on its
  * own. Pure helpers stay exported so tests pin the parsing and filtering.
@@ -1449,6 +1449,7 @@ export function AccessPosture({
 }) {
   const [attempt, setAttempt] = useState(0);
   const has = (tool: string) => operatorSeat && caps.includes(tool);
+  const sudoChanges = SUDO_ACTIONS.some((item) => item.confirm && caps.includes(item.tool));
   const sandbox = usePosture(POSTURE_TOOLS.sandbox, readSandboxStatus, has(POSTURE_TOOLS.sandbox), refreshKey, attempt);
   const framework = usePosture(POSTURE_TOOLS.framework, readFrameworkStatus, has(POSTURE_TOOLS.framework), refreshKey, attempt);
   const sudoTasks = usePosture(POSTURE_TOOLS.sudoTasks, readSudoTasks, has(POSTURE_TOOLS.sudoTasks), refreshKey, attempt);
@@ -1561,7 +1562,9 @@ export function AccessPosture({
         <CardShell
           testId="security-sudo"
           title="Sudo access"
-          description="Tasks, scopes, and the sudo layer. This card only reads; use Sudo actions below to change them."
+          description={sudoChanges
+            ? "Tasks, scopes, and the sudo layer. This card only reads; use Sudo actions below to change them."
+            : "Tasks, scopes, and the sudo layer. This card only reads. Sudo changes are not available to an operator seat; use the pod host CLI."}
           source={`${POSTURE_TOOLS.sudoLayer} · ${POSTURE_TOOLS.sudoTasks} · ${POSTURE_TOOLS.sudoScopes}`}
         >
           <PostureBody state={sudoLayer} onRetry={retry}>
@@ -1732,6 +1735,7 @@ const sudoFieldInput = "mt-1 w-full rounded border border-line bg-paper px-2 py-
 
 export function SudoActions({ caps }: { caps: string[] }) {
   const available = SUDO_ACTIONS.filter((item) => caps.includes(item.tool));
+  const hasChange = available.some((item) => item.confirm);
   const [action, setAction] = useState<SudoAction>(available[0]?.action ?? "can");
   const [fields, setFields] = useState<SudoActionFields>({});
   const [busy, setBusy] = useState(false);
@@ -1768,16 +1772,24 @@ export function SudoActions({ caps }: { caps: string[] }) {
   const needsScope = active.action === "grant" || active.action === "revoke" || active.action === "escalate" || active.action === "can";
   return (
     <section className="mt-6 rounded-lg border border-line bg-surface p-4" data-testid="security-sudo-actions">
-      <Help text="Check sudo tasks and scopes, or change them with the canonical vant_sudo_* tools. Changing actions ask for review first.">
+      <Help text={hasChange
+        ? "Check sudo tasks and scopes, or change them with the canonical vant_sudo_* tools. Changing actions ask for review first."
+        : "Check sudo tasks and scopes with the canonical vant_sudo_* tools. Sudo changes are not available to an operator seat."}>
         <h2 className="text-sm font-semibold">Sudo actions</h2>
       </Help>
       <p className="mt-1 text-xs text-ink-soft">
-        Use the canonical <span className="font-mono">vant_sudo_*</span> tools to check tasks, grant or revoke scopes, and request escalation. Legacy <span className="font-mono">sudo_*</span> aliases stay CLI-only. The pod checks each call and returns its answer.
+        {hasChange ? (
+          <>Use the canonical <span className="font-mono">vant_sudo_*</span> tools to check tasks, grant or revoke scopes, and request escalation. Legacy <span className="font-mono">sudo_*</span> aliases stay CLI-only. The pod checks each call and returns its answer.</>
+        ) : (
+          <>Use the canonical <span className="font-mono">vant_sudo_*</span> tools to check tasks and scopes. Creating a task, granting or revoking a scope, and requesting escalation are not available to an operator seat; use the pod host CLI for those changes. Legacy <span className="font-mono">sudo_*</span> aliases stay CLI-only. The pod checks each call and returns its answer.</>
+        )}
       </p>
       <FieldLabel
         className={sudoFieldLabel}
         label={<><span>Action</span></>}
-        help="Choose the sudo read or change to run. Change actions ask for review before they reach the pod."
+        help={hasChange
+          ? "Choose the sudo read or change to run. Change actions ask for review before they reach the pod."
+          : "Choose the sudo read action to run. The pod checks the call and returns its answer."}
       >
         <select
           value={active.action}
@@ -1813,7 +1825,9 @@ export function SudoActions({ caps }: { caps: string[] }) {
         <FieldLabel
           className={sudoFieldLabel}
           label={<><span>Scope</span></>}
-          help="One permission scope to check, grant, revoke, or escalate, such as read, write, exec, network, spawn, or admin."
+          help={hasChange
+            ? "One permission scope to check, grant, revoke, or escalate, such as read, write, exec, network, spawn, or admin."
+            : "One permission scope to check, such as read, write, exec, network, spawn, or admin."}
         >
           <input value={fields.scope ?? ""} onChange={(e) => setField("scope", e.target.value)} placeholder="read, write, exec, network, spawn, admin" className={sudoFieldInput} />
         </FieldLabel>

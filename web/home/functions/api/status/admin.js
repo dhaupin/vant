@@ -108,3 +108,10 @@ export async function onRequestPost(context) {
         return json(400, { error: String((e && e.message) || 'admin action failed').slice(0, 200) })
     }
 }
+
+// Without a dispatcher, a non-POST request falls through to the static asset
+// and answers HTML instead of a typed routing error.
+export function onRequest(context) {
+    if (context.request.method === 'POST') return onRequestPost(context)
+    return json(405, { error: 'E_METHOD_NOT_ALLOWED', allow: 'POST' }, { Allow: 'POST' })
+}

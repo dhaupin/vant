@@ -84,12 +84,12 @@ asyncTest('server: POST /call honors an exhausted escrow budget (canSpend\'s {al
     const { Server } = require(path.join(ROOT, 'lib', 'server'));
     const { Escrow } = require(path.join(ROOT, 'lib', 'escrow'));
     const s = new Server({ port: 0, requestTimeout: 60000 });
-    s._escrow = new Escrow({ defaultBudget: 0 }); // the operator's freeze posture
+    s._escrow = new Escrow({ defaultBudget: 0, persistBudgets: false }); // the operator's freeze posture
     const r = await drive(s, fakePair({ url: '/call', method: 'POST' }), '{"tool":"__no_such_tool__","args":{}}');
     if (r.status !== 429) return { error: 'expected 429 on a zero budget, got ' + r.status + ' ' + r.body.slice(0, 120) };
     // a funded budget still admits the write
     const ok = new Server({ port: 0, requestTimeout: 60000 });
-    ok._escrow = new Escrow({ defaultBudget: 1000 });
+    ok._escrow = new Escrow({ defaultBudget: 1000, persistBudgets: false });
     // (round 12) "admitted" now means the request reached dispatch: an unknown
     // tool is a 404 NOT_FOUND there, where it used to be a 200 from the
     // fallback dispatcher. What this half grades is the budget, not the tool.

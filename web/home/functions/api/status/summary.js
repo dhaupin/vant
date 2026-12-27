@@ -42,3 +42,10 @@ export async function onRequestGet(context) {
         return json(503, { error: 'Status summary unavailable; check the Workers logs for the failing query.' })
     }
 }
+
+// Without a dispatcher, a non-GET request falls through to the static asset
+// and answers HTML instead of a typed routing error.
+export function onRequest(context) {
+    if (context.request.method === 'GET') return onRequestGet(context)
+    return json(405, { error: 'E_METHOD_NOT_ALLOWED', allow: 'GET' }, { Allow: 'GET' })
+}

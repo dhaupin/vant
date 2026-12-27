@@ -184,6 +184,17 @@ async function main() {
         if (agent && agent.error) stop('spawn', agent);
         const assignment = agent.id ? teams.assign(agent.id, { role: 'agent-wrangler', team: team.id, org: org.id }) : null;
         if (assignment && assignment.error) stop('assign', assignment);
+        // (pass 88 — prime #109) The spawn's persistence is async; exiting
+        // before it lands silently lost the agent (agents.json never
+        // written). Drain the save chain BEFORE printing the success chart:
+        // a refused roster save must not read as a complete demo.
+        const saved = await agents.flush();
+        if (saved && typeof saved === 'object' && (saved.ok === false || saved.persisted === false)) {
+            console.error('demo: save REFUSED (' + ((saved.reason || saved.code) || 'lock unavailable') + '); roster not persisted');
+            console.error('  demo stopped at persist; the team and role writes that succeeded stay in the store');
+            exitAfterFlush(1);
+            return;
+        }
         console.log('Demo org flow:');
         console.log('  org:  ', org.id, org.name);
         console.log('  dept: ', dept.id, dept.name);
@@ -192,12 +203,6 @@ async function main() {
         console.log('  agent:', agent.id, agent.name, 'brain:', agent.brain);
         console.log('  assign:', assignment && !assignment.error ? 'OK (brain: ' + assignment.brain + ')' : JSON.stringify(assignment));
         console.log("\nClean up with: teams.deleteOrg('" + org.id + "') or teams.deleteOrg('" + org.id + "', {dryRun:true}) to preview cascade");
-        // (pass 88 — prime #109) The spawn's persistence is async; exiting
-        // before it lands silently lost the agent (agents.json never
-        // written). Drain the save chain before exit. The teams writes above
-        // are already durable (_saveTeams is synchronous), so the flush is
-        // the last thing this command owes the store.
-        await agents.flush();
         // (round 71) ...and then END, rather than trusting the event loop to
         // have nothing left. See exitAfterFlush.
         exitAfterFlush(0);

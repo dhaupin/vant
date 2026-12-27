@@ -12,13 +12,19 @@
  *   R3  pure: malformed dates and a reviewBy before reviewedAt fail
  *   R4  pure: a review window over MAX_REVIEW_DAYS (180) fails
  *   R5  pure: a review past reviewBy fails against --now; a future reviewedAt fails
- *   P1  pure: gradeProvenance passes attestation + signature + license match
- *   P2  pure: missing attestation / signature / license mismatch / unknown version fail
+ *   P1  pure: gradeProvenance passes integrity + SLSA attestation + signature + license match
+ *   P2  pure: missing/malformed integrity, attestation, signature, license mismatch or unknown version fail
+ *   P3  pure: the legacy URL-keyed attestation map and scoped attestation paths are accepted
+ *   B1  pure: a valid integrity-bound SLSA bundle with a verifiable DSSE signature passes
+ *   B2  pure: digest, package name, version or missing subject mismatches fail
+ *   B3  pure: malformed attestation responses fail provenance:bundle or integrity
+ *   B4  pure: bad DSSE signature, missing certificate, missing tlog and out-of-window time fail
  *   A1  CLI: --require-new --manifest passes a post-baseline row with a current review
  *   A2  CLI: overdue review fails with --now; missing metadata fails
  *   A3  CLI: live --require-new and the default census pass with 0 new deps
- *   V1  CLI: provenance check passes a fixture registry (attestation + signature + license)
+ *   V1  CLI: provenance check passes a fixture registry (packument + fetched attestation bundle)
  *   V2  CLI: provenance check fails missing attestation, missing signature, license mismatch
+ *   V2b CLI: bundle digest/signature mismatches fail, and a bundle fetch fault is exit 2
  *   V3  CLI: registry 404 is a tool fault (exit 2), never a clean bill
  *   V4  CLI: zero post-baseline deps exits 0 with NO registry call (dead registry URL)
  *   V5  CLI: --provenance-check refuses a mixed lane (usage, exit 2)
@@ -29,6 +35,7 @@
 'use strict';
 
 const assert = require('assert');
+const crypto = require('crypto');
 const fs = require('fs');
 const http = require('http');
 const os = require('os');
@@ -134,6 +141,78 @@ function withRegistry(handler) {
     });
 }
 
+const SLSA_PREDICATE = 'https://slsa.dev/provenance/v1';
+const ATTESTATION_PATH = '/-/npm/v1/attestations/fixture-new-dep@1.2.3';
+const FIXTURE_DIGEST_HEX = 'e43415344aecb24d1a7cda534c7526fea64f53888a47d39874d89df086f8a6eab880734dbc659986ddb363887d6bc24c17de3d224ea6f2042eb659553db8dd9f';
+const FIXTURE_INTEGRITY = 'sha512-' + Buffer.from(FIXTURE_DIGEST_HEX, 'hex').toString('base64');
+// Test-only self-signed P-256 certificate and key; issuer names Sigstore so the
+// shape/issuer check can be exercised without network or a trust root.
+const FIXTURE_CERT_B64 = 'MIIBwjCCAWmgAwIBAgIUN0iuKpPWJb+mwX5SWdSWw+shllkwCgYIKoZIzj0EAwIwNzEVMBMGA1UECgwMc2lnc3RvcmUuZGV2MR4wHAYDVQQDDBVzaWdzdG9yZS1pbnRlcm1lZGlhdGUwHhcNMjYxMjI3MDIwNzMxWhcNMzYxMjI0MDIwNzMxWjA3MRUwEwYDVQQKDAxzaWdzdG9yZS5kZXYxHjAcBgNVBAMMFXNpZ3N0b3JlLWludGVybWVkaWF0ZTBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABLIflbJRIWJKoivMp8PTzgQK/PgatKWCMjXFeo1+W5xVKbtiNluUnOEuSLVgZiFkN+uvMhEPpExl/TlvZDo8jdKjUzBRMB0GA1UdDgQWBBSX7j+ng1Jd/1yS2FIkhjx62RMIDTAfBgNVHSMEGDAWgBSX7j+ng1Jd/1yS2FIkhjx62RMIDTAPBgNVHRMBAf8EBTADAQH/MAoGCCqGSM49BAMCA0cAMEQCIC4nIM7BJTqX/SasSU2XeGgzdvvG+bGuTSGTFJcq36WRAiBA2f1UV8qIMkrm944TNpbzX3Ku/nci7OoXudUEOfpNRQ==';
+const FIXTURE_KEY_PEM = '-----BEGIN EC PRIVATE KEY-----\nMHcCAQEEIJct2cC2XDGGN+FYvblsZCKmq81bQDUOORVgv87f5+6IoAoGCCqGSM49\nAwEHoUQDQgAEsh+VslEhYkqiK8ynw9POBAr8+Bq0pYIyNcV6jX5bnFUpu2I2W5Sc\n4S5ItWBmIWQ3668yEQ+kTGX9OW9kOjyN0g==\n-----END EC PRIVATE KEY-----';
+const FIXTURE_CERT = new crypto.X509Certificate(Buffer.from(FIXTURE_CERT_B64, 'base64'));
+const FIXTURE_INTEGRATED_TIME = Math.floor(FIXTURE_CERT.validFromDate.getTime() / 1000) + 60;
+
+function fixtureStatement(overrides = {}) {
+    const name = overrides.name || 'fixture-new-dep';
+    const version = overrides.version || '1.2.3';
+    return {
+        _type: overrides._type || 'https://in-toto.io/Statement/v1',
+        subject: overrides.subject || [{
+            name: overrides.subjectName || `pkg:npm/${name}@${version}`,
+            digest: { sha512: overrides.digest || FIXTURE_DIGEST_HEX },
+        }],
+        predicateType: overrides.predicateType || SLSA_PREDICATE,
+        predicate: {},
+    };
+}
+
+function makeBundle(opts = {}) {
+    const payloadType = opts.payloadType === undefined ? 'application/vnd.in-toto+json' : opts.payloadType;
+    let payload = opts.payload;
+    let payloadBytes;
+    if (payload === undefined) {
+        payloadBytes = Buffer.from(JSON.stringify(opts.statement || fixtureStatement()), 'utf8');
+        payload = payloadBytes.toString('base64');
+    } else {
+        try {
+            payloadBytes = Buffer.from(payload, 'base64');
+        } catch (e) {
+            payloadBytes = Buffer.alloc(0);
+        }
+    }
+    const pae = Buffer.concat([
+        Buffer.from(`DSSEv1 ${Buffer.byteLength(payloadType, 'utf8')} `, 'utf8'),
+        Buffer.from(payloadType, 'utf8'),
+        Buffer.from(` ${payloadBytes.length} `, 'utf8'),
+        payloadBytes,
+    ]);
+    let sig = crypto.sign('sha256', pae, { key: FIXTURE_KEY_PEM, dsaEncoding: 'der' }).toString('base64');
+    if (opts.badSignature) sig = Buffer.from(sig, 'base64').reverse().toString('base64');
+    const tlogs = opts.tlogEntries === undefined
+        ? [{ logIndex: '1', logId: { keyId: 'Zml4dHVyZQ==' }, integratedTime: String(opts.integratedTime || FIXTURE_INTEGRATED_TIME) }]
+        : opts.tlogEntries;
+    const vm = opts.verificationMaterial === undefined
+        ? {
+            certificate: { rawBytes: opts.certRaw === undefined ? FIXTURE_CERT_B64 : opts.certRaw },
+            tlogEntries: tlogs,
+            timestampVerificationData: { rfc3161Timestamps: [] },
+        }
+        : opts.verificationMaterial;
+    return {
+        mediaType: 'application/vnd.dev.sigstore.bundle+json;version=0.2',
+        verificationMaterial: vm,
+        dsseEnvelope: {
+            payloadType,
+            payload,
+            signatures: opts.signatures === undefined ? [{ sig, keyid: '' }] : opts.signatures,
+        },
+    };
+}
+
+function fixtureAttestationBody(bundle = makeBundle(), predicateType = SLSA_PREDICATE) {
+    return { attestations: [{ predicateType, bundle }] };
+}
+
 function packument(overrides = {}) {
     return {
         name: 'fixture-new-dep',
@@ -142,7 +221,11 @@ function packument(overrides = {}) {
             '1.2.3': {
                 license: 'MIT',
                 dist: {
-                    attestations: { 'https://registry.npmjs.org/-/npm/v1/attestations/fixture-new-dep@1.2.3': { predicateType: 'https://slsa.dev/provenance/v1' } },
+                    integrity: FIXTURE_INTEGRITY,
+                    attestations: {
+                        url: `https://registry.npmjs.org${ATTESTATION_PATH}`,
+                        provenance: { predicateType: SLSA_PREDICATE },
+                    },
                     signatures: [{ keyid: 'SHA256:fixture', sig: 'Zml4dHVyZQ==' }],
                 },
             },
@@ -200,11 +283,11 @@ async function main() {
     });
 
     // ---- pure provenance grading ----
-    pin('P1 a packument with attestation, signature and matching license passes', () => {
+    pin('P1 a packument with integrity, SLSA attestation, signature and matching license passes', () => {
         assert.deepStrictEqual(depstruct.gradeProvenance('fixture-new-dep', validRow, packument(), '1.2.3'), []);
     });
 
-    pin('P2 missing attestation, signature, license mismatch and unknown version fail', () => {
+    pin('P2 missing or malformed integrity, attestation, signature, license mismatch and unknown version fail', () => {
         const noAtt = packument();
         delete noAtt.versions['1.2.3'].dist.attestations;
         assert.ok(depstruct.gradeProvenance('fixture-new-dep', validRow, noAtt, '1.2.3').some((p) => p.id === 'provenance:attestation'));
@@ -219,6 +302,102 @@ async function main() {
         const noAttNoDeclared = packument();
         delete noAttNoDeclared.versions['1.2.3'].dist.attestations;
         assert.strictEqual(depstruct.gradeProvenance('fixture-new-dep', noDeclared, noAttNoDeclared, '1.2.3').some((p) => p.id === 'provenance:license'), false);
+
+        const noIntegrity = packument();
+        delete noIntegrity.versions['1.2.3'].dist.integrity;
+        assert.ok(depstruct.gradeProvenance('fixture-new-dep', validRow, noIntegrity, '1.2.3').some((p) => p.id === 'provenance:integrity'));
+        const sha256Integrity = packument();
+        sha256Integrity.versions['1.2.3'].dist.integrity = 'sha256-' + Buffer.alloc(32, 1).toString('base64');
+        assert.ok(depstruct.gradeProvenance('fixture-new-dep', validRow, sha256Integrity, '1.2.3').some((p) => p.id === 'provenance:integrity'));
+
+        const emptyAtt = packument();
+        emptyAtt.versions['1.2.3'].dist.attestations = {};
+        assert.ok(depstruct.gradeProvenance('fixture-new-dep', validRow, emptyAtt, '1.2.3').some((p) => p.id === 'provenance:attestation'));
+        const nonSlsa = packument();
+        nonSlsa.versions['1.2.3'].dist.attestations.provenance.predicateType = 'https://example.test/attestation/v1';
+        assert.ok(depstruct.gradeProvenance('fixture-new-dep', validRow, nonSlsa, '1.2.3').some((p) => p.id === 'provenance:attestation'));
+        const wrongAttUrl = packument();
+        wrongAttUrl.versions['1.2.3'].dist.attestations.url = 'https://registry.npmjs.org/-/npm/v1/attestations/other-dep@1.2.3';
+        assert.ok(depstruct.gradeProvenance('fixture-new-dep', validRow, wrongAttUrl, '1.2.3').some((p) => p.id === 'provenance:attestation'));
+        const offRoute = packument();
+        offRoute.versions['1.2.3'].dist.attestations.url = 'https://evil.example/fixture-new-dep@1.2.3';
+        assert.ok(depstruct.gradeProvenance('fixture-new-dep', validRow, offRoute, '1.2.3').some((p) => p.id === 'provenance:attestation'));
+        const badSigShape = packument();
+        badSigShape.versions['1.2.3'].dist.signatures = [{ keyid: 'SHA256:fixture', sig: 'not base64!' }];
+        assert.ok(depstruct.gradeProvenance('fixture-new-dep', validRow, badSigShape, '1.2.3').some((p) => p.id === 'provenance:signature'));
+    });
+
+    pin('P3 the legacy URL-keyed attestation map and scoped attestation paths are accepted', () => {
+        const legacy = packument();
+        legacy.versions['1.2.3'].dist.attestations = {
+            [`https://registry.npmjs.org${ATTESTATION_PATH}`]: { predicateType: SLSA_PREDICATE },
+        };
+        assert.deepStrictEqual(depstruct.gradeProvenance('fixture-new-dep', validRow, legacy, '1.2.3'), []);
+        const scoped = packument();
+        scoped.versions['1.2.3'].dist.attestations.url = 'https://registry.npmjs.org/-/npm/v1/attestations/%40scope%2fpkg@1.2.3';
+        assert.deepStrictEqual(depstruct.gradeProvenance('@scope/pkg', validRow, scoped, '1.2.3'), []);
+    });
+
+    // ---- pure attestation bundle grading ----
+    pin('B1 a valid integrity-bound SLSA bundle with a verifiable DSSE signature passes', () => {
+        assert.deepStrictEqual(
+            depstruct.gradeAttestationBundle('fixture-new-dep', '1.2.3', FIXTURE_INTEGRITY, fixtureAttestationBody(), SLSA_PREDICATE),
+            []);
+    });
+
+    pin('B2 digest, package name and version subject mismatches fail', () => {
+        const check = (body) => depstruct.gradeAttestationBundle('fixture-new-dep', '1.2.3', FIXTURE_INTEGRITY, body, SLSA_PREDICATE);
+        const wrongDigest = check(fixtureAttestationBody(makeBundle({ statement: fixtureStatement({ digest: '00'.repeat(32) }) })));
+        assert.ok(wrongDigest.some((p) => p.id === 'provenance:subject'));
+        const wrongName = check(fixtureAttestationBody(makeBundle({ statement: fixtureStatement({ name: 'other-dep' }) })));
+        assert.ok(wrongName.some((p) => p.id === 'provenance:subject'));
+        const wrongVersion = check(fixtureAttestationBody(makeBundle({ statement: fixtureStatement({ version: '9.9.9' }) })));
+        assert.ok(wrongVersion.some((p) => p.id === 'provenance:subject'));
+        const noSubject = check(fixtureAttestationBody(makeBundle({ statement: fixtureStatement({ subject: [] }) })));
+        assert.ok(noSubject.some((p) => p.id === 'provenance:subject'));
+        const scoped = fixtureStatement({ subject: [{ name: 'pkg:npm/%40scope%2fpkg@1.2.3', digest: { sha512: FIXTURE_DIGEST_HEX } }] });
+        assert.deepStrictEqual(
+            depstruct.gradeAttestationBundle('@scope/pkg', '1.2.3', FIXTURE_INTEGRITY, fixtureAttestationBody(makeBundle({ statement: scoped })), SLSA_PREDICATE),
+            []);
+    });
+
+    pin('B3 malformed attestation responses fail provenance:bundle or integrity', () => {
+        const check = (body, integ = FIXTURE_INTEGRITY, pred = SLSA_PREDICATE) => depstruct.gradeAttestationBundle('fixture-new-dep', '1.2.3', integ, body, pred);
+        assert.ok(check(fixtureAttestationBody(), 'sha256-' + Buffer.alloc(32, 1).toString('base64')).some((p) => p.id === 'provenance:integrity'));
+        for (const body of [
+            {},
+            { attestations: [] },
+            { attestations: [{ predicateType: 'https://github.com/npm/attestation/tree/main/specs/publish/v0.1', bundle: makeBundle() }] },
+            { attestations: [{ predicateType: SLSA_PREDICATE, bundle: { verificationMaterial: {} } }] },
+        ]) {
+            assert.ok(check(body).some((p) => p.id === 'provenance:bundle'), JSON.stringify(body).slice(0, 80));
+        }
+        const cases = [
+            makeBundle({ payloadType: 'application/json' }),
+            makeBundle({ payload: 'not-base64!' }),
+            makeBundle({ statement: fixtureStatement({ _type: 'https://example.test/Statement/v1' }) }),
+            makeBundle({ statement: fixtureStatement({ predicateType: 'https://slsa.dev/provenance/v0.2' }) }),
+        ];
+        for (const bundle of cases) {
+            assert.ok(check(fixtureAttestationBody(bundle)).some((p) => p.id === 'provenance:bundle'));
+        }
+        assert.ok(check(fixtureAttestationBody(), FIXTURE_INTEGRITY, 'https://slsa.dev/provenance/v0.2').some((p) => p.id === 'provenance:bundle'));
+    });
+
+    pin('B4 DSSE signature, certificate and transparency-log consistency fail closed', () => {
+        const check = (bundle) => depstruct.gradeAttestationBundle('fixture-new-dep', '1.2.3', FIXTURE_INTEGRITY, fixtureAttestationBody(bundle), SLSA_PREDICATE);
+        assert.ok(check(makeBundle({ badSignature: true })).some((p) => p.id === 'provenance:bundle-signature'));
+        assert.ok(check(makeBundle({ signatures: [] })).some((p) => p.id === 'provenance:bundle-signature'));
+        assert.ok(check(makeBundle({
+            verificationMaterial: {
+                publicKey: { hint: 'SHA256:fixture' },
+                tlogEntries: [{ logIndex: '1', integratedTime: String(FIXTURE_INTEGRATED_TIME) }],
+            },
+        })).some((p) => p.id === 'provenance:bundle-signature'));
+        assert.ok(check(makeBundle({ certRaw: 'not-base64' })).some((p) => p.id === 'provenance:bundle-certificate'));
+        assert.ok(check(makeBundle({ tlogEntries: [] })).some((p) => p.id === 'provenance:bundle-certificate'));
+        const tooEarly = Math.floor(FIXTURE_CERT.validFromDate.getTime() / 1000) - 3600;
+        assert.ok(check(makeBundle({ integratedTime: tooEarly })).some((p) => p.id === 'provenance:bundle-certificate'));
     });
 
     // ---- admission CLI over a candidate manifest ----
@@ -278,6 +457,11 @@ async function main() {
                 res.end(JSON.stringify(packument()));
                 return;
             }
+            if (req.url === ATTESTATION_PATH) {
+                res.writeHead(200, { 'content-type': 'application/json' });
+                res.end(JSON.stringify(fixtureAttestationBody()));
+                return;
+            }
             res.writeHead(404); res.end('{}');
         });
         try {
@@ -287,10 +471,12 @@ async function main() {
             assert.strictEqual(r.json.counts.checked, 1);
             assert.strictEqual(r.json.counts.failed, 0);
             assert.deepStrictEqual(r.json.findings, []);
+            assert.match(r.json._census.legend, /full Sigstore trust root\/Rekor inclusion chain not verified/);
             const human = await runAsync(dir, ['--provenance-check'], { VANT_DEPSTRUCT_REGISTRY: url });
             assert.strictEqual(human.status, 0, human.text);
             assert.match(human.text, /DEP PROVENANCE PASS/);
-            assert.match(human.text, /Presence check only/);
+            assert.match(human.text, /integrity-bound attestation/);
+            assert.match(human.text, /full Sigstore trust chain not verified/);
         } finally {
             server.close();
         }
@@ -326,6 +512,49 @@ async function main() {
             const human = await runAsync(dir, ['--provenance-check'], { VANT_DEPSTRUCT_REGISTRY: url });
             assert.strictEqual(human.status, 1, human.text);
             assert.match(human.text, /DEP PROVENANCE FAILED/);
+        } finally {
+            server.close();
+        }
+    });
+
+    await pinAsync('V2b a mismatch in the fetched bundle fails, and a bundle fetch fault is exit 2', async () => {
+        const dir = tempTree(rowLiteral(provRow));
+        candidateManifest(dir);
+        let mode = 'digest';
+        const { server, url } = await withRegistry((req, res) => {
+            if (req.url === '/fixture-new-dep') {
+                res.writeHead(200, { 'content-type': 'application/json' });
+                res.end(JSON.stringify(packument()));
+                return;
+            }
+            if (req.url === ATTESTATION_PATH) {
+                if (mode === 'fetch-fault') {
+                    res.writeHead(503, { 'content-type': 'application/json' });
+                    res.end('{}');
+                    return;
+                }
+                const bundle = mode === 'digest'
+                    ? makeBundle({ statement: fixtureStatement({ digest: '11'.repeat(32) }) })
+                    : makeBundle({ badSignature: true });
+                res.writeHead(200, { 'content-type': 'application/json' });
+                res.end(JSON.stringify(fixtureAttestationBody(bundle)));
+                return;
+            }
+            res.writeHead(404); res.end('{}');
+        });
+        try {
+            mode = 'digest';
+            const r1 = await runAsync(dir, ['--provenance-check', '--json'], { VANT_DEPSTRUCT_REGISTRY: url });
+            assert.strictEqual(r1.status, 1, r1.text);
+            assert.ok(r1.json.findings.some((f) => f.id === 'provenance:subject'));
+            mode = 'sig';
+            const r2 = await runAsync(dir, ['--provenance-check', '--json'], { VANT_DEPSTRUCT_REGISTRY: url });
+            assert.strictEqual(r2.status, 1, r2.text);
+            assert.ok(r2.json.findings.some((f) => f.id === 'provenance:bundle-signature'));
+            mode = 'fetch-fault';
+            const r3 = await runAsync(dir, ['--provenance-check', '--json'], { VANT_DEPSTRUCT_REGISTRY: url });
+            assert.strictEqual(r3.status, 2, r3.text);
+            assert.ok(r3.json.findings.some((f) => f.id === 'provenance:registry' && /attestation bundle lookup failed/.test(f.message)));
         } finally {
             server.close();
         }

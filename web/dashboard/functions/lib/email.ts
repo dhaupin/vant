@@ -88,6 +88,7 @@ async function sendViaResend(apiKey: string, from: string, m: OTPMessage, text: 
       headers: {
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
+        "User-Agent": "vant-dashboard",
       },
       body: JSON.stringify({
         from,
@@ -110,7 +111,10 @@ async function sendViaResend(apiKey: string, from: string, m: OTPMessage, text: 
 }
 
 async function sendViaWebhook(url: string, token: unknown, m: OTPMessage, text: string): Promise<void> {
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    "User-Agent": "vant-dashboard",
+  };
   if (typeof token === "string" && token.length > 0) {
     headers["Authorization"] = `Bearer ${token}`;
   }

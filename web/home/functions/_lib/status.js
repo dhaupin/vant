@@ -32,6 +32,7 @@ const SWEEP_CLAIM_KEY = 'sweep_claim'
 const SWEEP_CLAIM_STALE_MS = 120000
 const PROBE_TIMEOUT_MS = 10000
 const PROBE_MAX_BODY_BYTES = 512 * 1024
+const PROBE_USER_AGENT = 'vant-status-monitor'
 const HISTORY_DAYS = 35
 const MONITOR_SELF_STALE_SECONDS = 6 * 3600
 
@@ -52,7 +53,7 @@ function positiveInt(value, fallback) {
     return Number.isSafeInteger(n) && n > 0 ? n : fallback
 }
 
-function json(status, payload) {
+function json(status, payload, extraHeaders = {}) {
     return new Response(JSON.stringify(payload), {
         status,
         headers: {
@@ -60,6 +61,7 @@ function json(status, payload) {
             'x-content-type-options': 'nosniff',
             'referrer-policy': 'no-referrer',
             'cache-control': 'no-store',
+            ...extraHeaders,
         },
     })
 }
@@ -134,7 +136,9 @@ async function probeEndpoint(endpoint) {
     let state = 'down'
     let detail = ''
     try {
-        const headers = {}
+        // Cloudflare Workers fetch sends no default User-Agent; GitHub's
+        // REST API (and strict senders) answer 403 without one.
+        const headers = { 'User-Agent': PROBE_USER_AGENT }
         const kind = endpoint.kind || 'http'
         const url = endpoint.url
         let options = {}
@@ -499,6 +503,6 @@ export {
     getEndpoints, addEndpoint, removeEndpoint,
     runSweep, maybeSweep, getSummary,
     getActiveAlert, setAlert, clearAlert,
-    probeEndpoint, PROBE_MAX_BODY_BYTES, readResponseTextCapped,
+    probeEndpoint, PROBE_MAX_BODY_BYTES, PROBE_USER_AGENT, readResponseTextCapped,
     positiveInt, ENDPOINT_CAP_DEFAULT,
 }

@@ -149,13 +149,14 @@ This table lists the variables operators use most. The full declared registry is
 
 ### Model provenance
 
-A caller or `VANT_MODEL_*` declaration on an audit row is self-attested. A gateway that terminates the model call can stamp the resolved version into the row (`source: "gateway"`): Vant verifies the HMAC-SHA256 attestation before it stores the row or the pin.
+A caller or `VANT_MODEL_*` declaration on an audit row is self-attested. A gateway that terminates the model call can stamp the resolved version into the row (`source: "gateway"`): Vant verifies the HMAC-SHA256 attestation before it stores the row or the pin. For key rotation, `VANT_MODEL_GATEWAY_KEYS` maps key ids to shared secrets and takes precedence over the single key when set.
 
 | Variable | Purpose |
 |----------|---------|
 | `VANT_MODEL_PROVIDER`, `VANT_MODEL`, `VANT_MODEL_VERSION`, `VANT_PROMPT_TEMPLATE_ID` | The declared model written by `vant model verify` and carried by an export bundle (self-attested) |
-| `VANT_MODEL_GATEWAY_KEY` | Shared HMAC-SHA256 key that verifies a gateway-stamped provenance; without it, a `gateway` provenance refuses `E_MODEL_PROVENANCE_INVALID` |
-| `VANT_MODEL_GATEWAY_KID` | Optional key id: when set, a gateway attestation must name the same `kid` |
+| `VANT_MODEL_GATEWAY_KEY` | Shared HMAC-SHA256 key that verifies a gateway-stamped provenance when `VANT_MODEL_GATEWAY_KEYS` is unset; without a key, a `gateway` provenance refuses `E_MODEL_PROVENANCE_INVALID` |
+| `VANT_MODEL_GATEWAY_KID` | Optional key id: when set, a gateway attestation must name the same `kid` in either key mode |
+| `VANT_MODEL_GATEWAY_KEYS` | Optional JSON object mapping `kid` to shared secret for gateway key rotation (for example `{"gw-1":"old-secret","gw-2":"new-secret"}`). When set it takes precedence over `VANT_MODEL_GATEWAY_KEY`; an attestation must name a configured `kid`, and malformed JSON or an invalid entry refuses `E_MODEL_PROVENANCE_INVALID` |
 
 ## Limitations
 

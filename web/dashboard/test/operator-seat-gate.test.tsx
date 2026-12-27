@@ -47,6 +47,7 @@ const { default: Audit } = await import("../src/modules/audit");
 const { default: Users } = await import("../src/modules/users");
 const { default: Era } = await import("../src/modules/era");
 const { actions } = await import("../src/state");
+const { Refusal, isPermissionError } = await import("../src/frame/Refusal");
 
 const plain = (html: string) => html.replace(/<!-- -->/g, "");
 
@@ -140,5 +141,17 @@ describe("admin-only page gates", () => {
     const eras = plain(renderToString(<Era />));
     expect(eras).not.toContain("Managing eras needs admin access");
     expect(eras).toContain("Refresh");
+  });
+
+  it("explains an operator-seat tool refusal with the pod host CLI path", () => {
+    const error = {
+      message: 'E_OPERATOR_TOOL_DENIED: operator seat does not allow "vant_sudo_grant"',
+      status: 403,
+    };
+    expect(isPermissionError(error)).toBe(true);
+    const html = plain(renderToString(<Refusal error={error} />));
+    expect(html).toContain("This operator seat cannot run that tool");
+    expect(html).toContain("operator seat allowlist");
+    expect(html).toContain("pod host CLI");
   });
 });

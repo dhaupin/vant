@@ -298,7 +298,11 @@ test('T14 this tree: the measured counts, and the one real gap by name', () => {
     // literal-loopback door opts out of the DOMAIN check only), so the same
     // deadline is written twice. Both nest under the same envelope-free call,
     // so the one named gap is unchanged.
-    assert.strictEqual(seen, 117, 'numeric timeout sites in lib/ (a new one changes this number)');
+    // 118 (T1147): `shell.spawn` arms a kill timer
+    // `setTimeout(..., Math.max(0, Number(timeoutMs)))` after validating the
+    // child timeout. It does not nest under an envelope, so the one named gap
+    // is unchanged.
+    assert.strictEqual(seen, 118, 'numeric timeout sites in lib/ (a new one changes this number)');
     assert.strictEqual(rows.length, 1, 'sites nested under an envelope (was 1: lib/remote.js:183)');
     assert.strictEqual(byVerdict('bounded').length, 0, JSON.stringify(byVerdict('bounded')));
     assert.strictEqual(byVerdict('violation').length, 0, 'every violation must carry a decision row');

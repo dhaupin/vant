@@ -64,6 +64,17 @@ function flagValue(name) {
     return (i !== -1 && args[i + 1] && !args[i + 1].startsWith('--')) ? args[i + 1] : undefined;
 }
 
+// flush()/save verdicts: a refused roster save is {ok:false, reason, aborted}
+// (or an older {persisted:false, code} shape); both mean the mutation is
+// memory-only and must not print as persisted.
+function saveRefused(saved) {
+    return !!(saved && typeof saved === 'object' && (saved.ok === false || saved.persisted === false));
+}
+
+function saveRefusalReason(saved, fallback) {
+    return (saved && typeof saved === 'object' && (saved.reason || saved.code)) || fallback || 'lock unavailable';
+}
+
 // (prime #108, option 2) Mutation = operator intent: boot the security chain
 // and grant the operator caps in-process, mirroring `vant org demo`.
 function grantOperator() {
@@ -125,8 +136,13 @@ async function run() {
             }
             console.log('✓ Spawned agent:', a.id, '-', a.name, '(role: ' + a.role + (a.brain ? ', brain: ' + a.brain : '') + (a.workspace ? ', workspace: ' + a.workspace : '') + ')');
             // (prime #109) Drain the serialized save chain — the fire-and-
-            // forget write used to lose the agent on exit.
-            await agents.flush();
+            // forget write used to lose the agent on exit. A refused save
+            // must exit 1 instead of claiming persistence.
+            const saved = await agents.flush();
+            if (saveRefused(saved)) {
+                console.error('⚠ Spawned agent:', a.id, '- save REFUSED (' + saveRefusalReason(saved) + '); roster not persisted');
+                process.exit(1);
+            }
             console.log('  persisted (agents.json); list it with: vant agents list');
             break;
         }
@@ -138,15 +154,18 @@ async function run() {
             if (!id || id.startsWith('--')) { console.error('Usage: vant agents kill <id>'); process.exit(2); }
             grantOperator();
             const ok = await agents.kill(id);
-            await agents.flush();
+            const saved = await agents.flush();
             if (!ok) { console.error('✗ Agent ' + id + ' not found'); process.exit(1); }
             // (pass 116) The kill outcome is now honest: a truthy refusal
-            // object means the termination is memory-only until a later save.
-            if (typeof ok === 'object' && ok.persisted === false) {
-                console.error('⚠ Terminated agent:', id, '- save REFUSED (' + (ok.reason || 'lock unavailable') + '); roster not persisted');
-            } else {
-                console.log('✓ Terminated agent:', id, '(persisted)');
+            // object means the termination is memory-only until a later save;
+            // the follow-up flush retries and its verdict is the final state.
+            const killRefused = typeof ok === 'object' && ok.persisted === false;
+            const flushOk = !!(saved && typeof saved === 'object' && saved.ok === true);
+            if (saveRefused(saved) || (killRefused && !flushOk)) {
+                console.error('⚠ Terminated agent:', id, '- save REFUSED (' + saveRefusalReason(saved, killRefused ? (ok.reason || ok.code) : null) + '); roster not persisted');
+                process.exit(1);
             }
+            console.log('✓ Terminated agent:', id, '(persisted)');
             break;
         }
 
@@ -154,12 +173,14 @@ async function run() {
             grantOperator();
             const r = await agents.prune();
             const saved = await agents.flush();
-            // (round 15) `await agents.flush()` returns the save verdict
-            // ({persisted:false, code:'E_SAVE_REFUSED'} on a refused roster
-            // write) and it was discarded — the kill branch four lines up reads
-            // exactly this field. Prune claimed '(persisted)' regardless.
-            if (saved && typeof saved === 'object' && saved.persisted === false) {
-                console.error('⚠ Pruned', r.pruned, 'stale idle agents — save REFUSED (' + (saved.reason || saved.code || 'lock unavailable') + '); roster not persisted');
+            // (round 15) `await agents.flush()` returns the raw save verdict
+            // ({ok:false, reason, aborted} on a refused roster write), while
+            // prune() reports {persisted:false, code, reason}; check both and
+            // let a successful retry be the final word.
+            const pruneRefused = !!(r && typeof r === 'object' && r.persisted === false);
+            const flushOk = !!(saved && typeof saved === 'object' && saved.ok === true);
+            if (saveRefused(saved) || (pruneRefused && !flushOk)) {
+                console.error('⚠ Pruned', r.pruned, 'stale idle agents — save REFUSED (' + saveRefusalReason(saved, pruneRefused ? (r.reason || r.code) : null) + '); roster not persisted');
                 process.exit(1);
             }
             console.log('✓ Pruned', r.pruned, 'stale idle agents (persisted)');

@@ -24,6 +24,10 @@
  *   G9  verifyAttestation is total: boolean on hostile input, never throws
  *   G10 the export bundle's provenance.json stays honest about
  *       self-attestation and carries the verified gateway pin
+ *   G11 a VANT_MODEL_GATEWAY_KEYS ring verifies each configured kid, refuses
+ *       unknown/missing kids and wrong keys, and still honours a pinned KID
+ *   G12 a malformed ring refuses typed and wins over the single key; unset
+ *       ring restores the legacy VANT_MODEL_GATEWAY_KEY path
  *
  * Run: node tests/known-gap-model-provenance.test.js
  */
@@ -53,7 +57,7 @@ function pin(name, fn) {
     }
 }
 
-const ENV_KEYS = ['VANT_MODEL_GATEWAY_KEY', 'VANT_MODEL_GATEWAY_KID', 'VANT_MODEL_PROVIDER', 'VANT_MODEL', 'VANT_MODEL_VERSION', 'VANT_PROMPT_TEMPLATE_ID'];
+const ENV_KEYS = ['VANT_MODEL_GATEWAY_KEY', 'VANT_MODEL_GATEWAY_KID', 'VANT_MODEL_GATEWAY_KEYS', 'VANT_MODEL_PROVIDER', 'VANT_MODEL', 'VANT_MODEL_VERSION', 'VANT_PROMPT_TEMPLATE_ID'];
 const savedEnv = {};
 for (const k of ENV_KEYS) savedEnv[k] = process.env[k];
 function clearEnv() {
@@ -256,6 +260,85 @@ pin('G9 verifyAttestation is total and answers a boolean', () => {
     assert.strictEqual(provenance.verifyAttestation(Object.assign({}, gw, { model: 'tampered' }), { key: GW_KEY, kid: 'gw-1' }), false);
     for (const hostile of [null, undefined, 'string', 42, [], {}, { attestation: null }, { attestation: { alg: 'hmac-sha256', signature: 7 } }]) {
         assert.strictEqual(provenance.verifyAttestation(hostile, { key: GW_KEY }), false, 'hostile input did not answer false: ' + JSON.stringify(hostile));
+    }
+});
+
+pin('G11 a gateway key ring verifies each configured kid and refuses unknown or missing kids', () => {
+    const oldKey = 'gateway-ring-old-key-1136';
+    const newKey = 'gateway-ring-new-key-1136';
+    const rotatedProvider = 'gateway-rotated-vendor';
+    process.env.VANT_MODEL_GATEWAY_KEYS = JSON.stringify({ 'gw-1': oldKey, 'gw-2': newKey });
+    delete process.env.VANT_MODEL_GATEWAY_KEY;
+    delete process.env.VANT_MODEL_GATEWAY_KID;
+    try {
+        const oldGw = makeGateway({ provider: rotatedProvider }, { kid: 'gw-1', key: oldKey });
+        const newGw = makeGateway({ provider: rotatedProvider }, { kid: 'gw-2', key: newKey });
+        assert.strictEqual(provenance.normalize(oldGw).attestation.kid, 'gw-1');
+        const out = provenance.normalize(newGw);
+        assert.strictEqual(out.attested, true, 'narrowed child: rotated kid not attested');
+        assert.strictEqual(out.attestation.kid, 'gw-2');
+        assert.strictEqual(provenance.verifyAttestation(oldGw), true, 'ring did not verify the old kid');
+        assert.strictEqual(provenance.verifyAttestation(newGw), true, 'ring did not verify the rotated kid');
+        const wrongKey = makeGateway({ provider: rotatedProvider }, { kid: 'gw-2', key: oldKey });
+        expectInvalid(() => provenance.normalize(wrongKey), 'wrong ring key for kid');
+        assert.strictEqual(provenance.verifyAttestation(wrongKey), false);
+        const unknownKid = makeGateway({ provider: rotatedProvider }, { kid: 'gw-3', key: newKey });
+        const unknownErr = expectInvalid(() => provenance.normalize(unknownKid), 'unknown ring kid');
+        assert(/VANT_MODEL_GATEWAY_KEYS/.test(unknownErr.message), 'unknown kid refusal does not name the ring: ' + unknownErr.message);
+        assert.strictEqual(provenance.verifyAttestation(unknownKid), false);
+        const noKid = makeGateway({ provider: rotatedProvider }, { noKid: true, key: newKey });
+        expectInvalid(() => provenance.normalize(noKid), 'missing kid under ring');
+        assert.strictEqual(provenance.verifyAttestation(noKid), false);
+
+        const before = entries().length;
+        audit.log('agent:decision', { subject: 'rotated gateway', provenance: newGw });
+        assert.strictEqual(entries().length, before + 1, 'first pin for the rotated provider should add one decision row');
+        assert.strictEqual(entries()[entries().length - 1].data.provenance.attestation.kid, 'gw-2');
+        const store = JSON.parse(fs.readFileSync(pinsPath(), 'utf8'));
+        assert.strictEqual(store.pins[rotatedProvider].attestation.kid, 'gw-2', 'rotated ring kid did not pin');
+
+        process.env.VANT_MODEL_GATEWAY_KID = 'gw-1';
+        expectInvalid(() => provenance.normalize(newGw), 'pinned kid mismatch under ring');
+        assert.strictEqual(provenance.verifyAttestation(newGw), false, 'pinned KID accepted another ring kid');
+        assert.strictEqual(provenance.normalize(oldGw).attestation.kid, 'gw-1');
+    } finally {
+        delete process.env.VANT_MODEL_GATEWAY_KEYS;
+        process.env.VANT_MODEL_GATEWAY_KEY = GW_KEY;
+        process.env.VANT_MODEL_GATEWAY_KID = 'gw-1';
+    }
+});
+
+pin('G12 malformed key ring refuses typed, takes precedence, and unset falls back to the single key', () => {
+    const rotatedProvider = 'gateway-ring-error-vendor';
+    delete process.env.VANT_MODEL_GATEWAY_KID;
+    try {
+        for (const raw of ['{', '[]', '{}', '{"gw-1":7}', '{"gw-1":""}', '{" gw-1":"x"}', '{"gw\\u001b1":"x"}', '"gw-1"']) {
+            process.env.VANT_MODEL_GATEWAY_KEYS = raw;
+            delete process.env.VANT_MODEL_GATEWAY_KEY;
+            const gw = makeGateway({ provider: rotatedProvider }, { kid: 'gw-1', key: GW_KEY });
+            const err = expectInvalid(() => provenance.normalize(gw), 'malformed ring ' + raw);
+            assert(/VANT_MODEL_GATEWAY_KEYS/.test(err.message), 'malformed ring refusal does not name the ring: ' + err.message);
+            assert.strictEqual(provenance.verifyAttestation(gw), false, 'verifyAttestation accepted malformed ring ' + raw);
+        }
+        process.env.VANT_MODEL_GATEWAY_KEY = GW_KEY;
+        process.env.VANT_MODEL_GATEWAY_KEYS = '{';
+        expectInvalid(() => provenance.normalize(makeGateway({ provider: rotatedProvider }, { kid: 'gw-1', key: GW_KEY })), 'malformed ring with legacy key set');
+        process.env.VANT_MODEL_GATEWAY_KEYS = JSON.stringify({ 'gw-2': 'ring-only-secret' });
+        const legacySigned = makeGateway({ provider: rotatedProvider }, { kid: 'gw-1', key: GW_KEY });
+        expectInvalid(() => provenance.normalize(legacySigned), 'legacy key accepted while ring is set');
+        assert.strictEqual(provenance.verifyAttestation(legacySigned), false);
+        const ringSigned = makeGateway({ provider: rotatedProvider }, { kid: 'gw-2', key: 'ring-only-secret' });
+        assert.strictEqual(provenance.normalize(ringSigned).attestation.kid, 'gw-2');
+        assert.strictEqual(provenance.verifyAttestation(ringSigned), true);
+        delete process.env.VANT_MODEL_GATEWAY_KEYS;
+        process.env.VANT_MODEL_GATEWAY_KID = 'gw-1';
+        const single = makeGateway({ provider: rotatedProvider }, { kid: 'gw-1', key: GW_KEY });
+        assert.strictEqual(provenance.normalize(single).attested, true);
+        assert.strictEqual(provenance.verifyAttestation(single), true);
+    } finally {
+        delete process.env.VANT_MODEL_GATEWAY_KEYS;
+        process.env.VANT_MODEL_GATEWAY_KEY = GW_KEY;
+        process.env.VANT_MODEL_GATEWAY_KID = 'gw-1';
     }
 });
 

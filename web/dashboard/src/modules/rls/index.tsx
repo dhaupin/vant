@@ -5,7 +5,7 @@ import { NotConnected, useDoorOpen, useOperatorSeat, useToolsQuery } from "../..
 import { EmptyState, PanelSkeleton } from "../../frame/ui";
 import { Help } from "../../frame/Tooltip";
 import { plainGeometryAddress } from "../../lib/plain-display";
-import { HABITAT_ACTIONS, HabitatActionPanel } from "../habitats/actions";
+import { HABITAT_ACTIONS, HabitatActionPanel, canMutateHabitat } from "../habitats/actions";
 import { FieldLabel } from "../../frame/FieldLabel";
 
 /**
@@ -33,7 +33,7 @@ const RLS_TOOL_NAMES = new Set<string>([
 ]);
 
 const INTRO =
-  "Row-level security decides which workspaces and records a user or agent can read or write. This page shows the pod's real workspace registry and boundary rules, plus operator-only controls for workspaces, roles, policies, tokens, and checks.";
+  "Row-level security decides which workspaces and records a user or agent can read or write. This page shows the pod's real workspace registry and boundary rules, plus the habitat actions the pod allows for this seat. Workspace, role, policy, and token changes use the pod host CLI.";
 
 export interface RlsWorkspace {
   id: string;
@@ -703,6 +703,7 @@ function AccessCheck({ enabled }: { enabled: boolean }) {
 
 function RlsBody({ caps }: { caps: Array<{ name: string; allowed?: boolean }> }) {
   const has = (name: string) => caps.some((cap) => cap.name === name && cap.allowed !== false);
+  const canMutate = canMutateHabitat(caps);
   const hasStatus = has(TOOLS.status);
   const hasList = has(TOOLS.list);
   const hasBoundaries = has(TOOLS.boundaries);
@@ -840,7 +841,7 @@ function RlsBody({ caps }: { caps: Array<{ name: string; allowed?: boolean }> })
               title="No workspaces yet"
               detail={
                 <p className="mt-1 text-ink-soft">
-                  Create one with the Habitat actions below, or on the pod host with{" "}
+                  Create one on the pod host with{" "}
                   <span className="font-mono">vant habitat init &lt;id&gt;</span>.
                 </p>
               }
@@ -963,13 +964,16 @@ function RlsBody({ caps }: { caps: Array<{ name: string; allowed?: boolean }> })
 
       <section className="mt-6 rounded-lg border border-line bg-surface p-4 text-sm">
         <h2 className="font-semibold">
-          <Help text="An operator seat can use the Habitat actions above. The pod host CLI stays available for the same workspace, role, policy, and token changes.">
+          <Help text={canMutate
+            ? "The Habitat actions above include the workspace, role, policy, and token changes this seat allows. The pod host CLI stays available as an alternative."
+            : "Workspace, role, policy, and token changes are not allowed for an operator seat in this dashboard. Use these commands on the pod host instead."}>
             Pod host CLI remains available
           </Help>
         </h2>
         <p className="mt-1 text-ink-soft">
-          Workspace, role, policy, and token changes are available above to an
-          operator seat. The pod host CLI remains an alternative:
+          {canMutate
+            ? "Workspace, role, policy, and token changes are available above to this seat. The pod host CLI remains an alternative:"
+            : "Workspace, role, policy, and token changes are not available to an operator seat here. Use the pod host CLI:"}
         </p>
         <ul className="mt-2 space-y-1 font-mono text-[11px] text-ink-soft">
           <li>vant habitat init &lt;id&gt;</li>
@@ -991,7 +995,7 @@ export default function RlsModule() {
       <div>
         <h1 className="text-lg font-semibold">RLS</h1>
         <p className="mt-1 text-sm text-ink-soft">
-        <Help text="Row-level security decides which workspaces and records a user or agent can read or write. The pod owns every verdict; this page shows its real answers and lets an operator run habitat actions.">
+        <Help text="Row-level security decides which workspaces and records a user or agent can read or write. The pod owns every verdict; this page shows its real answers and lets an operator run the habitat actions this seat allows.">
           {INTRO}
         </Help>
       </p>
@@ -1007,7 +1011,7 @@ export default function RlsModule() {
       <div>
         <h1 className="text-lg font-semibold">RLS</h1>
         <p className="mt-1 text-sm text-ink-soft">
-        <Help text="Row-level security decides which workspaces and records a user or agent can read or write. The pod owns every verdict; this page shows its real answers and lets an operator run habitat actions.">
+        <Help text="Row-level security decides which workspaces and records a user or agent can read or write. The pod owns every verdict; this page shows its real answers and lets an operator run the habitat actions this seat allows.">
           {INTRO}
         </Help>
       </p>
@@ -1030,7 +1034,7 @@ export default function RlsModule() {
         <div>
           <h1 className="text-lg font-semibold">RLS</h1>
           <p className="mt-1 text-sm text-ink-soft">
-        <Help text="Row-level security decides which workspaces and records a user or agent can read or write. The pod owns every verdict; this page shows its real answers and lets an operator run habitat actions.">
+        <Help text="Row-level security decides which workspaces and records a user or agent can read or write. The pod owns every verdict; this page shows its real answers and lets an operator run the habitat actions this seat allows.">
           {INTRO}
         </Help>
       </p>
@@ -1044,7 +1048,7 @@ export default function RlsModule() {
       <div>
         <h1 className="text-lg font-semibold">RLS</h1>
         <p className="mt-1 text-sm text-ink-soft">
-        <Help text="Row-level security decides which workspaces and records a user or agent can read or write. The pod owns every verdict; this page shows its real answers and lets an operator run habitat actions.">
+        <Help text="Row-level security decides which workspaces and records a user or agent can read or write. The pod owns every verdict; this page shows its real answers and lets an operator run the habitat actions this seat allows.">
           {INTRO}
         </Help>
       </p>
@@ -1060,7 +1064,7 @@ export default function RlsModule() {
       <div>
         <h1 className="text-lg font-semibold">RLS</h1>
         <p className="mt-1 text-sm text-ink-soft">
-        <Help text="Row-level security decides which workspaces and records a user or agent can read or write. The pod owns every verdict; this page shows its real answers and lets an operator run habitat actions.">
+        <Help text="Row-level security decides which workspaces and records a user or agent can read or write. The pod owns every verdict; this page shows its real answers and lets an operator run the habitat actions this seat allows.">
           {INTRO}
         </Help>
       </p>
@@ -1080,7 +1084,7 @@ export default function RlsModule() {
       <div>
         <h1 className="text-lg font-semibold">RLS</h1>
         <p className="mt-1 text-sm text-ink-soft">
-        <Help text="Row-level security decides which workspaces and records a user or agent can read or write. The pod owns every verdict; this page shows its real answers and lets an operator run habitat actions.">
+        <Help text="Row-level security decides which workspaces and records a user or agent can read or write. The pod owns every verdict; this page shows its real answers and lets an operator run the habitat actions this seat allows.">
           {INTRO}
         </Help>
       </p>
@@ -1095,7 +1099,7 @@ export default function RlsModule() {
     <div>
       <h1 className="text-lg font-semibold">RLS</h1>
       <p className="mt-1 text-sm text-ink-soft">
-        <Help text="Row-level security decides which workspaces and records a user or agent can read or write. The pod owns every verdict; this page shows its real answers and lets an operator run habitat actions.">
+        <Help text="Row-level security decides which workspaces and records a user or agent can read or write. The pod owns every verdict; this page shows its real answers and lets an operator run the habitat actions this seat allows.">
           {INTRO}
         </Help>
       </p>

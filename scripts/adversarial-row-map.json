@@ -695,17 +695,17 @@
     "lib/storage/brain.js": {
       "class": "storage",
       "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-14",
-        "why": "BrainStorage half of #587: no shipped pack names this file. tests/agent-isolation.test.js P7 pins that a BrainStorage rooted at another brain refuses E_AGENT_ISOLATED"
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "BrainStorage half of #587: no shipped pack names this file. tests/agent-isolation.test.js P7 pins that a BrainStorage rooted at another brain refuses E_AGENT_ISOLATED. Under VANT_STORAGE_ENCRYPT=1 plaintext brain reads fail closed with STORAGE_BRAIN_PLAINTEXT_MIGRATION_REQUIRED, and migrateAtRest() seals the active brain tree plus models/audit-rotate/audit-<digits>.json archives; tests/known-gap-encryption-at-rest.test.js and tests/brain-at-rest.test.js pin the refusal, migration, idempotence and default plaintext posture"
       }
     },
     "lib/storage/file.js": {
       "class": "storage",
       "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-14",
-        "why": "storage seam: no shipped pack names this file. #587 added _assertAgentScope on read/write/delete; tests/agent-isolation.test.js P2/P6 pin the refusal and that the owner bytes are untouched, and tests/audit-round11-storage.test.js grades containment unchanged"
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "storage seam: no shipped pack names this file. #587 added _assertAgentScope on read/write/delete; tests/agent-isolation.test.js P2/P6 pin the refusal and that the owner bytes are untouched, and tests/audit-round11-storage.test.js grades containment unchanged. Under VANT_STORAGE_ENCRYPT=1 FileStorage refuses plaintext brain-tree and audit-rotate archive reads with STORAGE_BRAIN_PLAINTEXT_MIGRATION_REQUIRED until migrateAtRest() seals them; tests/known-gap-encryption-at-rest.test.js and tests/brain-at-rest.test.js pin the fail-closed gate"
       }
     },
     "lib/storage/shared.js": {
@@ -713,7 +713,7 @@
       "noRow": {
         "reviewedBy": "agent-buffy",
         "at": "2026-12-27",
-        "why": "PR #836 adds the encryption-on brain read gate: requireSealed in unsealBrainContent refuses plaintext brain files with STORAGE_BRAIN_PLAINTEXT_MIGRATION_REQUIRED until brain.migrateAtRest() seals them, while the default plaintext install is unchanged. No shipped pack names this seam; tests/known-gap-encryption-at-rest.test.js pins the refusal, the migration remedy, the binary skip and the default posture, and tests/brain-at-rest.test.js grades the round trip"
+        "why": "PR #836 adds the encryption-on at-rest read gate: requireSealed in unsealBrainContent refuses plaintext brain-tree files and models/audit-rotate/audit-<digits>.json archives with STORAGE_BRAIN_PLAINTEXT_MIGRATION_REQUIRED until brain.migrateAtRest() seals them, while the default plaintext install is unchanged. No shipped pack names this seam; tests/known-gap-encryption-at-rest.test.js pins the refusal, migration remedy, archive gate, binary skip and default posture, and tests/brain-at-rest.test.js grades the round trip"
       }
     },
     "lib/stream.js": {
@@ -792,9 +792,9 @@
     "lib/tmp.js": {
       "class": "storage",
       "noRow": {
-        "reviewedBy": "audit-pass-367",
-        "at": "2026-12-16",
-        "why": "path traversal, symlink escape, the closed space set, the shared-handoff caps and the retention sweep are pinned by tests/tmp-safety-rules.test.js and tests/tmp.test.js; the shipped packs reach it through the MCP tools (vant-authority's operator-seat row drives vant_tmp_put/delete/clear) rather than by naming the module, so a pack row would duplicate the lib pins"
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "path traversal, symlink escape, the closed space set, the shared-handoff caps, canSpend/hold-release gating and the retention sweep are pinned by tests/tmp-safety-rules.test.js, tests/tmp.test.js and tests/known-gap-door-stream-tmp.test.js; no shipped pack executes the tmp tools directly (vant-authority's operator-seat row only names vant_tmp_put/delete/clear in its allowlist), so a pack row would duplicate the lib pins"
       }
     },
     "lib/tool-payload.js": {
@@ -1137,11 +1137,11 @@
       }
     },
     "lib/model-provenance.js": {
-      "class": "parsing",
+      "class": "crypto",
       "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1089-T1102 model provenance traversal hardening; no shipped pack names this module; pinned by tests/harden-brain.test.js"
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Gateway provenance verifies HMAC-SHA256 attestations over canonical encodeJson bytes using VANT_MODEL_GATEWAY_KEY/KID or the VANT_MODEL_GATEWAY_KEYS rotation ring; missing, malformed, wrong-kid and unknown-kid claims refuse E_MODEL_PROVENANCE_INVALID before a pin, audit row or export bundle entry is written, while caller/declared rows remain self-attested. No shipped pack names this module; tests/known-gap-model-provenance.test.js and tests/model-provenance.test.js pin the attestation and rotation, and tests/harden-brain.test.js covers traversal hardening"
       }
     },
     "lib/msg.js": {

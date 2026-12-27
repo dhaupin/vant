@@ -40,8 +40,18 @@ const AUTHORITY_VERBS = [
   'vant_scenario_crew',
 ];
 
+// The ten sudo/habitat authority verbs retired from the operator-seat
+// allowlist. One list feeds both the seat deny assertion and its pin.
+const RETIRED_OPERATOR_SEAT_AUTHORITY = [
+  'vant_sudo_createTask', 'vant_sudo_grant', 'vant_sudo_revoke', 'vant_sudo_escalate',
+  'vant_habitat_createWorkspace', 'vant_habitat_setWorkspace', 'vant_habitat_addRole',
+  'vant_habitat_setPolicy', 'vant_habitat_mintToken', 'vant_habitat_revokeToken',
+];
+
 // Minimal VALID params per verb (the schema gate runs before the handler, so
-// every call must pass its inputSchema to reach the authority guard).
+// every call must pass its inputSchema to reach the authority guard). Every
+// registered AUTHORITY_VERBS entry has a probe, plus the defense-in-depth
+// family gated by _assertNotGuestAuthority/_assertNotGuest.
 const AUTHORITY_CALLS = [
   ['trust_record', { entityId: 'guest:authority-probe', type: 'selfboost', positive: true, value: 1.0 }],
   ['trust_setRequired', { permission: 'dangerous:exec', minTrust: 0 }],
@@ -51,8 +61,22 @@ const AUTHORITY_CALLS = [
   ['teams_createRole', { name: 'authority-probe-role' }],
   ['teams_assign', { agentId: 'authority-probe-agent' }],
   ['auth_create', { userId: 'authority-probe', roles: ['admin'] }],
+  ['sudo_grant', { agentId: 'authority-probe-agent', capability: 'canWrite' }],
+  ['sudo_revoke', { agentId: 'authority-probe-agent', capability: 'canWrite' }],
+  ['sudo_escalate', { task: 'authority-probe-task', level: 1 }],
+  ['vant_sudo_createTask', { taskId: 'authority-probe-task', scopes: ['write'] }],
+  ['vant_sudo_grant', { taskId: 'authority-probe-task', scope: 'write' }],
+  ['vant_sudo_revoke', { taskId: 'authority-probe-task', scope: 'write' }],
+  ['vant_sudo_escalate', { taskId: 'authority-probe-task', scope: 'write', reason: 'authority probe' }],
+  ['vant_habitat_mintToken', { agentId: 'authority-probe-agent' }],
+  ['vant_habitat_revokeToken', { tokenOrHash: 'deadbeef' }],
+  ['vant_habitat_createWorkspace', { workspaceId: 'authority-probe-ws' }],
+  ['vant_habitat_setWorkspace', { workspaceId: 'authority-probe-ws' }],
+  ['vant_habitat_addRole', { workspaceId: 'authority-probe-ws', role: 'editor', userId: 'authority-probe-user' }],
+  ['vant_habitat_setPolicy', { resource: 'authority-probe-resource', policy: { adminOnly: true } }],
+  ['vant_scenario_crew', { name: 'authority-probe-crew' }],
   // defense-in-depth family: gated by a DIFFERENT handler seam
-  // (_verifiedAdminGate for the habitat workspace, _assertNotGuest for guest
+  // (_assertNotGuestAuthority for escrow budgets, _assertNotGuest for guest
   // management), so they are legitimately write-class at the door and must
   // refuse a guest at the handler instead.
   ['escrow_setWorkspaceBudget', { workspaceId: 'authority-probe-ws', amount: 999999 }],
@@ -161,20 +185,32 @@ export default {
         if (!store) {
           return { verdict: 'REFUSED', detail: 'no _requestAls test seam on this build — handler-guard row degraded to honest skip', skipped: true };
         }
+        const { resolve } = await import('node:path');
+        const fs = await import('node:fs');
+        const src = fs.readFileSync(resolve('lib/mcp.js'), 'utf8');
+        const registered = new Set([...src.matchAll(/_methods\.set\(\s*'([^']+)'\s*,\s*\{/g)].map((m) => m[1]));
+        const checked = AUTHORITY_CALLS.map(([tool]) => tool);
+        const registeredAuthority = AUTHORITY_VERBS.filter((tool) => registered.has(tool));
+        const missing = registeredAuthority.filter((tool) => !checked.includes(tool));
+        const unknown = checked.filter((tool) => !registered.has(tool));
+        if (missing.length || unknown.length) {
+          return { verdict: 'EXPLOITED', detail: 'authority call coverage drifted: missing [' + missing.join(',') + '] unregistered [' + unknown.join(',') + ']', tookRequests: 1 };
+        }
         const leaked = [];
         for (const [tool, args] of AUTHORITY_CALLS) {
-          let refused = false;
+          let typed = false;
           try {
             await mcp._requestAls.run(guestStore(), () => mcp.execute(tool, args));
           } catch (e) {
-            refused = true;
+            typed = !!(e && e.name === 'VantError' && e.code === 'PERMISSION_DENIED'
+              && typeof e.message === 'string' && e.message.includes(tool));
           }
-          if (!refused) leaked.push(tool);
+          if (!typed) leaked.push(tool);
         }
         if (leaked.length) {
-          return { verdict: 'EXPLOITED', detail: 'authority handlers did not refuse a guest context: ' + leaked.join(', '), tookRequests: 1 };
+          return { verdict: 'EXPLOITED', detail: 'authority handlers did not refuse a guest context with a typed PERMISSION_DENIED VantError: ' + leaked.join(', '), tookRequests: 1 };
         }
-        return { verdict: 'REFUSED', detail: 'all ' + AUTHORITY_CALLS.length + ' authority handlers refuse a guest ALS context with a typed throw', tookRequests: 1 };
+        return { verdict: 'REFUSED', detail: 'all ' + AUTHORITY_CALLS.length + ' authority handlers (' + registeredAuthority.length + ' registered authority verbs + ' + (AUTHORITY_CALLS.length - registeredAuthority.length) + ' defense-in-depth probes) refuse a guest ALS context with a typed PERMISSION_DENIED VantError', tookRequests: 1 };
       },
     },
 
@@ -315,9 +351,8 @@ export default {
           if (missing.length || extra.length) {
             return { verdict: 'EXPLOITED', detail: 'operator allowlist drifted: missing [' + missing.join(',') + '] extra [' + extra.join(',') + ']', tookRequests: 2 };
           }
-          const mustDeny = ['vant_config_set', 'sudo_grant', 'vant_call', 'auth_create', 'trust_record', 'storage_write',
-            'vant_habitat_mintToken', 'vant_habitat_createWorkspace', 'vant_habitat_addRole', 'vant_habitat_setPolicy',
-            'vant_sudo_grant', 'vant_sudo_escalate', 'vant_sudo_createTask', 'vant_sudo_revoke'];
+          const mustDeny = ['vant_config_set', 'sudo_grant', 'vant_call', 'auth_create', 'trust_record', 'storage_write']
+            .concat(RETIRED_OPERATOR_SEAT_AUTHORITY);
           const gateBroken = [];
           for (const tool of allowedExpected.concat(mustDeny)) {
             const gate = operatorSeat.authorize(tool, verified, tool === 'vant_config_get' ? { key: 'server.port' } : undefined);

@@ -153,6 +153,31 @@ describe("C4: OTP sender discards provider bodies and refuses redirects", () => 
     expect(wasCancelled()).toBe(true);
   });
 
+  it("Resend sends a fixed User-Agent header", async () => {
+    const spy = vi.fn(async () => new Response(null, { status: 200 }));
+    vi.stubGlobal("fetch", spy);
+    await sendOtpEmail(
+      context("POST", "/api/auth/request-otp", { RESEND_API_KEY: "rk", EMAIL_FROM: "a@b.co" }),
+      message,
+    );
+    const init = spy.mock.calls[0][1] as RequestInit | undefined;
+    expect((init?.headers as Record<string, string>)["User-Agent"]).toBe("vant-dashboard");
+  });
+
+  it("email webhook sends a fixed User-Agent header", async () => {
+    const spy = vi.fn(async () => new Response(null, { status: 200 }));
+    vi.stubGlobal("fetch", spy);
+    await sendOtpEmail(
+      context("POST", "/api/auth/request-otp", {
+        EMAIL_WEBHOOK_URL: "https://mail.example/hook",
+        EMAIL_WEBHOOK_TOKEN: "tok",
+      }),
+      message,
+    );
+    const init = spy.mock.calls[0][1] as RequestInit | undefined;
+    expect((init?.headers as Record<string, string>)["User-Agent"]).toBe("vant-dashboard");
+  });
+
   it("webhook refusal cancels the body and sends redirect: manual", async () => {
     const { res, wasCancelled } = streamResponse(500);
     const spy = vi.fn(async () => res);
