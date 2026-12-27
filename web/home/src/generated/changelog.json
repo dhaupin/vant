@@ -10,7 +10,7 @@
       "title": "product links everywhere and typed relay edge errors",
       "sections": [
         {
-          "name": "Round 386: known-gap residuals and audit wave close stream/doors, provenance, web and CLI gaps (T1142-VANT-MEY8R through T1152-VANT-3DF7X)",
+          "name": "Round 387: known-gap residuals and audit wave close stream/doors, provenance, web and CLI gaps (T1142-VANT-MEY8R through T1152-VANT-3DF7X)",
           "items": [
             "Encryption residual: encryption-on now fails closed for `models/audit-rotate/audit-<digits>.json` archives too, `brain.migrateAtRest()` seals the active private brain tree and audit archives, and brain config load/save propagate storage refusals instead of returning empty or overwriting; `models/state.json` and `.audit-pruned.json` keep mixed-store reads as the named residual.",
             "Dependency provenance: `--provenance-check` fetches and verifies the attestation bundle, binds the SLSA subject name, version and sha512 digest to `dist.integrity`, verifies the DSSE signature against the bundle certificate, and checks issuer name and log time; full Sigstore trust-root verification remains the honest residual.",
@@ -18,6 +18,12 @@
             "Stream and doors: `lib/stream.js` gates create, delete, lease, release, load and read paths with VAF validation and real sandbox/QoS/escrow checks, consumes escrow quota for real, and requires `canDelete` for delete; the REST door charges mutating request budgets through a metered spend path that does not trip the per-agent runaway window; `shell.spawn` applies QoS, escrow hold/release, brain lock, option validation and timeout bounds.",
             "Web and CLI: dashboard OTP serialization is module-scoped across request instances, Resend and email-webhook sends carry a User-Agent, and habitat/sudo panels hide actions seats cannot call and correct stale copy; home status probes send a User-Agent and three home API routes return JSON 405 with `Allow`; `agents` spawn/kill/prune and `org demo`/`scenario crew` exit 1 on refused roster saves.",
             "Packs and census: the authority handler row probes all registered authority verbs and requires typed `PERMISSION_DENIED`, the operator-seat row denies all 10 retired verbs, crashtest determinism compares skipped state, row-map annotations are refreshed with pin citations, and the row gate reports all 104 unclassified `lib/` modules under a baseline ratchet."
+          ]
+        },
+        {
+          "name": "Round 386: provider transport sends a User-Agent",
+          "items": [
+            "Provider HTTP requests now default to `User-Agent: vant-os` in the shared transport. GitHub answered 403 before reading a token when the header was absent; an explicit caller header still wins. Pins: `tests/provider-network.test.js`."
           ]
         },
         {

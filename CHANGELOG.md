@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.8.6] - product links everywhere and typed relay edge errors
 
-### Round 386: known-gap residuals and audit wave close stream/doors, provenance, web and CLI gaps (T1142-VANT-MEY8R through T1152-VANT-3DF7X)
+### Round 387: known-gap residuals and audit wave close stream/doors, provenance, web and CLI gaps (T1142-VANT-MEY8R through T1152-VANT-3DF7X)
 
 - Encryption residual: encryption-on now fails closed for `models/audit-rotate/audit-<digits>.json` archives too, `brain.migrateAtRest()` seals the active private brain tree and audit archives, and brain config load/save propagate storage refusals instead of returning empty or overwriting; `models/state.json` and `.audit-pruned.json` keep mixed-store reads as the named residual.
 - Dependency provenance: `--provenance-check` fetches and verifies the attestation bundle, binds the SLSA subject name, version and sha512 digest to `dist.integrity`, verifies the DSSE signature against the bundle certificate, and checks issuer name and log time; full Sigstore trust-root verification remains the honest residual.
@@ -16,6 +16,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Packs and census: the authority handler row probes all registered authority verbs and requires typed `PERMISSION_DENIED`, the operator-seat row denies all 10 retired verbs, crashtest determinism compares skipped state, row-map annotations are refreshed with pin citations, and the row gate reports all 104 unclassified `lib/` modules under a baseline ratchet.
 
 Pins: `tests/known-gap-encryption-at-rest.test.js`, `tests/known-gap-dep-review-clock.test.js`, `tests/known-gap-model-provenance.test.js`, `tests/known-gap-stream-gates.test.js`, `tests/known-gap-door-shell-config.test.js`, `tests/known-gap-agents-cli-persist.test.js`, `tests/known-gap-org-scenario-persist.test.js`, `tests/crashtest-authority-pack.test.js`, `tests/adversarial-row-gate.test.js`, `web/dashboard/test/accounts.test.ts`, `web/dashboard/test/dashboard-harden.test.ts`, `web/dashboard/test/operator-seat-gate.test.tsx`, `web/home/test/status-method-headers.test.mjs`.
+
+### Round 386: provider transport sends a User-Agent
+
+- Provider HTTP requests now default to `User-Agent: vant-os` in the shared transport. GitHub answered 403 before reading a token when the header was absent; an explicit caller header still wins. Pins: `tests/provider-network.test.js`.
 
 ### Round 385: known-gap safe fixes and audit wave close seat escalation, stream/tmp gates, door no-store, OTP race and CLI exit truth (T1134-VANT-P8YQX through T1140-VANT-42VTV)
 

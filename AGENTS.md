@@ -4403,6 +4403,12 @@ Laws:
 
 Still open in `docs/security/known-gaps.md`: untouched standalone sandbox default-deny, repository permissions, opt-in encryption at rest (key still not required at boot), third-party trust (no full sigstore verification), and self-attested model provenance when no signing gateway is configured.
 
+## Discovery: 2026-12-27 - provider transport User-Agent
+
+A live GitHub read through `GitHubProvider.currentBranch()` returned 403 before the token was read: the shared transport sent no `User-Agent`, and GitHub refuses such requests at the edge. The default now lives in `GitProvider._fetchOnce`, not in one connector, so every provider inherits it and a caller header still wins.
+
+Law: **A required protocol header belongs at the transport, not in each connector.** One provider adding it leaves the next provider with the same 403, and the shared door is the only place that can enforce it for all of them. Pinned in `tests/provider-network.test.js`.
+
 ## Discovery: 2026-12-27 - residual and audit wave v4 (T1142-VANT-MEY8R through T1152-VANT-3DF7X)
 
 Eleven parallel tasks narrowed the three narrowed known-gaps residuals and fixed the verified audit gaps: encryption-on now fails closed for audit-rotate archives too, config load/save propagate the refusal instead of returning empty or overwriting, and `migrateAtRest()` seals archives with the brain; dependency provenance binds the SLSA subject to `dist.integrity`, verifies the DSSE signature against the bundle certificate and checks issuer and log time while naming the missing Sigstore trust root; model provenance adds a per-kid gateway key ring. Audit fixes: stream create, delete, lease, release, load and reads are gated with real quota consumption; REST writes charge a metered request budget without tripping the agent runaway window; `shell.spawn` applies the exec preflight chain; dashboard OTP serialization is module-scoped across request instances; habitat and sudo panels hide seat-denied actions; home probes and mail senders carry User-Agent; home API wrong methods answer JSON 405; agents, org and scenario CLI commands exit 1 on refused roster saves; authority pack rows cover every registered verb and retired seat verb with typed refusals; crashtest determinism compares skipped state; and the row gate reports unclassified `lib/` modules honestly.
