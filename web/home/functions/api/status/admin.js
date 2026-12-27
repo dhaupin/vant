@@ -32,6 +32,10 @@ import { readJsonCapped } from '../../_lib/request-body.js'
 const MAX_ADMIN_BODY_BYTES = 16 * 1024
 
 async function refuseInvalidKey(db, request) {
+    const already = await adminLockoutShared(db, request)
+    if (already) {
+        return json(429, { error: 'too many failed admin attempts; retry later', code: 'RATE_LIMITED' }, { 'Retry-After': String(already.retryAfterSeconds) })
+    }
     const fail = await recordAdminFailureShared(db, request)
     if (fail.locked) {
         return json(429, { error: 'too many failed admin attempts; retry later', code: 'RATE_LIMITED' }, { 'Retry-After': String(fail.retryAfterSeconds) })

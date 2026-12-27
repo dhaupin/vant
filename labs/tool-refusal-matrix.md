@@ -18,12 +18,12 @@ Limits: the class is one hop of static reading, not a proof of what a tool retur
 | Class | Tools |
 |-------|-------|
 | RETURNS | 59 |
-| THROWS | 18 |
-| BOTH | 3 |
+| THROWS | 17 |
+| BOTH | 4 |
 | UNKNOWN | 274 |
 | **Total** | **354** |
 
-Digest (sha256 of `name<TAB>class` lines, sorted by name): `156afe90803b60307c098d89656db85ecda3259911d41684d90cbb519871b301`
+Digest (sha256 of `name<TAB>class` lines, sorted by name): `bb201b273e68a9699c35db7d519e15daca8ddc6244d5565fe3bb290c754cc561`
 
 ## Matrix
 
@@ -339,7 +339,7 @@ Digest (sha256 of `name<TAB>class` lines, sorted by name): `156afe90803b60307c09
 | `vant_storage_mkdir` | RETURNS | - |
 | `vant_storage_read` | UNKNOWN | - |
 | `vant_storage_rm` | BOTH | - |
-| `vant_storage_write` | THROWS | - |
+| `vant_storage_write` | BOTH | - |
 | `vant_succession_info` | RETURNS | `succession` |
 | `vant_sudo_can` | UNKNOWN | `sudo` |
 | `vant_sudo_createTask` | UNKNOWN | `sudo` |
