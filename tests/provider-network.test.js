@@ -127,6 +127,25 @@ test('provider: _requestJson calls network.fetch with system+cache-off', async (
         if (sawOpts.headers && sawOpts.headers.Authorization !== 'Bearer t') {
             return { success: false, error: 'headers dropped' };
         }
+        if (!sawOpts.headers || sawOpts.headers['User-Agent'] !== 'vant-os') {
+            return { success: false, error: 'provider request has no User-Agent (GitHub answers 403)' };
+        }
+        return true;
+    } finally {
+        network.fetch = realFetch;
+    }
+});
+
+test('provider: an explicit User-Agent overrides the transport default', async () => {
+    const realFetch = network.fetch;
+    let sawOpts = null;
+    network.fetch = async (url, opts) => { sawOpts = opts; return JSON.stringify({ routed: true }); };
+    try {
+        const p = new GitProvider({});
+        await p._requestJson('https://api.example.tests/x', { headers: { 'User-Agent': 'custom-agent' } });
+        if (!sawOpts || !sawOpts.headers || sawOpts.headers['User-Agent'] !== 'custom-agent') {
+            return { success: false, error: 'caller User-Agent was overwritten' };
+        }
         return true;
     } finally {
         network.fetch = realFetch;
