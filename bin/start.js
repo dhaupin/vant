@@ -270,6 +270,17 @@ function main() {
         return;
     }
 
+    // (known-gaps encryption-required) A strict encryption posture refuses a
+    // missing key before any banner, migration, seed or state write.
+    try {
+        require('../lib/storage/shared').assertStorageEncryptionReady();
+    } catch (e) {
+        console.error('[Start] ' + (e && e.code ? e.code + ': ' : '') + ((e && e.message) || String(e)));
+        console.error('[Start] Exit status 1 — startup did not complete cleanly.');
+        process.exitCode = 1;
+        return;
+    }
+
     console.log(`
 ╔═══════════════════════════════════════╗
 ║         Vant Starting             ║

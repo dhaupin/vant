@@ -5,7 +5,7 @@
       "baseUrl": "https://rekor.fixture.invalid",
       "hashAlgorithm": "SHA2_256",
       "publicKey": {
-        "rawBytes": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEToe/4V7FHgRFgPhF7OFI1AtTQ/3H9pQng9hGN1VE4Tdlg74EnlAsY81YAjfnSk5hvwXikb/+SBkoNLIDEYF6AQ==",
+        "rawBytes": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE3ghDe5IWac3p5f+TWz6LwE2VZmwavtLCxc2U7lMDyRI3c10eBL4B4INb6w8z9kMR1h++FoNNdKxBW9k4ecJeBw==",
         "keyDetails": "PKIX_ECDSA_P256_SHA_256",
         "validFor": {
           "start": "2026-01-01T00:00:00Z",
@@ -13,7 +13,7 @@
         }
       },
       "logId": {
-        "keyId": "lw57CVAaMfKQayXDiOeb7N8X9jpxfYDFSzHJaKb+qQk="
+        "keyId": "XiyG6/8KJT6JEGlj4nCP9Cq8X4lMdfYODg08nRySyBk="
       }
     }
   ],

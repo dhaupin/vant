@@ -27,9 +27,13 @@ beforeEach(() => {
     _resetStatusGuards()
 })
 
-function makeSharedDb() {
+function makeSharedDb(options = {}) {
     const meta = new Map()
+    const readDelayMs = Number(options.readDelayMs) || 0
     const normalize = (sql) => sql.replace(/\s+/g, ' ').trim()
+    const pause = () => (readDelayMs > 0
+        ? new Promise((resolve) => setTimeout(resolve, readDelayMs))
+        : Promise.resolve())
     return {
         meta,
         prepare(sql) {
@@ -40,7 +44,11 @@ function makeSharedDb() {
                 bind(...a) { args = a; return stmt },
                 async first() {
                     if (low.includes('select value from status_meta')) {
-                        return meta.has(args[0]) ? { value: meta.get(args[0]) } : null
+                        // Snapshot BEFORE the delay so concurrent callers can
+                        // hold stale reads and race the conditional write.
+                        const snapshot = meta.has(args[0]) ? { value: meta.get(args[0]) } : null
+                        await pause()
+                        return snapshot
                     }
                     return null
                 },
@@ -59,11 +67,18 @@ function makeSharedDb() {
                     if (low.includes('into status_meta')) {
                         const key = args[0]
                         const value = args[1]
-                        const cutoff = args[2]
-                        if (low.includes('where status_meta.value <')) {
-                            if (meta.has(key) && !(String(meta.get(key)) < String(cutoff))) {
-                                return { meta: { changes: 0 } }
+                        if (low.includes('where status_meta.value =')) {
+                            const expected = args[2]
+                            if (!meta.has(key)) {
+                                meta.set(key, value)
+                                return { meta: { changes: 1 } }
                             }
+                            if (expected !== null && expected !== undefined
+                                && String(meta.get(key)) === String(expected)) {
+                                meta.set(key, value)
+                                return { meta: { changes: 1 } }
+                            }
+                            return { meta: { changes: 0 } }
                         }
                         meta.set(key, value)
                         return { meta: { changes: 1 } }
@@ -162,6 +177,74 @@ describe('shared D1 status guard', () => {
         await clearAdminFailuresShared(db, req(lockIp))
         _resetStatusGuards()
         expect(await adminLockoutShared(db, req(lockIp), now + 150)).toBeNull()
+    })
+
+    it('counts concurrent shared budget updates without lost increments', async () => {
+        const db = makeSharedDb({ readDelayMs: 1 })
+        const now = 1_800_000_000_000
+        const ip = '203.0.113.100'
+        const total = STATUS_GUARD_LIMITS.ADMIN_RATE_LIMIT + 10
+        const verdicts = await Promise.all(Array.from({ length: total },
+            () => takeAdminBudgetShared(db, req(ip), now)))
+        expect(verdicts.filter((v) => v.allowed).length).toBe(STATUS_GUARD_LIMITS.ADMIN_RATE_LIMIT)
+        const stored = JSON.parse(db.meta.get('guard:budget:admin:' + ip))
+        expect(stored.count).toBe(total)
+        _resetStatusGuards()
+        expect((await takeAdminBudgetShared(db, req(ip), now + 500)).allowed).toBe(false)
+    })
+
+    it('counts concurrent shared summary budget updates without lost increments', async () => {
+        const db = makeSharedDb({ readDelayMs: 1 })
+        const now = 1_800_000_000_000
+        const ip = '203.0.113.101'
+        const total = STATUS_GUARD_LIMITS.SUMMARY_RATE_LIMIT + 10
+        const verdicts = await Promise.all(Array.from({ length: total },
+            () => takeSummaryBudgetShared(db, req(ip), now)))
+        expect(verdicts.filter((v) => v.allowed).length).toBe(STATUS_GUARD_LIMITS.SUMMARY_RATE_LIMIT)
+        const stored = JSON.parse(db.meta.get('guard:budget:summary:' + ip))
+        expect(stored.count).toBe(total)
+        _resetStatusGuards()
+        expect((await takeSummaryBudgetShared(db, req(ip), now + 500)).allowed).toBe(false)
+    })
+
+    it('preserves an active local lock when a failure arrives while locked', () => {
+        const ip = '203.0.113.102'
+        const now = 1_800_000_000_000
+        for (let i = 0; i < STATUS_GUARD_LIMITS.ADMIN_MAX_FAILURES; i++) {
+            recordAdminFailure(req(ip), now)
+        }
+        expect(adminLockout(req(ip), now + 100)).not.toBeNull()
+        const again = recordAdminFailure(req(ip), now + 100)
+        expect(again.locked).toBe(true)
+        expect(again.count).toBe(STATUS_GUARD_LIMITS.ADMIN_MAX_FAILURES)
+        expect(adminLockout(req(ip), now + 100)).not.toBeNull()
+    })
+
+    it('counts concurrent shared failures and preserves the active lock row', async () => {
+        const db = makeSharedDb({ readDelayMs: 1 })
+        const now = 1_800_000_000_000
+        const ip = '203.0.113.103'
+        const verdicts = await Promise.all(Array.from(
+            { length: STATUS_GUARD_LIMITS.ADMIN_MAX_FAILURES },
+            () => recordAdminFailureShared(db, req(ip), now)))
+        expect(verdicts.some((v) => v.locked)).toBe(true)
+        const key = 'guard:fail:' + ip
+        const stored = JSON.parse(db.meta.get(key))
+        expect(stored.count).toBe(STATUS_GUARD_LIMITS.ADMIN_MAX_FAILURES)
+        expect(stored.lockedUntil).toBe(now + STATUS_GUARD_LIMITS.ADMIN_LOCK_MS)
+
+        _resetStatusGuards()
+        const before = db.meta.get(key)
+        const extra = await recordAdminFailureShared(db, req(ip), now + 100)
+        expect(extra.locked).toBe(true)
+        expect(db.meta.get(key)).toBe(before)
+        expect(JSON.parse(db.meta.get(key)).count).toBe(STATUS_GUARD_LIMITS.ADMIN_MAX_FAILURES)
+        const locked = await adminLockoutShared(db, req(ip), now + 100)
+        expect(locked).not.toBeNull()
+        expect(locked.locked).toBe(true)
+        await clearAdminFailuresShared(db, req(ip))
+        _resetStatusGuards()
+        expect(await adminLockoutShared(db, req(ip), now + 150)).toBeNull()
     })
 
     it('falls back to the per-isolate budget when a shared query fails', async () => {

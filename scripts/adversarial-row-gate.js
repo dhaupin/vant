@@ -75,12 +75,12 @@ const SENSITIVE_CLASSES = ['authz', 'crypto', 'parsing', 'transport', 'storage']
 const ALL_CLASSES = SENSITIVE_CLASSES.concat(['not-sensitive']);
 
 /**
- * Ratchet for the existing unclassified lib/**\/*.js backlog, measured on
- * 2026-12-27: 271 lib modules, 267 mapped, 4 unclassified. A new unclassified
+ * Ratchet for the unclassified lib/**\/*.js backlog, measured on
+ * 2026-12-27: 271 lib modules, 271 mapped, 0 unclassified. A new unclassified
  * module still fails the change gate; this baseline also stops the total from
- * growing silently. Classify modules to lower it.
+ * growing silently.
  */
-const UNCLASSIFIED_BASELINE = 4;
+const UNCLASSIFIED_BASELINE = 0;
 const TEST_PIN_RE = /tests\/[A-Za-z0-9._-]+\.test\.js/g;
 
 function usage() {

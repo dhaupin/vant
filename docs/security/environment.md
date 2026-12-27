@@ -136,7 +136,7 @@ This table lists the variables operators use most. The full declared registry is
 |----------|---------|
 | `VANT_TOKEN_SECRET` | Secret for signing auth tokens and audit head MACs |
 | `VANT_STORAGE_KEY` | Key for at-rest storage and brain encryption |
-| `VANT_STORAGE_ENCRYPT` | Enable at-rest encryption for storage and brain files |
+| `VANT_STORAGE_ENCRYPT` | At-rest encryption for storage and brain files: `1` or `true` enables the lazy posture, `required` enables encryption and refuses boot without `VANT_STORAGE_KEY`, `0`/`false`/unset keeps plaintext; malformed values fail closed with `CONFIG_INVALID` |
 | `VANT_MSG_ENCRYPTED` | Message encryption (default on) |
 | `VANT_KEYCHAIN` | Set to `1` or `true` to read the auth key from the OS keychain after `VANT_AUTH_KEY` |
 | `VANT_CA_BUNDLE` | Extra CA bundle for TLS verification |
@@ -150,7 +150,7 @@ This table lists the variables operators use most. The full declared registry is
 
 ### Model provenance
 
-A caller or `VANT_MODEL_*` declaration on an audit row is self-attested. A gateway that terminates the model call can stamp the resolved version into the row (`source: "gateway"`): Vant verifies the HMAC-SHA256 attestation before it stores the row or the pin. For key rotation, `VANT_MODEL_GATEWAY_KEYS` maps key ids to shared secrets and takes precedence over the single key when set.
+A caller or `VANT_MODEL_*` declaration on an audit row is self-attested. A gateway that terminates the model call can stamp the resolved version into the row (`source: "gateway"`): Vant verifies the HMAC-SHA256 attestation before it stores the row or the pin. A gateway can also bind the exact response bytes by including `responseSha256` from `model-provenance.responseDigest()` in the signed object; existing untied attestations still verify and the response hash stays out of the model pin identity. For key rotation, `VANT_MODEL_GATEWAY_KEYS` maps key ids to shared secrets and takes precedence over the single key when set.
 
 | Variable | Purpose |
 |----------|---------|

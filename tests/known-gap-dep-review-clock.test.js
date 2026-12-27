@@ -21,6 +21,8 @@
  *   B4  pure: bad DSSE signature, missing certificate, missing tlog and out-of-window time fail
  *   B5  pure: pinned trust root passes a valid chain; self-signed, wrong-root and unpinned tlog logId fail
  *   B6  pure: pinned chain rejects expired/missing intermediates and malformed trust-root objects
+ *   B7  pure: pinned tlog Rekor inclusion proof rejects missing/malformed/mismatched proofs
+ *   B8  pure: pinned tlog signed checkpoint rejects bad/missing signatures, hints and root/size mismatches
  *   A1  CLI: --require-new --manifest passes a post-baseline row with a current review
  *   A2  CLI: overdue review fails with --now; missing metadata fails
  *   A3  CLI: live --require-new and the default census pass with 0 new deps
@@ -166,6 +168,59 @@ const CHAIN_LEAF_KEY_PEM = '-----BEGIN EC PRIVATE KEY-----\nMHcCAQEEIDZ+lgUSx//5
 const CHAIN_LEAF_CERT = new crypto.X509Certificate(Buffer.from(CHAIN_FIXTURE.leaf.rawBytes, 'base64'));
 const CHAIN_INTEGRATED_TIME = Math.floor(CHAIN_LEAF_CERT.validFromDate.getTime() / 1000) + 60;
 const PINNED_LOG_ID = TRUST_ROOT_FIXTURE.tlogs[0].logId.keyId;
+const PINNED_LOG_HINT = Buffer.from(PINNED_LOG_ID, 'base64').subarray(0, 4);
+// Test-only Rekor tlog key pair; the public DER and its SHA-256 logId live in
+// tests/fixtures/depstruct-trusted-root.json.
+const TLOG_KEY_PEM = '-----BEGIN PRIVATE KEY-----\nMIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg4mVNu9+DG3oTiWd0\n0HSpbLUqjKWVNJdBUWiJ2TriPxShRANCAATeCEN7khZpzenl/5NbPovATZVmbBq+\n0sLFzZTuUwPJEjdzXR4EvgHgg1vrDzP2QxHWH74Wg010rEFb2Th5wl4H\n-----END PRIVATE KEY-----\n';
+
+function tlogLeafHash(bytes) {
+    return crypto.createHash('sha256').update(Buffer.from([0])).update(bytes).digest();
+}
+
+function tlogNodeHash(left, right) {
+    return crypto.createHash('sha256').update(Buffer.from([1])).update(left).update(right).digest();
+}
+
+/** Build a valid RFC 6962 inclusion proof and signed checkpoint for leaf 1 of 3. */
+function makeTlogEntry(opts = {}) {
+    const bodyBytes = opts.bodyBytes || Buffer.from(JSON.stringify({ apiVersion: '0.0.2', kind: 'hashedrekord', fixture: true }), 'utf8');
+    const index = opts.index === undefined ? 1 : opts.index;
+    const treeSize = opts.treeSize === undefined ? 3 : opts.treeSize;
+    const proofIndex = opts.proofIndex === undefined ? index : opts.proofIndex;
+    const leaf = tlogLeafHash(bodyBytes);
+    const left = opts.leftHash || tlogLeafHash(Buffer.from('fixture-leaf-0'));
+    const right = opts.rightHash || tlogLeafHash(Buffer.from('fixture-leaf-2'));
+    const root = opts.rootHash || tlogNodeHash(tlogNodeHash(left, leaf), right);
+    const checkpointRoot = opts.checkpointRoot || root;
+    const checkpointSize = opts.checkpointSize === undefined ? treeSize : opts.checkpointSize;
+    const origin = opts.origin || 'rekor.fixture.invalid - 1';
+    const signer = opts.signer || 'rekor.fixture.invalid';
+    const body = `${origin}\n${checkpointSize}\n${checkpointRoot.toString('base64')}\n`;
+    let sig = crypto.sign('sha256', Buffer.from(body, 'utf8'), {
+        key: opts.signingKeyPem || TLOG_KEY_PEM,
+        dsaEncoding: 'der',
+    });
+    if (opts.badCheckpointSignature) sig = Buffer.from(sig).reverse();
+    const hint = opts.wrongHint ? Buffer.from([0, 0, 0, 0]) : PINNED_LOG_HINT;
+    const noteSig = Buffer.concat([hint, sig]);
+    const envelope = opts.checkpointEnvelope !== undefined
+        ? opts.checkpointEnvelope
+        : body + '\n' + `\u2014 ${signer} ${noteSig.toString('base64')}\n`;
+    const hashes = opts.hashes || [left, right];
+    return {
+        logIndex: String(opts.topIndex === undefined ? index : opts.topIndex),
+        logId: { keyId: PINNED_LOG_ID },
+        integratedTime: String(opts.integratedTime || CHAIN_INTEGRATED_TIME),
+        canonicalizedBody: opts.canonicalizedBody !== undefined ? opts.canonicalizedBody : bodyBytes.toString('base64'),
+        inclusionProof: {
+            logIndex: String(proofIndex),
+            rootHash: (opts.proofRoot || root).toString('base64'),
+            treeSize: String(treeSize),
+            hashes: hashes.map((h) => (Buffer.isBuffer(h) ? h : Buffer.from(h, 'base64')).toString('base64')),
+            checkpoint: { envelope },
+        },
+    };
+}
 
 function fixtureStatement(overrides = {}) {
     const name = overrides.name || 'fixture-new-dep';
@@ -243,7 +298,7 @@ function makeChainBundle(opts = {}) {
         ? [CHAIN_FIXTURE.leaf.rawBytes, CHAIN_FIXTURE.intermediate.rawBytes]
         : opts.chainCerts;
     const tlogs = opts.tlogEntries === undefined
-        ? [{ logIndex: '1', logId: { keyId: PINNED_LOG_ID }, integratedTime: String(opts.integratedTime || CHAIN_INTEGRATED_TIME) }]
+        ? pinnedTlogs(opts.integratedTime || CHAIN_INTEGRATED_TIME)
         : opts.tlogEntries;
     return {
         mediaType: 'application/vnd.dev.sigstore.bundle+json;version=0.2',
@@ -261,7 +316,7 @@ function makeChainBundle(opts = {}) {
 }
 
 function pinnedTlogs(integratedTime = FIXTURE_INTEGRATED_TIME) {
-    return [{ logIndex: '1', logId: { keyId: PINNED_LOG_ID }, integratedTime: String(integratedTime) }];
+    return [makeTlogEntry({ integratedTime })];
 }
 
 function trustRootWithCerts(certs) {
@@ -514,6 +569,68 @@ async function main() {
         assert.throws(() => depstruct.loadTrustRoot(''), /set but empty/);
     });
 
+    pin('B7 pinned tlog Rekor inclusion proof rejects missing, malformed and mismatched proofs', () => {
+        const checkEntry = (entry) => checkPinned(fixtureAttestationBody(makeChainBundle({ tlogEntries: [entry] })));
+        const has = (problems, id, re) => problems.some((p) => p.id === id && (!re || re.test(p.message)));
+        assert.deepStrictEqual(checkEntry(makeTlogEntry()), []);
+
+        const noProof = makeTlogEntry();
+        delete noProof.inclusionProof;
+        assert.ok(has(checkEntry(noProof), 'provenance:tlog-inclusion', /no inclusionProof/));
+
+        const noBody = makeTlogEntry();
+        delete noBody.canonicalizedBody;
+        assert.ok(has(checkEntry(noBody), 'provenance:tlog-inclusion', /canonicalizedBody/));
+
+        const tamperedBody = makeTlogEntry();
+        tamperedBody.canonicalizedBody = Buffer.from('tampered-body', 'utf8').toString('base64');
+        assert.ok(has(checkEntry(tamperedBody), 'provenance:tlog-inclusion', /does not hash the canonicalizedBody/));
+
+        const badRoot = makeTlogEntry();
+        badRoot.inclusionProof.rootHash = Buffer.alloc(32, 7).toString('base64');
+        assert.ok(has(checkEntry(badRoot), 'provenance:tlog-inclusion', /does not hash the canonicalizedBody/));
+
+        const badIndex = makeTlogEntry({ proofIndex: 2 });
+        assert.ok(has(checkEntry(badIndex), 'provenance:tlog-inclusion', /does not match inclusionProof\.logIndex/));
+
+        const badHash = makeTlogEntry();
+        badHash.inclusionProof.hashes[0] = 'not-base64!';
+        assert.ok(has(checkEntry(badHash), 'provenance:tlog-inclusion', /malformed hash|base64 digest/));
+
+        const shortProof = makeTlogEntry();
+        shortProof.inclusionProof.hashes = [];
+        assert.ok(has(checkEntry(shortProof), 'provenance:tlog-inclusion', /too few hashes/));
+
+        const badTree = makeTlogEntry({ treeSize: 2 });
+        assert.ok(has(checkEntry(badTree), 'provenance:tlog-inclusion', /inclusion proof|hash the canonicalizedBody/));
+
+        const noIndex = makeTlogEntry();
+        delete noIndex.logIndex;
+        assert.ok(has(checkEntry(noIndex), 'provenance:tlog-inclusion', /logIndex is missing/));
+    });
+
+    pin('B8 pinned tlog signed checkpoint rejects bad signatures, hints and root/size mismatches', () => {
+        const checkEntry = (entry) => checkPinned(fixtureAttestationBody(makeChainBundle({ tlogEntries: [entry] })));
+        const has = (problems, id, re) => problems.some((p) => p.id === id && (!re || re.test(p.message)));
+
+        assert.ok(has(checkEntry(makeTlogEntry({ badCheckpointSignature: true })), 'provenance:tlog-checkpoint', /did not verify/));
+        assert.ok(has(checkEntry(makeTlogEntry({ wrongHint: true })), 'provenance:tlog-checkpoint', /no signature matching the pinned tlog logId key hint/));
+        assert.ok(has(checkEntry(makeTlogEntry({ signer: 'evil.example' })), 'provenance:tlog-checkpoint', /signature name does not match the pinned tlog baseUrl/));
+        assert.ok(has(checkEntry(makeTlogEntry({ signingKeyPem: FIXTURE_KEY_PEM })), 'provenance:tlog-checkpoint', /did not verify/));
+        assert.ok(has(checkEntry(makeTlogEntry({ checkpointRoot: Buffer.alloc(32, 9) })), 'provenance:tlog-checkpoint', /checkpoint root hash does not match/));
+        assert.ok(has(checkEntry(makeTlogEntry({ checkpointSize: 4 })), 'provenance:tlog-checkpoint', /checkpoint tree size 4 does not match/));
+        assert.ok(has(checkEntry(makeTlogEntry({ checkpointEnvelope: 'not-a-checkpoint' })), 'provenance:tlog-checkpoint', /blank-line separator/));
+
+        const noCheckpoint = makeTlogEntry();
+        delete noCheckpoint.inclusionProof.checkpoint;
+        assert.ok(has(checkEntry(noCheckpoint), 'provenance:tlog-checkpoint', /checkpoint is missing/));
+
+        const malformedSig = makeTlogEntry();
+        const rootB64 = malformedSig.inclusionProof.rootHash;
+        malformedSig.inclusionProof.checkpoint.envelope = `origin\n3\n${rootB64}\n\nmalformed line\n`;
+        assert.ok(has(checkEntry(malformedSig), 'provenance:tlog-checkpoint', /malformed/));
+    });
+
     // ---- admission CLI over a candidate manifest ----
     const rowLiteral = (row) => `'fixture-new-dep': ${JSON.stringify(row)}`;
 
@@ -735,11 +852,12 @@ async function main() {
             assert.strictEqual(jsonPass.json.counts.failed, 0);
             assert.deepStrictEqual(jsonPass.json.findings, []);
             assert.match(jsonPass.json._census.legend, /pinned Fulcio certificate chain against VANT_DEPSTRUCT_TRUST_ROOT root fingerprint/);
-            assert.match(jsonPass.json._census.legend, /Rekor inclusion proof\/signed checkpoint and TUF root rotation not verified/);
+            assert.match(jsonPass.json._census.legend, /Rekor inclusion proof and signed checkpoint against the pinned tlog public key/);
+            assert.match(jsonPass.json._census.legend, /TUF root rotation and registry integrity-signature keys not verified/);
             const humanPass = await runAsync(dir, ['--provenance-check'], pinnedEnv);
             assert.strictEqual(humanPass.status, 0, humanPass.text);
-            assert.match(humanPass.text, /trust root: pinned Fulcio chain/);
-            assert.match(humanPass.text, /pinned Fulcio chain \+ pinned tlog logId metadata \+ license; Rekor inclusion\/TUF not verified/);
+            assert.match(humanPass.text, /trust root: pinned Fulcio chain \+ Rekor inclusion\/checkpoint verified/);
+            assert.match(humanPass.text, /pinned Fulcio chain \+ pinned tlog logId \+ Rekor inclusion proof\/signed checkpoint \+ license; TUF\/registry keys not verified/);
             mode = 'self-signed';
             const refused = await runAsync(dir, ['--provenance-check', '--json'], pinnedEnv);
             assert.strictEqual(refused.status, 1, refused.text);

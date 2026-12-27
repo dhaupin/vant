@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.8.6] - product links everywhere and typed relay edge errors
 
+### Round 390: wave v7 closes D1 guard races, adversarial baseline, Rekor/checkpoint provenance, strict encryption boot and response-bound model attestations (T1174-VANT-C6J4H through T1178-VANT-SK973)
+
+- Home status guard: shared D1 budgets and failed-admin rows use compare-and-set retries instead of read-modify-write, preserving active locks and preventing lost increments under concurrent isolates; local fallback and the 30/min admin and 60/min summary limits stay unchanged.
+- Adversarial row gate: the four remaining unclassified modules (`lib/adapters/langchain.js`, `lib/adapters/synmergia-leisure.js`, `lib/bus-durable.js`, `lib/telegram.js`) now carry security pins, real input/error/redaction/prototype fixes, and audited `noRow` map entries; the unclassified baseline is lowered from 4 to 0 with all 271 modules mapped.
+- Dependency provenance: with `VANT_DEPSTRUCT_TRUST_ROOT`, each pinned tlog entry verifies its Rekor RFC 6962 inclusion proof over `canonicalizedBody` and its signed checkpoint against the pinned tlog public key; TUF/key rotation and registry integrity-signature keys remain the named residual.
+- Encryption at rest: opt-in `VANT_STORAGE_ENCRYPT=required` enables encryption and refuses `boot.init()`, `vant.init()`, `vant start` and doctor with `STORAGE_ENCRYPT_KEY_REQUIRED` before any state write when `VANT_STORAGE_KEY` is missing or empty; malformed posture values fail closed with `CONFIG_INVALID`.
+- Model provenance: gateway attestations can bind optional `responseSha256` from `model-provenance.responseDigest()` in the signed bytes, with legacy attestations still valid and the response hash excluded from pin identity and drift.
+
+Pins: `web/home/test/status-shared-guard.test.mjs`, `tests/security-pins-langchain.test.js`, `tests/security-pins-synmergia-leisure.test.js`, `tests/security-pins-bus-durable.test.js`, `tests/security-pins-telegram.test.js`, `tests/adversarial-row-gate.test.js`, `tests/known-gap-dep-review-clock.test.js`, `tests/known-gap-encryption-required.test.js`, `tests/known-gap-model-provenance.test.js`.
+
 ### Round 389: wave v6 closes known-gap residuals, stream isolation, provenance/dependency trust and audit findings (T1162-VANT-RXX3J through T1173-VANT-PM0A2)
 
 - Admin status limit: `web/home/functions/_lib/status-guard.js` restores `ADMIN_RATE_LIMIT` to 30/min now that the base grader resets guard state between passes.

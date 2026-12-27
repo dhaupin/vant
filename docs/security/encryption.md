@@ -200,12 +200,18 @@ A brain is the most sensitive artifact in the product: the operator's context, d
 
 ```bash
 export VANT_STORAGE_KEY='<a long random string>'
-export VANT_STORAGE_ENCRYPT=1
+export VANT_STORAGE_ENCRYPT=1     # or required for the strict boot posture
 ```
+
+The accepted `VANT_STORAGE_ENCRYPT` values are `1`/`true` (enable, legacy lazy posture), `required` (enable and refuse boot when the key is missing or empty), and `0`/`false`/unset (off). Any other value fails closed with `CONFIG_INVALID` and names the accepted values.
 
 With those two set, the brain writer seals each text file as `vant-enc:v1:` + AES-256-GCM ciphertext (the same envelope `lib/storage/file.js` already used). A file written by the brain writer opens in the file store and vice versa. A read without `VANT_STORAGE_KEY` refuses with `STORAGE_DECRYPT_KEY_REQUIRED`; it never falls back to plaintext. Text files only: images and other binary payloads in the brain tree are left alone, because decrypting them as UTF-8 would corrupt them.
 
-Encryption on is fail-closed for the brain tree, the rotated audit archive files (`models/audit-rotate/audit-<digits>.json`), the prune receipt `models/audit-rotate/.audit-pruned.json` and the state pointer `models/state.json`. With `VANT_STORAGE_ENCRYPT=1` and a key, a read of a plaintext file in `models/private/<brain>/` or `models/public/<brain>/`, or of a plaintext audit archive, prune receipt or state pointer, through the brain reader or the file store refuses with `STORAGE_BRAIN_PLAINTEXT_MIGRATION_REQUIRED` and names `brain.migrateAtRest()`; it never serves the plaintext. The same posture seals the starter files `vant start` writes when it seeds a fresh brain, and a seed with no key is skipped loudly instead of writing plaintext. The brain config `models/private/<brain>/config.json` lives inside the brain tree, so the same gate and migration cover reads through the file store. Other stores outside the models tree keep the mixed-store rule: sealed files decrypt and plaintext files still open. Snapshots (`.snapshots`) and legacy plaintext WAL records inside a migrated tree are sealed by the same migration; legacy `.wal` records are re-journaled sealed and orphan plaintext blobs are removed. Files outside the sealable text set (images and other binary payloads) are skipped by the migration and are not refused.
+### Required key at boot
+
+`VANT_STORAGE_ENCRYPT=required` closes the lazy half of the opt-in posture. When `VANT_STORAGE_KEY` is missing or empty, `vant start`, `boot.init()` and `vant.init()` refuse with `STORAGE_ENCRYPT_KEY_REQUIRED` before writing any state (no starter files, no `models/state.json`, no migration). The same posture makes `new FileStorage()`/`new BrainStorage()` refuse reads and writes without a key instead of falling back to plaintext. `VANT_STORAGE_ENCRYPT=1` keeps its existing behavior: stores refuse when they are used without a key, and `vant start` skips the starter seed loudly instead of writing plaintext. The stock default (unset) still stores plaintext.
+
+Encryption on is fail-closed for the brain tree, the rotated audit archive files (`models/audit-rotate/audit-<digits>.json`), the prune receipt `models/audit-rotate/.audit-pruned.json` and the state pointer `models/state.json`. With `VANT_STORAGE_ENCRYPT=1`/`required` and a key, a read of a plaintext file in `models/private/<brain>/` or `models/public/<brain>/`, or of a plaintext audit archive, prune receipt or state pointer, through the brain reader or the file store refuses with `STORAGE_BRAIN_PLAINTEXT_MIGRATION_REQUIRED` and names `brain.migrateAtRest()`; it never serves the plaintext. The same posture seals the starter files `vant start` writes when it seeds a fresh brain, and a seed with no key is skipped loudly instead of writing plaintext. The brain config `models/private/<brain>/config.json` lives inside the brain tree, so the same gate and migration cover reads through the file store. Other stores outside the models tree keep the mixed-store rule: sealed files decrypt and plaintext files still open. Snapshots (`.snapshots`) and legacy plaintext WAL records inside a migrated tree are sealed by the same migration; legacy `.wal` records are re-journaled sealed and orphan plaintext blobs are removed. Files outside the sealable text set (images and other binary payloads) are skipped by the migration and are not refused.
 
 ### Migrating an existing brain
 
@@ -221,7 +227,7 @@ Run the migration before reading under encryption-on: a plaintext brain tree or 
 
 Losing the key is an explicit condition, not a silent one: every sealed file then refuses to open with `STORAGE_DECRYPT_KEY_REQUIRED`, and nothing rewrites it as plaintext. Keep the key outside the brain (a password manager or the OS keychain); the ciphertext does not carry it.
 
-`vant doctor --security` reports the posture in its `brain-at-rest` row: `ok` when encryption is on and sampled files are sealed, `warn` when the brain is plaintext (the default), and `fail` when encryption is requested without a key or a file is still plaintext under an encryption-on posture. The sampler checks the brain trees, `models/state.json`, audit archives, the prune receipt and snapshot manifests/text data; it reports the first plaintext file path and skips files that are absent.
+`vant doctor --security` reports the posture in its `brain-at-rest` row: `ok` when encryption is on and sampled files are sealed, `warn` when the brain is plaintext (the default), and `fail` when encryption or `required` is requested without a key, a posture value is invalid, or a file is still plaintext under an encryption-on posture. A `required` row with no key names `STORAGE_ENCRYPT_KEY_REQUIRED` so the boot refusal and the doctor verdict agree. The sampler checks the brain trees, `models/state.json`, audit archives, the prune receipt and snapshot manifests/text data; it reports the first plaintext file path and skips files that are absent.
 
 ## Key recovery escrow
 
@@ -255,7 +261,7 @@ A successful recovery appends `key:recover` to the audit chain (set id, threshol
 | `VANT_MSG_ENCRYPTED` | Enable message encryption (default: true) |
 | `VANT_KEYCHAIN` | Use the OS keychain for the transport key (default: false) |
 | `VANT_STORAGE_KEY` | Key for at-rest storage and brain encryption (no default) |
-| `VANT_STORAGE_ENCRYPT` | Seal the storage and brain trees with AES-256-GCM (default: off) |
+| `VANT_STORAGE_ENCRYPT` | Seal the storage and brain trees with AES-256-GCM: `1`/`true` enable, `required` enable and refuse boot without a key, `0`/`false`/unset off (default: off) |
 
 Token payloads are base64 (visible, signature-protected, not secret). Tokens are signed, not encrypted: use only for data that is safe to expose to the holder. For key hygiene and secret handling in agent workflows, see [Best Practices](/vant/security/best-practices) and [Environment & Limits](/vant/security/environment).
 
