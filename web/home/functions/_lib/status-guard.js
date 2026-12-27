@@ -15,6 +15,10 @@ const ADMIN_MAX_FAILURES = 5;
 const ADMIN_LOCK_MS = 5 * 60_000;
 const FAILURE_WINDOW_MS = 15 * 60_000;
 const META_PREFIX = 'guard:';
+// Shared D1 updates use compare-and-set retries. A burst of concurrent
+// isolates can make one writer lose several races in a row before it lands;
+// 128 retries covers a full admin-window burst without falling back local.
+const MAX_CAS_ATTEMPTS = 128;
 
 const _buckets = new Map();
 const _failures = new Map();
@@ -83,6 +87,8 @@ function activeFailure(request, now) {
             locked: true,
             retryAfterSeconds: Math.max(1, Math.ceil((row.lockedUntil - now) / 1000)),
             count: row.count,
+            firstAt: row.firstAt,
+            lockedUntil: row.lockedUntil,
         };
     }
     if (now - row.firstAt > FAILURE_WINDOW_MS || (row.lockedUntil && now >= row.lockedUntil)) {
@@ -98,6 +104,11 @@ export function adminLockout(request, now = Date.now()) {
 }
 
 function nextFailureRow(row, now) {
+    // An active lock is a preserved verdict, not a fresh window. A record
+    // call that arrives while the lock is live must not reset the counter.
+    if (row && row.locked && row.lockedUntil && now < row.lockedUntil) {
+        return { count: row.count, firstAt: row.firstAt, lockedUntil: row.lockedUntil };
+    }
     const base = (!row || row.locked) ? { count: 0, firstAt: now, lockedUntil: 0 } : row;
     const next = {
         count: base.count + 1,
@@ -124,6 +135,7 @@ function failureVerdict(next, now) {
 export function recordAdminFailure(request, now = Date.now()) {
     const key = failureKey(request);
     const row = activeFailure(request, now);
+    if (row && row.locked) return row;
     const next = nextFailureRow(row, now);
     _failures.set(key, next);
     return failureVerdict(next, now);
@@ -154,6 +166,19 @@ async function writeMeta(db, key, value) {
     ).bind(key, value).run();
 }
 
+/**
+ * Atomically replace a row only when its value still equals `expectedRaw`.
+ * A null expectation means "insert only if absent": an existing row does not
+ * match `value = NULL`, so the insert does nothing and returns changes 0.
+ */
+async function compareAndSetMeta(db, key, expectedRaw, value) {
+    const result = await db.prepare(
+        'INSERT INTO status_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value WHERE status_meta.value = ?'
+    ).bind(key, value, expectedRaw).run();
+    const changes = result && result.meta && Number(result.meta.changes);
+    return Number.isFinite(changes) && changes > 0;
+}
+
 function parseSharedBudget(raw) {
     if (!raw) return null;
     try {
@@ -171,20 +196,25 @@ function parseSharedBudget(raw) {
 async function sharedTakeBudget(db, scope, request, limit, now) {
     await ensureMetaTable(db);
     const key = budgetMetaKey(scope, request);
-    let bucket = parseSharedBudget(await readMeta(db, key));
-    if (!bucket || now >= bucket.resetAt) {
-        bucket = { count: 0, resetAt: now + WINDOW_MS };
+    for (let attempt = 0; attempt < MAX_CAS_ATTEMPTS; attempt++) {
+        const raw = await readMeta(db, key);
+        const parsed = parseSharedBudget(raw);
+        const bucket = parsed && now < parsed.resetAt
+            ? parsed
+            : { count: 0, resetAt: now + WINDOW_MS };
+        const next = { count: bucket.count + 1, resetAt: bucket.resetAt };
+        const written = await compareAndSetMeta(db, key, raw, JSON.stringify(next));
+        if (!written) continue;
+        if (next.count > limit) {
+            return {
+                allowed: false,
+                remaining: 0,
+                retryAfterSeconds: Math.max(1, Math.ceil((next.resetAt - now) / 1000)),
+            };
+        }
+        return { allowed: true, remaining: limit - next.count, retryAfterSeconds: 0 };
     }
-    bucket.count += 1;
-    await writeMeta(db, key, JSON.stringify(bucket));
-    if (bucket.count > limit) {
-        return {
-            allowed: false,
-            remaining: 0,
-            retryAfterSeconds: Math.max(1, Math.ceil((bucket.resetAt - now) / 1000)),
-        };
-    }
-    return { allowed: true, remaining: limit - bucket.count, retryAfterSeconds: 0 };
+    throw new Error('status guard budget contention');
 }
 
 async function takeBudgetWithStore(db, scope, request, limit, now, opts = {}) {
@@ -230,6 +260,8 @@ function activeSharedFailure(row, now) {
             locked: true,
             retryAfterSeconds: Math.max(1, Math.ceil((row.lockedUntil - now) / 1000)),
             count: row.count,
+            firstAt: row.firstAt,
+            lockedUntil: row.lockedUntil,
         };
     }
     if (now - row.firstAt > FAILURE_WINDOW_MS || (row.lockedUntil && now >= row.lockedUntil)) {
@@ -257,28 +289,41 @@ export async function adminLockoutShared(db, request, now = Date.now()) {
     }
 }
 
+function mergeFailureVerdicts(local, shared) {
+    if (local.locked || shared.locked) {
+        return {
+            locked: true,
+            count: Math.max(local.count || 0, shared.count || 0),
+            retryAfterSeconds: Math.max(local.retryAfterSeconds || 0, shared.retryAfterSeconds || 0),
+        };
+    }
+    return shared;
+}
+
 export async function recordAdminFailureShared(db, request, now = Date.now()) {
     const local = recordAdminFailure(request, now);
     if (!db) return local;
     try {
         await ensureMetaTable(db);
         const key = failureMetaKey(request);
-        const parsed = parseSharedFailure(await readMeta(db, key));
-        const active = activeSharedFailure(parsed, now);
-        const row = active
-            ? { count: active.count, firstAt: parsed.firstAt, lockedUntil: parsed.lockedUntil, locked: active.locked }
-            : null;
-        const next = nextFailureRow(row, now);
-        await writeMeta(db, key, JSON.stringify(next));
-        const shared = failureVerdict(next, now);
-        if (local.locked || shared.locked) {
-            return {
-                locked: true,
-                count: Math.max(local.count || 0, shared.count || 0),
-                retryAfterSeconds: Math.max(local.retryAfterSeconds || 0, shared.retryAfterSeconds || 0),
-            };
+        for (let attempt = 0; attempt < MAX_CAS_ATTEMPTS; attempt++) {
+            const raw = await readMeta(db, key);
+            const parsed = parseSharedFailure(raw);
+            const active = activeSharedFailure(parsed, now);
+            if (active && active.locked) {
+                // Do not rewrite an active lock. The row and its remaining time
+                // stay exactly where the winning writer put them.
+                return mergeFailureVerdicts(local, active);
+            }
+            const row = active
+                ? { count: active.count, firstAt: parsed.firstAt, lockedUntil: parsed.lockedUntil, locked: false }
+                : null;
+            const next = nextFailureRow(row, now);
+            const written = await compareAndSetMeta(db, key, raw, JSON.stringify(next));
+            if (!written) continue;
+            return mergeFailureVerdicts(local, failureVerdict(next, now));
         }
-        return shared;
+        throw new Error('status guard failure contention');
     } catch (e) {
         return local;
     }

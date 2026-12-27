@@ -26,9 +26,11 @@
  *     field drifted or the declaration is malformed.
  *
  * RESIDUAL, unchanged: a declaration is self-attestation. The pin records who
- * claimed which model and when; it cannot prove the provider served it. An
- * install can opt into gateway-only provenance with
- * VANT_MODEL_GATEWAY_REQUIRED=1|true; declared provenance then refuses typed.
+ * claimed which model and when; it cannot prove the provider served it. A
+ * gateway attestation may also bind the response bytes with responseSha256
+ * (from lib/model-provenance responseDigest()). An install can opt into
+ * gateway-only provenance with VANT_MODEL_GATEWAY_REQUIRED=1|true; declared
+ * provenance then refuses typed.
  */
 
 'use strict';

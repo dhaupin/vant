@@ -63,7 +63,7 @@ function writeMap(modules, opts = {}) {
     if (opts.fill !== false) {
         for (const name of FIXTURE_MODULES) {
             const key = 'lib/' + name + '.js';
-            if (key in full || name === 'new-gateway') continue;
+            if (key in full) continue;
             full[key] = { class: 'not-sensitive', why: 'fixture background module, no authority or caller input' };
         }
     }
@@ -118,14 +118,13 @@ const baseArgs = () => ['--root', FIX_ROOT, '--map', FIX_MAP, '--packs', FIX_PAC
         real.json && real.json.gaps.length === real.json.census.gaps
         && real.json.gaps.every((g) => g.module.startsWith('lib/') && g.why.length > 5),
         real.json && JSON.stringify(real.json.census));
-    ok('T1c the real-tree census reports lib modules and the unclassified backlog honestly',
+    ok('T1c the real-tree census reports lib modules with zero unclassified modules',
         real.json && real.json.census.libModules >= real.json.census.mapped
         && real.json.census.unclassified === real.json.census.libModules - real.json.census.mapped
         && real.json.census.unclassified === real.json.unclassified.length
-        && real.json.census.unclassified > 0
-        && typeof real.json.census.unclassifiedBaseline === 'number'
-        && real.json.census.unclassified <= real.json.census.unclassifiedBaseline
-        && real.json.unclassified.every((m) => m.startsWith('lib/') && m.endsWith('.js')),
+        && real.json.census.unclassified === 0
+        && real.json.census.unclassifiedBaseline === 0
+        && real.json.unclassified.length === 0,
         real.json && JSON.stringify(real.json.census));
 
     // ------------------------------------------------------------------ T2 ---
@@ -140,10 +139,18 @@ const baseArgs = () => ['--root', FIX_ROOT, '--map', FIX_MAP, '--packs', FIX_PAC
 
     // ------------------------------------------------------------------ T3 ---
     // THE MERGE RULE: an unclassified changed module fails.
+    writeMap({
+        'lib/good.js': { class: 'transport', rows: [{ pack: 'fixture-pack', attack: 'fixture-attack' }] },
+        'lib/safe.js': { class: 'not-sensitive', why: 'fixture: presentation glue, no untrusted input' }
+    }, { fill: false });
     const unclassified = await gate([...baseArgs(), '--files', 'lib/new-gateway.js']);
     ok('T3a a changed lib module the map does not name is UNCLASSIFIED (exit 1)',
         unclassified.code === 1 && /UNCLASSIFIED lib\/new-gateway\.js/.test(unclassified.stdout),
         unclassified.stdout);
+    writeMap({
+        'lib/good.js': { class: 'transport', rows: [{ pack: 'fixture-pack', attack: 'fixture-attack' }] },
+        'lib/safe.js': { class: 'not-sensitive', why: 'fixture: presentation glue, no untrusted input' }
+    });
     const venv = await gate([...baseArgs(), '--files', 'lib/vendor/thing.js,lib/good.js']);
     ok('T3b a vendored file is out of scope; the real module still gates', venv.code === 0, venv.stdout);
 
@@ -269,9 +276,9 @@ const baseArgs = () => ['--root', FIX_ROOT, '--map', FIX_MAP, '--packs', FIX_PAC
     })());
 
     // ----------------------------------------------------------------- T15 ---
-    // The census reports the mapped/unclassified split; the backlog is named in
-    // text and JSON, a changed unclassified file still fails, and the ratchet
-    // refuses growth above the baseline.
+    // The census reports the mapped/unclassified split; an unclassified module
+    // is over the zero baseline, is named in text and JSON, a changed one fails
+    // UNCLASSIFIED, and a fully mapped fixture passes.
     writeMap({
         'lib/good.js': { class: 'transport', rows: [{ pack: 'fixture-pack', attack: 'fixture-attack' }] },
         'lib/safe.js': { class: 'not-sensitive', why: 'fixture: presentation glue, no untrusted input' },
@@ -279,14 +286,16 @@ const baseArgs = () => ['--root', FIX_ROOT, '--map', FIX_MAP, '--packs', FIX_PAC
     }, { fill: false });
     const backlog = await gateJson(baseArgs());
     ok('T15a fixture census reports total/mapped/unclassified with the sorted list',
-        backlog.code === 0 && backlog.json && backlog.json.census.libModules === 7
+        backlog.code === 1 && backlog.json && backlog.json.census.libModules === 7
         && backlog.json.census.mapped === 3 && backlog.json.census.unclassified === 4
+        && backlog.json.census.unclassifiedBaseline === 0
         && backlog.json.unclassified.includes('lib/unmapped-existing.js')
-        && JSON.stringify(backlog.json.unclassified) === JSON.stringify([...backlog.json.unclassified].sort()),
+        && JSON.stringify(backlog.json.unclassified) === JSON.stringify([...backlog.json.unclassified].sort())
+        && backlog.json.findings.some((f) => f.rule === 'UNCLASSIFIED-GROWTH'),
         backlog.stdout.slice(0, 300));
     const backlogText = await gate(baseArgs());
     ok('T15b human output names the unclassified count and list',
-        backlogText.code === 0 && /unclassified lib modules/.test(backlogText.stdout)
+        backlogText.code === 1 && /unclassified lib modules/.test(backlogText.stdout)
         && new RegExp('4 unclassified; baseline ' + G.UNCLASSIFIED_BASELINE).test(backlogText.stdout)
         && /lib\/unmapped-existing\.js/.test(backlogText.stdout), backlogText.stdout);
     const backlogChanged = await gate([...baseArgs(), '--files', 'lib/unmapped-existing.js']);
@@ -304,6 +313,18 @@ const baseArgs = () => ['--root', FIX_ROOT, '--map', FIX_MAP, '--packs', FIX_PAC
     ok('T15d unclassified growth over the baseline fails UNCLASSIFIED-GROWTH',
         growth.code === 1 && growth.json && growth.json.census.unclassified === 5
         && /UNCLASSIFIED-GROWTH/.test(growth.stdout), growth.stdout.slice(0, 300));
+    const completeMap = {};
+    for (const name of FIXTURE_MODULES) {
+        completeMap['lib/' + name + '.js'] = name === 'good'
+            ? { class: 'transport', rows: [{ pack: 'fixture-pack', attack: 'fixture-attack' }] }
+            : { class: 'not-sensitive', why: 'fixture: presentation glue, no untrusted input' };
+    }
+    writeMap(completeMap, { fill: false });
+    const complete = await gateJson(baseArgs());
+    ok('T15e a fully mapped fixture passes with zero unclassified modules',
+        complete.code === 0 && complete.json && complete.json.census.libModules === 7
+        && complete.json.census.mapped === 7 && complete.json.census.unclassified === 0
+        && complete.json.unclassified.length === 0, complete.stdout.slice(0, 300));
 
     clean();
     console.log('\n--- RESULTS ---');

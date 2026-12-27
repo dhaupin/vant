@@ -102,10 +102,12 @@
  * VANT_DEPSTRUCT_TRUST_ROOT points to a pinned Sigstore trusted_root.json-shaped
  * file, the leaf certificate must also chain through the bundle/pinned
  * intermediates to an exact pinned Fulcio root at the transparency-log time,
- * and each tlog entry logId must match a pinned tlog. Rekor inclusion proof /
- * signed checkpoint and TUF root rotation remain unverified; without the env
- * var the pinned chain check is skipped and clearly labelled unverified. It
- * makes NO registry call (and exits 0) when there are zero post-baseline deps.
+ * and each tlog entry logId must match a pinned tlog, whose Rekor inclusion
+ * proof and signed checkpoint also verify against that pinned tlog key. TUF
+ * root rotation and registry integrity-signature keys remain unverified;
+ * without the env var the pinned chain and tlog proof checks are skipped and
+ * clearly labelled unverified. It makes NO registry call (and exits 0) when
+ * there are zero post-baseline deps.
  */
 
 'use strict';
@@ -505,12 +507,19 @@ function parseTrustRoot(obj) {
         const pubBytes = isPlainObject(t.publicKey) && typeof t.publicKey.rawBytes === 'string'
             ? decodeBase64Strict(t.publicKey.rawBytes) : null;
         if (!pubBytes) throw new Error(`tlogs[${i}] has no valid publicKey.rawBytes`);
+        let keyObject;
         try {
-            crypto.createPublicKey({ key: pubBytes, format: 'der', type: 'spki' });
+            keyObject = crypto.createPublicKey({ key: pubBytes, format: 'der', type: 'spki' });
         } catch (e) {
             throw new Error(`tlogs[${i}].publicKey.rawBytes is not a parseable public key`);
         }
-        tlogs.push({ logId: t.logId.keyId.trim(), publicKey: pubBytes });
+        const logId = t.logId.keyId.trim();
+        const logIdBytes = decodeBase64Strict(logId);
+        if (!logIdBytes || logIdBytes.length !== 32) {
+            throw new Error(`tlogs[${i}].logId.keyId is not a base64 SHA-256 log ID`);
+        }
+        const baseUrl = typeof t.baseUrl === 'string' ? t.baseUrl : '';
+        tlogs.push({ logId, baseUrl, publicKey: pubBytes, keyObject });
     }
     return { roots, intermediates, rootFingerprints, tlogs };
 }
@@ -588,6 +597,179 @@ function verifyPinnedCertificateChain(leaf, bundleCerts, trustRoot, timeMs) {
     return { ok: false, message: 'bundle certificate chain is too deep' };
 }
 
+// ---- Rekor inclusion proof and signed checkpoint (known-gaps wave v7) ----
+function _tlogInt(value) {
+    let n;
+    if (typeof value === 'number') n = value;
+    else if (typeof value === 'string' && /^\d+$/.test(value)) n = Number(value);
+    else return null;
+    return Number.isSafeInteger(n) && n >= 0 ? n : null;
+}
+
+function _leafHash(bytes) {
+    return crypto.createHash('sha256').update(Buffer.from([0])).update(bytes).digest();
+}
+
+function _nodeHash(left, right) {
+    return crypto.createHash('sha256').update(Buffer.from([1])).update(left).update(right).digest();
+}
+
+/** RFC 6962 inclusion proof: hash the leaf up the audit path to the tree root. */
+function _inclusionRoot(leafHash, index, treeSize, hashes) {
+    if (!Number.isSafeInteger(index) || !Number.isSafeInteger(treeSize) || treeSize <= 0 || index < 0 || index >= treeSize) {
+        return { error: 'inclusion proof logIndex/treeSize are out of range' };
+    }
+    if (!Array.isArray(hashes) || hashes.length > 64) {
+        return { error: 'inclusion proof hashes are missing or too long' };
+    }
+    let fn = index;
+    let sn = treeSize - 1;
+    let root = leafHash;
+    for (const hash of hashes) {
+        if (!Buffer.isBuffer(hash) || hash.length !== 32) {
+            return { error: 'inclusion proof carries a malformed hash' };
+        }
+        if (sn === 0) return { error: 'inclusion proof has too many hashes' };
+        if ((fn % 2) === 1 || fn === sn) {
+            root = _nodeHash(hash, root);
+            while ((fn % 2) === 0 && fn !== 0) {
+                fn = Math.floor(fn / 2);
+                sn = Math.floor(sn / 2);
+            }
+        } else {
+            root = _nodeHash(root, hash);
+        }
+        fn = Math.floor(fn / 2);
+        sn = Math.floor(sn / 2);
+    }
+    if (sn !== 0) return { error: 'inclusion proof has too few hashes' };
+    return { root };
+}
+
+/** Parse a C2SP signed-note checkpoint: origin, tree size, root hash, signatures. */
+function _parseCheckpointEnvelope(envelope) {
+    if (typeof envelope !== 'string' || !envelope) return { error: 'inclusionProof.checkpoint.envelope is missing' };
+    const sep = envelope.indexOf('\n\n');
+    if (sep < 0) return { error: 'checkpoint envelope has no blank-line separator before signatures' };
+    const note = envelope.slice(0, sep + 1);
+    if (!note.endsWith('\n')) return { error: 'checkpoint note does not end with a newline' };
+    const lines = note.slice(0, -1).split('\n');
+    if (lines.length < 3) return { error: 'checkpoint note has fewer than origin/treeSize/rootHash lines' };
+    const origin = lines[0].trim();
+    if (!origin) return { error: 'checkpoint origin is empty' };
+    if (!/^\d+$/.test(lines[1])) return { error: 'checkpoint tree size is not an integer' };
+    const size = Number(lines[1]);
+    if (!Number.isSafeInteger(size)) return { error: 'checkpoint tree size is out of range' };
+    const rootHash = decodeBase64Strict(lines[2]);
+    if (!rootHash || rootHash.length !== 32) return { error: 'checkpoint root hash is not a 32-byte base64 digest' };
+    const sigs = [];
+    const sigData = envelope.slice(sep + 2);
+    for (const rawLine of sigData.split('\n')) {
+        const line = rawLine.replace(/\r$/, '');
+        if (!line) continue;
+        const m = /^\u2014 (\S+) ([A-Za-z0-9+/=]+)$/.exec(line);
+        if (!m) return { error: 'checkpoint signature line is malformed' };
+        const bytes = decodeBase64Strict(m[2]);
+        if (!bytes || bytes.length < 5) return { error: 'checkpoint signature carries no key hint and signature' };
+        sigs.push({ name: m[1], hint: bytes.subarray(0, 4), signature: bytes.subarray(4) });
+    }
+    if (!sigs.length) return { error: 'checkpoint carries no signature' };
+    return { noteBytes: Buffer.from(note, 'utf8'), origin, size, rootHash, signatures: sigs };
+}
+
+function _verifyCheckpointSignature(checkpoint, pinned, logIdBytes) {
+    if (!pinned || !pinned.keyObject) return { ok: false, message: 'pinned tlog public key is unavailable' };
+    const hint = logIdBytes.subarray(0, 4);
+    let matchedHint = false;
+    let matchedName = false;
+    for (const sig of checkpoint.signatures) {
+        if (!sig.hint.equals(hint)) continue;
+        matchedHint = true;
+        // Match the signature name literally against the pinned tlog base URL
+        // (a signature line is attacker-controlled; never build a RegExp here).
+        if (pinned.baseUrl && !pinned.baseUrl.includes(sig.name)) continue;
+        matchedName = true;
+        if (verifyDsseSignature(pinned.keyObject, checkpoint.noteBytes, sig.signature)) return { ok: true };
+    }
+    return {
+        ok: false,
+        message: !matchedHint
+            ? 'checkpoint has no signature matching the pinned tlog logId key hint'
+            : (!matchedName
+                ? 'checkpoint signature name does not match the pinned tlog baseUrl'
+                : 'checkpoint signature did not verify against the pinned tlog public key'),
+    };
+}
+
+/** Verify one bundle tlog entry's inclusion proof and signed checkpoint. */
+function verifyPinnedTlogEntry(entry, pinned, logIdBytes) {
+    const problems = [];
+    const push = (id, message) => problems.push({ id, message });
+    if (!isPlainObject(entry)) {
+        push('provenance:tlog-inclusion', 'transparency-log entry is not an object');
+        return problems;
+    }
+    const proof = isPlainObject(entry.inclusionProof) ? entry.inclusionProof : null;
+    if (!proof) {
+        push('provenance:tlog-inclusion', 'transparency-log entry carries no inclusionProof');
+        return problems;
+    }
+    const topIndex = _tlogInt(entry.logIndex);
+    const proofIndex = _tlogInt(proof.logIndex);
+    const treeSize = _tlogInt(proof.treeSize);
+    if (topIndex === null) push('provenance:tlog-inclusion', 'transparency-log entry logIndex is missing or not an integer');
+    if (proofIndex === null) push('provenance:tlog-inclusion', 'inclusionProof.logIndex is missing or not an integer');
+    if (treeSize === null) push('provenance:tlog-inclusion', 'inclusionProof.treeSize is missing or not an integer');
+    if (topIndex !== null && proofIndex !== null && topIndex !== proofIndex) {
+        push('provenance:tlog-inclusion', `transparency-log entry logIndex ${topIndex} does not match inclusionProof.logIndex ${proofIndex}`);
+    }
+    const rootBytes = decodeBase64Strict(proof.rootHash);
+    if (!rootBytes || rootBytes.length !== 32) {
+        push('provenance:tlog-inclusion', 'inclusionProof.rootHash is not a 32-byte base64 digest');
+    }
+    let hashes = null;
+    if (!Array.isArray(proof.hashes)) {
+        push('provenance:tlog-inclusion', 'inclusionProof.hashes is not an array');
+    } else {
+        hashes = [];
+        for (let i = 0; i < proof.hashes.length; i++) {
+            const h = decodeBase64Strict(proof.hashes[i]);
+            if (!h || h.length !== 32) {
+                push('provenance:tlog-inclusion', `inclusionProof.hashes[${i}] is not a 32-byte base64 digest`);
+                hashes = null;
+                break;
+            }
+            hashes.push(h);
+        }
+    }
+    const bodyBytes = decodeBase64Strict(entry.canonicalizedBody);
+    if (!bodyBytes) {
+        push('provenance:tlog-inclusion', 'transparency-log entry canonicalizedBody is missing or not valid base64');
+    }
+    if (bodyBytes && proofIndex !== null && treeSize !== null && hashes && rootBytes && rootBytes.length === 32) {
+        const verdict = _inclusionRoot(_leafHash(bodyBytes), proofIndex, treeSize, hashes);
+        if (verdict.error) {
+            push('provenance:tlog-inclusion', verdict.error);
+        } else if (!verdict.root.equals(rootBytes)) {
+            push('provenance:tlog-inclusion', 'inclusion proof does not hash the canonicalizedBody to inclusionProof.rootHash');
+        }
+    }
+    const checkpoint = isPlainObject(proof.checkpoint) ? _parseCheckpointEnvelope(proof.checkpoint.envelope) : { error: 'inclusionProof.checkpoint is missing' };
+    if (checkpoint.error) {
+        push('provenance:tlog-checkpoint', checkpoint.error);
+        return problems;
+    }
+    if (treeSize !== null && checkpoint.size !== treeSize) {
+        push('provenance:tlog-checkpoint', `checkpoint tree size ${checkpoint.size} does not match inclusionProof.treeSize ${treeSize}`);
+    }
+    if (rootBytes && rootBytes.length === 32 && !checkpoint.rootHash.equals(rootBytes)) {
+        push('provenance:tlog-checkpoint', 'checkpoint root hash does not match inclusionProof.rootHash');
+    }
+    const sig = _verifyCheckpointSignature(checkpoint, pinned, logIdBytes);
+    if (!sig.ok) push('provenance:tlog-checkpoint', sig.message);
+    return problems;
+}
+
 /**
  * Grade one registry packument against the ledger row. Pure and exported for
  * the pins. It checks the presence and shape of the integrity digest, registry
@@ -656,10 +838,11 @@ function gradeProvenance(name, row, packument, version) {
  * signing certificate public key, and checks the certificate issuer names
  * Sigstore and covers the transparency-log integratedTime. Passing
  * `options.trustRoot` (from loadTrustRoot/parseTrustRoot) also requires the leaf
- * to chain to an exact pinned Fulcio root at the transparency-log time and the
- * tlog entries to name pinned log IDs. Rekor inclusion proof, signed checkpoint
- * and TUF root rotation remain unverified; those remain `npm audit signatures`
- * territory.
+ * to chain to an exact pinned Fulcio root at the transparency-log time, each
+ * tlog entry to name a pinned log ID, and each pinned tlog entry's Rekor
+ * inclusion proof and signed checkpoint to verify against that pinned tlog's
+ * public key. TUF root rotation and registry integrity-signature keys remain
+ * unverified; those remain `npm audit signatures` territory.
  *
  * @returns {{id: string, message: string}[]} named problems (empty = pass)
  */
@@ -790,9 +973,21 @@ function gradeAttestationBundle(name, version, integrityValue, body, expectedPre
                             push('provenance:bundle-certificate', 'bundle certificate validity window does not cover the transparency-log integratedTime');
                         }
                         if (trustRoot) {
-                            const pinnedLogIds = new Set((trustRoot.tlogs || []).map((t) => t && t.logId).filter(Boolean));
-                            const logIdsOk = tlogs.filter(isPlainObject).every((t) => isPlainObject(t.logId)
-                                && typeof t.logId.keyId === 'string' && pinnedLogIds.has(t.logId.keyId));
+                            const pinnedByLogId = new Map((trustRoot.tlogs || [])
+                                .filter((t) => t && typeof t.logId === 'string')
+                                .map((t) => [t.logId, t]));
+                            let logIdsOk = true;
+                            for (const t of tlogs) {
+                                if (!isPlainObject(t)) { logIdsOk = false; continue; }
+                                const keyId = isPlainObject(t.logId) && typeof t.logId.keyId === 'string' ? t.logId.keyId : '';
+                                const pinned = pinnedByLogId.get(keyId);
+                                if (!pinned) { logIdsOk = false; continue; }
+                                const logIdBytes = decodeBase64Strict(keyId);
+                                if (!logIdBytes) { logIdsOk = false; continue; }
+                                for (const p of verifyPinnedTlogEntry(t, pinned, logIdBytes)) {
+                                    push(p.id, p.message);
+                                }
+                            }
                             if (!logIdsOk) {
                                 push('provenance:bundle-certificate', 'transparency-log entry logId.keyId does not match a pinned trusted-root tlog');
                             }
@@ -1610,8 +1805,9 @@ async function provenanceDiff(prevFile) {
 // from the configured registry and verify the DSSE signature and subject
 // name/version/sha512 binding. When VANT_DEPSTRUCT_TRUST_ROOT is set, the leaf
 // certificate must chain to an exact pinned Fulcio root at the tlog time and
-// the tlog logId must be pinned; Rekor inclusion proof, signed checkpoint and
-// TUF root rotation remain outside this check. Zero post-baseline deps = pass
+// the tlog logId and pinned tlog key must verify the Rekor inclusion proof and
+// signed checkpoint; TUF root rotation and registry integrity keys remain
+// outside this check. Zero post-baseline deps = pass
 // with NO registry call. A registry or trust-root input fault is exit 2 (never
 // a clean bill); a verification miss is exit 1.
 async function provenanceCheck({ json = false } = {}) {
@@ -1697,7 +1893,7 @@ async function provenanceCheck({ json = false } = {}) {
                 by: 'scripts/audit-deps.js --provenance-check',
                 from: 'registry packument (VANT_DEPSTRUCT_REGISTRY) + package-lock.json + LEDGER',
                 legend: trustRoot
-                    ? 'integrity-bound SLSA bundle check: dist.integrity sha512 + subject name/version/digest match + DSSE signature against the bundle certificate + certificate issuer/integratedTime consistency + pinned Fulcio certificate chain against VANT_DEPSTRUCT_TRUST_ROOT root fingerprint and pinned tlog logId metadata + well-shaped dist.signatures + license match; Rekor inclusion proof/signed checkpoint and TUF root rotation not verified; baseline rows exempt; zero new deps makes no registry call'
+                    ? 'integrity-bound SLSA bundle check: dist.integrity sha512 + subject name/version/digest match + DSSE signature against the bundle certificate + certificate issuer/integratedTime consistency + pinned Fulcio certificate chain against VANT_DEPSTRUCT_TRUST_ROOT root fingerprint + pinned tlog logId + Rekor inclusion proof and signed checkpoint against the pinned tlog public key + well-shaped dist.signatures + license match; TUF root rotation and registry integrity-signature keys not verified; baseline rows exempt; zero new deps makes no registry call'
                     : 'integrity-bound SLSA bundle check: dist.integrity sha512 + subject name/version/digest match + DSSE signature against the bundle certificate + certificate issuer/integratedTime consistency + well-shaped dist.signatures + license match; full Sigstore trust root/Rekor inclusion chain not verified; baseline rows exempt; zero new deps makes no registry call',
             },
         }, null, 2) + '\n');
@@ -1706,7 +1902,7 @@ async function provenanceCheck({ json = false } = {}) {
     }
     console.log('\n📋 DEP PROVENANCE CHECK (depstruct)\n');
     console.log(`  new deps: ${added.length}   baseline exempt: ${LEDGER_BASELINE.size}   failed: ${fails}   registry faults: ${faults}`);
-    console.log(`  trust root: ${trustRoot ? 'pinned Fulcio chain (Rekor inclusion/TUF not verified)' : 'unverified (VANT_DEPSTRUCT_TRUST_ROOT unset; full Sigstore trust chain not verified)'}`);
+    console.log(`  trust root: ${trustRoot ? 'pinned Fulcio chain + Rekor inclusion/checkpoint verified (TUF/registry keys not verified)' : 'unverified (VANT_DEPSTRUCT_TRUST_ROOT unset; full Sigstore trust chain not verified)'}`);
     if (!added.length) {
         console.log('\n✓ DEP PROVENANCE PASS — 0 new dependencies (baseline rows exempt); no registry call was needed.\n');
         process.exitCode = 0;
@@ -1725,7 +1921,7 @@ async function provenanceCheck({ json = false } = {}) {
         console.log(`\n✗ DEP PROVENANCE FAILED — ${fails} finding(s); a new dependency must carry registry provenance and match its ledger row.\n`);
     } else {
         console.log(trustRoot
-            ? `\n✓ DEP PROVENANCE PASS — ${added.length} new dep${added.length === 1 ? '' : 's'} verified (integrity-bound attestation + DSSE signature + pinned Fulcio chain + pinned tlog logId metadata + license; Rekor inclusion/TUF not verified).\n`
+            ? `\n✓ DEP PROVENANCE PASS — ${added.length} new dep${added.length === 1 ? '' : 's'} verified (integrity-bound attestation + DSSE signature + pinned Fulcio chain + pinned tlog logId + Rekor inclusion proof/signed checkpoint + license; TUF/registry keys not verified).\n`
             : `\n✓ DEP PROVENANCE PASS — ${added.length} new dep${added.length === 1 ? '' : 's'} verified (integrity-bound attestation + DSSE signature + license; full Sigstore trust chain not verified).\n`);
     }
     process.exitCode = exitCode;

@@ -124,7 +124,7 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canWrite (write tools)` | mcp.classifier | `lib/api.js:752` | `capability = require('./mcp')._isMcpWriteMethod(r.tool) ? 'write' : 'read';` |
 | `canWrite` | gate.check | `lib/audit.js:47` | `const verdict = require('./gate').checkCapability('canWrite', { scope: 'audit' });` |
 | `canRead` | gate.check | `lib/audit.js:60` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'audit' });` |
-| `canWrite` | gate.check | `lib/boot.js:585` | `const check = gate.checkCapability('canWrite', { scope: 'boot' }) \|\| {};` |
+| `canWrite` | gate.check | `lib/boot.js:588` | `const check = gate.checkCapability('canWrite', { scope: 'boot' }) \|\| {};` |
 | `canWrite` | gate.check | `lib/brain-lock.js:195` | `verdict = require('./gate').checkCapability('canWrite', { scope: 'brain-lock' });` |
 | `canRead` | brain._requireCapability | `lib/brain.js:727` | `_requireCapability('canRead', 'brain.get');` |
 | `canWrite` | brain._requireCapability | `lib/brain.js:3071` | `_requireCapability('canWrite', 'brain.writeTo');` |

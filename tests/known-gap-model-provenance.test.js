@@ -31,6 +31,12 @@
  *   G13 VANT_MODEL_GATEWAY_REQUIRED refuses caller/declared provenance and
  *       malformed policy values typed, while a valid gateway attestation passes
  *   G14 template and model changes append drift rows naming both identities
+ *   G15 responseDigest and attestationBytes bind an optional responseSha256
+ *       while legacy untied attestations keep the exact old canonical bytes
+ *   G16 a response-bound gateway attestation rides the normalized row, audit
+ *       rows and pin metadata without false model drift or breaking old pins
+ *   G17 malformed or tampered responseSha256 values refuse typed and
+ *       verifyAttestation answers false; caller/declared responseSha256 refuses
  *
  * Run: node tests/known-gap-model-provenance.test.js
  */
@@ -391,6 +397,97 @@ pin('G13 VANT_MODEL_GATEWAY_REQUIRED refuses self-attested provenance and malfor
     }
 });
 
+pin('G15 responseDigest and attestationBytes bind optional responseSha256 with legacy compatibility', () => {
+    const response = 'the gateway response body';
+    const digest = provenance.responseDigest(response);
+    assert(/^[0-9a-f]{64}$/.test(digest), 'responseDigest is not lowercase sha256 hex: ' + digest);
+    assert.strictEqual(provenance.responseDigest(Buffer.from(response, 'utf8')), digest,
+        'Buffer and string digests differ');
+    assert.strictEqual(provenance.responseDigest({ b: 2, a: 1 }), provenance.responseDigest({ a: 1, b: 2 }),
+        'object response digest is not canonical');
+    assert.notStrictEqual(provenance.responseDigest('other response'), digest, 'different responses share a digest');
+    expectInvalid(() => provenance.responseDigest(42), 'non-bytes response digest');
+
+    const legacy = provenance.attestationBytes({ provider: 'p', model: 'm' });
+    assert.strictEqual(legacy,
+        '{"model":"m","modelVersion":null,"promptTemplateId":null,"provider":"p","source":"gateway"}',
+        'legacy canonical bytes drifted: ' + legacy);
+    const bound = provenance.attestationBytes({ provider: ' p ', model: 'm', responseSha256: digest });
+    assert.strictEqual(bound,
+        '{"model":"m","modelVersion":null,"promptTemplateId":null,"provider":"p","responseSha256":"' + digest + '","source":"gateway"}',
+        'response-bound canonical bytes are wrong: ' + bound);
+    expectInvalid(() => provenance.attestationBytes({ provider: 'p', model: 'm', responseSha256: digest.toUpperCase() }),
+        'uppercase responseSha256');
+});
+
+pin('G16 response-bound gateway evidence rides rows and pin metadata without drift', () => {
+    const digestA = provenance.responseDigest('response A');
+    const digestB = provenance.responseDigest('response B');
+    const bound = makeGateway({ provider: 'gateway-response-vendor', responseSha256: digestA });
+    const normalized = provenance.normalize(bound);
+    assert.strictEqual(normalized.responseSha256, digestA, 'normalized row lost responseSha256');
+    assert.strictEqual(normalized.attested, true, 'response-bound attestation is not attested');
+    assert.strictEqual(provenance.verifyAttestation(bound), true, 'response-bound attestation did not verify');
+
+    const legacy = makeGateway({ provider: 'gateway-legacy-vendor' });
+    assert(!Object.prototype.hasOwnProperty.call(provenance.normalize(legacy), 'responseSha256'),
+        'untied gateway row grew responseSha256');
+    assert.strictEqual(provenance.verifyAttestation(legacy), true, 'legacy untied attestation stopped verifying');
+
+    // Old pin file (no responseSha256) with a response-bound row: no drift and
+    // the pin identity store stays free of the per-row digest. The gateway
+    // pin from G8 is an existing old-format pin for gateway-vendor.
+    const base = { provider: GW_PROVIDER, model: 'gateway-model', modelVersion: '2026-01-15', promptTemplateId: 'vant.decision.v1' };
+    const tiedA = provenance.observe(makeGateway(Object.assign({}, base, { responseSha256: digestA })));
+    assert(!tiedA.drift && !tiedA.recorded, 'response-bound row falsely drifted an old pin: ' + JSON.stringify(tiedA));
+    assert.strictEqual(tiedA.current.responseSha256, digestA, 'observed row lost responseSha256');
+    assert(!Object.prototype.hasOwnProperty.call(tiedA.previous, 'responseSha256'), 'old pin unexpectedly had responseSha256');
+    const tiedB = provenance.observe(makeGateway(Object.assign({}, base, { responseSha256: digestB })));
+    assert(!tiedB.drift && !tiedB.recorded, 'a changed response digest falsely reported model drift: ' + JSON.stringify(tiedB));
+    const stored = provenance.pins().pins[base.provider];
+    assert(!Object.prototype.hasOwnProperty.call(stored, 'responseSha256'),
+        'per-row responseSha256 leaked into the model pin identity: ' + JSON.stringify(stored));
+
+    audit.log('agent:decision', { subject: 'response-bound gateway', provenance: bound });
+    const row = entries()[entries().length - 1];
+    assert.strictEqual(row.data.provenance.responseSha256, digestA, 'audit row lost responseSha256');
+    const pinOut = provenance.pin(makeGateway({ provider: 'gateway-response-pin', responseSha256: digestA }));
+    assert.strictEqual(pinOut.current.responseSha256, digestA, 'pin result lost responseSha256');
+    const pinRow = entries().filter((e) => e.action === 'model:pin' && e.data && e.data.provider === 'gateway-response-pin').pop();
+    assert(pinRow && pinRow.data.responseSha256 === digestA, 'model:pin audit row lost responseSha256: ' + JSON.stringify(pinRow && pinRow.data));
+    assert.strictEqual(audit.verify().valid, true, 'ledger does not verify after response-bound rows');
+
+    process.env.VANT_MODEL_GATEWAY_REQUIRED = '1';
+    try {
+        assert.strictEqual(provenance.normalize(bound).responseSha256, digestA,
+            'strict gateway policy refused a valid response-bound attestation');
+    } finally {
+        delete process.env.VANT_MODEL_GATEWAY_REQUIRED;
+    }
+});
+
+pin('G17 tampered, malformed, and non-gateway responseSha256 values refuse typed', () => {
+    const digest = provenance.responseDigest('response A');
+    const other = provenance.responseDigest('response B');
+    const valid = makeGateway({ provider: 'gateway-response-refuse', responseSha256: digest });
+    const tampered = Object.assign({}, valid, { responseSha256: other });
+    expectInvalid(() => provenance.normalize(tampered), 'tampered responseSha256');
+    assert.strictEqual(provenance.verifyAttestation(tampered), false, 'tampered responseSha256 verified');
+    for (const bad of [digest.toUpperCase(), 'a'.repeat(63), 'g'.repeat(64), null, 42, {}]) {
+        const input = Object.assign({}, valid, { responseSha256: bad });
+        expectInvalid(() => provenance.normalize(input), 'malformed responseSha256 ' + JSON.stringify(bad));
+        assert.strictEqual(provenance.verifyAttestation(input), false,
+            'verifyAttestation accepted malformed responseSha256 ' + JSON.stringify(bad));
+    }
+    for (const source of ['caller', 'declared']) {
+        expectInvalid(() => provenance.normalize({ provider: 'anthropic', model: 'm', source, responseSha256: digest }),
+            source + ' with responseSha256');
+    }
+    const callerWithSig = Object.assign({}, valid, { source: 'caller' });
+    assert.strictEqual(provenance.verifyAttestation(callerWithSig), false, 'caller with a gateway attestation verified');
+    assert.strictEqual(provenance.verifyAttestation(valid), true, 'valid response-bound attestation did not verify');
+});
+
 pin('G14 template and model changes append drift rows naming both identities', () => {
     const before = entries().length;
     audit.log('agent:decision', {
@@ -438,6 +535,7 @@ async function runExportPin() {
         const pj = JSON.parse(fs.readFileSync(path.join(tmp, 'provenance.json'), 'utf8'));
         assert(pj.note.indexOf('self-attestation') !== -1, 'bundle note lost the self-attestation limit: ' + pj.note);
         assert(pj.note.indexOf('gateway') !== -1, 'bundle note does not state the gateway limit: ' + pj.note);
+        assert(pj.note.indexOf('responseSha256') !== -1, 'bundle note does not state the response binding: ' + pj.note);
         const pin = pj.pins && pj.pins[GW_PROVIDER];
         assert(pin && pin.attested === true && pin.attestation && pin.attestation.kid === 'gw-1' && pin.attestation.signature,
             'bundle pin lost the verified attestation: ' + JSON.stringify(pin));
