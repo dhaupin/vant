@@ -176,7 +176,16 @@ function loadModel(modelPath) {
         console.log(`  Files: ${Object.keys(model).join(', ')}`);
         
         if (model.identity || model.identity_md) {
-            console.log(`  Identity: ${model.identity?.MODEL || model.identity_md?.MODEL || 'unknown'}`);
+            // An .md identity loads as a string (see the readdir loop above), so `.MODEL`
+            // is undefined and the line printed "unknown" for a perfectly good brain.
+            // A .json identity may still carry a MODEL field; prefer it, then fall back
+            // to the first non-empty line of the markdown.
+            const raw = model.identity?.MODEL || model.identity_md?.MODEL
+                || (typeof model.identity === 'string' ? model.identity : '')
+                || (typeof model.identity_md === 'string' ? model.identity_md : '');
+            const label = String(raw).split('\n').map((l) => l.trim())
+                .filter((l) => l && !l.startsWith('<!--'))[0];
+            console.log(`  Identity: ${label ? label.replace(/^#+\s*/, '').slice(0, 80) : 'unknown'}`);
         }
     } else {
         console.error('❌ Failed to load brain');
