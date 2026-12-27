@@ -35,6 +35,8 @@ function run() {
     } else if (subcmd === 'healthy' || subcmd === 'health') {
         const healthy = system.healthy();
         console.log(healthy ? '✓ System healthy' : '✗ System unhealthy');
+        // An unhealthy verdict is a failing gate for scripts and CI.
+        if (!healthy) process.exitCode = 1;
     } else if (subcmd === 'layers') {
         const layers = system.getLayerStatus();
         console.log(JSON.stringify(layers, null, 2));

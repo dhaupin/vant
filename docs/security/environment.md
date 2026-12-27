@@ -147,6 +147,16 @@ This table lists the variables operators use most. The full declared registry is
 | `VANT_GUESTS_MAX` | Maximum guest identities in the ledger (default 100) |
 | `VANT_CREW_SIGNATURES` | Mesh envelope signature posture: `required` (default), `auto`, or `legacy` |
 
+### Model provenance
+
+A caller or `VANT_MODEL_*` declaration on an audit row is self-attested. A gateway that terminates the model call can stamp the resolved version into the row (`source: "gateway"`): Vant verifies the HMAC-SHA256 attestation before it stores the row or the pin.
+
+| Variable | Purpose |
+|----------|---------|
+| `VANT_MODEL_PROVIDER`, `VANT_MODEL`, `VANT_MODEL_VERSION`, `VANT_PROMPT_TEMPLATE_ID` | The declared model written by `vant model verify` and carried by an export bundle (self-attested) |
+| `VANT_MODEL_GATEWAY_KEY` | Shared HMAC-SHA256 key that verifies a gateway-stamped provenance; without it, a `gateway` provenance refuses `E_MODEL_PROVENANCE_INVALID` |
+| `VANT_MODEL_GATEWAY_KID` | Optional key id: when set, a gateway attestation must name the same `kid` |
+
 ## Limitations
 
 - The CLI has no multi-user login. The operator shell is the trusted principal. Use guest tokens and operator seat tokens on the MCP door.

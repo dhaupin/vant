@@ -15,7 +15,9 @@
  *     had already been stamped, so the reset left an EMPTY board)
  */
 import { describe, expect, it } from 'vitest'
-import { getSummary } from '../functions/_lib/status.js'
+import {
+    getSummary, addEndpoint, maybeSweep, setAlert, positiveInt, ENDPOINT_CAP_DEFAULT,
+} from '../functions/_lib/status.js'
 import { MONITOR_DEFAULTS, utcDay } from '../functions/_lib/status-math.js'
 import { onRequestPost as adminPost } from '../functions/api/status/admin.js'
 
@@ -40,6 +42,7 @@ function fakeD1(seed = {}) {
             return { meta: { changes: 1 } }
         }
         if (q === 'SELECT name FROM status_endpoints') return { results: t.endpoints.map((e) => ({ name: e.name })) }
+        if (q === 'SELECT COUNT(*) AS n FROM status_endpoints') return { n: t.endpoints.length }
         if (q === 'SELECT * FROM status_endpoints ORDER BY id') return { results: [...t.endpoints].sort((a, b) => a.id - b.id) }
         if (q.startsWith('INSERT OR IGNORE INTO status_endpoints')) {
             if (t.endpoints.some((e) => e.name === args[0])) return { meta: { changes: 0 } }
@@ -65,6 +68,20 @@ function fakeD1(seed = {}) {
         }
         if (q.startsWith('SELECT * FROM status_alerts WHERE active = 1')) {
             return { results: t.alerts.filter((a) => a.active === 1) }
+        }
+        if (q.startsWith('UPDATE status_alerts SET active = 0')) {
+            const n = t.alerts.filter((a) => a.active === 1).length
+            for (const a of t.alerts) if (a.active === 1) { a.active = 0; a.cleared_at = args[0] }
+            return { meta: { changes: n } }
+        }
+        if (q.startsWith('INSERT INTO status_alerts')) {
+            const id = Math.max(0, ...t.alerts.map((a) => a.id)) + 1
+            t.alerts.push({ id, message: args[0], level: args[1], active: 1, created_at: args[2] })
+            return { meta: { changes: 1 } }
+        }
+        if (q === 'DELETE FROM status_meta WHERE key = ? AND value = ?') {
+            if (t.meta.get(args[0]) === args[1]) t.meta.delete(args[0])
+            return { meta: { changes: 1 } }
         }
         throw new Error('fakeD1: unhandled statement: ' + q)
     }
@@ -140,5 +157,76 @@ describe('admin endpoint.reset: the defaults come back', () => {
         expect(res.status).toBe(200)
         expect(out.reset).toBe(true)
         expect(out.endpoints.map((e) => e.name).sort()).toEqual(MONITOR_DEFAULTS.map((e) => e.name).sort())
+    })
+})
+
+describe('env knobs: strict positive integers, never fail open', () => {
+    it('positiveInt accepts only positive safe integers and falls back otherwise', () => {
+        expect(positiveInt('42', 24)).toBe(42)
+        expect(positiveInt(' 7 ', 24)).toBe(7)
+        expect(positiveInt(30, 24)).toBe(30)
+        expect(positiveInt('-5', 24)).toBe(24)
+        expect(positiveInt('0', 24)).toBe(24)
+        expect(positiveInt('Infinity', 24)).toBe(24)
+        expect(positiveInt(Infinity, 24)).toBe(24)
+        expect(positiveInt('12.5', 24)).toBe(24)
+        expect(positiveInt('abc', 24)).toBe(24)
+        expect(positiveInt(undefined, 24)).toBe(24)
+        expect(positiveInt('99999999999999999999', 24)).toBe(24)
+    })
+
+    it('addEndpoint treats a negative/Infinity cap as the default cap, not unlimited', async () => {
+        const endpoints = Array.from({ length: ENDPOINT_CAP_DEFAULT }, (_, i) => endpoint(i + 1, 'ep' + (i + 1)))
+        for (const bad of [-5, Infinity, 'abc', 0]) {
+            const db = fakeD1({ endpoints })
+            const out = await addEndpoint(db, { name: 'extra', url: 'https://extra.example/', kind: 'http', options: {} }, bad)
+            expect(out).toEqual({ added: false, capped: ENDPOINT_CAP_DEFAULT })
+            expect(db.tables.endpoints).toHaveLength(ENDPOINT_CAP_DEFAULT)
+        }
+        const db = fakeD1({ endpoints })
+        const ok = await addEndpoint(db, { name: 'extra', url: 'https://extra.example/', kind: 'http', options: {} }, '25')
+        expect(ok).toEqual({ added: true })
+    })
+
+    it('admin endpoint.add falls back to the default cap for a negative env value', async () => {
+        const endpoints = Array.from({ length: ENDPOINT_CAP_DEFAULT }, (_, i) => endpoint(i + 1, 'ep' + (i + 1)))
+        const call = (max) => adminPost({
+            env: {
+                DB: fakeD1({ endpoints, meta: { defaults_version: '2' } }),
+                STATUS_ADMIN_KEY: 'k'.repeat(16),
+                STATUS_MAX_ENDPOINTS: max,
+            },
+            request: new Request('https://vant.example/api/status/admin', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json', 'x-admin-key': 'k'.repeat(16) },
+                body: JSON.stringify({ action: 'endpoint.add', name: 'extra', url: 'https://extra.example/', kind: 'http' }),
+            }),
+        })
+        const bad = await call('-5')
+        expect(bad.status).toBe(400)
+        expect((await bad.json()).error).toContain('endpoint cap reached (24)')
+        const good = await call('25')
+        expect(good.status).toBe(200)
+        expect((await good.json()).added).toBe(true)
+    })
+
+    it('maybeSweep falls back for a negative/Infinity sweep window and honors a valid one', async () => {
+        for (const bad of ['-5', 'Infinity', '0', 'abc']) {
+            const db = fakeD1({ endpoints: [], meta: { last_sweep: now } })
+            const out = await maybeSweep({ STATUS_SWEEP_SECONDS: bad }, db)
+            expect(out.ran).toBe(false)
+        }
+        const stale = new Date(Date.now() - 120_000).toISOString()
+        const db = fakeD1({ endpoints: [], meta: { last_sweep: stale } })
+        const out = await maybeSweep({ STATUS_SWEEP_SECONDS: '60' }, db)
+        expect(out.ran).toBe(true)
+    })
+
+    it('setAlert rejects inherited Object keys as alert levels', async () => {
+        const db = fakeD1()
+        const inherited = await setAlert(db, { message: 'inherited level', level: 'constructor' })
+        expect(inherited.alert.level).toBe('warn')
+        const ok = await setAlert(db, { message: 'real level', level: 'critical' })
+        expect(ok.alert.level).toBe('critical')
     })
 })

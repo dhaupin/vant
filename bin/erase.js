@@ -86,11 +86,23 @@ function main(argv) {
     } else {
         result = run();
     }
+    // A refused --apply (no receipt, nothing deleted) is a refusal, not a
+    // plan: report it on stderr with exit 1 in both human and JSON modes.
+    const refused = !!(result && (result.refused || result.phase === 'refused'));
     if (args.json) {
         process.stdout.write(JSON.stringify(result, null, 2) + '\n');
-        return 0;
+        return refused ? 1 : 0;
+    }
+    if (refused) {
+        process.stderr.write('erase: refused (' + (result.code || result.refused || 'E_ERASE_REFUSED') + '): '
+            + (result.receiptError || result.error || 'the receipt could not be written; nothing was erased') + '\n');
+        return 1;
     }
     if (!result.applied) {
+        if (args.apply) {
+            process.stderr.write('erase: nothing was erased for ' + result.subjectRef + ' and no receipt was written\n');
+            return 1;
+        }
         process.stdout.write('erase: PLAN for ' + result.subjectRef + ' in '
             + path.relative(process.cwd(), result.brainRoot) + ' (no --apply, so nothing was deleted)\n');
     } else {

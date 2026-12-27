@@ -131,6 +131,7 @@ const FAULT_ALLOWLIST = {
     E_BRAIN_ARCHIVE_MISMATCH: 'the restored archive does not match the manifest',
     E_BRAIN_COMPACT_FAILED: 'compacting the brain failed',
     E_BRAIN_RESTORE_VERIFY: 'the restored brain failed verification',
+    STORAGE_BRAIN_PLAINTEXT_MIGRATION_REQUIRED: 'encryption at rest is enabled but the brain tree is still plaintext; the operator must run brain.migrateAtRest() before the brain can be served',
     E_CONFIG_SAVE: 'saving the config file failed',
     E_DELTA_PERSIST: 'persisting the delta failed',
     E_DISPATCH: 'the webhook dispatch failed',

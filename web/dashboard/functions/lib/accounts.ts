@@ -20,7 +20,11 @@ import type { KVStore } from "./kv";
  * Pass the value as the third factory arg; unset = today's law.
  * Honest notes kept in code, not swept: the minimal KV shape has no
  * atomic ops, so concurrent first verifies still race to one admin
- * only when the env pin is unset.
+ * only when the env pin is unset. The OTP attempt budget and request
+ * cooldown are serialized per email within one isolate; two isolates
+ * (or KV's eventual-consistency window) can still both spend the same
+ * budget, so the edge per-IP budget and the short code TTL bound that
+ * residual race.
  */
 
 // ---- tunables (PRD-shaped; a deployment overrides via env only) ----
@@ -251,6 +255,27 @@ export function makeAccounts(
   const adminEhPromise =
     adminEmail && validEmailShape(adminEmail) ? emailHashFor(adminEmail, emailSalt) : null;
 
+  // Per-email in-isolate serialization for the OTP read-modify-write paths.
+  // The KV binding has no compare-and-swap: two concurrent verifyOtp calls
+  // read the same attempts:5 row and both write attempts:4, so a parallel
+  // burst of guesses escaped the five-try budget. Chaining work per email
+  // hash closes that race inside this isolate; the queue entry is removed
+  // when its tail settles so the map stays bounded.
+  const emailQueues = new Map<string, Promise<void>>();
+  function withEmailLock<T>(eh: string, fn: () => Promise<T>): Promise<T> {
+    const previous = emailQueues.get(eh) ?? Promise.resolve();
+    const run = previous.then(fn, fn);
+    const tail = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    emailQueues.set(eh, tail);
+    void tail.then(() => {
+      if (emailQueues.get(eh) === tail) emailQueues.delete(eh);
+    });
+    return run;
+  }
+
   async function readJson<T>(key: string): Promise<T | null> {
     const raw = await store.get(key);
     if (raw === null) return null;
@@ -265,6 +290,7 @@ export function makeAccounts(
     async requestOtp(email) {
       if (!validEmailShape(email)) return { verdict: "invalid" };
       const eh = await ehFor(email);
+      return withEmailLock(eh, async () => {
       const throttled = await store.get(keys.throttle(eh));
       if (throttled !== null) {
         // New rows store the absolute end of the cooldown; a legacy "1" row
@@ -296,11 +322,13 @@ export function makeAccounts(
         expirationTtl: REQUEST_COOLDOWN_SECONDS,
       });
       return { verdict: "send", code };
+      });
     },
 
     async verifyOtp(email, code) {
       if (!validEmailShape(email)) return { verdict: "invalid" };
       const eh = await ehFor(email);
+      return withEmailLock(eh, async () => {
       const record = await readJson<CodeRecord>(keys.code(eh));
       if (!validCodeRecord(record)) {
         // A row that parses as JSON but has the wrong shape (corrupt or
@@ -374,6 +402,7 @@ export function makeAccounts(
         expirationTtl: SESSION_TTL_SECONDS,
       });
       return { verdict: "ok", sessionId, account };
+      });
     },
 
     async sessionFor(sessionId) {
@@ -493,8 +522,10 @@ export function makeAccounts(
     async releaseOtp(email) {
       if (!validEmailShape(email)) return;
       const eh = await ehFor(email);
-      await store.delete(keys.code(eh));
-      await store.delete(keys.throttle(eh));
+      await withEmailLock(eh, async () => {
+        await store.delete(keys.code(eh));
+        await store.delete(keys.throttle(eh));
+      });
     },
 
     async accountFor(sessionId) {

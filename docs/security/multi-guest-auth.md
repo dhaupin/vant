@@ -26,7 +26,7 @@ Guest tokens give external clients their own identity.
 
 ## The record
 
-The guest ledger is `models/private/<brain>/.guests.json`. It is brain-scoped, written atomically, and gitignored with the private tree. The ledger allows at most 100 guest identities by default (`VANT_GUESTS_MAX`).
+The guest ledger is `models/private/<brain>/.guests.json`. It is brain-scoped, written atomically, and gitignored with the private tree. The brain segment is the canonical brain name with case and dots preserved (`TeamA`, `my.brain`), so two valid brains never share a roster; an invalid brain name refuses typed. The ledger allows at most 100 guest identities by default (`VANT_GUESTS_MAX`).
 
 ```json
 {
@@ -116,7 +116,7 @@ Identity headers are cross-checked: a guest or seat token in `Authorization` or 
 
 `vant guest seat --name <name>` mints a short-lived, tool-scoped token for the dashboard admin seat: `vopcap_<hex id>_<hex secret>`. The default lifetime is one hour and the maximum is 24 hours. Only the SHA-256 hash is stored, in the brain-scoped `operator-seats.json` ledger. The ledger allows at most 100 active seats.
 
-A seat token is not a guest identity and has no guest role. The pod accepts it on `/mcp/exec` and `/mcp/events` even when `VANT_MCP_REQUIRE_KEY=true`, and enforces the fixed allowlist in `lib/operator-seat.js`. The allowlist covers the dashboard lanes: guest and pairing administration, safe `vant_config_get` keys, brain notes and search, memory, chat, forum, carriers and travelers, market, escrow, teams, consensus, nodes, and a few status and workspace tools. Host config writes, sudo, and arbitrary tools are refused with 403 `E_OPERATOR_TOOL_DENIED`.
+A seat token is not a guest identity and has no guest role. The pod accepts it on `/mcp/exec` and `/mcp/events` even when `VANT_MCP_REQUIRE_KEY=true`, and enforces the fixed allowlist in `lib/operator-seat.js`. The allowlist covers the dashboard lanes: guest and pairing administration, safe `vant_config_get` keys, brain notes and search, memory, chat, forum, carriers and travelers, market, escrow, teams, consensus, nodes, and a few status and workspace tools. Host config writes, the sudo and habitat authority verbs (`vant_sudo_createTask`, `vant_sudo_grant`, `vant_sudo_revoke`, `vant_sudo_escalate`, `vant_habitat_createWorkspace`, `vant_habitat_setWorkspace`, `vant_habitat_addRole`, `vant_habitat_setPolicy`, `vant_habitat_mintToken`, `vant_habitat_revokeToken`), and arbitrary tools are refused with 403 `E_OPERATOR_TOOL_DENIED`. Sudo and habitat reads (status, `can`, task lists, `suggest`, `getUserRoles`, `verifyToken`, `check`) stay allowed. A seat token therefore cannot mint a `vant_` habitat bearer that would bypass the seat allowlist, cannot change workspace roles or policies, and cannot widen sudo scopes. The seat ledger `operator-seats.json` follows the same canonical brain-name rule as the guest ledger.
 
 `vant_call` pivots are resolved before the seat allowlist check, so a pivot cannot reach a tool outside the allowlist. Nested `vant_call` chains are refused with `MCP_INPUT_INVALID`. `vant_config_get` is limited to the fixed non-secret keys used by the dashboard Config panel.
 

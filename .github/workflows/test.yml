@@ -916,6 +916,9 @@ jobs:
           git show FETCH_HEAD:package.json > "$RUNNER_TEMP/prev-package.json"
           node scripts/audit-deps.js --provenance-from "$RUNNER_TEMP/prev-package.json"
 
+      - name: New dependency provenance check (post-baseline deps only)
+        run: npm run audit:deps:provenance
+
   # (vant#671) THE GRADE DOES NOT COME FROM THE PR. A pull request can edit
   # both the implementation and the attack that grades it (`packs/`, `tests/`).
   # CODEOWNERS asks a human reviewer for those paths; this is the machine

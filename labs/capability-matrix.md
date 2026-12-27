@@ -141,7 +141,7 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canWrite` | gate.check | `lib/lineage.js:34` | `if (!gate.checkCapability('canWrite', { scope: 'lineage' }).allowed) {` |
 | `canRead` | gate.check | `lib/lineage.js:72` | `if (!gate.checkCapability('canRead', { scope: 'lineage' }).allowed) {` |
 | `canTrade` | module.gate | `lib/market.js:900` | `const capability = _checkCapability('canTrade');` |
-| `canWrite (write tools)` | mcp.classifier | `lib/mcp.js:7180` | `const isWrite = _isMcpWriteMethod(name);` |
+| `canWrite (write tools)` | mcp.classifier | `lib/mcp.js:7183` | `const isWrite = _isMcpWriteMethod(name);` |
 | `canWrite` | gate.check | `lib/memory.js:166` | `gate.requireCapability('canWrite', { scope: 'memory', operation: 'write' });` |
 | `canRead` | gate.check | `lib/memory.js:170` | `gate.requireCapability('canRead', { scope: 'memory', operation: 'read' });` |
 | `canNetwork` | sandbox.can | `lib/network.js:926` | `if (!system && sb && typeof sb.can === 'function' && !sb.can('canNetwork')) {` |
@@ -159,13 +159,13 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canWrite` | gate.check | `lib/security.js:56` | `const verdict = require('./gate').checkCapability('canWrite', { scope: 'security' });` |
 | `canRead` | sandbox.method | `lib/server.js:100` | `if (!sb \|\| !sb.canRead()) {` |
 | `canWrite` | sandbox.method | `lib/server.js:107` | `if (!sb \|\| !sb.canWrite()) {` |
-| `canWrite (write tools)` | mcp.classifier | `lib/server.js:1101` | `try { return require('./mcp')._isMcpWriteMethod(toolName) ? 'write' : 'read'; } catch (e) { return 'write'; }` |
+| `canWrite (write tools)` | mcp.classifier | `lib/server.js:1113` | `try { return require('./mcp')._isMcpWriteMethod(toolName) ? 'write' : 'read'; } catch (e) { return 'write'; }` |
 | `canExec` | sandbox.can | `lib/shell.js:195` | `if (sb && typeof sb.can === 'function' && !sb.can('canExec')) {` |
-| `canExec` | sandbox.can | `lib/shell.js:317` | `if (sb && typeof sb.can === 'function' && !sb.can('canExec')) {` |
+| `canExec` | sandbox.can | `lib/shell.js:352` | `if (sb && typeof sb.can === 'function' && !sb.can('canExec')) {` |
 | `canRead` | gate.check | `lib/stego.js:38` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'stego' });` |
 | `canWrite` | gate.check | `lib/stego.js:51` | `const verdict = require('./gate').checkCapability('canWrite', { scope: 'stego' });` |
 | `canRead` | gate.check | `lib/storage/brain.js:106` | `const _verdict = _gate.checkCapability('canRead', { sandbox: sb });` |
-| `canWrite` | gate.check | `lib/storage/brain.js:150` | `const _verdict = _gate.checkCapability('canWrite', { sandbox: sb });` |
+| `canWrite` | gate.check | `lib/storage/brain.js:156` | `const _verdict = _gate.checkCapability('canWrite', { sandbox: sb });` |
 | `canRead` | gate.check | `lib/storage/shared.js:252` | `const verdict = require('../gate').checkCapability('canRead', { scope: 'storage' });` |
 | `canWrite` | gate.check | `lib/storage/shared.js:279` | `const verdict = require('../gate').checkCapability('canWrite', { scope: 'storage' });` |
 | `canRead` | gate.check | `lib/storage/shared.js:302` | `const check = gate.checkCapability('canRead', { scope: 'storage' });` |

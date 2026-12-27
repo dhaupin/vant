@@ -27,12 +27,30 @@ import {
 } from './status-math.js'
 
 const SWEEP_STALE_SECONDS_DEFAULT = 600
+const ENDPOINT_CAP_DEFAULT = 24
 const SWEEP_CLAIM_KEY = 'sweep_claim'
 const SWEEP_CLAIM_STALE_MS = 120000
 const PROBE_TIMEOUT_MS = 10000
 const PROBE_MAX_BODY_BYTES = 512 * 1024
 const HISTORY_DAYS = 35
 const MONITOR_SELF_STALE_SECONDS = 6 * 3600
+
+/**
+ * Strict positive-integer env/param parser. A Pages env var is plain Text;
+ * Number('-5') or Number('Infinity') used to slip past both cost walls (cap
+ * 0 = unlimited endpoints; negative sweep window = every public GET sweeps).
+ * Anything that is not a positive safe integer falls back to the default.
+ */
+function positiveInt(value, fallback) {
+    if (typeof value === 'number') {
+        return Number.isSafeInteger(value) && value > 0 ? value : fallback
+    }
+    if (typeof value !== 'string') return fallback
+    const text = value.trim()
+    if (!/^\d+$/.test(text)) return fallback
+    const n = Number(text)
+    return Number.isSafeInteger(n) && n > 0 ? n : fallback
+}
 
 function json(status, payload) {
     return new Response(JSON.stringify(payload), {
@@ -276,13 +294,10 @@ async function getEndpoints(db) {
  * every cold public GET sweeps every endpoint, so an unlimited table turns
  * one compromised admin key into an unbounded edge-egress hammer.
  */
-async function addEndpoint(db, spec, maxEndpoints = 24) {
-    let cap = 0
-    if (Number(maxEndpoints) > 0) cap = Number(maxEndpoints)
-    if (cap > 0) {
-        const row = await db.prepare('SELECT COUNT(*) AS n FROM status_endpoints').first()
-        if (row && Number(row.n) >= cap) return { added: false, capped: cap }
-    }
+async function addEndpoint(db, spec, maxEndpoints = ENDPOINT_CAP_DEFAULT) {
+    const cap = positiveInt(maxEndpoints, ENDPOINT_CAP_DEFAULT)
+    const row = await db.prepare('SELECT COUNT(*) AS n FROM status_endpoints').first()
+    if (row && Number(row.n) >= cap) return { added: false, capped: cap }
     const res = await db.prepare(
         'INSERT OR IGNORE INTO status_endpoints (name, url, kind, kind_options, created_at) VALUES (?, ?, ?, ?, ?)'
     ).bind(spec.name, spec.url, spec.kind, JSON.stringify(spec.options || {}), new Date().toISOString()).run()
@@ -358,7 +373,7 @@ async function getActiveAlert(db) {
 }
 
 async function setAlert(db, { message, level }) {
-    const lvl = ALERT_LEVELS[level] ? level : 'warn'
+    const lvl = Object.prototype.hasOwnProperty.call(ALERT_LEVELS, level) ? level : 'warn'
     const text = String(message || '').trim().slice(0, 500)
     if (!text) throw new Error('alert.message required (max 500 chars)')
     // One live banner at a time: retire the old actives, then open the new one.
@@ -408,7 +423,7 @@ async function releaseSweepClaim(db, claimAt) {
  * return immediately (no overlapping sweeps, no duplicate checks).
  */
 async function maybeSweep(env, db) {
-    const stale = Number(env.STATUS_SWEEP_SECONDS || '') || SWEEP_STALE_SECONDS_DEFAULT
+    const stale = positiveInt(env && env.STATUS_SWEEP_SECONDS, SWEEP_STALE_SECONDS_DEFAULT)
     const fresh = (at) => Number.isFinite(at) && (Date.now() - at) / 1000 < stale
     const last = await getMeta(db, 'last_sweep')
     const lastAt = last ? Date.parse(last) : 0
@@ -485,4 +500,5 @@ export {
     runSweep, maybeSweep, getSummary,
     getActiveAlert, setAlert, clearAlert,
     probeEndpoint, PROBE_MAX_BODY_BYTES, readResponseTextCapped,
+    positiveInt, ENDPOINT_CAP_DEFAULT,
 }

@@ -57,7 +57,7 @@ Vant uses GitHub Actions for CI. The workflow files under `.github/workflows/` a
 | `crashtest-nightly-contract` | Runs the contract table on the nightly schedule |
 | `crashtest-nightly` | Runs the full nightly crashtest fleet on the nightly schedule |
 | `leak-scan` | Scans tracked files, history, and ignore coverage with `scripts/scan-leaks.js` |
-| `audit-dev` | Runs the strict dev-chain census (`npm run audit:dev:strict`). It blocks on any dev advisory at or above moderate |
+| `audit-dev` | Runs the strict dev-chain census (`npm run audit:dev:strict`) and the new-dependency provenance check (`npm run audit:deps:provenance`, which makes no registry call when there are no post-baseline deps). It blocks on any dev advisory at or above moderate and on a post-baseline dependency with no registry provenance, missing signature or license mismatch |
 | `repro` | Runs `scripts/repro-build.js` and compares two clean pack digests |
 | `sla-report` | Grades open advisories against the response targets on the weekly schedule |
 

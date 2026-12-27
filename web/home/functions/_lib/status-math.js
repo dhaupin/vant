@@ -131,7 +131,9 @@ export function overallStatus(states) {
         const v = s && s.state ? s.state : 'unknown'
         if (v === 'unknown') continue
         known = true
-        if ((STATE_RANK[v] ?? 0) > (STATE_RANK[worst] ?? 0)) worst = v
+        const rank = Object.prototype.hasOwnProperty.call(STATE_RANK, v) ? STATE_RANK[v] : 0
+        const worstRank = Object.prototype.hasOwnProperty.call(STATE_RANK, worst) ? STATE_RANK[worst] : 0
+        if (rank > worstRank) worst = v
     }
     return known ? worst : 'unknown'
 }
@@ -140,11 +142,13 @@ export function overallStatus(states) {
 export function pickAlert(alerts) {
     const list = Array.isArray(alerts) ? alerts : []
     let best = null
+    const rankOf = (level) =>
+        Object.prototype.hasOwnProperty.call(ALERT_LEVELS, level) ? ALERT_LEVELS[level] : 0
     for (const a of list) {
         if (!a || !a.active) continue
-        const rankB = ALERT_LEVELS[a.level] ?? 0
+        const rankB = rankOf(a.level)
         if (!best) best = a
-        const rankA = ALERT_LEVELS[best.level] ?? 0
+        const rankA = rankOf(best.level)
         if (rankB > rankA) best = a
         else if (rankB === rankA && Number(a.id) > Number(best.id)) best = a
     }

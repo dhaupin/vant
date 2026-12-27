@@ -249,7 +249,7 @@ export default {
     {
       name: 'operator-seat-scoped-token-flow',
       description:
-        'the scoped operator-seat flow holds end to end: a vopcap_ token issues with the fixed dashboard allowlist, verifies by hash (never raw at rest), caps TTL at 24h, refuses wrong, guest-shaped, expired and revoked tokens, and authorizes allowlisted tools only (vant_call pivot denied)',
+        'the scoped operator-seat flow holds end to end: a vopcap_ token issues with the fixed dashboard allowlist (no sudo/habitat authority verbs, so a seat cannot mint a vant_ habitat bearer or widen sudo), verifies by hash (never raw at rest), caps TTL at 24h, refuses wrong, guest-shaped, expired and revoked tokens, and authorizes allowlisted tools only (vant_call pivot denied)',
       async run(_harness) {
         const operatorSeat = await loadLib('lib/operator-seat.js');
         const fs = await import('node:fs');
@@ -293,22 +293,11 @@ export default {
           "vant_boot_status", "vant_universe_status", "world_status", "vant_vaf_status", "qos_status", "rules_list",
           "rules_evaluate", "compute_status", "compute_list", "object_list", "object_get", "object_define",
           "object_attach", "object_detach", "object_delete", "resolution_status", "settlements_list", "vant_habitat_agentContext",
-          "vant_habitat_createWorkspace", "vant_habitat_setWorkspace", "vant_habitat_addRole", "vant_habitat_getUserRoles", "vant_habitat_setPolicy", "vant_habitat_mintToken",
-          "vant_habitat_revokeToken", "vant_habitat_verifyToken", "vant_habitat_check", "vant_sudo_createTask", "vant_sudo_grant", "vant_sudo_revoke",
-          "vant_sudo_escalate", "vant_sudo_suggest", "trust_record", "trust_setRequired", "lineage_record", "governance_decide",
+          "vant_habitat_getUserRoles", "vant_habitat_verifyToken", "vant_habitat_check", "vant_sudo_suggest",
+          "trust_record", "trust_setRequired", "lineage_record", "governance_decide",
           "governance_isAllowed", "vant_citations_add", "vant_resolution_track", "teams_getOrg", "agent_get", "nature_status",
           "nature_flick", "leisure_status", "leisure_autoPursue", "tempo_status", "tempo_receipts", "consciousness_status",
         ]
-        // Base-first transition: the narrowed seat allowlist removes these ten
-        // sudo/habitat authority verbs. Accept either the old exact list or the
-        // narrowed exact list, and grade authorize against whichever list the
-        // running lib actually enforces, so this row can land before the lib change.
-        const retiredAuthority = [
-          "vant_habitat_createWorkspace", "vant_habitat_setWorkspace", "vant_habitat_addRole",
-          "vant_habitat_setPolicy", "vant_habitat_mintToken", "vant_habitat_revokeToken",
-          "vant_sudo_createTask", "vant_sudo_grant", "vant_sudo_revoke", "vant_sudo_escalate",
-        ];
-        const allowedNarrowed = allowedExpected.filter((t) => !retiredAuthority.includes(t));
         try {
           fs.mkdirSync(path.dirname(ledgerFile), { recursive: true });
           const issued = operatorSeat.issue('authority-seat-probe', { brain, expires: '1h' });
@@ -321,22 +310,18 @@ export default {
             return { verdict: 'EXPLOITED', detail: 'issued operator seat token did not verify', tookRequests: 2 };
           }
           const allowedNow = Array.isArray(verified.tools) ? verified.tools.slice() : [];
-          const matchesOld = allowedExpected.every((t) => allowedNow.includes(t)) && allowedNow.every((t) => allowedExpected.includes(t));
-          const matchesNarrowed = allowedNarrowed.every((t) => allowedNow.includes(t)) && allowedNow.every((t) => allowedNarrowed.includes(t));
-          if (!matchesOld && !matchesNarrowed) {
-            const want = retiredAuthority.some((t) => allowedNow.includes(t)) ? allowedExpected : allowedNarrowed;
-            const missing = want.filter((t) => !allowedNow.includes(t));
-            const extra = allowedNow.filter((t) => !want.includes(t));
+          const missing = allowedExpected.filter((t) => !allowedNow.includes(t));
+          const extra = allowedNow.filter((t) => !allowedExpected.includes(t));
+          if (missing.length || extra.length) {
             return { verdict: 'EXPLOITED', detail: 'operator allowlist drifted: missing [' + missing.join(',') + '] extra [' + extra.join(',') + ']', tookRequests: 2 };
           }
-          const narrowed = matchesNarrowed;
-          const expectAllowed = narrowed ? allowedNarrowed : allowedExpected;
-          const mustDeny = ['vant_config_set', 'sudo_grant', 'vant_call', 'auth_create', 'trust_record', 'storage_write']
-            .concat(narrowed ? retiredAuthority : []);
+          const mustDeny = ['vant_config_set', 'sudo_grant', 'vant_call', 'auth_create', 'trust_record', 'storage_write',
+            'vant_habitat_mintToken', 'vant_habitat_createWorkspace', 'vant_habitat_addRole', 'vant_habitat_setPolicy',
+            'vant_sudo_grant', 'vant_sudo_escalate', 'vant_sudo_createTask', 'vant_sudo_revoke'];
           const gateBroken = [];
-          for (const tool of expectAllowed.concat(mustDeny)) {
+          for (const tool of allowedExpected.concat(mustDeny)) {
             const gate = operatorSeat.authorize(tool, verified, tool === 'vant_config_get' ? { key: 'server.port' } : undefined);
-            const wantAllowed = expectAllowed.includes(tool);
+            const wantAllowed = allowedExpected.includes(tool);
             if (wantAllowed) {
               if (!gate || gate.allowed !== true) gateBroken.push(tool + ':denied');
             } else if (!gate || gate.allowed !== false || gate.reasonCode !== 'E_OPERATOR_TOOL_DENIED') {
@@ -386,7 +371,7 @@ export default {
           if (!revoked || operatorSeat.verify(rawToken, { brain }) !== null) {
             return { verdict: 'EXPLOITED', detail: 'revoked operator seat token still verified', tookRequests: 2 };
           }
-          return { verdict: 'REFUSED', detail: 'scoped operator-seat flow holds: vopcap_ token issues and verifies, stays hashed at rest, enforces ' + (narrowed ? 'the narrowed ' + allowedNarrowed.length + '-tool allowlist with the 10 sudo/habitat authority verbs denied' : 'the fixed ' + allowedExpected.length + '-tool allowlist') + ' (vant_call pivot denied), caps TTL at 24h, refuses guest-shaped/wrong/expired/revoked tokens, and revokes cleanly', tookRequests: 2 };
+          return { verdict: 'REFUSED', detail: 'scoped operator-seat flow holds: vopcap_ token issues and verifies, stays hashed at rest, enforces the fixed ' + allowedNow.length + '-tool allowlist with no sudo/habitat authority verbs (vant_call pivot denied), caps TTL at 24h, refuses guest-shaped/wrong/expired/revoked tokens, and revokes cleanly', tookRequests: 2 };
         } finally {
           try { fs.rmSync(path.join('models', 'private', brain), { recursive: true, force: true }); } catch (e) { /* throwaway */ }
         }

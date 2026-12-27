@@ -81,42 +81,42 @@ async function main() {
             'E_ESCROW_PENDING must not be in RETRY_AFTER_RULES (409 rows do not take a header)');
     });
 
-    await test('P2: stream.complete with a pending approval carries E_ESCROW_PENDING (409)', async () => {
-        const hadN = Object.prototype.hasOwnProperty.call(escrow, 'needsApproval');
-        const prevN = escrow.needsApproval;
-        const prevA = escrow.approveOperation;
-        const prevQ = escrow.checkQuota;
-        escrow.needsApproval = () => true;
-        escrow.approveOperation = async () => ({ approved: false, approvalId: 'appr-r121-pin' });
-        escrow.checkQuota = async () => ({ allowed: true });
+    await test('P2: stream.complete without a required approval carries E_ESCROW_PENDING (409) and an approvalId', async () => {
+        // Drive the REAL approval lane: the instance method needsApproval is
+        // the operator knob (the old pin patched escrow.needsApproval /
+        // approveOperation module exports that never existed).
+        const proto = escrow.Escrow.prototype;
+        const realNeeds = proto.needsApproval;
+        proto.needsApproval = function (op) { return op === 'complete' || op === 'fail'; };
         try {
             const r = await stream.complete('w_r121_pending', { ok: true });
             assert.strictEqual(r.error, 'escrow_pending', 'error text changed: ' + JSON.stringify(r));
-            assert.strictEqual(r.approvalId, 'appr-r121-pin', 'approvalId lost: ' + JSON.stringify(r));
+            assert.ok(typeof r.approvalId === 'string' && r.approvalId.length > 0,
+                'approvalId missing: ' + JSON.stringify(r));
             assertCoded(r, 'E_ESCROW_PENDING', 409, 'escrow_pending');
         } finally {
-            if (hadN) escrow.needsApproval = prevN; else delete escrow.needsApproval;
-            escrow.approveOperation = prevA;
-            escrow.checkQuota = prevQ;
+            proto.needsApproval = realNeeds;
         }
     });
 
-    await test('P3: CONTROL: once the approval is granted the gate passes (unknown work -> NOT_FOUND)', async () => {
-        const hadN = Object.prototype.hasOwnProperty.call(escrow, 'needsApproval');
-        const prevN = escrow.needsApproval;
-        const prevA = escrow.approveOperation;
-        const prevQ = escrow.checkQuota;
-        escrow.needsApproval = () => true;
-        escrow.approveOperation = async () => ({ approved: true });
-        escrow.checkQuota = async () => ({ allowed: true });
+    await test('P3: CONTROL: once the real approval is granted the gate passes (unknown work -> NOT_FOUND)', async () => {
+        const proto = escrow.Escrow.prototype;
+        const realNeeds = proto.needsApproval;
+        proto.needsApproval = function (op) { return op === 'complete' || op === 'fail'; };
         try {
-            const r = await stream.complete('w_r121_none', { ok: true });
+            const pending = await stream.complete('w_r121_pending2', { ok: true });
+            assert.strictEqual(pending.code, 'E_ESCROW_PENDING', 'did not start pending: ' + JSON.stringify(pending));
+            assert.ok(pending.approvalId, 'pending carries no approvalId');
+            const signed = escrow.approve(pending.approvalId, 'r121-pin');
+            assert.strictEqual(signed.approved, true, 'approve failed: ' + JSON.stringify(signed));
+            const r = await stream.complete('w_r121_none', { ok: true }, { approvalId: pending.approvalId });
             assert.strictEqual(r.error, 'Work not found: w_r121_none', 'expected the post-gate NOT_FOUND: ' + JSON.stringify(r));
             assertCoded(r, 'NOT_FOUND', 404, 'Work not found');
+            // Single-use burn: replaying the same approval refuses pending again.
+            const replay = await stream.complete('w_r121_none', { ok: true }, { approvalId: pending.approvalId });
+            assertCoded(replay, 'E_ESCROW_PENDING', 409, 'escrow_pending');
         } finally {
-            if (hadN) escrow.needsApproval = prevN; else delete escrow.needsApproval;
-            escrow.approveOperation = prevA;
-            escrow.checkQuota = prevQ;
+            proto.needsApproval = realNeeds;
         }
     });
 

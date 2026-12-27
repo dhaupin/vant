@@ -134,8 +134,21 @@ function _seedStarterBrain(brainName) {
     } catch (e) { /* unreadable dir: leave it alone */ }
 
     try {
+        // (known-gaps encryption-at-rest) The seed used to write four plaintext
+        // files with fs.writeFileSync even when VANT_STORAGE_ENCRYPT=1, so a
+        // fresh encrypted install started with a plaintext identity. Seal the
+        // starter files when the posture asks for it; brainEncryptionConfig()
+        // refuses typed when encryption is on without a key (the seed is then
+        // skipped loudly, never written in the clear).
+        const shared = require('../lib/storage/shared');
+        const enc = shared.brainEncryptionConfig();
+        const atomicWriteFile = require('../lib/primitives').atomicWriteFile;
+        const writeSeed = (fileName, body) => atomicWriteFile(
+            path.join(brainDir, fileName),
+            enc.enabled ? shared.sealBrainContent(body, enc.key) : body
+        );
         fs.mkdirSync(brainDir, { recursive: true });
-        fs.writeFileSync(path.join(brainDir, 'identity.md'),
+        writeSeed('identity.md',
 `# identity.md
 
 NAME: ${brainName}
@@ -145,13 +158,13 @@ ROLE: Persistent Memory Agent
 - Fresh brain, seeded by "vant start".
 - Replace this file with your own identity as you learn.
 `);
-        fs.writeFileSync(path.join(brainDir, 'goals.md'),
+        writeSeed('goals.md',
 `# goals.md
 
 ## Current
 - (empty) Write what you are working on here.
 `);
-        fs.writeFileSync(path.join(brainDir, 'start.md'),
+        writeSeed('start.md',
 `# start.md
 
 Quick start for agents waking here:
@@ -163,7 +176,7 @@ Quick start for agents waking here:
 
 Full guide: https://docs.creadev.org/vant/getting-started/agent-onboarding
 `);
-        fs.writeFileSync(path.join(brainDir, 'lessons.md'),
+        writeSeed('lessons.md',
 `# lessons.md
 
 ## Learned

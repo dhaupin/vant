@@ -205,6 +205,8 @@ export VANT_STORAGE_ENCRYPT=1
 
 With those two set, the brain writer seals each text file as `vant-enc:v1:` + AES-256-GCM ciphertext (the same envelope `lib/storage/file.js` already used). A file written by the brain writer opens in the file store and vice versa. A read without `VANT_STORAGE_KEY` refuses with `STORAGE_DECRYPT_KEY_REQUIRED`; it never falls back to plaintext. Text files only: images and other binary payloads in the brain tree are left alone, because decrypting them as UTF-8 would corrupt them.
 
+Encryption on is fail-closed for the brain tree. With `VANT_STORAGE_ENCRYPT=1` and a key, a read of a plaintext file in `models/private/<brain>/` or `models/public/<brain>/` through the brain reader or the file store refuses with `STORAGE_BRAIN_PLAINTEXT_MIGRATION_REQUIRED` and names `brain.migrateAtRest()`; it never serves the plaintext. The same posture seals the starter files `vant start` writes when it seeds a fresh brain, and a seed with no key is skipped loudly instead of writing plaintext. Other stores (`models/state.json`, `config`, `audit-rotate`) keep the mixed-store rule: sealed files decrypt and plaintext files still open. Files outside the sealable text set (images and other binary payloads) are skipped by the migration and are not refused.
+
 ### Migrating an existing brain
 
 `brain.migrateAtRest()` seals a tree in place. It is idempotent: a file that is already sealed is decrypted to verify it and left untouched, so a second run seals 0 and never double-encrypts. Each plaintext file is sealed, opened again, compared to the original, and only then atomically replaced. A failure lands in `errors` and makes `ok` false, so a partial migration is never reported as clean.
@@ -214,6 +216,8 @@ const brain = require('./lib/brain');
 const report = brain.migrateAtRest();   // or { root } for a specific tree
 // { scanned, sealed, alreadySealed, verified, skipped, errors, ok }
 ```
+
+Run the migration before reading under encryption-on: a plaintext brain tree refuses reads (`STORAGE_BRAIN_PLAINTEXT_MIGRATION_REQUIRED`) until it is sealed. A brain that reads the public side needs `brain.migrateAtRest({ root: '<models>/public/<brain>' })` too, because the refusal covers both brain roots.
 
 Losing the key is an explicit condition, not a silent one: every sealed file then refuses to open with `STORAGE_DECRYPT_KEY_REQUIRED`, and nothing rewrites it as plaintext. Keep the key outside the brain (a password manager or the OS keychain); the ciphertext does not carry it.
 

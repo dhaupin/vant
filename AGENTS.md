@@ -4386,3 +4386,19 @@ Laws:
 - **Boot always names the sandbox posture.** `canNetwork` comes from the boot scopes, and sync enforces the gate for every configured sandbox; the one remaining gap is untouched standalone library use.
 
 Still open in `docs/security/known-gaps.md`: untouched standalone sandbox default-deny, repository permissions, opt-in encryption at rest, third-party trust, and self-attested model provenance.
+
+## Discovery: 2026-12-27 - known-gap safe fixes + audit wave (T1134-VANT-P8YQX through T1140-VANT-42VTV)
+
+Three safe halves narrowed the remaining known-gaps rows (encryption-at-rest fail-closed when explicitly on, a provenance check plus review clock for new dependencies, and a verified gateway attestation channel for model provenance). Parallel read-only audit agents then found eight verified gaps, all fixed and pinned: the operator-seat allowlist could reach sudo and habitat authority verbs and mint an unrestricted `vant_` token, seat and guest ledgers lowercased brain names, REST POSTs dropped `no-store` on handler-answered routes, `lib/stream.js` gated against three nonexistent exports, `lib/tmp.js`/`lib/shell.js` called a nonexistent `escrow.reserve`, dashboard OTP attempts raced, home status env caps failed open, and `subject`/`erase`/`system healthy` lied with exit 0.
+
+Laws:
+- **An allowlist that includes authority verbs is not a scope.** A seat token that can grant sudo or mint a `vant_` habitat bearer has no bound; remove the verbs and drop `autoGrant` from the MCP escalate handler.
+- **A path segment is the brain name, not a slug.** Lowercasing or stripping dots merges valid distinct brains; validate the canonical name and refuse invalid ones.
+- **A handler that answers for itself still owes the door's headers.** Apply POST `no-store` before dispatch, not after handler return.
+- **Check the export you gate on.** `vaf.validate`, `qos.check`, `escrow.reserve` and `escrow.needsApproval` did not exist, so three stream/tmp/shell gates were dead; wire the real APIs and pin a denial.
+- **Serialize read-modify-write attempt budgets per identity in the isolate.** Concurrent wrong OTP guesses must spend the same budget; state the cross-isolate KV limit honestly.
+- **An exit code is part of the verdict.** Refused `--apply` erasures and unhealthy checks must exit non-zero; a JSON branch that always returns 0 hides the refusal.
+- **Provenance checks and review clocks apply to new dependencies.** Keep the 17-row baseline grandfathered, and say what a presence check does not prove.
+- **When encryption is explicitly on, fail closed on plaintext.** Refuse plaintext brain reads until `brain.migrateAtRest()` runs, and seal starter seeds.
+
+Still open in `docs/security/known-gaps.md`: untouched standalone sandbox default-deny, repository permissions, opt-in encryption at rest (key still not required at boot), third-party trust (no full sigstore verification), and self-attested model provenance when no signing gateway is configured.

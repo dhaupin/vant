@@ -237,13 +237,8 @@ async function withDoor(fn) {
             'object_list', 'object_get', 'object_define', 'object_attach',
             'object_detach', 'object_delete',
             'resolution_status', 'settlements_list', 'vant_habitat_agentContext',
-            'vant_habitat_createWorkspace', 'vant_habitat_setWorkspace',
-            'vant_habitat_addRole', 'vant_habitat_getUserRoles',
-            'vant_habitat_setPolicy', 'vant_habitat_mintToken',
-            'vant_habitat_revokeToken', 'vant_habitat_verifyToken',
-            'vant_habitat_check',
-            'vant_sudo_createTask', 'vant_sudo_grant', 'vant_sudo_revoke',
-            'vant_sudo_escalate', 'vant_sudo_suggest',
+            'vant_habitat_getUserRoles', 'vant_habitat_verifyToken', 'vant_habitat_check',
+            'vant_sudo_suggest',
             'trust_record', 'trust_setRequired', 'lineage_record',
             'governance_decide', 'governance_isAllowed',
             'vant_citations_add', 'vant_resolution_track', 'teams_getOrg',
@@ -251,6 +246,17 @@ async function withDoor(fn) {
             'leisure_autoPursue', 'tempo_status', 'tempo_receipts', 'consciousness_status'
         ].sort();
         assert.deepStrictEqual(operatorSeat.OPERATOR_TOOLS.slice().sort(), expected);
+        // Authority verbs are never seat-allowed: a seat token must not mint a
+        // `vant_` habitat bearer that bypasses the allowlist or widen sudo.
+        for (const t of [
+            'vant_habitat_createWorkspace', 'vant_habitat_setWorkspace',
+            'vant_habitat_addRole', 'vant_habitat_setPolicy',
+            'vant_habitat_mintToken', 'vant_habitat_revokeToken',
+            'vant_sudo_createTask', 'vant_sudo_grant',
+            'vant_sudo_revoke', 'vant_sudo_escalate'
+        ]) {
+            assert.ok(!operatorSeat.OPERATOR_TOOLS.includes(t), t + ' must not be in OPERATOR_TOOLS');
+        }
     });
 
     await check('P2 issue/verify roundtrip, hash at rest, raw token not in ledger', () => {
