@@ -241,6 +241,14 @@
       "class": "not-sensitive",
       "why": "Event emitter and in-process pub/sub with no authority boundary; T1129 only changed the listener bound fallbacks to preserve an explicit 0. Pinned by tests/event.test.js and tests/zero-is-a-value.test.js"
     },
+    "lib/export-bundle.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "PR #836 only adds the gateway attestation fields (attested, attestation.alg/kid) and an honest note to the exported provenance section; no attack surface changed. tests/known-gap-model-provenance.test.js pins that a verified gateway attestation is recorded and a bad claim refuses E_MODEL_PROVENANCE_INVALID, and tests/export-bundle.test.js grades the bundle manifest and verification"
+      }
+    },
     "lib/format.js": {
       "class": "parsing",
       "rows": [
@@ -698,6 +706,22 @@
         "reviewedBy": "agent-safety",
         "at": "2026-12-14",
         "why": "storage seam: no shipped pack names this file. #587 added _assertAgentScope on read/write/delete; tests/agent-isolation.test.js P2/P6 pin the refusal and that the owner bytes are untouched, and tests/audit-round11-storage.test.js grades containment unchanged"
+      }
+    },
+    "lib/storage/shared.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "PR #836 adds the encryption-on brain read gate: requireSealed in unsealBrainContent refuses plaintext brain files with STORAGE_BRAIN_PLAINTEXT_MIGRATION_REQUIRED until brain.migrateAtRest() seals them, while the default plaintext install is unchanged. No shipped pack names this seam; tests/known-gap-encryption-at-rest.test.js pins the refusal, the migration remedy, the binary skip and the default posture, and tests/brain-at-rest.test.js grades the round trip"
+      }
+    },
+    "lib/stream.js": {
+      "class": "authz",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "PR #836 replaces the permissive stream _gate with real vaf.check, QoS RateLimiter (600/min) and escrow approval/checkQuota decisions; no shipped pack names this module. tests/known-gap-door-stream-tmp.test.js pins the stream enqueue refusal on VAF/QoS/escrow, the read path and the 600/min limiter, and tests/stream.test.js grades the queue lifecycle"
       }
     },
     "lib/subject.js": {
