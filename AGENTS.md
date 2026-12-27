@@ -4402,3 +4402,9 @@ Laws:
 - **When encryption is explicitly on, fail closed on plaintext.** Refuse plaintext brain reads until `brain.migrateAtRest()` runs, and seal starter seeds.
 
 Still open in `docs/security/known-gaps.md`: untouched standalone sandbox default-deny, repository permissions, opt-in encryption at rest (key still not required at boot), third-party trust (no full sigstore verification), and self-attested model provenance when no signing gateway is configured.
+
+## Discovery: 2026-12-27 - provider transport User-Agent
+
+A live GitHub read through `GitHubProvider.currentBranch()` returned 403 before the token was read: the shared transport sent no `User-Agent`, and GitHub refuses such requests at the edge. The default now lives in `GitProvider._fetchOnce`, not in one connector, so every provider inherits it and a caller header still wins.
+
+Law: **A required protocol header belongs at the transport, not in each connector.** One provider adding it leaves the next provider with the same 403, and the shared door is the only place that can enforce it for all of them. Pinned in `tests/provider-network.test.js`.
