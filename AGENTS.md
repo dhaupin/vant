@@ -4424,3 +4424,21 @@ Laws:
 - **A CLI success line follows the flush verdict.** Refused saves exit non-zero and never print persisted or next-step success text.
 
 Still open in `docs/security/known-gaps.md`: untouched standalone sandbox default-deny, repository permissions, opt-in encryption at rest (key still not required at boot; `state.json` and `.audit-pruned.json` keep mixed reads), third-party trust (no full Sigstore trust-root verification), and self-attested model provenance when no signing gateway is configured. Stream rows still lack cross-tenant read scoping.
+
+## Discovery: 2026-12-27 - residual and audit wave v5 (T1153-VANT-N4586 through T1161-VANT-4Q21T)
+
+Nine parallel tasks closed the encryption pointer/receipt residual and stream tenant/brain scoping, then fixed verified audit gaps across config, MCP storage, escrow accounting, packs, CLI/release, dashboard and home. Encryption-on now seals the `models/state.json` pointer and `models/audit-rotate/.audit-pruned.json` receipt in `brain.migrateAtRest()`, boot decodes a sealed pointer, `_loadState()` propagates the refusal, prune refuses plaintext or unreadable receipts, and config accessors propagate storage refusals instead of reading as absent or OPEN. Stream rows and manifests carry tenant/brain scope resolved from verified request context; lists/stats hide other scopes and reads, loads, mutations, leases and deletes refuse `RLS_DENIED`, with legacy rows owned by the default tenant. Audit fixes: MCP storage verbs reject symlink escapes; trust, market and Hermes call real VAF object checks; sync reads `canSpend` verdicts and debits budget; sandbox, shell and tmp debit escrow before side effects; nine packs grade handler throws as EXPLOITED instead of skipped; `verify-release --npm --pack` fails when the served tarball check fails; stream read refusals, corrupt audit archives, failed org config saves and prune/clean errors exit 1; dashboard relay requires strict Bearer/resolved seat, KV failures return typed 503 JSON, and sign-out expires every property session; home status adds per-IP budgets and admin lockout, fixed probe error categories, private/loopback target refusal and no redirect following.
+
+Laws:
+- **Seal the boot pointer and prune receipt too.** Closing encryption-on means raw bootstrap and audit readers either decode sealed bytes or refuse plaintext.
+- **A refusal in a config reader must reach the auth decision.** Never convert a storage or encryption refusal into an absent key or an open door.
+- **Lexical containment alone does not contain symlinks.** Reject symlink components before walking, copying, deleting or creating directories.
+- **Check verdict objects and debit the budget.** `canSpend` returns an object, and admission without `recordSpend` is free forever; debit before side effects and roll back on refusal.
+- **A handler throw is EXPLOITED, not skipped.** Pack rows must never grade crashes as absence.
+- **A requested lane that skipped is not verified.** `--npm --pack` fails when the served tarball check fails; a local pack cannot substitute.
+- **A refusal that exits 0 is a lie.** Read refusals, corrupt archives, failed config saves and prune errors set exit 1.
+- **A browser lane is a resolved seat, not a string prefix.** Parse Bearer strictly, require a seat for pod forwarding, and expire every property session on sign-out.
+- **Bound public status doors and fix probe errors.** Add per-IP budgets and lockout, reject private targets and redirects, and never persist raw exception text.
+- **Scope every stream row to tenant and brain.** Record scope on write, enforce it on every read and mutation, and own legacy rows by the default tenant.
+
+Still open: `docs/security/known-gaps.md` rows for untouched standalone sandbox default-deny, repository permissions, opt-in encryption at rest (key still not required at boot), third-party trust (full Sigstore trust-root verification) and self-attested model provenance without a signing gateway; one persisted stream path per brain still keeps different tenants from owning the same stream name in one brain; home status budgets/lockouts are per-isolate until backed by a shared store; the adversarial row gate still reports 104 unclassified `lib/` modules under its baseline ratchet.

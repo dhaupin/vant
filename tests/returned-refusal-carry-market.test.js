@@ -107,9 +107,9 @@ function budget(agent, amount) {
 }
 
 function failVaf() {
-    const real = vaf.validate;
-    vaf.validate = () => ({ valid: false, error: 'pin-invalid' });
-    return () => { vaf.validate = real; };
+    const real = vaf.check;
+    vaf.check = () => { throw new Error('pin-invalid'); };
+    return () => { vaf.check = real; };
 }
 
 function stubIsAllowed(fn) {
@@ -266,12 +266,12 @@ async function main() {
     });
 
     await test('M11: trust.record validation (400) and governance (403) refusals', () => {
-        const realValidate = vaf.validate;
+        const realCheck = vaf.check;
         try {
-            vaf.validate = () => ({ valid: false, error: 'pin-invalid' });
+            vaf.check = () => { throw new Error('pin-invalid'); };
             const r = trust.record('r120-trust-entity-' + Date.now(), 'help', { positive: true }, { agentId: 'r120-trust-agent' });
             assertRefusal(r, 'VALIDATION_FAILED', 400, 'Validation failed: pin-invalid', 'trust.record validation');
-        } finally { vaf.validate = realValidate; }
+        } finally { vaf.check = realCheck; }
         const restore = stubDecideSync(() => ({ allowed: false }));
         try {
             const g = trust.record('r120-trust-entity-' + Date.now(), 'help', { positive: true }, { agentId: 'r120-trust-agent' });

@@ -23,7 +23,7 @@
 
 import {
     MONITOR_DEFAULTS, MONITOR_DEFAULTS_VERSION, ALERT_LEVELS,
-    utcDay, dayBuckets, uptimePct, overallStatus, pickAlert,
+    utcDay, dayBuckets, uptimePct, overallStatus, pickAlert, isBlockedProbeHost,
 } from './status-math.js'
 
 const SWEEP_STALE_SECONDS_DEFAULT = 600
@@ -127,6 +127,25 @@ async function readResponseTextCapped(res, maxBytes) {
     }
 }
 
+function _probeErrorCategory(e, aborted) {
+    const name = String((e && e.name) || '')
+    const code = String((e && (e.code || (e.cause && e.cause.code))) || '').toUpperCase()
+    const message = String((e && (e.reason || e.message)) || '')
+    if (aborted || name === 'AbortError' || name === 'TimeoutError'
+        || ['ETIMEDOUT', 'ESOCKETTIMEDOUT', 'UND_ERR_CONNECT_TIMEOUT'].includes(code)
+        || /timeout|timed out|aborted/i.test(message)) return 'timeout'
+    if (['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'EHOSTUNREACH', 'ENETUNREACH', 'ECONNRESET', 'EPIPE'].includes(code)
+        || /ENOTFOUND|EAI_AGAIN|ECONNREFUSED|EHOSTUNREACH|ENETUNREACH|ECONNRESET/i.test(message)) return 'unreachable'
+    return 'network error'
+}
+
+function _probeTargetRefusal(url) {
+    let parsed = null
+    try { parsed = new URL(url) } catch (e) { return true }
+    return parsed.protocol !== 'https:' || !parsed.hostname || !!parsed.username || !!parsed.password
+        || isBlockedProbeHost(parsed.hostname)
+}
+
 /** One HTTP check of a configured endpoint. Never throws. */
 async function probeEndpoint(endpoint) {
     const started = Date.now()
@@ -144,10 +163,20 @@ async function probeEndpoint(endpoint) {
         let options = {}
         try { options = JSON.parse(endpoint.kind_options || '{}') || {} } catch (e) { options = {} }
 
+        if (_probeTargetRefusal(url)) {
+            return {
+                ok: false,
+                state: 'down',
+                detail: 'url refused (public https target required)',
+                latencyMs: Date.now() - started,
+            }
+        }
         if (kind === 'github-ci') {
             headers.accept = 'application/vnd.github+json'
         }
-        const res = await fetch(url, { method: 'GET', redirect: 'follow', headers, signal: controller.signal })
+        // Manual redirect handling: a redirected probe must never follow a
+        // 3xx to a private or non-https target without another check.
+        const res = await fetch(url, { method: 'GET', redirect: 'manual', headers, signal: controller.signal })
         const latency = Date.now() - started
 
         if (!res.ok) {
@@ -201,7 +230,7 @@ async function probeEndpoint(endpoint) {
         return {
             ok: false,
             state: 'down',
-            detail: String((e && (e.reason || e.message)) || 'fetch failed').slice(0, 160),
+            detail: _probeErrorCategory(e, controller.signal && controller.signal.aborted),
             latencyMs: latency,
         }
     } finally {

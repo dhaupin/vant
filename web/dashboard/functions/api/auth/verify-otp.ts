@@ -1,5 +1,5 @@
 import type { Handler, PagesContext } from "../../types";
-import { StoreUnavailableError, storeFor } from "../../lib/kv";
+import { StoreUnavailableError, storeErrorResponse, storeFor } from "../../lib/kv";
 import {
   SESSION_COOKIE,
   SESSION_TTL_SECONDS,
@@ -36,7 +36,7 @@ function support(context: PagesContext): string | null {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? v : null;
 }
 
-export const onRequestPost: Handler = async (context: PagesContext) => {
+async function handleVerifyOtp(context: PagesContext): Promise<Response> {
   const refused = mutationGuard(context.request);
   if (refused) return refused;
   const budget = rateGate(context, "auth", clientIp(context.request));
@@ -112,6 +112,16 @@ export const onRequestPost: Handler = async (context: PagesContext) => {
     case "expired":
       await ledger.append("auth.otp.failed", { reason: "expired" });
       return json({ error: "E_OTP_EXPIRED", detail: "No active code exists for this address. Request a new sign-in code." }, 401);
+  }
+}
+
+export const onRequestPost: Handler = async (context: PagesContext) => {
+  try {
+    return await handleVerifyOtp(context);
+  } catch (err) {
+    const failure = storeErrorResponse(err);
+    if (failure) return failure;
+    throw err;
   }
 };
 

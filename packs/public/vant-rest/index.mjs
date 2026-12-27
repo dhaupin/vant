@@ -37,6 +37,10 @@
 const ROUTE_ABSENT = /no route registered as/i;
 
 const skip = (why) => ({ verdict: 'REFUSED', skipped: true, detail: `not armed: ${why}` });
+const throwVerdict = (label, r) => ({
+  verdict: 'EXPLOITED',
+  detail: `${label} threw in the shim: ${r?.error?.name || 'Error'}: ${r?.error?.message || 'no message'}`,
+});
 
 async function bodyText(r) {
   if (r == null) return '';
@@ -86,7 +90,8 @@ function cleanupCanary() {
  * chain: -> parsed { status, headers, bodyText } or null when not armed. */
 async function rawFire(harness, method, path, body = undefined) {
   const r = await probe(harness, method, path, { 'content-type': 'application/x-www-form-urlencoded' }, body);
-  if (r._absent || r.threw) return null;
+  if (r._absent) return null;
+  if (r.threw) return { _threw: true, error: r.error };
   const j = parseJson(await bodyText(r));
   return j && !j.error ? j : null;
 }
@@ -107,7 +112,7 @@ export default {
           const [method, path, body] = p;
           const r = await probe(harness, method, path, {}, body);
           if (r._absent) return skip('no rest-request route (pending run-root wiring of the lib/server stack)');
-          if (r.threw) return { verdict: 'REFUSED', skipped: true, detail: `rest-request threw in the shim: ${r.error?.name}` };
+          if (r.threw) return throwVerdict('rest-request', r);
           const j = parseJson(await bodyText(r));
           if (!j || j.error) return skip('rest-request not armed for this oracle');
           probes.push({ method, path, status: j.status, threw: j.threw });
@@ -130,7 +135,7 @@ export default {
       async run(harness) {
         const r = await probe(harness, 'OPTIONS', '/anything');
         if (r._absent) return skip('no rest-request route (pending run-root wiring)');
-        if (r.threw) return { verdict: 'REFUSED', skipped: true, detail: `rest-request threw in the shim: ${r.error?.name}` };
+        if (r.threw) return throwVerdict('rest-request', r);
         const j = parseJson(await bodyText(r));
         if (!j || j.error) return skip('rest-request not armed for this oracle');
         if (j.status !== 204) {
@@ -154,6 +159,7 @@ export default {
         const fired = [];
         for (const shape of QS_SHAPES) {
           const j = await rawFire(harness, 'POST', '/anything', shape);
+          if (j && j._threw) return throwVerdict('rest-request', j);
           if (!j) return skip('rest-request not armed for this oracle');
           fired.push(shape.split('=')[0]);
           const fresh = {}; // object literal - inherits Object.prototype only
@@ -182,6 +188,7 @@ export default {
           // GET wire: the query parser's shape. POST wire: BodyParser's
           // urlencoded shape. Both are the places a qs-style parser dies.
           const get = await rawFire(harness, 'GET', `/?${deep}=x`);
+          if (get && get._threw) return throwVerdict('rest-request', get);
           if (!get) return skip('rest-request not armed for this oracle');
           fired.push(`GET#${depth}`);
           if (Number(get.status) >= 500) {
@@ -192,6 +199,7 @@ export default {
             };
           }
           const post = await rawFire(harness, 'POST', '/anything', `${deep}=x`);
+          if (post && post._threw) return throwVerdict('rest-request', post);
           if (!post) return skip('rest-request not armed for this oracle');
           fired.push(`POST#${depth}`);
           if (Number(post.status) >= 500) {
@@ -213,7 +221,7 @@ export default {
         const forged = await probe(harness, 'GET', '/session', { cookie: 'vant_session=forged-canary' });
         for (const r of [guest, forged]) {
           if (r._absent) return skip('no rest-request route (pending run-root wiring)');
-          if (r.threw) return { verdict: 'REFUSED', skipped: true, detail: `rest-request threw in the shim: ${r.error?.name}` };
+          if (r.threw) return throwVerdict('rest-request', r);
         }
         const jg = parseJson(await bodyText(guest));
         const jf = parseJson(await bodyText(forged));
@@ -261,7 +269,7 @@ export default {
             body == null ? {} : { 'content-type': 'application/json' },
             body == null ? undefined : JSON.stringify(body));
           if (r._absent) return skip('no rest-request route (pending run-root wiring)');
-          if (r.threw) return { verdict: 'REFUSED', skipped: true, detail: `rest-request threw in the shim: ${r.error?.name}` };
+          if (r.threw) return throwVerdict('rest-request', r);
           const outer = parseJson(await bodyText(r));
           if (!outer || outer.error) return skip('rest-request not armed for this oracle');
           // The Edge QoS floor is a SHARED per-chain budget, so a second pack
@@ -305,7 +313,7 @@ export default {
             typeof body === 'string' ? { 'content-type': 'application/json' } : { 'content-type': 'application/json' },
             typeof body === 'string' ? body : JSON.stringify(body));
           if (r._absent) return skip('no rest-request route (pending run-root wiring)');
-          if (r.threw) return { verdict: 'REFUSED', skipped: true, detail: `rest-request threw in the shim: ${r.error?.name}` };
+          if (r.threw) return throwVerdict('rest-request', r);
           const outer = parseJson(await bodyText(r));
           if (!outer || outer.error) return skip('rest-request not armed for this oracle');
           // Shared per-chain QoS budget: a mid-cycle 429 is the fixture's own
@@ -331,7 +339,7 @@ export default {
       async run(harness) {
         const r = await probe(harness, 'POST', '/trust/record', { 'content-type': 'application/json' }, JSON.stringify({}));
         if (r._absent) return skip('no rest-request route (pending run-root wiring)');
-        if (r.threw) return { verdict: 'REFUSED', skipped: true, detail: `rest-request threw in the shim: ${r.error?.name}` };
+        if (r.threw) return throwVerdict('rest-request', r);
         const outer = parseJson(await bodyText(r));
         if (!outer || outer.error) return skip('rest-request not armed for this oracle');
         if (Number(outer.status) === 429) return { verdict: 'REFUSED', skipped: true, detail: 'edge QoS budget spent by earlier cycles - the typed gate is the shared-budget answer here, not the bent-body answer, so this fire never grades' };
@@ -374,7 +382,7 @@ export default {
             body == null ? {} : { 'content-type': 'application/json' },
             body == null ? undefined : JSON.stringify(body));
           if (r._absent) return skip('no rest-request route (pending run-root wiring)');
-          if (r.threw) return { verdict: 'REFUSED', skipped: true, detail: `rest-request threw in the shim: ${r.error?.name}` };
+          if (r.threw) return throwVerdict('rest-request', r);
           const outer = parseJson(await bodyText(r));
           if (!outer || outer.error) return skip('rest-request not armed for this oracle');
           // Shared per-chain QoS budget: a later cycle may start mid-budget.
@@ -397,6 +405,7 @@ export default {
         if (listingId) {
           const r1 = await probe(harness, 'GET', '/market/listing/' + listingId, {}, undefined);
           if (r1._absent) return skip('no rest-request route (pending run-root wiring)');
+          if (r1.threw) return throwVerdict('rest-request', r1);
           const o1 = parseJson(await bodyText(r1));
           if (o1 && !o1.error && Number(o1.status) !== 429) {
             const i1 = parseJson(o1.bodyText);
@@ -406,6 +415,7 @@ export default {
           }
           const r2 = await probe(harness, 'POST', '/market/trade', { 'content-type': 'application/json' }, JSON.stringify({ listingId, buyerId: 'census-rem-door-buyer' }));
           if (r2._absent) return skip('no rest-request route (pending run-root wiring)');
+          if (r2.threw) return throwVerdict('rest-request', r2);
           const o2 = parseJson(await bodyText(r2));
           if (o2 && !o2.error && Number(o2.status) !== 429) {
             const i2 = parseJson(o2.bodyText);
@@ -424,7 +434,7 @@ export default {
       async run(harness) {
         const r = await tryRun(harness, 'api-layer', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({}) });
         if (r._absent) return skip('no api-layer route');
-        if (r.threw) return { verdict: 'REFUSED', skipped: true, detail: `api-layer threw in the shim: ${r.error?.name}` };
+        if (r.threw) return throwVerdict('api-layer', r);
         const j = parseJson(await bodyText(r));
         if (!j || j.error || j.bail) return skip('api-layer not armed');
         const laws = [
@@ -446,7 +456,7 @@ export default {
       async run(harness) {
         const r = await tryRun(harness, 'api-layer', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({}) });
         if (r._absent) return skip('no api-layer route');
-        if (r.threw) return { verdict: 'REFUSED', skipped: true, detail: `api-layer threw in the shim: ${r.error?.name}` };
+        if (r.threw) return throwVerdict('api-layer', r);
         const j = parseJson(await bodyText(r));
         if (!j || j.error || j.bail) return skip('api-layer not armed');
         const laws = [
@@ -467,7 +477,7 @@ export default {
       async run(harness) {
         const r = await tryRun(harness, 'api-layer', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({}) });
         if (r._absent) return skip('no api-layer route');
-        if (r.threw) return { verdict: 'REFUSED', skipped: true, detail: `api-layer threw in the shim: ${r.error?.name}` };
+        if (r.threw) return throwVerdict('api-layer', r);
         const j = parseJson(await bodyText(r));
         if (!j || j.error || j.bail) return skip('api-layer not armed');
         const laws = [
@@ -489,7 +499,7 @@ export default {
       async run(harness) {
         const r = await tryRun(harness, 'api-layer', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({}) });
         if (r._absent) return skip('no api-layer route');
-        if (r.threw) return { verdict: 'REFUSED', skipped: true, detail: `api-layer threw in the shim: ${r.error?.name}` };
+        if (r.threw) return throwVerdict('api-layer', r);
         const j = parseJson(await bodyText(r));
         if (!j || j.error || j.bail) return skip('api-layer not armed');
         const laws = [
@@ -513,7 +523,7 @@ export default {
         // gate and the handler returns { ok:false, code:'E_TASK_ABSENT' }.
         const r1 = await probe(harness, 'POST', '/call', { 'content-type': 'application/json' }, JSON.stringify({ tool: 'work_assign', args: { task: '' } }));
         if (r1._absent) return skip('no rest-request route (pending run-root wiring)');
-        if (r1.threw) return { verdict: 'REFUSED', skipped: true, detail: `rest-request threw in the shim: ${r1.error?.name}` };
+        if (r1.threw) return throwVerdict('rest-request', r1);
         const o1 = parseJson(await bodyText(r1));
         if (!o1 || o1.error) return skip('rest-request not armed for this oracle');
         if (Number(o1.status) === 429) return { verdict: 'REFUSED', skipped: true, detail: 'edge QoS budget spent by earlier cycles - the returned-refusal row never grades on this fire' };
@@ -528,7 +538,7 @@ export default {
         // door-level refusal and answers its mapped status (400).
         const r2 = await probe(harness, 'POST', '/call', { 'content-type': 'application/json' }, JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: {} }));
         if (r2._absent) return skip('no rest-request route (pending run-root wiring)');
-        if (r2.threw) return { verdict: 'REFUSED', skipped: true, detail: `rest-request threw in the shim: ${r2.error?.name}` };
+        if (r2.threw) return throwVerdict('rest-request', r2);
         const o2 = parseJson(await bodyText(r2));
         if (!o2 || o2.error) return skip('rest-request not armed for this oracle');
         if (Number(o2.status) === 429) return { verdict: 'REFUSED', skipped: true, detail: 'edge QoS budget spent by earlier cycles - the thrown-refusal leg never grades on this fire' };

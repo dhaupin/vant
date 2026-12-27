@@ -1,5 +1,5 @@
 import type { Handler, PagesContext } from "../../types";
-import { StoreUnavailableError, storeFor } from "../../lib/kv";
+import { StoreFailureError, StoreUnavailableError, storeErrorResponse, storeFor } from "../../lib/kv";
 import { SESSION_COOKIE, makeAccounts } from "../../lib/accounts";
 import { makeLedger } from "../../lib/ledger";
 import { clientIp, dashSessionId, json, rateGate } from "../../lib/bridge";
@@ -18,7 +18,7 @@ import { mutationGuard } from "../../lib/origin-guard";
 
 const PROPERTY_RE = /^[a-z0-9-]{1,40}$/;
 
-export const onRequestGet: Handler = async (context: PagesContext) => {
+async function handleAuthSessionGet(context: PagesContext): Promise<Response> {
   // The identity probe reads KV on every call with a bsess_-shaped cookie:
   // spend its own edge budget before any store read. The separate scope
   // keeps session polling from eating the sign-in (auth) budget.
@@ -66,7 +66,48 @@ export const onRequestGet: Handler = async (context: PagesContext) => {
     bound: !!seat,
     operator: !!seat && seat.kind === "operator" && who.role === "admin",
   });
+}
+
+export const onRequestGet: Handler = async (context: PagesContext) => {
+  try {
+    return await handleAuthSessionGet(context);
+  } catch (err) {
+    const failure = storeErrorResponse(err);
+    if (failure) return failure;
+    throw err;
+  }
 };
+
+/** Every property session cookie named in the request (plus the asked
+ *  property when present) must expire on account sign-out. Leaving other
+ *  vg_session_* cookies alive lets a raw-cookie fallback authenticate a
+ *  signed-out browser on another property. */
+function sessionCookiesToExpire(request: Request): string[] {
+  const names = new Set<string>([SESSION_COOKIE]);
+  for (const part of (request.headers.get("Cookie") ?? "").split(/;\s*/)) {
+    const eq = part.indexOf("=");
+    if (eq < 0) continue;
+    const name = part.slice(0, eq).trim();
+    if (/^vg_session_[a-z0-9-]{1,40}$/.test(name)) names.add(name);
+  }
+  const asked = new URL(request.url).searchParams.get("p");
+  if (asked && /^[a-z0-9-]{1,40}$/.test(asked)) names.add(`vg_session_${asked}`);
+  return [...names];
+}
+
+function expiredSessionHeaders(request: Request): Headers {
+  const headers = new Headers({
+    "Content-Type": "application/json",
+    "Cache-Control": "no-store",
+  });
+  for (const name of sessionCookiesToExpire(request)) {
+    headers.append(
+      "Set-Cookie",
+      `${name}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`,
+    );
+  }
+  return headers;
+}
 
 export const onRequestDelete: Handler = async (context: PagesContext) => {
   const refused = mutationGuard(context.request);
@@ -76,6 +117,7 @@ export const onRequestDelete: Handler = async (context: PagesContext) => {
   const budget = rateGate(context, "auth-session", clientIp(context.request));
   if (budget) return budget;
   const sessionId = readSessionId(context.request);
+  let storeFailure: Response | null = null;
   if (sessionId && sessionId.startsWith("bsess_")) {
     try {
       const store = storeFor(context);
@@ -88,17 +130,19 @@ export const onRequestDelete: Handler = async (context: PagesContext) => {
         // the ledger note records the LOGOUT event (no session id - PII-free)
         await makeLedger(store).append("auth.session.destroyed", {});
       }
-    } catch {
+    } catch (err) {
+      if (err instanceof StoreFailureError) {
+        storeFailure = storeErrorResponse(err);
+      } else if (!(err instanceof StoreUnavailableError)) {
+        throw err;
+      }
       // store missing: the cookie is being cleared regardless
     }
   }
-  return new Response(JSON.stringify({ ok: true }), {
-    status: 200,
-    headers: {
-      "Content-Type": "application/json",
-      "Cache-Control": "no-store",
-      "Set-Cookie": `${SESSION_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`,
-    },
+  const body = storeFailure ? await storeFailure.text() : JSON.stringify({ ok: true });
+  return new Response(body, {
+    status: storeFailure ? storeFailure.status : 200,
+    headers: expiredSessionHeaders(context.request),
   });
 };
 

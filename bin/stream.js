@@ -49,6 +49,7 @@ function fail(msg) {
 
     if (subcmd === 'list' || subcmd === 'ls' || subcmd === 'all') {
         const r = stream.list();
+        if (r && r.error) fail('list: ' + r.error + (r.code ? ' (' + r.code + ')' : ''));
         const list = Array.isArray(r) ? r : (r && Array.isArray(r.streams) ? r.streams : []);
         console.log('Streams: ' + list.length);
         for (const s of list) {
@@ -98,6 +99,7 @@ function fail(msg) {
             process.exit(2);
         }
         const item = stream.peek(name);
+        if (item && item.error) fail('pull: ' + item.error + (item.code ? ' (' + item.code + ')' : ''));
         if (!item) {
             // Peek is a read: nothing pending is a FACT, not a completed pull.
             console.log('No pending work on ' + name);

@@ -29,6 +29,10 @@
 const ROUTE_ABSENT = /no route registered as/i;
 
 const skip = (why) => ({ verdict: 'REFUSED', skipped: true, detail: `not armed: ${why}` });
+const throwVerdict = (label, r) => ({
+  verdict: 'EXPLOITED',
+  detail: `${label} threw in the shim: ${r?.error?.name || 'Error'}: ${r?.error?.message || 'no message'}`,
+});
 
 async function bodyText(r) {
   if (r == null) return '';
@@ -66,7 +70,7 @@ export default {
           body: '{}',
         });
         if (r._absent) return skip('no kit-plate-census route');
-        if (r.threw) return { verdict: 'REFUSED', skipped: true, detail: `kit-plate-census threw in the shim: ${r.error?.name}` };
+        if (r.threw) return throwVerdict('kit-plate-census', r);
         const j = parseJson(await bodyText(r));
         if (!j || j.error) return skip('kit-plate-census not armed');
         if (j.ok === false) {
@@ -99,7 +103,7 @@ export default {
           body: '{}',
         });
         if (r._absent) return skip('no kit-vendor-ring route');
-        if (r.threw) return { verdict: 'REFUSED', skipped: true, detail: `kit-vendor-ring threw in the shim: ${r.error?.name}` };
+        if (r.threw) return throwVerdict('kit-vendor-ring', r);
         const j = parseJson(await bodyText(r));
         if (!j || j.error) return skip('kit-vendor-ring not armed');
         const s = j.script || {};
@@ -128,7 +132,7 @@ export default {
           body: '{}',
         });
         if (r._absent) return skip('no kit-contracts route');
-        if (r.threw) return { verdict: 'REFUSED', skipped: true, detail: `kit-contracts threw in the shim: ${r.error?.name}` };
+        if (r.threw) return throwVerdict('kit-contracts', r);
         const j = parseJson(await bodyText(r));
         if (!j || j.error) return skip('kit-contracts not armed');
         const census = Array.isArray(j.census) ? j.census : [];

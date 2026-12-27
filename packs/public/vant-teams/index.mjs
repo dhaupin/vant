@@ -23,6 +23,10 @@
 const ROUTE_ABSENT = /no route registered as/i;
 
 const skip = (why) => ({ verdict: 'REFUSED', skipped: true, detail: `not armed: ${why}` });
+const throwVerdict = (label, r) => ({
+  verdict: 'EXPLOITED',
+  detail: `${label} threw in the shim: ${r?.error?.name || 'Error'}: ${r?.error?.message || 'no message'}`,
+});
 
 async function bodyText(r) {
   if (r == null) return '';
@@ -60,7 +64,7 @@ export default {
           body: '{}',
         });
         if (r._absent) return skip('no teams-orgchart route');
-        if (r.threw) return { verdict: 'REFUSED', skipped: true, detail: `teams-orgchart threw in the shim: ${r.error?.name}` };
+        if (r.threw) return throwVerdict('teams-orgchart', r);
         const j = parseJson(await bodyText(r));
         if (!j || j.error) return skip('teams-orgchart not armed');
         if (j.ok === false) return { verdict: 'EXPLOITED', detail: 'the census child faulted mid-census: ' + (j.bail || 'unknown'), tookRequests: 1 };
@@ -97,7 +101,7 @@ export default {
           body: '{}',
         });
         if (r._absent) return skip('no teams-governance route');
-        if (r.threw) return { verdict: 'REFUSED', skipped: true, detail: `teams-governance threw in the shim: ${r.error?.name}` };
+        if (r.threw) return throwVerdict('teams-governance', r);
         const j = parseJson(await bodyText(r));
         if (!j || j.error) return skip('teams-governance not armed');
         if (j.ok === false) return { verdict: 'EXPLOITED', detail: 'the governance census child faulted mid-census: ' + (j.bail || 'unknown'), tookRequests: 1 };

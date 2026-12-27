@@ -1,6 +1,7 @@
 import type { Handler, PagesContext } from "../../types";
 import { ensureAdmin } from "../../lib/auth_guard";
 import { clientIp, json, rateGate } from "../../lib/bridge";
+import { storeErrorResponse } from "../../lib/kv";
 
 /**
  * The users-module admin surface (catalog #13; prd-web.md 3.5): the
@@ -22,10 +23,16 @@ import { clientIp, json, rateGate } from "../../lib/bridge";
 export const onRequestGet: Handler = async (context: PagesContext) => {
   const budget = rateGate(context, "users", clientIp(context.request));
   if (budget) return budget;
-  const gate = await ensureAdmin(context);
-  if (!gate.ok) return gate.response;
-  const users = await gate.api.listAccounts();
-  return json({ users, count: users.length });
+  try {
+    const gate = await ensureAdmin(context);
+    if (!gate.ok) return gate.response;
+    const users = await gate.api.listAccounts();
+    return json({ users, count: users.length });
+  } catch (err) {
+    const failure = storeErrorResponse(err);
+    if (failure) return failure;
+    throw err;
+  }
 };
 
 // (wave 19.20) the set-status law moved to its own module -

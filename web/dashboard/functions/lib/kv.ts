@@ -36,6 +36,18 @@ export class StoreFailureError extends StoreUnavailableError {
   }
 }
 
+/** One typed 503 JSON shape for every configured/missing KV failure. Route
+ *  handlers map store errors through this helper so a failing KV get/list/put
+ *  never escapes as an unhandled rejection or a bare HTML 500. */
+export function storeErrorResponse(error: unknown): Response | null {
+  if (!(error instanceof StoreUnavailableError)) return null;
+  const code = error instanceof StoreFailureError ? "E_STORE_FAILURE" : "E_STORE_UNCONFIGURED";
+  return new Response(JSON.stringify({ error: code, detail: error.message }), {
+    status: 503,
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+  });
+}
+
 export interface KVStore {
   get(key: string): Promise<string | null>;
   put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;

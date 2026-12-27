@@ -154,9 +154,10 @@ const intakeSource = fs.readFileSync(
     path.join(ROOT, 'web/dashboard/functions/api/r/relay.ts'), 'utf8').replace(/\/\/.*$/gm, '');
 ok('7a. the intake carries the browser lane (Bearer vguest_ intent, no HMAC)',
     intakeSource.includes('browserLane')
-    && intakeSource.includes('bearer.startsWith("vguest_")')
+    && intakeSource.includes('parseBearerHeader')
+    && intakeSource.includes('isBrowserSeatToken(relayToken)')
     && intakeSource.includes('headers.get(SIGNATURE_HEADER) === null'),
-    'the pass-237 lane: intent rides the bridge, credentials never enter the envelope');
+    'the pass-237 lane: strict Bearer parsing plus a resolved seat rides the bridge, credentials never enter the envelope');
 ok('7b. the relay lane still demands the HMAC gate',
     intakeSource.includes('signatureVerdictOk')
     && intakeSource.includes('!browserLane')

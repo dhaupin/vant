@@ -303,7 +303,9 @@ async function main() {
             if (saved) {
                 console.log('  persisted to brain config (' + brain + ') — fresh processes inherit it');
             } else {
-                console.log('  ⚠ could not persist (brain config write failed) — this process only');
+                console.error('  \u2717 could not persist brain config (' + brain + ') — refusing to claim fresh-process persistence');
+                exitAfterFlush(1);
+                return;
             }
         } else {
             console.log('  session-only (--session-only): not persisted');

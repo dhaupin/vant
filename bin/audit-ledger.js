@@ -55,8 +55,22 @@ try {
     const jsonOut = args.includes('--json');
 
     if (fileArg || wantAll) {
-        const { entries, total } = audit.readArchive(fileArg, { action, limit });
-        console.log(JSON.stringify({ file: fileArg || null, total, returned: entries.length, entries }, null, 2));
+        const { entries, total, skipped, complete } = audit.readArchive(fileArg, { action, limit });
+        const skippedRows = Array.isArray(skipped) ? skipped : [];
+        const isComplete = complete !== false && skippedRows.length === 0;
+        console.log(JSON.stringify({
+            file: fileArg || null,
+            total,
+            returned: entries.length,
+            complete: isComplete,
+            skipped: skippedRows,
+            entries
+        }, null, 2));
+        if (!isComplete) {
+            const names = skippedRows.map((s) => (s && (s.file || s.error)) || String(s)).filter(Boolean);
+            console.error('audit-ledger: unreadable archive(s): ' + (names.join(', ') || 'incomplete read'));
+            process.exit(1);
+        }
         process.exit(0);
     }
 

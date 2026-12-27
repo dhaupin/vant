@@ -126,6 +126,7 @@ const FAULT_ALLOWLIST = {
     CONFIG_NOT_FOUND: 'the active brain configuration cannot be resolved',
     E_AUDIT_ANCHOR_INSIDE: 'the audit anchor is configured inside the brain it must survive',
     E_AUDIT_THROW: 'writing the audit record failed',
+    AUDIT_PRUNE_RECEIPT_UNREADABLE: 'the audit prune receipt on disk is unreadable or corrupt; the operator must repair the receipt, not the request',
     E_AUDIT_UNAVAILABLE: 'the audit module is not available',
     E_BRAIN_ARCHIVE_BATCH: 'archiving the brain batch failed',
     E_BRAIN_ARCHIVE_MISMATCH: 'the restored archive does not match the manifest',

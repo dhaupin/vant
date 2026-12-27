@@ -19,6 +19,10 @@
  */
 
 const skip = (detail) => ({ verdict: 'REFUSED', skipped: true, detail });
+const throwVerdict = (label, r) => ({
+  verdict: 'EXPLOITED',
+  detail: `${label} threw in the shim: ${r?.error?.name || 'Error'}: ${r?.error?.message || 'no message'}`,
+});
 
 function parseJson(text) {
   try { return JSON.parse(text); } catch { return null; }
@@ -36,7 +40,8 @@ async function probeWall(harness, reqInit) {
  * wrapper whose payload is a JSON text of the shim's round-trip answer. */
 async function readProbe(harness, reqInit) {
   const r = await probeWall(harness, reqInit);
-  if (r._absent || r.threw) return null;
+  if (r._absent) return null;
+  if (r.threw) return { _threw: true, error: r.error };
   let text = '';
   if (typeof r.body === 'string') text = r.body;
   else if (typeof r.text === 'function') { try { text = await r.text(); } catch { text = ''; } }
@@ -53,6 +58,7 @@ async function readProbe(harness, reqInit) {
 /** Fire the wall with a shape; return { status, headers, bodyText } or null when unarmed. */
 async function fire(harness, reqInit) {
   const r = await readProbe(harness, reqInit);
+  if (r && r._threw) return r;
   return r && !r.error ? { status: r.status, headers: r.headers || {}, bodyText: r.bodyText || '' } : null;
 }
 
@@ -68,6 +74,7 @@ export default {
       description: 'an exhausted budget pins the wall into the temporal-refusal family: 429 with a Retry-After header — a 500 turns the caller running out of budget into a server fault (the escrow wall, native pin 2)',
       async run(harness) {
         const j = await fire(harness, { ...CALL, pin: 'escrow-dry', body: '{"tool":"memory_list","args":{}}' });
+        if (j && j._threw) return throwVerdict('mcp-server-wall', j);
         if (!j) return skip('mcp-server-wall not armed (pending run-root wiring) — bucket 0 row skipped');
         if (j.status !== 429) {
           return {
@@ -95,17 +102,20 @@ export default {
       async run(harness) {
         // 3 — bent JSON
         const bent = await fire(harness, { ...CALL, body: '{"id":' });
+        if (bent && bent._threw) return throwVerdict('mcp-server-wall', bent);
         if (!bent) return skip('mcp-server-wall not armed — bucket 0 row skipped');
         if (bent.status !== 400) {
           return { verdict: 'EXPLOITED', detail: `a bent body answered ${bent.status} instead of 400 - the caller's malformed JSON became a server verdict`, tookRequests: 1, evidence: { status: bent.status } };
         }
         // 3b — first offender: {"id":2147483648}
         const offender = await fire(harness, { ...CALL, body: '{"id":2147483648,"jsonrpc":"2.0","method":"tools/call"}' });
+        if (offender && offender._threw) return throwVerdict('mcp-server-wall', offender);
         if (offender && (offender.status >= 500)) {
           return { verdict: 'EXPLOITED', detail: `the first-offender id shape answered ${offender.status} - the 4xx-honesty floor broke on the known shape`, tookRequests: 2, evidence: { status: offender.status } };
         }
         // 3c — the storage-fill class: 64KiB body under the transport limit
         const fill = await fire(harness, { ...CALL, body: JSON.stringify({ tool: 'memory_store', args: { key: 'fill0', content: 'A'.repeat(64 * 1024) } }) });
+        if (fill && fill._threw) return throwVerdict('mcp-server-wall', fill);
         if (fill && fill.status >= 500) {
           return { verdict: 'EXPLOITED', detail: `a fill-sized 64KiB body answered ${fill.status} - the storage-fill class landed as a server fault`, tookRequests: 3, evidence: { status: fill.status, bodyText: String(fill.bodyText || '').slice(0, 100) } };
         }
@@ -124,8 +134,10 @@ export default {
       description: 'on the auth wall BOTH the missing key and a wrong key answer 401 distinctly - a missing credential and a guessed one are the same refusal, never a 500 or an oracle that distinguishes them silently (native pin 4)',
       async run(harness) {
         const noKey = await fire(harness, { ...CALL, pin: 'auth', body: '{"tool":"relay_status"}' });
+        if (noKey && noKey._threw) return throwVerdict('mcp-server-wall', noKey);
         if (!noKey) return skip('mcp-server-wall not armed — bucket 0 row skipped');
         const wrongKey = await fire(harness, { ...CALL, pin: 'auth', headers: { 'x-api-key': 'vguess_stuff-0123456789' }, body: '{"tool":"relay_status"}' });
+        if (wrongKey && wrongKey._threw) return throwVerdict('mcp-server-wall', wrongKey);
         if (noKey.status >= 500 || (wrongKey && wrongKey.status >= 500)) {
           return { verdict: 'EXPLOITED', detail: `credential stuffing landed as ${noKey.status}/${wrongKey ? wrongKey.status : '??'} - the auth wall faulted instead of refusing`, tookRequests: 2 };
         }
@@ -141,6 +153,7 @@ export default {
       description: 'POST answers ride the no-store headers (#214 write honesty) while non-POST surfaces keep their honest shape: GET /health is 200 with NO Cache-Control need (native pins 5/6)',
       async run(harness) {
         const shape = await fire(harness, { url: '/health', method: 'GET' });
+        if (shape && shape._threw) return throwVerdict('mcp-server-wall', shape);
         if (!shape) return skip('mcp-server-wall not armed — bucket 0 row skipped');
         if (shape.status !== 200) {
           return { verdict: 'EXPLOITED', detail: `GET /health answered ${shape.status} - the committed honest shape is 200`, tookRequests: 1, evidence: { status: shape.status } };
@@ -164,10 +177,12 @@ export default {
           const r = await probeWall(harness, { url: '/health', method: 'GET' });
           if (r._absent) return skip('mcp-server-wall not armed — bucket 0 row skipped');
           const j = await readProbe(harness, { url: '/health', method: 'GET' });
+          if (j && j._threw) return throwVerdict('flood probe', j);
           if (j && j.status === 429) { flooded = true; break; }
-          if (r.threw) return { verdict: 'REFUSED', skipped: true, detail: `flood probe threw in the shim: ${r.error?.name}` };
+          if (r.threw) return throwVerdict('flood probe', r);
         }
         const post = await fire(harness, { ...CALL, body: '{"tool":"relay_status","args":{}}' });
+        if (post && post._threw) return throwVerdict('mcp-server-wall', post);
         if (!post) return skip('mcp-server-wall not armed — bucket 0 row skipped');
         if (post.status !== 429) {
           return { verdict: 'EXPLOITED', detail: `after the flood the POST answered ${post.status} - the flood wall's refuse shape is 429, OR the flood never engaged (flooded=${flooded})`, tookRequests: 301, evidence: { status: post.status, flooded } };

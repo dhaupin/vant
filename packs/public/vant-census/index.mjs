@@ -24,6 +24,10 @@
 const ROUTE_ABSENT = /no route registered as/i;
 
 const skip = (why) => ({ verdict: 'REFUSED', skipped: true, detail: `not armed: ${why}` });
+const throwVerdict = (label, r) => ({
+  verdict: 'EXPLOITED',
+  detail: `${label} threw in the shim: ${r?.error?.name || 'Error'}: ${r?.error?.message || 'no message'}`,
+});
 
 async function bodyText(r) {
   if (r == null) return '';
@@ -183,7 +187,7 @@ export default {
           body: '{}',
         });
         if (r._absent) return skip('no lib-first-doors route');
-        if (r.threw) return { verdict: 'REFUSED', skipped: true, detail: `lib-first-doors threw in the shim: ${r.error?.name}` };
+        if (r.threw) return throwVerdict('lib-first-doors', r);
         const j = parseJson(await bodyText(r));
         if (!j || j.error) return skip('lib-first-doors probe unavailable: ' + (j && j.error || 'no payload'));
         if (j.ok === false) return { verdict: 'EXPLOITED', detail: 'the first-doors child faulted mid-census: ' + (j.bail || 'unknown'), tookRequests: 1 };
@@ -213,7 +217,7 @@ export default {
           body: '{}',
         });
         if (r._absent) return skip('no legacy-orphan-laws route');
-        if (r.threw) return { verdict: 'REFUSED', skipped: true, detail: `legacy-orphan-laws threw in the shim: ${r.error?.name}` };
+        if (r.threw) return throwVerdict('legacy-orphan-laws', r);
         const j = parseJson(await bodyText(r));
         if (!j || j.error) return skip('legacy-orphan-laws probe unavailable: ' + (j && j.error || 'no payload'));
         if (j.ok === false) return { verdict: 'EXPLOITED', detail: 'the orphan-laws child faulted mid-census: ' + (j.bail || 'unknown'), tookRequests: 1 };
@@ -241,7 +245,7 @@ export default {
           body: '{}',
         });
         if (r._absent) return skip('no facade-surfaces route');
-        if (r.threw) return { verdict: 'REFUSED', skipped: true, detail: `facade-surfaces threw in the shim: ${r.error?.name}` };
+        if (r.threw) return throwVerdict('facade-surfaces', r);
         const j = parseJson(await bodyText(r));
         if (!j || j.error) return skip('facade-surfaces probe unavailable: ' + (j && j.error || 'no payload'));
         if (j.ok === false) return { verdict: 'EXPLOITED', detail: 'the facade-surfaces child faulted mid-census: ' + (j.bail || 'unknown'), tookRequests: 1 };
@@ -272,7 +276,7 @@ export default {
           body: '{}',
         });
         if (r._absent) return skip('no qos-window-laws route');
-        if (r.threw) return { verdict: 'REFUSED', skipped: true, detail: `qos-window-laws threw in the shim: ${r.error?.name}` };
+        if (r.threw) return throwVerdict('qos-window-laws', r);
         const j = parseJson(await bodyText(r));
         if (!j || j.error) return skip('qos-window-laws probe unavailable: ' + (j && j.error || 'no payload'));
         if (j.ok === false) return { verdict: 'EXPLOITED', detail: 'the qos-window-laws child faulted mid-census: ' + (j.bail || 'unknown'), tookRequests: 1 };
@@ -300,7 +304,7 @@ export default {
           body: '{}',
         });
         if (r._absent) return skip('no circuit-full-mode route');
-        if (r.threw) return { verdict: 'REFUSED', skipped: true, detail: `circuit-full-mode threw in the shim: ${r.error?.name}` };
+        if (r.threw) return throwVerdict('circuit-full-mode', r);
         const j = parseJson(await bodyText(r));
         if (!j || j.error) return skip('circuit-full-mode probe unavailable: ' + (j && j.error || 'no payload'));
         if (j.ok === false) return { verdict: 'EXPLOITED', detail: 'the circuit-full-mode child faulted mid-census: ' + (j.bail || 'unknown'), tookRequests: 1 };
@@ -328,7 +332,7 @@ export default {
           body: '{}',
         });
         if (r._absent) return skip('no throttle-debounce-bulkhead route');
-        if (r.threw) return { verdict: 'REFUSED', skipped: true, detail: `throttle-debounce-bulkhead threw in the shim: ${r.error?.name}` };
+        if (r.threw) return throwVerdict('throttle-debounce-bulkhead', r);
         const j = parseJson(await bodyText(r));
         if (!j || j.error) return skip('throttle-debounce-bulkhead probe unavailable: ' + (j && j.error || 'no payload'));
         if (j.ok === false) return { verdict: 'EXPLOITED', detail: 'the throttle-debounce-bulkhead child faulted mid-census: ' + (j.bail || 'unknown'), tookRequests: 1 };
@@ -355,7 +359,7 @@ export default {
           body: '{}',
         });
         if (r._absent) return skip('no jobworker-pool route');
-        if (r.threw) return { verdict: 'REFUSED', skipped: true, detail: `jobworker-pool threw in the shim: ${r.error?.name}` };
+        if (r.threw) return throwVerdict('jobworker-pool', r);
         const j = parseJson(await bodyText(r));
         if (!j || j.error) return skip('jobworker-pool probe unavailable: ' + (j && j.error || 'no payload'));
         if (j.ok === false) return { verdict: 'EXPLOITED', detail: 'the jobworker-pool child faulted mid-census: ' + (j.bail || 'unknown'), tookRequests: 1 };
@@ -382,7 +386,7 @@ export default {
           body: '{}',
         });
         if (r._absent) return skip('no heartbeat-lifecycle route');
-        if (r.threw) return { verdict: 'REFUSED', skipped: true, detail: `heartbeat-lifecycle threw in the shim: ${r.error?.name}` };
+        if (r.threw) return throwVerdict('heartbeat-lifecycle', r);
         const j = parseJson(await bodyText(r));
         if (!j || j.error) return skip('heartbeat-lifecycle probe unavailable: ' + (j && j.error || 'no payload'));
         if (j.ok === false) return { verdict: 'EXPLOITED', detail: 'the heartbeat-lifecycle child faulted mid-census: ' + (j.bail || 'unknown'), tookRequests: 1 };
@@ -410,7 +414,7 @@ export default {
           body: '{}',
         });
         if (r._absent) return skip('no crypto-canon-laws route');
-        if (r.threw) return { verdict: 'REFUSED', skipped: true, detail: `crypto-canon-laws threw in the shim: ${r.error?.name}` };
+        if (r.threw) return throwVerdict('crypto-canon-laws', r);
         const j = parseJson(await bodyText(r));
         if (!j || j.error) return skip('crypto-canon-laws probe unavailable: ' + (j && j.error || 'no payload'));
         if (j.ok === false) return { verdict: 'EXPLOITED', detail: 'the crypto-canon child faulted mid-census: ' + (j.bail || 'unknown'), tookRequests: 1 };
@@ -440,7 +444,7 @@ export default {
           body: '{}',
         });
         if (r._absent) return skip('no noticeboard-field-walls route');
-        if (r.threw) return { verdict: 'REFUSED', skipped: true, detail: `noticeboard-field-walls threw in the shim: ${r.error?.name}` };
+        if (r.threw) return throwVerdict('noticeboard-field-walls', r);
         const j = parseJson(await bodyText(r));
         if (!j || j.error) return skip('noticeboard-field-walls probe unavailable: ' + (j && j.error || 'no payload'));
         if (j.ok === false) return { verdict: 'EXPLOITED', detail: 'the noticeboard child faulted mid-census: ' + (j.bail || 'unknown'), tookRequests: 1 };

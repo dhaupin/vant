@@ -24,13 +24,26 @@ import {
     positiveInt, ENDPOINT_CAP_DEFAULT,
 } from '../../_lib/status.js'
 import { adminKeyMatch, validEndpointSpec } from '../../_lib/status-math.js'
+import { takeAdminBudget, adminLockout, recordAdminFailure, clearAdminFailures } from '../../_lib/status-guard.js'
 import { readJsonCapped } from '../../_lib/request-body.js'
 
 // Admin actions carry one key, one alert, or one endpoint spec; 16 KiB is
 // generous for those and caps unauthenticated body parsing before auth.
 const MAX_ADMIN_BODY_BYTES = 16 * 1024
 
+function refuseInvalidKey(request) {
+    const fail = recordAdminFailure(request)
+    if (fail.locked) {
+        return json(429, { error: 'too many failed admin attempts; retry later', code: 'RATE_LIMITED' }, { 'Retry-After': String(fail.retryAfterSeconds) })
+    }
+    return json(403, { error: 'invalid admin key' })
+}
+
 export async function onRequestPost(context) {
+    const budget = takeAdminBudget(context.request)
+    if (!budget.allowed) {
+        return json(429, { error: 'rate limit exceeded', code: 'RATE_LIMITED' }, { 'Retry-After': String(budget.retryAfterSeconds) })
+    }
     const env = context.env
     const db = env && env.DB
     if (!db) {
@@ -40,12 +53,16 @@ export async function onRequestPost(context) {
     if (adminKey.length < 8) {
         return json(503, { error: 'STATUS_ADMIN_KEY is not set (or shorter than 8 chars). Add it in the Pages settings env vars; it never lives in code.' })
     }
+    const locked = adminLockout(context.request)
+    if (locked) {
+        return json(429, { error: 'too many failed admin attempts; retry later', code: 'RATE_LIMITED' }, { 'Retry-After': String(locked.retryAfterSeconds) })
+    }
     // Check a supplied header key before reading or parsing the body: a
     // bad header key never gets to drive JSON parsing at all.
     const headerKey = context.request.headers.get('x-admin-key') || ''
     const headerOk = headerKey !== '' && adminKeyMatch(headerKey, adminKey)
     if (headerKey !== '' && !headerOk) {
-        return json(403, { error: 'invalid admin key' })
+        return refuseInvalidKey(context.request)
     }
     const read = await readJsonCapped(context.request, MAX_ADMIN_BODY_BYTES)
     if (!read.ok) {
@@ -58,9 +75,10 @@ export async function onRequestPost(context) {
     if (!headerOk) {
         const providedKey = typeof body.key === 'string' ? body.key : ''
         if (!adminKeyMatch(providedKey, adminKey)) {
-            return json(403, { error: 'invalid admin key' })
+            return refuseInvalidKey(context.request)
         }
     }
+    clearAdminFailures(context.request)
     try {
         await ensureSchema(db)
         await seedDefaults(db)

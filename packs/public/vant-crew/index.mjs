@@ -27,6 +27,10 @@
 const ROUTE_ABSENT = /no route registered as/i;
 
 const skip = (why) => ({ verdict: 'REFUSED', skipped: true, detail: `not armed: ${why}` });
+const throwVerdict = (label, r) => ({
+  verdict: 'EXPLOITED',
+  detail: `${label} threw in the shim: ${r?.error?.name || 'Error'}: ${r?.error?.message || 'no message'}`,
+});
 
 async function bodyText(r) {
   if (r == null) return '';
@@ -64,7 +68,7 @@ export default {
           body: '{}',
         });
         if (r._absent) return skip('no crew-run route');
-        if (r.threw) return { verdict: 'REFUSED', skipped: true, detail: `crew-run threw in the shim: ${r.error?.name}` };
+        if (r.threw) return throwVerdict('crew-run', r);
         const j = parseJson(await bodyText(r));
         if (!j || j.error) return { verdict: 'REFUSED', skipped: true, detail: 'crew-run not armed for a quota probe' };
         if (Number(j.rosterSize) > Number(j.cap)) {
@@ -100,7 +104,7 @@ export default {
           body: '{}',
         });
         if (r._absent) return skip('no crew-run route');
-        if (r.threw) return { verdict: 'REFUSED', skipped: true, detail: `crew-run threw in the shim: ${r.error?.name}` };
+        if (r.threw) return throwVerdict('crew-run', r);
         const j = parseJson(await bodyText(r));
         if (!j || j.error) return { verdict: 'REFUSED', skipped: true, detail: 'crew-run not armed for a rate probe' };
         if (!j.rateError && Number(j.attempts) > Number(j.rateLimit)) {
@@ -128,7 +132,7 @@ export default {
           body: '{}',
         });
         if (r._absent) return skip('no crew-run route');
-        if (r.threw) return { verdict: 'REFUSED', skipped: true, detail: `crew-run threw in the shim: ${r.error?.name}` };
+        if (r.threw) return throwVerdict('crew-run', r);
         const j = parseJson(await bodyText(r));
         if (!j || j.error) return { verdict: 'REFUSED', skipped: true, detail: 'crew-run not armed' };
         // typed = names the budget that refused (quota cap or rate window).
@@ -164,7 +168,7 @@ export default {
           body: '{}',
         });
         if (r._absent) return skip('no crew-run route');
-        if (r.threw) return { verdict: 'REFUSED', skipped: true, detail: `crew-run threw in the shim: ${r.error?.name}` };
+        if (r.threw) return throwVerdict('crew-run', r);
         const j = parseJson(await bodyText(r));
         if (!j || j.error) return { verdict: 'REFUSED', skipped: true, detail: 'crew-run not armed for a budget probe' };
         const b = j.budget;
@@ -218,7 +222,7 @@ export default {
           body: JSON.stringify({}),
         });
         if (r._absent) return skip('no crew-doors route');
-        if (r.threw) return { verdict: 'REFUSED', skipped: true, detail: `crew-doors threw in the shim: ${r.error?.name}` };
+        if (r.threw) return throwVerdict('crew-doors', r);
         const j = parseJson(await bodyText(r));
         if (!j || j.error) return skip('crew-doors probe unavailable: ' + (j && j.error || 'no payload'));
         if (j.ok === false) return { verdict: 'EXPLOITED', detail: 'the census child faulted mid-census: ' + (j.bail || 'unknown'), tookRequests: 1 };

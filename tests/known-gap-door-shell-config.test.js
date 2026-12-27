@@ -171,15 +171,16 @@ function mkTemp(prefix) {
                 lock.acquireBrainLock = async (name) => { lockAcq.push(name); return lockMode === 'ok' ? 'tok' : null; };
                 lock.releaseBrainLock = (name, tok) => { lockRel.push([name, tok]); };
                 const state = {
-                    qos: true, canSpend: true, hold: true,
-                    spend: 0, holds: 0, releases: 0
+                    qos: true, canSpend: true, hold: true, canRecord: true,
+                    spend: 0, holds: 0, releases: 0, record: 0
                 };
                 global._sandbox = { can: () => true };
                 global._qos = { canProceed: () => state.qos };
                 global._escrow = {
                     canSpend: () => { state.spend++; return { allowed: state.canSpend }; },
                     hold: (id) => { state.holds++; return state.hold ? { held: true, holdId: id } : { held: false, reason: 'max_holds_exceeded' }; },
-                    release: () => { state.releases++; return { released: true }; }
+                    release: () => { state.releases++; return { released: true }; },
+                    recordSpend: () => { state.record++; return state.canRecord ? { recorded: true } : { recorded: false, code: 'E_RUNAWAY', reason: 'Runaway spending detected' }; }
                 };
                 const shell = require(ROOT + '/lib/shell');
                 (async () => {
@@ -187,10 +188,10 @@ function mkTemp(prefix) {
                     const ctrl = await shell.spawn('echo ok', { cwd: ${JSON.stringify(tmp)}, env: { FOO: 'bar' } });
                     out.ctrl = {
                         pid: ctrl.pid, cmd: ctrl.cmd,
-                        calls: { spend: state.spend, holds: state.holds, releases: state.releases, lockAcq: lockAcq.slice(), lockRel: lockRel.slice(), spawned: spawned.length },
+                        calls: { spend: state.spend, holds: state.holds, releases: state.releases, record: state.record, lockAcq: lockAcq.slice(), lockRel: lockRel.slice(), spawned: spawned.length },
                         last: spawned[spawned.length - 1]
                     };
-                    const snap = () => ({ spawned: spawned.length, spend: state.spend, holds: state.holds, releases: state.releases, lockAcq: lockAcq.length });
+                    const snap = () => ({ spawned: spawned.length, spend: state.spend, holds: state.holds, releases: state.releases, record: state.record, lockAcq: lockAcq.length });
                     const tryRefuse = async (name, fn) => {
                         const before = snap();
                         try { await fn(); out[name] = { ok: false, why: 'NO_THROW' }; }
@@ -208,6 +209,9 @@ function mkTemp(prefix) {
                     lockMode = 'deny';
                     await tryRefuse('lock', () => shell.spawn('echo ok'));
                     lockMode = 'ok';
+                    state.canRecord = false;
+                    await tryRefuse('spend', () => shell.spawn('echo ok'));
+                    state.canRecord = true;
                     await tryRefuse('badCwd', () => shell.spawn('echo ok', { cwd: ${JSON.stringify(path.join(tmp, 'missing'))} }));
                     await tryRefuse('badEnv', () => shell.spawn('echo ok', { env: { NODE_OPTIONS: '--eval 1' } }));
                     console.log(JSON.stringify(out));
@@ -221,6 +225,7 @@ function mkTemp(prefix) {
             assert.strictEqual(res.ctrl.calls.spend, 1, 'spawn did not call escrow.canSpend');
             assert.strictEqual(res.ctrl.calls.holds, 1, 'spawn did not reserve a hold');
             assert.strictEqual(res.ctrl.calls.releases, 1, 'spawn did not release the hold');
+            assert.strictEqual(res.ctrl.calls.record, 1, 'spawn did not charge escrow budget once');
             assert.strictEqual(res.ctrl.last.bin, 'echo');
             assert.deepStrictEqual(res.ctrl.last.args, ['ok']);
             assert.strictEqual(res.ctrl.last.opts.cwd, fs.realpathSync(tmp), 'spawn cwd was not resolved/validated');
@@ -239,7 +244,13 @@ function mkTemp(prefix) {
             assert.strictEqual(res.lock.ok, true);
             assert.strictEqual(res.lock.code, 'LOCK_FAILED', 'lock refusal code: ' + JSON.stringify(res.lock));
             assert.strictEqual(res.lock.delta.releases, 1, 'a refused lock leaked the escrow hold');
+            assert.strictEqual(res.lock.delta.record, 0, 'a refused lock charged budget');
             assert.strictEqual(res.lock.delta.spawned, 0);
+            assert.strictEqual(res.spend.ok, true);
+            assert.strictEqual(res.spend.code, 'SANDBOX_BUDGET_EXCEEDED', 'spend refusal code: ' + JSON.stringify(res.spend));
+            assert.strictEqual(res.spend.delta.record, 1, 'spend refusal did not attempt the debit');
+            assert.strictEqual(res.spend.delta.releases, 1, 'spend refusal leaked the escrow hold');
+            assert.strictEqual(res.spend.delta.spawned, 0, 'spend refusal still spawned');
             assert.strictEqual(res.badCwd.ok, true);
             assert.strictEqual(res.badCwd.code, 'SHELL_EXEC_DENIED', 'bad cwd refusal code: ' + JSON.stringify(res.badCwd));
             assert.strictEqual(res.badCwd.delta.holds, 0, 'bad cwd reserved budget before validation');

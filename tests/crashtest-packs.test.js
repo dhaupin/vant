@@ -723,9 +723,18 @@ async function homeHandlers() {
             // (2026-10-27 Edge deepening) the third door: the daily-sweep
             // cron (scheduled.js - onScheduled + the wire-404 onRequest).
             scheduled: (await import(String(require('url').pathToFileURL(path.join(dir, 'scheduled.js'))))),
+            // (wave v5) the status doors keep per-isolate rate budgets and
+            // failed-key lockouts in module scope; the double run must start
+            // both passes with a fresh isolate (resetEdgeChains precedent).
+            resetGuard: (await import(String(require('url').pathToFileURL(path.join(dir, '..', '..', '_lib', 'status-guard.js')))))._resetStatusGuards,
         };
     }
     return homeApi;
+}
+
+async function resetHomeGuards() {
+    const { resetGuard } = await homeHandlers();
+    if (typeof resetGuard === 'function') resetGuard();
 }
 
 function buildRoutes(sb) {
@@ -2418,6 +2427,7 @@ function sameVerdictRun(a, b) {
         for (const p of packs) {
             if (!(p.name in EXPECTED)) continue; // (vant-census is config-armed in run roots, not routes)
             resetEdgeChains(sandbox); // fresh Edge walls at pack boundaries
+            await resetHomeGuards(); // fresh status-door isolate at pack boundaries
             const verdicts = {};
             for (const a of p.mod.attacks) {
                 try {
@@ -2442,6 +2452,7 @@ function sameVerdictRun(a, b) {
             // the start of both passes (otherwise a budget-spent 429 is a fake
             // divergence, not a wall that degraded).
             resetEdgeChains(sandbox);
+            await resetHomeGuards();
             const verdicts2 = {};
             for (const a of p.mod.attacks) {
                 try { verdicts2[a.name] = await a.run(harness, { config: {} }) || null; } catch (e) { verdicts2[a.name] = null; }

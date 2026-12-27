@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.8.6] - product links everywhere and typed relay edge errors
 
+### Round 388: encryption pointer/receipt, stream scoping and audit wave close config, storage, escrow, packs, CLI, dashboard and home gaps (T1153-VANT-N4586 through T1161-VANT-4Q21T)
+
+- Encryption residual: `models/state.json` and `models/audit-rotate/.audit-pruned.json` now fail closed on plaintext under encryption-on, `brain.migrateAtRest()` seals both, boot decodes a sealed active-brain pointer, `_loadState()` propagates the migration refusal, prune refuses plaintext or unreadable receipts, and config getters propagate storage refusals instead of reading as absent or OPEN.
+- Stream scoping: stream rows and manifests record tenant/brain scope from verified request context, not caller options; lists and stats hide other scopes, reads, loads, mutations, leases and deletes refuse with `RLS_DENIED`, and legacy rows belong to the default tenant. Different tenants still cannot own the same stream name in one brain because persistence uses one path per brain.
+- Core gates: MCP storage `listRecursive`, `rm`, `cp` and `mkdir` reject symlink escapes; trust, market and Hermes use real VAF object checks instead of dead `vaf.validate`; sync reads `canSpend` verdicts and debits budget; sandbox, shell and tmp record spend before side effects so refused runaway or daily caps stop work.
+- Packs and release: nine packs grade handler throws as EXPLOITED instead of skipped REFUSED; `verify-release --npm --pack` exits 1 when the served registry tarball check fails instead of letting the local pack substitute.
+- CLI and web: stream read refusals exit 1; audit-ledger corrupt archives, org grant failed config saves and prune/clean errors exit 1; dashboard relay requires strict Bearer and a resolved seat, KV failures return typed 503 JSON, and sign-out expires every property session; home status adds per-IP budgets and admin lockout, fixed probe error categories, private/loopback target refusal and no redirect following.
+
+Pins: `tests/known-gap-encryption-at-rest.test.js`, `tests/known-gap-stream-scoping.test.js`, `tests/known-gap-config-refusal.test.js`, `tests/known-gap-mcp-storage-vaf.test.js`, `tests/known-gap-escrow-accounting.test.js`, `tests/known-gap-pack-crash-verdict.test.js`, `tests/known-gap-cli-exit-v5.test.js`, `tests/release-verify.test.js`, `tests/known-gap-door-shell-config.test.js`, `web/dashboard/test/wave-v5-web-hardening.test.ts`, `web/dashboard/test/account-menu.test.tsx`, `web/home/test/status-hardening.test.mjs`.
+
 ### Round 387: known-gap residuals and audit wave close stream/doors, provenance, web and CLI gaps (T1142-VANT-MEY8R through T1152-VANT-3DF7X)
 
 - Encryption residual: encryption-on now fails closed for `models/audit-rotate/audit-<digits>.json` archives too, `brain.migrateAtRest()` seals the active private brain tree and audit archives, and brain config load/save propagate storage refusals instead of returning empty or overwriting; `models/state.json` and `.audit-pruned.json` keep mixed-store reads as the named residual.

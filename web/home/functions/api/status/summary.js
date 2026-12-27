@@ -17,8 +17,13 @@
  */
 
 import { json, ensureSchema, seedDefaults, maybeSweep, getSummary } from '../../_lib/status.js'
+import { takeSummaryBudget } from '../../_lib/status-guard.js'
 
 export async function onRequestGet(context) {
+    const budget = takeSummaryBudget(context.request)
+    if (!budget.allowed) {
+        return json(429, { error: 'rate limit exceeded', code: 'RATE_LIMITED' }, { 'Retry-After': String(budget.retryAfterSeconds) })
+    }
     const env = context.env
     if (!env || !env.DB) {
         // error rides the BOARD in one short clause; fix is the operator

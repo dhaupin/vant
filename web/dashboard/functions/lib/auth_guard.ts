@@ -1,6 +1,6 @@
 import type { AccountsApi, DashRole } from "./accounts";
 import type { PagesContext } from "../types";
-import { StoreUnavailableError, storeFor } from "./kv";
+import { StoreUnavailableError, storeErrorResponse, storeFor } from "./kv";
 import { dashSessionId } from "./bridge";
 import { makeAccounts, emailHashFor } from "./accounts";
 import { PROVIDER_ENV_KEYS } from "./provider";
@@ -40,6 +40,16 @@ const typed = (payload: unknown, status: number): Response =>
   });
 
 export async function ensureAdmin(context: PagesContext): Promise<AdminGate> {
+  try {
+    return await ensureAdminInner(context);
+  } catch (err) {
+    const failure = storeErrorResponse(err);
+    if (failure) return { ok: false, response: failure };
+    throw err;
+  }
+}
+
+async function ensureAdminInner(context: PagesContext): Promise<AdminGate> {
   let store;
   try {
     store = storeFor(context);
