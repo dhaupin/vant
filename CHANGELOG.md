@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.8.6] - product links everywhere and typed relay edge errors
 
+### Round 386: provider transport sends a User-Agent
+
+- Provider HTTP requests now default to `User-Agent: vant-os` in the shared transport. GitHub answered 403 before reading a token when the header was absent; an explicit caller header still wins. Pins: `tests/provider-network.test.js`.
+
 ### Round 385: known-gap safe fixes and audit wave close seat escalation, stream/tmp gates, door no-store, OTP race and CLI exit truth (T1134-VANT-P8YQX through T1140-VANT-42VTV)
 
 - Encryption at rest: with `VANT_STORAGE_ENCRYPT=1` and a key, plaintext brain files refuse with `STORAGE_BRAIN_PLAINTEXT_MIGRATION_REQUIRED` until `brain.migrateAtRest()` runs; `vant start` seeds sealed starter files and skips the seed when the key is missing; the default plaintext install is unchanged.
