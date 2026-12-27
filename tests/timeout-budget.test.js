@@ -298,7 +298,7 @@ test('T14 this tree: the measured counts, and the one real gap by name', () => {
     // literal-loopback door opts out of the DOMAIN check only), so the same
     // deadline is written twice. Both nest under the same envelope-free call,
     // so the one named gap is unchanged.
-    // 118 (T1147, vant#839): `shell.spawn` arms a kill timer
+    // 118 (T1147): `shell.spawn` arms a kill timer
     // `setTimeout(..., Math.max(0, Number(timeoutMs)))` after validating the
     // child timeout. It does not nest under an envelope, so the one named gap
     // is unchanged.
