@@ -81,7 +81,7 @@ Use `--now YYYY-MM-DD` to freeze the clock for a pin. The 17 baseline rows are g
 - the resolved version is absent from the packument;
 - `dist.integrity` is missing or is not a readable `sha512-...` SRI digest;
 - `dist.attestations` is missing, does not name SLSA provenance, is not under `/-/npm/v1/attestations/`, or its URL path does not name this exact package and version;
-- `dist.signatures` is missing or an entry has no `keyid` or no valid base64 `sig`; or
+- `dist.signatures` is missing or an entry has no `keyid` or no valid base64 `sig`; when pinned registry keys are configured, no entry may verify an ECDSA P-256 SHA-256 signature over `${name}@${version}:${integrity}` with a pinned `keyid`; or
 - the registry license disagrees with the `license` the ledger row declares.
 
 When the packument passes, the check fetches the attestation bundle from the same configured registry and fails when:
@@ -99,13 +99,28 @@ This binds the attestation to the tarball digest and verifies the DSSE signature
 Set `VANT_DEPSTRUCT_TRUST_ROOT=/path/to/trusted_root.json` to require the pinned-chain check. The file must be a Sigstore `trusted_root.json`-shaped object with:
 
 - non-empty `certificateAuthorities[]`, each with `certChain.certificates[]` entries whose base64 DER `rawBytes` parse to CA X.509 certificates and include at least one self-signed root; and
-- a non-empty `tlogs[]` array where each entry has `logId.keyId` and a parseable public key in `publicKey.rawBytes`.
+- a non-empty `tlogs[]` array where each entry has `logId.keyId` that equals the base64 SHA-256 of `publicKey.rawBytes` and a parseable public key in `publicKey.rawBytes`.
 
-When the variable is set, a missing file, unreadable JSON, or malformed shape exits `2` (a tool fault, never a clean bill). The check builds the chain from the bundle's `x509CertificateChain` (or its `certificate` leaf), verifies each link with Node `X509Certificate.checkIssued()` and signature verification, checks every chain certificate is valid at the transparency-log `integratedTime`, and requires the chain to end at the exact SHA-256 fingerprint of a pinned root. It also requires every bundle tlog entry's `logId.keyId` to match a pinned `tlogs[].logId.keyId`. For each pinned tlog entry it verifies the Rekor inclusion proof: the RFC 6962 leaf hash of `canonicalizedBody`, the leaf index and tree size, the audit-path `hashes[]`, and the resulting root against `inclusionProof.rootHash` (failures are `provenance:tlog-inclusion`). It also verifies the signed checkpoint note (origin, tree size and root hash) against the proof and against the pinned tlog's `publicKey.rawBytes` using the `logId.keyId` key hint (failures are `provenance:tlog-checkpoint`). Self-signed bundle certificates, wrong roots, expired or missing intermediates, and unpinned tlog log IDs fail with `provenance:bundle-certificate`.
+Optional `validFor` windows (`{start, end}` ISO timestamps) on a CA or a tlog `publicKey` are strict: a root, intermediate or tlog key outside its window at the transparency-log `integratedTime` fails. Malformed `validFor` values, a log ID that does not hash the public key, a missing file, unreadable JSON, or a malformed shape exits `2` (a tool fault, never a clean bill).
 
-This remains staged, not full Sigstore verification: `tlogs[]` metadata is parsed, log IDs are pinned, and Rekor inclusion proofs and signed checkpoints are verified against the pinned tlog key, but key rotation/TUF updates and registry integrity-signature keys are not verified. With the variable unset, behavior is unchanged and output still labels the trust chain unverified.
+When the variable is set, the check builds the chain from the bundle's `x509CertificateChain` (or its `certificate` leaf), verifies each link with Node `X509Certificate.checkIssued()` and signature verification, checks every chain certificate is valid at the transparency-log `integratedTime`, and requires the chain to end at the exact SHA-256 fingerprint of a pinned root. It also requires every bundle tlog entry's `logId.keyId` to match a pinned `tlogs[].logId.keyId`. For each pinned tlog entry it verifies the Rekor inclusion proof: the RFC 6962 leaf hash of `canonicalizedBody`, the leaf index and tree size, the audit-path `hashes[]`, and the resulting root against `inclusionProof.rootHash` (failures are `provenance:tlog-inclusion`). It also verifies the signed checkpoint note (origin, tree size and root hash) against the proof and against the pinned tlog's `publicKey.rawBytes` using the `logId.keyId` key hint (failures are `provenance:tlog-checkpoint`). Tlog entries outside the pinned key's `validFor` window fail with `provenance:tlog-validity`. Self-signed bundle certificates, wrong roots, expired or missing intermediates, and unpinned tlog log IDs fail with `provenance:bundle-certificate`.
 
-Exit codes: `0` pass, `1` verification failure, `2` registry or input fault (including a missing or malformed trust-root file; a tool fault, never a clean bill). With zero post-baseline dependencies the check exits `0` and makes no registry call (unless a configured trust-root file fails validation, which exits `2`). CI runs it in the `audit-dev` job.
+#### Staged trust-root and tlog-key rollover
+
+Multiple `certificateAuthorities[]` roots and `tlogs[]` keys may be pinned in one file. To rotate without a flag day, set `VANT_DEPSTRUCT_TRUST_ROOT` to the new root and `VANT_DEPSTRUCT_TRUST_ROOT_PREVIOUS` to the previous root. Both files must parse strictly; both sets of roots, intermediates, tlog keys and `validFor` windows are enforced, so old and new bundles verify during the overlap. A previous root alone, an empty previous path, an unreadable or malformed previous file, a conflicting pinned registry keyid, or an expired previous window refuses (exit `2` for input faults; exit `1` when only expired pins remain). Remove `VANT_DEPSTRUCT_TRUST_ROOT_PREVIOUS` after the old certificates and log keys expire.
+
+This remains staged, not full Sigstore/TUF verification: TUF update metadata, threshold root updates and rollback protection are not implemented; rollover is an explicit two-file pin. With the trust-root variables unset, behavior is unchanged and output still labels the trust chain unverified.
+
+### Pinned registry integrity keys
+
+By default `dist.signatures` is shape-checked only and the output labels registry keys unverified. Pin npm registry ECDSA P-256 public keys in either place:
+
+- `VANT_DEPSTRUCT_REGISTRY_KEYS`: a JSON object mapping `keyid` to a PEM public key or base64 DER SPKI public key (an array of `{keyid, key}` entries is also accepted); or
+- `registryKeys` in the trusted-root JSON, using the same object/array shape. Env and trust-root keys are merged; the same `keyid` must carry the same key or the run exits `2`.
+
+With pinned keys active, at least one `dist.signatures` entry must verify an ECDSA P-256 SHA-256 signature (DER or IEEE P1363 base64) over the UTF-8 string `${name}@${version}:${integrity}`, using the public key for its `keyid`. Rotation uses multiple keyids in the keyring; unknown keyids, wrong keys and tampered integrity fail with `provenance:signature`. The keyring is fail-closed: empty, malformed JSON, empty map, invalid keyid, non-P-256 key or conflicting duplicate exits `2`.
+
+Exit codes: `0` pass, `1` verification failure, `2` registry or input fault (including a missing or malformed trust-root, previous-root or registry-keyring input; a tool fault, never a clean bill). With zero post-baseline dependencies the check exits `0` and makes no registry call (unless a configured trust-root/keyring input fails validation, which exits `2`). CI runs it in the `audit-dev` job.
 
 ## Size budget
 
@@ -123,7 +138,7 @@ A 2 MB dependency on the `code` lane fails. A CI tool that never enters the arti
 
 ## What this gate is not
 
-- The offline census (`npm run lint:deps`) does not fetch the registry. Licence, size and maintenance declarations are checked for presence and plausibility there; `--provenance-check` is the separate registry lane, and it checks integrity-bound bundle structure, DSSE signature math against the bundle certificate, and certificate/time consistency. With `VANT_DEPSTRUCT_TRUST_ROOT` set it also verifies the leaf chain to an exact pinned Fulcio root and verifies each pinned tlog entry's Rekor inclusion proof and signed checkpoint against the pinned tlog public key, but TUF root rotation and registry integrity-signature keys are not verified. Run `npm audit signatures` when you need full Sigstore trust-chain verification.
+- The offline census (`npm run lint:deps`) does not fetch the registry. Licence, size and maintenance declarations are checked for presence and plausibility there; `--provenance-check` is the separate registry lane, and it checks integrity-bound bundle structure, DSSE signature math against the bundle certificate, and certificate/time consistency. With `VANT_DEPSTRUCT_TRUST_ROOT` set it also verifies the leaf chain to an exact pinned Fulcio root and verifies each pinned tlog entry's Rekor inclusion proof and signed checkpoint against the pinned tlog public key; `VANT_DEPSTRUCT_TRUST_ROOT_PREVIOUS` stages current + previous pin rollover, and pinned registry keys verify `dist.signatures`. TUF update metadata and rollback protection are not verified. Run `npm audit signatures` when you need full Sigstore trust-chain verification.
 - It does not replace `npm audit`. The shipped and dev-chain advisories are separate lanes (`npm run audit:dev`).
 - It does not block a dependency that already has a row. Changing a row is a reviewed diff, not a gate event. The review clock only forces a periodic re-review of a post-baseline row; it cannot prove the publisher stayed honest between reviews.
 

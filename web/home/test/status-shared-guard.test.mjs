@@ -107,6 +107,24 @@ function failingDb() {
     }
 }
 
+function losingCasDb(now) {
+    const value = JSON.stringify({ count: 0, resetAt: now + 60_000 })
+    return {
+        prepare() {
+            const stmt = {
+                bind() { return stmt },
+                async first() { return { value } },
+                async all() { return { results: [] } },
+                async run() { return { meta: { changes: 0 } } },
+            }
+            return stmt
+        },
+        async batch(statements) {
+            return Promise.all(statements.map((s) => s.run()))
+        },
+    }
+}
+
 function req(ip, extra = {}) {
     return new Request('https://vant.example/api/status/admin', {
         method: 'POST',
@@ -247,30 +265,101 @@ describe('shared D1 status guard', () => {
         expect(await adminLockoutShared(db, req(ip), now + 150)).toBeNull()
     })
 
-    it('falls back to the per-isolate budget when a shared query fails', async () => {
+    it('fails closed with STATUS_GUARD_UNAVAILABLE when a shared budget query fails', async () => {
         const db = failingDb()
         const now = 1_800_000_000_000
         const ip = '203.0.113.80'
-        for (let i = 0; i < STATUS_GUARD_LIMITS.ADMIN_RATE_LIMIT; i++) {
-            expect((await takeAdminBudgetShared(db, req(ip), now)).allowed).toBe(true)
+        for (let i = 0; i < 3; i++) {
+            const verdict = await takeAdminBudgetShared(db, req(ip), now)
+            expect(verdict.allowed).toBe(false)
+            expect(verdict.code).toBe('STATUS_GUARD_UNAVAILABLE')
+            expect(verdict.degraded).toBe(true)
+            expect(verdict.retryAfterSeconds).toBeGreaterThan(0)
         }
-        const blocked = await takeAdminBudgetShared(db, req(ip), now)
-        expect(blocked.allowed).toBe(false)
-        expect(blocked.retryAfterSeconds).toBeGreaterThan(0)
+        const summary = await takeSummaryBudgetShared(db, req(ip), now)
+        expect(summary.allowed).toBe(false)
+        expect(summary.code).toBe('STATUS_GUARD_UNAVAILABLE')
+        expect(summary.degraded).toBe(true)
+
+        // No D1 binding keeps the documented per-isolate fallback.
+        let last = null
+        for (let i = 0; i < STATUS_GUARD_LIMITS.ADMIN_RATE_LIMIT; i++) {
+            last = await takeAdminBudgetShared(null, req('203.0.113.83'), now)
+        }
+        expect(last.allowed).toBe(true)
+        const localBlocked = await takeAdminBudgetShared(null, req('203.0.113.83'), now)
+        expect(localBlocked.allowed).toBe(false)
+        expect(localBlocked.code).toBeUndefined()
     })
 
-    it('falls back to the per-isolate lockout when a shared query fails', async () => {
+    it('fails closed when a shared lockout query or clear fails', async () => {
         const db = failingDb()
         const now = 1_800_000_000_000
         const ip = '203.0.113.81'
+        const recorded = await recordAdminFailureShared(db, req(ip), now)
+        expect(recorded.locked).toBe(true)
+        expect(recorded.code).toBe('STATUS_GUARD_UNAVAILABLE')
+        expect(recorded.degraded).toBe(true)
+        const locked = await adminLockoutShared(db, req(ip), now + 10)
+        expect(locked).not.toBeNull()
+        expect(locked.locked).toBe(true)
+        expect(locked.code).toBe('STATUS_GUARD_UNAVAILABLE')
+        const cleared = await clearAdminFailuresShared(db, req(ip))
+        expect(cleared.ok).toBe(false)
+        expect(cleared.code).toBe('STATUS_GUARD_UNAVAILABLE')
+
+        // No D1 binding keeps the local five-failure lockout and clear.
+        const localIp = '203.0.113.82'
         let last = null
         for (let i = 0; i < STATUS_GUARD_LIMITS.ADMIN_MAX_FAILURES; i++) {
-            last = await recordAdminFailureShared(db, req(ip), now)
+            last = await recordAdminFailureShared(null, req(localIp), now)
         }
         expect(last.locked).toBe(true)
-        expect(await adminLockoutShared(db, req(ip), now + 10)).not.toBeNull()
-        await clearAdminFailuresShared(db, req(ip))
-        expect(await adminLockoutShared(db, req(ip), now + 20)).toBeNull()
+        expect(await adminLockoutShared(null, req(localIp), now + 10)).not.toBeNull()
+        await clearAdminFailuresShared(null, req(localIp))
+        expect(await adminLockoutShared(null, req(localIp), now + 20)).toBeNull()
+    })
+
+    it('fails closed when CAS retries are exhausted', async () => {
+        const now = 1_800_000_000_000
+        const db = losingCasDb(now)
+        const ip = '203.0.113.84'
+        const budget = await takeAdminBudgetShared(db, req(ip), now)
+        expect(budget.allowed).toBe(false)
+        expect(budget.code).toBe('STATUS_GUARD_UNAVAILABLE')
+        expect(budget.degraded).toBe(true)
+        const failure = await recordAdminFailureShared(db, req(ip), now)
+        expect(failure.locked).toBe(true)
+        expect(failure.code).toBe('STATUS_GUARD_UNAVAILABLE')
+        expect(failure.degraded).toBe(true)
+    })
+
+    it('fails admin and summary routes closed with a safe 503 when D1 fails', async () => {
+        const db = failingDb()
+        const env = { DB: db, STATUS_ADMIN_KEY: 'k'.repeat(16) }
+        const invalid = await adminPost({ env, request: req('203.0.113.85', { 'x-admin-key': 'wrong-key' }) })
+        expect(invalid.status).toBe(503)
+        expect(invalid.headers.get('retry-after')).toBeTruthy()
+        expect(invalid.headers.get('cache-control')).toBe('no-store')
+        const invalidBody = await invalid.json()
+        expect(invalidBody.code).toBe('STATUS_GUARD_UNAVAILABLE')
+        expect(JSON.stringify(invalidBody)).not.toMatch(/D1 unavailable/)
+
+        const valid = await adminPost({ env, request: req('203.0.113.86', { 'x-admin-key': 'k'.repeat(16) }) })
+        expect(valid.status).toBe(503)
+        expect((await valid.json()).code).toBe('STATUS_GUARD_UNAVAILABLE')
+
+        const summaryRequest = new Request('https://vant.example/api/status/summary', {
+            method: 'GET',
+            headers: { 'CF-Connecting-IP': '203.0.113.87' },
+        })
+        const summary = await summaryGet({ env, request: summaryRequest })
+        expect(summary.status).toBe(503)
+        expect(summary.headers.get('retry-after')).toBeTruthy()
+        expect(summary.headers.get('cache-control')).toBe('no-store')
+        const summaryBody = await summary.json()
+        expect(summaryBody.code).toBe('STATUS_GUARD_UNAVAILABLE')
+        expect(JSON.stringify(summaryBody)).not.toMatch(/D1 unavailable/)
     })
 
     it('wires the admin handler to the shared lockout across simulated isolates', async () => {

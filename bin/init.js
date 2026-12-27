@@ -8,7 +8,8 @@
  *                             the TEMPLATE constant shape is mirrored —
  *                             setup.js runs its interactive flow on require,
  *                             so it cannot be imported without side effects)
- *   b. .env skeleton        — commented placeholders, NO secrets collected
+ *   b. .env secrets         — minted token + at-rest keys (0600), plus
+ *                             VANT_STORAGE_ENCRYPT=required; the CLI loads .env
  *   c. operator grant       — the persisted path (org config --set-operator-*)
  *                             a fresh write process actually hydrates (#119 path)
  *   d. cheatsheet           — the wake→work→sleep loop, printed at the end
@@ -19,9 +20,10 @@
  *   `vant init --yes`    non-interactive, machine-parseable, sane defaults
  *                        (agents are the majority first-runners)
  *
- * The wizard never collects secrets: config.ini records ${GITHUB_TOKEN}
- * (env-injected at runtime per DEPLOY.md), .env gets commented placeholders
- * only. "VANT_* env or the config" is printed, not asked.
+ * Fresh installs mint VANT_TOKEN_SECRET and a distinct VANT_STORAGE_KEY and
+ * default VANT_STORAGE_ENCRYPT to required. config.ini records only a
+ * ${GITHUB_TOKEN} placeholder; other secrets are set in the environment or
+ * added to .env by the operator.
  *
  * Run: node bin/init.js [--yes]
  */
@@ -91,6 +93,9 @@ MAX_REQUESTS_PER_HOUR=360
 const ENV_TEMPLATE = `# Vant environment (secrets live here, never in config.ini)
 # Full variable reference: docs/security/environment.md
 #
+# \`vant init\` mints VANT_TOKEN_SECRET and VANT_STORAGE_KEY below and sets
+# VANT_STORAGE_ENCRYPT=required. The CLI loads this file; exported env wins.
+#
 # Required for sync (repo scope, git push/pull):
 #   GITHUB_TOKEN=
 #
@@ -134,40 +139,102 @@ function writeConfig(repo, room, passphrase) {
 }
 
 /**
- * (#442) MINT THE SIGNING KEY EVERY INSTALL NEEDS ANYWAY.
+ * (#442 + T1182-VANT-1YS3F) MINT THE SECRETS EVERY INSTALL NEEDS ANYWAY.
  *
  * Without VANT_TOKEN_SECRET, lib/auth.js falls back to an EPHEMERAL in-memory
- * key: every token dies on restart (MCP HTTP door, guest access, habitat
- * tokens), and the operator only learns it from a warning at first use. init
- * already owns the file secrets live in, so it mints one here.
+ * key: every token dies on restart. Without VANT_STORAGE_KEY + required
+ * encryption, a fresh brain is plaintext. init owns the file secrets live in,
+ * so it mints both keys and sets VANT_STORAGE_ENCRYPT=required.
  *
- * IDEMPOTENT BY CONSTRUCTION: an existing value is never read past, rewritten
- * or rotated - a rerun must not invalidate live tokens. The file is 0600
- * because it now holds a key (writeFileSync's mode only applies on CREATE, so
- * an existing 0644 .env is chmod'd too).
+ * IDEMPOTENT BY CONSTRUCTION: existing values and an existing explicit
+ * VANT_STORAGE_ENCRYPT setting are never overwritten or rotated - a rerun
+ * must not invalidate live tokens, sealed data, or an operator's posture.
+ * The file is 0600 because it holds keys (chmod also fixes an existing 0644).
  */
-function mintTokenSecret() {
+function hasExistingModelContent() {
+    const root = path.join(process.cwd(), 'models');
+    try {
+        if (!fs.existsSync(root)) return false;
+        return fs.readdirSync(root, { recursive: true }).some((rel) => {
+            const parts = String(rel).split(path.sep);
+            // Lock, snapshot, WAL, tmp-space and audit-rotate infrastructure is
+            // not brain content: a bare health run or scratch temp must not
+            // make a fresh install look like a legacy plaintext tree.
+            if (parts.some((p) => p.startsWith('.') || p === 'tmp-space' || p === 'audit-rotate')) return false;
+            try { return fs.statSync(path.join(root, String(rel))).isFile(); } catch (e) { return false; }
+        });
+    } catch (e) {
+        // An unreadable models tree is treated as an existing install: do not
+        // switch it to a strict posture it may not be able to read.
+        return true;
+    }
+}
+
+function mintInstallSecrets(options = {}) {
+    const freshInstall = options.freshInstall === true;
     try {
         let env = '';
         try { env = fs.readFileSync(ENV_FILE, 'utf8'); } catch (e) { env = ''; }
-        if (/^\s*VANT_TOKEN_SECRET\s*=\s*\S+/m.test(env)) {
-            ok('VANT_TOKEN_SECRET already in .env — kept (not rotated; live tokens stay valid)');
-            try { fs.chmodSync(ENV_FILE, 0o600); } catch (e) { /* best effort */ }
-            return;
-        }
         const Encrypt = require('../lib/encrypt');
-        const secret = typeof Encrypt.generateToken === 'function'
+        const crypto = require('crypto');
+        const generate = () => (typeof Encrypt.generateToken === 'function'
             ? Encrypt.generateToken()
-            : require('crypto').randomBytes(32).toString('hex');
-        const lead = env && !env.endsWith('\n') ? env + '\n' : env;
-        fs.writeFileSync(ENV_FILE,
-            lead + '\n# (#442) 32-byte token signing key minted by `vant init` - export it, and back it up.\n' +
-            'VANT_TOKEN_SECRET=' + secret + '\n',
-            { mode: 0o600 });
+            : crypto.randomBytes(32).toString('hex'));
+        const lineValue = (key) => {
+            const m = new RegExp('^\\s*' + key + '\\s*=\\s*(.*?)\\s*$', 'm').exec(env);
+            return m ? m[1] : null;
+        };
+        const hasLine = (key) => new RegExp('^\\s*' + key + '\\s*=', 'm').test(env);
+        const additions = [];
+
+        let token = lineValue('VANT_TOKEN_SECRET');
+        let tokenMinted = false;
+        if (!token || !token.trim()) {
+            token = generate();
+            tokenMinted = true;
+            additions.push('# (#442) 32-byte token signing key minted by `vant init` - back it up.');
+            additions.push('VANT_TOKEN_SECRET=' + token);
+        } else {
+            token = token.trim();
+        }
+
+        let storage = lineValue('VANT_STORAGE_KEY');
+        let storageMinted = false;
+        if (!storage || !storage.trim()) {
+            let next = generate();
+            for (let tries = 0; next === token && tries < 20; tries++) next = generate();
+            if (next === token) throw new Error('could not mint a storage key distinct from VANT_TOKEN_SECRET');
+            storage = next;
+            storageMinted = true;
+            additions.push('# (T1182-VANT-1YS3F) 32-byte at-rest encryption key minted by `vant init` - back it up.');
+            additions.push('VANT_STORAGE_KEY=' + storage);
+        } else {
+            storage = storage.trim();
+        }
+
+        let encryptMinted = false;
+        const encryptExists = hasLine('VANT_STORAGE_ENCRYPT');
+        if (!encryptExists && freshInstall) {
+            encryptMinted = true;
+            additions.push('VANT_STORAGE_ENCRYPT=required');
+        }
+
+        if (additions.length) {
+            const lead = env && !env.endsWith('\n') ? env + '\n' : env;
+            fs.writeFileSync(ENV_FILE, lead + (lead ? '\n' : '') + additions.join('\n') + '\n', { mode: 0o600 });
+        }
         try { fs.chmodSync(ENV_FILE, 0o600); } catch (e) { /* best effort */ }
-        ok('VANT_TOKEN_SECRET minted into .env (32-byte signing key — tokens now survive a restart); export it from .env, and back it up');
+
+        if (tokenMinted) ok('VANT_TOKEN_SECRET minted into .env (32-byte signing key — tokens now survive a restart; back it up)');
+        else ok('VANT_TOKEN_SECRET already in .env — kept (not rotated; live tokens stay valid)');
+        if (storageMinted) ok('VANT_STORAGE_KEY minted into .env (32-byte at-rest key — brain files and state are sealed; back it up)');
+        else ok('VANT_STORAGE_KEY already in .env — kept (not rotated; sealed data stays readable)');
+        if (encryptMinted) ok('VANT_STORAGE_ENCRYPT=required written (fresh installs encrypt at rest by default)');
+        else if (encryptExists) ok('VANT_STORAGE_ENCRYPT already in .env — kept');
+        else ok('VANT_STORAGE_ENCRYPT left unset — existing plaintext install kept; run brain.migrateAtRest() then set required to opt in');
+        if (token === storage) warn('VANT_STORAGE_KEY equals VANT_TOKEN_SECRET — key separation refuses boot; set two distinct keys');
     } catch (e) {
-        warn('token signing key NOT minted (' + e.message.split('\n')[0] + ') — tokens stay ephemeral until you set VANT_TOKEN_SECRET');
+        warn('install secrets NOT minted (' + e.message.split('\n')[0] + ') — tokens and encryption stay unconfigured until you set VANT_TOKEN_SECRET and VANT_STORAGE_KEY');
     }
 }
 
@@ -207,12 +274,17 @@ async function main() {
     if (fs.existsSync(ENV_FILE)) {
         ok(ENV_FILE + ' exists — kept');
     } else {
-        // 0600 from the first write: this file is about to hold a signing key.
+        // 0600 from the first write: this file is about to hold keys.
         fs.writeFileSync(ENV_FILE, ENV_TEMPLATE, { mode: 0o600 });
-        ok(ENV_FILE + ' skeleton written (commented placeholders only — add keys via ' + (NON_INTERACTIVE ? 'VANT_* env or the config' : 'the config, never in config.ini') + ')');
+        ok(ENV_FILE + ' skeleton written (keys minted below; add other secrets in the environment or here, never in config.ini)');
     }
-    // (#442) One key, minted once, never rotated by a rerun.
-    mintTokenSecret();
+    // Keys are minted once and never rotated by a rerun. The strict default
+    // posture is written only for a truly fresh install (no existing model
+    // files), so legacy plaintext installs are not broken by an init rerun.
+    mintInstallSecrets({ freshInstall: !hasExistingModelContent() });
+    // Load what init just wrote (after the write) so its own config write and
+    // health child see the fresh install's real encryption posture.
+    try { require('../lib/primitives').loadEnvFile(); } catch (e) { /* loader is best-effort and warns itself */ }
 
     // c. persisted operator grant (the #119-cousin bounce killer) -----------
     try {

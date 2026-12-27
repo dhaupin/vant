@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// Load .env before lib/vaf hydrates config, storage and the encryption posture.
+require('../lib/primitives').loadEnvFile();
 const vaf = require("../lib/vaf");
 // VAF: No user input - fixed --sync flag only
 /**

@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+// Load the install's .env before the VAF chain hydrates config and storage.
+require('../lib/primitives').loadEnvFile();
 // Initialises the VAF security chain (kept for its side effect).
 require("../lib/vaf");
 

@@ -591,5 +591,235 @@ export default {
           : exploited('vaf', 'VAF validation law drifted', { badType, tooLong, traversal, encoded, nested, deep, keys: Object.keys(sanitized || {}) });
       },
     },
+    {
+      name: 'langchain-hostile-config-and-secret',
+      description: 'an API key is never retained or logged, hostile config falls back to gpt-4/buffer, hostile skills and brain inputs are neutralised, and an unprintable execute input is replaced without throwing',
+      async run(_harness) {
+        const mod = await loadLib('lib/adapters/langchain.js');
+        const LangChainAdapter = mod.LangChainAdapter || mod;
+        const secret = 'sk-pack-langchain-secret-0123456789';
+        const previousKey = process.env.OPENAI_API_KEY;
+        const previousLog = console.log;
+        const logs = [];
+        try {
+          delete process.env.OPENAI_API_KEY;
+          console.log = (...args) => logs.push(args.join(' '));
+          const adapter = new LangChainAdapter({ apiKey: secret, model: 7, memoryType: {} });
+          const blob = JSON.stringify(adapter);
+          const hostile = new LangChainAdapter('not-an-object');
+          const tools = await adapter.skillsToTools([null, 'primitive', 42, [], { name: 123, description: {} }, { name: 'greet', description: 'Say hello' }]);
+          const memory = await adapter.brainToMemory({
+            identity: 'not-an-object',
+            memories: [null, 'plain text', { role: 'assistant', content: 'hello' }, []],
+            skills: 'nope'
+          });
+          const agent = await adapter.createAgent(null);
+          const executed = await adapter.execute(null, { toString() { throw new Error('boom'); } });
+          const ok = adapter.type === 'langchain'
+            && adapter.config.model === 'gpt-4' && adapter.config.memoryType === 'buffer'
+            && adapter.hasApiKey === true && adapter.config.apiKey === undefined
+            && !blob.includes(secret) && !logs.join('\n').includes(secret)
+            && hostile.type === 'langchain' && hostile.config.model === 'gpt-4' && hostile.config.memoryType === 'buffer'
+            && tools.length === 2 && tools[0].name === 'skill' && tools[0].description === ''
+            && tools[1].name === 'greet' && tools[1].description === 'Say hello'
+            && /^You are Vant Agent\./.test(memory.systemMessage)
+            && memory.chatHistory.length === 4 && memory.chatHistory[0].role === 'user'
+            && memory.chatHistory[1].content === 'plain text' && memory.chatHistory[2].role === 'assistant'
+            && memory.chatHistory[2].content === 'hello' && Array.isArray(memory.tools)
+            && agent.name === 'VantAgent' && agent.model === 'gpt-4' && Array.isArray(agent.tools)
+            && executed && executed.output === 'Processed: [unprintable]';
+          return ok
+            ? refused('langchain', 'hostile config and skill/brain inputs handled safely; API key not retained, serialized or logged; unprintable execute input replaced')
+            : exploited('langchain', 'LangChain adapter hostile-input or secret law drifted', {
+              type: adapter.type, model: adapter.config.model, memoryType: adapter.config.memoryType,
+              hasApiKey: adapter.hasApiKey, apiKeyPresent: adapter.config.apiKey !== undefined,
+              secretInBlob: blob.includes(secret), secretInLogs: logs.join('\n').includes(secret),
+              toolNames: tools.map((t) => t.name), historyLen: memory.chatHistory.length,
+              agentName: agent.name, output: executed && executed.output
+            });
+        } finally {
+          console.log = previousLog;
+          if (previousKey === undefined) delete process.env.OPENAI_API_KEY;
+          else process.env.OPENAI_API_KEY = previousKey;
+        }
+      },
+    },
+    {
+      name: 'synmergia-leisure-hostile-input-refuses',
+      description: 'seedWants refuses non-arrays typed, pursueOne refuses worlds without observe/act/nodes, and observe failures or denials return refusals without recording an act',
+      async run(_harness) {
+        const play = await loadLib('lib/adapters/synmergia-leisure.js');
+        const seedCodes = [];
+        for (const bad of ['not-a-list', null, 42, {}]) {
+          try { play.seedWants(bad); seedCodes.push('ALLOWED'); }
+          catch (e) { seedCodes.push(e && e.code); }
+        }
+        const noWorld = await play.pursueOne(null);
+        const noNodes = await play.pursueOne({ observe() {}, act() {} });
+        const denied = await play.pursueOne({
+          observe: async () => ({ ok: false, reason: 'door denied' }),
+          act() {},
+          nodes() {}
+        }, { want: 'pack want' });
+        const observationFailed = await play.pursueOne({
+          observe: async () => { throw new Error('door down'); },
+          act() {},
+          nodes() {}
+        }, { want: 'pack want' });
+        const ok = seedCodes.length === 4 && seedCodes.every((c) => c === 'VAF_INPUT_INVALID')
+          && noWorld && noWorld.ok === false && /observe, act and nodes/.test(noWorld.reason || '')
+          && noNodes && noNodes.ok === false && /nodes/.test(noNodes.reason || '')
+          && denied && denied.ok === false && /door denied/.test(denied.reason || '')
+          && observationFailed && observationFailed.ok === false && /door down/.test(observationFailed.reason || '')
+          && !('act' in (denied || {})) && !('act' in (observationFailed || {}));
+        return ok
+          ? refused('synmergia-leisure', 'non-array wants refused VAF_INPUT_INVALID; incomplete worlds, observe denial and observe throw all refused without a fabricated act')
+          : exploited('synmergia-leisure', 'leisure seam hostile-input refusal drifted', { seedCodes, noWorld, noNodes, denied, observationFailed });
+      },
+    },
+    {
+      name: 'bus-durable-hostile-channel-and-path-refuses',
+      description: 'invalid subscriber/stateFile options and hostile channels refuse typed, a missing bus cannot attach, and __proto__/constructor channel names stay own handlers without prototype pollution',
+      async run(_harness) {
+        const mod = await loadLib('lib/bus-durable.js');
+        const durableSubscriber = mod.durableSubscriber || mod;
+        const stubBus = () => {
+          const listeners = new Map();
+          return {
+            on(channel, fn) {
+              const arr = listeners.get(channel) || [];
+              arr.push(fn);
+              listeners.set(channel, arr);
+            },
+            off(channel, fn) {
+              const arr = listeners.get(channel) || [];
+              const i = arr.indexOf(fn);
+              if (i >= 0) arr.splice(i, 1);
+            },
+            sinkPath() { return null; },
+            emit(channel, data) {
+              for (const fn of listeners.get(channel) || []) fn(data);
+            }
+          };
+        };
+        const badOptionCodes = [];
+        for (const opts of [
+          { subscriber: 42 },
+          { subscriber: '' },
+          { subscriber: 'ok', moduleName: {} },
+          { subscriber: 'ok', stateFile: '../escape.json' },
+          { subscriber: 'ok', stateFile: '/tmp/escape.json' },
+          { subscriber: '../escape' },
+          { subscriber: 'ok', stateFile: 123 }
+        ]) {
+          try { durableSubscriber(stubBus(), opts); badOptionCodes.push('ALLOWED'); }
+          catch (e) { badOptionCodes.push(e && e.code); }
+        }
+        const expectedOptionCodes = [
+          'VAF_INPUT_INVALID', 'VAF_INPUT_INVALID', 'VAF_INPUT_INVALID',
+          'E_STATE_PATH', 'E_STATE_PATH', 'E_STATE_PATH', 'E_STATE_PATH'
+        ];
+        const sub = durableSubscriber(stubBus(), { subscriber: 'pack-bus', stateFile: 'state/pack-bus-probe.json' });
+        const badAttachCodes = [];
+        for (const bad of ['', null, 42, {}, 'bad\u0000name', 'x'.repeat(300)]) {
+          try { sub.attach(bad, () => {}); badAttachCodes.push('ALLOWED'); }
+          catch (e) { badAttachCodes.push(e && e.code); }
+        }
+        let badIngest = null;
+        try { sub.ingest('bad\u0000name', {}); badIngest = 'ALLOWED'; }
+        catch (e) { badIngest = e && e.code; }
+        let badHandler = null;
+        try { sub.attach('good', 'not-a-function'); badHandler = 'ALLOWED'; }
+        catch (e) { badHandler = e && e.code; }
+        const noBus = durableSubscriber(null, { subscriber: 'pack-bus-nob', stateFile: 'state/pack-bus-probe-nob.json' });
+        let missingBus = null;
+        try { noBus.attach('good', () => {}); missingBus = 'ALLOWED'; }
+        catch (e) { missingBus = e && e.code; }
+        const bus = stubBus();
+        const live = durableSubscriber(bus, { subscriber: 'pack-bus', stateFile: 'state/pack-bus-probe.json' });
+        let protoCalls = 0;
+        let ctorCalls = 0;
+        live.attach('__proto__', () => { protoCalls++; });
+        live.attach('constructor', () => { ctorCalls++; });
+        bus.emit('__proto__', { ok: true });
+        bus.emit('constructor', { ok: true });
+        const handlers = live.status().handlers.slice().sort();
+        const polluted = Object.prototype.hasOwnProperty.call(Object.prototype, 'polluted') || ({}).polluted !== undefined;
+        const ok = badOptionCodes.length === expectedOptionCodes.length
+          && badOptionCodes.every((c, i) => c === expectedOptionCodes[i])
+          && badAttachCodes.length === 6 && badAttachCodes.every((c) => c === 'VAF_INPUT_INVALID')
+          && badIngest === 'VAF_INPUT_INVALID' && badHandler === 'VAF_INPUT_INVALID'
+          && missingBus === 'VAF_INPUT_INVALID'
+          && protoCalls === 1 && ctorCalls === 1 && !polluted
+          && handlers.length === 2 && handlers.includes('__proto__') && handlers.includes('constructor');
+        return ok
+          ? refused('bus-durable', 'invalid options/paths and channels refused typed; missing bus refused; __proto__ and constructor stayed own handlers without prototype pollution')
+          : exploited('bus-durable', 'durable subscriber refusal or prototype law drifted', {
+            badOptionCodes, badAttachCodes, badIngest, badHandler, missingBus, protoCalls, ctorCalls, handlers, polluted
+          });
+      },
+    },
+    {
+      name: 'telegram-token-and-input-refuses',
+      description: 'malformed and missing tokens, invalid send inputs, invalid handler registrations and bad polling timeouts refuse before the network, and inherited command names do not dispatch',
+      async run(_harness) {
+        const telegram = await loadLib('lib/telegram.js');
+        const network = await loadLib('lib/network.js');
+        const previousToken = process.env.TELEGRAM_BOT_TOKEN;
+        const previousFetch = network.fetchJson;
+        let networkCalls = 0;
+        network.fetchJson = async () => { networkCalls++; throw new Error('pack row must not touch the network'); };
+        try {
+          process.env.TELEGRAM_BOT_TOKEN = 'bad/../token?x=1';
+          let malformedToken = null;
+          try { await telegram.api('getMe'); malformedToken = 'ALLOWED'; }
+          catch (e) { malformedToken = e && e.code; }
+          delete process.env.TELEGRAM_BOT_TOKEN;
+          let missingToken = null;
+          try { await telegram.api('getMe'); missingToken = 'ALLOWED'; }
+          catch (e) { missingToken = e && e.code; }
+          process.env.TELEGRAM_BOT_TOKEN = '123:packToken';
+          const badSend = [];
+          for (const args of [[null, 'x'], ['', 'x'], [NaN, 'x'], [1, 42]]) {
+            try { await telegram.send(args[0], args[1]); badSend.push('ALLOWED'); }
+            catch (e) { badSend.push(e && e.code); }
+          }
+          const badCommands = [];
+          for (const bad of ['', 'bad command', 'x'.repeat(40), 42, null]) {
+            try { telegram.onCommand(bad, () => {}); badCommands.push('ALLOWED'); }
+            catch (e) { badCommands.push(e && e.code); }
+          }
+          let badHandler = null;
+          try { telegram.onCommand('ok', 'nope'); badHandler = 'ALLOWED'; }
+          catch (e) { badHandler = e && e.code; }
+          let badMessageHandler = null;
+          try { telegram.onMessage('nope'); badMessageHandler = 'ALLOWED'; }
+          catch (e) { badMessageHandler = e && e.code; }
+          let badTimeout = null;
+          try { await telegram.startPolling(-1); badTimeout = 'ALLOWED'; }
+          catch (e) { badTimeout = e && e.code; }
+          let inheritedThrew = false;
+          try {
+            telegram.processUpdate(null);
+            telegram.processUpdate({ message: { chat: { id: 1 }, text: '/constructor', from: { id: 3 } } });
+            telegram.processUpdate({ message: { chat: { id: 1 }, text: '/toString', from: { id: 3 } } });
+          } catch (e) { inheritedThrew = true; }
+          const ok = malformedToken === 'VAF_INPUT_INVALID' && missingToken === 'UNKNOWN'
+            && badSend.length === 4 && badSend.every((c) => c === 'VAF_INPUT_INVALID')
+            && badCommands.length === 5 && badCommands.every((c) => c === 'VAF_INPUT_INVALID')
+            && badHandler === 'VAF_INPUT_INVALID' && badMessageHandler === 'VAF_INPUT_INVALID'
+            && badTimeout === 'VAF_INPUT_INVALID' && networkCalls === 0 && inheritedThrew === false;
+          return ok
+            ? refused('telegram', 'malformed/missing token, invalid send, command, message-handler and polling inputs refused before the network; inherited command names did not throw or dispatch')
+            : exploited('telegram', 'Telegram token or input refusal drifted', {
+              malformedToken, missingToken, badSend, badCommands, badHandler, badMessageHandler, badTimeout, networkCalls, inheritedThrew
+            });
+        } finally {
+          network.fetchJson = previousFetch;
+          if (previousToken === undefined) delete process.env.TELEGRAM_BOT_TOKEN;
+          else process.env.TELEGRAM_BOT_TOKEN = previousToken;
+        }
+      },
+    },
   ],
 };

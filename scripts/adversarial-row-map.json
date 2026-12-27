@@ -20,11 +20,12 @@
     },
     "lib/adapters/langchain.js": {
       "class": "parsing",
-      "noRow": {
-        "reviewedBy": "agent-buffy",
-        "at": "2026-12-27",
-        "why": "LangChain adapter input validation, hostile-config fallbacks and non-retention of API keys are covered by pins Pinned by tests/security-pins-langchain.test.js"
-      }
+      "rows": [
+        {
+          "pack": "vant-lib-rows",
+          "attack": "langchain-hostile-config-and-secret"
+        }
+      ]
     },
     "lib/adapters/memstruct.js": {
       "class": "storage",
@@ -52,11 +53,12 @@
     },
     "lib/adapters/synmergia-leisure.js": {
       "class": "transport",
-      "noRow": {
-        "reviewedBy": "agent-buffy",
-        "at": "2026-12-27",
-        "why": "Synmergia leisure seam validates array/world inputs, treats world refusals as data and only marks recorded wants pursued Pinned by tests/security-pins-synmergia-leisure.test.js, tests/synmergia-adapter.test.js"
-      }
+      "rows": [
+        {
+          "pack": "vant-lib-rows",
+          "attack": "synmergia-leisure-hostile-input-refuses"
+        }
+      ]
     },
     "lib/adapters/synmergia.js": {
       "class": "transport",
@@ -293,11 +295,12 @@
     },
     "lib/bus-durable.js": {
       "class": "storage",
-      "noRow": {
-        "reviewedBy": "agent-buffy",
-        "at": "2026-12-27",
-        "why": "Durable bus subscriber validates options/state paths/channels, keeps hostile channel names in null-prototype maps and refuses escaped positions Pinned by tests/security-pins-bus-durable.test.js, tests/audit-round25-durable.test.js, tests/audit-round28-durablejournal.test.js"
-      }
+      "rows": [
+        {
+          "pack": "vant-lib-rows",
+          "attack": "bus-durable-hostile-channel-and-path-refuses"
+        }
+      ]
     },
     "lib/cache.js": {
       "class": "storage",
@@ -1976,11 +1979,12 @@
     },
     "lib/telegram.js": {
       "class": "transport",
-      "noRow": {
-        "reviewedBy": "agent-buffy",
-        "at": "2026-12-27",
-        "why": "Telegram wrapper reads/validates/redacts the bot token per call, validates send inputs and dispatches only own command/message handlers Pinned by tests/security-pins-telegram.test.js, tests/cli-tooling-audit.test.js"
-      }
+      "rows": [
+        {
+          "pack": "vant-lib-rows",
+          "attack": "telegram-token-and-input-refuses"
+        }
+      ]
     },
     "lib/tempo.js": {
       "class": "storage",

@@ -26,6 +26,7 @@
 
 # --- identity, keys, crypto, tokens ---
 /lib/agent-keys.js         @dhaupin
+/lib/model-provenance.js   @dhaupin
 /lib/encrypt.js            @dhaupin
 /lib/hash.js               @dhaupin
 /lib/auth.js               @dhaupin

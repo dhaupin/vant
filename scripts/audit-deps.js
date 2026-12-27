@@ -103,11 +103,15 @@
  * file, the leaf certificate must also chain through the bundle/pinned
  * intermediates to an exact pinned Fulcio root at the transparency-log time,
  * and each tlog entry logId must match a pinned tlog, whose Rekor inclusion
- * proof and signed checkpoint also verify against that pinned tlog key. TUF
- * root rotation and registry integrity-signature keys remain unverified;
- * without the env var the pinned chain and tlog proof checks are skipped and
- * clearly labelled unverified. It makes NO registry call (and exits 0) when
- * there are zero post-baseline deps.
+ * proof and signed checkpoint also verify against that pinned tlog key. A
+ * staged rollover may pin a previous trusted root beside the current one via
+ * VANT_DEPSTRUCT_TRUST_ROOT_PREVIOUS while root and tlog validFor windows are
+ * enforced. When registry integrity keys are pinned (VANT_DEPSTRUCT_REGISTRY_KEYS
+ * or trusted-root registryKeys), dist.signatures must verify an ECDSA P-256
+ * SHA-256 signature over "name@version:integrity" with a pinned keyid. The TUF
+ * update framework remains unverified; without the trust-root env the pinned
+ * chain and tlog proof checks are skipped and clearly labelled unverified. It
+ * makes NO registry call (and exits 0) when there are zero post-baseline deps.
  */
 
 'use strict';
@@ -424,6 +428,8 @@ function verifyDsseSignature(publicKey, pae, signatureBytes) {
 
 // ---- pinned Fulcio trust root (known-gaps wave) ----
 const DEPSTRUCT_TRUST_ROOT_ENV = 'VANT_DEPSTRUCT_TRUST_ROOT';
+const DEPSTRUCT_TRUST_ROOT_PREVIOUS_ENV = 'VANT_DEPSTRUCT_TRUST_ROOT_PREVIOUS';
+const DEPSTRUCT_REGISTRY_KEYS_ENV = 'VANT_DEPSTRUCT_REGISTRY_KEYS';
 
 function _certFingerprint(cert) {
     return String(cert.fingerprint256 || '').replace(/:/g, '').toUpperCase();
@@ -437,6 +443,130 @@ function _certValidAt(cert, timeMs) {
     } catch (e) {
         return false;
     }
+}
+
+/** Parse an optional trusted-root validFor {start, end} ISO window. */
+function _parseValidFor(raw, label) {
+    if (raw === undefined || raw === null) return null;
+    if (!isPlainObject(raw) || typeof raw.start !== 'string' || typeof raw.end !== 'string') {
+        throw new Error(`${label} validFor must be an object with start and end ISO timestamps`);
+    }
+    const fromMs = Date.parse(raw.start);
+    const toMs = Date.parse(raw.end);
+    if (!Number.isFinite(fromMs) || !Number.isFinite(toMs)) {
+        throw new Error(`${label} validFor has an unparseable start or end timestamp`);
+    }
+    if (fromMs >= toMs) throw new Error(`${label} validFor start must be before end`);
+    return { fromMs, toMs };
+}
+
+function _windowValidAt(window, timeMs) {
+    if (!window) return true;
+    return Number.isFinite(timeMs) && timeMs >= window.fromMs && timeMs <= window.toMs;
+}
+
+function _validKeyId(value) {
+    if (typeof value !== 'string') return false;
+    const trimmed = value.trim();
+    if (!trimmed || trimmed.length > 200) return false;
+    for (let i = 0; i < trimmed.length; i++) {
+        const c = trimmed.charCodeAt(i);
+        if (c < 0x20 || c === 0x7f) return false;
+    }
+    return true;
+}
+
+function _parseRegistryPublicKey(raw, label) {
+    if (typeof raw !== 'string' || !raw.trim()) {
+        throw new Error(`${label} must be a PEM or base64 SPKI public key`);
+    }
+    let keyObject;
+    try {
+        if (raw.includes('-----BEGIN')) {
+            keyObject = crypto.createPublicKey(raw);
+        } else {
+            const bytes = decodeBase64Strict(raw.trim());
+            if (!bytes) throw new Error('not base64');
+            keyObject = crypto.createPublicKey({ key: bytes, format: 'der', type: 'spki' });
+        }
+    } catch (e) {
+        throw new Error(`${label} is not a parseable public key`);
+    }
+    const type = keyObject.asymmetricKeyType;
+    const curve = String((keyObject.asymmetricKeyDetails && keyObject.asymmetricKeyDetails.namedCurve) || '');
+    if (type !== 'ec' || !/p-256|prime256v1|secp256r1/i.test(curve)) {
+        throw new Error(`${label} must be an ECDSA P-256 public key`);
+    }
+    return keyObject;
+}
+
+/** Parse a registry keyring object/array mapping keyid to a P-256 public key. */
+function _parseRegistryKeyringValue(value, label) {
+    if (value === undefined || value === null) return new Map();
+    const entries = [];
+    if (Array.isArray(value)) {
+        for (let i = 0; i < value.length; i++) {
+            const entry = value[i];
+            if (!isPlainObject(entry)) throw new Error(`${label}[${i}] must be an object with keyid and key`);
+            const keyid = entry.keyid !== undefined ? entry.keyid : entry.keyId;
+            if (!_validKeyId(keyid)) throw new Error(`${label}[${i}] has no valid keyid`);
+            let raw = entry.key !== undefined ? entry.key : entry.pem;
+            if (raw === undefined && entry.publicKey !== undefined) {
+                raw = isPlainObject(entry.publicKey) ? entry.publicKey.rawBytes : entry.publicKey;
+            }
+            entries.push([keyid.trim(), raw, `${label}[${i}]`]);
+        }
+    } else if (isPlainObject(value)) {
+        for (const keyid of Object.keys(value)) {
+            if (!_validKeyId(keyid)) throw new Error(`${label} has an invalid keyid`);
+            entries.push([keyid.trim(), value[keyid], `${label}[${JSON.stringify(keyid)}]`]);
+        }
+    } else {
+        throw new Error(`${label} must be a JSON object or array mapping keyid to public key`);
+    }
+    if (!entries.length) throw new Error(`${label} is empty`);
+    const out = new Map();
+    for (const [keyid, raw, entryLabel] of entries) {
+        if (out.has(keyid)) throw new Error(`${label} has duplicate keyid ${keyid}`);
+        out.set(keyid, _parseRegistryPublicKey(raw, entryLabel));
+    }
+    return out;
+}
+
+/** Parse VANT_DEPSTRUCT_REGISTRY_KEYS: a JSON object or array of pinned keys. */
+function parseRegistryKeyRing(raw, envName = DEPSTRUCT_REGISTRY_KEYS_ENV) {
+    if (typeof raw !== 'string') throw new Error(`${envName} must be a JSON object mapping keyid to public key`);
+    if (!raw.trim()) throw new Error(`${envName} is set but empty`);
+    let parsed;
+    try {
+        parsed = JSON.parse(raw);
+    } catch (e) {
+        throw new Error(`${envName} is not valid JSON`);
+    }
+    return _parseRegistryKeyringValue(parsed, envName);
+}
+
+function _mergeRegistryKeys(primary, previous) {
+    const out = new Map(primary || []);
+    for (const [keyid, keyObject] of previous || []) {
+        if (out.has(keyid)) {
+            const a = out.get(keyid).export({ format: 'der', type: 'spki' }).toString('base64');
+            const b = keyObject.export({ format: 'der', type: 'spki' }).toString('base64');
+            if (a !== b) throw new Error(`registry keyid ${keyid} has conflicting public keys`);
+            continue;
+        }
+        out.set(keyid, keyObject);
+    }
+    return out;
+}
+
+function _verifyRegistrySignature(keyObject, data, signatureBytes) {
+    for (const dsaEncoding of ['der', 'ieee-p1363']) {
+        try {
+            if (crypto.verify('sha256', data, { key: keyObject, dsaEncoding }, signatureBytes)) return true;
+        } catch (e) { /* try the next signature encoding */ }
+    }
+    return false;
 }
 
 function _chainIssuedBy(child, issuer) {
@@ -462,8 +592,9 @@ function _parseTrustRootCert(raw, label) {
  * Parse and strictly validate a Sigstore trusted_root.json-shaped object.
  * Requires certificateAuthorities[].certChain.certificates rawBytes that parse
  * to CA certificates with at least one self-signed root, plus non-empty tlogs[]
- * metadata with logId.keyId and a parseable publicKey.rawBytes. Returns the
- * parsed roots, intermediates, root fingerprint set, and tlog metadata.
+ * metadata with logId.keyId and a parseable publicKey.rawBytes. Optional
+ * validFor windows on CAs and tlog public keys are enforced at verification
+ * time. Optional registryKeys metadata pins npm registry signature keys.
  */
 function parseTrustRoot(obj) {
     if (!isPlainObject(obj)) throw new Error('trust root is not a JSON object');
@@ -472,11 +603,13 @@ function parseTrustRoot(obj) {
     const roots = [];
     const intermediates = [];
     const rootFingerprints = new Set();
+    const certWindows = new Map();
     for (let i = 0; i < cas.length; i++) {
         const ca = cas[i];
         const chain = ca && isPlainObject(ca.certChain) && Array.isArray(ca.certChain.certificates)
             ? ca.certChain.certificates : [];
         if (!chain.length) throw new Error(`certificateAuthorities[${i}] has no certChain.certificates array`);
+        const caWindow = isPlainObject(ca) ? _parseValidFor(ca.validFor, `certificateAuthorities[${i}]`) : null;
         for (let j = 0; j < chain.length; j++) {
             const entry = isPlainObject(chain[j]) ? chain[j] : {};
             const cert = _parseTrustRootCert(entry.rawBytes, `certificateAuthorities[${i}].certChain.certificates[${j}]`);
@@ -487,12 +620,16 @@ function parseTrustRoot(obj) {
             } catch (e) {
                 selfIssued = false;
             }
+            const fp = _certFingerprint(cert);
             if (selfIssued) {
-                roots.push(cert);
-                rootFingerprints.add(_certFingerprint(cert));
-            } else {
+                if (!rootFingerprints.has(fp)) {
+                    roots.push(cert);
+                    rootFingerprints.add(fp);
+                }
+            } else if (!intermediates.some((c) => _certFingerprint(c) === fp)) {
                 intermediates.push(cert);
             }
+            if (caWindow && !certWindows.has(fp)) certWindows.set(fp, caWindow);
         }
     }
     if (!roots.length) throw new Error('trust root has no self-signed CA root certificate');
@@ -518,29 +655,89 @@ function parseTrustRoot(obj) {
         if (!logIdBytes || logIdBytes.length !== 32) {
             throw new Error(`tlogs[${i}].logId.keyId is not a base64 SHA-256 log ID`);
         }
+        if (crypto.createHash('sha256').update(pubBytes).digest('base64') !== logId) {
+            throw new Error(`tlogs[${i}].logId.keyId does not match sha256(publicKey.rawBytes)`);
+        }
+        const rawValid = isPlainObject(t.publicKey) && t.publicKey.validFor !== undefined ? t.publicKey.validFor : t.validFor;
+        const tlogWindow = _parseValidFor(rawValid, `tlogs[${i}].publicKey`);
         const baseUrl = typeof t.baseUrl === 'string' ? t.baseUrl : '';
-        tlogs.push({ logId, baseUrl, publicKey: pubBytes, keyObject });
+        tlogs.push({ logId, baseUrl, publicKey: pubBytes, keyObject, validFor: tlogWindow });
     }
-    return { roots, intermediates, rootFingerprints, tlogs };
+    let registryKeys = new Map();
+    if (Object.prototype.hasOwnProperty.call(obj, 'registryKeys')) {
+        registryKeys = _parseRegistryKeyringValue(obj.registryKeys, 'trust root registryKeys');
+    }
+    return { roots, intermediates, rootFingerprints, tlogs, certWindows, registryKeys };
 }
 
-function loadTrustRoot(filePath) {
+function loadTrustRoot(filePath, envName = DEPSTRUCT_TRUST_ROOT_ENV) {
     if (typeof filePath !== 'string' || !filePath.trim()) {
-        throw new Error('VANT_DEPSTRUCT_TRUST_ROOT is set but empty');
+        throw new Error(`${envName} is set but empty`);
     }
     let text;
     try {
         text = fs.readFileSync(path.resolve(filePath), 'utf8');
     } catch (e) {
-        throw new Error(`VANT_DEPSTRUCT_TRUST_ROOT ${filePath} is not readable (${e.code || e.message})`);
+        throw new Error(`${envName} ${filePath} is not readable (${e.code || e.message})`);
     }
     let parsed;
     try {
         parsed = JSON.parse(text);
     } catch (e) {
-        throw new Error(`VANT_DEPSTRUCT_TRUST_ROOT ${filePath} is not readable JSON`);
+        throw new Error(`${envName} ${filePath} is not readable JSON`);
     }
     return parseTrustRoot(parsed);
+}
+
+function _dedupeCerts(list) {
+    const seen = new Set();
+    const out = [];
+    for (const cert of list) {
+        const fp = _certFingerprint(cert);
+        if (seen.has(fp)) continue;
+        seen.add(fp);
+        out.push(cert);
+    }
+    return out;
+}
+
+/**
+ * Merge a current pinned trust root with a previous pinned root for staged
+ * rollover. Both roots remain fully pinned; this is not a TUF update system.
+ */
+function mergeTrustRoots(primary, previous) {
+    if (!primary) throw new Error('current trust root is missing');
+    if (!previous) return primary;
+    const rootFingerprints = new Set([...(primary.rootFingerprints || []), ...(previous.rootFingerprints || [])]);
+    const certWindows = new Map(primary.certWindows || []);
+    for (const [fp, window] of previous.certWindows || []) {
+        if (!certWindows.has(fp)) certWindows.set(fp, window);
+    }
+    const registryKeys = _mergeRegistryKeys(primary.registryKeys || new Map(), previous.registryKeys || new Map());
+    return {
+        roots: _dedupeCerts([...(primary.roots || []), ...(previous.roots || [])]),
+        intermediates: _dedupeCerts([...(primary.intermediates || []), ...(previous.intermediates || [])]),
+        rootFingerprints,
+        tlogs: [...(primary.tlogs || []), ...(previous.tlogs || [])],
+        certWindows,
+        registryKeys,
+        rollover: true,
+    };
+}
+
+/** Load the current trust root and an optional previous root for staged rollover. */
+function loadTrustRoots(env = process.env) {
+    const has = (key) => Object.prototype.hasOwnProperty.call(env, key);
+    if (!has(DEPSTRUCT_TRUST_ROOT_ENV)) {
+        if (has(DEPSTRUCT_TRUST_ROOT_PREVIOUS_ENV)) {
+            throw new Error(`${DEPSTRUCT_TRUST_ROOT_PREVIOUS_ENV} is set but ${DEPSTRUCT_TRUST_ROOT_ENV} is not — a previous root alone is not a valid pin`);
+        }
+        return null;
+    }
+    const current = loadTrustRoot(env[DEPSTRUCT_TRUST_ROOT_ENV], DEPSTRUCT_TRUST_ROOT_ENV);
+    if (!has(DEPSTRUCT_TRUST_ROOT_PREVIOUS_ENV)) return current;
+    const previous = loadTrustRoot(env[DEPSTRUCT_TRUST_ROOT_PREVIOUS_ENV], DEPSTRUCT_TRUST_ROOT_PREVIOUS_ENV);
+    return mergeTrustRoots(current, previous);
 }
 
 /** Verify a leaf chains through bundle/pinned intermediates to a pinned root. */
@@ -552,6 +749,7 @@ function verifyPinnedCertificateChain(leaf, bundleCerts, trustRoot, timeMs) {
         return { ok: false, message: 'bundle leaf certificate is not valid at the transparency-log integratedTime' };
     }
     const candidates = [...bundleCerts, ...(trustRoot.intermediates || []), ...(trustRoot.roots || [])];
+    const certWindow = (cert) => trustRoot.certWindows && trustRoot.certWindows.get(_certFingerprint(cert));
     const visited = new Set([_certFingerprint(leaf)]);
     let current = leaf;
     for (let depth = 0; depth < 16; depth++) {
@@ -560,6 +758,9 @@ function verifyPinnedCertificateChain(leaf, bundleCerts, trustRoot, timeMs) {
             if (!current.ca) return { ok: false, message: 'pinned root certificate is not a CA' };
             if (!_certValidAt(current, timeMs)) {
                 return { ok: false, message: 'pinned root certificate is not valid at the transparency-log integratedTime' };
+            }
+            if (!_windowValidAt(certWindow(current), timeMs)) {
+                return { ok: false, message: 'pinned root certificate is outside its pinned validFor window at transparency-log integratedTime' };
             }
             let selfIssued = false;
             try {
@@ -583,9 +784,13 @@ function verifyPinnedCertificateChain(leaf, bundleCerts, trustRoot, timeMs) {
             }
             return { ok: false, message: `bundle certificate chain is incomplete: no issuer for "${current.subject}"` };
         }
-        const validIssuers = issuers.filter((c) => _certValidAt(c, timeMs));
-        if (!validIssuers.length) {
+        const certValidIssuers = issuers.filter((c) => _certValidAt(c, timeMs));
+        if (!certValidIssuers.length) {
             return { ok: false, message: `certificate chain issuer "${issuers[0].subject}" is not valid at transparency-log integratedTime` };
+        }
+        const validIssuers = certValidIssuers.filter((c) => _windowValidAt(certWindow(c), timeMs));
+        if (!validIssuers.length) {
+            return { ok: false, message: `certificate chain issuer "${certValidIssuers[0].subject}" is outside its pinned validFor window at transparency-log integratedTime` };
         }
         const next = validIssuers.find((c) => trustRoot.rootFingerprints.has(_certFingerprint(c))) || validIssuers[0];
         if (visited.has(_certFingerprint(next))) {
@@ -774,12 +979,15 @@ function verifyPinnedTlogEntry(entry, pinned, logIdBytes) {
  * Grade one registry packument against the ledger row. Pure and exported for
  * the pins. It checks the presence and shape of the integrity digest, registry
  * signature and SLSA provenance attestation descriptor, plus a license match
- * when the row declares one. It does not fetch the attestation bundle; that
- * half is gradeAttestationBundle().
+ * when the row declares one. Passing options.registryKeys (Map keyid -> P-256
+ * KeyObject) also verifies an ECDSA P-256 SHA-256 signature over
+ * "name@version:integrity" from dist.signatures with a pinned keyid. Without
+ * pinned keys the signature is shape-checked only and stays labeled unverified.
+ * It does not fetch the attestation bundle; that half is gradeAttestationBundle().
  *
  * @returns {{id: string, message: string}[]} named problems (empty = pass)
  */
-function gradeProvenance(name, row, packument, version) {
+function gradeProvenance(name, row, packument, version, options = {}) {
     const problems = [];
     const p = isPlainObject(packument) ? packument : {};
     const versions = isPlainObject(p.versions) ? p.versions : {};
@@ -806,6 +1014,8 @@ function gradeProvenance(name, row, packument, version) {
         }
     }
     const sigs = Array.isArray(dist.signatures) ? dist.signatures : [];
+    const registryKeys = options && options.registryKeys instanceof Map && options.registryKeys.size > 0
+        ? options.registryKeys : null;
     if (!sigs.length) {
         problems.push({ id: 'provenance:signature', message: `"${name}@${version}" carries no dist.signatures — the registry integrity signature is missing` });
     } else {
@@ -814,6 +1024,35 @@ function gradeProvenance(name, row, packument, version) {
             || !decodeBase64Strict(s.sig));
         if (badIdx !== -1) {
             problems.push({ id: 'provenance:signature', message: `"${name}@${version}" dist.signatures[${badIdx}] has no keyid or no valid base64 sig — the registry integrity signature is malformed` });
+        }
+        if (registryKeys) {
+            if (!integrity || integrity.alg !== 'sha512') {
+                problems.push({ id: 'provenance:signature', message: `"${name}@${version}" cannot verify the pinned registry signature without a readable sha512 dist.integrity` });
+            } else {
+                const signed = Buffer.from(`${name}@${version}:${dist.integrity}`, 'utf8');
+                let sawPinnedKey = false;
+                let verified = false;
+                for (const s of sigs) {
+                    if (!isPlainObject(s) || typeof s.keyid !== 'string') continue;
+                    const key = registryKeys.get(s.keyid.trim());
+                    if (!key) continue;
+                    sawPinnedKey = true;
+                    const sigBytes = decodeBase64Strict(s.sig);
+                    if (!sigBytes) continue;
+                    if (_verifyRegistrySignature(key, signed, sigBytes)) {
+                        verified = true;
+                        break;
+                    }
+                }
+                if (!verified) {
+                    problems.push({
+                        id: 'provenance:signature',
+                        message: sawPinnedKey
+                            ? `"${name}@${version}" dist.signatures did not verify against a pinned registry key over "${name}@${version}:${dist.integrity}"`
+                            : `"${name}@${version}" dist.signatures names no keyid pinned in the registry keyring`,
+                    });
+                }
+            }
         }
     }
     const declaredLic = row && row.license ? String(row.license).trim() : '';
@@ -837,12 +1076,13 @@ function gradeProvenance(name, row, packument, version) {
  * dist.integrity sha512 digest, verifies the DSSE signature against the bundle
  * signing certificate public key, and checks the certificate issuer names
  * Sigstore and covers the transparency-log integratedTime. Passing
- * `options.trustRoot` (from loadTrustRoot/parseTrustRoot) also requires the leaf
+ * `options.trustRoot` (from loadTrustRoots/parseTrustRoot) also requires the leaf
  * to chain to an exact pinned Fulcio root at the transparency-log time, each
  * tlog entry to name a pinned log ID, and each pinned tlog entry's Rekor
  * inclusion proof and signed checkpoint to verify against that pinned tlog's
- * public key. TUF root rotation and registry integrity-signature keys remain
- * unverified; those remain `npm audit signatures` territory.
+ * public key. Multiple roots/tlog keys and their validFor windows are enforced;
+ * a staged previous root can be merged by loadTrustRoots(). The TUF update
+ * framework remains unverified.
  *
  * @returns {{id: string, message: string}[]} named problems (empty = pass)
  */
@@ -973,19 +1213,38 @@ function gradeAttestationBundle(name, version, integrityValue, body, expectedPre
                             push('provenance:bundle-certificate', 'bundle certificate validity window does not cover the transparency-log integratedTime');
                         }
                         if (trustRoot) {
-                            const pinnedByLogId = new Map((trustRoot.tlogs || [])
-                                .filter((t) => t && typeof t.logId === 'string')
-                                .map((t) => [t.logId, t]));
+                            const pinnedByLogId = new Map();
+                            for (const p of trustRoot.tlogs || []) {
+                                if (!p || typeof p.logId !== 'string') continue;
+                                if (!pinnedByLogId.has(p.logId)) pinnedByLogId.set(p.logId, []);
+                                pinnedByLogId.get(p.logId).push(p);
+                            }
                             let logIdsOk = true;
                             for (const t of tlogs) {
                                 if (!isPlainObject(t)) { logIdsOk = false; continue; }
-                                const keyId = isPlainObject(t.logId) && typeof t.logId.keyId === 'string' ? t.logId.keyId : '';
-                                const pinned = pinnedByLogId.get(keyId);
-                                if (!pinned) { logIdsOk = false; continue; }
+                                const keyId = isPlainObject(t.logId) && typeof t.logId.keyId === 'string' ? t.logId.keyId.trim() : '';
+                                const pinnedList = pinnedByLogId.get(keyId);
+                                if (!pinnedList || !pinnedList.length) { logIdsOk = false; continue; }
                                 const logIdBytes = decodeBase64Strict(keyId);
-                                if (!logIdBytes) { logIdsOk = false; continue; }
-                                for (const p of verifyPinnedTlogEntry(t, pinned, logIdBytes)) {
-                                    push(p.id, p.message);
+                                if (!logIdBytes || logIdBytes.length !== 32) { logIdsOk = false; continue; }
+                                const sec = Number(t.integratedTime);
+                                const timeMs = Number.isFinite(sec) && sec > 0 ? sec * 1000 : NaN;
+                                let accepted = false;
+                                let chosenProblems = [];
+                                for (const pinned of pinnedList) {
+                                    const entryProblems = [];
+                                    if (!_windowValidAt(pinned.validFor, timeMs)) {
+                                        entryProblems.push({
+                                            id: 'provenance:tlog-validity',
+                                            message: `pinned tlog key ${keyId} is outside its pinned validFor window at integratedTime ${String(t.integratedTime)}`,
+                                        });
+                                    }
+                                    for (const p of verifyPinnedTlogEntry(t, pinned, logIdBytes)) entryProblems.push(p);
+                                    if (entryProblems.length === 0) { accepted = true; break; }
+                                    if (!chosenProblems.length) chosenProblems = entryProblems;
+                                }
+                                if (!accepted) {
+                                    for (const p of chosenProblems) push(p.id, p.message);
                                 }
                             }
                             if (!logIdsOk) {
@@ -1806,21 +2065,36 @@ async function provenanceDiff(prevFile) {
 // name/version/sha512 binding. When VANT_DEPSTRUCT_TRUST_ROOT is set, the leaf
 // certificate must chain to an exact pinned Fulcio root at the tlog time and
 // the tlog logId and pinned tlog key must verify the Rekor inclusion proof and
-// signed checkpoint; TUF root rotation and registry integrity keys remain
-// outside this check. Zero post-baseline deps = pass
-// with NO registry call. A registry or trust-root input fault is exit 2 (never
-// a clean bill); a verification miss is exit 1.
+// signed checkpoint; VANT_DEPSTRUCT_TRUST_ROOT_PREVIOUS stages a current +
+// previous rollover and validFor windows are enforced. Pinned registry keys
+// (VANT_DEPSTRUCT_REGISTRY_KEYS or trust-root registryKeys) verify
+// dist.signatures over "name@version:integrity". The TUF update framework
+// remains outside this check. Zero post-baseline deps = pass with NO registry
+// call. A registry or pinned-key/trust-root input fault is exit 2 (never a
+// clean bill); a verification miss is exit 1.
 async function provenanceCheck({ json = false } = {}) {
     let trustRoot = null;
-    if (Object.prototype.hasOwnProperty.call(process.env, DEPSTRUCT_TRUST_ROOT_ENV)) {
-        try {
-            trustRoot = loadTrustRoot(process.env[DEPSTRUCT_TRUST_ROOT_ENV]);
-        } catch (e) {
-            console.error(`✗ depstruct --provenance-check: ${e.message} — nothing was verified (tool fault, not a clean bill)`);
-            process.exitCode = 2;
-            return 2;
-        }
+    try {
+        trustRoot = loadTrustRoots(process.env);
+    } catch (e) {
+        console.error(`✗ depstruct --provenance-check: ${e.message} — nothing was verified (tool fault, not a clean bill)`);
+        process.exitCode = 2;
+        return 2;
     }
+    let registryKeys = new Map();
+    try {
+        if (Object.prototype.hasOwnProperty.call(process.env, DEPSTRUCT_REGISTRY_KEYS_ENV)) {
+            registryKeys = parseRegistryKeyRing(process.env[DEPSTRUCT_REGISTRY_KEYS_ENV], DEPSTRUCT_REGISTRY_KEYS_ENV);
+        }
+        if (trustRoot && trustRoot.registryKeys instanceof Map && trustRoot.registryKeys.size > 0) {
+            registryKeys = _mergeRegistryKeys(registryKeys, trustRoot.registryKeys);
+        }
+    } catch (e) {
+        console.error(`✗ depstruct --provenance-check: ${e.message} — nothing was verified (tool fault, not a clean bill)`);
+        process.exitCode = 2;
+        return 2;
+    }
+    const registryKeysPinned = registryKeys.size > 0;
     let pkg;
     try {
         pkg = JSON.parse(read('package.json'));
@@ -1860,7 +2134,7 @@ async function provenanceCheck({ json = false } = {}) {
         const entry = Object.prototype.hasOwnProperty.call(versions, version) && isPlainObject(versions[version])
             ? versions[version] : null;
         const dist = entry && isPlainObject(entry.dist) ? entry.dist : {};
-        const structural = gradeProvenance(name, row, got.json, version);
+        const structural = gradeProvenance(name, row, got.json, version, { registryKeys });
         for (const p of structural) {
             findings.push({ id: p.id, page: name, level: 'fail', message: p.message });
         }
@@ -1893,8 +2167,8 @@ async function provenanceCheck({ json = false } = {}) {
                 by: 'scripts/audit-deps.js --provenance-check',
                 from: 'registry packument (VANT_DEPSTRUCT_REGISTRY) + package-lock.json + LEDGER',
                 legend: trustRoot
-                    ? 'integrity-bound SLSA bundle check: dist.integrity sha512 + subject name/version/digest match + DSSE signature against the bundle certificate + certificate issuer/integratedTime consistency + pinned Fulcio certificate chain against VANT_DEPSTRUCT_TRUST_ROOT root fingerprint + pinned tlog logId + Rekor inclusion proof and signed checkpoint against the pinned tlog public key + well-shaped dist.signatures + license match; TUF root rotation and registry integrity-signature keys not verified; baseline rows exempt; zero new deps makes no registry call'
-                    : 'integrity-bound SLSA bundle check: dist.integrity sha512 + subject name/version/digest match + DSSE signature against the bundle certificate + certificate issuer/integratedTime consistency + well-shaped dist.signatures + license match; full Sigstore trust root/Rekor inclusion chain not verified; baseline rows exempt; zero new deps makes no registry call',
+                    ? `integrity-bound SLSA bundle check: dist.integrity sha512 + subject name/version/digest match + DSSE signature against the bundle certificate + certificate issuer/integratedTime consistency + pinned Fulcio certificate chain against VANT_DEPSTRUCT_TRUST_ROOT root fingerprint${trustRoot.rollover ? ' (current + previous staged rollover)' : ''} + pinned tlog logId + Rekor inclusion proof and signed checkpoint against the pinned tlog public key + ${registryKeysPinned ? 'pinned registry integrity signatures' : 'well-shaped dist.signatures (registry keys unverified)'} + license match; TUF update framework not verified; baseline rows exempt; zero new deps makes no registry call`
+                    : `integrity-bound SLSA bundle check: dist.integrity sha512 + subject name/version/digest match + DSSE signature against the bundle certificate + certificate issuer/integratedTime consistency + well-shaped dist.signatures${registryKeysPinned ? ' + pinned registry integrity signatures' : ' (registry keys unverified)'} + license match; full Sigstore trust root/Rekor inclusion chain not verified${registryKeysPinned ? '; pinned registry signatures verified' : ''}; baseline rows exempt; zero new deps makes no registry call`,
             },
         }, null, 2) + '\n');
         process.exitCode = exitCode;
@@ -1902,7 +2176,10 @@ async function provenanceCheck({ json = false } = {}) {
     }
     console.log('\n📋 DEP PROVENANCE CHECK (depstruct)\n');
     console.log(`  new deps: ${added.length}   baseline exempt: ${LEDGER_BASELINE.size}   failed: ${fails}   registry faults: ${faults}`);
-    console.log(`  trust root: ${trustRoot ? 'pinned Fulcio chain + Rekor inclusion/checkpoint verified (TUF/registry keys not verified)' : 'unverified (VANT_DEPSTRUCT_TRUST_ROOT unset; full Sigstore trust chain not verified)'}`);
+    const trustState = trustRoot
+        ? `pinned Fulcio chain + Rekor inclusion/checkpoint verified${trustRoot.rollover ? ' (current + previous rollover)' : ''}${registryKeysPinned ? ' + pinned registry integrity signatures verified' : ' (registry keys unverified)'}; TUF updates not verified`
+        : `unverified (VANT_DEPSTRUCT_TRUST_ROOT unset; full Sigstore trust chain not verified)${registryKeysPinned ? '; pinned registry integrity signatures verified' : ''}`;
+    console.log(`  trust root: ${trustState}`);
     if (!added.length) {
         console.log('\n✓ DEP PROVENANCE PASS — 0 new dependencies (baseline rows exempt); no registry call was needed.\n');
         process.exitCode = 0;
@@ -1921,8 +2198,8 @@ async function provenanceCheck({ json = false } = {}) {
         console.log(`\n✗ DEP PROVENANCE FAILED — ${fails} finding(s); a new dependency must carry registry provenance and match its ledger row.\n`);
     } else {
         console.log(trustRoot
-            ? `\n✓ DEP PROVENANCE PASS — ${added.length} new dep${added.length === 1 ? '' : 's'} verified (integrity-bound attestation + DSSE signature + pinned Fulcio chain + pinned tlog logId + Rekor inclusion proof/signed checkpoint + license; TUF/registry keys not verified).\n`
-            : `\n✓ DEP PROVENANCE PASS — ${added.length} new dep${added.length === 1 ? '' : 's'} verified (integrity-bound attestation + DSSE signature + license; full Sigstore trust chain not verified).\n`);
+            ? `\n✓ DEP PROVENANCE PASS — ${added.length} new dep${added.length === 1 ? '' : 's'} verified (integrity-bound attestation + DSSE signature + pinned Fulcio chain${trustRoot.rollover ? ' (current + previous rollover)' : ''} + pinned tlog logId + Rekor inclusion proof/signed checkpoint + ${registryKeysPinned ? 'pinned registry integrity signatures' : 'well-shaped registry signatures (registry keys unverified)'} + license; TUF update framework not verified).\n`
+            : `\n✓ DEP PROVENANCE PASS — ${added.length} new dep${added.length === 1 ? '' : 's'} verified (integrity-bound attestation + DSSE signature + license${registryKeysPinned ? ' + pinned registry integrity signatures' : ''}; full Sigstore trust chain not verified).\n`);
     }
     process.exitCode = exitCode;
     return exitCode;
@@ -2122,6 +2399,11 @@ module.exports = {
     gradeProvenance,
     gradeAttestationBundle,
     DEPSTRUCT_TRUST_ROOT_ENV,
+    DEPSTRUCT_TRUST_ROOT_PREVIOUS_ENV,
+    DEPSTRUCT_REGISTRY_KEYS_ENV,
     parseTrustRoot,
     loadTrustRoot,
+    loadTrustRoots,
+    mergeTrustRoots,
+    parseRegistryKeyRing,
 };

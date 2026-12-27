@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.8.6] - product links everywhere and typed relay edge errors
 
+### Round 391: wave v8 adds trust-root rollover and registry signatures, shipped rows for four modules, Ed25519 model attestations, fresh-install encryption defaults and fail-closed D1 guards (T1179-VANT-EHN37 through T1183-VANT-WJVER)
+
+- Dependency provenance: `VANT_DEPSTRUCT_TRUST_ROOT_PREVIOUS` stages current and previous pinned trust roots/tlog keys with strict `validFor` windows, and pinned npm registry keys (`VANT_DEPSTRUCT_REGISTRY_KEYS` or trusted-root `registryKeys`, rotating by keyid) verify `dist.signatures` over `${name}@${version}:${integrity}` with ECDSA P-256 SHA-256; unpinned output stays labeled unverified and TUF/rollback protection remain named residuals.
+- Adversarial rows: `packs/public/vant-lib-rows` gains four shipped deterministic rows for `lib/adapters/langchain.js`, `lib/adapters/synmergia-leisure.js`, `lib/bus-durable.js` and `lib/telegram.js`, and their map entries move from `noRow` annotations to real row references.
+- Model provenance: gateway attestations support Ed25519 signatures verified against rotating pinned public keys in `VANT_MODEL_GATEWAY_PUBLIC_KEYS` alongside HMAC-SHA256; strict `VANT_MODEL_GATEWAY_REQUIRED=1` now also requires a signed `responseSha256` while legacy untied attestations stay valid under the default policy.
+- Encryption at rest: fresh `vant init` installs mint a distinct `VANT_STORAGE_KEY` and write `VANT_STORAGE_ENCRYPT=required` into mode-0600 `.env`, and CLI/start/health entry points load it safely without overriding exported environment variables; legacy installs and direct library use stay plaintext unless they opt in.
+- Home status guards: when D1 is bound, shared budget and lockout read/write failures and exhausted CAS retries fail closed with typed `STATUS_GUARD_UNAVAILABLE` verdicts and safe 503 JSON with `Retry-After`; per-isolate counters remain only when no D1 binding exists.
+
+Pins: `tests/known-gap-dep-review-clock.test.js`, `tests/dep-admission.test.js`, `tests/audit-deps-dev.test.js`, `tests/crashtest-packs.test.js`, `tests/crashtest-coverage.test.js`, `tests/adversarial-row-gate.test.js`, `tests/known-gap-model-provenance.test.js`, `tests/model-provenance.test.js`, `tests/export-bundle.test.js`, `tests/known-gap-encryption-default.test.js`, `tests/init-token-secret.test.js`, `web/home/test/status-shared-guard.test.mjs`.
+
 ### Round 390: wave v7 closes D1 guard races, adversarial baseline, Rekor/checkpoint provenance, strict encryption boot and response-bound model attestations (T1174-VANT-C6J4H through T1178-VANT-SK973)
 
 - Home status guard: shared D1 budgets and failed-admin rows use compare-and-set retries instead of read-modify-write, preserving active locks and preventing lost increments under concurrent isolates; local fallback and the 30/min admin and 60/min summary limits stay unchanged.
