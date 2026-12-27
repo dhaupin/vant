@@ -10,6 +10,18 @@
       "title": "product links everywhere and typed relay edge errors",
       "sections": [
         {
+          "name": "Round 389: wave v6 closes known-gap residuals, stream isolation, provenance/dependency trust and audit findings (T1162-VANT-RXX3J through T1173-VANT-PM0A2)",
+          "items": [
+            "Admin status limit: `web/home/functions/_lib/status-guard.js` restores `ADMIN_RATE_LIMIT` to 30/min now that the base grader resets guard state between passes.",
+            "Stream isolation: `lib/stream.js` gives same-name streams tenant-scoped storage keys (the default tenant keeps the legacy top-level path), reserves the scoped namespace against legacy alias and pre-claim collisions, keeps shards/manifests/locks/init/load/write/delete tenant-scoped, and fails closed on non-queue foreign documents instead of overwriting them.",
+            "Home status: admin/summary budgets and failed-admin lockout use D1 `status_meta` counters across isolates when `DB` is bound, with in-memory fallback when DB is absent or a query fails; probe hosts resolve through Node DNS or Cloudflare DoH JSON and validate every A/AAAA/CNAME answer before fetch, blocking private/loopback/link-local/metadata aliases.",
+            "Encryption at rest: `lib/storage/shared.js` resolves `brain` lazily, fixing the encryption-on boot crash and raw TypeError on plaintext `state.json`; `brain.migrateAtRest()` seals `.snapshots` trees and scrubs legacy plaintext WAL records/blobs, reporting unparseable leftovers as errors; `vant doctor --security` samples pointer, receipt, archives and snapshot text so plaintext leftovers fail; docs corrected.",
+            "Sandbox and model provenance: missing standalone sandbox emits the one-time advisory, and opt-in `VANT_GATE_STRICT` denies untouched/absent sandboxes with typed refusals; model drift now covers model, version and template changes, and opt-in `VANT_MODEL_GATEWAY_REQUIRED` refuses caller/declared provenance while verified gateway claims still pass.",
+            "Dependency, MCP and escrow: `--provenance-check` supports `VANT_DEPSTRUCT_TRUST_ROOT` to verify the bundle chain to an exact pinned Fulcio root and pin tlog logId metadata (Rekor inclusion/signed checkpoint/TUF stay named residuals); `vant_storage_write` rejects paths outside `models/`; `sync.rebase` charges escrow before provider side effects; `lib/tmp.js` debits only after validation, lock and read success.",
+            "Adversarial gate: `attacksOf()` reads real `row('...')` attacks and rejects roster/export names; the row map remaps false credits and expands from 168 to 267 of 271 mapped modules, lowering the unclassified baseline from 104 to 4 without faking pins."
+          ]
+        },
+        {
           "name": "Round 388: encryption pointer/receipt, stream scoping and audit wave close config, storage, escrow, packs, CLI, dashboard and home gaps (T1153-VANT-N4586 through T1161-VANT-4Q21T)",
           "items": [
             "Encryption residual: `models/state.json` and `models/audit-rotate/.audit-pruned.json` now fail closed on plaintext under encryption-on, `brain.migrateAtRest()` seals both, boot decodes a sealed active-brain pointer, `_loadState()` propagates the migration refusal, prune refuses plaintext or unreadable receipts, and config getters propagate storage refusals instead of reading as absent or OPEN.",

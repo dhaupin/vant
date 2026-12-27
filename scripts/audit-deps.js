@@ -98,10 +98,14 @@
  * from the configured registry and binds the in-toto subject name/version and
  * sha512 digest to dist.integrity, verifies the DSSE payload signature against
  * the bundle certificate public key, and checks the certificate issuer and
- * transparency-log integratedTime consistency. It does NOT verify the full
- * Sigstore trust chain (trust root, Rekor inclusion proof or registry signature
- * keys); it makes NO registry call (and exits 0) when there are zero
- * post-baseline deps.
+ * transparency-log integratedTime consistency. When
+ * VANT_DEPSTRUCT_TRUST_ROOT points to a pinned Sigstore trusted_root.json-shaped
+ * file, the leaf certificate must also chain through the bundle/pinned
+ * intermediates to an exact pinned Fulcio root at the transparency-log time,
+ * and each tlog entry logId must match a pinned tlog. Rekor inclusion proof /
+ * signed checkpoint and TUF root rotation remain unverified; without the env
+ * var the pinned chain check is skipped and clearly labelled unverified. It
+ * makes NO registry call (and exits 0) when there are zero post-baseline deps.
  */
 
 'use strict';
@@ -416,6 +420,174 @@ function verifyDsseSignature(publicKey, pae, signatureBytes) {
     return false;
 }
 
+// ---- pinned Fulcio trust root (known-gaps wave) ----
+const DEPSTRUCT_TRUST_ROOT_ENV = 'VANT_DEPSTRUCT_TRUST_ROOT';
+
+function _certFingerprint(cert) {
+    return String(cert.fingerprint256 || '').replace(/:/g, '').toUpperCase();
+}
+
+function _certValidAt(cert, timeMs) {
+    try {
+        const from = cert.validFromDate instanceof Date ? cert.validFromDate.getTime() : NaN;
+        const to = cert.validToDate instanceof Date ? cert.validToDate.getTime() : NaN;
+        return Number.isFinite(from) && Number.isFinite(to) && timeMs >= from && timeMs <= to;
+    } catch (e) {
+        return false;
+    }
+}
+
+function _chainIssuedBy(child, issuer) {
+    if (!child || !issuer || !issuer.ca) return false;
+    try {
+        return child.checkIssued(issuer) && child.verify(issuer.publicKey);
+    } catch (e) {
+        return false;
+    }
+}
+
+function _parseTrustRootCert(raw, label) {
+    const bytes = decodeBase64Strict(raw);
+    if (!bytes) throw new Error(`${label} has no valid base64 rawBytes`);
+    try {
+        return new crypto.X509Certificate(bytes);
+    } catch (e) {
+        throw new Error(`${label} is not a parseable X.509 certificate`);
+    }
+}
+
+/**
+ * Parse and strictly validate a Sigstore trusted_root.json-shaped object.
+ * Requires certificateAuthorities[].certChain.certificates rawBytes that parse
+ * to CA certificates with at least one self-signed root, plus non-empty tlogs[]
+ * metadata with logId.keyId and a parseable publicKey.rawBytes. Returns the
+ * parsed roots, intermediates, root fingerprint set, and tlog metadata.
+ */
+function parseTrustRoot(obj) {
+    if (!isPlainObject(obj)) throw new Error('trust root is not a JSON object');
+    const cas = Array.isArray(obj.certificateAuthorities) ? obj.certificateAuthorities : [];
+    if (!cas.length) throw new Error('trust root has no certificateAuthorities array');
+    const roots = [];
+    const intermediates = [];
+    const rootFingerprints = new Set();
+    for (let i = 0; i < cas.length; i++) {
+        const ca = cas[i];
+        const chain = ca && isPlainObject(ca.certChain) && Array.isArray(ca.certChain.certificates)
+            ? ca.certChain.certificates : [];
+        if (!chain.length) throw new Error(`certificateAuthorities[${i}] has no certChain.certificates array`);
+        for (let j = 0; j < chain.length; j++) {
+            const entry = isPlainObject(chain[j]) ? chain[j] : {};
+            const cert = _parseTrustRootCert(entry.rawBytes, `certificateAuthorities[${i}].certChain.certificates[${j}]`);
+            if (!cert.ca) throw new Error(`certificateAuthorities[${i}].certChain.certificates[${j}] is not a CA certificate`);
+            let selfIssued = false;
+            try {
+                selfIssued = cert.checkIssued(cert) && cert.verify(cert.publicKey);
+            } catch (e) {
+                selfIssued = false;
+            }
+            if (selfIssued) {
+                roots.push(cert);
+                rootFingerprints.add(_certFingerprint(cert));
+            } else {
+                intermediates.push(cert);
+            }
+        }
+    }
+    if (!roots.length) throw new Error('trust root has no self-signed CA root certificate');
+    const rawTlogs = Array.isArray(obj.tlogs) ? obj.tlogs : [];
+    if (!rawTlogs.length) throw new Error('trust root has no tlogs metadata array');
+    const tlogs = [];
+    for (let i = 0; i < rawTlogs.length; i++) {
+        const t = rawTlogs[i];
+        if (!isPlainObject(t) || !isPlainObject(t.logId) || typeof t.logId.keyId !== 'string' || !t.logId.keyId.trim()) {
+            throw new Error(`tlogs[${i}] has no logId.keyId`);
+        }
+        const pubBytes = isPlainObject(t.publicKey) && typeof t.publicKey.rawBytes === 'string'
+            ? decodeBase64Strict(t.publicKey.rawBytes) : null;
+        if (!pubBytes) throw new Error(`tlogs[${i}] has no valid publicKey.rawBytes`);
+        try {
+            crypto.createPublicKey({ key: pubBytes, format: 'der', type: 'spki' });
+        } catch (e) {
+            throw new Error(`tlogs[${i}].publicKey.rawBytes is not a parseable public key`);
+        }
+        tlogs.push({ logId: t.logId.keyId.trim(), publicKey: pubBytes });
+    }
+    return { roots, intermediates, rootFingerprints, tlogs };
+}
+
+function loadTrustRoot(filePath) {
+    if (typeof filePath !== 'string' || !filePath.trim()) {
+        throw new Error('VANT_DEPSTRUCT_TRUST_ROOT is set but empty');
+    }
+    let text;
+    try {
+        text = fs.readFileSync(path.resolve(filePath), 'utf8');
+    } catch (e) {
+        throw new Error(`VANT_DEPSTRUCT_TRUST_ROOT ${filePath} is not readable (${e.code || e.message})`);
+    }
+    let parsed;
+    try {
+        parsed = JSON.parse(text);
+    } catch (e) {
+        throw new Error(`VANT_DEPSTRUCT_TRUST_ROOT ${filePath} is not readable JSON`);
+    }
+    return parseTrustRoot(parsed);
+}
+
+/** Verify a leaf chains through bundle/pinned intermediates to a pinned root. */
+function verifyPinnedCertificateChain(leaf, bundleCerts, trustRoot, timeMs) {
+    if (!trustRoot || !(trustRoot.rootFingerprints instanceof Set)) {
+        return { ok: false, message: 'pinned trust root is missing' };
+    }
+    if (!_certValidAt(leaf, timeMs)) {
+        return { ok: false, message: 'bundle leaf certificate is not valid at the transparency-log integratedTime' };
+    }
+    const candidates = [...bundleCerts, ...(trustRoot.intermediates || []), ...(trustRoot.roots || [])];
+    const visited = new Set([_certFingerprint(leaf)]);
+    let current = leaf;
+    for (let depth = 0; depth < 16; depth++) {
+        const fp = _certFingerprint(current);
+        if (trustRoot.rootFingerprints.has(fp)) {
+            if (!current.ca) return { ok: false, message: 'pinned root certificate is not a CA' };
+            if (!_certValidAt(current, timeMs)) {
+                return { ok: false, message: 'pinned root certificate is not valid at the transparency-log integratedTime' };
+            }
+            let selfIssued = false;
+            try {
+                selfIssued = current.checkIssued(current) && current.verify(current.publicKey);
+            } catch (e) {
+                selfIssued = false;
+            }
+            if (!selfIssued) return { ok: false, message: 'pinned root certificate is not self-signed' };
+            return { ok: true };
+        }
+        const issuers = candidates.filter((c) => c !== current && _chainIssuedBy(current, c));
+        if (!issuers.length) {
+            let selfIssued = false;
+            try {
+                selfIssued = current.checkIssued(current) && current.verify(current.publicKey);
+            } catch (e) {
+                selfIssued = false;
+            }
+            if (selfIssued) {
+                return { ok: false, message: `bundle certificate chain ends at untrusted self-signed root "${current.subject}"` };
+            }
+            return { ok: false, message: `bundle certificate chain is incomplete: no issuer for "${current.subject}"` };
+        }
+        const validIssuers = issuers.filter((c) => _certValidAt(c, timeMs));
+        if (!validIssuers.length) {
+            return { ok: false, message: `certificate chain issuer "${issuers[0].subject}" is not valid at transparency-log integratedTime` };
+        }
+        const next = validIssuers.find((c) => trustRoot.rootFingerprints.has(_certFingerprint(c))) || validIssuers[0];
+        if (visited.has(_certFingerprint(next))) {
+            return { ok: false, message: 'bundle certificate chain has a cycle' };
+        }
+        visited.add(_certFingerprint(next));
+        current = next;
+    }
+    return { ok: false, message: 'bundle certificate chain is too deep' };
+}
+
 /**
  * Grade one registry packument against the ledger row. Pure and exported for
  * the pins. It checks the presence and shape of the integrity digest, registry
@@ -482,13 +654,17 @@ function gradeProvenance(name, row, packument, version) {
  * payload is an in-toto statement binding this package@version and the
  * dist.integrity sha512 digest, verifies the DSSE signature against the bundle
  * signing certificate public key, and checks the certificate issuer names
- * Sigstore and covers the transparency-log integratedTime. It does NOT verify
- * the Fulcio trust root, the Rekor inclusion proof or the registry signature
- * keys; those remain `npm audit signatures` territory.
+ * Sigstore and covers the transparency-log integratedTime. Passing
+ * `options.trustRoot` (from loadTrustRoot/parseTrustRoot) also requires the leaf
+ * to chain to an exact pinned Fulcio root at the transparency-log time and the
+ * tlog entries to name pinned log IDs. Rekor inclusion proof, signed checkpoint
+ * and TUF root rotation remain unverified; those remain `npm audit signatures`
+ * territory.
  *
  * @returns {{id: string, message: string}[]} named problems (empty = pass)
  */
-function gradeAttestationBundle(name, version, integrityValue, body, expectedPredicateType = '') {
+function gradeAttestationBundle(name, version, integrityValue, body, expectedPredicateType = '', options = {}) {
+    const trustRoot = options && options.trustRoot ? options.trustRoot : null;
     const parsed = parseIntegrity(integrityValue);
     if (!parsed || parsed.alg !== 'sha512') {
         return [{ id: 'provenance:integrity', message: `"${name}@${version}" has no sha512 dist.integrity to bind the attestation subject` }];
@@ -563,23 +739,39 @@ function gradeAttestationBundle(name, version, integrityValue, body, expectedPre
             push('provenance:bundle-signature', 'DSSE envelope carries no valid base64 signature');
         } else if (payloadBytes && payloadType === DSSE_PAYLOAD_TYPE) {
             const vm = isPlainObject(bundle.verificationMaterial) ? bundle.verificationMaterial : null;
-            const rawCert = vm && isPlainObject(vm.certificate) && typeof vm.certificate.rawBytes === 'string'
-                ? vm.certificate.rawBytes
-                : (vm && isPlainObject(vm.x509CertificateChain) && Array.isArray(vm.x509CertificateChain.certificates)
-                    && isPlainObject(vm.x509CertificateChain.certificates[0]) && typeof vm.x509CertificateChain.certificates[0].rawBytes === 'string'
-                    ? vm.x509CertificateChain.certificates[0].rawBytes : '');
-            if (!rawCert) {
+            let certEntries = [];
+            if (vm && isPlainObject(vm.x509CertificateChain) && Array.isArray(vm.x509CertificateChain.certificates)
+                && vm.x509CertificateChain.certificates.length) {
+                certEntries = vm.x509CertificateChain.certificates;
+            } else if (vm && isPlainObject(vm.certificate) && typeof vm.certificate.rawBytes === 'string' && vm.certificate.rawBytes) {
+                certEntries = [vm.certificate];
+            }
+            if (!certEntries.length) {
                 push('provenance:bundle-signature', 'SLSA bundle carries no signing certificate to verify the DSSE signature');
             } else {
-                let cert = null;
-                try {
-                    const certBytes = decodeBase64Strict(rawCert);
-                    if (!certBytes) throw new Error('bad base64');
-                    cert = new crypto.X509Certificate(certBytes);
-                } catch (e) {
-                    push('provenance:bundle-certificate', 'bundle certificate is not a parseable X.509 certificate');
+                const certs = [];
+                let certParseError = '';
+                for (let i = 0; i < certEntries.length; i++) {
+                    const raw = isPlainObject(certEntries[i]) ? certEntries[i].rawBytes : '';
+                    const certBytes = decodeBase64Strict(raw);
+                    if (!certBytes) {
+                        certParseError = `bundle certificate[${i}] is not valid base64 DER`;
+                        break;
+                    }
+                    try {
+                        certs.push(new crypto.X509Certificate(certBytes));
+                    } catch (e) {
+                        certParseError = `bundle certificate[${i}] is not a parseable X.509 certificate`;
+                        break;
+                    }
                 }
-                if (cert) {
+                if (certParseError) {
+                    push('provenance:bundle-certificate', certParseError);
+                } else if (!certs.length) {
+                    push('provenance:bundle-signature', 'SLSA bundle carries no signing certificate to verify the DSSE signature');
+                } else {
+                    const cert = certs[0];
+                    const chainExtras = certs.slice(1);
                     const issuer = String(cert.issuer || '').replace(/\s+/g, ' ').trim();
                     if (!/sigstore/i.test(issuer)) {
                         push('provenance:bundle-certificate', `bundle certificate issuer "${issuer || 'empty'}" is not Sigstore`);
@@ -594,11 +786,23 @@ function gradeAttestationBundle(name, version, integrityValue, body, expectedPre
                     } else if (!times.length) {
                         push('provenance:bundle-certificate', 'transparency-log entry carries no integratedTime');
                     } else {
-                        const from = cert.validFromDate instanceof Date ? cert.validFromDate.getTime() : NaN;
-                        const to = cert.validToDate instanceof Date ? cert.validToDate.getTime() : NaN;
-                        if (Number.isFinite(from) && Number.isFinite(to)
-                            && times.some((sec) => sec * 1000 < from || sec * 1000 > to)) {
+                        if (times.some((sec) => !_certValidAt(cert, sec * 1000))) {
                             push('provenance:bundle-certificate', 'bundle certificate validity window does not cover the transparency-log integratedTime');
+                        }
+                        if (trustRoot) {
+                            const pinnedLogIds = new Set((trustRoot.tlogs || []).map((t) => t && t.logId).filter(Boolean));
+                            const logIdsOk = tlogs.filter(isPlainObject).every((t) => isPlainObject(t.logId)
+                                && typeof t.logId.keyId === 'string' && pinnedLogIds.has(t.logId.keyId));
+                            if (!logIdsOk) {
+                                push('provenance:bundle-certificate', 'transparency-log entry logId.keyId does not match a pinned trusted-root tlog');
+                            }
+                            for (const sec of times) {
+                                const chainVerdict = verifyPinnedCertificateChain(cert, chainExtras, trustRoot, sec * 1000);
+                                if (!chainVerdict.ok) {
+                                    push('provenance:bundle-certificate', chainVerdict.message);
+                                    break;
+                                }
+                            }
                         }
                     }
                     const pae = dssePae(payloadType, payloadBytes);
@@ -1404,11 +1608,23 @@ async function provenanceDiff(prevFile) {
 // version, require a shape-valid integrity digest, registry signature, SLSA
 // attestation descriptor and license match, then fetch the attestation bundle
 // from the configured registry and verify the DSSE signature and subject
-// name/version/sha512 binding. Full Sigstore trust-root and Rekor inclusion
-// verification remains outside this check. Zero post-baseline deps = pass with
-// NO registry call. A registry fault is exit 2 (never a clean bill); a
-// verification miss is exit 1.
+// name/version/sha512 binding. When VANT_DEPSTRUCT_TRUST_ROOT is set, the leaf
+// certificate must chain to an exact pinned Fulcio root at the tlog time and
+// the tlog logId must be pinned; Rekor inclusion proof, signed checkpoint and
+// TUF root rotation remain outside this check. Zero post-baseline deps = pass
+// with NO registry call. A registry or trust-root input fault is exit 2 (never
+// a clean bill); a verification miss is exit 1.
 async function provenanceCheck({ json = false } = {}) {
+    let trustRoot = null;
+    if (Object.prototype.hasOwnProperty.call(process.env, DEPSTRUCT_TRUST_ROOT_ENV)) {
+        try {
+            trustRoot = loadTrustRoot(process.env[DEPSTRUCT_TRUST_ROOT_ENV]);
+        } catch (e) {
+            console.error(`✗ depstruct --provenance-check: ${e.message} — nothing was verified (tool fault, not a clean bill)`);
+            process.exitCode = 2;
+            return 2;
+        }
+    }
     let pkg;
     try {
         pkg = JSON.parse(read('package.json'));
@@ -1460,7 +1676,7 @@ async function provenanceCheck({ json = false } = {}) {
                     faults += 1;
                     findings.push({ id: 'provenance:registry', page: name, level: 'fail', message: `"${name}@${version}" attestation bundle lookup failed: ${gotBundle.error} — nothing was verified for this dep` });
                 } else {
-                    for (const p of gradeAttestationBundle(name, version, dist.integrity, gotBundle.json, info.predicateType)) {
+                    for (const p of gradeAttestationBundle(name, version, dist.integrity, gotBundle.json, info.predicateType, { trustRoot })) {
                         findings.push({ id: p.id, page: name, level: 'fail', message: p.message });
                     }
                 }
@@ -1480,7 +1696,9 @@ async function provenanceCheck({ json = false } = {}) {
             _census: {
                 by: 'scripts/audit-deps.js --provenance-check',
                 from: 'registry packument (VANT_DEPSTRUCT_REGISTRY) + package-lock.json + LEDGER',
-                legend: 'integrity-bound SLSA bundle check: dist.integrity sha512 + subject name/version/digest match + DSSE signature against the bundle certificate + certificate issuer/integratedTime consistency + well-shaped dist.signatures + license match; full Sigstore trust root/Rekor inclusion chain not verified; baseline rows exempt; zero new deps makes no registry call',
+                legend: trustRoot
+                    ? 'integrity-bound SLSA bundle check: dist.integrity sha512 + subject name/version/digest match + DSSE signature against the bundle certificate + certificate issuer/integratedTime consistency + pinned Fulcio certificate chain against VANT_DEPSTRUCT_TRUST_ROOT root fingerprint and pinned tlog logId metadata + well-shaped dist.signatures + license match; Rekor inclusion proof/signed checkpoint and TUF root rotation not verified; baseline rows exempt; zero new deps makes no registry call'
+                    : 'integrity-bound SLSA bundle check: dist.integrity sha512 + subject name/version/digest match + DSSE signature against the bundle certificate + certificate issuer/integratedTime consistency + well-shaped dist.signatures + license match; full Sigstore trust root/Rekor inclusion chain not verified; baseline rows exempt; zero new deps makes no registry call',
             },
         }, null, 2) + '\n');
         process.exitCode = exitCode;
@@ -1488,6 +1706,7 @@ async function provenanceCheck({ json = false } = {}) {
     }
     console.log('\n📋 DEP PROVENANCE CHECK (depstruct)\n');
     console.log(`  new deps: ${added.length}   baseline exempt: ${LEDGER_BASELINE.size}   failed: ${fails}   registry faults: ${faults}`);
+    console.log(`  trust root: ${trustRoot ? 'pinned Fulcio chain (Rekor inclusion/TUF not verified)' : 'unverified (VANT_DEPSTRUCT_TRUST_ROOT unset; full Sigstore trust chain not verified)'}`);
     if (!added.length) {
         console.log('\n✓ DEP PROVENANCE PASS — 0 new dependencies (baseline rows exempt); no registry call was needed.\n');
         process.exitCode = 0;
@@ -1505,7 +1724,9 @@ async function provenanceCheck({ json = false } = {}) {
     } else if (fails > 0) {
         console.log(`\n✗ DEP PROVENANCE FAILED — ${fails} finding(s); a new dependency must carry registry provenance and match its ledger row.\n`);
     } else {
-        console.log(`\n✓ DEP PROVENANCE PASS — ${added.length} new dep${added.length === 1 ? '' : 's'} verified (integrity-bound attestation + DSSE signature + license; full Sigstore trust chain not verified).\n`);
+        console.log(trustRoot
+            ? `\n✓ DEP PROVENANCE PASS — ${added.length} new dep${added.length === 1 ? '' : 's'} verified (integrity-bound attestation + DSSE signature + pinned Fulcio chain + pinned tlog logId metadata + license; Rekor inclusion/TUF not verified).\n`
+            : `\n✓ DEP PROVENANCE PASS — ${added.length} new dep${added.length === 1 ? '' : 's'} verified (integrity-bound attestation + DSSE signature + license; full Sigstore trust chain not verified).\n`);
     }
     process.exitCode = exitCode;
     return exitCode;
@@ -1704,4 +1925,7 @@ module.exports = {
     checkDepReview,
     gradeProvenance,
     gradeAttestationBundle,
+    DEPSTRUCT_TRUST_ROOT_ENV,
+    parseTrustRoot,
+    loadTrustRoot,
 };

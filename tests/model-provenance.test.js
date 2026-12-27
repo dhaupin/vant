@@ -95,7 +95,7 @@ function cli(argv, opts = {}) {
         VANT_ALLOW_SCRATCH_BRAIN: '1',
         VANT_BRAIN_QUIET: '1'
     });
-    for (const k of ['VANT_MODEL_PROVIDER', 'VANT_MODEL', 'VANT_MODEL_VERSION', 'VANT_PROMPT_TEMPLATE_ID']) delete env[k];
+    for (const k of ['VANT_MODEL_PROVIDER', 'VANT_MODEL', 'VANT_MODEL_VERSION', 'VANT_PROMPT_TEMPLATE_ID', 'VANT_MODEL_GATEWAY_REQUIRED']) delete env[k];
     if (opts.env) Object.assign(env, opts.env);
     const r = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'vant.js')].concat(argv), {
         cwd: opts.cwd || ROOT,
@@ -312,6 +312,112 @@ pin('M13 (CLI) verify answers match (0), drift (1) and undeclared (0)', () => {
     const none = cli(['model', 'verify', '--json']);
     assert(none.status === 0, 'an undeclared install exited ' + none.status);
     assert(cliJson(none, 'M13 undeclared').state === 'undeclared', 'no declaration is not undeclared');
+});
+
+pin('M15 observe treats model, version and template changes (with null normalization) as drift', () => {
+    const brain = require('./scratch-brain').scratchBrain('r631drift' + Date.now().toString(36));
+    const opts = { brain };
+    const base = {
+        provider: 'anthropic',
+        model: 'claude-sonnet-4-5',
+        modelVersion: '2025-09-29',
+        promptTemplateId: 'vant.decision.v1'
+    };
+    const first = provenance.observe(base, opts);
+    assert(first.pinned && first.recorded && !first.drift, 'first observe did not pin: ' + JSON.stringify(first));
+    const same = provenance.observe(Object.assign({}, base), opts);
+    assert(same.drift === false && same.recorded === false, 'identical identity reported drift: ' + JSON.stringify(same));
+
+    const renamed = provenance.observe(Object.assign({}, base, { model: 'claude-opus-4-1' }), opts);
+    assert(renamed.drift === true && renamed.recorded === true, 'model rename was silent: ' + JSON.stringify(renamed));
+    assert(renamed.previous.model === 'claude-sonnet-4-5' && renamed.current.model === 'claude-opus-4-1',
+        'rename transition is wrong: ' + JSON.stringify(renamed));
+
+    const removedVersion = provenance.observe({
+        provider: 'anthropic', model: 'claude-opus-4-1', promptTemplateId: 'vant.decision.v1'
+    }, opts);
+    assert(removedVersion.drift === true && removedVersion.recorded === true && removedVersion.current.modelVersion === null,
+        'version removal was silent: ' + JSON.stringify(removedVersion));
+    const stillUnversioned = provenance.observe({
+        provider: 'anthropic', model: 'claude-opus-4-1', modelVersion: undefined, promptTemplateId: 'vant.decision.v1'
+    }, opts);
+    assert(stillUnversioned.drift === false && stillUnversioned.recorded === false,
+        'null and undefined version spuriously drifted: ' + JSON.stringify(stillUnversioned));
+
+    const addedVersion = provenance.observe({
+        provider: 'anthropic', model: 'claude-opus-4-1', modelVersion: '2026-04-01', promptTemplateId: 'vant.decision.v1'
+    }, opts);
+    assert(addedVersion.drift === true && addedVersion.recorded === true, 'adding a version was silent: ' + JSON.stringify(addedVersion));
+    const templateChanged = provenance.observe({
+        provider: 'anthropic', model: 'claude-opus-4-1', modelVersion: '2026-04-01', promptTemplateId: 'vant.decision.v2'
+    }, opts);
+    assert(templateChanged.drift === true && templateChanged.recorded === true,
+        'template change was silent: ' + JSON.stringify(templateChanged));
+    assert(templateChanged.previous.promptTemplateId === 'vant.decision.v1'
+        && templateChanged.current.promptTemplateId === 'vant.decision.v2',
+        'template transition is wrong: ' + JSON.stringify(templateChanged));
+    const templateRemoved = provenance.observe({
+        provider: 'anthropic', model: 'claude-opus-4-1', modelVersion: '2026-04-01'
+    }, opts);
+    assert(templateRemoved.drift === true && templateRemoved.recorded === true && templateRemoved.current.promptTemplateId === null,
+        'template removal was silent: ' + JSON.stringify(templateRemoved));
+    const stored = provenance.pins(opts).pins.anthropic;
+    assert(stored.model === 'claude-opus-4-1' && stored.modelVersion === '2026-04-01' && stored.promptTemplateId === null,
+        'pin did not follow the last identity: ' + JSON.stringify(stored));
+});
+
+pin('M16 (CLI) verify treats model and prompt template changes as drift', () => {
+    const brain = require('./scratch-brain').scratchBrain('r631vfy' + Date.now().toString(36));
+    const baseEnv = {
+        VANT_BRAIN: brain,
+        VANT_MODEL_PROVIDER: 'anthropic',
+        VANT_MODEL: 'claude-sonnet-4-5',
+        VANT_MODEL_VERSION: '2025-09-29',
+        VANT_PROMPT_TEMPLATE_ID: 'vant.decision.v1'
+    };
+    const r = cli(['model', 'pin', 'anthropic', 'claude-sonnet-4-5', '--version', '2025-09-29',
+        '--template', 'vant.decision.v1', '--json'], { env: { VANT_BRAIN: brain } });
+    assert(r.status === 0, 'pin exited ' + r.status + ': ' + (r.stderr || r.stdout).slice(0, 300));
+    const verify = (overrides) => cli(['model', 'verify', '--json'], { env: Object.assign({}, baseEnv, overrides) });
+
+    const match = verify({});
+    assert(match.status === 0, 'a matching template exited ' + match.status);
+    assert(cliJson(match, 'M16 match').state === 'match', 'matching model/version/template is not match');
+
+    const templateDrift = verify({ VANT_PROMPT_TEMPLATE_ID: 'vant.decision.v2' });
+    assert(templateDrift.status === 1, 'a changed template exited ' + templateDrift.status + ' instead of 1');
+    const tplOut = cliJson(templateDrift, 'M16 template');
+    assert(tplOut.state === 'drift', 'a changed template is not drift: ' + tplOut.state);
+    assert(tplOut.detail && tplOut.detail.indexOf('vant.decision.v1') !== -1 && tplOut.detail.indexOf('vant.decision.v2') !== -1,
+        'template drift detail does not name both templates: ' + tplOut.detail);
+
+    const modelDrift = verify({ VANT_MODEL: 'claude-opus-4-1' });
+    assert(modelDrift.status === 1, 'a changed model exited ' + modelDrift.status + ' instead of 1');
+    assert(cliJson(modelDrift, 'M16 model').state === 'drift', 'a changed model is not drift');
+});
+
+pin('M17 (CLI) verify refuses declared provenance under strict gateway policy', () => {
+    const r = cli(['model', 'verify', '--json'], {
+        env: {
+            VANT_MODEL_GATEWAY_REQUIRED: '1',
+            VANT_MODEL_PROVIDER: 'anthropic',
+            VANT_MODEL: 'claude-sonnet-4-5',
+            VANT_MODEL_VERSION: '2026-01-15'
+        }
+    });
+    assert(r.status === 1, 'strict policy verify exited ' + r.status + ' instead of 1');
+    const out = cliJson(r, 'M17 strict');
+    assert(out.ok === false && out.state === 'invalid-declaration', 'strict policy did not refuse the declaration: ' + JSON.stringify(out));
+    assert(out.declaredError && out.declaredError.code === 'E_MODEL_PROVENANCE_INVALID',
+        'strict policy refusal is not typed: ' + JSON.stringify(out.declaredError));
+    assert(out.detail && out.detail.indexOf('VANT_MODEL_GATEWAY_REQUIRED') !== -1,
+        'strict refusal does not name the env: ' + out.detail);
+
+    const malformed = cli(['model', 'verify', '--json'], { env: { VANT_MODEL_GATEWAY_REQUIRED: 'yes' } });
+    assert(malformed.status === 1, 'malformed policy verify exited ' + malformed.status + ' instead of 1');
+    const badOut = cliJson(malformed, 'M17 malformed');
+    assert(badOut.state === 'invalid-declaration' && badOut.detail.indexOf('VANT_MODEL_GATEWAY_REQUIRED') !== -1,
+        'malformed policy did not fail closed typed: ' + JSON.stringify(badOut));
 });
 
 // ---------------------------------------------------------------------------

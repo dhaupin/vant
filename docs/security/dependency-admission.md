@@ -92,9 +92,20 @@ When the packument passes, the check fetches the attestation bundle from the sam
 - the DSSE signature does not verify against the public key of the bundle signing certificate, or that certificate is missing or unparseable;
 - the certificate issuer does not name Sigstore, the bundle has no transparency-log entry with `integratedTime`, or that time falls outside the certificate validity window.
 
-This binds the attestation to the tarball digest and verifies the DSSE signature against the certificate in the bundle. It does **not** verify the full Sigstore trust chain: there is no pinned Fulcio trust root, no Rekor inclusion proof or signed checkpoint check, no TUF root update, and no verification of the registry integrity-signature key. Run `npm audit signatures` when full Sigstore trust-chain verification is required.
+This binds the attestation to the tarball digest and verifies the DSSE signature against the certificate in the bundle. By default it does **not** verify a Fulcio trust root: the output labels the trust chain unverified. Run `npm audit signatures` when full Sigstore trust-chain verification is required.
 
-Exit codes: `0` pass, `1` verification failure, `2` registry or input fault (a tool fault, never a clean bill). With zero post-baseline dependencies the check exits `0` and makes no registry call. CI runs it in the `audit-dev` job.
+### Pinned Fulcio trust root (staged)
+
+Set `VANT_DEPSTRUCT_TRUST_ROOT=/path/to/trusted_root.json` to require the pinned-chain check. The file must be a Sigstore `trusted_root.json`-shaped object with:
+
+- non-empty `certificateAuthorities[]`, each with `certChain.certificates[]` entries whose base64 DER `rawBytes` parse to CA X.509 certificates and include at least one self-signed root; and
+- a non-empty `tlogs[]` array where each entry has `logId.keyId` and a parseable public key in `publicKey.rawBytes`.
+
+When the variable is set, a missing file, unreadable JSON, or malformed shape exits `2` (a tool fault, never a clean bill). The check builds the chain from the bundle's `x509CertificateChain` (or its `certificate` leaf), verifies each link with Node `X509Certificate.checkIssued()` and signature verification, checks every chain certificate is valid at the transparency-log `integratedTime`, and requires the chain to end at the exact SHA-256 fingerprint of a pinned root. It also requires every bundle tlog entry's `logId.keyId` to match a pinned `tlogs[].logId.keyId`. Self-signed bundle certificates, wrong roots, expired or missing intermediates, and unpinned tlog log IDs fail with `provenance:bundle-certificate`.
+
+This remains staged, not full Sigstore verification: `tlogs[]` metadata is parsed and its log IDs are pinned, but Rekor inclusion proofs, signed checkpoints, key rotation/TUF updates, and registry integrity-signature keys are not verified. With the variable unset, behavior is unchanged and output still labels the trust chain unverified.
+
+Exit codes: `0` pass, `1` verification failure, `2` registry or input fault (including a missing or malformed trust-root file; a tool fault, never a clean bill). With zero post-baseline dependencies the check exits `0` and makes no registry call (unless a configured trust-root file fails validation, which exits `2`). CI runs it in the `audit-dev` job.
 
 ## Size budget
 
@@ -112,7 +123,7 @@ A 2 MB dependency on the `code` lane fails. A CI tool that never enters the arti
 
 ## What this gate is not
 
-- The offline census (`npm run lint:deps`) does not fetch the registry. Licence, size and maintenance declarations are checked for presence and plausibility there; `--provenance-check` is the separate registry lane, and it checks integrity-bound bundle structure, DSSE signature math against the bundle certificate, and certificate/time consistency, but not the full Sigstore trust root or Rekor inclusion proof. Run `npm audit signatures` when you need the full trust chain verified.
+- The offline census (`npm run lint:deps`) does not fetch the registry. Licence, size and maintenance declarations are checked for presence and plausibility there; `--provenance-check` is the separate registry lane, and it checks integrity-bound bundle structure, DSSE signature math against the bundle certificate, and certificate/time consistency. With `VANT_DEPSTRUCT_TRUST_ROOT` set it also verifies the leaf chain to an exact pinned Fulcio root and pins tlog logId metadata, but Rekor inclusion proof/signed checkpoint and TUF root rotation are not verified. Run `npm audit signatures` when you need full Sigstore trust-chain verification.
 - It does not replace `npm audit`. The shipped and dev-chain advisories are separate lanes (`npm run audit:dev`).
 - It does not block a dependency that already has a row. Changing a row is a reviewed diff, not a gate event. The review clock only forces a periodic re-review of a post-baseline row; it cannot prove the publisher stayed honest between reviews.
 

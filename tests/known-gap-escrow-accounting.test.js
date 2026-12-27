@@ -328,6 +328,125 @@ function mkTemp(prefix, brain) {
         }
     });
 
+    await check('E5 sync.rebase refuses zero budget without provider calls and debits admitted rebase', async () => {
+        const dir = mkTemp('vant-acct-rebase-', 'rbacc5');
+        try {
+            const code = `
+                const ROOT = ${JSON.stringify(ROOT)};
+                const sync = require(ROOT + '/lib/sync');
+                const escrow = require(ROOT + '/lib/escrow');
+                const counts = { repoInfo: 0, currentBranch: 0, fetch: 0, remoteHead: 0, headSha: 0, commit: 0, push: 0, pull: 0 };
+                const fake = {
+                    getType: () => 'fake',
+                    isConfigured: () => true,
+                    async getRepoInfo() { counts.repoInfo++; return { owner: 'o', repo: 'r' }; },
+                    async currentBranch() { counts.currentBranch++; return 'main'; },
+                    async fetchBranch() { counts.fetch++; return 'main'; },
+                    async remoteHead() { counts.remoteHead++; return null; },
+                    async headSha() { counts.headSha++; return null; },
+                    async isAncestor() { return false; },
+                    async commit() { counts.commit++; return true; },
+                    async push() { counts.push++; return 'main'; },
+                    async pull() { counts.pull++; return 'main'; }
+                };
+                sync._setTestProvider('fake', fake);
+                const spent = () => new escrow.Escrow().getBudget('sync').spent;
+                const resetCounts = () => { for (const k of Object.keys(counts)) counts[k] = 0; };
+                (async () => {
+                    const out = {};
+                    escrow.resetBudget('sync', 0);
+                    const zero = await sync.rebase('fake');
+                    out.zero = { success: zero.success, error: zero.error, code: zero.code || null, counts: { ...counts }, spent: spent() };
+
+                    escrow.resetBudget('sync', 10);
+                    resetCounts();
+                    const funded = await sync.rebase('fake');
+                    out.funded = { success: funded.success, error: funded.error || null, counts: { ...counts }, spent: spent(), pushed: funded.pushed === true };
+
+                    resetCounts();
+                    const exhausted = await sync.rebase('fake');
+                    out.exhausted = { success: exhausted.success, error: exhausted.error, code: exhausted.code || null, counts: { ...counts }, spent: spent() };
+                    console.log(JSON.stringify(out));
+                })().catch((e) => { console.error(e && e.stack || e); process.exit(1); });
+            `;
+            const res = JSON.parse(runChild(code, { cwd: dir, env: { VANT_BRAIN: 'rbacc5' } }));
+            const zeroCounts = { repoInfo: 0, currentBranch: 0, fetch: 0, remoteHead: 0, headSha: 0, commit: 0, push: 0, pull: 0 };
+            assert.strictEqual(res.zero.success, false, 'zero-budget rebase succeeded: ' + JSON.stringify(res.zero));
+            assert.match(String(res.zero.error), /Budget exceeded/);
+            assert.deepStrictEqual(res.zero.counts, zeroCounts, 'zero-budget rebase reached the provider: ' + JSON.stringify(res.zero.counts));
+            assert.strictEqual(res.zero.spent, 0, 'zero-budget rebase charged the budget');
+            assert.strictEqual(res.funded.success, true, 'funded rebase failed: ' + JSON.stringify(res.funded));
+            assert.strictEqual(res.funded.counts.pull, 1, 'funded rebase did not pull: ' + JSON.stringify(res.funded.counts));
+            assert.strictEqual(res.funded.counts.push, 1, 'funded rebase did not push: ' + JSON.stringify(res.funded.counts));
+            assert.strictEqual(res.funded.spent, 10, 'funded rebase did not debit 10: ' + JSON.stringify(res.funded));
+            assert.strictEqual(res.funded.pushed, true, 'funded rebase did not report pushed');
+            assert.strictEqual(res.exhausted.success, false, 'exhausted rebase succeeded: ' + JSON.stringify(res.exhausted));
+            assert.match(String(res.exhausted.error), /Budget exceeded/);
+            assert.deepStrictEqual(res.exhausted.counts, zeroCounts, 'exhausted rebase reached the provider: ' + JSON.stringify(res.exhausted.counts));
+            assert.strictEqual(res.exhausted.spent, 10, 'exhausted rebase changed the spend: ' + JSON.stringify(res.exhausted));
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
+    await check('E6 tmp refused names, missing reads, and denied locks do not burn budget', async () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-acct-tmp-refuse-'));
+        try {
+            const code = `
+                const fs = require('fs');
+                const path = require('path');
+                const ROOT = ${JSON.stringify(ROOT)};
+                process.env.VANT_TMP_ROOT = path.join(process.cwd(), 'models');
+                process.env.VANT_BRAIN = '';
+                const tmp = require(ROOT + '/lib/tmp');
+                const sandbox = require(ROOT + '/lib/sandbox');
+                sandbox.defaultSandbox.setCapabilities({ canRead: true, canWrite: true, canDelete: true });
+                const lock = require(ROOT + '/lib/brain-lock');
+                let deny = false;
+                lock.acquireBrainLock = async () => (deny ? null : 'tok');
+                lock.releaseBrainLock = async () => {};
+                const { Escrow } = require(ROOT + '/lib/escrow');
+                (async () => {
+                    const space = new tmp.TmpSpace({ name: 'workspace', secured: false });
+                    global._escrow = new Escrow({ defaultBudget: 5, persistBudgets: false });
+                    const spent = () => global._escrow.getBudget('tmp:workspace').spent;
+                    const attempt = async (fn) => { try { await fn(); return { ok: true }; } catch (e) { return { ok: false, code: (e && e.code) || 'RAW' }; } };
+                    const out = {};
+                    out.badPut = await attempt(() => space.put('../bad', 'x'));
+                    out.badGet = await attempt(() => space.get('../bad'));
+                    out.badDelete = await attempt(() => space.delete('../bad'));
+                    const missing = await space.get('missing.txt');
+                    out.missingCode = missing && missing.code;
+                    out.afterRefused = spent();
+                    deny = true;
+                    out.lockPut = await attempt(() => space.put('locked.txt', 'x'));
+                    out.lockDelete = await attempt(() => space.delete('locked.txt'));
+                    out.afterLockDenied = spent();
+                    deny = false;
+                    const put = await space.put('good.txt', 'x');
+                    const got = await space.get('good.txt');
+                    const del = await space.delete('good.txt');
+                    out.good = { saved: put && put.saved, content: got && got.content, deleted: del && del.deleted, spent: spent() };
+                    console.log(JSON.stringify(out));
+                })().catch((e) => { console.error(e && e.stack || e); process.exit(1); });
+            `;
+            const res = JSON.parse(runChild(code, { cwd: dir }));
+            for (const key of ['badPut', 'badGet', 'badDelete']) {
+                assert.strictEqual(res[key].ok, false, key + ' did not refuse: ' + JSON.stringify(res[key]));
+                assert.strictEqual(res[key].code, 'VAF_PATH_TRAVERSAL', key + ' wrong code: ' + JSON.stringify(res[key]));
+            }
+            assert.strictEqual(res.missingCode, 'NOT_FOUND', 'missing get did not answer NOT_FOUND: ' + JSON.stringify(res));
+            assert.strictEqual(res.afterRefused, 0, 'refused names/missing read burned budget: ' + JSON.stringify(res));
+            assert.strictEqual(res.lockPut.code, 'LOCK_ACQUIRE_FAILED', 'denied lock put wrong code: ' + JSON.stringify(res.lockPut));
+            assert.strictEqual(res.lockDelete.code, 'LOCK_ACQUIRE_FAILED', 'denied lock delete wrong code: ' + JSON.stringify(res.lockDelete));
+            assert.strictEqual(res.afterLockDenied, 0, 'denied lock burned budget: ' + JSON.stringify(res));
+            assert.deepStrictEqual(res.good, { saved: 'good.txt', content: 'x', deleted: 'good.txt', spent: 3 },
+                'admitted tmp round-trip spent wrong: ' + JSON.stringify(res.good));
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
     console.log('\n' + passed + ' passed, ' + failed + ' failed');
     if (failures.length) {
         console.log('\nFailures:');

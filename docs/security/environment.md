@@ -124,6 +124,7 @@ This table lists the variables operators use most. The full declared registry is
 | `VANT_SERVER_CERT`, `VANT_SERVER_KEY` | TLS certificate and key for the REST sidecar |
 | `VANT_SERVER_INSECURE` | Allow plaintext HTTP on a non-loopback bind |
 | `VANT_SERVER_AUTH_REQUIRED` | Require the shared key on the REST sidecar |
+| `VANT_GATE_STRICT` | Strict standalone sandbox posture: `1` or `true` denies untouched or missing sandboxes with `GATE_SANDBOX_NOT_CONFIGURED`; `0`, `false`, or unset keeps the allow-with-one-time-advisory default; a malformed value fails closed with `GATE_STRICT_INVALID` |
 | `VANT_WEBHOOK_PORT`, `VANT_WEBHOOK_BIND` | Webhook and relay listener |
 | `VANT_WEBHOOK_CORS_ORIGINS` | Explicit CORS origin allowlist for webhook routes |
 | `VANT_HEALTH_PORT`, `VANT_HEALTH_BIND` | Health and metrics listener |
@@ -157,6 +158,7 @@ A caller or `VANT_MODEL_*` declaration on an audit row is self-attested. A gatew
 | `VANT_MODEL_GATEWAY_KEY` | Shared HMAC-SHA256 key that verifies a gateway-stamped provenance when `VANT_MODEL_GATEWAY_KEYS` is unset; without a key, a `gateway` provenance refuses `E_MODEL_PROVENANCE_INVALID` |
 | `VANT_MODEL_GATEWAY_KID` | Optional key id: when set, a gateway attestation must name the same `kid` in either key mode |
 | `VANT_MODEL_GATEWAY_KEYS` | Optional JSON object mapping `kid` to shared secret for gateway key rotation (for example `{"gw-1":"old-secret","gw-2":"new-secret"}`). When set it takes precedence over `VANT_MODEL_GATEWAY_KEY`; an attestation must name a configured `kid`, and malformed JSON or an invalid entry refuses `E_MODEL_PROVENANCE_INVALID` |
+| `VANT_MODEL_GATEWAY_REQUIRED` | Opt-in strict provenance policy: `1` or `true` refuses caller/declared self-attested provenance and requires a verified gateway attestation; `0`, `false`, or unset keeps self-attestation; a malformed value fails closed with `E_MODEL_PROVENANCE_INVALID` |
 
 ## Limitations
 

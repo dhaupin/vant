@@ -213,12 +213,30 @@ function _isBlockedIpv6(groups) {
     return false
 }
 
-/** True when a URL hostname is loopback, private, link-local or metadata. */
-export function isBlockedProbeHost(hostname) {
+function _normalizeProbeHostText(hostname) {
     let host = typeof hostname === 'string' ? hostname.trim().toLowerCase() : ''
-    if (!host) return true
+    if (!host) return ''
     if (host.startsWith('[') && host.endsWith(']')) host = host.slice(1, -1)
     if (host.endsWith('.')) host = host.slice(0, -1)
+    return host
+}
+
+/** True when a DNS answer address is malformed or not a public IP literal. */
+export function isBlockedProbeAddress(address) {
+    const host = _normalizeProbeHostText(address)
+    if (!host || host.includes('%')) return true
+    const v4 = _parseIpv4(host)
+    if (v4) return _isBlockedIpv4(v4)
+    if (host.includes(':')) {
+        const groups = _parseIpv6Groups(host)
+        return groups ? _isBlockedIpv6(groups) : true
+    }
+    return true
+}
+
+/** True when a URL hostname is loopback, private, link-local or metadata. */
+export function isBlockedProbeHost(hostname) {
+    const host = _normalizeProbeHostText(hostname)
     if (!host || host.includes('%')) return true
     if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')
         || host === 'metadata' || host === 'metadata.google.internal' || host === 'instance-data') return true

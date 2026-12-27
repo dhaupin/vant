@@ -19,6 +19,8 @@
  *   B2  pure: digest, package name, version or missing subject mismatches fail
  *   B3  pure: malformed attestation responses fail provenance:bundle or integrity
  *   B4  pure: bad DSSE signature, missing certificate, missing tlog and out-of-window time fail
+ *   B5  pure: pinned trust root passes a valid chain; self-signed, wrong-root and unpinned tlog logId fail
+ *   B6  pure: pinned chain rejects expired/missing intermediates and malformed trust-root objects
  *   A1  CLI: --require-new --manifest passes a post-baseline row with a current review
  *   A2  CLI: overdue review fails with --now; missing metadata fails
  *   A3  CLI: live --require-new and the default census pass with 0 new deps
@@ -28,6 +30,8 @@
  *   V3  CLI: registry 404 is a tool fault (exit 2), never a clean bill
  *   V4  CLI: zero post-baseline deps exits 0 with NO registry call (dead registry URL)
  *   V5  CLI: --provenance-check refuses a mixed lane (usage, exit 2)
+ *   V6  CLI: pinned trust root passes a valid chain and labels the Rekor/TUF residual;
+ *       self-signed rejects; missing/malformed root files exit 2 (also with zero deps)
  *
  * Run: node tests/known-gap-dep-review-clock.test.js
  */
@@ -152,6 +156,17 @@ const FIXTURE_KEY_PEM = '-----BEGIN EC PRIVATE KEY-----\nMHcCAQEEIJct2cC2XDGGN+F
 const FIXTURE_CERT = new crypto.X509Certificate(Buffer.from(FIXTURE_CERT_B64, 'base64'));
 const FIXTURE_INTEGRATED_TIME = Math.floor(FIXTURE_CERT.validFromDate.getTime() / 1000) + 60;
 
+// Test-only fixture PKI: root -> intermediate -> leaf, plus an expired
+// intermediate and a leaf signed by it. The trusted-root fixture pins the root,
+// intermediate, and a self-signed Rekor tlog public key/logId.
+const TRUST_ROOT_FIXTURE_PATH = path.join(ROOT, 'tests', 'fixtures', 'depstruct-trusted-root.json');
+const TRUST_ROOT_FIXTURE = JSON.parse(fs.readFileSync(TRUST_ROOT_FIXTURE_PATH, 'utf8'));
+const CHAIN_FIXTURE = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'depstruct-chain.json'), 'utf8'));
+const CHAIN_LEAF_KEY_PEM = '-----BEGIN EC PRIVATE KEY-----\nMHcCAQEEIDZ+lgUSx//5P8qUF/kLSlxJ2DOXOKDdguLgzhvzKWgfoAoGCCqGSM49\nAwEHoUQDQgAEYaYI7CQ19oyEFVgVtu9x6+yXRVBXBcZpN9sz0Bd/1B7cHaLp2oUN\nPYPYgsHR13rXyo7GW6D7vpjZ6MjaYr0ecA==\n-----END EC PRIVATE KEY-----\n';
+const CHAIN_LEAF_CERT = new crypto.X509Certificate(Buffer.from(CHAIN_FIXTURE.leaf.rawBytes, 'base64'));
+const CHAIN_INTEGRATED_TIME = Math.floor(CHAIN_LEAF_CERT.validFromDate.getTime() / 1000) + 60;
+const PINNED_LOG_ID = TRUST_ROOT_FIXTURE.tlogs[0].logId.keyId;
+
 function fixtureStatement(overrides = {}) {
     const name = overrides.name || 'fixture-new-dep';
     const version = overrides.version || '1.2.3';
@@ -211,6 +226,59 @@ function makeBundle(opts = {}) {
 
 function fixtureAttestationBody(bundle = makeBundle(), predicateType = SLSA_PREDICATE) {
     return { attestations: [{ predicateType, bundle }] };
+}
+
+function makeChainBundle(opts = {}) {
+    const payloadType = 'application/vnd.in-toto+json';
+    const payloadBytes = Buffer.from(JSON.stringify(opts.statement || fixtureStatement()), 'utf8');
+    const payload = payloadBytes.toString('base64');
+    const pae = Buffer.concat([
+        Buffer.from(`DSSEv1 ${Buffer.byteLength(payloadType, 'utf8')} `, 'utf8'),
+        Buffer.from(payloadType, 'utf8'),
+        Buffer.from(` ${payloadBytes.length} `, 'utf8'),
+        payloadBytes,
+    ]);
+    const sig = crypto.sign('sha256', pae, { key: CHAIN_LEAF_KEY_PEM, dsaEncoding: 'der' }).toString('base64');
+    const certs = opts.chainCerts === undefined
+        ? [CHAIN_FIXTURE.leaf.rawBytes, CHAIN_FIXTURE.intermediate.rawBytes]
+        : opts.chainCerts;
+    const tlogs = opts.tlogEntries === undefined
+        ? [{ logIndex: '1', logId: { keyId: PINNED_LOG_ID }, integratedTime: String(opts.integratedTime || CHAIN_INTEGRATED_TIME) }]
+        : opts.tlogEntries;
+    return {
+        mediaType: 'application/vnd.dev.sigstore.bundle+json;version=0.2',
+        verificationMaterial: {
+            x509CertificateChain: { certificates: certs.map((rawBytes) => ({ rawBytes })) },
+            tlogEntries: tlogs,
+            timestampVerificationData: { rfc3161Timestamps: [] },
+        },
+        dsseEnvelope: {
+            payloadType,
+            payload,
+            signatures: [{ sig, keyid: '' }],
+        },
+    };
+}
+
+function pinnedTlogs(integratedTime = FIXTURE_INTEGRATED_TIME) {
+    return [{ logIndex: '1', logId: { keyId: PINNED_LOG_ID }, integratedTime: String(integratedTime) }];
+}
+
+function trustRootWithCerts(certs) {
+    return {
+        ...TRUST_ROOT_FIXTURE,
+        certificateAuthorities: [{
+            ...TRUST_ROOT_FIXTURE.certificateAuthorities[0],
+            certChain: { certificates: certs.map((rawBytes) => ({ rawBytes })) },
+        }],
+    };
+}
+
+function writeTempTrustRoot(content) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-dep-trust-'));
+    const file = path.join(dir, 'trusted-root.json');
+    fs.writeFileSync(file, typeof content === 'string' ? content : JSON.stringify(content));
+    return file;
 }
 
 function packument(overrides = {}) {
@@ -398,6 +466,52 @@ async function main() {
         assert.ok(check(makeBundle({ tlogEntries: [] })).some((p) => p.id === 'provenance:bundle-certificate'));
         const tooEarly = Math.floor(FIXTURE_CERT.validFromDate.getTime() / 1000) - 3600;
         assert.ok(check(makeBundle({ integratedTime: tooEarly })).some((p) => p.id === 'provenance:bundle-certificate'));
+    });
+
+    const pinnedTrustRoot = depstruct.loadTrustRoot(TRUST_ROOT_FIXTURE_PATH);
+    const checkPinned = (body, trustRoot = pinnedTrustRoot) => depstruct.gradeAttestationBundle(
+        'fixture-new-dep', '1.2.3', FIXTURE_INTEGRITY, body, SLSA_PREDICATE, { trustRoot });
+
+    pin('B5 pinned trust root passes a valid chain; self-signed, wrong root and unpinned tlog logId fail', () => {
+        assert.deepStrictEqual(checkPinned(fixtureAttestationBody(makeChainBundle())), []);
+        const selfSigned = checkPinned(fixtureAttestationBody(makeBundle({ tlogEntries: pinnedTlogs() })));
+        assert.ok(selfSigned.some((p) => p.id === 'provenance:bundle-certificate' && /untrusted self-signed root/.test(p.message)), JSON.stringify(selfSigned));
+        const wrongRoot = depstruct.parseTrustRoot(trustRootWithCerts([FIXTURE_CERT_B64]));
+        const wrong = checkPinned(fixtureAttestationBody(makeChainBundle({
+            chainCerts: [CHAIN_FIXTURE.leaf.rawBytes, CHAIN_FIXTURE.intermediate.rawBytes, CHAIN_FIXTURE.root.rawBytes],
+        })), wrongRoot);
+        assert.ok(wrong.some((p) => p.id === 'provenance:bundle-certificate' && /untrusted self-signed root/.test(p.message)), JSON.stringify(wrong));
+        const badLog = checkPinned(fixtureAttestationBody(makeChainBundle({
+            tlogEntries: [{ logIndex: '1', logId: { keyId: 'Zml4dHVyZQ==' }, integratedTime: String(CHAIN_INTEGRATED_TIME) }],
+        })));
+        assert.ok(badLog.some((p) => p.id === 'provenance:bundle-certificate' && /pinned trusted-root tlog/.test(p.message)), JSON.stringify(badLog));
+        // Unset control stays on the legacy loose path.
+        assert.deepStrictEqual(
+            depstruct.gradeAttestationBundle('fixture-new-dep', '1.2.3', FIXTURE_INTEGRITY, fixtureAttestationBody(), SLSA_PREDICATE),
+            []);
+    });
+
+    pin('B6 pinned chain rejects expired/missing intermediates and malformed trust-root objects', () => {
+        const expired = checkPinned(fixtureAttestationBody(makeChainBundle({
+            chainCerts: [CHAIN_FIXTURE.leafUnderExpiredIntermediate.rawBytes, CHAIN_FIXTURE.expiredIntermediate.rawBytes],
+        })));
+        assert.ok(expired.some((p) => p.id === 'provenance:bundle-certificate' && /not valid at transparency-log integratedTime/.test(p.message)), JSON.stringify(expired));
+        const rootOnly = depstruct.parseTrustRoot(trustRootWithCerts([CHAIN_FIXTURE.root.rawBytes]));
+        const missing = checkPinned(fixtureAttestationBody(makeChainBundle({ chainCerts: [CHAIN_FIXTURE.leaf.rawBytes] })), rootOnly);
+        assert.ok(missing.some((p) => p.id === 'provenance:bundle-certificate' && /no issuer/.test(p.message)), JSON.stringify(missing));
+        for (const bad of [
+            null,
+            {},
+            { certificateAuthorities: [] },
+            { certificateAuthorities: [{ certChain: { certificates: [] } }], tlogs: TRUST_ROOT_FIXTURE.tlogs },
+            { certificateAuthorities: TRUST_ROOT_FIXTURE.certificateAuthorities },
+            { certificateAuthorities: TRUST_ROOT_FIXTURE.certificateAuthorities, tlogs: [] },
+            { certificateAuthorities: [{ certChain: { certificates: [{ rawBytes: 'not-base64!' }] } }], tlogs: TRUST_ROOT_FIXTURE.tlogs },
+        ]) {
+            assert.throws(() => depstruct.parseTrustRoot(bad), /trust root|certificateAuthorities|certChain|tlogs|rawBytes|X\.509|CA certificate|root certificate/i);
+        }
+        assert.throws(() => depstruct.loadTrustRoot('/nonexistent/vant-trusted-root.json'), /not readable/);
+        assert.throws(() => depstruct.loadTrustRoot(''), /set but empty/);
     });
 
     // ---- admission CLI over a candidate manifest ----
@@ -592,6 +706,60 @@ async function main() {
         const r = runLive(['--provenance-check', '--require-new']);
         assert.strictEqual(r.status, 2, r.text);
         assert.match(r.text, /is its own lane/);
+    });
+
+    await pinAsync('V6 pinned trust root passes a valid chain, rejects self-signed, and root file faults exit 2', async () => {
+        const dir = tempTree(rowLiteral(provRow));
+        candidateManifest(dir);
+        let mode = 'chain';
+        const { server, url } = await withRegistry((req, res) => {
+            if (req.url === '/fixture-new-dep') {
+                res.writeHead(200, { 'content-type': 'application/json' });
+                res.end(JSON.stringify(packument()));
+                return;
+            }
+            if (req.url === ATTESTATION_PATH) {
+                const body = mode === 'chain'
+                    ? fixtureAttestationBody(makeChainBundle())
+                    : fixtureAttestationBody(makeBundle({ tlogEntries: pinnedTlogs() }));
+                res.writeHead(200, { 'content-type': 'application/json' });
+                res.end(JSON.stringify(body));
+                return;
+            }
+            res.writeHead(404); res.end('{}');
+        });
+        const pinnedEnv = { VANT_DEPSTRUCT_REGISTRY: url, VANT_DEPSTRUCT_TRUST_ROOT: TRUST_ROOT_FIXTURE_PATH };
+        try {
+            const jsonPass = await runAsync(dir, ['--provenance-check', '--json'], pinnedEnv);
+            assert.strictEqual(jsonPass.status, 0, jsonPass.text);
+            assert.strictEqual(jsonPass.json.counts.failed, 0);
+            assert.deepStrictEqual(jsonPass.json.findings, []);
+            assert.match(jsonPass.json._census.legend, /pinned Fulcio certificate chain against VANT_DEPSTRUCT_TRUST_ROOT root fingerprint/);
+            assert.match(jsonPass.json._census.legend, /Rekor inclusion proof\/signed checkpoint and TUF root rotation not verified/);
+            const humanPass = await runAsync(dir, ['--provenance-check'], pinnedEnv);
+            assert.strictEqual(humanPass.status, 0, humanPass.text);
+            assert.match(humanPass.text, /trust root: pinned Fulcio chain/);
+            assert.match(humanPass.text, /pinned Fulcio chain \+ pinned tlog logId metadata \+ license; Rekor inclusion\/TUF not verified/);
+            mode = 'self-signed';
+            const refused = await runAsync(dir, ['--provenance-check', '--json'], pinnedEnv);
+            assert.strictEqual(refused.status, 1, refused.text);
+            assert.ok(refused.json.findings.some((f) => f.id === 'provenance:bundle-certificate' && /untrusted self-signed root/.test(f.message)));
+        } finally {
+            server.close();
+        }
+        const malformed = writeTempTrustRoot('{"certificateAuthorities":[]}');
+        const bad = await runAsync(dir, ['--provenance-check', '--json'], { VANT_DEPSTRUCT_TRUST_ROOT: malformed });
+        assert.strictEqual(bad.status, 2, bad.text);
+        assert.match(bad.text, /trust root has no certificateAuthorities array/);
+        const missing = path.join(path.dirname(malformed), 'missing-trusted-root.json');
+        const absent = await runAsync(dir, ['--provenance-check', '--json'], { VANT_DEPSTRUCT_TRUST_ROOT: missing });
+        assert.strictEqual(absent.status, 2, absent.text);
+        assert.match(absent.text, /not readable/);
+        const zeroDepsBad = await runAsync(ROOT, ['--provenance-check', '--json'], { VANT_DEPSTRUCT_TRUST_ROOT: malformed, VANT_DEPSTRUCT_REGISTRY: 'http://127.0.0.1:1' });
+        assert.strictEqual(zeroDepsBad.status, 2, zeroDepsBad.text);
+        const zeroDepsGood = await runAsync(ROOT, ['--provenance-check', '--json'], { VANT_DEPSTRUCT_TRUST_ROOT: TRUST_ROOT_FIXTURE_PATH, VANT_DEPSTRUCT_REGISTRY: 'http://127.0.0.1:1' });
+        assert.strictEqual(zeroDepsGood.status, 0, zeroDepsGood.text);
+        assert.strictEqual(zeroDepsGood.json.counts.checked, 0);
     });
 
     console.log(`\n${results.passed} passed, ${results.failed} failed\n`);

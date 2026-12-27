@@ -145,6 +145,8 @@ async function main() {
         assertCoded(d, 'PATH_OUTSIDE_ALLOWED_DIRECTORY', 400, 'Destination escapes models root');
         const e = await call('vant_storage_mkdir', { dir: '../../etc' });
         assertCoded(e, 'PATH_OUTSIDE_ALLOWED_DIRECTORY', 400, 'Path escapes models root');
+        const f = await call('vant_storage_write', { path: '../../etc/passwd', content: 'x' });
+        assertCoded(f, 'PATH_OUTSIDE_ALLOWED_DIRECTORY', 400, 'Path escapes models root');
     });
 
     await test('M10: compute sudo denial and bad func carry codes', async () => {

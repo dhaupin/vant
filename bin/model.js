@@ -21,11 +21,14 @@
  *   - A malformed provider/model is the module's typed refusal
  *     (`E_MODEL_PROVENANCE_INVALID`), printed with its code, exit 1.
  *   - A missing verb or argument is a usage error, exit 2.
- *   - `verify` answers the DECLARATION against the pin: 0 when it matches (or
- *     nothing is declared), 1 when it drifted or the declaration is malformed.
+ *   - `verify` answers the DECLARATION against the pin: 0 when model, version
+ *     and prompt template match (or nothing is declared), 1 when any identity
+ *     field drifted or the declaration is malformed.
  *
  * RESIDUAL, unchanged: a declaration is self-attestation. The pin records who
- * claimed which model and when; it cannot prove the provider served it.
+ * claimed which model and when; it cannot prove the provider served it. An
+ * install can opt into gateway-only provenance with
+ * VANT_MODEL_GATEWAY_REQUIRED=1|true; declared provenance then refuses typed.
  */
 
 'use strict';
@@ -50,8 +53,8 @@ Usage:
 
   vant model verify [--json]
         Compare the DECLARED model (VANT_MODEL_PROVIDER / VANT_MODEL /
-        VANT_MODEL_VERSION) with its pin. Exit 1 on drift or a malformed
-        declaration.
+        VANT_MODEL_VERSION / VANT_PROMPT_TEMPLATE_ID) with its pin. Exit 1 on
+        drift or a malformed declaration.
 
 The pin is a record, not proof: an agent declares its model, and the ledger
 proves who claimed what and when.
@@ -122,7 +125,12 @@ async function run() {
             recorded: result.recorded,
             drift: result.drift,
             previous: result.previous
-                ? { model: result.previous.model, modelVersion: result.previous.modelVersion, at: result.previous.at }
+                ? {
+                    model: result.previous.model,
+                    modelVersion: result.previous.modelVersion,
+                    promptTemplateId: result.previous.promptTemplateId !== undefined ? result.previous.promptTemplateId : null,
+                    at: result.previous.at
+                }
                 : null,
             audited: result.audited,
             file: result.file
@@ -132,8 +140,19 @@ async function run() {
             console.log('✓ Model pin: ' + current.provider + ' → ' + current.model
                 + (current.modelVersion ? ' (' + current.modelVersion + ')' : ' (no version)'));
             if (result.drift) {
-                console.log('  DRIFT: was ' + (result.previous.modelVersion || 'unversioned')
-                    + ', now ' + (current.modelVersion || 'unversioned') + ' - a model:drift row was recorded');
+                const changes = [];
+                if (result.previous.model !== current.model) {
+                    changes.push('model ' + result.previous.model + ' -> ' + current.model);
+                }
+                if ((result.previous.modelVersion || null) !== (current.modelVersion || null)) {
+                    changes.push('version ' + (result.previous.modelVersion || 'unversioned')
+                        + ' -> ' + (current.modelVersion || 'unversioned'));
+                }
+                if ((result.previous.promptTemplateId || null) !== (current.promptTemplateId || null)) {
+                    changes.push('template ' + (result.previous.promptTemplateId || 'none')
+                        + ' -> ' + (current.promptTemplateId || 'none'));
+                }
+                console.log('  DRIFT: ' + changes.join(', ') + ' - a model:drift row was recorded');
             } else if (result.pinned) {
                 console.log('  First pin for this provider: this is the baseline the next version is compared with.');
             }
@@ -207,13 +226,20 @@ async function run() {
                 + declared.provider + ' ' + declared.model + (declared.modelVersion ? ' --version ' + declared.modelVersion : '');
         } else {
             pinned = store.pins[declared.provider];
+            const pinnedTemplate = pinned.promptTemplateId !== undefined ? pinned.promptTemplateId : null;
+            const declaredTemplate = declared.promptTemplateId !== undefined ? declared.promptTemplateId : null;
             const sameModel = pinned.model === declared.model;
             const sameVersion = (pinned.modelVersion || null) === (declared.modelVersion || null);
-            if (!sameModel || !sameVersion) {
+            const sameTemplate = pinnedTemplate === declaredTemplate;
+            if (!sameModel || !sameVersion || !sameTemplate) {
                 state = 'drift';
                 ok = false;
                 detail = 'pinned ' + pinned.model + ' (' + (pinned.modelVersion || 'unversioned')
                     + ') but declared ' + declared.model + ' (' + (declared.modelVersion || 'unversioned') + ')';
+                if (!sameTemplate) {
+                    detail += ' (template pinned ' + (pinnedTemplate || 'none')
+                        + ', declared ' + (declaredTemplate || 'none') + ')';
+                }
             } else {
                 detail = 'declared model matches the pin';
             }

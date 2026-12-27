@@ -1,0 +1,43 @@
+{
+  "mediaType": "application/vnd.dev.sigstore.trustedroot+json;version=0.1",
+  "tlogs": [
+    {
+      "baseUrl": "https://rekor.fixture.invalid",
+      "hashAlgorithm": "SHA2_256",
+      "publicKey": {
+        "rawBytes": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEToe/4V7FHgRFgPhF7OFI1AtTQ/3H9pQng9hGN1VE4Tdlg74EnlAsY81YAjfnSk5hvwXikb/+SBkoNLIDEYF6AQ==",
+        "keyDetails": "PKIX_ECDSA_P256_SHA_256",
+        "validFor": {
+          "start": "2026-01-01T00:00:00Z",
+          "end": "2036-01-01T00:00:00Z"
+        }
+      },
+      "logId": {
+        "keyId": "lw57CVAaMfKQayXDiOeb7N8X9jpxfYDFSzHJaKb+qQk="
+      }
+    }
+  ],
+  "certificateAuthorities": [
+    {
+      "subject": {
+        "organization": "sigstore.dev",
+        "commonName": "sigstore"
+      },
+      "uri": "https://fulcio.fixture.invalid",
+      "certChain": {
+        "certificates": [
+          {
+            "rawBytes": "MIIBzjCCAXSgAwIBAgIUORXestpZVENACS3pONZzxcFxDjowCgYIKoZIzj0EAwIwLzEVMBMGA1UECgwMc2lnc3RvcmUuZGV2MRYwFAYDVQQDDA1zaWdzdG9yZS1yb290MB4XDTI2MTIyNzA2MTQyM1oXDTMxMTIyNjA2MTQyM1owNzEVMBMGA1UECgwMc2lnc3RvcmUuZGV2MR4wHAYDVQQDDBVzaWdzdG9yZS1pbnRlcm1lZGlhdGUwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAARiPBsgVVaxwo5mG5PttkMXPqC/ASuJlBGw/e4dwNexDgnRENXe1hV+mWnorKImxUtiTwtbQvBUzHsg/guHtPzKo2YwZDASBgNVHRMBAf8ECDAGAQH/AgEAMA4GA1UdDwEB/wQEAwIBBjAdBgNVHQ4EFgQUGuNy7ZSvWUaA15BnauhjCi5ejhMwHwYDVR0jBBgwFoAUrLGm9ZQ9xpIx38Wn83yvEJYl2u8wCgYIKoZIzj0EAwIDSAAwRQIhAI7c7xQUgNpRjxFXaytapY+FT11c5otUu3lzFXBra2CuAiBamXZqkE99z6vSYgHXlJQLnkYsdLqAeJDLxEM3egqwMA=="
+          },
+          {
+            "rawBytes": "MIIBwzCCAWmgAwIBAgIUe0i9HifFh5EKnpBf/TaBWZhK0lYwCgYIKoZIzj0EAwIwLzEVMBMGA1UECgwMc2lnc3RvcmUuZGV2MRYwFAYDVQQDDA1zaWdzdG9yZS1yb290MB4XDTI2MTIyNzA2MTQyM1oXDTM2MTIyNDA2MTQyM1owLzEVMBMGA1UECgwMc2lnc3RvcmUuZGV2MRYwFAYDVQQDDA1zaWdzdG9yZS1yb290MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEJ2EZqUPNIwFpVnTB0u1nhKqxEPRvckxzyOU/t5QSVaZ4XZ11Xj4giAlm2c/SlxwnyFt/EznGx5dh5W686a1Y/KNjMGEwHQYDVR0OBBYEFKyxpvWUPcaSMd/Fp/N8rxCWJdrvMB8GA1UdIwQYMBaAFKyxpvWUPcaSMd/Fp/N8rxCWJdrvMA8GA1UdEwEB/wQFMAMBAf8wDgYDVR0PAQH/BAQDAgEGMAoGCCqGSM49BAMCA0gAMEUCIQDdxxlUHJo/H2L+Dagx+cnvkEUZrG1N7PaYqx2AIclx3AIgbB0yFOTFbX4h1Nyi6im5cadCs/Jxgq3VLkWwxqZAx7Q="
+          }
+        ]
+      },
+      "validFor": {
+        "start": "2026-01-01T00:00:00Z",
+        "end": "2036-01-01T00:00:00Z"
+      }
+    }
+  ]
+}
