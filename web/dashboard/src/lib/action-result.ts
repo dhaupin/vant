@@ -79,13 +79,21 @@ export function actionFailure(
   return null;
 }
 
+const OPERATOR_TOOL_HINT =
+  "The pod's operator seat does not allow this tool. Use the pod host CLI or ask the pod owner for a credential that allows it.";
+
 /** Format a thrown door error with its typed code when one is present. */
 export function actionErrorText(err: unknown): string {
   if (err && typeof err === "object") {
     const code = "code" in err && typeof err.code === "string" && err.code.trim() ? err.code.trim() : null;
     const message =
       "message" in err && typeof err.message === "string" && err.message.trim() ? err.message.trim() : null;
-    if (code && message) return `refused — ${code}: ${message}`;
+    const operatorDenied = code === "E_OPERATOR_TOOL_DENIED" || code === "E_OPERATOR_INVALID";
+    if (code && message) {
+      const base = `refused — ${code}: ${message}`;
+      return operatorDenied ? `${base}\n\n${OPERATOR_TOOL_HINT}` : base;
+    }
+    if (operatorDenied) return `refused — ${code}\n\n${OPERATOR_TOOL_HINT}`;
     if (message) return message;
   }
   return "The pod did not answer.";

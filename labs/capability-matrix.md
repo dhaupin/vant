@@ -16,7 +16,7 @@ could not be seen because the checks were never listed.
 |---|---|
 | capabilities declared in `lib/sandbox.js` | 20 |
 | capabilities asked by name in `lib/` + `bin/` | 7 |
-| enforcement sites (scanned) | 102 |
+| enforcement sites (scanned) | 103 |
 | mechanisms (declared functions) | 5 |
 | declared capabilities no check reads | 10 |
 | capabilities asked but not declared | 1 |
@@ -47,7 +47,7 @@ work types whose static capability check reaches it through a variable;
 | `canDelete` | **deny** | 0 | `delete` | `delete` | gated by sandbox.execute as work type `delete` |
 | `canExec` | **deny** | 2 | - | `exec` | gated at 2 site(s) |
 | `canNetwork` | **deny** | 4 | `network` | `network` | gated at 4 site(s) |
-| `canRead` | allow | 41 | `read` | `read` | gated at 41 site(s) |
+| `canRead` | allow | 42 | `read` | `read` | gated at 42 site(s) |
 | `canSpawn` | **deny** | 1 | `spawn` | `spawn` | gated at 1 site(s) |
 | `canTrade` | **deny** | 1 | - | - | gated at 1 site(s) |
 | `canWrite` | **deny** | 49 | `write` | `write` | gated at 49 site(s) |
@@ -127,9 +127,9 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canWrite` | gate.check | `lib/boot.js:585` | `const check = gate.checkCapability('canWrite', { scope: 'boot' }) \|\| {};` |
 | `canWrite` | gate.check | `lib/brain-lock.js:195` | `verdict = require('./gate').checkCapability('canWrite', { scope: 'brain-lock' });` |
 | `canRead` | brain._requireCapability | `lib/brain.js:723` | `_requireCapability('canRead', 'brain.get');` |
-| `canWrite` | brain._requireCapability | `lib/brain.js:2779` | `_requireCapability('canWrite', 'brain.writeTo');` |
-| `canWrite` | brain._requireCapability | `lib/brain.js:4285` | `_requireCapability('canWrite', 'brain.write:other-brain');` |
-| `canWrite` | brain._requireCapability | `lib/brain.js:4451` | `_requireCapability('canWrite', 'brain.append');` |
+| `canWrite` | brain._requireCapability | `lib/brain.js:2803` | `_requireCapability('canWrite', 'brain.writeTo');` |
+| `canWrite` | brain._requireCapability | `lib/brain.js:4309` | `_requireCapability('canWrite', 'brain.write:other-brain');` |
+| `canWrite` | brain._requireCapability | `lib/brain.js:4475` | `_requireCapability('canWrite', 'brain.append');` |
 | `canRead` | gate.check | `lib/citations.js:32` | `gate.requireCapability('canRead', { scope: 'citations', operation: 'read' });` |
 | `canWrite` | gate.check | `lib/citations.js:36` | `gate.requireCapability('canWrite', { scope: 'citations', operation: 'write' });` |
 | `canRead` | gate.check | `lib/config.js:65` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'config' });` |
@@ -159,9 +159,9 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canWrite` | gate.check | `lib/security.js:56` | `const verdict = require('./gate').checkCapability('canWrite', { scope: 'security' });` |
 | `canRead` | sandbox.method | `lib/server.js:100` | `if (!sb \|\| !sb.canRead()) {` |
 | `canWrite` | sandbox.method | `lib/server.js:107` | `if (!sb \|\| !sb.canWrite()) {` |
-| `canWrite (write tools)` | mcp.classifier | `lib/server.js:1113` | `try { return require('./mcp')._isMcpWriteMethod(toolName) ? 'write' : 'read'; } catch (e) { return 'write'; }` |
-| `canExec` | sandbox.can | `lib/shell.js:195` | `if (sb && typeof sb.can === 'function' && !sb.can('canExec')) {` |
-| `canExec` | sandbox.can | `lib/shell.js:352` | `if (sb && typeof sb.can === 'function' && !sb.can('canExec')) {` |
+| `canWrite (write tools)` | mcp.classifier | `lib/server.js:1131` | `try { return require('./mcp')._isMcpWriteMethod(toolName) ? 'write' : 'read'; } catch (e) { return 'write'; }` |
+| `canExec` | sandbox.can | `lib/shell.js:242` | `if (sb && typeof sb.can === 'function' && !sb.can('canExec')) {` |
+| `canExec` | sandbox.can | `lib/shell.js:402` | `if (sb && typeof sb.can === 'function' && !sb.can('canExec')) {` |
 | `canRead` | gate.check | `lib/stego.js:38` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'stego' });` |
 | `canWrite` | gate.check | `lib/stego.js:51` | `const verdict = require('./gate').checkCapability('canWrite', { scope: 'stego' });` |
 | `canRead` | gate.check | `lib/storage/brain.js:106` | `const _verdict = _gate.checkCapability('canRead', { sandbox: sb });` |
@@ -170,6 +170,7 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canWrite` | gate.check | `lib/storage/shared.js:279` | `const verdict = require('../gate').checkCapability('canWrite', { scope: 'storage' });` |
 | `canRead` | gate.check | `lib/storage/shared.js:302` | `const check = gate.checkCapability('canRead', { scope: 'storage' });` |
 | `canWrite` | gate.check | `lib/storage/shared.js:315` | `const check = gate.checkCapability('canWrite', { scope: 'storage' });` |
+| `canRead` | gate.check | `lib/stream.js:132` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'stream', sandbox: sandboxInstance });` |
 | `canRead` | gate.check | `lib/succession.js:46` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'succession' });` |
 | `canWrite` | gate.check | `lib/succession.js:59` | `const verdict = require('./gate').checkCapability('canWrite', { scope: 'succession' });` |
 | `canRead` | gate.check | `lib/sync.js:59` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'sync' });` |

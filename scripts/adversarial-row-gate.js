@@ -28,14 +28,19 @@
  *   ROW-PACK-MISSING, ROW-NOT-LINKED).
  *
  * THE ANNOTATION PATH IS AUDITED. A `noRow` entry needs `reviewedBy`, a dated
- * `at` (YYYY-MM-DD) and a `why` of real length; it is printed on every run
- * under "audited no-row" and listed in `--json` as `annotations`. An
- * unaudited annotation fails (NO-ROW-UNAUDITED).
+ * `at` (YYYY-MM-DD) and a `why` of real length that names at least one
+ * existing `tests/*.test.js` pin; it is printed on every run under "audited
+ * no-row" and listed in `--json` as `annotations`. An unaudited annotation
+ * fails (NO-ROW-UNAUDITED) and a missing/nonexistent pin fails
+ * (NO-ROW-PIN-MISSING).
  *
  * THE CENSUS IS REPORTED HONESTLY. Sensitive modules with a row vs sensitive
- * modules in the map is printed as a percentage. A module named as a `gap` is
- * printed on every run (not silently passed); `--strict` makes gaps fail, and
- * a changed gap module fails even without `--strict` (SENSITIVE-GAP-TOUCHED).
+ * modules in the map is printed as a percentage, and the walk also reports
+ * the lib modules the map does not classify (count + list) with a ratchet
+ * baseline so the unclassified backlog cannot grow silently. A module named
+ * as a `gap` is printed on every run (not silently passed); `--strict` makes
+ * gaps fail, and a changed gap module fails even without `--strict`
+ * (SENSITIVE-GAP-TOUCHED).
  *
  * Usage:
  *   node scripts/adversarial-row-gate.js
@@ -68,6 +73,15 @@ const ROOT = path.join(__dirname, '..');
 /** The sensitive classes the issue names. `not-sensitive` is the one non-member. */
 const SENSITIVE_CLASSES = ['authz', 'crypto', 'parsing', 'transport', 'storage'];
 const ALL_CLASSES = SENSITIVE_CLASSES.concat(['not-sensitive']);
+
+/**
+ * Ratchet for the existing unclassified lib/**\/*.js backlog, measured on
+ * 2026-12-27: 271 lib modules, 167 mapped, 104 unclassified. A new unclassified
+ * module still fails the change gate; this baseline also stops the total from
+ * growing silently. Classify modules to lower it.
+ */
+const UNCLASSIFIED_BASELINE = 104;
+const TEST_PIN_RE = /tests\/[A-Za-z0-9._-]+\.test\.js/g;
 
 function usage() {
     return [
@@ -193,6 +207,35 @@ function audited(annotation) {
     return null;
 }
 
+/** Every `lib/**\/*.js` module in the tree (vendor excluded), repo-relative. */
+function listLibModules(root) {
+    const out = [];
+    const walk = (dir, rel) => {
+        let entries;
+        try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return; }
+        for (const ent of entries) {
+            const relPath = rel + '/' + ent.name;
+            if (ent.isDirectory()) {
+                if (relPath === 'lib/vendor') continue;
+                walk(path.join(dir, ent.name), relPath);
+            } else if (ent.isFile() && ent.name.endsWith('.js')) {
+                out.push(relPath);
+            }
+        }
+    };
+    walk(path.join(root, 'lib'), 'lib');
+    return out.sort();
+}
+
+/** Distinct tests/*.test.js paths named in a noRow.why annotation. */
+function citedTestPins(why) {
+    const set = new Set();
+    let m;
+    TEST_PIN_RE.lastIndex = 0;
+    while ((m = TEST_PIN_RE.exec(String(why || '')))) set.add(m[0]);
+    return Array.from(set).sort();
+}
+
 /**
  * Run the gate. Pure over its inputs except for the existence checks and the
  * pack reads, which are the point.
@@ -263,6 +306,13 @@ function audit(opts) {
         if (entry.noRow !== undefined && annotationProblem) {
             fail('NO-ROW-UNAUDITED', module, annotationProblem);
         } else if (entry.noRow !== undefined) {
+            const pins = citedTestPins(entry.noRow.why);
+            const missingPins = pins.filter((p) => !fs.existsSync(path.join(opts.root, p)));
+            if (!pins.length) {
+                fail('NO-ROW-PIN-MISSING', module, 'noRow.why must name an existing tests/*.test.js pin');
+            } else if (missingPins.length) {
+                fail('NO-ROW-PIN-MISSING', module, 'noRow.why cites a test that does not exist: ' + missingPins.join(', '));
+            }
             annotations.push({ module, class: entry.class, reviewedBy: entry.noRow.reviewedBy, at: entry.noRow.at, why: entry.noRow.why });
         }
 
@@ -306,16 +356,27 @@ function audit(opts) {
     }
 
     const sensitive = names.filter((m) => map.modules[m] && isSensitive(map.modules[m]) && fs.existsSync(path.join(opts.root, m)));
+    const libModules = listLibModules(opts.root);
+    const mappedExisting = libModules.filter((m) => Object.prototype.hasOwnProperty.call(map.modules, m));
+    const unclassified = libModules.filter((m) => !Object.prototype.hasOwnProperty.call(map.modules, m));
+    if (unclassified.length > UNCLASSIFIED_BASELINE) {
+        fail('UNCLASSIFIED-GROWTH', 'lib', unclassified.length + ' unclassified lib module(s) exceed the baseline of '
+            + UNCLASSIFIED_BASELINE + ' - classify new modules in scripts/adversarial-row-map.json');
+    }
     const census = {
         sensitive: sensitive.length,
         withRows: withRows.filter((m) => sensitive.indexOf(m) !== -1).length,
         auditedNoRow: annotations.filter((a) => sensitive.indexOf(a.module) !== -1).length,
         gaps: gaps.filter((g) => sensitive.indexOf(g.module) !== -1).length,
-        percent: sensitive.length ? Math.round((withRows.filter((m) => sensitive.indexOf(m) !== -1).length / sensitive.length) * 1000) / 10 : 0
+        percent: sensitive.length ? Math.round((withRows.filter((m) => sensitive.indexOf(m) !== -1).length / sensitive.length) * 1000) / 10 : 0,
+        libModules: libModules.length,
+        mapped: mappedExisting.length,
+        unclassified: unclassified.length,
+        unclassifiedBaseline: UNCLASSIFIED_BASELINE
     };
 
     const ok = findings.length === 0 && !(opts.strict && census.gaps > 0);
-    return { ok, census, changed, findings, gaps, annotations, map: opts.map, packs: opts.packs };
+    return { ok, census, changed, findings, gaps, annotations, unclassified, map: opts.map, packs: opts.packs };
 }
 
 // --------------------------------------------------------------------- main ---
@@ -326,6 +387,8 @@ function printHuman(report) {
     console.log('  sensitive modules: ' + c.sensitive
         + ' (' + c.withRows + ' with a row, ' + c.auditedNoRow + ' audited no-row, ' + c.gaps + ' named gap(s))'
         + ' -> ' + c.percent + '% with a row');
+    console.log('  lib modules:       ' + c.libModules + ' (' + c.mapped + ' mapped, ' + c.unclassified
+        + ' unclassified; baseline ' + c.unclassifiedBaseline + ')');
     console.log('  changed modules:   ' + (report.changed.length ? report.changed.join(', ') : '(none - census only)'));
     if (report.gaps.length) {
         console.log('\n  named gaps (no row yet; --strict fails these):');
@@ -334,6 +397,10 @@ function printHuman(report) {
     if (report.annotations.length) {
         console.log('\n  audited no-row annotations:');
         for (const a of report.annotations) console.log('    · ' + a.module + ' (' + a.class + ') - ' + a.reviewedBy + ' at ' + a.at + ': ' + a.why);
+    }
+    if (report.unclassified.length) {
+        console.log('\n  unclassified lib modules (not in the map; a change to one fails UNCLASSIFIED):');
+        for (const m of report.unclassified) console.log('    · ' + m);
     }
     if (report.findings.length) {
         console.log('\n  findings:');
@@ -359,11 +426,14 @@ function main() {
 module.exports = {
     SENSITIVE_CLASSES,
     ALL_CLASSES,
+    UNCLASSIFIED_BASELINE,
     parseArgs,
     normalizeChanged,
     attacksOf,
     loadPacks,
     audited,
+    listLibModules,
+    citedTestPins,
     audit
 };
 

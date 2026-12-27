@@ -92,14 +92,21 @@
  * The offline census (and --require-new) fails a post-baseline dep whose
  * metadata is missing/malformed or whose reviewBy has passed (--now freezes
  * the clock for pins). `--provenance-check` asks the registry packument for
- * each post-baseline dep's resolved version and requires dist.attestations,
- * dist.signatures, and a license match against the ledger row. It is a
- * PRESENCE check, not full sigstore verification; it makes NO registry call
- * (and exits 0) when there are zero post-baseline deps.
+ * each post-baseline dep's resolved version and requires dist.integrity,
+ * well-shaped dist.signatures, a SLSA provenance dist.attestations entry and a
+ * license match against the ledger row. It then fetches the attestation bundle
+ * from the configured registry and binds the in-toto subject name/version and
+ * sha512 digest to dist.integrity, verifies the DSSE payload signature against
+ * the bundle certificate public key, and checks the certificate issuer and
+ * transparency-log integratedTime consistency. It does NOT verify the full
+ * Sigstore trust chain (trust root, Rekor inclusion proof or registry signature
+ * keys); it makes NO registry call (and exits 0) when there are zero
+ * post-baseline deps.
  */
 
 'use strict';
 
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
@@ -279,33 +286,181 @@ function checkDepReview(name, row, opts = {}) {
     return { ok: problems.length === 0, problems };
 }
 
+const SLSA_PREDICATE_RE = /^https:\/\/slsa\.dev\/provenance\/v\d+(?:\.\d+)?$/;
+const ATTESTATION_PATH_PREFIX = '/-/npm/v1/attestations/';
+const DSSE_PAYLOAD_TYPE = 'application/vnd.in-toto+json';
+
+function isPlainObject(value) {
+    return !!value && typeof value === 'object' && !Array.isArray(value);
+}
+
+/** Strict standard-base64 decode: returns a non-empty Buffer or null. */
+function decodeBase64Strict(value) {
+    if (typeof value !== 'string' || !value || value.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(value)) return null;
+    const buf = Buffer.from(value, 'base64');
+    return buf.length ? buf : null;
+}
+
+/** Parse an SRI integrity string; return the first recognized algorithm token. */
+function parseIntegrity(value) {
+    if (typeof value !== 'string') return null;
+    for (const token of value.trim().split(/\s+/)) {
+        const m = /^(sha512|sha384|sha256)-([A-Za-z0-9+/]+={0,2})$/i.exec(token);
+        if (!m) continue;
+        const alg = m[1].toLowerCase();
+        const bytes = decodeBase64Strict(m[2]);
+        if (!bytes) continue;
+        const want = alg === 'sha512' ? 64 : alg === 'sha384' ? 48 : 32;
+        if (bytes.length !== want) continue;
+        return { alg, hex: bytes.toString('hex'), base64: m[2] };
+    }
+    return null;
+}
+
+/**
+ * Read the provenance-bearing attestation descriptor in either the real npm
+ * shape `{ url, provenance: { predicateType } }` or the older URL-keyed map.
+ * The returned path must stay under the registry's attestation route and name
+ * this exact package@version.
+ */
+function attestationEntryInfo(name, version, att) {
+    if (!isPlainObject(att)) return { ok: false, message: 'dist.attestations is not an object' };
+    let url = '';
+    let predicateType = '';
+    if (typeof att.url === 'string' && att.url.trim()) {
+        url = att.url.trim();
+        if (isPlainObject(att.provenance) && typeof att.provenance.predicateType === 'string') {
+            predicateType = att.provenance.predicateType.trim();
+        }
+    } else {
+        for (const [key, val] of Object.entries(att)) {
+            if (!isPlainObject(val) || typeof val.predicateType !== 'string') continue;
+            if (key.startsWith('http://') || key.startsWith('https://') || key.startsWith(ATTESTATION_PATH_PREFIX)) {
+                url = key;
+                predicateType = val.predicateType.trim();
+                break;
+            }
+        }
+    }
+    if (!url) return { ok: false, message: 'dist.attestations carries no attestation URL' };
+    let path;
+    try {
+        path = new URL(url, 'https://registry.invalid').pathname;
+    } catch (e) {
+        return { ok: false, message: 'dist.attestations URL is not parseable' };
+    }
+    if (!path.startsWith(ATTESTATION_PATH_PREFIX)) {
+        return { ok: false, message: `dist.attestations URL path "${path}" is not under ${ATTESTATION_PATH_PREFIX}` };
+    }
+    let tail;
+    try {
+        tail = decodeURIComponent(path.slice(ATTESTATION_PATH_PREFIX.length));
+    } catch (e) {
+        tail = '';
+    }
+    if (tail !== `${name}@${version}`) {
+        return { ok: false, message: `dist.attestations URL path does not name ${name}@${version}` };
+    }
+    if (!SLSA_PREDICATE_RE.test(predicateType)) {
+        return { ok: false, message: `dist.attestations does not name SLSA provenance (got "${predicateType || 'missing'}")` };
+    }
+    return { ok: true, path, predicateType };
+}
+
+function subjectNameMatches(subjectName, name, version) {
+    if (typeof subjectName !== 'string') return false;
+    if (subjectName === `${name}@${version}`) return true;
+    if (!subjectName.startsWith('pkg:npm/')) return false;
+    const raw = subjectName.slice('pkg:npm/'.length);
+    const at = raw.lastIndexOf('@');
+    if (at <= 0) return false;
+    let pkg = raw.slice(0, at);
+    const ver = raw.slice(at + 1);
+    try {
+        pkg = decodeURIComponent(pkg);
+    } catch (e) {
+        return false;
+    }
+    return pkg === name && ver === version;
+}
+
+/** DSSEv1 PAE bytes: "DSSEv1 " + len(type) + " " + type + " " + len(body) + " " + body */
+function dssePae(payloadType, payloadBytes) {
+    const typeBytes = Buffer.from(String(payloadType), 'utf8');
+    return Buffer.concat([
+        Buffer.from(`DSSEv1 ${typeBytes.length} `, 'utf8'),
+        typeBytes,
+        Buffer.from(` ${payloadBytes.length} `, 'utf8'),
+        payloadBytes,
+    ]);
+}
+
+/** Verify one DSSE signature with the bundle certificate's public key. */
+function verifyDsseSignature(publicKey, pae, signatureBytes) {
+    const type = publicKey && publicKey.asymmetricKeyType;
+    const tries = [];
+    if (type === 'ed25519' || type === 'ed448') {
+        tries.push([null, undefined]);
+    } else if (type === 'ec') {
+        const curve = String((publicKey.asymmetricKeyDetails && publicKey.asymmetricKeyDetails.namedCurve) || '');
+        const hash = /384/.test(curve) ? 'sha384' : /521/.test(curve) ? 'sha512' : 'sha256';
+        tries.push([hash, { dsaEncoding: 'der' }], [hash, { dsaEncoding: 'ieee-p1363' }]);
+    } else {
+        tries.push(['sha256', undefined]);
+    }
+    for (const [alg, opts] of tries) {
+        try {
+            if (crypto.verify(alg, pae, opts ? { key: publicKey, ...opts } : publicKey, signatureBytes)) return true;
+        } catch (e) { /* try the next encoding */ }
+    }
+    return false;
+}
+
 /**
  * Grade one registry packument against the ledger row. Pure and exported for
- * the pins. It checks PRESENCE of the npm provenance attestation and registry
- * signature, plus a license match when the row declares one; it does not
- * verify the sigstore bundle mathematics (that is `npm audit signatures`).
+ * the pins. It checks the presence and shape of the integrity digest, registry
+ * signature and SLSA provenance attestation descriptor, plus a license match
+ * when the row declares one. It does not fetch the attestation bundle; that
+ * half is gradeAttestationBundle().
  *
  * @returns {{id: string, message: string}[]} named problems (empty = pass)
  */
 function gradeProvenance(name, row, packument, version) {
     const problems = [];
-    const p = packument && typeof packument === 'object' ? packument : {};
-    const versions = p.versions && typeof p.versions === 'object' && !Array.isArray(p.versions) ? p.versions : {};
-    const entry = Object.prototype.hasOwnProperty.call(versions, version) && versions[version] && typeof versions[version] === 'object'
+    const p = isPlainObject(packument) ? packument : {};
+    const versions = isPlainObject(p.versions) ? p.versions : {};
+    const entry = Object.prototype.hasOwnProperty.call(versions, version) && isPlainObject(versions[version])
         ? versions[version] : null;
     if (!entry) {
         problems.push({ id: 'provenance:version', message: `"${name}@${version}" is not in the registry packument — provenance cannot be verified` });
         return problems;
     }
-    const dist = entry.dist && typeof entry.dist === 'object' ? entry.dist : {};
+    const dist = isPlainObject(entry.dist) ? entry.dist : {};
+    const integrity = parseIntegrity(dist.integrity);
+    if (!integrity) {
+        problems.push({ id: 'provenance:integrity', message: `"${name}@${version}" carries no readable dist.integrity — the tarball digest cannot be bound to the attestation` });
+    } else if (integrity.alg !== 'sha512') {
+        problems.push({ id: 'provenance:integrity', message: `"${name}@${version}" dist.integrity uses ${integrity.alg}; sha512 is required to bind the SLSA subject digest` });
+    }
     const att = dist.attestations;
-    const hasAtt = att && typeof att === 'object' && Object.keys(att).length > 0;
-    if (!hasAtt) {
+    if (!isPlainObject(att) || !Object.keys(att).length) {
         problems.push({ id: 'provenance:attestation', message: `"${name}@${version}" carries no dist.attestations — the registry recorded no provenance attestation for this version` });
+    } else {
+        const info = attestationEntryInfo(name, version, att);
+        if (!info.ok) {
+            problems.push({ id: 'provenance:attestation', message: `"${name}@${version}" ${info.message}` });
+        }
     }
     const sigs = Array.isArray(dist.signatures) ? dist.signatures : [];
     if (!sigs.length) {
         problems.push({ id: 'provenance:signature', message: `"${name}@${version}" carries no dist.signatures — the registry integrity signature is missing` });
+    } else {
+        const badIdx = sigs.findIndex((s) => !isPlainObject(s)
+            || typeof s.keyid !== 'string' || !s.keyid.trim()
+            || !decodeBase64Strict(s.sig));
+        if (badIdx !== -1) {
+            problems.push({ id: 'provenance:signature', message: `"${name}@${version}" dist.signatures[${badIdx}] has no keyid or no valid base64 sig — the registry integrity signature is malformed` });
+        }
     }
     const declaredLic = row && row.license ? String(row.license).trim() : '';
     if (declaredLic) {
@@ -319,6 +474,153 @@ function gradeProvenance(name, row, packument, version) {
         }
     }
     return problems;
+}
+
+/**
+ * Grade the fetched npm attestation bundle body for one package@version. Pure
+ * and exported for the pins. It requires a SLSA provenance entry whose DSSE
+ * payload is an in-toto statement binding this package@version and the
+ * dist.integrity sha512 digest, verifies the DSSE signature against the bundle
+ * signing certificate public key, and checks the certificate issuer names
+ * Sigstore and covers the transparency-log integratedTime. It does NOT verify
+ * the Fulcio trust root, the Rekor inclusion proof or the registry signature
+ * keys; those remain `npm audit signatures` territory.
+ *
+ * @returns {{id: string, message: string}[]} named problems (empty = pass)
+ */
+function gradeAttestationBundle(name, version, integrityValue, body, expectedPredicateType = '') {
+    const parsed = parseIntegrity(integrityValue);
+    if (!parsed || parsed.alg !== 'sha512') {
+        return [{ id: 'provenance:integrity', message: `"${name}@${version}" has no sha512 dist.integrity to bind the attestation subject` }];
+    }
+    const resp = isPlainObject(body) ? body : {};
+    const atts = Array.isArray(resp.attestations) ? resp.attestations : [];
+    if (!atts.length) {
+        return [{ id: 'provenance:bundle', message: `"${name}@${version}" attestation endpoint returned no attestations array` }];
+    }
+    const slsa = atts.filter((a) => isPlainObject(a) && SLSA_PREDICATE_RE.test(String(a.predicateType || '')));
+    if (!slsa.length) {
+        return [{ id: 'provenance:bundle', message: `"${name}@${version}" attestation endpoint carries no SLSA provenance entry` }];
+    }
+    const failures = [];
+    let verified = 0;
+    for (const entry of slsa) {
+        const entryProblems = [];
+        const push = (id, message) => entryProblems.push({ id, message });
+        if (expectedPredicateType && entry.predicateType !== expectedPredicateType) {
+            push('provenance:bundle', `SLSA predicateType "${entry.predicateType}" does not match the packument's "${expectedPredicateType}"`);
+        }
+        const bundle = isPlainObject(entry.bundle) ? entry.bundle : null;
+        const envelope = bundle && isPlainObject(bundle.dsseEnvelope) ? bundle.dsseEnvelope : null;
+        if (!envelope) {
+            failures.push({ id: 'provenance:bundle', message: `"${name}@${version}" SLSA provenance entry has no dsseEnvelope` });
+            continue;
+        }
+        const payloadType = envelope.payloadType;
+        if (payloadType !== DSSE_PAYLOAD_TYPE) {
+            push('provenance:bundle', `DSSE payloadType is "${payloadType || 'missing'}", expected "${DSSE_PAYLOAD_TYPE}"`);
+        }
+        const payloadBytes = decodeBase64Strict(envelope.payload);
+        if (!payloadBytes) {
+            push('provenance:bundle', 'DSSE payload is missing or not valid base64');
+        } else {
+            let statement = null;
+            try {
+                statement = JSON.parse(payloadBytes.toString('utf8'));
+            } catch (e) {
+                push('provenance:bundle', 'DSSE payload does not decode to JSON');
+            }
+            if (statement !== null) {
+                if (!isPlainObject(statement)) {
+                    push('provenance:bundle', 'DSSE payload is not an in-toto JSON object');
+                } else {
+                    if (typeof statement._type !== 'string' || !statement._type.startsWith('https://in-toto.io/Statement/')) {
+                        push('provenance:bundle', `statement _type "${statement._type || 'missing'}" is not an in-toto Statement`);
+                    }
+                    if (statement.predicateType !== entry.predicateType) {
+                        push('provenance:bundle', `statement predicateType "${statement.predicateType || 'missing'}" does not match "${entry.predicateType}"`);
+                    }
+                    const subjects = Array.isArray(statement.subject) ? statement.subject : [];
+                    const match = subjects.find((s) => isPlainObject(s)
+                        && subjectNameMatches(s.name, name, version)
+                        && isPlainObject(s.digest)
+                        && typeof s.digest.sha512 === 'string'
+                        && s.digest.sha512.toLowerCase() === parsed.hex);
+                    if (!subjects.length) {
+                        push('provenance:subject', 'statement carries no subject');
+                    } else if (!match) {
+                        push('provenance:subject', `statement subject does not bind "${name}@${version}" to tarball sha512 ${parsed.hex}`);
+                    }
+                }
+            }
+        }
+        const sigList = Array.isArray(envelope.signatures) ? envelope.signatures : [];
+        const decodedSigs = sigList
+            .filter(isPlainObject)
+            .map((s) => decodeBase64Strict(s.sig))
+            .filter(Boolean);
+        if (!decodedSigs.length) {
+            push('provenance:bundle-signature', 'DSSE envelope carries no valid base64 signature');
+        } else if (payloadBytes && payloadType === DSSE_PAYLOAD_TYPE) {
+            const vm = isPlainObject(bundle.verificationMaterial) ? bundle.verificationMaterial : null;
+            const rawCert = vm && isPlainObject(vm.certificate) && typeof vm.certificate.rawBytes === 'string'
+                ? vm.certificate.rawBytes
+                : (vm && isPlainObject(vm.x509CertificateChain) && Array.isArray(vm.x509CertificateChain.certificates)
+                    && isPlainObject(vm.x509CertificateChain.certificates[0]) && typeof vm.x509CertificateChain.certificates[0].rawBytes === 'string'
+                    ? vm.x509CertificateChain.certificates[0].rawBytes : '');
+            if (!rawCert) {
+                push('provenance:bundle-signature', 'SLSA bundle carries no signing certificate to verify the DSSE signature');
+            } else {
+                let cert = null;
+                try {
+                    const certBytes = decodeBase64Strict(rawCert);
+                    if (!certBytes) throw new Error('bad base64');
+                    cert = new crypto.X509Certificate(certBytes);
+                } catch (e) {
+                    push('provenance:bundle-certificate', 'bundle certificate is not a parseable X.509 certificate');
+                }
+                if (cert) {
+                    const issuer = String(cert.issuer || '').replace(/\s+/g, ' ').trim();
+                    if (!/sigstore/i.test(issuer)) {
+                        push('provenance:bundle-certificate', `bundle certificate issuer "${issuer || 'empty'}" is not Sigstore`);
+                    }
+                    const tlogs = vm && Array.isArray(vm.tlogEntries) ? vm.tlogEntries : [];
+                    const times = tlogs
+                        .filter(isPlainObject)
+                        .map((t) => Number(t.integratedTime))
+                        .filter((n) => Number.isFinite(n) && n > 0);
+                    if (!tlogs.length) {
+                        push('provenance:bundle-certificate', 'SLSA bundle carries no transparency-log entry');
+                    } else if (!times.length) {
+                        push('provenance:bundle-certificate', 'transparency-log entry carries no integratedTime');
+                    } else {
+                        const from = cert.validFromDate instanceof Date ? cert.validFromDate.getTime() : NaN;
+                        const to = cert.validToDate instanceof Date ? cert.validToDate.getTime() : NaN;
+                        if (Number.isFinite(from) && Number.isFinite(to)
+                            && times.some((sec) => sec * 1000 < from || sec * 1000 > to)) {
+                            push('provenance:bundle-certificate', 'bundle certificate validity window does not cover the transparency-log integratedTime');
+                        }
+                    }
+                    const pae = dssePae(payloadType, payloadBytes);
+                    if (!decodedSigs.some((sig) => verifyDsseSignature(cert.publicKey, pae, sig))) {
+                        push('provenance:bundle-signature', 'DSSE signature does not verify with the bundle certificate public key');
+                    }
+                }
+            }
+        }
+        if (entryProblems.length === 0) verified += 1;
+        else failures.push(...entryProblems);
+    }
+    if (verified > 0) return [];
+    const seen = new Set();
+    const unique = [];
+    for (const f of failures) {
+        const key = f.id + '\0' + f.message;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        unique.push(f);
+    }
+    return unique.length ? unique : [{ id: 'provenance:bundle', message: `"${name}@${version}" no SLSA attestation entry verified` }];
 }
 
 // A lane's size budget, in bytes. A dep that ships in the artifact gets the
@@ -1099,10 +1401,13 @@ async function provenanceDiff(prevFile) {
 
 // ---- new-dep provenance check (known-gaps wave) ----
 // For post-baseline deps only: fetch the registry packument for the resolved
-// version and require presence of the provenance attestation and registry
-// signature, plus a license match against the ledger row. Zero post-baseline
-// deps = pass with NO registry call. A registry fault is exit 2 (never a
-// clean bill); a verification miss is exit 1.
+// version, require a shape-valid integrity digest, registry signature, SLSA
+// attestation descriptor and license match, then fetch the attestation bundle
+// from the configured registry and verify the DSSE signature and subject
+// name/version/sha512 binding. Full Sigstore trust-root and Rekor inclusion
+// verification remains outside this check. Zero post-baseline deps = pass with
+// NO registry call. A registry fault is exit 2 (never a clean bill); a
+// verification miss is exit 1.
 async function provenanceCheck({ json = false } = {}) {
     let pkg;
     try {
@@ -1139,8 +1444,27 @@ async function provenanceCheck({ json = false } = {}) {
             findings.push({ id: 'provenance:registry', page: name, level: 'fail', message: `"${name}@${version}" registry lookup failed: ${got.error} — nothing was verified for this dep` });
             continue;
         }
-        for (const p of gradeProvenance(name, row, got.json, version)) {
+        const versions = isPlainObject(got.json && got.json.versions) ? got.json.versions : {};
+        const entry = Object.prototype.hasOwnProperty.call(versions, version) && isPlainObject(versions[version])
+            ? versions[version] : null;
+        const dist = entry && isPlainObject(entry.dist) ? entry.dist : {};
+        const structural = gradeProvenance(name, row, got.json, version);
+        for (const p of structural) {
             findings.push({ id: p.id, page: name, level: 'fail', message: p.message });
+        }
+        if (entry && structural.length === 0) {
+            const info = attestationEntryInfo(name, version, dist.attestations);
+            if (info.ok) {
+                const gotBundle = await getJson(`${REGISTRY}${info.path}`);
+                if (gotBundle.error) {
+                    faults += 1;
+                    findings.push({ id: 'provenance:registry', page: name, level: 'fail', message: `"${name}@${version}" attestation bundle lookup failed: ${gotBundle.error} — nothing was verified for this dep` });
+                } else {
+                    for (const p of gradeAttestationBundle(name, version, dist.integrity, gotBundle.json, info.predicateType)) {
+                        findings.push({ id: p.id, page: name, level: 'fail', message: p.message });
+                    }
+                }
+            }
         }
     }
     const fails = findings.length;
@@ -1156,7 +1480,7 @@ async function provenanceCheck({ json = false } = {}) {
             _census: {
                 by: 'scripts/audit-deps.js --provenance-check',
                 from: 'registry packument (VANT_DEPSTRUCT_REGISTRY) + package-lock.json + LEDGER',
-                legend: 'presence check for dist.attestations + dist.signatures + license match on post-baseline deps; not full sigstore verification; baseline rows exempt; zero new deps makes no registry call',
+                legend: 'integrity-bound SLSA bundle check: dist.integrity sha512 + subject name/version/digest match + DSSE signature against the bundle certificate + certificate issuer/integratedTime consistency + well-shaped dist.signatures + license match; full Sigstore trust root/Rekor inclusion chain not verified; baseline rows exempt; zero new deps makes no registry call',
             },
         }, null, 2) + '\n');
         process.exitCode = exitCode;
@@ -1181,7 +1505,7 @@ async function provenanceCheck({ json = false } = {}) {
     } else if (fails > 0) {
         console.log(`\n✗ DEP PROVENANCE FAILED — ${fails} finding(s); a new dependency must carry registry provenance and match its ledger row.\n`);
     } else {
-        console.log(`\n✓ DEP PROVENANCE PASS — ${added.length} new dep${added.length === 1 ? '' : 's'} verified (attestations + signatures + license). Presence check only.\n`);
+        console.log(`\n✓ DEP PROVENANCE PASS — ${added.length} new dep${added.length === 1 ? '' : 's'} verified (integrity-bound attestation + DSSE signature + license; full Sigstore trust chain not verified).\n`);
     }
     process.exitCode = exitCode;
     return exitCode;
@@ -1379,4 +1703,5 @@ module.exports = {
     checkNewDep,
     checkDepReview,
     gradeProvenance,
+    gradeAttestationBundle,
 };

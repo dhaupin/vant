@@ -6,7 +6,7 @@ import { EmptyState, PanelSkeleton } from "../../frame/ui";
 import { Help } from "../../frame/Tooltip";
 import { actionFailure } from "../../lib/action-result";
 import { plainGeometryAddress } from "../../lib/plain-display";
-import { HABITAT_ACTIONS, HabitatActionPanel } from "./actions";
+import { HABITAT_ACTIONS, HabitatActionPanel, canMutateHabitat } from "./actions";
 import { FieldLabel } from "../../frame/FieldLabel";
 
 /**
@@ -23,7 +23,7 @@ const TOOLS = {
 } as const;
 
 const INTRO =
-  "Workspaces keep data and roles apart. This page shows workspaces and access boundaries, and gives an operator seat guided controls for workspaces, roles, policies, and tokens.";
+  "Workspaces keep data and roles apart. This page shows workspaces and access boundaries, and gives an operator seat the habitat actions the pod allows for this seat. Workspace, role, policy, and token changes use the pod host CLI.";
 const HABITAT_TOOL_NAMES = new Set<string>([
   ...Object.values(TOOLS),
   ...HABITAT_ACTIONS.map((item) => item.tool),
@@ -421,6 +421,7 @@ function AccessCheck({ enabled }: { enabled: boolean }) {
 
 function HabitatsBody({ caps }: { caps: Array<{ name: string; allowed?: boolean }> }) {
   const has = (name: string) => caps.some((cap) => cap.name === name && cap.allowed !== false);
+  const canMutate = canMutateHabitat(caps);
   const [attempt, setAttempt] = useState(0);
   const [status, setStatus] = useState<Load<HabitatStatus>>(
     has(TOOLS.status) ? { s: "loading" } : { s: "absent" },
@@ -522,7 +523,7 @@ function HabitatsBody({ caps }: { caps: Array<{ name: string; allowed?: boolean 
           <div className="mt-2">
             <EmptyState
               title="No workspaces yet"
-              detail={<p className="mt-1 text-ink-soft">Create one with the Habitat actions below, or on the pod host with <span className="font-mono">vant habitat init &lt;id&gt;</span>.</p>}
+              detail={<p className="mt-1 text-ink-soft">Create one on the pod host with <span className="font-mono">vant habitat init &lt;id&gt;</span>.</p>}
             />
           </div>
         ) : null}
@@ -565,13 +566,16 @@ function HabitatsBody({ caps }: { caps: Array<{ name: string; allowed?: boolean 
 
       <section className="mt-6 rounded-lg border border-line bg-surface p-4 text-sm">
         <h2 className="font-semibold">
-          <Help text="These commands on the pod host do the same workspace, role, and policy work as the panel above. Use them when the dashboard seat cannot run the action or when you prefer the host shell.">
+          <Help text={canMutate
+            ? "These commands on the pod host do the same workspace, role, and policy work as the panel above. Use them when the dashboard seat cannot run the action or when you prefer the host shell."
+            : "Workspace, role, policy, and token changes are not allowed for an operator seat in this dashboard. Use these commands on the pod host instead."}>
             Pod host CLI remains available
           </Help>
         </h2>
         <p className="mt-1 text-ink-soft">
-          Workspace, role, policy, and token changes are available above to an
-          operator seat. The pod host CLI remains an alternative:
+          {canMutate
+            ? "Workspace, role, policy, and token changes are available above to this seat. The pod host CLI remains an alternative:"
+            : "Workspace, role, policy, and token changes are not available to an operator seat here. Use the pod host CLI:"}
         </p>
         <ul className="mt-2 space-y-1 font-mono text-[11px] text-ink-soft">
           <li>vant habitat init &lt;id&gt;</li>
@@ -591,7 +595,7 @@ export default function Habitats() {
   if (!open) {
     return (
       <div>
-        <h1 className="text-lg font-semibold"><Help text="Habitats separate workspaces, roles, access boundaries, and habitat tokens. The pod owns every record; this page reads them and sends operator actions through the pod door.">Habitats</Help></h1>
+        <h1 className="text-lg font-semibold"><Help text="Habitats separate workspaces, roles, access boundaries, and habitat tokens. The pod owns every record; this page reads them and sends the habitat actions this seat allows through the pod door.">Habitats</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         <NotConnected why="No account is signed in yet. Sign in to see habitats." />
       </div>
@@ -600,7 +604,7 @@ export default function Habitats() {
   if (!operatorSeat) {
     return (
       <div>
-        <h1 className="text-lg font-semibold"><Help text="Habitats separate workspaces, roles, access boundaries, and habitat tokens. The pod owns every record; this page reads them and sends operator actions through the pod door.">Habitats</Help></h1>
+        <h1 className="text-lg font-semibold"><Help text="Habitats separate workspaces, roles, access boundaries, and habitat tokens. The pod owns every record; this page reads them and sends the habitat actions this seat allows through the pod door.">Habitats</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         <div className="mt-4 rounded-lg border border-line bg-surface p-4 text-sm">
           <p className="font-medium">Viewing habitats needs admin access</p>
@@ -618,7 +622,7 @@ export default function Habitats() {
     if (e.kind === "network") {
       return (
         <div>
-          <h1 className="text-lg font-semibold"><Help text="Habitats separate workspaces, roles, access boundaries, and habitat tokens. The pod owns every record; this page reads them and sends operator actions through the pod door.">Habitats</Help></h1>
+          <h1 className="text-lg font-semibold"><Help text="Habitats separate workspaces, roles, access boundaries, and habitat tokens. The pod owns every record; this page reads them and sends the habitat actions this seat allows through the pod door.">Habitats</Help></h1>
           <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
           <NotConnected why="The pod is not reachable, so habitats cannot be shown." />
         </div>
@@ -629,7 +633,7 @@ export default function Habitats() {
   if (toolsQ.isPending) {
     return (
       <div>
-        <h1 className="text-lg font-semibold"><Help text="Habitats separate workspaces, roles, access boundaries, and habitat tokens. The pod owns every record; this page reads them and sends operator actions through the pod door.">Habitats</Help></h1>
+        <h1 className="text-lg font-semibold"><Help text="Habitats separate workspaces, roles, access boundaries, and habitat tokens. The pod owns every record; this page reads them and sends the habitat actions this seat allows through the pod door.">Habitats</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         <PanelSkeleton rows={4} />
       </div>
@@ -643,7 +647,7 @@ export default function Habitats() {
   if (!caps.some((cap) => cap.allowed !== false)) {
     return (
       <div>
-        <h1 className="text-lg font-semibold"><Help text="Habitats separate workspaces, roles, access boundaries, and habitat tokens. The pod owns every record; this page reads them and sends operator actions through the pod door.">Habitats</Help></h1>
+        <h1 className="text-lg font-semibold"><Help text="Habitats separate workspaces, roles, access boundaries, and habitat tokens. The pod owns every record; this page reads them and sends the habitat actions this seat allows through the pod door.">Habitats</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
         <NotConnected why="This account cannot use habitat actions on this pod. Use the pod host CLI instead." />
       </div>
@@ -652,7 +656,7 @@ export default function Habitats() {
 
   return (
     <div>
-      <h1 className="text-lg font-semibold"><Help text="Habitats separate workspaces, roles, access boundaries, and habitat tokens. The pod owns every record; this page reads them and sends operator actions through the pod door.">Habitats</Help></h1>
+      <h1 className="text-lg font-semibold"><Help text="Habitats separate workspaces, roles, access boundaries, and habitat tokens. The pod owns every record; this page reads them and sends the habitat actions this seat allows through the pod door.">Habitats</Help></h1>
       <p className="mt-1 text-sm text-ink-soft">{INTRO}</p>
       <HabitatsBody caps={caps} />
     </div>

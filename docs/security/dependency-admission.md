@@ -79,9 +79,20 @@ Use `--now YYYY-MM-DD` to freeze the clock for a pin. The 17 baseline rows are g
 `--provenance-check` (also `npm run audit:deps:provenance`) grades only post-baseline dependencies. For each one it reads the resolved version from `package-lock.json`, fetches the registry packument (the registry is `VANT_DEPSTRUCT_REGISTRY`, default `https://registry.npmjs.org`), and fails when:
 
 - the resolved version is absent from the packument;
-- `dist.attestations` is missing (no npm registry provenance attestation);
-- `dist.signatures` is missing (no registry integrity signature); or
+- `dist.integrity` is missing or is not a readable `sha512-...` SRI digest;
+- `dist.attestations` is missing, does not name SLSA provenance, is not under `/-/npm/v1/attestations/`, or its URL path does not name this exact package and version;
+- `dist.signatures` is missing or an entry has no `keyid` or no valid base64 `sig`; or
 - the registry license disagrees with the `license` the ledger row declares.
+
+When the packument passes, the check fetches the attestation bundle from the same configured registry and fails when:
+
+- the response has no attestations array or no SLSA provenance entry matching the packument's predicate type;
+- the DSSE envelope is not `application/vnd.in-toto+json` or its base64 payload is not a valid in-toto Statement;
+- the statement subject does not name this package and version with a `sha512` digest equal to the hex digest of `dist.integrity`;
+- the DSSE signature does not verify against the public key of the bundle signing certificate, or that certificate is missing or unparseable;
+- the certificate issuer does not name Sigstore, the bundle has no transparency-log entry with `integratedTime`, or that time falls outside the certificate validity window.
+
+This binds the attestation to the tarball digest and verifies the DSSE signature against the certificate in the bundle. It does **not** verify the full Sigstore trust chain: there is no pinned Fulcio trust root, no Rekor inclusion proof or signed checkpoint check, no TUF root update, and no verification of the registry integrity-signature key. Run `npm audit signatures` when full Sigstore trust-chain verification is required.
 
 Exit codes: `0` pass, `1` verification failure, `2` registry or input fault (a tool fault, never a clean bill). With zero post-baseline dependencies the check exits `0` and makes no registry call. CI runs it in the `audit-dev` job.
 
@@ -101,7 +112,7 @@ A 2 MB dependency on the `code` lane fails. A CI tool that never enters the arti
 
 ## What this gate is not
 
-- The offline census (`npm run lint:deps`) does not fetch the registry. Licence, size and maintenance declarations are checked for presence and plausibility there; `--provenance-check` is the separate registry lane, and it checks presence of the provenance attestation and signature, not the sigstore bundle mathematics. Run `npm audit signatures` when you need the signatures verified.
+- The offline census (`npm run lint:deps`) does not fetch the registry. Licence, size and maintenance declarations are checked for presence and plausibility there; `--provenance-check` is the separate registry lane, and it checks integrity-bound bundle structure, DSSE signature math against the bundle certificate, and certificate/time consistency, but not the full Sigstore trust root or Rekor inclusion proof. Run `npm audit signatures` when you need the full trust chain verified.
 - It does not replace `npm audit`. The shipped and dev-chain advisories are separate lanes (`npm run audit:dev`).
 - It does not block a dependency that already has a row. Changing a row is a reviewed diff, not a gate event. The review clock only forces a periodic re-review of a post-baseline row; it cannot prove the publisher stayed honest between reviews.
 

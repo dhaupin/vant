@@ -374,7 +374,9 @@ describe("settlements rendering", () => {
         />,
       ),
     );
-    expect(refused).toContain("This identity is not allowed to do that");
+    expect(refused).toContain("This operator seat cannot run that tool");
+    expect(refused).toContain("operator seat allowlist");
+    expect(refused).not.toContain("refusal-permission-explainer");
     expect(refused).toContain("E_OPERATOR_TOOL_DENIED: not allowed");
     expect(refused).toContain("This pod does not offer settlement records.");
     expect(refused).not.toContain("Raw answer");

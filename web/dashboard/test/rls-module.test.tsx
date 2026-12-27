@@ -324,6 +324,30 @@ describe("RLS page gate", () => {
     expect(html).not.toContain("Viewing row-level security needs admin access");
   });
 
+  it("shows only seat-allowed habitat actions and sends admin changes to the pod host CLI", () => {
+    const readOnly = new Set([
+      "vant_habitat_getUserRoles",
+      "vant_habitat_verifyToken",
+      "vant_habitat_check",
+    ]);
+    mock.tools = TOOLS.map((name) =>
+      HABITAT_ACTIONS.some((item) => item.tool === name)
+        ? { name, allowed: readOnly.has(name) }
+        : name,
+    );
+    const html = renderToString(<RlsModule />);
+    expect(html).toContain("Habitat actions");
+    expect(html).toContain("Read user roles");
+    expect(html).toContain("Enforce check");
+    expect(html).not.toContain("Create workspace");
+    expect(html).not.toContain("Mint token");
+    expect(html).not.toContain("Review action");
+    expect(html).toContain("Some habitat actions are not allowed for this seat and are hidden.");
+    expect(html).toContain("Workspace, role, policy, and token changes are not available to an operator seat here. Use the pod host CLI:");
+    expect(html).not.toContain("An operator seat can use the Habitat actions above.");
+    expect(html).toContain("Pod host CLI remains available");
+  });
+
   it("says plainly when individual lookup or check tools are absent", () => {
     mock.tools = ["vant_habitat_status", "vant_habitat_listWorkspaces"];
     const html = renderToString(<RlsModule />);

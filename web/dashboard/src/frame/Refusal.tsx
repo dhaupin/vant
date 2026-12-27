@@ -3,7 +3,7 @@ import { PermissionExplainer } from "./PermissionExplainer";
 import { Help } from "./Tooltip";
 
 const PERMISSION_CODE_RE =
-  /\b(E_GUEST_ADMIN|E_GUEST_CAP|E_FORBIDDEN|E_SELF_DISABLE|E_ADMIN_PROTECTED|E_ACCOUNT_DISABLED|PERMISSION_DENIED|SUDO_DENIED)\b/;
+  /\b(E_GUEST_ADMIN|E_GUEST_CAP|E_FORBIDDEN|E_SELF_DISABLE|E_ADMIN_PROTECTED|E_ACCOUNT_DISABLED|PERMISSION_DENIED|SUDO_DENIED|E_OPERATOR_TOOL_DENIED|E_OPERATOR_INVALID)\b/;
 
 /** The pod answered with a permission refusal, not a dead token or outage. */
 export function isPermissionError(error: { message?: string; status?: number }): boolean {
@@ -46,6 +46,7 @@ export function Refusal({
   // mode for 401/token/identity rejections, and give permission refusals their
   // own honest mode below.
   const permissionCode = PERMISSION_CODE_RE.test(error.message);
+  const operatorSeatDenied = /\b(E_OPERATOR_TOOL_DENIED|E_OPERATOR_INVALID)\b/.test(error.message ?? "");
   const tokenDead =
     !permissionCode &&
     (error.status === 401 ||
@@ -71,6 +72,9 @@ export function Refusal({
   } else if (tokenDead) {
     title = "Your access token was rejected";
     hint = "Your sign-in has no valid pod token, or the token was revoked or made for another pod. Paste a fresh token from the pod host (vant guest issue), or ask the pod owner for one.";
+  } else if (operatorSeatDenied) {
+    title = "This operator seat cannot run that tool";
+    hint = "The pod's operator seat allowlist does not include this action. Use the pod host CLI, or ask the pod owner for a credential that allows it.";
   } else if (permissionDenied) {
     title = "This identity is not allowed to do that";
     hint = "The pod answered, but this account does not have permission for this action. Your token still works for other pages. Ask the pod owner for a role with this permission, or use the pod command line.";
@@ -104,7 +108,7 @@ export function Refusal({
         </span>
         {error.message}
       </p>
-      {permissionDenied ? <PermissionExplainer testId="refusal-permission-explainer" /> : null}
+      {permissionDenied && !operatorSeatDenied ? <PermissionExplainer testId="refusal-permission-explainer" /> : null}
       {onRetry && !permissionDenied ? (
         <button
           type="button"

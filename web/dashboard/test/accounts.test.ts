@@ -130,6 +130,22 @@ describe("requestOtp", () => {
     expect(out.filter((o) => o.verdict === "send")).toHaveLength(1);
     expect(out.filter((o) => o.verdict === "cooldown")).toHaveLength(2);
   });
+
+  it("serializes concurrent sends across separate makeAccounts instances", async () => {
+    // Each OTP route builds a fresh makeAccounts() per request: the queue must
+    // be shared at module scope, not own one map per factory call.
+    const store = delayedStore();
+    const a = makeAccounts(store, "");
+    const b = makeAccounts(store, "");
+    const c = makeAccounts(store, "");
+    const out = await Promise.all([
+      a.requestOtp("cross@x.dev"),
+      b.requestOtp("cross@x.dev"),
+      c.requestOtp("cross@x.dev"),
+    ]);
+    expect(out.filter((o) => o.verdict === "send")).toHaveLength(1);
+    expect(out.filter((o) => o.verdict === "cooldown")).toHaveLength(2);
+  });
 });
 
 describe("verifyOtp", () => {
@@ -171,6 +187,23 @@ describe("verifyOtp", () => {
     expect([...store.dump().keys()].filter((k) => k.startsWith("code:"))).toHaveLength(0);
     // The real code cannot rescue a burned row either.
     expect((await accounts.verifyOtp("race@x.dev", sent.code)).verdict).toBe("expired");
+  });
+
+  it("serializes concurrent guesses across separate makeAccounts instances", async () => {
+    const store = delayedStore();
+    const a = makeAccounts(store, "");
+    const sent = await a.requestOtp("cross-race@x.dev");
+    if (sent.verdict !== "send") throw new Error("expected send");
+    const b = makeAccounts(store, "");
+    const wrong = sent.code === "000000" ? "111111" : "000000";
+    const guesses = await Promise.all(
+      Array.from({ length: 12 }, (_, i) => (i % 2 === 0 ? a : b).verifyOtp("cross-race@x.dev", wrong)),
+    );
+    const verdicts = guesses.map((g) => g.verdict);
+    expect(verdicts.filter((v) => v === "mismatch")).toHaveLength(OTP_MAX_ATTEMPTS - 1);
+    expect(verdicts.filter((v) => v === "burned")).toHaveLength(1);
+    expect(verdicts.filter((v) => v === "expired")).toHaveLength(12 - OTP_MAX_ATTEMPTS);
+    expect([...store.dump().keys()].filter((k) => k.startsWith("code:"))).toHaveLength(0);
   });
 
   it("burns the code after the attempt budget is spent", async () => {

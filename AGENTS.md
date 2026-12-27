@@ -4402,3 +4402,19 @@ Laws:
 - **When encryption is explicitly on, fail closed on plaintext.** Refuse plaintext brain reads until `brain.migrateAtRest()` runs, and seal starter seeds.
 
 Still open in `docs/security/known-gaps.md`: untouched standalone sandbox default-deny, repository permissions, opt-in encryption at rest (key still not required at boot), third-party trust (no full sigstore verification), and self-attested model provenance when no signing gateway is configured.
+
+## Discovery: 2026-12-27 - residual and audit wave v4 (T1142-VANT-MEY8R through T1152-VANT-3DF7X)
+
+Eleven parallel tasks narrowed the three narrowed known-gaps residuals and fixed the verified audit gaps: encryption-on now fails closed for audit-rotate archives too, config load/save propagate the refusal instead of returning empty or overwriting, and `migrateAtRest()` seals archives with the brain; dependency provenance binds the SLSA subject to `dist.integrity`, verifies the DSSE signature against the bundle certificate and checks issuer and log time while naming the missing Sigstore trust root; model provenance adds a per-kid gateway key ring. Audit fixes: stream create, delete, lease, release, load and reads are gated with real quota consumption; REST writes charge a metered request budget without tripping the agent runaway window; `shell.spawn` applies the exec preflight chain; dashboard OTP serialization is module-scoped across request instances; habitat and sudo panels hide seat-denied actions; home probes and mail senders carry User-Agent; home API wrong methods answer JSON 405; agents, org and scenario CLI commands exit 1 on refused roster saves; authority pack rows cover every registered verb and retired seat verb with typed refusals; crashtest determinism compares skipped state; and the row gate reports unclassified `lib/` modules honestly.
+
+Laws:
+- **A refusal in a reader must not turn into an empty config or a write.** Propagate storage refusals from load/save paths; never treat a failed read as "no keys".
+- **Metered door accounting is not an agent spend loop.** Keep budget, daily-cap and lock enforcement, but do not push request metering into the per-agent runaway window.
+- **A presence check is not provenance.** Fetch the bundle, bind the subject digest to the artifact and verify the DSSE signature; name the trust-root limit you did not verify.
+- **Gate every mutating verb, not only the first one fixed.** `stream` create, delete, lease, release and reads needed the same validation and capabilities as enqueue.
+- **A lock created inside a per-request factory is not a lock.** Put it at module scope keyed by a shared identity, and say if cross-isolate races remain.
+- **A pack row that accepts any throw or omits verbs grades nothing.** Require typed refusals and derive deny lists from one shared list.
+- **A census that counts only mapped files lies by omission.** Report unclassified modules with a ratchet until they are classified.
+- **A CLI success line follows the flush verdict.** Refused saves exit non-zero and never print persisted or next-step success text.
+
+Still open in `docs/security/known-gaps.md`: untouched standalone sandbox default-deny, repository permissions, opt-in encryption at rest (key still not required at boot; `state.json` and `.audit-pruned.json` keep mixed reads), third-party trust (no full Sigstore trust-root verification), and self-attested model provenance when no signing gateway is configured. Stream rows still lack cross-tenant read scoping.

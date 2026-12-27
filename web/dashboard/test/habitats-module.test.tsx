@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  */
 
 const mock = vi.hoisted(() => ({
-  tools: [] as string[],
+  tools: [] as Array<string | { name: string; allowed?: boolean }>,
   doorOpen: true,
   operatorSeat: true,
 }));
@@ -25,7 +25,7 @@ vi.mock("../src/frame/conn", () => ({
     isSuccess: true,
     isPending: false,
     isError: false,
-    data: { tools: mock.tools.map((name) => ({ name })) },
+    data: { tools: mock.tools.map((tool) => (typeof tool === "string" ? { name: tool } : tool)) },
     refetch: vi.fn(),
   }),
   NotConnected: ({ why }: { why: string }) => (
@@ -54,6 +54,7 @@ const {
   HabitatActionPanel,
   buildHabitatAction,
   runHabitatAction,
+  canMutateHabitat,
 } = await import("../src/modules/habitats/actions");
 
 const TOOLS = [
@@ -207,6 +208,42 @@ describe("Habitats page gate", () => {
     );
     expect(refused).not.toContain("Habitat actions");
   });
+
+  it("shows only seat-allowed habitat actions and points to the pod host CLI for admin changes", () => {
+    const readOnlyCaps = [
+      { name: "vant_habitat_getUserRoles", allowed: true },
+      { name: "vant_habitat_verifyToken", allowed: true },
+      { name: "vant_habitat_check", allowed: true },
+      { name: "vant_habitat_createWorkspace", allowed: false },
+      { name: "vant_habitat_setPolicy", allowed: false },
+      { name: "vant_habitat_mintToken", allowed: false },
+    ];
+    expect(canMutateHabitat(readOnlyCaps)).toBe(false);
+    const readonly = renderToString(<HabitatActionPanel caps={readOnlyCaps} />);
+    expect(readonly).toContain("Read user roles");
+    expect(readonly).toContain("Enforce check");
+    expect(readonly).not.toContain("Create workspace");
+    expect(readonly).not.toContain("Mint token");
+    expect(readonly).not.toContain("Review action");
+    expect(readonly).toContain("Read user roles, verify a habitat token, or test an access rule.");
+    expect(readonly).toContain("Workspace, role, policy, and token changes use the pod host CLI.");
+    expect(readonly).toContain("Some habitat actions are not allowed for this seat and are hidden.");
+
+    mock.tools = [
+      ...TOOLS,
+      { name: "vant_habitat_getUserRoles", allowed: true },
+      { name: "vant_habitat_check", allowed: true },
+      { name: "vant_habitat_createWorkspace", allowed: false },
+      { name: "vant_habitat_mintToken", allowed: false },
+    ];
+    const html = renderToString(<Habitats />);
+    expect(html).toContain("Habitat actions");
+    expect(html).toContain("Read user roles");
+    expect(html).not.toContain("Create workspace");
+    expect(html).not.toContain("Review action");
+    expect(html).toContain("Workspace, role, policy, and token changes are not available to an operator seat here. Use the pod host CLI:");
+    expect(html).not.toContain("An operator seat can use the Habitat actions above.");
+  });
 });
 
 describe("habitat action helpers", () => {
@@ -324,6 +361,14 @@ describe("habitat action helpers", () => {
     const thrown = await runHabitatAction("check", { resource: "_brain:identity", mode: "read" });
     expect(thrown.bad).toBe(true);
     expect(thrown.text).toContain("refused — RLS_DENIED: The pod refused this request: denied");
+
+    vi.mocked(api.exec).mockRejectedValueOnce(
+      new api.ApiError("The pod refused this request: denied", "refused", 403, { code: "E_OPERATOR_TOOL_DENIED" }),
+    );
+    const operatorDenied = await runHabitatAction("check", { resource: "_brain:identity", mode: "read" });
+    expect(operatorDenied.bad).toBe(true);
+    expect(operatorDenied.text).toContain("refused — E_OPERATOR_TOOL_DENIED");
+    expect(operatorDenied.text).toContain("operator seat does not allow this tool");
 
     vi.mocked(api.exec).mockResolvedValueOnce({ switched: false, current: "default" });
     const switched = await runHabitatAction("setWorkspace", { workspaceId: "team" });

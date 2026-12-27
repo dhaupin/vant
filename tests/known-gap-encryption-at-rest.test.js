@@ -10,13 +10,16 @@
  *
  *   E1  control: encryption off reads plaintext brain files (BrainStorage + FileStorage)
  *   E2  BrainStorage refuses a plaintext brain file typed (STORAGE_BRAIN_PLAINTEXT_MIGRATION_REQUIRED)
- *   E3  FileStorage refuses plaintext in a brain tree (models root or brain-rooted store),
- *       while state.json and non-sealable files keep the mixed-store rule
+ *   E3  FileStorage refuses plaintext in a brain tree (models root or brain-rooted store)
+ *       and in audit-rotate archives, while state.json, the prune receipt and
+ *       non-sealable files keep the mixed-store rule
  *   E4  sealed files stay cross-compatible between BrainStorage and FileStorage
  *   E5  brain.migrateAtRest() seals the tree and then both readers open it
  *   E6  `vant start` seed with encryption on writes sealed starter files
  *   E7  control: the same seed with encryption off still writes plaintext
  *   E8  encryption on without a key skips the seed loudly and writes no plaintext file
+ *   E9  migrateAtRest({ root, modelsRoot }) seals audit-rotate archives and FileStorage opens them
+ *   E10 default brain.migrateAtRest() seals the active brain tree and models audit archives
  *
  * Run: node tests/known-gap-encryption-at-rest.test.js
  */
@@ -102,23 +105,33 @@ pin('E2 BrainStorage refuses a plaintext brain file under encryption on', () => 
     } finally { cleanup(root); }
 });
 
-pin('E3 FileStorage refuses plaintext in a brain tree, other stores keep mixed reads', () => {
+pin('E3 FileStorage refuses plaintext in a brain tree and audit-rotate archives, other stores keep mixed reads', () => {
     setEnv(true);
     const { root, models, brainDir } = brainModels('e3');
     try {
         fs.writeFileSync(path.join(brainDir, 'identity.md'), 'plaintext identity\n');
+        fs.writeFileSync(path.join(brainDir, 'config.json'), '{"mcp":{"apiKey":"plaintext-secret"}}');
         fs.writeFileSync(path.join(models, 'state.json'), '{"stack":["vant"]}');
         fs.writeFileSync(path.join(brainDir, 'pixel.png'), 'not-a-sealable-text-file');
+        const auditDir = path.join(models, 'audit-rotate');
+        fs.mkdirSync(auditDir, { recursive: true });
+        fs.writeFileSync(path.join(auditDir, 'audit-123.json'), '[{"action":"audit:test"}]');
+        fs.writeFileSync(path.join(auditDir, '.audit-pruned.json'), '{"version":"1.0","records":[]}');
         const modelsStore = new Storage.FileStorage({ basePath: models });
         assert.throws(() => modelsStore.read('private/vant/identity.md'), isMigrationRefusal,
             'models-rooted FileStorage served plaintext brain content');
         const brainRooted = new Storage.FileStorage({ basePath: brainDir });
         assert.throws(() => brainRooted.read('identity.md'), isMigrationRefusal,
             'brain-rooted FileStorage served plaintext brain content');
-        // Controls: state.json at the models root is outside the brain tree and
-        // keeps the documented mixed-store read; a non-sealable binary copy
-        // (which migrateAtRest skips) must not become a dead-end refusal.
+        assert.throws(() => modelsStore.read('private/vant/config.json'), isMigrationRefusal,
+            'FileStorage served a plaintext brain config');
+        assert.throws(() => modelsStore.read('audit-rotate/audit-123.json'), isMigrationRefusal,
+            'FileStorage served a plaintext audit-rotate archive');
+        // Controls: state.json at the models root and the prune receipt keep
+        // the documented mixed-store read; a non-sealable binary copy (which
+        // migrateAtRest skips) must not become a dead-end refusal.
         assert.strictEqual(modelsStore.read('state.json'), '{"stack":["vant"]}');
+        assert.strictEqual(modelsStore.read('audit-rotate/.audit-pruned.json'), '{"version":"1.0","records":[]}');
         assert.strictEqual(modelsStore.read('private/vant/pixel.png'), 'not-a-sealable-text-file');
     } finally { cleanup(root); }
 });
@@ -153,6 +166,69 @@ pin('E5 migrateAtRest seals a plaintext tree, then both readers open it', () => 
         assert.strictEqual(fileStore.read('private/vant/identity.md'), '# identity\nmigrate me\n');
         const brainStore = new Storage.BrainStorage({ basePath: brainDir });
         assert.strictEqual(brainStore.get('lessons', 'one.md'), 'migrate this lesson\n');
+    } finally { cleanup(root); }
+});
+
+pin('E9 migrateAtRest with modelsRoot seals audit-rotate archives and FileStorage opens them', () => {
+    setEnv(true);
+    const { root, models, brainDir } = brainModels('e9');
+    try {
+        const auditDir = path.join(models, 'audit-rotate');
+        fs.mkdirSync(auditDir, { recursive: true });
+        const archivePath = path.join(auditDir, 'audit-42.json');
+        const payload = JSON.stringify([{ action: 'audit:test' }]);
+        const receiptPath = path.join(auditDir, '.audit-pruned.json');
+        const receipt = '{"version":"1.0","records":[]}';
+        fs.writeFileSync(archivePath, payload);
+        fs.writeFileSync(receiptPath, receipt);
+        const modelsStore = new Storage.FileStorage({ basePath: models });
+        assert.throws(() => modelsStore.read('audit-rotate/audit-42.json'), isMigrationRefusal);
+        const first = brain.migrateAtRest({ root: brainDir, modelsRoot: models });
+        assert.strictEqual(first.ok, true, 'migration reported errors: ' + JSON.stringify(first.errors));
+        assert.strictEqual(first.sealed, 1, 'expected one sealed audit archive: ' + JSON.stringify(first));
+        assert.ok(fs.readFileSync(archivePath, 'utf8').startsWith(BRAIN_SEAL_PREFIX), 'archive is still plaintext');
+        assert.strictEqual(fs.readFileSync(receiptPath, 'utf8'), receipt, 'the prune receipt was rewritten');
+        assert.strictEqual(modelsStore.read('audit-rotate/audit-42.json'), payload);
+        const second = brain.migrateAtRest({ root: brainDir, modelsRoot: models });
+        assert.strictEqual(second.ok, true, 'second migration reported errors: ' + JSON.stringify(second.errors));
+        assert.strictEqual(second.sealed, 0, 'a sealed archive was sealed again');
+        assert.strictEqual(second.alreadySealed, 1, 'the sealed archive was not verified');
+    } finally { cleanup(root); }
+});
+
+pin('E10 default brain.migrateAtRest() seals the active brain tree and models audit archives', () => {
+    const { root, models, brainDir } = brainModels('e10');
+    try {
+        fs.writeFileSync(path.join(brainDir, 'identity.md'), '# identity\n');
+        const auditDir = path.join(models, 'audit-rotate');
+        fs.mkdirSync(auditDir, { recursive: true });
+        const archivePath = path.join(auditDir, 'audit-7.json');
+        const payload = JSON.stringify([{ action: 'audit:seven' }]);
+        fs.writeFileSync(archivePath, payload);
+        fs.writeFileSync(path.join(models, 'state.json'), '{"stack":["vant"]}');
+        const script = 'const brain=require(' + JSON.stringify(path.join(ROOT, 'lib', 'brain.js')) + ');'
+            + 'process.stdout.write(JSON.stringify(brain.migrateAtRest()));';
+        const env = Object.assign({}, process.env, {
+            VANT_BRAIN: '', VANT_STORAGE_ENCRYPT: '1', VANT_STORAGE_KEY: KEY, VANT_GATE_QUIET: '1'
+        });
+        const r = spawnSync(process.execPath, ['-e', script], {
+            cwd: root, encoding: 'utf8', timeout: 30000, killSignal: 'SIGKILL', env
+        });
+        assert.strictEqual(r.signal, null, 'migrate child killed by ' + r.signal);
+        assert.strictEqual(r.status, 0, 'migrate child exited ' + r.status + ': ' + r.stderr);
+        let report;
+        try { report = JSON.parse(r.stdout); } catch (e) {
+            throw new Error('bad migration report: ' + r.stdout + ' / ' + r.stderr);
+        }
+        assert.strictEqual(report.ok, true, 'migration reported errors: ' + JSON.stringify(report.errors));
+        assert.strictEqual(report.sealed, 2, 'expected brain file and audit archive sealed: ' + JSON.stringify(report));
+        assert.ok(fs.readFileSync(path.join(brainDir, 'identity.md'), 'utf8').startsWith(BRAIN_SEAL_PREFIX), 'brain file is still plaintext');
+        assert.ok(fs.readFileSync(archivePath, 'utf8').startsWith(BRAIN_SEAL_PREFIX), 'audit archive is still plaintext');
+        // The residual stays explicit: models/state.json has raw boot readers
+        // and is not sealed by migrateAtRest() yet.
+        assert.strictEqual(fs.readFileSync(path.join(models, 'state.json'), 'utf8'), '{"stack":["vant"]}');
+        const modelsStore = new Storage.FileStorage({ basePath: models });
+        assert.strictEqual(modelsStore.read('audit-rotate/audit-7.json'), payload);
     } finally { cleanup(root); }
 });
 

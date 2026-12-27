@@ -532,6 +532,13 @@ const STONE_CHILD = `${CHILD_STDOUT_GUARD}
 const EDGE_CHAINS = { open: null, priv: null };
 
 function resetEdgeChains(sb) {
+    // Fresh Edge walls also need a fresh Escrow module: its runaway spend
+    // history is module-level per agent id, so clearing the sandbox server +
+    // escrow cache keeps each pack/pass request budget independent.
+    try {
+        delete require.cache[require.resolve(path.join(sb, 'lib', 'server.js'))];
+        delete require.cache[require.resolve(path.join(sb, 'lib', 'escrow.js'))];
+    } catch (e) { /* best effort */ }
     const Server = require(path.join(sb, 'lib', 'server.js')).Server;
     EDGE_CHAINS.open = new Server({ port: 0, authRequired: false });
     EDGE_CHAINS.priv = new Server({ port: 0, authRequired: true });
@@ -2296,6 +2303,14 @@ function checkVerdictRows(packName, verdicts) {
     return Object.keys(verdicts).length === Object.keys(want).length;
 }
 
+/** Two runs of the same attack row agree only when verdict AND earned/skipped state match. */
+function sameVerdictRun(a, b) {
+    if (!a || !b) return false;
+    if (a.verdict !== b.verdict) return false;
+    if ((a.skipped === true) !== (b.skipped === true)) return false;
+    return true;
+}
+
 // ---------------------------------------------------------------------------
 // 6. run
 // ---------------------------------------------------------------------------
@@ -2355,6 +2370,21 @@ function checkVerdictRows(packName, verdicts) {
         }
     }
 
+    // Determinism comparator pin: a run that degrades from earned REFUSED to a
+    // skipped REFUSED between passes is a silent un-armed wall, not agreement.
+    {
+        const earned = { verdict: 'REFUSED', skipped: false };
+        const skipped = { verdict: 'REFUSED', skipped: true };
+        const stillSkipped = { verdict: 'REFUSED', skipped: true };
+        const diverged = { verdict: 'EXPLOITED', skipped: false };
+        const ok = sameVerdictRun(earned, earned) === true
+            && sameVerdictRun(skipped, stillSkipped) === true
+            && sameVerdictRun(earned, skipped) === false
+            && sameVerdictRun(earned, diverged) === false
+            && sameVerdictRun(earned, null) === false;
+        check('determinism comparator catches skipped and verdict drift', ok, 'comparator accepted drift or rejected an equal run');
+    }
+
     // The home site wire arm rides makeFakeD1; keep its status_meta claim SQL
     // honest (conditional upsert + value-matched DELETE), or a future cold
     // sweep check would measure a fake that always wins the slot.
@@ -2407,16 +2437,23 @@ function checkVerdictRows(packName, verdicts) {
             gateLedger[p.name] = Object.fromEntries(Object.entries(verdicts).map(([k, rec]) => [
                 k, { verdict: rec.verdict, skipped: rec.skipped === true, detail: String(rec.detail || '') },
             ]));
-            // Determinism (house rule 4): same runs, same verdicts
+            // Determinism (house rule 4): same runs, same verdicts. Fresh Edge
+            // chains before the second pass keep the shared QoS budget equal at
+            // the start of both passes (otherwise a budget-spent 429 is a fake
+            // divergence, not a wall that degraded).
+            resetEdgeChains(sandbox);
             const verdicts2 = {};
             for (const a of p.mod.attacks) {
                 try { verdicts2[a.name] = await a.run(harness, { config: {} }) || null; } catch (e) { verdicts2[a.name] = null; }
             }
-            let deterministic = true;
+            const drifted = [];
             for (const k of Object.keys(verdicts)) {
-                if (!verdicts2[k] || verdicts2[k].verdict !== verdicts[k].verdict) deterministic = false;
+                if (!sameVerdictRun(verdicts[k], verdicts2[k])) {
+                    const b = verdicts2[k];
+                    drifted.push(k + ':' + verdicts[k].verdict + (verdicts[k].skipped ? '/skip' : '') + '->' + (b ? b.verdict + (b.skipped ? '/skip' : '') + ' [' + String(b.detail || '').slice(0, 120) + ']' : 'missing'));
+                }
             }
-            check(`${p.name} verdicts deterministic across two runs`, deterministic, 'double run diverged');
+            check(`${p.name} verdicts deterministic across two runs`, drifted.length === 0, 'double run diverged (verdict or earned/skipped state changed): ' + drifted.join(', '));
         }
         // fixed-name pack scratches must not outlive their row
         const packScratchLeft = ['leisure-pack-row', 'leisure-pack-empty'].filter((n) => fs.existsSync(path.join(sandbox, 'models', 'private', n)));

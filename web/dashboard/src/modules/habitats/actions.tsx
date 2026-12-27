@@ -214,6 +214,20 @@ const MUTATING: ReadonlySet<HabitatAction> = new Set([
   "revokeToken",
 ]);
 
+/** The habitat actions the pod lists as allowed for this seat. */
+export function availableHabitatActions(
+  caps: ReadonlyArray<{ name: string; allowed?: boolean }>,
+): Array<(typeof HABITAT_ACTIONS)[number]> {
+  return HABITAT_ACTIONS.filter((item) =>
+    caps.some((cap) => cap.name === item.tool && cap.allowed !== false),
+  );
+}
+
+/** True when this seat can run a habitat action that changes state. */
+export function canMutateHabitat(caps: ReadonlyArray<{ name: string; allowed?: boolean }>): boolean {
+  return availableHabitatActions(caps).some((item) => MUTATING.has(item.action));
+}
+
 /** Build, call, and classify one habitat action. */
 export async function runHabitatAction(
   action: HabitatAction,
@@ -249,9 +263,9 @@ export function HabitatActionPanel({
   defaultAction?: HabitatAction;
   onChanged?: () => void;
 }) {
-  const available = HABITAT_ACTIONS.filter((item) =>
-    caps.some((cap) => cap.name === item.tool && cap.allowed !== false),
-  );
+  const available = availableHabitatActions(caps);
+  const hasMutating = available.some((item) => MUTATING.has(item.action));
+  const restricted = available.length < HABITAT_ACTIONS.length;
   const [action, setAction] = useState<HabitatAction>(
     defaultAction && available.some((item) => item.action === defaultAction)
       ? defaultAction
@@ -299,14 +313,26 @@ export function HabitatActionPanel({
       data-testid="habitat-actions"
     >
       <h2 className="text-base font-semibold">
-        <Help text="Run one habitat action against the pod: workspaces, roles, policies, or tokens. The pod checks the call and returns its answer here. Actions that change state ask for a second confirmation.">
+        <Help text={hasMutating
+          ? "Run one habitat action against the pod: workspaces, roles, policies, or tokens. The pod checks the call and returns its answer here. Actions that change state ask for a second confirmation."
+          : "Run one habitat read action against the pod: user roles, token verification, or an access check. The pod checks the call and returns its answer here."}>
           Habitat actions
         </Help>
       </h2>
       <p className="mt-1 text-xs text-ink-soft">
-        Change workspaces, roles, policies, and tokens. The pod checks every call
-        and returns its answer here. CLI commands remain available on the pod host.
+        {hasMutating
+          ? "Change workspaces, roles, policies, and tokens. The pod checks every call and returns its answer here. CLI commands remain available on the pod host."
+          : "Read user roles, verify a habitat token, or test an access rule. The pod checks every call and returns its answer here. Workspace, role, policy, and token changes use the pod host CLI."}
       </p>
+      {restricted ? (
+        <p
+          className="mt-2 rounded border border-line bg-paper p-2 text-xs text-ink-soft"
+          data-testid="habitat-actions-restricted"
+        >
+          Some habitat actions are not allowed for this seat and are hidden. Use the pod
+          host CLI for workspace, role, policy, or token changes.
+        </p>
+      ) : null}
       <FieldLabel
         className={fieldLabel}
         label={<>Action</>}

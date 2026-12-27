@@ -51,7 +51,7 @@ const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
 const sandbox = require(path.join(ROOT, 'lib', 'sandbox'));
-const ALLOW = { canRead: true, canWrite: true, canNetwork: true, canTrade: true, canSpawn: true };
+const ALLOW = { canRead: true, canWrite: true, canDelete: true, canNetwork: true, canTrade: true, canSpawn: true };
 sandbox.defaultSandbox.setCapabilities(ALLOW);
 
 const errors = require(path.join(ROOT, 'lib', 'error'));

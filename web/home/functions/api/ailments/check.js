@@ -38,7 +38,7 @@ import { readJsonCapped } from '../../_lib/request-body.js'
 // 64k paste while still bounding the body stream before JSON.parse.
 const MAX_POST_BYTES = 512 * 1024
 
-function json(status, payload) {
+function json(status, payload, extraHeaders = {}) {
 return new Response(JSON.stringify(payload) + '\n', {
 status,
 headers: {
@@ -46,6 +46,7 @@ headers: {
 'x-content-type-options': 'nosniff',
 'referrer-policy': 'no-referrer',
 'cache-control': 'no-store',
+...extraHeaders,
 },
 })
 }
@@ -114,4 +115,13 @@ return checkPaste(q)
 console.log('[ailments/check POST]', e && e.message)
 return json(500, { ok: false, error: 'Ailment check unavailable; check the Workers logs.' })
 }
+}
+
+// Without a dispatcher, an unsupported method falls through to the static
+// asset and answers HTML instead of a typed routing error.
+export function onRequest(context) {
+const method = context.request.method
+if (method === 'GET') return onRequestGet(context)
+if (method === 'POST') return onRequestPost(context)
+return json(405, { ok: false, error: 'E_METHOD_NOT_ALLOWED', allow: 'GET, POST' }, { Allow: 'GET, POST' })
 }
