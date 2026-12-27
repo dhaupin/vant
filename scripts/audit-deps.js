@@ -75,9 +75,27 @@
  *        node scripts/audit-deps.js --dev [--audit-file <npm-audit.json>] [--strict] [--json]
  *        node scripts/audit-deps.js --provenance <name[@version]>
  *        node scripts/audit-deps.js --provenance-from <previous-package.json>
+ *        node scripts/audit-deps.js --provenance-check [--json]
+ *        node scripts/audit-deps.js [--now YYYY-MM-DD]
  *   (no flags: the full census; --json: the stamp emit; --probe: the
  *   pickup handler, one dep graded through the same verdict math;
  *   --require-new: the admission gate over new deps only)
+ *
+ * REVIEW CLOCK AND PROVENANCE (known-gaps wave). Baseline rows are
+ * grandfathered; anything declared AFTER the frozen 17-row baseline must
+ * also carry review metadata in its LEDGER row and pass the provenance
+ * check:
+ *   reviewedAt  YYYY-MM-DD the reviewer accepted the dep
+ *   reviewedBy  who accepted it (non-empty string)
+ *   reviewBy    YYYY-MM-DD the next review is due (after reviewedAt and at
+ *               most MAX_REVIEW_DAYS=180 days later)
+ * The offline census (and --require-new) fails a post-baseline dep whose
+ * metadata is missing/malformed or whose reviewBy has passed (--now freezes
+ * the clock for pins). `--provenance-check` asks the registry packument for
+ * each post-baseline dep's resolved version and requires dist.attestations,
+ * dist.signatures, and a license match against the ledger row. It is a
+ * PRESENCE check, not full sigstore verification; it makes NO registry call
+ * (and exits 0) when there are zero post-baseline deps.
  */
 
 'use strict';
@@ -187,6 +205,121 @@ const LEDGER_BASELINE = Object.freeze(new Set([
 // Every NEW dependency names these. `alternatives` is deliberately prose: the
 // reviewer's question is "what did you rule out, and why", not a schema field.
 const NEW_DEP_FIELDS = Object.freeze(['lane', 'license', 'why', 'size', 'alternatives']);
+
+// The review clock for new dependencies. Baseline rows are grandfathered; a
+// row outside LEDGER_BASELINE names who reviewed it, when, and when the next
+// review is due. The window is capped so a row cannot declare a review date
+// years away and opt out of the clock.
+const DAY_MS = 86400000;
+const MAX_REVIEW_DAYS = 180;
+const REVIEW_FIELDS = Object.freeze(['reviewedAt', 'reviewBy', 'reviewedBy']);
+
+/** Strict YYYY-MM-DD -> UTC midnight milliseconds, or null when unreadable. */
+function parseDay(value) {
+    if (typeof value !== 'string') return null;
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
+    if (!m) return null;
+    const y = Number(m[1]);
+    const mo = Number(m[2]);
+    const d = Number(m[3]);
+    const ms = Date.UTC(y, mo - 1, d);
+    const dt = new Date(ms);
+    if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return null;
+    return ms;
+}
+
+/**
+ * Grade one post-baseline ledger row's review metadata. Pure: `opts.nowMs`
+ * lets a pin freeze the clock; the default is the wall clock. Baseline rows
+ * are skipped by the callers, never by this function.
+ *
+ * @returns {{ok: boolean, problems: string[]}}
+ */
+function checkDepReview(name, row, opts = {}) {
+    const problems = [];
+    if (!row || typeof row !== 'object') {
+        return { ok: false, problems: [`"${name}" has no ledger row to carry review metadata`] };
+    }
+    const missing = REVIEW_FIELDS.filter((field) => {
+        const v = row[field];
+        return v == null || (typeof v === 'string' && !v.trim());
+    });
+    if (missing.length) {
+        problems.push(`"${name}" ledger row is missing ${missing.join(', ')} — every new dependency names reviewedAt (date), reviewedBy (reviewer) and reviewBy (next review date)`);
+    }
+    if (row.reviewedBy != null && typeof row.reviewedBy !== 'string') {
+        problems.push(`"${name}" reviewedBy must be the reviewer's name (a string)`);
+    }
+    const reviewedAt = parseDay(row.reviewedAt);
+    const reviewBy = parseDay(row.reviewBy);
+    if (row.reviewedAt != null && String(row.reviewedAt).trim() && reviewedAt === null) {
+        problems.push(`"${name}" reviewedAt "${row.reviewedAt}" is not a YYYY-MM-DD date`);
+    }
+    if (row.reviewBy != null && String(row.reviewBy).trim() && reviewBy === null) {
+        problems.push(`"${name}" reviewBy "${row.reviewBy}" is not a YYYY-MM-DD date`);
+    }
+    if (reviewedAt !== null && reviewBy !== null) {
+        if (reviewBy <= reviewedAt) {
+            problems.push(`"${name}" reviewBy ${row.reviewBy} must be after reviewedAt ${row.reviewedAt}`);
+        } else if (reviewBy - reviewedAt > MAX_REVIEW_DAYS * DAY_MS) {
+            const days = Math.round((reviewBy - reviewedAt) / DAY_MS);
+            problems.push(`"${name}" review window is ${days} days — the clock allows at most ${MAX_REVIEW_DAYS} days between reviewedAt and reviewBy`);
+        }
+        const nowMs = Number.isFinite(opts.nowMs) ? opts.nowMs : Date.now();
+        const t = new Date(nowMs);
+        const todayMs = Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate());
+        if (reviewedAt > todayMs) {
+            problems.push(`"${name}" reviewedAt ${row.reviewedAt} is in the future — a review cannot predate the clock`);
+        }
+        if (todayMs > reviewBy) {
+            const daysOver = Math.round((todayMs - reviewBy) / DAY_MS);
+            problems.push(`"${name}" dependency review is overdue by ${daysOver} day(s): reviewBy ${row.reviewBy} has passed — re-review and move reviewedAt/reviewBy forward`);
+        }
+    }
+    return { ok: problems.length === 0, problems };
+}
+
+/**
+ * Grade one registry packument against the ledger row. Pure and exported for
+ * the pins. It checks PRESENCE of the npm provenance attestation and registry
+ * signature, plus a license match when the row declares one; it does not
+ * verify the sigstore bundle mathematics (that is `npm audit signatures`).
+ *
+ * @returns {{id: string, message: string}[]} named problems (empty = pass)
+ */
+function gradeProvenance(name, row, packument, version) {
+    const problems = [];
+    const p = packument && typeof packument === 'object' ? packument : {};
+    const versions = p.versions && typeof p.versions === 'object' && !Array.isArray(p.versions) ? p.versions : {};
+    const entry = Object.prototype.hasOwnProperty.call(versions, version) && versions[version] && typeof versions[version] === 'object'
+        ? versions[version] : null;
+    if (!entry) {
+        problems.push({ id: 'provenance:version', message: `"${name}@${version}" is not in the registry packument — provenance cannot be verified` });
+        return problems;
+    }
+    const dist = entry.dist && typeof entry.dist === 'object' ? entry.dist : {};
+    const att = dist.attestations;
+    const hasAtt = att && typeof att === 'object' && Object.keys(att).length > 0;
+    if (!hasAtt) {
+        problems.push({ id: 'provenance:attestation', message: `"${name}@${version}" carries no dist.attestations — the registry recorded no provenance attestation for this version` });
+    }
+    const sigs = Array.isArray(dist.signatures) ? dist.signatures : [];
+    if (!sigs.length) {
+        problems.push({ id: 'provenance:signature', message: `"${name}@${version}" carries no dist.signatures — the registry integrity signature is missing` });
+    }
+    const declaredLic = row && row.license ? String(row.license).trim() : '';
+    if (declaredLic) {
+        let gotLic = entry.license || p.license;
+        if (gotLic && typeof gotLic === 'object') gotLic = gotLic.type || gotLic.name;
+        gotLic = String(gotLic || '').trim();
+        if (!gotLic) {
+            problems.push({ id: 'provenance:license', message: `"${name}@${version}" license is unreadable in the registry; the ledger declares "${declaredLic}"` });
+        } else if (gotLic.toLowerCase() !== declaredLic.toLowerCase()) {
+            problems.push({ id: 'provenance:license', message: `"${name}@${version}" registry license is "${gotLic}" but the ledger declares "${declaredLic}"` });
+        }
+    }
+    return problems;
+}
 
 // A lane's size budget, in bytes. A dep that ships in the artifact gets the
 // tightest leash; a CI-only tool may be larger because it never ships.
@@ -420,7 +553,7 @@ function gradeCut(id, page, name, got, want, pin, label) {
 }
 
 // ---- the census ----
-function census() {
+function census(opts = {}) {
     const pkg = JSON.parse(read('package.json'));
     const deps = { ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}) };
     const declared = Object.keys(deps);
@@ -448,6 +581,15 @@ function census() {
             const verdict = checkNewDep(name, LEDGER[name], { declared: deps[name] });
             for (const problem of verdict.problems) fail('admission:new-dep', 'package.json', problem);
         }
+    }
+
+    // 1c. review clock — a dep outside the frozen baseline must carry review
+    // metadata in its ledger row and must not be overdue against now.
+    for (const name of declared) {
+        if (LEDGER_BASELINE.has(name)) continue;
+        if (!LEDGER[name]) continue; // ledger:coverage already failed
+        const review = checkDepReview(name, LEDGER[name], { nowMs: opts.nowMs });
+        for (const problem of review.problems) fail('review:clock', 'package.json', problem);
     }
 
     // 2. pin law — family caret lines ride FAMILY_PINS' majors, and the
@@ -955,11 +1097,102 @@ async function provenanceDiff(prevFile) {
     console.log('\n  lane: informational — a new dep prints where it comes from before a reviewer trusts it.\n');
 }
 
+// ---- new-dep provenance check (known-gaps wave) ----
+// For post-baseline deps only: fetch the registry packument for the resolved
+// version and require presence of the provenance attestation and registry
+// signature, plus a license match against the ledger row. Zero post-baseline
+// deps = pass with NO registry call. A registry fault is exit 2 (never a
+// clean bill); a verification miss is exit 1.
+async function provenanceCheck({ json = false } = {}) {
+    let pkg;
+    try {
+        pkg = JSON.parse(read('package.json'));
+    } catch (e) {
+        console.error('✗ depstruct --provenance-check: package.json is not readable JSON — nothing was verified (tool fault, not a clean bill)');
+        process.exitCode = 2;
+        return 2;
+    }
+    let lock = {};
+    try {
+        lock = JSON.parse(read('package-lock.json') || '{}');
+    } catch (e) {
+        console.error('✗ depstruct --provenance-check: package-lock.json is not readable JSON — nothing was verified (tool fault, not a clean bill)');
+        process.exitCode = 2;
+        return 2;
+    }
+    const deps = { ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}) };
+    const added = Object.keys(deps).filter((name) => !LEDGER_BASELINE.has(name)).sort();
+    const findings = [];
+    let faults = 0;
+    for (const name of added) {
+        const lockEntry = (lock.packages || {})[`node_modules/${name}`] || {};
+        const version = lockEntry.version || String(deps[name] || '').replace(/^[\^~=v]+/, '');
+        const row = LEDGER[name] || null;
+        if (!version) {
+            faults += 1;
+            findings.push({ id: 'provenance:lock', page: name, level: 'fail', message: `"${name}" has no resolved version in package-lock.json — provenance cannot be checked` });
+            continue;
+        }
+        const got = await getJson(`${REGISTRY}/${name.replace('/', '%2F')}`);
+        if (got.error) {
+            faults += 1;
+            findings.push({ id: 'provenance:registry', page: name, level: 'fail', message: `"${name}@${version}" registry lookup failed: ${got.error} — nothing was verified for this dep` });
+            continue;
+        }
+        for (const p of gradeProvenance(name, row, got.json, version)) {
+            findings.push({ id: p.id, page: name, level: 'fail', message: p.message });
+        }
+    }
+    const fails = findings.length;
+    const exitCode = faults > 0 ? 2 : (fails > 0 ? 1 : 0);
+    if (json) {
+        process.stdout.write(JSON.stringify({
+            schema: 1,
+            source: 'depstruct',
+            version: 'depstruct-provenance/1',
+            generatedAt: new Date().toISOString().slice(0, 10),
+            counts: { checked: added.length, failed: fails, baseline: LEDGER_BASELINE.size },
+            findings,
+            _census: {
+                by: 'scripts/audit-deps.js --provenance-check',
+                from: 'registry packument (VANT_DEPSTRUCT_REGISTRY) + package-lock.json + LEDGER',
+                legend: 'presence check for dist.attestations + dist.signatures + license match on post-baseline deps; not full sigstore verification; baseline rows exempt; zero new deps makes no registry call',
+            },
+        }, null, 2) + '\n');
+        process.exitCode = exitCode;
+        return exitCode;
+    }
+    console.log('\n📋 DEP PROVENANCE CHECK (depstruct)\n');
+    console.log(`  new deps: ${added.length}   baseline exempt: ${LEDGER_BASELINE.size}   failed: ${fails}   registry faults: ${faults}`);
+    if (!added.length) {
+        console.log('\n✓ DEP PROVENANCE PASS — 0 new dependencies (baseline rows exempt); no registry call was needed.\n');
+        process.exitCode = 0;
+        return 0;
+    }
+    for (const name of added) {
+        const mine = findings.filter((f) => f.page === name);
+        const row = LEDGER[name] || {};
+        const version = ((lock.packages || {})[`node_modules/${name}`] || {}).version || '?';
+        console.log(`  ${mine.length ? '✗' : '✓'} ${name}@${version}${row.license ? ` — declared ${row.license}` : ''}`);
+        for (const f of mine) console.log(`      ${f.id}: ${f.message}`);
+    }
+    if (faults > 0) {
+        console.log(`\n✗ DEP PROVENANCE NOT VERIFIED — ${faults} registry fault(s); this is a tool fault, not a clean bill.\n`);
+    } else if (fails > 0) {
+        console.log(`\n✗ DEP PROVENANCE FAILED — ${fails} finding(s); a new dependency must carry registry provenance and match its ledger row.\n`);
+    } else {
+        console.log(`\n✓ DEP PROVENANCE PASS — ${added.length} new dep${added.length === 1 ? '' : 's'} verified (attestations + signatures + license). Presence check only.\n`);
+    }
+    process.exitCode = exitCode;
+    return exitCode;
+}
+
 // ---- admission over a candidate manifest (vant#541) ----
 // `--require-new --manifest <package.json>` grades the merge result without
 // touching the live tree. Only deps outside the baseline are judged, so the
-// existing 17 rows pass unchanged by construction.
-function admission(manifestRel) {
+// existing 17 rows pass unchanged by construction. A post-baseline row must
+// also pass the review clock (reviewedAt/reviewedBy/reviewBy current).
+function admission(manifestRel, opts = {}) {
     let pkg;
     try {
         pkg = JSON.parse(fs.readFileSync(path.resolve(ROOT, manifestRel), 'utf8'));
@@ -974,11 +1207,15 @@ function admission(manifestRel) {
     let failed = 0;
     for (const name of added) {
         const verdict = checkNewDep(name, LEDGER[name], { declared: deps[name] });
-        if (verdict.ok) {
-            row('admission:pass', manifestRel, 'info', `"${name}" is a new dependency with a complete ledger row (lane ${LEDGER[name].lane}, ${LEDGER[name].size})`);
+        const review = LEDGER[name] && typeof LEDGER[name] === 'object'
+            ? checkDepReview(name, LEDGER[name], { nowMs: opts.nowMs })
+            : { ok: false, problems: [] };
+        if (verdict.ok && review.ok) {
+            row('admission:pass', manifestRel, 'info', `"${name}" is a new dependency with a complete ledger row and a current review (lane ${LEDGER[name].lane}, ${LEDGER[name].size}, reviewBy ${LEDGER[name].reviewBy})`);
         } else {
             failed += 1;
             for (const problem of verdict.problems) fail('admission:new-dep', manifestRel, problem);
+            for (const problem of review.problems) fail('admission:review', manifestRel, problem);
         }
     }
     return { manifestRel, declared, deps, added, failed };
@@ -998,7 +1235,7 @@ function summarizeAdmission(actx) {
     if (fails.length) {
         console.log('✗ DEP ADMISSION FAILED:');
         for (const f of fails) console.log(`  - ${f.id} [${f.page}] ${f.message}`);
-        console.log('\n  a new dependency needs lane, license, why, size and alternatives — and its size must fit the lane budget.');
+        console.log('\n  a new dependency needs lane, license, why, size and alternatives — and its size must fit the lane budget — plus a current review (reviewedAt, reviewedBy, reviewBy within ' + MAX_REVIEW_DAYS + ' days).');
         process.exitCode = 1;
     } else {
         console.log(`✓ DEP ADMISSION PASS — ${actx.added.length} new dep${actx.added.length === 1 ? '' : 's'}, baseline ${LEDGER_BASELINE.size} unchanged.`);
@@ -1077,6 +1314,9 @@ const provIdx = process.argv.indexOf('--provenance');
 const provSpec = provIdx !== -1 ? (process.argv[provIdx + 1] || '').trim() : null;
 const provFromIdx = process.argv.indexOf('--provenance-from');
 const provFrom = provFromIdx !== -1 ? (process.argv[provFromIdx + 1] || '').trim() : null;
+const provenanceCheckMode = process.argv.includes('--provenance-check');
+const nowIdx = process.argv.indexOf('--now');
+const nowRaw = nowIdx !== -1 ? (process.argv[nowIdx + 1] || '').trim() : null;
 
 function usage(msg) {
     console.error(`usage: ${msg}`);
@@ -1090,13 +1330,23 @@ if (manifestPath && (devMode || provSpec || provFrom)) usage('--manifest is the 
 if (requireNew && !manifestPath && (devMode || provSpec || provFrom)) usage('--require-new is the admission lane — run it alone or with --manifest');
 if (provIdx !== -1 && !provSpec) usage('--provenance needs a dep name, optionally name@version');
 if (provFromIdx !== -1 && !provFrom) usage('--provenance-from needs the path of a previous package.json');
+if (nowIdx !== -1 && !nowRaw) usage('--now needs a YYYY-MM-DD date');
+if (nowRaw !== null && parseDay(nowRaw) === null) usage('--now is not a readable YYYY-MM-DD date: ' + nowRaw);
+if (provenanceCheckMode && (requireNew || devMode || probeName !== null || provSpec || provFrom || manifestPath || auditFile !== null
+    || process.argv.includes('--provenance') || process.argv.includes('--provenance-from') || process.argv.indexOf('--probe') !== -1
+    || process.argv.indexOf('--audit-file') !== -1 || process.argv.indexOf('--manifest') !== -1)) {
+    usage('--provenance-check is its own lane — run it alone, optionally with --json');
+}
 if (devMode && probeName) usage('--dev and --probe are separate lanes — run them one at a time');
 if (devMode && (provSpec || provFrom)) usage('--dev and --provenance are separate lanes — run them one at a time');
 if (provSpec && provFrom) usage('--provenance and --provenance-from are separate lanes — run them one at a time');
+const NOW_MS = nowRaw !== null ? parseDay(nowRaw) : Date.now();
 
 if (require.main === module) {
-    if (requireNew && manifestPath) {
-        const actx = admission(manifestPath);
+    if (provenanceCheckMode) {
+        provenanceCheck({ json: asJson }).catch((e) => { console.error(`✗ depstruct --provenance-check: ${e.message}`); process.exitCode = 2; });
+    } else if (requireNew && manifestPath) {
+        const actx = admission(manifestPath, { nowMs: NOW_MS });
         if (actx) {
             if (asJson) emit({ declared: actx.declared, ledgerNames: Object.keys(LEDGER) });
             else summarizeAdmission(actx);
@@ -1108,7 +1358,7 @@ if (require.main === module) {
     } else if (provFrom) {
         provenanceDiff(provFrom).catch((e) => { console.error(`✗ depstruct --provenance-from: ${e.message}`); process.exitCode = 2; });
     } else {
-        const ctx = census();
+        const ctx = census({ nowMs: NOW_MS });
         if (probeName) probe(probeName);
         else if (asJson) emit(ctx);
         else summarize(ctx);
@@ -1122,6 +1372,11 @@ module.exports = {
     LEDGER_BASELINE,
     NEW_DEP_FIELDS,
     SIZE_BUDGET_BYTES,
+    MAX_REVIEW_DAYS,
+    REVIEW_FIELDS,
     parseSize,
+    parseDay,
     checkNewDep,
+    checkDepReview,
+    gradeProvenance,
 };

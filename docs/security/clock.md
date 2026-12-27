@@ -56,9 +56,9 @@ refuses it as future-dated even when the clock is trusted again.
 
 ## The callers
 
-Eight freshness decisions ask the guard now. Three shipped first; the five
-sites from wave 2 (`vant#637`) followed. Each one is an answer whose wrong
-direction is a security promise.
+Nine modules ask the guard now. Three shipped first; the five sites from wave
+2 (`vant#637`) followed; the webhook lane joined next (T1126-VANT-8ZHVF). Each
+one is an answer whose wrong direction is a security promise.
 
 ### Authority, rate and relay
 
@@ -78,15 +78,22 @@ direction is a security promise.
 | `lib/persistent-grants.js` `allows()` and `list({ activeOnly })` | has a durable grant expired? | a backward step revives an expired grant | throws `E_CLOCK_UNTRUSTED`; `grants.clockRefusals()` counts it |
 | `lib/habitat.js` `verifyToken()` and `context()` | has a token or cached identity expired? | a backward step re-admits an expired token; a forward step serves a cached identity past its token | throws `E_CLOCK_UNTRUSTED`; `Habitat.clockRefusals()` counts it |
 
+### Webhooks
+
+| Site | The decision | The wrong direction | Refusal on an untrusted clock |
+|---|---|---|---|
+| `lib/webhooks.js` replay, freshness, watermark, sweep and rotation checks | is a signed request or seal inside its window, is a replay mark still inside its TTL, and is the rotation overlap still open? | a forward step widens a replay window or makes a stale seal look fresh; a backward step re-admits a seen signature | a door refusal answers HTTP 401 with `code: "E_CLOCK_UNTRUSTED"`; `webhooks.clockRefusals()` counts it and `webhooks._resetWebhookClockGuard()` resets the guard |
+
 Each site keeps one guard and makes a new one when the clock source changes. A
 pin that installs `clock.fake()` therefore gets a new baseline instead of an
 apparent jump on its first decision. The reset seams are
 `sudo._resetClockGuard()`, `qos._resetRateLimiterClockGuard()`,
 `api._resetRideClockGuard()`, `network._resetNetworkClockGuard()`,
 `memory._resetMemoryClockGuard()`, `escrow._resetEscrowClockGuard()`,
-`grants._resetGrantsClockGuard()` and `Habitat._resetHabitatClockGuard()`. The
-matching refusal counts are `clockRefusals()` on each module or class, and
-`_relayStats.rideClockRefused` for the relay ride.
+`grants._resetGrantsClockGuard()`, `Habitat._resetHabitatClockGuard()` and
+`webhooks._resetWebhookClockGuard()`. The matching refusal counts are
+`clockRefusals()` on each module or class (including `webhooks.clockRefusals()`),
+and `_relayStats.rideClockRefused` for the relay ride.
 
 The ordinary clock is unchanged. A live grant authorises, a client inside its
 window is admitted, and a fresh nonce is accepted. The refusal appears only
@@ -95,10 +102,10 @@ it ends when the clock settles.
 
 ## What this does not change
 
-One freshness path still reads `Date.now()` directly: the webhook replay
-window and seal-age check in `lib/webhooks.js`. It is named in
-[Known Gaps](/vant/security/known-gaps), not claimed as covered. The five wave
-2 sites above now ask the guard.
+Wall clock reads stay for absolute stamps and file ages (see
+[Clock](/vant/operations/clock)). All nine callers above ask the guard now. The
+webhook lane was the last freshness path named as uncovered in Known Gaps and
+is closed (T1126-VANT-8ZHVF, pinned by `tests/open-gap-webhook-clock.test.js`).
 
 ## Pins
 
@@ -115,6 +122,10 @@ wall time.
 `tests/clock-callers-wave2.test.js` holds 15 pins over the five wave-2 callers,
 including controls and the approval-stamp pairing pin E10. Every jump is
 injected, so this suite also costs no wall time.
+
+`tests/open-gap-webhook-clock.test.js` holds seven pins over the webhook lane:
+replay, declared-header and seal freshness, the HTTP sealed intake and the
+rotation overlap all refuse typed after a jump, with one trusted-clock control.
 
 | Pin | Claim |
 |---|---|

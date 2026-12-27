@@ -116,6 +116,7 @@
     "lint:deps": "node scripts/audit-deps.js",
     "audit:dev": "node scripts/audit-deps.js --dev",
     "audit:dev:strict": "node scripts/audit-deps.js --dev --strict",
+    "audit:deps:provenance": "node scripts/audit-deps.js --provenance-check",
     "lint:leaks": "node scripts/scan-leaks.js",
     "lint:leaks:fast": "node scripts/scan-leaks.js --fast",
     "lint:knobs": "node scripts/scan-config-readers.js",

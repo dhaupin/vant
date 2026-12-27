@@ -9,7 +9,7 @@ nav_order: 74
 
 # The clock: wall time, monotonic time, and the trust budget
 
-> Status: the primitives and the guard are landed and pinned (`vant#637`). Eight modules now ask the guard before answering a freshness question: `sudo`, `qos`, `api`, `escrow`, `persistent-grants`, `habitat`, `memory` and `network`. A decision refuses with `E_CLOCK_UNTRUSTED` while the clock is untrusted.
+> Status: the primitives and the guard are landed and pinned (`vant#637`). Nine modules now ask the guard before answering a freshness question: `sudo`, `qos`, `api`, `escrow`, `persistent-grants`, `habitat`, `memory`, `network` and `webhooks`. A decision refuses with `E_CLOCK_UNTRUSTED` while the clock is untrusted.
 
 ## The problem
 
@@ -81,7 +81,7 @@ The event conforms to `vant.security-event/1` (`lib/security-event.js`) and is b
 
 ## The callers
 
-Eight modules ask the guard before answering a freshness question. Each decision names itself in the call, so a refusal names the check that refused.
+Nine modules ask the guard before answering a freshness question. Each decision names itself in the call, so a refusal names the check that refused.
 
 | Module | Decision that asks the guard |
 |---|---|
@@ -93,8 +93,9 @@ Eight modules ask the guard before answering a freshness question. Each decision
 | `lib/habitat.js` `verifyToken()` and `context()` | is a token or cached identity still live? |
 | `lib/memory.js` `_isExpired()` | has a TTL row expired? |
 | `lib/network.js` `isExpired()` | is this stamp older than its window? |
+| `lib/webhooks.js` | replay window, replay sweep/hydrate/flush, watermark advance, request/seal freshness and rotation overlap |
 
-The guard is created lazily per module and re-created when the clock source changes, so a test that installs `clock.fake()` takes a fresh baseline instead of seeing an apparent jump on its first decision. Caller suites are `tests/clock-callers.test.js` and `tests/clock-callers-wave2.test.js`.
+The guard is created lazily per module and re-created when the clock source changes, so a test that installs `clock.fake()` takes a fresh baseline instead of seeing an apparent jump on its first decision. Caller suites are `tests/clock-callers.test.js`, `tests/clock-callers-wave2.test.js` and `tests/open-gap-webhook-clock.test.js`.
 
 ## What is proven
 

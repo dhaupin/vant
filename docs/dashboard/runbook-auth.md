@@ -73,7 +73,7 @@ Common request errors:
 - `E_EMAIL_UNCONFIGURED` 503: neither sender setup is present.
 - `E_EMAIL_DELIVERY` 502: the sender refused or did not answer.
 
-`POST /api/auth/verify-otp` takes `{ email, code }`. It allows five wrong tries, then burns the code.
+`POST /api/auth/verify-otp` takes `{ email, code }`. It allows five wrong tries, then burns the code. The five-wrong-try burn and the send cooldown are serialized per email inside one Worker isolate. Across isolates, or inside KV's eventual-consistency window, two requests can still share one try; the per-IP edge budget, the 10-minute code TTL and the single-use burn bound that residual race.
 
 Common verify errors:
 
@@ -159,7 +159,7 @@ vant guest seat --name dashboard --expires 2h
 
 The default lifetime is one hour. The maximum is 24 hours. The pod stores only a SHA-256 hash in the brain-scoped `operator-seats.json` ledger. The ledger allows at most 100 active seats. A seat token is not a guest identity and has no guest role.
 
-The pod accepts a seat token on `/mcp/exec` and `/mcp/events` even when `VANT_MCP_REQUIRE_KEY=true`. It enforces the fixed allowlist in `lib/operator-seat.js`. The allowlist covers the dashboard lanes, including guest and pairing administration, safe `vant_config_get` keys, brain notes and search, memory, chat, forum, carriers and travelers, market, escrow, teams, consensus, nodes, and some status and workspace tools. Host config writes, sudo, and arbitrary tools return 403 `E_OPERATOR_TOOL_DENIED`. A `vant_call` pivot is checked before the allowlist, so it cannot reach a tool outside the allowlist.
+The pod accepts a seat token on `/mcp/exec` and `/mcp/events` even when `VANT_MCP_REQUIRE_KEY=true`. It enforces the fixed allowlist in `lib/operator-seat.js`. The allowlist covers the dashboard lanes, including guest and pairing administration, safe `vant_config_get` keys, brain notes and search, memory, chat, forum, carriers and travelers, market, escrow, teams, consensus, nodes, and some status and workspace tools. Host config writes, the sudo and habitat authority verbs (grant/revoke/escalate/createTask, workspace/role/policy writes, and habitat token mint/revoke), and arbitrary tools return 403 `E_OPERATOR_TOOL_DENIED`. Sudo and habitat status reads stay allowed, but a seat cannot widen sudo scopes or mint a `vant_` habitat token. A `vant_call` pivot is checked before the allowlist, so it cannot reach a tool outside the allowlist.
 
 Binding rules:
 

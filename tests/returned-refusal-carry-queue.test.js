@@ -58,8 +58,6 @@ const errors = require(path.join(ROOT, 'lib', 'error'));
 const { statusForResult } = require(path.join(ROOT, 'lib', 'status-result'));
 const stream = require(path.join(ROOT, 'lib', 'stream'));
 const gate = require(path.join(ROOT, 'lib', 'gate'));
-const vaf = require(path.join(ROOT, 'lib', 'vaf'));
-const qos = require(path.join(ROOT, 'lib', 'qos'));
 const escrow = require(path.join(ROOT, 'lib', 'escrow'));
 const cron = require(path.join(ROOT, 'lib', 'cron'));
 const sync = require(path.join(ROOT, 'lib', 'sync'));
@@ -108,22 +106,21 @@ async function main() {
     });
 
     await test('Q2 stream gate validation refusal carries VALIDATION_FAILED (400)', async () => {
-        const had = Object.prototype.hasOwnProperty.call(vaf, 'validate');
-        const prev = vaf.validate;
-        vaf.validate = async () => ({ valid: false, reason: 'r120 bad input' });
-        try {
-            const r = await stream.enqueue('r120-s2', { task: 'x' });
-            assert.strictEqual(r.error, 'r120 bad input', 'error text changed: ' + JSON.stringify(r));
-            assertRefusal(r, 'VALIDATION_FAILED', 400, 'stream validation');
-        } finally {
-            if (had) vaf.validate = prev; else delete vaf.validate;
-        }
+        // Real VAF refusal: the stream name is caller input and vaf.check
+        // enforces its length gate (the old pin patched a vaf.validate export
+        // that never existed, so the gate was dead).
+        const r = await stream.enqueue('r120-' + 'x'.repeat(220), { task: 'x' });
+        assert.ok(/too long/i.test(String(r.error)), 'error text changed: ' + JSON.stringify(r));
+        assertRefusal(r, 'VALIDATION_FAILED', 400, 'stream validation');
     });
 
-    await test('Q3 stream gate rate refusal carries RATE_LIMIT_EXCEEDED and the seam hint', async () => {
-        const had = Object.prototype.hasOwnProperty.call(qos, 'check');
-        const prev = qos.check;
-        qos.check = async () => ({ allowed: false, retryAfter: 7, retryAfterSeconds: 58 });
+    await test('Q3 stream gate rate refusal carries RATE_LIMIT_EXCEEDED and the limiter hint', async () => {
+        // Inject through the stream limiter seam (the old pin patched
+        // qos.check, a module export that did not exist).
+        stream._setStreamLimiter({
+            check: async () => ({ allowed: false, retryAfter: 7, retryAfterSeconds: 58 }),
+            retryAfterSeconds: () => 58
+        });
         try {
             const r = await stream.enqueue('r120-s3', { task: 'x' });
             assert.strictEqual(r.error, 'rate_limited', 'error text changed: ' + JSON.stringify(r));
@@ -132,16 +129,12 @@ async function main() {
             assertRefusal(r, 'RATE_LIMIT_EXCEEDED', 429, 'stream rate');
             assert.strictEqual(statusForResult(r).retryAfterSeconds, 58);
         } finally {
-            qos.check = prev;
-            if (!had) delete qos.check;
+            stream._setStreamLimiter(null);
         }
     });
 
     await test('Q4 stream gate quota refusal carries ESCROW_LIMIT (429) and checkQuota retryAfterSeconds', async () => {
-        const hadN = Object.prototype.hasOwnProperty.call(escrow, 'needsApproval');
-        const prevN = escrow.needsApproval;
         const prevQ = escrow.checkQuota;
-        escrow.needsApproval = () => false;
         escrow.checkQuota = () => ({ allowed: false, limit: 3, retryAfterSeconds: 3600 });
         try {
             const r = await stream.enqueue('r120-s4', { task: 'x' });
@@ -152,7 +145,6 @@ async function main() {
             assert.strictEqual(errors.retryAfterFor({ code: 'ESCROW_LIMIT' }), 3600, 'table rule drifted');
             assert.strictEqual(statusForResult(r).retryAfterSeconds, 3600);
         } finally {
-            if (hadN) escrow.needsApproval = prevN; else delete escrow.needsApproval;
             escrow.checkQuota = prevQ;
         }
     });

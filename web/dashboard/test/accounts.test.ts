@@ -36,6 +36,33 @@ function memoryStore(): KVStore & { dump: () => Map<string, unknown> } {
   };
 }
 
+/** A store that yields between every op, like a remote KV, so concurrent
+ *  callers interleave instead of resolving synchronously. */
+function delayedStore(delayMs = 5): KVStore & { dump: () => Map<string, unknown> } {
+  const rows = new Map<string, string>();
+  const wait = () => new Promise<void>((resolve) => setTimeout(resolve, delayMs));
+  return {
+    async get(key) {
+      await wait();
+      return rows.get(key) ?? null;
+    },
+    async put(key, value, _options) {
+      void _options;
+      await wait();
+      rows.set(key, value);
+    },
+    async delete(key) {
+      await wait();
+      rows.delete(key);
+    },
+    async list(prefix) {
+      await wait();
+      return [...rows.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name }));
+    },
+    dump: () => rows,
+  };
+}
+
 const PAST = Date.now() - (SESSION_TTL_SECONDS + 60) * 1000;
 
 describe("requestOtp", () => {
@@ -92,6 +119,17 @@ describe("requestOtp", () => {
     const accounts = makeAccounts(memoryStore(), "");
     await expect(accounts.releaseOtp("not-an-email")).resolves.toBeUndefined();
   });
+
+  it("serializes concurrent sends so only one code is minted inside the cooldown", async () => {
+    const accounts = makeAccounts(delayedStore(), "");
+    const out = await Promise.all([
+      accounts.requestOtp("dup@x.dev"),
+      accounts.requestOtp("dup@x.dev"),
+      accounts.requestOtp("dup@x.dev"),
+    ]);
+    expect(out.filter((o) => o.verdict === "send")).toHaveLength(1);
+    expect(out.filter((o) => o.verdict === "cooldown")).toHaveLength(2);
+  });
 });
 
 describe("verifyOtp", () => {
@@ -112,6 +150,27 @@ describe("verifyOtp", () => {
     const sent = await accounts.requestOtp("Mixed@Case.Dev");
     if (sent.verdict !== "send") throw new Error("expected send");
     expect((await accounts.verifyOtp("MIXED@CASE.dev", sent.code)).verdict).toBe("ok");
+  });
+
+  it("serializes concurrent guesses so the attempt budget cannot be raced", async () => {
+    const store = delayedStore();
+    const accounts = makeAccounts(store, "");
+    const sent = await accounts.requestOtp("race@x.dev");
+    if (sent.verdict !== "send") throw new Error("expected send");
+    const wrong = sent.code === "000000" ? "111111" : "000000";
+    const guesses = await Promise.all(
+      Array.from({ length: 12 }, () => accounts.verifyOtp("race@x.dev", wrong)),
+    );
+    const verdicts = guesses.map((g) => g.verdict);
+    // A read-modify-write race let all 12 guesses answer "mismatch" and left
+    // the row alive. Serialized, four guesses mismatch, the fifth burns the
+    // code, and every later guess finds no row.
+    expect(verdicts.filter((v) => v === "mismatch")).toHaveLength(OTP_MAX_ATTEMPTS - 1);
+    expect(verdicts.filter((v) => v === "burned")).toHaveLength(1);
+    expect(verdicts.filter((v) => v === "expired")).toHaveLength(12 - OTP_MAX_ATTEMPTS);
+    expect([...store.dump().keys()].filter((k) => k.startsWith("code:"))).toHaveLength(0);
+    // The real code cannot rescue a burned row either.
+    expect((await accounts.verifyOtp("race@x.dev", sent.code)).verdict).toBe("expired");
   });
 
   it("burns the code after the attempt budget is spent", async () => {

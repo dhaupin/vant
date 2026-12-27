@@ -127,7 +127,9 @@ function main(argv) {
     }
 
     const result = subject.deleteSubject(Object.assign({ apply: args.apply }, opts));
-    if (args.json) { process.stdout.write(JSON.stringify(result, null, 2) + '\n'); return 0; }
+    // A refused --apply is a refusal in --json mode too: exit 1, never a plan
+    // or success. Without --apply the result carries no `refused` and stays 0.
+    if (args.json) { process.stdout.write(JSON.stringify(result, null, 2) + '\n'); return result.refused ? 1 : 0; }
 
     if (!result.applied) {
         if (result.refused) {

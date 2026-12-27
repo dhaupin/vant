@@ -54,4 +54,4 @@ A compromise of the passphrase does not yield the MAC key, and a route-secret ho
 - `lib/auth.js` line 215: an absent token secret mints an ephemeral in-memory signing key and warns, rather than signing with a stable default.
 - `lib/config.js` line 1064: the token secret is declared as a secret knob.
 - `docs/security/crypto-export.md` line 25: the primitive table, one row per use, with the call site that proves it.
-- `docs/security/known-gaps.md` line 23: the unpinned-peer gap in `auto` mode, kept beside the decision so a reader knows what is not claimed.
+- The crew-bus default posture is `required` (T1132-VANT-H8WC4): a peer whose key is not pinned is refused, while an explicit `auto` opt-in still accepts it. `tests/known-gap-mesh-signatures.test.js` pins the default, the opt-in and the doctor warning, so the residual is stated in code and tests rather than in a removed known-gaps row.

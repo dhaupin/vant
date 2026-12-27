@@ -10,6 +10,19 @@
       "title": "product links everywhere and typed relay edge errors",
       "sections": [
         {
+          "name": "Round 385: known-gap safe fixes and audit wave close seat escalation, stream/tmp gates, door no-store, OTP race and CLI exit truth (T1134-VANT-P8YQX through T1140-VANT-42VTV)",
+          "items": [
+            "Encryption at rest: with `VANT_STORAGE_ENCRYPT=1` and a key, plaintext brain files refuse with `STORAGE_BRAIN_PLAINTEXT_MIGRATION_REQUIRED` until `brain.migrateAtRest()` runs; `vant start` seeds sealed starter files and skips the seed when the key is missing; the default plaintext install is unchanged.",
+            "Dependency admission: dependencies added after the 17-row baseline need review metadata (`reviewedAt`, `reviewedBy`, `reviewBy`, 180-day ceiling) enforced by the offline census, and `--provenance-check` checks registry attestation, signature presence and licence match; CI runs `npm run audit:deps:provenance` in the audit-dev job.",
+            "Model provenance: a gateway can stamp `source: \"gateway\"` with an HMAC-SHA256 attestation under `VANT_MODEL_GATEWAY_KEY`/`VANT_MODEL_GATEWAY_KID`; Vant verifies it before writing the pin, audit row or export bundle entry and refuses a broken claim typed. Caller and declared provenance stay self-attested.",
+            "Operator seats: the seat allowlist drops the ten sudo and habitat authority verbs, MCP `vant_sudo_escalate` drops `autoGrant`, and guest and seat ledgers validate canonical brain names so `TeamA`/`teama` and `my.brain`/`mybrain` stay separate.",
+            "Doors and stream: POST responses carry `Cache-Control: no-store` and `Pragma: no-cache` before handler dispatch; `lib/stream.js` gates with real VAF, QoS, Escrow approval and quota checks; `lib/tmp.js` uses `esc.canSpend` and `lib/shell.js` uses `canSpend` plus hold/release with zero-safe fallbacks.",
+            "CLI and docs: refused `subject`/`erase --apply` runs exit 1 and print the refusal, `vant system healthy` exits 1 when unhealthy, and the clock pages and ADR 0007 state the guarded webhook caller and required crew signature default.",
+            "Web: dashboard OTP request/verify/release serialize per email in one isolate; the home status monitor rejects negative or non-finite env caps and uses own-property alert and state lookups.",
+            "Known gaps: the encryption, dependency and model-provenance rows now state the narrowed residual; two rows stay by product decision or out-of-tree settings (unconfigured standalone sandbox, repository permissions)."
+          ]
+        },
+        {
           "name": "Round 384: known-gaps wave closes door lockout, zero defaults, dead knob, dev advisories, mesh default and boot network (T1128-VANT-F0VRG through T1133-VANT-HQXQJ)",
           "items": [
             "Door lockout: failed auth at the REST door, MCP door and WebSocket upgrade now calls the durable `Auth` attempt tracker; a locked door answers 403 with `Retry-After`, success clears the failure count, and `maxAge`/`requestTimeout` keep a named `0` with `??`.",

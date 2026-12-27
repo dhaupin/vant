@@ -21,6 +21,7 @@ import {
     json, ensureSchema, seedDefaults,
     addEndpoint, removeEndpoint, getEndpoints,
     setAlert, clearAlert, runSweep,
+    positiveInt, ENDPOINT_CAP_DEFAULT,
 } from '../../_lib/status.js'
 import { adminKeyMatch, validEndpointSpec } from '../../_lib/status-math.js'
 import { readJsonCapped } from '../../_lib/request-body.js'
@@ -76,7 +77,7 @@ export async function onRequestPost(context) {
             // Cost wall: endpoint cap (env STATUS_MAX_ENDPOINTS, plain Text,
             // default 24) - an unlimited table would turn one cold public
             // GET into a probe per row, forever.
-            const max = Number(env.STATUS_MAX_ENDPOINTS || '') || 24
+            const max = positiveInt(env.STATUS_MAX_ENDPOINTS, ENDPOINT_CAP_DEFAULT)
             const spec = validEndpointSpec({ name: body.name, url: body.url, kind: body.kind, options: body.options })
             if (!spec.ok) return json(400, { error: spec.reason })
             const out = await addEndpoint(db, spec, max)
