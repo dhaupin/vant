@@ -56,8 +56,18 @@ function write(file, text) {
     fs.writeFileSync(file, text);
 }
 
-function writeMap(modules) {
-    write(FIX_MAP, JSON.stringify({ version: 1, modules }, null, 2));
+const FIXTURE_MODULES = ['good', 'new-gateway', 'norow', 'gap', 'linked', 'safe', 'unmapped-existing'];
+
+function writeMap(modules, opts = {}) {
+    const full = Object.assign({}, modules);
+    if (opts.fill !== false) {
+        for (const name of FIXTURE_MODULES) {
+            const key = 'lib/' + name + '.js';
+            if (key in full || name === 'new-gateway') continue;
+            full[key] = { class: 'not-sensitive', why: 'fixture background module, no authority or caller input' };
+        }
+    }
+    write(FIX_MAP, JSON.stringify({ version: 1, modules: full }, null, 2));
 }
 
 async function gate(args) {
@@ -250,34 +260,41 @@ const baseArgs = () => ['--root', FIX_ROOT, '--map', FIX_MAP, '--packs', FIX_PAC
     const norm = G.normalizeChanged('./lib/a.js, lib/b.js\r\nlib/vendor/x.js\nbin/c.js\nlib/a.js\n');
     ok('T14 normalizeChanged keeps lib modules, drops vendor/bin/duplicates, sorts',
         JSON.stringify(norm) === JSON.stringify(['lib/a.js', 'lib/b.js']), JSON.stringify(norm));
-    ok('T14b attacksOf reads the pack attack literals', (() => {
-        const set = G.attacksOf("attacks: [ { name: 'a-one' }, { name: 'b-two' } ]");
-        return set.has('a-one') && set.has('b-two');
+    ok('T14b attacksOf reads top-level attack literals and factory rows, not export/roster names', (() => {
+        const inline = G.attacksOf("export default { name: 'pack-name', attacks: [ { name: 'a-one' }, { name: 'b-two' } ] };");
+        const factory = G.attacksOf("const attacks = [ row('row-one', 'desc', () => { const roster = [{ name: 'pipeline', path: 'x' }]; }), row('row-two', 'desc', () => {}) ]; export default { name: 'pack-name', attacks };");
+        return inline.has('a-one') && inline.has('b-two') && !inline.has('pack-name')
+            && factory.has('row-one') && factory.has('row-two')
+            && !factory.has('pipeline') && !factory.has('pack-name');
     })());
 
     // ----------------------------------------------------------------- T15 ---
     // The census reports the mapped/unclassified split; the backlog is named in
     // text and JSON, a changed unclassified file still fails, and the ratchet
     // refuses growth above the baseline.
-    writeMap({ 'lib/good.js': { class: 'transport', rows: [{ pack: 'fixture-pack', attack: 'fixture-attack' }] } });
+    writeMap({
+        'lib/good.js': { class: 'transport', rows: [{ pack: 'fixture-pack', attack: 'fixture-attack' }] },
+        'lib/safe.js': { class: 'not-sensitive', why: 'fixture: presentation glue, no untrusted input' },
+        'lib/linked.js': { class: 'not-sensitive', why: 'fixture: presentation glue, no untrusted input' }
+    }, { fill: false });
     const backlog = await gateJson(baseArgs());
     ok('T15a fixture census reports total/mapped/unclassified with the sorted list',
         backlog.code === 0 && backlog.json && backlog.json.census.libModules === 7
-        && backlog.json.census.mapped === 1 && backlog.json.census.unclassified === 6
+        && backlog.json.census.mapped === 3 && backlog.json.census.unclassified === 4
         && backlog.json.unclassified.includes('lib/unmapped-existing.js')
         && JSON.stringify(backlog.json.unclassified) === JSON.stringify([...backlog.json.unclassified].sort()),
         backlog.stdout.slice(0, 300));
     const backlogText = await gate(baseArgs());
     ok('T15b human output names the unclassified count and list',
         backlogText.code === 0 && /unclassified lib modules/.test(backlogText.stdout)
-        && /6 unclassified; baseline 104/.test(backlogText.stdout)
+        && new RegExp('4 unclassified; baseline ' + G.UNCLASSIFIED_BASELINE).test(backlogText.stdout)
         && /lib\/unmapped-existing\.js/.test(backlogText.stdout), backlogText.stdout);
     const backlogChanged = await gate([...baseArgs(), '--files', 'lib/unmapped-existing.js']);
     ok('T15c changing an unclassified existing module still fails UNCLASSIFIED',
         backlogChanged.code === 1 && /UNCLASSIFIED lib\/unmapped-existing\.js/.test(backlogChanged.stdout), backlogChanged.stdout);
     const GROWTH_ROOT = path.join(TMP, 'growth-tree');
     write(path.join(GROWTH_ROOT, 'lib', 'known.js'), '// fixture\n');
-    for (let i = 0; i < 105; i++) write(path.join(GROWTH_ROOT, 'lib', 'u' + i + '.js'), '// fixture\n');
+    for (let i = 0; i < 5; i++) write(path.join(GROWTH_ROOT, 'lib', 'u' + i + '.js'), '// fixture\n');
     const GROWTH_MAP = path.join(TMP, 'growth-map.json');
     write(GROWTH_MAP, JSON.stringify({
         version: 1,
@@ -285,7 +302,7 @@ const baseArgs = () => ['--root', FIX_ROOT, '--map', FIX_MAP, '--packs', FIX_PAC
     }, null, 2));
     const growth = await gateJson(['--root', GROWTH_ROOT, '--map', GROWTH_MAP, '--packs', FIX_PACKS]);
     ok('T15d unclassified growth over the baseline fails UNCLASSIFIED-GROWTH',
-        growth.code === 1 && growth.json && growth.json.census.unclassified === 105
+        growth.code === 1 && growth.json && growth.json.census.unclassified === 5
         && /UNCLASSIFIED-GROWTH/.test(growth.stdout), growth.stdout.slice(0, 300));
 
     clean();

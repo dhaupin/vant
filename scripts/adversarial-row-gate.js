@@ -76,11 +76,11 @@ const ALL_CLASSES = SENSITIVE_CLASSES.concat(['not-sensitive']);
 
 /**
  * Ratchet for the existing unclassified lib/**\/*.js backlog, measured on
- * 2026-12-27: 271 lib modules, 167 mapped, 104 unclassified. A new unclassified
+ * 2026-12-27: 271 lib modules, 267 mapped, 4 unclassified. A new unclassified
  * module still fails the change gate; this baseline also stops the total from
  * growing silently. Classify modules to lower it.
  */
-const UNCLASSIFIED_BASELINE = 104;
+const UNCLASSIFIED_BASELINE = 4;
 const TEST_PIN_RE = /tests\/[A-Za-z0-9._-]+\.test\.js/g;
 
 function usage() {
@@ -144,12 +144,159 @@ function readJson(file) {
     try { return { value: JSON.parse(text) }; } catch (e) { return { io: 'invalid JSON in ' + file + ': ' + e.message }; }
 }
 
-/** Attack names a pack declares: `name: 'kebab-case'` literals in its source. */
+function skipComments(s, i) {
+    for (;;) {
+        while (i < s.length && /\s/.test(s[i])) i++;
+        if (s[i] === '/' && s[i + 1] === '/') {
+            while (i < s.length && s[i] !== '\n') i++;
+            continue;
+        }
+        if (s[i] === '/' && s[i + 1] === '*') {
+            i += 2;
+            while (i < s.length && !(s[i] === '*' && s[i + 1] === '/')) i++;
+            i += 2;
+            continue;
+        }
+        return i;
+    }
+}
+
+function readQuoted(s, i) {
+    const quote = s[i];
+    if (quote !== "'" && quote !== '"') return null;
+    let out = '';
+    for (i++; i < s.length; i++) {
+        const c = s[i];
+        if (c === '\\') {
+            i++;
+            if (i < s.length) out += s[i];
+            continue;
+        }
+        if (c === quote) return { value: out, next: i + 1 };
+        out += c;
+    }
+    return null;
+}
+
+function regexAllowed(prev) {
+    return !prev || /[(=,:;!?&|^~+*\-%<>]/.test(prev)
+        || /\b(?:return|throw|case|typeof|void|delete|in|of|instanceof|new|yield|await|else|do)$/.test(prev);
+}
+
+function skipRegex(s, i) {
+    let inClass = false;
+    for (i++; i < s.length; i++) {
+        const c = s[i];
+        if (c === '\\') { i++; continue; }
+        if (c === '[') inClass = true;
+        else if (c === ']') inClass = false;
+        else if (c === '/' && !inClass) {
+            i++;
+            while (i < s.length && /[a-z]/i.test(s[i])) i++;
+            return i - 1;
+        } else if (c === '\n') return i - 1;
+    }
+    return i;
+}
+
+function objectAttackName(el) {
+    let depth = 0;
+    for (let i = 0; i < el.length; i++) {
+        const c = el[i];
+        const n = el[i + 1];
+        if (c === '/' && n === '/') { while (i < el.length && el[i] !== '\n') i++; continue; }
+        if (c === '/' && n === '*') { i += 2; while (i < el.length && !(el[i] === '*' && el[i + 1] === '/')) i++; i++; continue; }
+        if (c === "'" || c === '"' || c === '`') {
+            const lit = readQuoted(el, i);
+            if (!lit) return null;
+            i = lit.next - 1;
+            continue;
+        }
+        if (c === '(' || c === '{' || c === '[') { depth++; continue; }
+        if (c === ')' || c === '}' || c === ']') { depth--; continue; }
+        if (depth === 1 && (c === 'n' || c === "'") && (i === 0 || !/[A-Za-z0-9_$]/.test(el[i - 1]))) {
+            let j = i;
+            let key = null;
+            if (el.startsWith('name', i)) { key = 'name'; j += 4; }
+            else {
+                const lit = readQuoted(el, i);
+                if (lit && lit.value === 'name') { key = 'name'; j = lit.next; }
+            }
+            if (key) {
+                while (j < el.length && /\s/.test(el[j])) j++;
+                if (el[j] === ':') {
+                    j++;
+                    while (j < el.length && /\s/.test(el[j])) j++;
+                    const lit = readQuoted(el, j);
+                    if (lit) return lit.value;
+                }
+            }
+        }
+    }
+    return null;
+}
+
+function callAttackName(el) {
+    let i = 0;
+    if (!/[A-Za-z_$]/.test(el[i] || '')) return null;
+    while (i < el.length && /[A-Za-z0-9_$]/.test(el[i])) i++;
+    while (i < el.length && /\s/.test(el[i])) i++;
+    if (el[i] !== '(') return null;
+    i++;
+    while (i < el.length && /\s/.test(el[i])) i++;
+    const lit = readQuoted(el, i);
+    return lit ? lit.value : null;
+}
+
+/**
+ * Attack names a pack declares at the top level of its `attacks` array.
+ * Objects carry a direct `name:` property; factory rows like `row('name', ...)`
+ * carry the name as the first argument. Nested request/roster objects and the
+ * pack's own export name are not attacks.
+ */
 function attacksOf(text) {
+    const src = String(text || '');
     const out = new Set();
-    const re = /name:\s*'([a-z0-9-]+)'/g;
+    const re = /attacks\s*[:=]\s*\[/g;
     let m;
-    while ((m = re.exec(text))) out.add(m[1]);
+    while ((m = re.exec(src))) {
+        let i = m.index + m[0].length;
+        let depth = 1;
+        let start = i;
+        let quote = null;
+        let prevSig = '';
+        const elements = [];
+        for (; i < src.length && depth > 0; i++) {
+            const c = src[i];
+            const n = src[i + 1];
+            if (quote) {
+                if (c === '\\') { i++; continue; }
+                if (c === quote) quote = null;
+                continue;
+            }
+            if (c === '/' && n === '/') { while (i < src.length && src[i] !== '\n') i++; continue; }
+            if (c === '/' && n === '*') { i += 2; while (i < src.length && !(src[i] === '*' && src[i + 1] === '/')) i++; i++; continue; }
+            if (c === '/' && regexAllowed(prevSig)) { i = skipRegex(src, i); prevSig = '/'; continue; }
+            if (c === "'" || c === '"' || c === '`') { quote = c; prevSig = c; continue; }
+            if (c === '(' || c === '{' || c === '[') { depth++; prevSig = c; continue; }
+            if (c === ')' || c === '}' || c === ']') {
+                depth--;
+                prevSig = c;
+                if (depth === 0) { elements.push(src.slice(start, i)); break; }
+                continue;
+            }
+            if (c === ',' && depth === 1) { elements.push(src.slice(start, i)); start = i + 1; prevSig = ','; continue; }
+            if (!/\s/.test(c)) prevSig = c;
+        }
+        for (const raw of elements) {
+            const begin = skipComments(raw, 0);
+            const el = raw.slice(begin).trim();
+            if (!el) continue;
+            const name = el[0] === '{' ? objectAttackName(el) : callAttackName(el);
+            if (name && /^[a-z0-9-]+$/.test(name)) out.add(name);
+        }
+        re.lastIndex = i;
+    }
     return out;
 }
 

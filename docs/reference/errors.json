@@ -999,6 +999,9 @@
     "GATE_RATE_LIMIT_UNAVAILABLE": {
       "status": 500
     },
+    "GATE_SANDBOX_NOT_CONFIGURED": {
+      "status": 403
+    },
     "GITHUB_AUTH": {
       "status": 500
     },

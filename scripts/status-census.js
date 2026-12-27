@@ -109,6 +109,7 @@ const FAULT_ALLOWLIST = {
     E_SANDBOX_STATUS: 'the sandbox status is unavailable',
     E_SUCCESSION: 'the succession state could not be read',
     GATE_SANDBOX_UNAVAILABLE: 'no sandbox instance is available',
+    GATE_STRICT_INVALID: 'VANT_GATE_STRICT is malformed: an operator configuration fault, not a caller request',
 
     // ---- round 115: the wider census (faults that stay 500) ----
     // upstream / provider / network

@@ -28,6 +28,9 @@
  *       unknown/missing kids and wrong keys, and still honours a pinned KID
  *   G12 a malformed ring refuses typed and wins over the single key; unset
  *       ring restores the legacy VANT_MODEL_GATEWAY_KEY path
+ *   G13 VANT_MODEL_GATEWAY_REQUIRED refuses caller/declared provenance and
+ *       malformed policy values typed, while a valid gateway attestation passes
+ *   G14 template and model changes append drift rows naming both identities
  *
  * Run: node tests/known-gap-model-provenance.test.js
  */
@@ -57,7 +60,7 @@ function pin(name, fn) {
     }
 }
 
-const ENV_KEYS = ['VANT_MODEL_GATEWAY_KEY', 'VANT_MODEL_GATEWAY_KID', 'VANT_MODEL_GATEWAY_KEYS', 'VANT_MODEL_PROVIDER', 'VANT_MODEL', 'VANT_MODEL_VERSION', 'VANT_PROMPT_TEMPLATE_ID'];
+const ENV_KEYS = ['VANT_MODEL_GATEWAY_KEY', 'VANT_MODEL_GATEWAY_KID', 'VANT_MODEL_GATEWAY_KEYS', 'VANT_MODEL_GATEWAY_REQUIRED', 'VANT_MODEL_PROVIDER', 'VANT_MODEL', 'VANT_MODEL_VERSION', 'VANT_PROMPT_TEMPLATE_ID'];
 const savedEnv = {};
 for (const k of ENV_KEYS) savedEnv[k] = process.env[k];
 function clearEnv() {
@@ -340,6 +343,87 @@ pin('G12 malformed key ring refuses typed, takes precedence, and unset falls bac
         process.env.VANT_MODEL_GATEWAY_KEY = GW_KEY;
         process.env.VANT_MODEL_GATEWAY_KID = 'gw-1';
     }
+});
+
+pin('G13 VANT_MODEL_GATEWAY_REQUIRED refuses self-attested provenance and malformed policy values', () => {
+    const rowsBefore = entries().length;
+    const pinsBefore = fs.readFileSync(pinsPath(), 'utf8');
+    const declaredKeys = ['VANT_MODEL_PROVIDER', 'VANT_MODEL', 'VANT_MODEL_VERSION', 'VANT_PROMPT_TEMPLATE_ID'];
+    const savedDeclared = {};
+    for (const k of declaredKeys) {
+        savedDeclared[k] = process.env[k];
+        delete process.env[k];
+    }
+    try {
+        process.env.VANT_MODEL_GATEWAY_REQUIRED = '1';
+        expectInvalid(() => provenance.normalize({ provider: 'anthropic', model: 'claude-sonnet-4-5', modelVersion: '2025-09-29' }), 'caller under strict policy');
+        expectInvalid(() => provenance.normalize({ provider: 'anthropic', model: 'm', source: 'declared' }), 'declared under strict policy');
+        expectInvalid(() => audit.log('agent:decision', { provenance: { provider: 'anthropic', model: 'm' } }), 'audit caller under strict policy');
+        assert.strictEqual(entries().length, rowsBefore, 'strict refusal wrote audit rows');
+        assert.strictEqual(fs.readFileSync(pinsPath(), 'utf8'), pinsBefore, 'strict refusal rewrote the pin store');
+        const gw = makeGateway({ modelVersion: '2026-01-15' });
+        assert.strictEqual(provenance.normalize(gw).attested, true, 'strict policy refused a valid gateway provenance');
+        process.env.VANT_MODEL_PROVIDER = 'openai';
+        process.env.VANT_MODEL = 'gpt-4o';
+        expectInvalid(() => provenance.declared(), 'declared() under strict policy');
+        delete process.env.VANT_MODEL_PROVIDER;
+        delete process.env.VANT_MODEL;
+
+        for (const raw of ['0', 'false', 'FALSE']) {
+            process.env.VANT_MODEL_GATEWAY_REQUIRED = raw;
+            assert.strictEqual(provenance.normalize({ provider: 'anthropic', model: 'm' }).source, 'caller',
+                'policy value ' + raw + ' did not turn strict mode off');
+        }
+        for (const raw of ['', ' ', 'yes', 'on', '2']) {
+            process.env.VANT_MODEL_GATEWAY_REQUIRED = raw;
+            const err = expectInvalid(() => provenance.normalize(gw), 'malformed policy ' + JSON.stringify(raw));
+            assert(/VANT_MODEL_GATEWAY_REQUIRED/.test(err.message), 'malformed policy refusal does not name the env: ' + err.message);
+            expectInvalid(() => provenance.declared(), 'malformed policy declared ' + JSON.stringify(raw));
+        }
+        process.env.VANT_MODEL_GATEWAY_REQUIRED = 'TRUE';
+        expectInvalid(() => provenance.normalize({ provider: 'anthropic', model: 'm' }), 'case-insensitive strict true');
+        assert.strictEqual(provenance.normalize(gw).attested, true, 'strict true refused a valid gateway provenance');
+    } finally {
+        delete process.env.VANT_MODEL_GATEWAY_REQUIRED;
+        for (const k of declaredKeys) {
+            if (savedDeclared[k] === undefined) delete process.env[k]; else process.env[k] = savedDeclared[k];
+        }
+    }
+});
+
+pin('G14 template and model changes append drift rows naming both identities', () => {
+    const before = entries().length;
+    audit.log('agent:decision', {
+        subject: 'gateway template upgrade',
+        provenance: makeGateway({ modelVersion: '2026-01-15', promptTemplateId: 'vant.decision.v2' })
+    });
+    let list = entries();
+    assert.strictEqual(list.length, before + 2, 'template drift should add drift + decision rows, got ' + (list.length - before));
+    let drift = list[list.length - 2];
+    assert.strictEqual(drift.action, 'model:drift', 'row before decision is ' + drift.action);
+    assert.strictEqual(drift.data.previousPromptTemplateId, 'vant.decision.v1');
+    assert.strictEqual(drift.data.currentPromptTemplateId, 'vant.decision.v2');
+    assert.strictEqual(drift.data.previousVersion, '2026-01-15');
+    assert.strictEqual(drift.data.currentVersion, '2026-01-15');
+    assert.strictEqual(drift.data.attested, true, 'template drift row lost the attested marker: ' + JSON.stringify(drift.data));
+    let store = JSON.parse(fs.readFileSync(pinsPath(), 'utf8'));
+    assert.strictEqual(store.pins[GW_PROVIDER].promptTemplateId, 'vant.decision.v2', 'pin template did not move');
+
+    const beforeModel = entries().length;
+    audit.log('agent:decision', {
+        subject: 'gateway model rename',
+        provenance: makeGateway({ model: 'gateway-model-2', modelVersion: '2026-01-15', promptTemplateId: 'vant.decision.v2' })
+    });
+    list = entries();
+    assert.strictEqual(list.length, beforeModel + 2, 'model rename drift should add drift + decision rows, got ' + (list.length - beforeModel));
+    drift = list[list.length - 2];
+    assert.strictEqual(drift.action, 'model:drift', 'row before decision is ' + drift.action);
+    assert.strictEqual(drift.data.previousModel, 'gateway-model');
+    assert.strictEqual(drift.data.currentModel, 'gateway-model-2');
+    assert.strictEqual(drift.data.previousPromptTemplateId, 'vant.decision.v2');
+    assert.strictEqual(drift.data.currentPromptTemplateId, 'vant.decision.v2');
+    store = JSON.parse(fs.readFileSync(pinsPath(), 'utf8'));
+    assert.strictEqual(store.pins[GW_PROVIDER].model, 'gateway-model-2', 'pin model did not move');
 });
 
 async function runExportPin() {

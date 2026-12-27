@@ -1,6 +1,56 @@
 {
   "version": 1,
   "modules": {
+    "lib/adapters/git-vector.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Git vector adapter chunking is covered by git vector pins Pinned by tests/git-vector.test.js"
+      }
+    },
+    "lib/adapters/github-fragmenter.js": {
+      "class": "storage",
+      "rows": [
+        {
+          "pack": "vant-spine",
+          "attack": "geometry-prf-one-chain"
+        }
+      ]
+    },
+    "lib/adapters/memstruct.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Memstruct adapter import/export conversion is covered by adapter pins Pinned by tests/memstruct-adapter.test.js"
+      }
+    },
+    "lib/adapters/mycelium.js": {
+      "class": "transport",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Mycelium adapter pin and redirect/credential hardening are covered by mycelium pins Pinned by tests/mycelium-pin.test.js, tests/open-gap-mycelium.test.js"
+      }
+    },
+    "lib/adapters/sidecar.js": {
+      "class": "transport",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Sidecar adapter language authority and sidecar contract are covered by sidecar pins Pinned by tests/sidecar-lang-authority.test.js, tests/sidecar.test.js"
+      }
+    },
+    "lib/adapters/synmergia.js": {
+      "class": "transport",
+      "rows": [
+        {
+          "pack": "vant-world-reconnect",
+          "attack": "the-retry-split-keys-on-the-route-not-the-method"
+        }
+      ]
+    },
     "lib/agent-isolation.js": {
       "class": "authz",
       "noRow": {
@@ -25,12 +75,65 @@
         "why": "facade only (#587): share/unshare/shares delegate to lib/agent-isolation.js. vant-crew names this module but attacks the registry/teams surface, not cross-agent storage; tests/agent-isolation.test.js P3/P9 pin the facade and the audited grant"
       }
     },
+    "lib/agents/core.js": {
+      "class": "authz",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Agent spawn quota, sandbox, sudo gates and returned refusals are covered by agent core pins Pinned by tests/harden-pod-core-review.test.js, tests/returned-refusal-carry-agents.test.js"
+      }
+    },
     "lib/agents/internal.js": {
       "class": "authz",
       "noRow": {
         "reviewedBy": "agent-safety",
         "at": "2026-12-17",
         "why": "pass 293 touched the shared agent context, not a new gate: spawn rate, trust, sandbox scope and the roster store stay where they were. tests/agents-save-coalesce.test.js pins that a cancelled roster save never takes the lock, that a save arriving while one is in flight still writes, that a refused lock is still a refusal, and that _dirty survives; tests/concurrent-agents.test.js and tests/agents.test.js grade the roster surface end to end, so a pack row would duplicate the lib pins"
+      }
+    },
+    "lib/agents/protos.js": {
+      "class": "parsing",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Agent proto loading and frontmatter parsing are covered by agents split and prompt template pins Pinned by tests/agents-split.test.js, tests/prompt-template.test.js"
+      }
+    },
+    "lib/agents/separation.js": {
+      "class": "authz",
+      "rows": [
+        {
+          "pack": "vant-spine",
+          "attack": "separation-self-signoff-refused"
+        }
+      ]
+    },
+    "lib/agents/work.js": {
+      "class": "authz",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Delegation RLS workspace and network gates are covered by agent work pins Pinned by tests/audit-round37-rlsworkspace.test.js, tests/audit-round20-network.test.js"
+      }
+    },
+    "lib/agora-sync.js": {
+      "class": "authz",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Agora sync consensus and escrow gates are covered by agora pins Pinned by tests/agora-sync.test.js, tests/mcp-agora-sync.test.js, tests/audit-round67-escrowagora.test.js"
+      }
+    },
+    "lib/anchor.js": {
+      "class": "not-sensitive",
+      "why": "Repo-root path resolver for templates/install files; not brain paths Pinned by tests/audit-round40-boottruth.test.js."
+    },
+    "lib/anomaly.js": {
+      "class": "parsing",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 anomaly signal hardening; no shipped pack names this module; pinned by tests/harden-runtime.test.js and tests/anomaly.test.js"
       }
     },
     "lib/api.js": {
@@ -41,6 +144,22 @@
           "attack": "hmac-lane-over-raw-bytes"
         }
       ]
+    },
+    "lib/art-packs.js": {
+      "class": "not-sensitive",
+      "why": "Deterministic generative math-art metadata; no authority or secrets Pinned by tests/art-packs.test.js."
+    },
+    "lib/audit-anchor.js": {
+      "class": "crypto",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Audit anchor publication and verification are covered by anchor and offsite pins Pinned by tests/audit-anchor.test.js, tests/audit-anchor-offsite.test.js"
+      }
+    },
+    "lib/audit-report.js": {
+      "class": "not-sensitive",
+      "why": "Read-only audit report formatter over audit rows; enforces nothing Pinned by tests/audit-report.test.js."
     },
     "lib/audit.js": {
       "class": "storage",
@@ -60,6 +179,14 @@
         }
       ]
     },
+    "lib/backup-staleness.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Backup receipt staleness findings are covered by backup staleness pins Pinned by tests/backup-staleness.test.js"
+      }
+    },
     "lib/backup.js": {
       "class": "storage",
       "rows": [
@@ -68,6 +195,46 @@
           "attack": "backup-stack-write-refusals"
         }
       ]
+    },
+    "lib/boost.js": {
+      "class": "authz",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Boost lane buys display time only, never rank or a tenancy crossing; no shipped pack attacks boost spend, and tests/boost-lane.test.js pins the four laws plus the gate-neutral window list and plate marker."
+      }
+    },
+    "lib/boot.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1115 stack loop hardening: boot config reads use withActiveBrain instead of pushBrain/removeBrain; no shipped pack names this module; pinned by tests/open-gap-stack-loops.test.js and tests/boot.test.js"
+      }
+    },
+    "lib/brain-checksums.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Brain checksum manifest generation and tamper verification are covered by brain checksum pins Pinned by tests/brain-checksums.test.js"
+      }
+    },
+    "lib/brain-import.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Foreign brain staging and quarantine adoption refusals are covered by brain import pins Pinned by tests/brain-import-quarantine.test.js"
+      }
+    },
+    "lib/brain-lock.js": {
+      "class": "authz",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1104 brain-lock refresh/release race hardening: guarded re-read, constant-time token check and stale guard reclaim; no shipped pack attacks lease races; pinned by tests/open-gap-brain-lock.test.js and tests/brain-lock.test.js"
+      }
     },
     "lib/brain-path-cli.js": {
       "class": "storage",
@@ -100,6 +267,14 @@
       "class": "not-sensitive",
       "why": "T1023 added a 15s deadline to the git CLI fallback (execFileSync, argv array, no shell - the injection class was fixed in round 60). The module runs git on the operator's own repo with no untrusted input and holds no authority; the change only bounds a call that could otherwise hang. Pinned by tests/bounds-closed.test.js B5 and tests/deadlines.test.js D8"
     },
+    "lib/bulkhead.js": {
+      "class": "authz",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Bulkhead concurrency ceiling and refusal behavior are covered by bulkhead pins Pinned by tests/bulkhead.test.js, tests/bulkhead-wiring.test.js"
+      }
+    },
     "lib/cache.js": {
       "class": "storage",
       "rows": [
@@ -108,6 +283,14 @@
           "attack": "cache-lru-eviction-order"
         }
       ]
+    },
+    "lib/canvas.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1115 stack-safe canvas store keying and sync helpers; no shipped pack names this module; pinned by tests/open-gap-stack-loops.test.js and tests/canvas.test.js"
+      }
     },
     "lib/carriers.js": {
       "class": "transport",
@@ -126,6 +309,34 @@
           "attack": "chain-witness-bypass"
         }
       ]
+    },
+    "lib/citations.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 citation provenance traversal guard; no shipped pack names this module; pinned by tests/harden-brain.test.js"
+      }
+    },
+    "lib/cli-args.js": {
+      "class": "not-sensitive",
+      "why": "Stateless CLI flag/positional token predicates; no authority boundary Pinned by source inspection."
+    },
+    "lib/clock-guard.js": {
+      "class": "authz",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Clock skew guard and caller discipline are covered by clock pins Pinned by tests/clock-callers.test.js, tests/clock-window.test.js"
+      }
+    },
+    "lib/clock.js": {
+      "class": "authz",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Clock source and window arithmetic are covered by clock pins Pinned by tests/clock-callers.test.js, tests/clock-window.test.js"
+      }
     },
     "lib/compute.js": {
       "class": "authz",
@@ -152,12 +363,112 @@
         "why": "no attack row yet: the bundle reads the traveler pin ledger and the audit ledger and writes an evidence zip; a forged record, an unlisted entry and a bad manifest HMAC are refused by tests/conform-bundle.test.js, the ISO 27001 profile binds every control to a walking test and refuses a gap with a mechanism (tests/iso27001-controls.test.js S1-S6), and a vant-conform pack row is the follow-up"
       }
     },
+    "lib/connector.js": {
+      "class": "transport",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1115 stack loop hardening for connector config reads; no shipped pack names this module; pinned by tests/open-gap-stack-loops.test.js and tests/connector.test.js"
+      }
+    },
+    "lib/connectors/base.js": {
+      "class": "parsing",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 connector hardening (output caps, redirect refusal, URL segments); no shipped pack names this connector; pinned by tests/harden-connectors.test.js"
+      }
+    },
+    "lib/connectors/bitbucket.js": {
+      "class": "transport",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Bitbucket connector request hardening is covered by connector hardening pins Pinned by tests/connectors-body-hardening.test.js, tests/connector-query-truth.test.js"
+      }
+    },
+    "lib/connectors/crewai.js": {
+      "class": "parsing",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 connector hardening (output caps, redirect refusal, URL segments); no shipped pack names this connector; pinned by tests/harden-connectors.test.js"
+      }
+    },
+    "lib/connectors/entropy.js": {
+      "class": "transport",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Entropy connector source allowlist and request checks are covered by entropy pins Pinned by tests/entropy-connector.test.js, tests/entropy-patch.test.js"
+      }
+    },
+    "lib/connectors/git-vector.js": {
+      "class": "transport",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Git vector connector format and fetch checks are covered by git vector pins Pinned by tests/git-vector.test.js"
+      }
+    },
+    "lib/connectors/gitea.js": {
+      "class": "transport",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 connector hardening (output caps, redirect refusal, URL segments); no shipped pack names this connector; pinned by tests/harden-connectors.test.js"
+      }
+    },
+    "lib/connectors/github.js": {
+      "class": "transport",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 connector hardening (output caps, redirect refusal, URL segments); no shipped pack names this connector; pinned by tests/harden-connectors.test.js"
+      }
+    },
+    "lib/connectors/gitlab.js": {
+      "class": "transport",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "GitLab connector request hardening is covered by connector hardening pins Pinned by tests/connectors-body-hardening.test.js, tests/connector-query-truth.test.js"
+      }
+    },
+    "lib/connectors/go.js": {
+      "class": "parsing",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 connector hardening (output caps, redirect refusal, URL segments); no shipped pack names this connector; pinned by tests/harden-connectors.test.js"
+      }
+    },
     "lib/connectors/hermes.js": {
       "class": "parsing",
       "noRow": {
         "reviewedBy": "agent-buffy",
         "at": "2026-12-27",
         "why": "T1156-VANT-RMD21: replaced dead vaf.validate with real vaf.check input validation in the Hermes connector; no shipped pack names this connector; pinned by tests/known-gap-mcp-storage-vaf.test.js"
+      }
+    },
+    "lib/connectors/index.js": {
+      "class": "not-sensitive",
+      "why": "Connector registry facade only; connector modules hold the gates Pinned by tests/adr-index.test.js."
+    },
+    "lib/connectors/julia.js": {
+      "class": "parsing",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 connector hardening (output caps, redirect refusal, URL segments); no shipped pack names this connector; pinned by tests/harden-connectors.test.js"
+      }
+    },
+    "lib/connectors/mycelium.js": {
+      "class": "transport",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1107 mycelium redirect refusal, credential omission and 32 MiB streamed response cap; no shipped pack names this connector; pinned by tests/open-gap-mycelium.test.js, tests/mycelium-pin.test.js and tests/vector-mode-parity.test.js"
       }
     },
     "lib/connectors/node.js": {
@@ -168,12 +479,92 @@
         "why": "compute sandbox (#588): vant-spine and audit-round4 grade the vm posture but no shipped pack attacks resource exhaustion or the audit row. tests/compute-sandbox-ceiling.test.js pins the memory ceiling kill in a child, the deadline kill, the code-hash audit row, and the round-4 escape on the bounded path"
       }
     },
+    "lib/connectors/php.js": {
+      "class": "parsing",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 connector hardening (output caps, redirect refusal, URL segments); no shipped pack names this connector; pinned by tests/harden-connectors.test.js"
+      }
+    },
+    "lib/connectors/pinecone.js": {
+      "class": "transport",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 connector hardening (output caps, redirect refusal, URL segments); no shipped pack names this connector; pinned by tests/harden-connectors.test.js"
+      }
+    },
+    "lib/connectors/python.js": {
+      "class": "parsing",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 connector hardening (output caps, redirect refusal, URL segments); no shipped pack names this connector; pinned by tests/harden-connectors.test.js"
+      }
+    },
+    "lib/connectors/ruby.js": {
+      "class": "parsing",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 connector hardening (output caps, redirect refusal, URL segments); no shipped pack names this connector; pinned by tests/harden-connectors.test.js"
+      }
+    },
+    "lib/connectors/rust.js": {
+      "class": "parsing",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 connector hardening (output caps, redirect refusal, URL segments); no shipped pack names this connector; pinned by tests/harden-connectors.test.js"
+      }
+    },
+    "lib/connectors/s3.js": {
+      "class": "transport",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 S3 connector hardening (output caps, redirect refusal); no shipped pack names this connector; pinned by tests/audit-round67-connectors.test.js"
+      }
+    },
     "lib/connectors/sandbox-worker.js": {
       "class": "parsing",
       "noRow": {
         "reviewedBy": "agent-safety",
         "at": "2026-12-14",
         "why": "new worker entry (#588): runs inside the same hardened vm context the parent pins; no shipped pack can address a thread entry point. tests/compute-sandbox-ceiling.test.js P1/P2/P4 exercise it end to end"
+      }
+    },
+    "lib/connectors/selfhosted.js": {
+      "class": "transport",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Self-hosted connector wiring and boundary checks are covered by backbone pins Pinned by tests/backbone-wiring.test.js"
+      }
+    },
+    "lib/connectors/sidecar.js": {
+      "class": "transport",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 connector hardening (output caps, redirect refusal, URL segments); no shipped pack names this connector; pinned by tests/harden-connectors.test.js"
+      }
+    },
+    "lib/connectors/wire.js": {
+      "class": "transport",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 connector hardening (output caps, redirect refusal, URL segments); no shipped pack names this connector; pinned by tests/harden-connectors.test.js"
+      }
+    },
+    "lib/consciousness.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 consciousness own-property and traversal hardening; no shipped pack names this module; pinned by tests/harden-brain.test.js"
       }
     },
     "lib/consensus.js": {
@@ -185,6 +576,14 @@
         }
       ]
     },
+    "lib/context.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1115 stack-loop fix for context assembly and version reads; no shipped pack names this module; pinned by tests/open-gap-stack-loops.test.js and tests/context-brain-scope.test.js"
+      }
+    },
     "lib/crew-bus.js": {
       "class": "transport",
       "noRow": {
@@ -192,6 +591,15 @@
         "at": "2026-12-14",
         "why": "vant-spine names lib/crew-bus.js only as the transport an admission row drives (configure/registerNode/removeNode); envelope forging, a revoked signer and legacy HMAC mode stay pinned by tests/crew-bus-identity.test.js, and a vant-mesh-forge crashtest row remains the named follow-up"
       }
+    },
+    "lib/cron.js": {
+      "class": "authz",
+      "rows": [
+        {
+          "pack": "vant-census",
+          "attack": "jobworker-pool"
+        }
+      ]
     },
     "lib/delegation.js": {
       "class": "authz",
@@ -219,6 +627,30 @@
         }
       ]
     },
+    "lib/embed.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1115 stack-loop fix for embedding store reads; no shipped pack names this module; pinned by tests/open-gap-stack-loops.test.js and tests/embed.test.js"
+      }
+    },
+    "lib/embedders/hash.js": {
+      "class": "not-sensitive",
+      "why": "Deterministic local hash embedding; no secrets or authority Pinned by tests/hash-canon.test.js."
+    },
+    "lib/embedders/index.js": {
+      "class": "not-sensitive",
+      "why": "Embedder registry facade only; provider modules hold transport Pinned by tests/adr-index.test.js."
+    },
+    "lib/embedders/local.js": {
+      "class": "transport",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Optional local embedder loading is covered by optional dependency pins Pinned by tests/optional-deps.test.js, tests/install-scripts.test.js"
+      }
+    },
     "lib/embedders/openai.js": {
       "class": "transport",
       "noRow": {
@@ -236,6 +668,35 @@
         }
       ]
     },
+    "lib/entropy-patch.js": {
+      "class": "crypto",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 entropy-patch reader hardening; no shipped pack names this module; pinned by tests/harden-backup-crypto.test.js"
+      }
+    },
+    "lib/era.js": {
+      "class": "storage",
+      "rows": [
+        {
+          "pack": "vant-leisure",
+          "attack": "auto-pursue-gate-ladder"
+        }
+      ]
+    },
+    "lib/erasure.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Erasure planning and receipt chain refusals are covered by erasure and subject-access pins Pinned by tests/erasure-chain.test.js, tests/subject-access.test.js"
+      }
+    },
+    "lib/error.js": {
+      "class": "not-sensitive",
+      "why": "error class and status formatting only; T1115 stack-loop fix uses withActiveBrain and adds no security boundary; pinned by tests/open-gap-stack-loops.test.js and tests/error.test.js"
+    },
     "lib/escrow.js": {
       "class": "authz",
       "rows": [
@@ -244,6 +705,23 @@
           "attack": "escrow-zero-budget-freeze"
         }
       ]
+    },
+    "lib/event-types.js": {
+      "class": "parsing",
+      "rows": [
+        {
+          "pack": "vant-carriers",
+          "attack": "traveler-scope-escrow-durability"
+        }
+      ]
+    },
+    "lib/event-wiring.js": {
+      "class": "authz",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Denial event to durable audit wiring is covered by event wiring pins Pinned by tests/security-event-wiring.test.js, tests/security-event.test.js"
+      }
     },
     "lib/event.js": {
       "class": "not-sensitive",
@@ -266,6 +744,22 @@
         }
       ]
     },
+    "lib/forum.js": {
+      "class": "authz",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1105 forum stack walk reads per-brain state under withActiveBrain; no shipped pack names this module; pinned by tests/open-gap-stack-walks.test.js and tests/forum.test.js"
+      }
+    },
+    "lib/gate.js": {
+      "class": "authz",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 shared security gate hardening; no shipped pack names this module; pinned by tests/harden-authz.test.js and tests/harden-runtime.test.js"
+      }
+    },
     "lib/genesis.js": {
       "class": "transport",
       "rows": [
@@ -274,6 +768,91 @@
           "attack": "second-admit-while-a-ceremony-is-open-refuses"
         }
       ]
+    },
+    "lib/geometry/engine.js": {
+      "class": "not-sensitive",
+      "why": "Pure geometry math engine selection; no I/O authority Pinned by tests/geometry-engine.test.js."
+    },
+    "lib/geometry/fold.js": {
+      "class": "storage",
+      "rows": [
+        {
+          "pack": "vant-spine",
+          "attack": "geometry-subdivision-and-facet-laws"
+        }
+      ]
+    },
+    "lib/geometry/fragmenter.js": {
+      "class": "crypto",
+      "rows": [
+        {
+          "pack": "vant-spine",
+          "attack": "geometry-prf-one-chain"
+        }
+      ]
+    },
+    "lib/geometry/icosahedral.js": {
+      "class": "not-sensitive",
+      "why": "Pure icosahedral coordinate math; no I/O authority Pinned by tests/geometry-engine.test.js."
+    },
+    "lib/geometry/index.js": {
+      "class": "not-sensitive",
+      "why": "Pure geometry facade over math modules; no I/O authority Pinned by tests/adr-index.test.js."
+    },
+    "lib/geometry/lattice-keys.js": {
+      "class": "crypto",
+      "rows": [
+        {
+          "pack": "vant-spine",
+          "attack": "geometry-prf-one-chain"
+        }
+      ]
+    },
+    "lib/geometry/precision.js": {
+      "class": "storage",
+      "rows": [
+        {
+          "pack": "vant-spine",
+          "attack": "geometry-raid-carrier-and-precision"
+        }
+      ]
+    },
+    "lib/geometry/projection.js": {
+      "class": "parsing",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Barcode projection parsing and uniqueness are covered by projection pins Pinned by tests/barcode-projection-truth.test.js, tests/embed-projection.test.js"
+      }
+    },
+    "lib/geometry/quasicrystal.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Quasicrystal storage addressing and atomic writes are covered by geometry pins Pinned by tests/geometry-parity.test.js, tests/atomic-writes.test.js"
+      }
+    },
+    "lib/geometry/raid.js": {
+      "class": "storage",
+      "rows": [
+        {
+          "pack": "vant-spine",
+          "attack": "geometry-raid-carrier-and-precision"
+        }
+      ]
+    },
+    "lib/geometry/tilings.js": {
+      "class": "not-sensitive",
+      "why": "Pure Penrose tiling math; no I/O authority Pinned by tests/geometry-engine.test.js."
+    },
+    "lib/governance.js": {
+      "class": "authz",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 governance decision hardening; no shipped pack names this module; pinned by tests/harden-crew.test.js and tests/governance.test.js"
+      }
     },
     "lib/guests.js": {
       "class": "authz",
@@ -315,9 +894,39 @@
       "class": "not-sensitive",
       "why": "renders rows lib/health-report already judged; it decides nothing"
     },
+    "lib/health-report.js": {
+      "class": "not-sensitive",
+      "why": "Read-only health report aggregator that grades facts; enforces nothing Pinned by tests/health-report.test.js."
+    },
     "lib/health-verdict.js": {
       "class": "not-sensitive",
       "why": "rank/verdict classifier over already-collected rows, plus parseVerdictLine (T1045): it reads the verdict out of health's own rendered text so `vant start` cannot call a WARN 'OK'. No pack attacks a pure status ranking; the behaviour is pinned by tests/health-report.test.js V1/V2 and the verdict ranking by tests/health-verdict.test.js."
+    },
+    "lib/health.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1115 stack-loop fix for health stack reads; no shipped pack names this module; pinned by tests/open-gap-stack-loops.test.js and tests/health.test.js"
+      }
+    },
+    "lib/horcrux-census.js": {
+      "class": "storage",
+      "rows": [
+        {
+          "pack": "vant-brain",
+          "attack": "horcrux-shard-corruption-is-named-and-refused"
+        }
+      ]
+    },
+    "lib/horcrux-drill.js": {
+      "class": "storage",
+      "rows": [
+        {
+          "pack": "vant-brain",
+          "attack": "horcrux-rehearsal-lands-the-brain-and-nothing-else"
+        }
+      ]
     },
     "lib/horcrux-safe.js": {
       "class": "storage",
@@ -328,6 +937,22 @@
         }
       ]
     },
+    "lib/horcrux-verify.js": {
+      "class": "crypto",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Horcrux stone content verification is covered by horcrux verify pins Pinned by tests/horcrux-verify.test.js"
+      }
+    },
+    "lib/install-lock.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 install lock hardening; no shipped pack names this module; pinned by tests/harden-state-wal.test.js and tests/install-lock.test.js"
+      }
+    },
     "lib/islands.js": {
       "class": "storage",
       "noRow": {
@@ -336,14 +961,31 @@
         "why": "no shipped pack names this module (the ingest pack drives it through the manifest path, never by name), so a row would be uncited; the manifest contract is pinned by lib tests instead - tests/islands-truth.test.js I1..I9 hold the read/save shapes, I7 the refuse-to-overwrite an unreadable manifest, and tests/island-boundaries.test.js the RLS gate. The round-185 change here is the null-for-a-directory distinction in _readManifestRaw, which I7 grades directly."
       }
     },
+    "lib/kernel-ledger.js": {
+      "class": "storage",
+      "rows": [
+        {
+          "pack": "vant-kernel",
+          "attack": "roster-adoption-witness"
+        }
+      ]
+    },
     "lib/kernel.js": {
       "class": "storage",
       "rows": [
         {
           "pack": "vant-kernel",
-          "attack": "pass-log"
+          "attack": "retire-without-census"
         }
       ]
+    },
+    "lib/key-escrow.js": {
+      "class": "crypto",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 key recovery escrow reader hardening; no shipped pack names this module; pinned by tests/harden-backup-crypto.test.js"
+      }
     },
     "lib/keys.js": {
       "class": "crypto",
@@ -351,6 +993,15 @@
         {
           "pack": "vant-lib-rows",
           "attack": "keys-purpose-separation-refuses"
+        }
+      ]
+    },
+    "lib/lane-receipt.js": {
+      "class": "crypto",
+      "rows": [
+        {
+          "pack": "vant-spine",
+          "attack": "lane-receipt-binds-claim-to-bytes"
         }
       ]
     },
@@ -362,6 +1013,14 @@
         "why": "no shipped pack attacks the credit ledger: the row chain (seq/prevHash/hash), the torn-snapshot refusal and verify() are graded by tests/ledger-chain.test.js, which copies a real peer store between two brains - a pack row would have to drive two installs and a torn file, so the census records the gap instead of crediting a pack that never names lib/ledger.js"
       }
     },
+    "lib/legal.js": {
+      "class": "parsing",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-21",
+        "why": "no shipped pack attacks the legal text lookup; the module reads one markdown file and returns coded objects. T1057 pins the input half: a hostile section label answers VALIDATION_FAILED instead of a raw RegExp throw, the label is escaped (data, never a pattern), and the section boundary no longer collides (§1 must not match §10) - tests/validator-input-truth.test.js L1-L5"
+      }
+    },
     "lib/leisure.js": {
       "class": "storage",
       "rows": [
@@ -370,6 +1029,30 @@
           "attack": "want-ledger-lifecycle"
         }
       ]
+    },
+    "lib/limits.js": {
+      "class": "authz",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Single size-cap policy values are covered by the limits census pin Pinned by tests/limits-census.test.js"
+      }
+    },
+    "lib/lineage.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1115 stack-loop fix for lineage reads; no shipped pack names this module; pinned by tests/open-gap-stack-loops.test.js and tests/lineage.test.js"
+      }
+    },
+    "lib/lock.js": {
+      "class": "authz",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Cross-process lock mutual exclusion and atomic takeover guards are covered by lock and multiprocess pins Pinned by tests/audit-round30-lockdoor.test.js, tests/audit-round32-lockatomic.test.js, tests/concurrency-multiprocess.test.js"
+      }
     },
     "lib/market.js": {
       "class": "authz",
@@ -388,6 +1071,14 @@
           "attack": "security-chain-enforced"
         }
       ]
+    },
+    "lib/memory-rev.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Memory revision compare-and-swap refusals are covered by memory revision pins Pinned by tests/memory-rev.test.js"
+      }
     },
     "lib/memory.js": {
       "class": "storage",
@@ -410,6 +1101,18 @@
         }
       ]
     },
+    "lib/metrics-report.js": {
+      "class": "not-sensitive",
+      "why": "Read-only metrics renderer over already-collected counters; enforces nothing Pinned by source inspection."
+    },
+    "lib/metrics.js": {
+      "class": "parsing",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 in-process metric registry bounds and own-property hardening; no shipped pack names this module; pinned by tests/harden-misc-lib.test.js and tests/metrics.test.js"
+      }
+    },
     "lib/migrations.js": {
       "class": "storage",
       "rows": [
@@ -418,6 +1121,26 @@
           "attack": "migrations-corrupt-manifest-refuses"
         }
       ]
+    },
+    "lib/model-provenance.js": {
+      "class": "crypto",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Gateway provenance verifies HMAC-SHA256 attestations over canonical encodeJson bytes using VANT_MODEL_GATEWAY_KEY/KID or the VANT_MODEL_GATEWAY_KEYS rotation ring; missing, malformed, wrong-kid and unknown-kid claims refuse E_MODEL_PROVENANCE_INVALID before a pin, audit row or export bundle entry is written, while caller/declared rows remain self-attested. No shipped pack names this module; tests/known-gap-model-provenance.test.js and tests/model-provenance.test.js pin the attestation and rotation, and tests/harden-brain.test.js covers traversal hardening"
+      }
+    },
+    "lib/msg.js": {
+      "class": "crypto",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 agent messaging hardening; no shipped pack names this module; pinned by tests/harden-authz.test.js and tests/harden-state-wal.test.js"
+      }
+    },
+    "lib/nature.js": {
+      "class": "not-sensitive",
+      "why": "Organic spark timing engine; schedules no privileged action Pinned by tests/nature-engine.test.js."
     },
     "lib/network.js": {
       "class": "transport",
@@ -441,6 +1164,23 @@
       "class": "not-sensitive",
       "why": "the policy grades a version string against a static table; it reads no operator data and opens no door"
     },
+    "lib/nonce-ledger.js": {
+      "class": "crypto",
+      "rows": [
+        {
+          "pack": "vant-spine",
+          "attack": "nonce-ledger-refuses-replay-rollback-and-forgetting"
+        }
+      ]
+    },
+    "lib/notices.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Federation noticeboard persistence and catch-up are covered by notices pins Pinned by tests/notices.test.js, tests/audit-round35-notices.test.js"
+      }
+    },
     "lib/num.js": {
       "class": "parsing",
       "rows": [
@@ -450,9 +1190,33 @@
         }
       ]
     },
+    "lib/objects.js": {
+      "class": "parsing",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 objects container parsing hardening; no shipped pack names this module; pinned by tests/harden-misc-lib.test.js and tests/objects.test.js"
+      }
+    },
     "lib/onboard.js": {
       "class": "not-sensitive",
       "why": "interactive brain browser; prints files the sandbox already allowed"
+    },
+    "lib/op-vocab.js": {
+      "class": "authz",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-21",
+        "why": "a pure vocabulary (frozen READ_OPS/WRITE_OPS + classify). No pack attacks a string list; the verdict surfaces that consume it are the surfaces, and round 9 already has a crashtest home (packs/public/vant-verdict-surfaces). T1059 pins the shared decisions and keeps a third copy from appearing: tests/vocabulary-drift.test.js V1-V6"
+      }
+    },
+    "lib/operator-capabilities.js": {
+      "class": "authz",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Operator capability migration rules upgrade legacy shapes without turning explicit false values true, pinned by live upgrade tests Pinned by tests/init-upgrade-live.test.js"
+      }
     },
     "lib/operator-seat.js": {
       "class": "authz",
@@ -460,6 +1224,31 @@
         {
           "pack": "vant-authority",
           "attack": "operator-seat-scoped-token-flow"
+        }
+      ]
+    },
+    "lib/org-sync.js": {
+      "class": "authz",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Org-sync resolution and truth checks are covered by org sync pins Pinned by tests/org-sync.test.js, tests/org-sync-truth.test.js"
+      }
+    },
+    "lib/orphan-reaper.js": {
+      "class": "authz",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Orphaned work and hold reaping safeguards are covered by reaper pins Pinned by tests/orphan-reaper.test.js, tests/orphaned-holds.test.js"
+      }
+    },
+    "lib/pass-ledger.js": {
+      "class": "storage",
+      "rows": [
+        {
+          "pack": "vant-pass-ledger",
+          "attack": "open-item-census-real"
         }
       ]
     },
@@ -472,6 +1261,35 @@
         }
       ]
     },
+    "lib/pipeline-kernel-witness.js": {
+      "class": "authz",
+      "rows": [
+        {
+          "pack": "vant-kernel",
+          "attack": "roster-adoption-witness"
+        }
+      ]
+    },
+    "lib/pipeline.js": {
+      "class": "authz",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 security pipeline RLS and sandbox hardening; no shipped pack names this module; pinned by tests/harden-authz.test.js"
+      }
+    },
+    "lib/plates.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Plates publication store containment is covered by plates pins Pinned by tests/audit-round71-platestore.test.js, tests/board-plates.test.js"
+      }
+    },
+    "lib/posture-metrics.js": {
+      "class": "not-sensitive",
+      "why": "Posture metrics aggregator over audit rows; enforces nothing Pinned by tests/posture-metrics.test.js."
+    },
     "lib/primitives.js": {
       "class": "storage",
       "noRow": {
@@ -480,12 +1298,20 @@
         "why": "the fs seam itself (atomic replace, opt-in file mode, fs codes preserved) is pinned by tests/primitives.test.js; no shipped pack attacks the seam directly because every pack that persists state - the escrow, carrier and traveler rows - writes through it, so its failure mode is already the reason those rows can be trusted"
       }
     },
+    "lib/prompt-template.js": {
+      "class": "parsing",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 prompt template containment hardening; no shipped pack names this module; pinned by tests/harden-brain.test.js"
+      }
+    },
     "lib/prune.js": {
       "class": "storage",
       "rows": [
         {
           "pack": "vant-kernel",
-          "attack": "prune"
+          "attack": "roster-adoption-witness"
         }
       ]
     },
@@ -533,6 +1359,22 @@
         }
       ]
     },
+    "lib/registry.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1115 stack-loop fix for registry reads; no shipped pack names this module; pinned by tests/open-gap-stack-loops.test.js and tests/registry-persistence.test.js"
+      }
+    },
+    "lib/release-verify.js": {
+      "class": "crypto",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Release provenance and digest verification are covered by release pins Pinned by tests/release-provenance.test.js, tests/release-verify.test.js"
+      }
+    },
     "lib/remote-transport.js": {
       "class": "transport",
       "rows": [
@@ -560,12 +1402,29 @@
         }
       ]
     },
+    "lib/resolution.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1115 stack-loop fix for resolution reads; no shipped pack names this module; pinned by tests/open-gap-stack-loops.test.js and tests/resolution.test.js"
+      }
+    },
     "lib/restore-verify.js": {
       "class": "storage",
       "rows": [
         {
           "pack": "vant-lib-rows",
           "attack": "restore-verify-traversal-refuses"
+        }
+      ]
+    },
+    "lib/resume.js": {
+      "class": "storage",
+      "rows": [
+        {
+          "pack": "vant-spine",
+          "attack": "stone-drift-and-resume-refuse"
         }
       ]
     },
@@ -586,6 +1445,14 @@
           "attack": "partition-rejoin-quarantines-and-blocks-votes"
         }
       ]
+    },
+    "lib/rules.js": {
+      "class": "parsing",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 global rules hardening; no shipped pack names this module; pinned by tests/harden-authz.test.js"
+      }
     },
     "lib/sandbox.js": {
       "class": "authz",
@@ -622,6 +1489,14 @@
         }
       ]
     },
+    "lib/search-trust.js": {
+      "class": "parsing",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 search trust weighting hardening; no shipped pack names this module; pinned by tests/harden-brain.test.js"
+      }
+    },
     "lib/search.js": {
       "class": "parsing",
       "rows": [
@@ -640,6 +1515,14 @@
         }
       ]
     },
+    "lib/security-event.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Security event schema validation and wiring are covered by security event pins Pinned by tests/security-event-schema.test.js, tests/security-event-wiring.test.js"
+      }
+    },
     "lib/security-pipeline.js": {
       "class": "authz",
       "rows": [
@@ -649,6 +1532,22 @@
         }
       ]
     },
+    "lib/security.js": {
+      "class": "authz",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 security layer hardening; no shipped pack names this module; pinned by tests/security.test.js"
+      }
+    },
+    "lib/security/gates.js": {
+      "class": "authz",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Stateful agent gate trust/risk tracking and corrupt DB load/save verdicts are covered by agent gate and trust pins Pinned by tests/audit-round32-agentgates.test.js, tests/audit-round52-trust.test.js"
+      }
+    },
     "lib/server.js": {
       "class": "transport",
       "rows": [
@@ -657,6 +1556,22 @@
           "attack": "fuzz-floor-never-500"
         }
       ]
+    },
+    "lib/settlement.js": {
+      "class": "authz",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Cross-node settlement replay and accounting refusals are covered by settlement pins Pinned by tests/settlement.test.js, tests/audit-round54-settreplay.test.js"
+      }
+    },
+    "lib/shamir.js": {
+      "class": "crypto",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Shamir GF(256) secret-sharing round trip and field constraints are covered by shamir truth pins Pinned by tests/shamir-truth.test.js"
+      }
     },
     "lib/shell.js": {
       "class": "authz",
@@ -675,6 +1590,22 @@
         "why": "vant#814: lang becomes a file name (connectors/<lang>-srv.jl), so it is validated as a plain segment and the DERIVED srv path is contained under lib/connectors; an explicit srvPath stays the caller's own path. Pinned by tests/sidecar-lang-authority.test.js S1/S2/S5 (traversal refused VAF_PATH_BLOCKED, every accepted language resolves in-tree, an inherited table key answers null instead of a raw TypeError). The packs drive compute_eval, which never passes a caller language into this module"
       }
     },
+    "lib/single-flight.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 single-flight claim lock hardening; no shipped pack names this module; pinned by tests/harden-state-wal.test.js and tests/single-flight.test.js"
+      }
+    },
+    "lib/skills.js": {
+      "class": "parsing",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 skills manifest normalization hardening; no shipped pack names this module; pinned by tests/harden-brain.test.js"
+      }
+    },
     "lib/state-store.js": {
       "class": "storage",
       "noRow": {
@@ -683,12 +1614,166 @@
         "why": "merged state writes still have no shipped adversarial row; the round-128 change only adds an optional brain argument to getStore so the new operator-seat ledger stays out of the fs census, and tests/state-store and tests/operator-seat-capability.test.js exercise the ledger path"
       }
     },
+    "lib/state/anchor.js": {
+      "class": "storage",
+      "rows": [
+        {
+          "pack": "vant-spine",
+          "attack": "anchor-ledger-and-hotset-durability"
+        }
+      ]
+    },
+    "lib/state/brain-verify.js": {
+      "class": "storage",
+      "rows": [
+        {
+          "pack": "vant-spine",
+          "attack": "brain-verify-and-horcrux"
+        }
+      ]
+    },
+    "lib/state/canonical.js": {
+      "class": "crypto",
+      "rows": [
+        {
+          "pack": "vant-spine",
+          "attack": "canonical-bytes-law"
+        }
+      ]
+    },
+    "lib/state/cellstore.js": {
+      "class": "storage",
+      "rows": [
+        {
+          "pack": "vant-spine",
+          "attack": "fold-laws-and-cellstore-rebates"
+        }
+      ]
+    },
+    "lib/state/checkpoint.js": {
+      "class": "storage",
+      "rows": [
+        {
+          "pack": "vant-spine",
+          "attack": "checkpoint-recovery-bounded-and-deny"
+        }
+      ]
+    },
+    "lib/state/delta.js": {
+      "class": "storage",
+      "rows": [
+        {
+          "pack": "vant-spine",
+          "attack": "state-delta-ledger-laws"
+        }
+      ]
+    },
+    "lib/state/fold.js": {
+      "class": "storage",
+      "rows": [
+        {
+          "pack": "vant-spine",
+          "attack": "fold-laws-and-cellstore-rebates"
+        }
+      ]
+    },
+    "lib/state/genesis-snapshot.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Genesis snapshot determinism and verdicts are covered by snapshot pins Pinned by tests/genesis-snapshot.test.js, tests/audit-round67-stateverdict.test.js"
+      }
+    },
+    "lib/state/hotset.js": {
+      "class": "storage",
+      "rows": [
+        {
+          "pack": "vant-spine",
+          "attack": "anchor-ledger-and-hotset-durability"
+        }
+      ]
+    },
+    "lib/state/mesh.js": {
+      "class": "authz",
+      "rows": [
+        {
+          "pack": "vant-spine",
+          "attack": "mesh-aoi-staleness-and-write-winners"
+        }
+      ]
+    },
+    "lib/state/orbits.js": {
+      "class": "crypto",
+      "rows": [
+        {
+          "pack": "vant-spine",
+          "attack": "world-clock-seed-chain-and-orbits"
+        }
+      ]
+    },
+    "lib/state/seeds.js": {
+      "class": "crypto",
+      "rows": [
+        {
+          "pack": "vant-spine",
+          "attack": "world-clock-seed-chain-and-orbits"
+        }
+      ]
+    },
+    "lib/state/spine.js": {
+      "class": "storage",
+      "rows": [
+        {
+          "pack": "vant-spine",
+          "attack": "spine-addressing-one-module"
+        }
+      ]
+    },
+    "lib/state/tree.js": {
+      "class": "storage",
+      "rows": [
+        {
+          "pack": "vant-spine",
+          "attack": "tree-put-diff-snapshot-laws"
+        }
+      ]
+    },
     "lib/status-literals.js": {
       "class": "parsing",
       "noRow": {
         "reviewedBy": "supreme-leader",
         "at": "2026-12-17",
         "why": "round 186d only adds the E_BRAIN_RUNTIME_STATE row to the status table; the table maps a lib/ refusal code to an HTTP status and has no input surface of its own. tests/status-census-gate.test.js grades that every refusal code raised in lib/ answers a coherent status, tests/vaf-blocked-contract.test.js grades the blocked-code contract end to end and tests/tool-refusal-matrix.test.js the tool matrix, so a pack row would duplicate the lib pins"
+      }
+    },
+    "lib/status-result.js": {
+      "class": "not-sensitive",
+      "why": "Pure helper for returned refusal result shapes; grants nothing Pinned by tests/status-result.test.js."
+    },
+    "lib/stego.js": {
+      "class": "parsing",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 stego reader hardening; no shipped pack names this module; pinned by tests/harden-backup-crypto.test.js"
+      }
+    },
+    "lib/stone-drift.js": {
+      "class": "storage",
+      "rows": [
+        {
+          "pack": "vant-spine",
+          "attack": "stone-drift-and-resume-refuse"
+        }
+      ]
+    },
+    "lib/stone-secrets.js": {
+      "class": "crypto",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-21",
+        "why": "no shipped pack attacks the seal-time credential scan; it reads the plaintext a stone would carry and refuses on a known shape. T1058 pins the table parity (egress/scanner/stone carry one set) and the JWT shape across all three: tests/egress-filter.test.js E19-E21, tests/stone-secrets* pins the refusal"
       }
     },
     "lib/storage.js": {
@@ -708,6 +1793,14 @@
         "why": "BrainStorage half of #587: no shipped pack names this file. tests/agent-isolation.test.js P7 pins that a BrainStorage rooted at another brain refuses E_AGENT_ISOLATED. Under VANT_STORAGE_ENCRYPT=1 plaintext brain reads fail closed with STORAGE_BRAIN_PLAINTEXT_MIGRATION_REQUIRED, and migrateAtRest() seals the active brain tree plus models/audit-rotate/audit-<digits>.json archives; tests/known-gap-encryption-at-rest.test.js and tests/brain-at-rest.test.js pin the refusal, migration, idempotence and default plaintext posture"
       }
     },
+    "lib/storage/config.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Storage split factory; config persistence, path containment and storage seam checks are covered by the storage suite Pinned by tests/config-persistence.test.js, tests/audit-round4.test.js"
+      }
+    },
     "lib/storage/file.js": {
       "class": "storage",
       "noRow": {
@@ -716,12 +1809,52 @@
         "why": "storage seam: no shipped pack names this file. #587 added _assertAgentScope on read/write/delete; tests/agent-isolation.test.js P2/P6 pin the refusal and that the owner bytes are untouched, and tests/audit-round11-storage.test.js grades containment unchanged. Under VANT_STORAGE_ENCRYPT=1 FileStorage refuses plaintext brain-tree and audit-rotate archive reads with STORAGE_BRAIN_PLAINTEXT_MIGRATION_REQUIRED until migrateAtRest() seals them; tests/known-gap-encryption-at-rest.test.js and tests/brain-at-rest.test.js pin the fail-closed gate"
       }
     },
+    "lib/storage/island.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Storage split factory; island RLS boundaries and manifest gate refusals are covered by the island suite Pinned by tests/island-boundaries.test.js, tests/audit-round27-islandgate.test.js"
+      }
+    },
+    "lib/storage/remote.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Storage split factory; remote fetch authority and loopback policy refusals are covered by the remote suite Pinned by tests/brain-remote-fetch-authority.test.js, tests/brain-remote-loopback.test.js"
+      }
+    },
+    "lib/storage/schema.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Storage split factory; schema validation refusals are covered by the schema suite Pinned by tests/schema.test.js, tests/mcp-schema.test.js"
+      }
+    },
     "lib/storage/shared.js": {
       "class": "storage",
       "noRow": {
         "reviewedBy": "agent-buffy",
         "at": "2026-12-27",
         "why": "PR #836 adds the encryption-on at-rest read gate: requireSealed in unsealBrainContent refuses plaintext brain-tree files and models/audit-rotate/audit-<digits>.json archives with STORAGE_BRAIN_PLAINTEXT_MIGRATION_REQUIRED until brain.migrateAtRest() seals them, while the default plaintext install is unchanged. No shipped pack names this seam; tests/known-gap-encryption-at-rest.test.js pins the refusal, migration remedy, archive gate, binary skip and default posture, and tests/brain-at-rest.test.js grades the round trip"
+      }
+    },
+    "lib/storage/state.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Storage split factory; state file and store fail-closed verdicts are covered by the state suite Pinned by tests/audit-round58-statefile.test.js, tests/audit-round58-statestore.test.js"
+      }
+    },
+    "lib/storage/vector.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Storage split factory; vector store validation and delete refusals are covered by the vector suite Pinned by tests/audit-round22-vector.test.js, tests/audit-round39-vectordelete.test.js"
       }
     },
     "lib/stream.js": {
@@ -740,6 +1873,23 @@
         "why": "no shipped pack attacks a DSAR export yet. The sibling-row leak is now pinned by tests/subject-access.test.js X11 (real store shapes: one row per message and per traveler body), and a receipt re-signed under a rotated key stays a named gap with no pack row"
       }
     },
+    "lib/succession.js": {
+      "class": "authz",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 succession trust hardening; no shipped pack names this module; pinned by tests/harden-authz.test.js"
+      }
+    },
+    "lib/sudo-kernel-witness.js": {
+      "class": "authz",
+      "rows": [
+        {
+          "pack": "vant-kernel",
+          "attack": "sudo-public-surface-census"
+        }
+      ]
+    },
     "lib/sudo.js": {
       "class": "authz",
       "rows": [
@@ -748,6 +1898,22 @@
           "attack": "sudo-whitelist-and-lock-refuses"
         }
       ]
+    },
+    "lib/sync-readiness.js": {
+      "class": "authz",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Sync readiness credential/repo refusal checks are covered by sync readiness pins Pinned by tests/sync-readiness.test.js"
+      }
+    },
+    "lib/sync.js": {
+      "class": "transport",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1089-T1102 sync manager hardening; no shipped pack names this module; pinned by tests/harden-backup-crypto.test.js and tests/harden-misc-lib.test.js"
+      }
     },
     "lib/system.js": {
       "class": "authz",
@@ -792,6 +1958,14 @@
           "attack": "pursue-seams-and-tempo-budget"
         }
       ]
+    },
+    "lib/term.js": {
+      "class": "parsing",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Terminal output sanitation of untrusted control sequences is covered by terminal hygiene pins Pinned by tests/terminal-hygiene.test.js, tests/replay-watermark.test.js, tests/boundaries.test.js"
+      }
     },
     "lib/theme.js": {
       "class": "not-sensitive",
@@ -848,6 +2022,22 @@
         }
       ]
     },
+    "lib/update.js": {
+      "class": "transport",
+      "noRow": {
+        "reviewedBy": "agent-safety",
+        "at": "2026-12-26",
+        "why": "T1115 stack-loop fix for update stack reads; no shipped pack names this module; pinned by tests/open-gap-stack-loops.test.js and tests/update.test.js"
+      }
+    },
+    "lib/upgrade-policy.js": {
+      "class": "authz",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Upgrade request auth-before-socket policy and stream caps are covered by upgrade auth pins Pinned by tests/upgrade-auth.test.js"
+      }
+    },
     "lib/url-credential.js": {
       "class": "crypto",
       "rows": [
@@ -865,6 +2055,23 @@
           "attack": "vaf-validation-refuses"
         }
       ]
+    },
+    "lib/vant.js": {
+      "class": "authz",
+      "rows": [
+        {
+          "pack": "vant-census",
+          "attack": "facade-surfaces"
+        }
+      ]
+    },
+    "lib/vector-modes.js": {
+      "class": "authz",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-27",
+        "why": "Vector lane mode resolution and parity are covered by vector mode pins Pinned by tests/vector-modes.test.js, tests/vector-mode-parity.test.js"
+      }
     },
     "lib/version.js": {
       "class": "not-sensitive",
@@ -901,353 +2108,6 @@
         }
       ]
     },
-    "lib/zip-store.js": {
-      "class": "parsing",
-      "noRow": {
-        "reviewedBy": "agent-conform",
-        "at": "2026-12-14",
-        "why": "no attack row yet: the zip reader parses untrusted archive bytes (names, sizes, CRC); absolute names, .. segments, duplicate names and a bad CRC or length are refused, pinned by tests/conform-bundle.test.js, and a vant-conform pack row is the follow-up"
-      }
-    },
-    "lib/legal.js": {
-      "class": "parsing",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-21",
-        "why": "no shipped pack attacks the legal text lookup; the module reads one markdown file and returns coded objects. T1057 pins the input half: a hostile section label answers VALIDATION_FAILED instead of a raw RegExp throw, the label is escaped (data, never a pattern), and the section boundary no longer collides (§1 must not match §10) - tests/validator-input-truth.test.js L1-L5"
-      }
-    },
-    "lib/stone-secrets.js": {
-      "class": "crypto",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-21",
-        "why": "no shipped pack attacks the seal-time credential scan; it reads the plaintext a stone would carry and refuses on a known shape. T1058 pins the table parity (egress/scanner/stone carry one set) and the JWT shape across all three: tests/egress-filter.test.js E19-E21, tests/stone-secrets* pins the refusal"
-      }
-    },
-    "lib/op-vocab.js": {
-      "class": "authz",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-21",
-        "why": "a pure vocabulary (frozen READ_OPS/WRITE_OPS + classify). No pack attacks a string list; the verdict surfaces that consume it are the surfaces, and round 9 already has a crashtest home (packs/public/vant-verdict-surfaces). T1059 pins the shared decisions and keeps a third copy from appearing: tests/vocabulary-drift.test.js V1-V6"
-      }
-    },
-    "lib/anomaly.js": {
-      "class": "parsing",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1089-T1102 anomaly signal hardening; no shipped pack names this module; pinned by tests/harden-runtime.test.js and tests/anomaly.test.js"
-      }
-    },
-    "lib/citations.js": {
-      "class": "storage",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1089-T1102 citation provenance traversal guard; no shipped pack names this module; pinned by tests/harden-brain.test.js"
-      }
-    },
-    "lib/connectors/base.js": {
-      "class": "parsing",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1089-T1102 connector hardening (output caps, redirect refusal, URL segments); no shipped pack names this connector; pinned by tests/harden-connectors.test.js"
-      }
-    },
-    "lib/connectors/crewai.js": {
-      "class": "parsing",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1089-T1102 connector hardening (output caps, redirect refusal, URL segments); no shipped pack names this connector; pinned by tests/harden-connectors.test.js"
-      }
-    },
-    "lib/connectors/gitea.js": {
-      "class": "transport",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1089-T1102 connector hardening (output caps, redirect refusal, URL segments); no shipped pack names this connector; pinned by tests/harden-connectors.test.js"
-      }
-    },
-    "lib/connectors/github.js": {
-      "class": "transport",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1089-T1102 connector hardening (output caps, redirect refusal, URL segments); no shipped pack names this connector; pinned by tests/harden-connectors.test.js"
-      }
-    },
-    "lib/connectors/go.js": {
-      "class": "parsing",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1089-T1102 connector hardening (output caps, redirect refusal, URL segments); no shipped pack names this connector; pinned by tests/harden-connectors.test.js"
-      }
-    },
-    "lib/connectors/julia.js": {
-      "class": "parsing",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1089-T1102 connector hardening (output caps, redirect refusal, URL segments); no shipped pack names this connector; pinned by tests/harden-connectors.test.js"
-      }
-    },
-    "lib/connectors/php.js": {
-      "class": "parsing",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1089-T1102 connector hardening (output caps, redirect refusal, URL segments); no shipped pack names this connector; pinned by tests/harden-connectors.test.js"
-      }
-    },
-    "lib/connectors/pinecone.js": {
-      "class": "transport",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1089-T1102 connector hardening (output caps, redirect refusal, URL segments); no shipped pack names this connector; pinned by tests/harden-connectors.test.js"
-      }
-    },
-    "lib/connectors/python.js": {
-      "class": "parsing",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1089-T1102 connector hardening (output caps, redirect refusal, URL segments); no shipped pack names this connector; pinned by tests/harden-connectors.test.js"
-      }
-    },
-    "lib/connectors/ruby.js": {
-      "class": "parsing",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1089-T1102 connector hardening (output caps, redirect refusal, URL segments); no shipped pack names this connector; pinned by tests/harden-connectors.test.js"
-      }
-    },
-    "lib/connectors/rust.js": {
-      "class": "parsing",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1089-T1102 connector hardening (output caps, redirect refusal, URL segments); no shipped pack names this connector; pinned by tests/harden-connectors.test.js"
-      }
-    },
-    "lib/connectors/s3.js": {
-      "class": "transport",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1089-T1102 S3 connector hardening (output caps, redirect refusal); no shipped pack names this connector; pinned by tests/audit-round67-connectors.test.js"
-      }
-    },
-    "lib/connectors/sidecar.js": {
-      "class": "transport",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1089-T1102 connector hardening (output caps, redirect refusal, URL segments); no shipped pack names this connector; pinned by tests/harden-connectors.test.js"
-      }
-    },
-    "lib/connectors/wire.js": {
-      "class": "transport",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1089-T1102 connector hardening (output caps, redirect refusal, URL segments); no shipped pack names this connector; pinned by tests/harden-connectors.test.js"
-      }
-    },
-    "lib/consciousness.js": {
-      "class": "storage",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1089-T1102 consciousness own-property and traversal hardening; no shipped pack names this module; pinned by tests/harden-brain.test.js"
-      }
-    },
-    "lib/entropy-patch.js": {
-      "class": "crypto",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1089-T1102 entropy-patch reader hardening; no shipped pack names this module; pinned by tests/harden-backup-crypto.test.js"
-      }
-    },
-    "lib/event-types.js": {
-      "class": "parsing",
-      "rows": [
-        {
-          "pack": "vant-carriers",
-          "attack": "traveler-scope-escrow-durability"
-        }
-      ]
-    },
-    "lib/gate.js": {
-      "class": "authz",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1089-T1102 shared security gate hardening; no shipped pack names this module; pinned by tests/harden-authz.test.js and tests/harden-runtime.test.js"
-      }
-    },
-    "lib/governance.js": {
-      "class": "authz",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1089-T1102 governance decision hardening; no shipped pack names this module; pinned by tests/harden-crew.test.js and tests/governance.test.js"
-      }
-    },
-    "lib/horcrux-census.js": {
-      "class": "storage",
-      "rows": [
-        {
-          "pack": "vant-brain",
-          "attack": "horcrux-shard-corruption-is-named-and-refused"
-        }
-      ]
-    },
-    "lib/horcrux-drill.js": {
-      "class": "storage",
-      "rows": [
-        {
-          "pack": "vant-brain",
-          "attack": "horcrux-rehearsal-lands-the-brain-and-nothing-else"
-        }
-      ]
-    },
-    "lib/install-lock.js": {
-      "class": "storage",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1089-T1102 install lock hardening; no shipped pack names this module; pinned by tests/harden-state-wal.test.js and tests/install-lock.test.js"
-      }
-    },
-    "lib/key-escrow.js": {
-      "class": "crypto",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1089-T1102 key recovery escrow reader hardening; no shipped pack names this module; pinned by tests/harden-backup-crypto.test.js"
-      }
-    },
-    "lib/metrics.js": {
-      "class": "parsing",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1089-T1102 in-process metric registry bounds and own-property hardening; no shipped pack names this module; pinned by tests/harden-misc-lib.test.js and tests/metrics.test.js"
-      }
-    },
-    "lib/model-provenance.js": {
-      "class": "crypto",
-      "noRow": {
-        "reviewedBy": "agent-buffy",
-        "at": "2026-12-27",
-        "why": "Gateway provenance verifies HMAC-SHA256 attestations over canonical encodeJson bytes using VANT_MODEL_GATEWAY_KEY/KID or the VANT_MODEL_GATEWAY_KEYS rotation ring; missing, malformed, wrong-kid and unknown-kid claims refuse E_MODEL_PROVENANCE_INVALID before a pin, audit row or export bundle entry is written, while caller/declared rows remain self-attested. No shipped pack names this module; tests/known-gap-model-provenance.test.js and tests/model-provenance.test.js pin the attestation and rotation, and tests/harden-brain.test.js covers traversal hardening"
-      }
-    },
-    "lib/msg.js": {
-      "class": "crypto",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1089-T1102 agent messaging hardening; no shipped pack names this module; pinned by tests/harden-authz.test.js and tests/harden-state-wal.test.js"
-      }
-    },
-    "lib/objects.js": {
-      "class": "parsing",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1089-T1102 objects container parsing hardening; no shipped pack names this module; pinned by tests/harden-misc-lib.test.js and tests/objects.test.js"
-      }
-    },
-    "lib/pipeline.js": {
-      "class": "authz",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1089-T1102 security pipeline RLS and sandbox hardening; no shipped pack names this module; pinned by tests/harden-authz.test.js"
-      }
-    },
-    "lib/prompt-template.js": {
-      "class": "parsing",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1089-T1102 prompt template containment hardening; no shipped pack names this module; pinned by tests/harden-brain.test.js"
-      }
-    },
-    "lib/rules.js": {
-      "class": "parsing",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1089-T1102 global rules hardening; no shipped pack names this module; pinned by tests/harden-authz.test.js"
-      }
-    },
-    "lib/search-trust.js": {
-      "class": "parsing",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1089-T1102 search trust weighting hardening; no shipped pack names this module; pinned by tests/harden-brain.test.js"
-      }
-    },
-    "lib/security.js": {
-      "class": "authz",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1089-T1102 security layer hardening; no shipped pack names this module; pinned by tests/security.test.js"
-      }
-    },
-    "lib/single-flight.js": {
-      "class": "storage",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1089-T1102 single-flight claim lock hardening; no shipped pack names this module; pinned by tests/harden-state-wal.test.js and tests/single-flight.test.js"
-      }
-    },
-    "lib/skills.js": {
-      "class": "parsing",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1089-T1102 skills manifest normalization hardening; no shipped pack names this module; pinned by tests/harden-brain.test.js"
-      }
-    },
-    "lib/stego.js": {
-      "class": "parsing",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1089-T1102 stego reader hardening; no shipped pack names this module; pinned by tests/harden-backup-crypto.test.js"
-      }
-    },
-    "lib/succession.js": {
-      "class": "authz",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1089-T1102 succession trust hardening; no shipped pack names this module; pinned by tests/harden-authz.test.js"
-      }
-    },
-    "lib/sync.js": {
-      "class": "transport",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1089-T1102 sync manager hardening; no shipped pack names this module; pinned by tests/harden-backup-crypto.test.js and tests/harden-misc-lib.test.js"
-      }
-    },
     "lib/zen.js": {
       "class": "storage",
       "noRow": {
@@ -1256,112 +2116,12 @@
         "why": "T1089-T1102 zen state own-property hardening; no shipped pack names this module; pinned by tests/harden-brain.test.js"
       }
     },
-    "lib/boot.js": {
-      "class": "storage",
+    "lib/zip-store.js": {
+      "class": "parsing",
       "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1115 stack loop hardening: boot config reads use withActiveBrain instead of pushBrain/removeBrain; no shipped pack names this module; pinned by tests/open-gap-stack-loops.test.js and tests/boot.test.js"
-      }
-    },
-    "lib/brain-lock.js": {
-      "class": "authz",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1104 brain-lock refresh/release race hardening: guarded re-read, constant-time token check and stale guard reclaim; no shipped pack attacks lease races; pinned by tests/open-gap-brain-lock.test.js and tests/brain-lock.test.js"
-      }
-    },
-    "lib/canvas.js": {
-      "class": "storage",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1115 stack-safe canvas store keying and sync helpers; no shipped pack names this module; pinned by tests/open-gap-stack-loops.test.js and tests/canvas.test.js"
-      }
-    },
-    "lib/connector.js": {
-      "class": "transport",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1115 stack loop hardening for connector config reads; no shipped pack names this module; pinned by tests/open-gap-stack-loops.test.js and tests/connector.test.js"
-      }
-    },
-    "lib/connectors/mycelium.js": {
-      "class": "transport",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1107 mycelium redirect refusal, credential omission and 32 MiB streamed response cap; no shipped pack names this connector; pinned by tests/open-gap-mycelium.test.js, tests/mycelium-pin.test.js and tests/vector-mode-parity.test.js"
-      }
-    },
-    "lib/context.js": {
-      "class": "storage",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1115 stack-loop fix for context assembly and version reads; no shipped pack names this module; pinned by tests/open-gap-stack-loops.test.js and tests/context-brain-scope.test.js"
-      }
-    },
-    "lib/embed.js": {
-      "class": "storage",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1115 stack-loop fix for embedding store reads; no shipped pack names this module; pinned by tests/open-gap-stack-loops.test.js and tests/embed.test.js"
-      }
-    },
-    "lib/error.js": {
-      "class": "not-sensitive",
-      "why": "error class and status formatting only; T1115 stack-loop fix uses withActiveBrain and adds no security boundary; pinned by tests/open-gap-stack-loops.test.js and tests/error.test.js"
-    },
-    "lib/forum.js": {
-      "class": "authz",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1105 forum stack walk reads per-brain state under withActiveBrain; no shipped pack names this module; pinned by tests/open-gap-stack-walks.test.js and tests/forum.test.js"
-      }
-    },
-    "lib/health.js": {
-      "class": "storage",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1115 stack-loop fix for health stack reads; no shipped pack names this module; pinned by tests/open-gap-stack-loops.test.js and tests/health.test.js"
-      }
-    },
-    "lib/lineage.js": {
-      "class": "storage",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1115 stack-loop fix for lineage reads; no shipped pack names this module; pinned by tests/open-gap-stack-loops.test.js and tests/lineage.test.js"
-      }
-    },
-    "lib/registry.js": {
-      "class": "storage",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1115 stack-loop fix for registry reads; no shipped pack names this module; pinned by tests/open-gap-stack-loops.test.js and tests/registry-persistence.test.js"
-      }
-    },
-    "lib/resolution.js": {
-      "class": "storage",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1115 stack-loop fix for resolution reads; no shipped pack names this module; pinned by tests/open-gap-stack-loops.test.js and tests/resolution.test.js"
-      }
-    },
-    "lib/update.js": {
-      "class": "transport",
-      "noRow": {
-        "reviewedBy": "agent-safety",
-        "at": "2026-12-26",
-        "why": "T1115 stack-loop fix for update stack reads; no shipped pack names this module; pinned by tests/open-gap-stack-loops.test.js and tests/update.test.js"
+        "reviewedBy": "agent-conform",
+        "at": "2026-12-14",
+        "why": "no attack row yet: the zip reader parses untrusted archive bytes (names, sizes, CRC); absolute names, .. segments, duplicate names and a bad CRC or length are refused, pinned by tests/conform-bundle.test.js, and a vant-conform pack row is the follow-up"
       }
     }
   }

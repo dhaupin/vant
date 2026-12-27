@@ -212,7 +212,9 @@ describe('POST /api/status/admin auth-before-parse and body cap', () => {
             request: adminRequest('not-json-at-all', { 'x-admin-key': 'wrong-key' }),
         })
         expect(res.status).toBe(403)
-        expect(touched).toEqual([])
+        // Shared D1 lockout may touch only status_meta guard rows; no request
+        // action, schema or endpoint table is read before the auth rejection.
+        expect(touched.filter((sql) => !/status_meta/.test(sql))).toEqual([])
     })
 
     it('refuses a valid-header oversized body with 413 before touching D1', async () => {
@@ -242,7 +244,8 @@ describe('POST /api/status/admin auth-before-parse and body cap', () => {
             request: adminRequest({ key: 'wrong-key', action: 'alert.clear' }),
         })
         expect(bad.status).toBe(403)
-        expect(touched).toEqual([])
+        // Only status_meta guard rows may be touched by the shared lockout.
+        expect(touched.filter((sql) => !/status_meta/.test(sql))).toEqual([])
 
         const ok = await adminPost({
             env: { DB: db, STATUS_ADMIN_KEY: ADMIN_KEY },

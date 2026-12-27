@@ -24,6 +24,7 @@
 import {
     MONITOR_DEFAULTS, MONITOR_DEFAULTS_VERSION, ALERT_LEVELS,
     utcDay, dayBuckets, uptimePct, overallStatus, pickAlert, isBlockedProbeHost,
+    isBlockedProbeAddress,
 } from './status-math.js'
 
 const SWEEP_STALE_SECONDS_DEFAULT = 600
@@ -146,8 +147,237 @@ function _probeTargetRefusal(url) {
         || isBlockedProbeHost(parsed.hostname)
 }
 
+const PROBE_DNS_RESOLVER = 'https://cloudflare-dns.com/dns-query'
+const PROBE_DNS_BODY_BYTES = 64 * 1024
+const PROBE_DNS_MAX_CNAME_DEPTH = 4
+const PROBE_DNS_QUERY_TYPES = ['A', 'AAAA']
+
+function _normalizeProbeHostname(hostname) {
+    let host = typeof hostname === 'string' ? hostname.trim().toLowerCase() : ''
+    if (host.startsWith('[') && host.endsWith(']')) host = host.slice(1, -1)
+    if (host.endsWith('.')) host = host.slice(0, -1)
+    return host
+}
+
+function _isIpLiteral(host) {
+    return /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || host.includes(':')
+}
+
+function _withAbort(promise, signal) {
+    const p = Promise.resolve(promise)
+    if (!signal) return p
+    return new Promise((resolve, reject) => {
+        let settled = false
+        const onAbort = () => {
+            if (settled) return
+            settled = true
+            signal.removeEventListener('abort', onAbort)
+            reject(Object.assign(new Error('probe aborted'), { name: 'AbortError' }))
+        }
+        const settle = (fn, value) => {
+            if (settled) return
+            settled = true
+            signal.removeEventListener('abort', onAbort)
+            fn(value)
+        }
+        signal.addEventListener('abort', onAbort, { once: true })
+        p.then((value) => settle(resolve, value), (err) => settle(reject, err))
+        if (signal.aborted) onAbort()
+    })
+}
+
+async function _loadNodeDns() {
+    if (typeof process === 'undefined' || !process.versions || !process.versions.node) return null
+    try {
+        if (typeof process.getBuiltinModule === 'function') {
+            const dns = process.getBuiltinModule('dns')
+            if (dns && dns.promises && typeof dns.promises.lookup === 'function') return dns.promises
+        }
+        const specifier = ['node', 'dns/promises'].join(':')
+        const mod = await import(/* @vite-ignore */ specifier)
+        if (mod && typeof mod.lookup === 'function') return mod
+        if (mod && mod.default && typeof mod.default.lookup === 'function') return mod.default
+        return null
+    } catch (e) {
+        return null
+    }
+}
+
+function _validateResolvedAddresses(result) {
+    let addresses = null
+    let cnames = []
+    if (Array.isArray(result)) {
+        addresses = result
+    } else if (result && typeof result === 'object' && Array.isArray(result.addresses)) {
+        addresses = result.addresses
+        if (result.cnames !== undefined) {
+            if (!Array.isArray(result.cnames)) return { ok: false, reason: 'lookup_failed' }
+            cnames = result.cnames
+        }
+    }
+    if (!addresses) return { ok: false, reason: 'lookup_failed' }
+    for (const cname of cnames) {
+        const target = _normalizeProbeHostname(cname)
+        if (!target || isBlockedProbeHost(target)) return { ok: false, reason: 'blocked' }
+    }
+    const safe = []
+    for (const addr of addresses) {
+        if (typeof addr !== 'string') return { ok: false, reason: 'lookup_failed' }
+        if (isBlockedProbeAddress(addr)) return { ok: false, reason: 'blocked' }
+        safe.push(addr)
+    }
+    if (safe.length === 0 && cnames.length > 0) return { ok: false, reason: 'lookup_failed' }
+    return { ok: true, addresses: safe }
+}
+
+function _dohResolverUrl(hostname, type) {
+    const base = new URL(PROBE_DNS_RESOLVER)
+    if (base.protocol !== 'https:' || base.username || base.password || isBlockedProbeHost(base.hostname)) {
+        throw Object.assign(new Error('probe DNS resolver is not a fixed public https target'), { code: 'PROBE_DNS_UNSAFE_RESOLVER' })
+    }
+    base.searchParams.set('name', hostname)
+    base.searchParams.set('type', type)
+    return base.toString()
+}
+
+function _parseDohResponse(parsed) {
+    if (!parsed || typeof parsed !== 'object' || typeof parsed.Status !== 'number') {
+        throw Object.assign(new Error('probe DNS response has no status'), { code: 'PROBE_DNS_BAD_RESPONSE' })
+    }
+    if (parsed.Status === 3) return { addresses: [], cnames: [], blocked: false }
+    if (parsed.Status !== 0) {
+        throw Object.assign(new Error('probe DNS resolver failed'), { code: 'PROBE_DNS_STATUS' })
+    }
+    if (parsed.Answer === undefined) return { addresses: [], cnames: [], blocked: false }
+    if (!Array.isArray(parsed.Answer)) {
+        throw Object.assign(new Error('probe DNS answers are not a list'), { code: 'PROBE_DNS_BAD_ANSWER' })
+    }
+    let blocked = false
+    const addresses = []
+    const cnames = []
+    for (const answer of parsed.Answer) {
+        if (!answer || typeof answer !== 'object') {
+            throw Object.assign(new Error('probe DNS answer is not an object'), { code: 'PROBE_DNS_BAD_ANSWER' })
+        }
+        const type = Number(answer.type)
+        const data = typeof answer.data === 'string' ? answer.data.trim() : ''
+        if (!data) {
+            throw Object.assign(new Error('probe DNS answer is empty'), { code: 'PROBE_DNS_BAD_ANSWER' })
+        }
+        if (type === 1 || type === 28) {
+            if (isBlockedProbeAddress(data)) blocked = true
+            else addresses.push(data)
+        } else if (type === 5) {
+            const target = data.toLowerCase().replace(/\.$/, '')
+            if (!target || isBlockedProbeHost(target)) blocked = true
+            else cnames.push(target)
+        }
+    }
+    return { addresses, cnames, blocked }
+}
+
+async function _dohQuery(hostname, type, options) {
+    const fetchImpl = options.fetchImpl || (typeof fetch === 'function' ? fetch : null)
+    if (typeof fetchImpl !== 'function') {
+        throw Object.assign(new Error('probe DNS has no fetch'), { code: 'PROBE_DNS_NO_FETCH' })
+    }
+    const res = await fetchImpl(_dohResolverUrl(hostname, type), {
+        method: 'GET',
+        redirect: 'manual',
+        headers: { accept: 'application/dns-json', 'User-Agent': PROBE_USER_AGENT },
+        signal: options.signal,
+    })
+    if (!res || !res.ok) {
+        await discardResponseBody(res)
+        throw Object.assign(new Error('probe DNS resolver answered ' + (res ? res.status : 'nothing')), { code: 'PROBE_DNS_HTTP' })
+    }
+    const read = await readResponseTextCapped(res, PROBE_DNS_BODY_BYTES)
+    if (!read.ok) {
+        throw Object.assign(new Error('probe DNS response exceeds the cap'), { code: 'PROBE_DNS_BODY' })
+    }
+    let parsed = null
+    try { parsed = JSON.parse(read.text) } catch (e) {
+        throw Object.assign(new Error('probe DNS response is not JSON'), { code: 'PROBE_DNS_JSON' })
+    }
+    return _parseDohResponse(parsed)
+}
+
+async function _resolveDohHost(host, options, seen, depth) {
+    if (isBlockedProbeHost(host)) return { ok: false, reason: 'blocked' }
+    if (depth > PROBE_DNS_MAX_CNAME_DEPTH || seen.has(host)) return { ok: false, reason: 'lookup_failed' }
+    seen.add(host)
+    const results = await Promise.all(PROBE_DNS_QUERY_TYPES.map((type) => _dohQuery(host, type, options)))
+    let blocked = false
+    const addresses = []
+    const cnames = new Set()
+    for (const result of results) {
+        if (result.blocked) blocked = true
+        for (const addr of result.addresses) addresses.push(addr)
+        for (const cname of result.cnames) cnames.add(cname)
+    }
+    if (blocked) return { ok: false, reason: 'blocked' }
+    for (const cname of cnames) {
+        if (isBlockedProbeHost(cname)) return { ok: false, reason: 'blocked' }
+    }
+    if (addresses.length === 0 && cnames.size > 0) {
+        for (const cname of cnames) {
+            const sub = await _resolveDohHost(cname, options, seen, depth + 1)
+            if (!sub.ok) return sub
+            for (const addr of sub.addresses) addresses.push(addr)
+        }
+    }
+    return { ok: true, addresses }
+}
+
+/** Resolve a probe hostname through the fixed public DNS-over-HTTPS resolver. */
+export async function resolveProbeHostDoh(hostname, options = {}) {
+    const host = _normalizeProbeHostname(hostname)
+    if (!host || isBlockedProbeHost(host)) return { ok: false, reason: 'blocked' }
+    if (_isIpLiteral(host)) return isBlockedProbeAddress(host) ? { ok: false, reason: 'blocked' } : { ok: true, addresses: [host] }
+    try {
+        return await _resolveDohHost(host, options, new Set(), 0)
+    } catch (e) {
+        return { ok: false, reason: 'lookup_failed' }
+    }
+}
+
+/** Resolve and validate a probe hostname; injected resolvers are test seams. */
+export async function resolveProbeHost(hostname, options = {}) {
+    const host = _normalizeProbeHostname(hostname)
+    if (!host || isBlockedProbeHost(host)) return { ok: false, reason: 'blocked' }
+    if (_isIpLiteral(host)) return isBlockedProbeAddress(host) ? { ok: false, reason: 'blocked' } : { ok: true, addresses: [host] }
+    const injected = options.resolver || options.resolveHost
+    if (typeof injected === 'function') {
+        try {
+            const result = await _withAbort(Promise.resolve(injected(host)), options.signal)
+            return _validateResolvedAddresses(result)
+        } catch (e) {
+            return { ok: false, reason: 'lookup_failed' }
+        }
+    }
+    const dns = await _loadNodeDns()
+    if (dns) {
+        try {
+            const rows = await _withAbort(dns.lookup(host, { all: true, verbatim: true }), options.signal)
+            if (!Array.isArray(rows)) return { ok: false, reason: 'lookup_failed' }
+            const addresses = []
+            for (const row of rows) {
+                if (!row || typeof row.address !== 'string') return { ok: false, reason: 'lookup_failed' }
+                addresses.push(row.address)
+            }
+            return _validateResolvedAddresses(addresses)
+        } catch (e) {
+            const code = String((e && e.code) || '').toUpperCase()
+            if (code === 'ENOTFOUND' || code === 'ENODATA') return { ok: true, addresses: [] }
+            return { ok: false, reason: 'lookup_failed' }
+        }
+    }
+    return resolveProbeHostDoh(host, options)
+}
+
 /** One HTTP check of a configured endpoint. Never throws. */
-async function probeEndpoint(endpoint) {
+async function probeEndpoint(endpoint, options = {}) {
+    const opts = options && typeof options === 'object' ? options : {}
     const started = Date.now()
     const controller = new AbortController()
     const timeout = setTimeout(hijack(controller), PROBE_TIMEOUT_MS)
@@ -168,6 +398,22 @@ async function probeEndpoint(endpoint) {
                 ok: false,
                 state: 'down',
                 detail: 'url refused (public https target required)',
+                latencyMs: Date.now() - started,
+            }
+        }
+        const parsedUrl = new URL(url)
+        const hostCheck = await resolveProbeHost(parsedUrl.hostname, {
+            signal: controller.signal,
+            resolver: opts.resolver || opts.resolveHost,
+            fetchImpl: opts.fetchImpl || opts.dohFetch,
+        })
+        if (!hostCheck.ok) {
+            const blocked = hostCheck.reason === 'blocked'
+            return {
+                ok: false,
+                state: 'down',
+                detail: blocked ? 'url refused (public https target required)'
+                    : (controller.signal && controller.signal.aborted ? 'timeout' : 'unreachable'),
                 latencyMs: Date.now() - started,
             }
         }
@@ -533,5 +779,5 @@ export {
     runSweep, maybeSweep, getSummary,
     getActiveAlert, setAlert, clearAlert,
     probeEndpoint, PROBE_MAX_BODY_BYTES, PROBE_USER_AGENT, readResponseTextCapped,
-    positiveInt, ENDPOINT_CAP_DEFAULT,
+    PROBE_DNS_RESOLVER, positiveInt, ENDPOINT_CAP_DEFAULT,
 }
