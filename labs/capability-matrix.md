@@ -28,7 +28,7 @@ The functions that answer. Each row is resolved against its source text.
 | mechanism | answers | site |
 |---|---|---|
 | `gate.checkCapability` | sandbox.can(capability); allows when the sandbox is absent (standalone) or is the untouched stub, else enforces | `lib/gate.js:200` |
-| `gate.requireCapability` | the same verdict, thrown as CAPABILITY_NOT_ALLOWED | `lib/gate.js:269` |
+| `gate.requireCapability` | the same verdict, thrown as CAPABILITY_NOT_ALLOWED | `lib/gate.js:272` |
 | `sandbox.can` | true only for capabilities[cap] === true, a sudo task scope, or an active durable grant | `lib/sandbox.js:768` |
 | `sandbox._canExecute` | the static capability for a work type, then the quota and concurrency limits | `lib/sandbox.js:446` |
 | `mcp._isMcpWriteMethod` | write (fail closed) or read; picks the pipeline, and the write pipeline asks canWrite | `lib/mcp.js:331` |
