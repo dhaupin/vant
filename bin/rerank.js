@@ -64,8 +64,18 @@ const getOption = (short, long, defaultVal) => {
     return defaultVal;
 };
 
-const topK = parseInt(getOption('-k', '--top-k', '5'));
-const maxTokens = parseInt(getOption('-t', '--max-tokens', '2000'));
+function positiveIntOption(short, long, defaultVal, label) {
+    const raw = getOption(short, long, String(defaultVal));
+    if (!/^[0-9]+$/.test(String(raw)) || !Number.isSafeInteger(Number(raw)) || Number(raw) <= 0) {
+        console.error(`${label} must be a positive whole number (got ${JSON.stringify(raw)})`);
+        console.error('Usage: vant rerank [-h|--help] <query> [options]');
+        process.exit(2);
+    }
+    return Number(raw);
+}
+
+const topK = positiveIntOption('-k', '--top-k', 5, '--top-k');
+const maxTokens = positiveIntOption('-t', '--max-tokens', 2000, '--max-tokens');
 
 // Load modules
 const rerank = require(path.join(DIR, 'lib', 'search'));
@@ -218,7 +228,22 @@ async function main() {
     }
     
     if (command === 'refine') {
-        await refine(args.slice(1)[0] || '');
+        // Query is the first positional after `refine`; a flag there used to
+        // become the query and a missing query printed blank results exit 0.
+        const rest = args.slice(1);
+        let query = null;
+        for (let i = 0; i < rest.length; i++) {
+            const a = rest[i];
+            if (a === '-k' || a === '--top-k' || a === '-t' || a === '--max-tokens') { i++; continue; }
+            if (a.startsWith('-')) continue;
+            query = a;
+            break;
+        }
+        if (!query) {
+            console.error('[Rerank] Missing query. Use -h for help.');
+            process.exit(2);
+        }
+        await refine(query);
         return;
     }
     

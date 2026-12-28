@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * T1218-VANT-BFN1G pins: silent memory key collisions (red-team, high).
+ * T1219-VANT-BFN1G pins: silent memory key collisions (red-team, high).
  *
  * THE DEFECT. The shared storage sanitizer mapped distinct keys that differ
  * only in stripped characters (and keys past the 50-char category / 100-char
@@ -87,7 +87,7 @@ function runMemory(args, cwd) {
         }
     }
 
-    console.log('\nT1218-VANT-BFN1G memory key collisions\n');
+    console.log('\nT1219-VANT-BFN1G memory key collisions\n');
 
     await pin('K1 state keys st:key and st*key do not overwrite each other', async () => {
         await memory.state('st:key', 'AAA');

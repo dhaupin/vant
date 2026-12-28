@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * T1217-VANT-76NKZ pins: relay liveness counters report truth across processes.
+ * T1218-VANT-76NKZ pins: relay liveness counters report truth across processes.
  *
  * THE DEFECT (docs pass, wave v15). `vant relay status` printed the counters
  * of its own short-lived process, so a fresh CLI showed zeros even while a
@@ -172,7 +172,7 @@ function getInfo(port) {
         }
     }
 
-    console.log('\nT1217-VANT-76NKZ relay liveness counters across processes\n');
+    console.log('\nT1218-VANT-76NKZ relay liveness counters across processes\n');
 
     let serving = null;
     let dir = null;

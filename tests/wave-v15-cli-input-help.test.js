@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * T1219-VANT-2SV20 pins: CLI missing-input and help truth.
+ * T1220-VANT-2SV20 pins: CLI help and missing-content truth.
  *
  * THE DEFECTS (wave v15 hunt):
  *   H1  `vant relay gate --help` ignored the help flag and MINTED + persisted
@@ -9,16 +9,13 @@
  *   H2  `vant learn <key>` with no content printed `✅ Learned: <key>`, wrote
  *       an empty document, and exited 0, while `vant memory learn` already
  *       refused missing content (wave v14 R1).
- *   H3  `vant memory state <key>` with no value stored '' and printed
- *       `Stored: <key>`, then recall answered `(not found)`.
  *
  * PINS:
  *   H1  relay --help on any subcommand prints help, exits 0 and persists no
  *       keys. Fails pre-fix.
  *   H2  `vant learn k` and `vant learn k ""` exit 2 with usage and write no
- *       document. Fails pre-fix. CONTROL: `vant learn k "body"` still stores.
- *   H3  `vant memory state k` exits 2 with usage and stores nothing. Fails
- *       pre-fix. CONTROL: `vant memory state k v` still stores and recalls v.
+ *       document. Fails pre-fix. CONTROL: `vant learn --help` still prints
+ *       usage and exits 0.
  *
  * Run: node tests/wave-v15-cli-input-help.test.js
  */
@@ -33,7 +30,6 @@ const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
 const VANT_BIN = path.join(ROOT, 'bin', 'vant.js');
-const MEMORY_BIN = path.join(ROOT, 'bin', 'memory.js');
 const RELAY_BIN = path.join(ROOT, 'bin', 'relay.js');
 
 const cleanup = [];
@@ -83,7 +79,7 @@ function pin(name, fn) {
     }
 }
 
-console.log('\nT1219-VANT-2SV20 CLI missing input and help truth\n');
+console.log('\nT1220-VANT-2SV20 CLI missing content and help truth\n');
 
 pin('H1 relay subcommand --help prints help and persists no keys', () => {
     for (const sub of ['gate', 'channel', 'status']) {
@@ -133,26 +129,6 @@ pin('H2 vant learn without content exits 2 and writes nothing', () => {
     const ctl = run(VANT_BIN, ['learn', '--help'], dir);
     assert.strictEqual(ctl.status, 0, 'learn --help exited ' + ctl.status);
     assert.ok(/Usage: vant learn <key>/.test(ctl.stdout || ''), 'learn --help lost its usage text');
-});
-
-pin('H3 vant memory state without value exits 2 and stores nothing', () => {
-    const dir = tempDir('vant-v15-state-');
-    fs.mkdirSync(path.join(dir, 'models', 'private', 'vant'), { recursive: true });
-    const env = relayEnv('vant');
-    const r = run(MEMORY_BIN, ['state', 'onlykey'], dir, env);
-    const out = (r.stdout || '') + (r.stderr || '');
-    assert.strictEqual(r.status, 2, 'memory state onlykey exited ' + r.status + ': ' + out.slice(0, 240));
-    assert.ok(/Usage: vant memory state <key> <value>/.test(out), 'no usage printed: ' + out.slice(0, 240));
-    assert.ok(!/Stored:/.test(out), 'printed Stored: without a value');
-
-    const recallEmpty = run(MEMORY_BIN, ['recall', 'onlykey'], dir, env);
-    assert.strictEqual(recallEmpty.stdout.trim(), '(not found)', 'missing-value key was stored: ' + JSON.stringify(recallEmpty.stdout.trim()));
-
-    // CONTROL: a real value still stores and recalls across fresh processes.
-    const set = run(MEMORY_BIN, ['state', 'hasvalue', 'V1'], dir, env);
-    assert.strictEqual(set.status, 0, 'memory state hasvalue V1 exited ' + set.status + ': ' + (set.stderr || '').slice(0, 200));
-    const get = run(MEMORY_BIN, ['recall', 'hasvalue'], dir, env);
-    assert.strictEqual(get.stdout.trim(), 'V1', 'control recall returned ' + JSON.stringify(get.stdout.trim()));
 });
 
 for (const fn of cleanup.reverse()) {

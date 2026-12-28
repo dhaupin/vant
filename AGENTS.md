@@ -4599,14 +4599,27 @@ Laws:
 
 Still open: `vant learn`/`vant remember` keys that differ only in characters the storage sanitizer strips (`st:key` vs `st*key`, `red/key` vs `red?key`, 50/100-char truncation) land on the same file and silently overwrite each other; the fix touches the shared storage sanitizer and is tracked open.
 
-## Discovery: 2026-12-28 - wave v15 closes plain errors, relay liveness, key collisions and CLI input/help truth (T1216-VANT-KYC3K through T1219-VANT-2SV20)
+## Discovery: 2026-12-28 - wave v15 closes plain errors, relay liveness, key collisions and CLI input/help truth (T1217-VANT-KYC3K through T1220-VANT-2SV20)
 
-Four tasks closed the remaining docs-pass and red-team findings for 0.8.6 with receipt tests. Plain error messages now state the next step for GitHub, network and not-found families while staying wire-safe; relay liveness counters report the serving boot's truth over `/info/relay` with an honest label fallback; memory keys map collision-free with a read-only legacy fallback; and a short CLI hunt fixed `relay gate --help` minting a live key, `vant learn` storing empty content, and `vant memory state` storing a missing value.
+Four tasks closed the remaining docs-pass and red-team findings for 0.8.6 with receipt tests. Plain error messages now state the next step for GitHub, network and not-found families while staying wire-safe; relay liveness counters report the serving boot's truth over `/info/relay` with an honest label fallback; memory keys map collision-free with a read-only legacy fallback; and a short CLI hunt fixed `relay gate --help` minting a live key and `vant learn` storing empty content.
 
 Laws:
 - **A plain error names the fix, not only the failure.** Door/status sentences say what went wrong and what to do next, stay within the 160-char wire budget with no paths or stack words, and `vant error explain` reads the same catalogue rows.
 - **Liveness counters belong to the process that serves traffic.** A fresh CLI reads the serving boot's non-secret counters from `/info/relay` and labels them as the serving boot's; with no serving boot it labels its own zeros. Never put secrets in live metadata.
 - **Lossy key sanitizing is a collision bug.** Never strip or truncate distinct keys into one stored name. Plain names inside the caps stay unchanged; lossy or over-cap names get a readable sanitized prefix plus `~<hash of the raw input>` before the trailing extension, and reads keep a legacy-path fallback so old rows stay readable. Writes never mkdir the raw category.
-- **Help never mutates, and missing input refuses before side effects.** `--help` on any relay subcommand prints help without minting keys; `vant learn` with missing/empty content and `vant memory state` with no value exit 2 with usage before init or any write.
+- **Help never mutates, and missing input refuses before side effects.** `--help` on any relay subcommand prints help without minting keys; `vant learn` with missing/empty content exits 2 with usage before init or any write.
 
 Still open: the three `docs/security/known-gaps.md` rows remain design limits (repository push permissions, legacy/no-`.env` key custody, publisher intent behind a signed version); release tag and publish remain owner steps. All four wave v15 task keys are landed.
+
+## Discovery: 2026-12-28 - red-team CLI pass: memory argument guards and rerank options (T1216-VANT-4QZ8N)
+
+A red-team probe of the memory and rerank CLIs found four input-handling holes. `vant memory state k --bogus` stored the literal flag as the value, `vant memory state --bogus k v` shifted the key/value, and `vant memory state k` printed success with no value; `state`/`set` now refuse flag tokens as unknown options (with a hint that `vant memory` has no `--ttl` flag) and require a non-empty value before any write. `vant memory clear --bogus` ran despite an unknown option; `clear` now refuses arguments. `vant rerank` accepted non-numeric and zero `--top-k`/`--max-tokens` values; both now require a positive whole number and exit 2 before output. `vant rerank refine` with no query printed blank results with exit 0, and `refine --top-k 10` used the flag as the query; `refine` now finds the query after options and refuses a missing one with exit 2.
+
+Laws:
+- **A flag is never data, including in values.** Refuse unknown options before a write; never join raw argv into a stored value.
+- **A usage line is a promise.** When a command says `<value>` is required, a missing or empty value is exit 2, not a success line.
+- **A destructive verb accepts no guessed options.** `clear --bogus` must not run.
+- **A numeric option states its grammar.** `--top-k` and `--max-tokens` are positive whole numbers; refuse `abc` and `0` before output, never print NaN.
+- **A subcommand locates its query after its options.** A flag in the query position is a missing query.
+
+Still open: `vant memory clear` prints `Cleared` but only clears the semantic store and cache; persisted state rows and learned documents remain readable, while the CLI help and docs say "Clear all". Also `vant memory clear` does not await `memory.clear()`. Needs a decision: wipe state rows and documents, or state what clear actually does.

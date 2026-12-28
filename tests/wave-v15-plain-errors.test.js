@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * T1216-VANT-KYC3K pins: door/status messages say what went wrong and what to
+ * T1217-VANT-KYC3K pins: door/status messages say what went wrong and what to
  * do next (GitHub, network and not-found families).
  *
  * THE DEFECT (docs pass, wave v15). Several catalogue sentences in
@@ -78,7 +78,7 @@ function assertWireSafe(message, label) {
     }
 }
 
-console.log('\nT1216-VANT-KYC3K plain-language error messages\n');
+console.log('\nT1217-VANT-KYC3K plain-language error messages\n');
 
 pin('E1 every GitHub, network and not-found sentence says what to do next and is wire-safe', () => {
     const missing = [];
