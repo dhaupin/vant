@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.8.6] - product links everywhere and typed relay edge errors
 
+### Round 394: The release tarball carries the dashboard, relay, public packs and public brain template (T1019-DOCS-M7T2H)
+
+The pod-only tarball (vant#782) shipped `bin/`, `lib/`, `index.js`, `CHANGELOG.md`, `NOTICE.md` and `docs/security/known-gaps.md`, so an installed release had no dashboard, no relay, no `packs/public`, and no `models/public` template - `vant build-test` could not find `config.example.ini`, `.env.example` or the public model it expects.
+
+`package.json` files now ships `web/dashboard/` and `web/relay/` (including their `package-lock.json` files so the documented `npm ci` build works from the tarball), `web/kit/`, `packs/public/`, `models/public/`, `config.example.ini`, `settings.example.ini`, `mood.example.ini` and `.env.example`. Negations keep test trees, `dist/`, `node_modules/`, tsbuildinfo and dotfiles out. `web/home/`, `models/private/`, `packs/control/` and the dev directories stay forbidden.
+
+Pins: `scripts/check-package-posture.js` allows the three shipping web apps and `models/public` and refuses any other web app or model path; `verify-release.cjs` accepts `.env.example` as the only dotfile exemption; `release.yml`, `tests/package-posture.test.js`, `tests/package-integrity.test.js`, `tests/npm-tarball.test.js`, `tests/release-verify.test.js`, `tests/install-graph.test.js` and the release docs updated together.
+
 ### Round 393: wave v10 adds TUF update metadata and rollback state, encryption migration, ballot legacy closure, memory crash recovery and model signing helpers (T1189-VANT-RFGJR through T1193-VANT-5PCX2)
 
 - Dependency provenance: pinned local TUF update metadata (`VANT_DEPSTRUCT_TUF_TIMESTAMP`, `VANT_DEPSTRUCT_TUF_SNAPSHOT`, `VANT_DEPSTRUCT_TUF_TARGETS`) verifies each role's threshold signatures from the verified root, expiry, and exact version/hash/length chain bindings, while `VANT_DEPSTRUCT_TUF_STATE` persists the root/timestamp/snapshot/targets version floor across runs and refuses rollback; remote TUF network fetching and publisher-signed provenance remain named residuals.

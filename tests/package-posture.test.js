@@ -12,12 +12,11 @@
  *   P2  a consumer-side install hook is refused (postinstall / preinstall /
  *       install), while publisher-side hooks (prepack/prepare/prepublishOnly)
  *       are allowed
- *   P3  private residue in `files` is refused: models/, .env, *.map,
- *       node_modules/, key material
+ *   P3  private residue in `files` is refused: models/private, .env,
+ *       *.map, node_modules/, key material; models/public and .env.example pass
  *   P4  no `files` whitelist at all is refused (npm would ship the tree)
- *   P5  `web/` is REFUSED (vant#782): the frontends deploy separately and the
- *       pod reads only their dist/ builds, so shipping their source is a
- *       surface decision that must not regress; a negated-only list still passes
+ *   P5  only web/dashboard, web/relay and web/kit ship (T1019); bare web/,
+ *       web/home and unknown apps are REFUSED; a negated-only list still passes
  *   P6  the CLI exit code carries the verdict (0 clean, 1 finding)
  *
  * Run: node tests/package-posture.test.js
@@ -52,8 +51,7 @@ test('P1: the real package.json passes the gate (CONTROL)', () => {
     const pkg = require(path.join(ROOT, 'package.json'));
     const res = checkPkg(pkg);
     assert.strictEqual(res.ok, true, 'the shipped package fails its own gate: ' + JSON.stringify(res.findings));
-    assert.ok(!res.warnings.some((w) => w.code === 'PACK_SHIP_WEB'),
-        'the real package still ships web/ - the tarball regression is live');
+    assert.strictEqual(res.findings.length, 0, 'the shipped package has findings: ' + JSON.stringify(res.findings));
 });
 
 test('P2: consumer-side install hooks are refused, publisher-side hooks are not', () => {
@@ -70,7 +68,10 @@ test('P2: consumer-side install hooks are refused, publisher-side hooks are not'
 test('P3: private residue in `files` is refused', () => {
     const cases = [
         [['models/'], 'PACK_SHIP_BRAIN'],
+        [['models/private/'], 'PACK_SHIP_BRAIN'],
+        [['models/state.json'], 'PACK_SHIP_BRAIN'],
         [['lib/', 'web/app/.env'], 'PACK_SHIP_ENV'],
+        [['lib/', '.env.local'], 'PACK_SHIP_ENV'],
         [['lib/', 'web/app/dist/index.js.map'], 'PACK_SHIP_SOURCEMAP'],
         [['node_modules/'], 'PACK_SHIP_MODULES'],
         [['secrets/server.pem'], 'PACK_SHIP_KEY'],
@@ -80,6 +81,11 @@ test('P3: private residue in `files` is refused', () => {
         assert.ok(codes(res).includes(expected), JSON.stringify(files) + ' did not raise ' + expected + ': ' + JSON.stringify(codes(res)));
         assert.strictEqual(res.ok, false, JSON.stringify(files) + ' passed the gate');
     }
+    // CONTROL: the public template and the example env file are allowed.
+    for (const files of [['index.js', 'lib/', 'models/public/'], ['index.js', 'lib/', '.env.example']]) {
+        const res = checkPkg({ files });
+        assert.strictEqual(res.ok, true, JSON.stringify(files) + ' was refused: ' + JSON.stringify(res.findings));
+    }
 });
 
 test('P4: a package with no `files` whitelist is refused', () => {
@@ -87,10 +93,14 @@ test('P4: a package with no `files` whitelist is refused', () => {
     assert.ok(codes(res).includes('PACK_NO_FILES'), 'a missing whitelist passed: ' + JSON.stringify(codes(res)));
 });
 
-test('P5: web/ is refused (vant#782), and a negation-only list still passes', () => {
-    for (const files of [['index.js', 'lib/', 'web/'], ['index.js', 'lib/', 'web/dashboard'], ['web']]) {
+test('P5: only dashboard, relay and kit ship under web/; other apps are refused', () => {
+    for (const app of ['web/dashboard/', 'web/relay/', 'web/kit/']) {
+        const res = checkPkg({ files: ['index.js', 'lib/', app] });
+        assert.strictEqual(res.ok, true, app + ' was refused: ' + JSON.stringify(res.findings));
+    }
+    for (const files of [['index.js', 'lib/', 'web/'], ['index.js', 'lib/', 'web'], ['index.js', 'lib/', 'web/home/'], ['index.js', 'lib/', 'web/other/'], ['index.js', 'lib/', 'web/dashboard/test/']]) {
         const res = checkPkg({ files });
-        assert.ok(codes(res).includes('PACK_SHIP_WEB'), JSON.stringify(files) + ' shipped frontend source: ' + JSON.stringify(codes(res)));
+        assert.ok(codes(res).includes('PACK_SHIP_WEB'), JSON.stringify(files) + ' shipped an unlisted web app: ' + JSON.stringify(codes(res)));
         assert.strictEqual(res.ok, false, JSON.stringify(files) + ' passed the gate');
     }
     // CONTROL: a negation only ever subtracts - it is not an entry.
@@ -98,14 +108,18 @@ test('P5: web/ is refused (vant#782), and a negation-only list still passes', ()
     assert.strictEqual(control.ok, true, 'a negated web/ entry was refused: ' + JSON.stringify(codes(control)));
 });
 
-test('P7: the REAL tarball ships no web/ path (vant#782)', () => {
-    const out = execFileSync('npm', ['pack', '--dry-run', '--json'], { cwd: ROOT, encoding: 'utf8', timeout: 120000, maxBuffer: 64 * 1024 * 1024 });
+test('P7: the REAL tarball ships dashboard, relay and kit, and no other web app', () => {
+    const out = execFileSync('npm', ['pack', '--dry-run', '--json'], { cwd: ROOT, encoding: 'utf8', timeout: 180000, maxBuffer: 64 * 1024 * 1024 });
     const parsed = JSON.parse(out);
     // npm <=11 answers an array; npm 12 (Node 24) answers an object keyed by name.
     const row = Array.isArray(parsed) ? parsed[0] : (parsed && parsed.entryCount ? parsed : Object.values(parsed || {})[0]);
     assert.ok(row && Array.isArray(row.files), 'npm pack --dry-run answered no file inventory');
     const webFiles = row.files.map((f) => f.path).filter((p) => /^web\//.test(p));
-    assert.deepStrictEqual(webFiles.slice(0, 5), [], 'the tarball still ships ' + webFiles.length + ' web/ file(s)');
+    for (const app of ['web/dashboard/', 'web/relay/', 'web/kit/']) {
+        assert.ok(webFiles.some((p) => p.startsWith(app)), 'the tarball is missing ' + app);
+    }
+    const stray = webFiles.filter((p) => !/^web\/(dashboard|relay|kit)\//.test(p));
+    assert.deepStrictEqual(stray.slice(0, 5), [], 'the tarball ships an unlisted web app: ' + stray.slice(0, 5).join(', '));
 });
 
 test('P6: the CLI exit code carries the verdict', () => {

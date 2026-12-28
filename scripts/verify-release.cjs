@@ -203,9 +203,10 @@ function forbidden(scan, extraPrefixes, allowed) {
     // Tarball names arrive already package/-stripped. Flag a dot BASENAME
     // (a real dotfile), not a dot directory: `.github/` and `.well-known/`
     // are structural copy sources, while `.env` and `.npmrc` are secrets.
-    // `.gitkeep` is the one conventional placeholder the shell ships.
+    // `.gitkeep` and `.env.example` are the conventional placeholders that
+    // carry no secrets: a tracked .env.example is an explicit exception.
     const base = name.split('/').pop()
-    if (base.startsWith('.') && base !== '.gitkeep') hits.push(`${name} (dotfile)`)
+    if (base.startsWith('.') && base !== '.gitkeep' && base !== '.env.example') hits.push(`${name} (dotfile)`)
   }
   // Exact duplicates collapse: one file, one named hit (joined below).
   return hits

@@ -101,7 +101,7 @@ test('G7: every documented known-absent require is still absent (the allowlist c
 });
 
 test('G6: the allowlist ships the runtime roots', () => {
-    for (const rel of ['index.js', 'bin/vant.js', 'lib/brain.js']) {
+    for (const rel of ['index.js', 'bin/vant.js', 'lib/brain.js', 'web/dashboard/package.json', 'web/relay/package.json', 'web/kit/contracts/relay-contract.js', 'packs/public/vant-brain/pack.json', 'models/public/vant/identity.md', 'config.example.ini', '.env.example']) {
         assert(g.shipped.has(rel), 'package.json files no longer ships ' + rel);
     }
 });

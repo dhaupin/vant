@@ -90,15 +90,23 @@ function packTree() {
 }
 
 // The battery's ladder invocation args. vant ships the POD (bin/, lib/,
-// index.js) and keeps its dev rigs (models/, tmp/, labs/, tests/, packs/) AND
-// its frontends (web/, vant#782: the apps deploy separately and the pod reads
-// only their dist/ builds) off the runtime tar.
-// (T1063) docs/security/known-gaps.md RIDES the package by owner decision
-// (package.json files), so the one page the operator needs offline is exempt
-// from the family's docs/ default. The exemption is a full file name, so the
-// rest of docs/ stays forbidden.
-const ALLOWED_DOC = 'docs/security/known-gaps.md';
-const LADDER_ARGS = ['--forbidden', 'models/,tmp/,labs/,tests/,packs/,web/', '--allowed', ALLOWED_DOC];
+// index.js), the dashboard/relay/kit sources (web/dashboard, web/relay,
+// web/kit), the public packs (packs/public), the public brain template
+// (models/public) and the example configs; dev rigs (models/private, tmp/,
+// labs/, tests/), packs/control and web/home stay off the runtime tar.
+// (T1063) The allowed list is exact: an exemption can clear the family prefix
+// rule only, and suffix/dotfile rules still apply (except the explicit
+// .env.example placeholder).
+const ALLOWED_SHIP = [
+    'docs/security/known-gaps.md',
+    'web/dashboard/',
+    'web/relay/',
+    'web/kit/',
+    'packs/public/',
+    'models/public/',
+    '.env.example',
+].join(',');
+const LADDER_ARGS = ['--forbidden', 'models/,tmp/,labs/,tests/,packs/,web/', '--allowed', ALLOWED_SHIP];
 
 function run(copyPath, args, env) {
     return spawnSync(process.execPath, [copyPath, ...args], {
@@ -282,7 +290,7 @@ const BOOTSTRAP = [
         } catch (e) { flunk(name, e.message); }
     }
     {
-        const name = 'pack ladder: a tar carrying web/ -> exit 1, file named (vant#782)';
+        const name = 'pack ladder: a tar carrying an unlisted web app (web/home) -> exit 1, file named';
         try {
             const d = fs.mkdtempSync(path.join(os.tmpdir(), 'release-verify-web-'));
             if (spawnSync('tar', ['-xzf', honestTgz, '-C', d]).status !== 0) throw new Error('seed extraction failed');
@@ -293,7 +301,7 @@ const BOOTSTRAP = [
             const r = run(LADDER, ['--pack', bad, ...LADDER_ARGS]);
             if (r.status !== 1) throw new Error(`exit ${r.status}, wanted 1 (frontend source must be refused)`);
             if (!/FORBIDDEN contents in the tarball/.test(r.stderr)) throw new Error(`wrong refusal: ${r.stderr.trim()}`);
-            if (!/web\/home\/src\/App\.jsx/.test(r.stderr)) throw new Error('the frontend file was not NAMED');
+            if (!/web\/home\/src\/App\.jsx/.test(r.stderr)) throw new Error('the unlisted frontend file was not NAMED');
             fs.rmSync(d, { recursive: true, force: true });
             pass(name);
         } catch (e) { flunk(name, e.message); }
@@ -592,16 +600,11 @@ const BOOTSTRAP = [
             }
             // LADDER_ARGS = ['--forbidden', 'models/,tmp/,labs/,tests/,packs/,web/']
             if (forbidden[1] !== LADDER_ARGS[1]) throw new Error(`--forbidden drifted: lane '${forbidden[1]}' != battery '${LADDER_ARGS[1]}'`);
-            // (vant#782) web/ is FORBIDDEN now: an --allowed exemption that
-            // covers it would silently re-open the decision.
-            const allowed = /--allowed\s+'([^']*)'/.exec(verifyRun);
-            if (allowed && allowed[1].split(',').some((p) => p && 'web/'.startsWith(p.trim()))) {
-                throw new Error(`the lane still exempts web/ from the forbidden scan: --allowed '${allowed[1]}'`);
-            }
-            // (T1063) the battery and the lane must agree on the allowed doc too,
+            // The battery and the lane must agree on the exact allowed list,
             // or the rehearsal certifies a tarball the lane would refuse.
-            if (!allowed || allowed[1] !== ALLOWED_DOC) {
-                throw new Error(`--allowed drifted: lane '${allowed ? allowed[1] : '(none)'}' != battery '${ALLOWED_DOC}'`);
+            const allowed = /--allowed\s+'([^']*)'/.exec(verifyRun);
+            if (!allowed || allowed[1] !== ALLOWED_SHIP) {
+                throw new Error(`--allowed drifted: lane '${allowed ? allowed[1] : '(none)'}' != battery '${ALLOWED_SHIP}'`);
             }
             pass(name);
         } catch (e) { flunk(name, e.message); }

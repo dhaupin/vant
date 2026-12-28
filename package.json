@@ -8,7 +8,22 @@
     "CHANGELOG.md",
     "bin/",
     "lib/",
-    "docs/security/known-gaps.md"
+    "docs/security/known-gaps.md",
+    "web/dashboard/",
+    "web/relay/",
+    "web/kit/",
+    "packs/public/",
+    "models/public/",
+    "config.example.ini",
+    "settings.example.ini",
+    "mood.example.ini",
+    ".env.example",
+    "!web/*/test",
+    "!web/*/dist",
+    "!web/*/node_modules",
+    "!web/*/.*",
+    "!web/*/tsconfig.tsbuildinfo",
+    "!models/public/*/.*"
   ],
   "bin": {
     "vant": "bin/vant.js",

@@ -169,7 +169,15 @@ async function main() {
 
     await test('the tarball ships the runtime', async () => {
         const files = tarballFiles();
-        for (const must of ['package.json', 'index.js', 'bin/vant.js', 'bin/mcp.js', 'lib/vant.js', 'lib/brain.js', 'LICENSE', 'README.md', 'CHANGELOG.md']) {
+        for (const must of [
+            'package.json', 'index.js', 'bin/vant.js', 'bin/mcp.js', 'lib/vant.js', 'lib/brain.js', 'LICENSE', 'README.md', 'CHANGELOG.md',
+            'web/dashboard/package.json', 'web/dashboard/package-lock.json', 'web/dashboard/src/main.tsx', 'web/dashboard/README.md',
+            'web/relay/package.json', 'web/relay/package-lock.json', 'web/relay/functions/lib/relay-contract.cjs',
+            'web/kit/contracts/relay-contract.js',
+            'packs/public/vant-brain/pack.json', 'packs/public/vant-relay/index.mjs',
+            'models/public/vant/identity.md', 'models/public/vant/agents/templates.json',
+            'config.example.ini', 'settings.example.ini', 'mood.example.ini', '.env.example'
+        ]) {
             assert(files.includes(must), 'tarball is missing ' + must);
         }
         assert(files.some((f) => f.startsWith('lib/')), 'no lib/ in the tarball');
@@ -181,16 +189,18 @@ async function main() {
         assert(files.length > 300, 'suspiciously small tarball: ' + files.length + ' files');
     });
 
-    await test('the tarball carries no operator data, caches, or dev lockfiles', async () => {
+    await test('the tarball carries no operator data, caches, or stray lockfiles', async () => {
         const files = tarballFiles();
         const junk = files.filter((f) =>
             /(^|\/)node_modules\//.test(f)
-            || /^models\//.test(f)
-            || /(^|\/)\.env(\.|$)/.test(f)
+            || /^models\/(?!public\/)/.test(f)
+            || /^web\/[^/]+\/(test|tests|dist|node_modules)\//.test(f)
+            || /(^|\/)\.env(?!\.example$)(\.|$)/.test(f)
+            || /(^|\/)\.npmrc$/.test(f)
             || /(^|\/)\.git(\/|$)/.test(f)
             || /\.log$/.test(f)
             || /\.tsbuildinfo$/.test(f)
-            || /(^|\/)package-lock\.json$/.test(f)
+            || (/(^|\/)package-lock\.json$/.test(f) && !/^web\/(dashboard|relay)\/package-lock\.json$/.test(f))
             || /(^|\/)config\.ini$/.test(f)
             || /(^|\/)\.DS_Store$/.test(f)
             || /\.tgz$/.test(f));
