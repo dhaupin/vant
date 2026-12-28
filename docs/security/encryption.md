@@ -176,6 +176,15 @@ A runtime secret (the crew-bus HMAC key, a signing key file) is not visible to `
 
 **What boot cannot see**, stated because a green row must not imply more: runtime-only purposes. The crew-bus HMAC secret and a signing key file are not environment variables; a caller that holds one passes it as a record to `assertKeySeparation(extra)` / `keys.audit(records)` and it is graded the same way.
 
+### Audit-head key: strict policy and legacy re-anchor migration
+
+The audit head (`.audit-head.json`) and the offsite anchor records are MACed with `VANT_AUDIT_HEAD_SECRET` when it is set. A legacy install that leaves it unset keeps the shared `VANT_TOKEN_SECRET` fallback, reported by `audit.readHead()` as `sharedKey: true` and warned by `vant doctor --security`.
+
+- **Strict policy.** `VANT_AUDIT_HEAD_REQUIRE_DEDICATED=1` or `true` refuses the shared fallback with typed `ENCRYPT_KEY_INVALID` on writes, reads and offsite publication; a missing dedicated key fails closed instead of silently falling back. `0`, `false` or unset keep today's warned legacy fallback, and any other value fails closed naming the variable. With the dedicated key present, the strict mode works end to end.
+- **Adding the key to a legacy install.** Setting `VANT_AUDIT_HEAD_SECRET` on an install whose old anchor was MACed with the token secret changes the MAC key, so the old anchor fails closed until it is re-anchored. `vant init --reanchor-audit-head` (add `--json` for machine output) loads the cwd `.env` safely, requires a valid dedicated key distinct from `VANT_TOKEN_SECRET`, verifies the ledger rows and chain, the anchor-to-ledger binding and the old token MAC (both the current and the round-78 legacy MAC order), then rewrites the local head under the dedicated key. When an offsite anchor directory is configured, every sink record is verified under the new key or the old token secret and re-MACed under the dedicated key; an unverified sink record refuses the whole migration before any local write. The migration then appends one `audit:head-reanchored` row (`from`, `to`, `seq`, `offsiteRecords`), so the head advances under the dedicated key and the trail verifies clean.
+- **Refusals and idempotence.** Re-anchoring refuses with exit `1` and changes nothing when the dedicated key is missing, malformed or equal to the token key, when the strict policy value is malformed, when the anchor is absent, forged or does not match the current ledger head, when a ledger row or chain link does not verify, or when the legacy MAC cannot be verified under a usable `VANT_TOKEN_SECRET`. Rerunning after a successful migration changes nothing and reports `alreadyMigrated: true`. No key material is printed.
+- **Limits.** Re-anchoring is an explicit operator migration, not automatic; an install without a dedicated key keeps the fallback unless the strict policy is enabled. The old token secret must remain available during migration to verify the legacy anchor, and the offsite sink files are rewritten in place (atomically per file). It does not change ledger rows or encryption posture.
+
 ## RSA
 
 | Method | Algorithm | Min Key Size |
@@ -270,7 +279,8 @@ A successful recovery appends `key:recover` to the audit chain (set id, threshol
 | Variable | Purpose |
 |----------|---------|
 | `VANT_TOKEN_SECRET` | Secret for signing auth tokens; legacy fallback for audit anchor MACs when `VANT_AUDIT_HEAD_SECRET` is unset |
-| `VANT_AUDIT_HEAD_SECRET` | Dedicated audit-head and offsite-anchor HMAC key (minimum 16 characters); unset keeps the token fallback, malformed explicit values fail closed |
+| `VANT_AUDIT_HEAD_SECRET` | Dedicated audit-head and offsite-anchor HMAC key (minimum 16 characters); unset keeps the token fallback, malformed explicit values fail closed; use `vant init --reanchor-audit-head` when adding it to a legacy install |
+| `VANT_AUDIT_HEAD_REQUIRE_DEDICATED` | Strict audit-head policy: `1`/`true` refuses the shared `VANT_TOKEN_SECRET` fallback with `ENCRYPT_KEY_INVALID`; `0`/`false`/unset keep the warned legacy fallback; malformed values fail closed |
 | `VANT_AUTH_KEY` | Canonical shared auth key for the HTTP doors |
 | `VANT_API_KEY`, `VANT_MCP_API_KEY` | Deprecated aliases for `VANT_AUTH_KEY` |
 | `VANT_MSG_ENCRYPTED` | Enable message encryption (default: true) |

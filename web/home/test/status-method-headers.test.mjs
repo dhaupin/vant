@@ -29,7 +29,10 @@ describe('status probe User-Agent', () => {
                 workflow_runs: [{ status: 'completed', conclusion: 'success', updated_at: new Date().toISOString() }],
             }), { status: 200, headers: { 'content-type': 'application/json' } })
         })
-        const result = await probeEndpoint({ url: 'https://api.github.com/repos/dhaupin/vant/actions/runs', kind: 'github-ci' })
+        const result = await probeEndpoint(
+            { url: 'https://api.github.com/repos/dhaupin/vant/actions/runs', kind: 'github-ci' },
+            { resolver: async () => ['93.184.216.34'] },
+        )
         expect(result.ok).toBe(true)
         expect(seen && seen.headers && seen.headers['User-Agent']).toBe(PROBE_USER_AGENT)
         expect(seen.headers.accept).toBe('application/vnd.github+json')

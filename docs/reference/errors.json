@@ -163,19 +163,19 @@
       "status": 500
     },
     "E_ALG_KID_MISMATCH": {
-      "status": 500
+      "status": 409
     },
     "E_ALG_KIND": {
       "status": 500
     },
     "E_ALG_NO_KEY": {
-      "status": 500
+      "status": 400
     },
     "E_ALG_REQUIRED": {
       "status": 400
     },
     "E_ALG_UNAVAILABLE": {
-      "status": 500
+      "status": 400
     },
     "E_ALG_UNKNOWN": {
       "status": 500

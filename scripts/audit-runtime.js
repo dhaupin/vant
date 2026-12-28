@@ -95,6 +95,7 @@ const ALLOW = [
     { file: 'lib/remote.js', mods: 'child_process', decision: 'ok', why: 'git transport: execFileSync with a validated argv array, plus one fixed git string at line 6' },
     { file: 'lib/branch.js', mods: 'child_process', decision: 'ok', why: 'execFileSync(\'git\', args) with a validated argv array (the injection class fixed in round 60)' },
     { file: 'lib/adapters/memstruct.js', mods: 'child_process', decision: 'ok', why: 'execFileSync(\'git\', args) to read file mtimes for the freshness cache' },
+    { file: 'lib/brain-history.js', mods: 'child_process', decision: 'ok', why: 'spawnSync git with explicit argv (no shell), fixed SSH verification config, a 10s timeout and a bounded maxBuffer for signed brain-history verification' },
     { file: 'lib/cron.js', mods: 'child_process', decision: 'ok', why: 'execFile with an argv array, a timeout, SIGKILL and a 1MB maxBuffer' },
 
     // ---- closed gap: the former shell-string git read now uses fixed argv

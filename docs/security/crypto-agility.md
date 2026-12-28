@@ -80,7 +80,24 @@ Single-algorithm records are not deprecated today. When one is, `deprecate(id)` 
 ### What this does not do (signed records)
 
 - It does not ship a post-quantum primitive. It ships the id, the fail-closed refusal and the dual-verify path, so the primitive drops in without a format change.
-- It does not convert old un-stamped ballots retroactively. Consensus ballot records now carry `alg`, `kid` and `sig` (with `signature` kept as an alias for older readers), and agora vote envelopes carry the same stamp; pre-stamp ballots with only `signature` and legacy plain-string ballots verify only inside the legacy window (see the ballot legacy policy above). The test's pending ledger is empty, so a **new** direct signing site fails the pin.
+- It does not convert old un-stamped ballots automatically. Consensus ballot records now carry `alg`, `kid` and `sig` (with `signature` kept as an alias for older readers), and agora vote envelopes carry the same stamp; pre-stamp ballots with only `signature` and legacy plain-string ballots verify only inside the legacy window (see the ballot legacy policy above). The test's pending ledger is empty, so a **new** direct signing site fails the pin. Operators migrate stored legacy consensus ballots explicitly with the inventory and re-cast tools below.
+
+### Legacy ballot re-cast (T1197-VANT-GHH1B)
+
+Stored legacy ballots (bare strings and pre-stamp objects with no `alg`) have an explicit operator migration path, usable before or after the legacy window closes:
+
+```bash
+vant consensus legacy [--json]                 # list stored legacy ballots
+vant consensus recast <topic> <agentId> [--json]
+vant consensus recast --all [--json]
+```
+
+- `consensus.legacyBallots()` (also `consensus legacy`) returns a deterministic inventory sorted by topic then agent id: `{ topic, agentId, shape: 'string' | 'pre-stamp', outcome, ts, legacyWindowOpen, verified? }`. `ts` is `null` for a bare string ballot because a bare string never carried one. A scoped topic follows the same viewer rule as `get()`/`list()` when `viewerId` is passed.
+- `consensus.recastLegacyBallot(topic, agentId)` replaces only a legacy ballot with a stamped record-alg ballot for the SAME outcome, using the owning agent's local private key. It preserves a pre-stamp ballot's original `ts` (and any `deposit`); a bare string ballot is stamped at migration time because it never stored a timestamp. The result carries `alg`, `kid`, `sig`, the `signature` compatibility alias and `verified: true`, re-derives the ledger tally/hash, emits `vote:recast`, and appends a `consensus_recast` audit row naming topic, agent, outcome, old shape, new algorithm/kid and timestamp (never signature bytes).
+- `consensus.recastLegacyBallots({ topic?, agentId? })` (also `consensus recast --all`) walks the matching inventory and returns `{ scanned, recasted, failed, results }`; one refusal never stops the remaining ballots. CLI exit codes: `0` all attempted re-casts succeeded (or nothing to do), `1` a re-cast was refused, `2` usage or unknown flag.
+- **The window still governs acceptance, not migration.** Re-cast is allowed after the legacy window closes because it writes a new stamped ballot; tally and verify keep refusing any legacy ballot that has not been re-cast. `allowLegacy: false` callers still refuse un-migrated records.
+- **Refusals never mutate the ledger:** unknown topic or agent (`E_NOT_FOUND`), an already-stamped ballot (`CONFLICT`), no enrolled public key or no enrolled-and-local keypair (`E_ALG_NO_KEY`), a local key whose kid differs from the enrolled key (`E_ALG_KID_MISMATCH`), an invalid legacy outcome (`E_VAF_OUTCOME`), or a new stamp that fails verification (`E_BAD_SIGNATURE`). The path never calls `agentKeys.ensure()`, so it cannot invent an identity for an unenrolled principal or overwrite a mismatched local key.
+- **Named limits:** re-cast needs both the enrolled public key and the matching local private key on the migrating node; a bare string ballot gets migration time as its `ts`; the ledger stores one ballot per agent per topic, so a legacy ballot already replaced by a newer vote cannot be recovered. Agora vote envelopes that were refused at the door and never stored in a consensus ledger cannot be migrated locally - the sender casts a new stamped ballot (`agoraSync.vote` already seals through record-alg).
 - It does not sign encrypted records. Their tag already covers the ciphertext, and `lib/encrypt.js` names its AEAD in the header (above).
 
 ## What this does not do
@@ -109,6 +126,6 @@ The discrimination limit, stated plainly: the tagged-write pins fail on the tree
 - every direct signing site routes through `lib/record-alg.js` (pending ledger empty), including consensus ballots and agora votes, and a stale entry fails (G9);
 - `ml-dsa-65` refuses as unavailable (G10), and a hybrid record verifies only when both halves verify - a missing or forged second half is refused (G11);
 - a round manifest carries `alg` + `kid` and refuses both a stripped stamp and an unknown algorithm (A12);
-- consensus ballots and agora votes carry `alg` + `kid` + `sig`, verify through record-alg, refuse unknown algorithms, wrong key ids and stripped stamps, and keep legacy un-stamped ballots valid only inside the window; R10-R14 close the residual: closed-window merge/tally/get/verify drop and report legacy string and un-enrolled pre-stamp ballots, `allowLegacy: false` refuses them inside the open window, legacy agora envelopes follow the same rule, and explicit legacy HMAC signing cannot mint outside the window (`tests/known-gap-record-alg-ballots.test.js`).
+- consensus ballots and agora votes carry `alg` + `kid` + `sig`, verify through record-alg, refuse unknown algorithms, wrong key ids and stripped stamps, and keep legacy un-stamped ballots valid only inside the window; R10-R14 close the residual: closed-window merge/tally/get/verify drop and report legacy string and un-enrolled pre-stamp ballots, `allowLegacy: false` refuses them inside the open window, legacy agora envelopes follow the same rule, and explicit legacy HMAC signing cannot mint outside the window (`tests/known-gap-record-alg-ballots.test.js`); M1-M7 pin the inventory and re-cast migration, closed-window verification after re-cast, refusals that leave the ledger unchanged, fresh-process hydrate/merge, and CLI exit codes (`tests/known-gap-ballot-recast.test.js`).
 
 Discrimination, measured: on the tree before this change the suite cannot load `lib/record-alg.js` at all, and every producer pin (G7, G8) fails because the row carries no `alg`. The stamp-stripping pins (G2, G4) are the ones that grade an attack the earlier tree could not express: it had no field to downgrade.

@@ -66,6 +66,9 @@ const BASELINE_UNREACHED = [
     'lib/audit-report.js',
     'lib/boost.js',
     'lib/brain-checksums.js',
+    // T1198: signed brain-history gate; no shipped pack attacks git history
+    // rewrite yet, and the gate is pinned by tests/known-gap-brain-history.test.js.
+    'lib/brain-history.js',
     'lib/brain-import.js',
     'lib/bulkhead.js',
     // T1050: a pure argv classifier (no I/O, no records) - the pins that grade it

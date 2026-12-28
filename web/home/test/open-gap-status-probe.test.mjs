@@ -95,7 +95,10 @@ describe('status probe bounded body', () => {
         })
         globalThis.fetch = vi.fn(async () => res)
 
-        const result = await probeEndpoint({ url: 'https://api.github.com/ci', kind: 'github-ci' })
+        const result = await probeEndpoint(
+            { url: 'https://api.github.com/ci', kind: 'github-ci' },
+            { resolver: async () => ['93.184.216.34'] },
+        )
         expect(result.ok).toBe(true)
         expect(result.state).toBe('up')
     })

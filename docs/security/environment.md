@@ -137,7 +137,8 @@ This table lists the variables operators use most. The full declared registry is
 | Variable | Purpose |
 |----------|---------|
 | `VANT_TOKEN_SECRET` | Secret for signing auth tokens; also the legacy fallback for audit head MACs when `VANT_AUDIT_HEAD_SECRET` is unset |
-| `VANT_AUDIT_HEAD_SECRET` | Dedicated HMAC-SHA-256 key (minimum 16 characters) for the local audit head and offsite anchor; an explicit malformed or short value fails closed with `ENCRYPT_KEY_INVALID`, while unset keeps the legacy `VANT_TOKEN_SECRET` fallback reported by doctor as shared |
+| `VANT_AUDIT_HEAD_SECRET` | Dedicated HMAC-SHA-256 key (minimum 16 characters) for the local audit head and offsite anchor; an explicit malformed or short value fails closed with `ENCRYPT_KEY_INVALID`, while unset keeps the legacy `VANT_TOKEN_SECRET` fallback reported by doctor as shared; use `vant init --reanchor-audit-head` when adding it to a legacy install |
+| `VANT_AUDIT_HEAD_REQUIRE_DEDICATED` | Strict audit-head policy: `1` or `true` refuses the shared `VANT_TOKEN_SECRET` fallback with `ENCRYPT_KEY_INVALID` on writes, reads and offsite publication; `0`, `false`, or unset keeps the warned legacy fallback; malformed values fail closed |
 | `VANT_STORAGE_KEY` | Key for at-rest storage and brain encryption |
 | `VANT_STORAGE_ENCRYPT` | At-rest encryption for storage and brain files: `1` or `true` enables the lazy posture, `required` enables encryption and refuses boot without `VANT_STORAGE_KEY`, `0`/`false`/unset keeps plaintext. Fresh `vant init` writes `required` to `.env`; legacy/no-`.env` installs stay plaintext; malformed values fail closed with `CONFIG_INVALID` |
 | `VANT_MSG_ENCRYPTED` | Message encryption (default on) |
@@ -150,6 +151,7 @@ This table lists the variables operators use most. The full declared registry is
 | `VANT_GUESTS_MAX_RESPONSE_BYTES` | Guest response cap in bytes (default 262144; 0 disables) |
 | `VANT_GUESTS_MAX` | Maximum guest identities in the ledger (default 100) |
 | `VANT_CREW_SIGNATURES` | Mesh envelope signature posture: `required` (default), `auto`, or `legacy` |
+| `VANT_MEMORY_REQUIRE_EXPECT_REV` | Opt-in strict memory write policy: `1` or `true` refuses unchecked `learn()`, `state()` and `forget()` writes without `expectRev` with `MEMORY_INPUT_INVALID`; `0`, `false`, or unset keeps last-wins writes; malformed values fail closed |
 
 ### Model provenance
 
@@ -176,9 +178,21 @@ A caller or `VANT_MODEL_*` declaration on an audit row is self-attested. A gatew
 | `VANT_DEPSTRUCT_TRUST_ROOT_PREVIOUS` | Path to the previous pinned trust root during staged rollover; both files must parse strictly and both pin sets apply until removed |
 | `VANT_DEPSTRUCT_REGISTRY_KEYS` | JSON object (or array of `{keyid, key}` entries) mapping npm registry key ids to PEM or base64 DER SPKI public keys for ECDSA P-256 SHA-256 verification of `dist.signatures` |
 | `VANT_DEPSTRUCT_TUF_ROOT` | Path to pinned TUF root metadata JSON; verifies Ed25519 threshold signatures over canonical `signed` metadata and expiry during `--provenance-check`, and validates any `timestamp`/`snapshot`/`targets` roles the update metadata uses; malformed input exits `2`, verification failure exits `1` |
-| `VANT_DEPSTRUCT_TUF_ROOT_PREVIOUS` | Optional path to the previous pinned TUF root metadata for staged rollover; requires strictly increasing version and both old and new root thresholds; remote TUF network fetching remains absent |
+| `VANT_DEPSTRUCT_TUF_ROOT_PREVIOUS` | Optional path to the previous pinned TUF root metadata for staged rollover; requires strictly increasing version and both old and new root thresholds |
 | `VANT_DEPSTRUCT_TUF_TIMESTAMP`, `VANT_DEPSTRUCT_TUF_SNAPSHOT`, `VANT_DEPSTRUCT_TUF_TARGETS` | Paths to pinned local TUF timestamp/snapshot/targets metadata JSON (all three required together with `VANT_DEPSTRUCT_TUF_ROOT`); each verifies its root role threshold and expiry and the chain binds exact version, hash and length; malformed input exits `2`, verification failure exits `1` |
 | `VANT_DEPSTRUCT_TUF_STATE` | Path to a persisted TUF version-floor JSON state file updated atomically only after verification passes; a root/timestamp/snapshot/targets version below the stored floor refuses with exit `1`, malformed state exits `2` |
+| `VANT_DEPSTRUCT_TUF_MIRROR` | Explicit HTTPS base URL (HTTP only on loopback for local tests) from which `--provenance-check` fetches `timestamp.json`, `snapshot.json` and `targets.json` under the pinned root; mutually exclusive with the local metadata paths; redirects, credentials, query strings, fragments, non-loopback HTTP, private/link-local IP literals, responses over 1 MiB and timeouts refuse with exit `2`; the mirror never supplies or rotates the root |
+| `VANT_DEPSTRUCT_TUF_MIRROR_TIMEOUT_MS` | Per-request timeout in milliseconds for remote TUF metadata fetches (default 10000; accepted range 100-60000); malformed or out-of-range values exit `2` |
+
+### Signed brain history
+
+`lib/brain-history.js` adds an opt-in second write gate between git and the runtime: it verifies that commits touching `models/` carry a git signature from a signer in a pinned SSH `allowed_signers` file. When `VANT_BRAIN_HISTORY_REQUIRED=1`, both boot doors verify history before state moves and refuse an unsigned, forged or untrusted commit. `vant doctor --security` reports a `brain-history` row (`ok` verified, `warn` unconfigured, `fail` failed or malformed). The gate is off by default; branch protection still controls who can push or rewrite history.
+
+| Variable | Purpose |
+|----------|---------|
+| `VANT_BRAIN_HISTORY_REQUIRED` | Opt-in strict history gate: `1` or `true` refuses boot before state moves unless every commit in range touching `models/` is signed by a pinned signer; `0`, `false`, or unset leaves the gate off; malformed values fail closed |
+| `VANT_BRAIN_TRUSTED_SIGNERS` | Path to a regular non-symlink SSH `allowed_signers` file naming trusted commit signers; required when the strict gate is enabled |
+| `VANT_BRAIN_HISTORY_BASE` | Optional git revision for the verified range (`base..HEAD`); unset verifies all commits on `HEAD` touching `models/`, up to the 500-commit cap which fails closed when exceeded |
 
 ## Limitations
 

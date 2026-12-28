@@ -238,6 +238,14 @@
         "why": "Brain checksum manifest generation and tamper verification are covered by brain checksum pins Pinned by tests/brain-checksums.test.js"
       }
     },
+    "lib/brain-history.js": {
+      "class": "crypto",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-28",
+        "why": "Signed brain history verification checks commits touching models/ against a pinned SSH allowed-signers file with bounded git calls and a 500-commit cap; no shipped pack attacks git history rewrite yet, and that gate is pinned by tests/known-gap-brain-history.test.js and tests/doctor-security.test.js"
+      }
+    },
     "lib/brain-import.js": {
       "class": "storage",
       "noRow": {

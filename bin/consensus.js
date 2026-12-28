@@ -8,24 +8,45 @@
  *   vant consensus propose <data>  # Propose value
  *   vant consensus vote <id> <yay|nay>  # Vote on proposal
  *   vant consensus leaders          # Show current leaders
+ *   vant consensus legacy [--json]  # List stored legacy (un-stamped) ballots
+ *   vant consensus recast <topic> <agentId> | --all [--json]
  */
 
 // A token that starts with `-` is a FLAG, never a value (T1050):
 // `vant <verb> --typo` used to write garbage into a durable record.
-const _pos = require('../lib/cli-args').positionals;
+const _cliArgs = require('../lib/cli-args');
+const _pos = _cliArgs.positionals;
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'status';
+
+function parseSubFlags(argv, allowed) {
+    const flags = new Set();
+    const values = [];
+    for (const token of argv) {
+        if (_cliArgs.isFlag(token)) {
+            const name = token.includes('=') ? token.slice(0, token.indexOf('=')) : token;
+            if (!allowed.has(name)) return { error: 'unknown flag: ' + token };
+            flags.add(name);
+        } else {
+            values.push(token);
+        }
+    }
+    return { flags, values };
+}
 
 if (subcmd === '-h' || subcmd === '--help') {
     console.log(`
 Vant Consensus CLI - Consensus mechanisms
 
 Usage:
-  vant consensus status              Show consensus status
-  vant consensus propose <data>    Propose a value
-  vant consensus vote <id> <vote>   Vote on proposal (yay/nay)
-  vant consensus leaders            Show current leaders
-  vant consensus history            Show consensus history
+  vant consensus status                        Show consensus status
+  vant consensus propose <data>              Propose a value
+  vant consensus vote <id> <vote>             Vote on proposal (yay/nay)
+  vant consensus leaders                      Show current leaders
+  vant consensus history                      Show consensus history
+  vant consensus legacy [--json]              List stored legacy (un-stamped) ballots
+  vant consensus recast <topic> <agentId>     Re-cast one legacy ballot under the enrolled key
+  vant consensus recast --all [--json]        Re-cast every stored legacy ballot
 `);
     process.exit(0);
 }
@@ -64,10 +85,83 @@ async function run() {
     } else if (subcmd === 'history' || subcmd === 'log') {
         const list = await consensus.list();
         console.log('Consensus history:', list.length, 'proposals');
+    } else if (subcmd === 'legacy' || subcmd === 'legacy-ballots') {
+        const parsed = parseSubFlags(args.slice(1), new Set(['--json', '-h', '--help']));
+        if (parsed.error) {
+            console.error('vant consensus legacy: ' + parsed.error);
+            process.exit(2);
+        }
+        if (parsed.flags.has('-h') || parsed.flags.has('--help')) {
+            console.log('Usage: vant consensus legacy [--json]');
+            return;
+        }
+        if (parsed.values.length > 0) {
+            console.error('vant consensus legacy takes no positional arguments');
+            process.exit(2);
+        }
+        const list = consensus.legacyBallots();
+        if (parsed.flags.has('--json')) {
+            console.log(JSON.stringify(list, null, 2));
+            return;
+        }
+        if (list.length === 0) {
+            console.log('No legacy consensus ballots.');
+            return;
+        }
+        console.log('Legacy consensus ballots (' + list.length + '):');
+        for (const row of list) {
+            console.log('  ' + row.topic + '  ' + row.agentId + '  ' + row.shape
+                + '  outcome=' + JSON.stringify(row.outcome)
+                + '  window=' + (row.legacyWindowOpen ? 'open' : 'closed'));
+        }
+    } else if (subcmd === 'recast') {
+        const parsed = parseSubFlags(args.slice(1), new Set(['--json', '--all', '-h', '--help']));
+        if (parsed.error) {
+            console.error('vant consensus recast: ' + parsed.error);
+            process.exit(2);
+        }
+        if (parsed.flags.has('-h') || parsed.flags.has('--help')) {
+            console.log('Usage: vant consensus recast <topic> <agentId> | --all [--json]');
+            return;
+        }
+        const asJson = parsed.flags.has('--json');
+        if (parsed.flags.has('--all')) {
+            if (parsed.values.length > 0) {
+                console.error('vant consensus recast --all takes no topic or agent arguments');
+                process.exit(2);
+            }
+            const report = await consensus.recastLegacyBallots();
+            if (asJson) {
+                console.log(JSON.stringify(report, null, 2));
+            } else {
+                if (report.scanned === 0) console.log('No legacy consensus ballots.');
+                for (const row of report.results) {
+                    if (row.recast) console.log('  re-cast ' + row.topic + '  ' + row.agentId + '  ' + row.fromShape + ' -> ' + row.alg + ' (' + row.kid + ')');
+                    else console.error('  refused ' + row.topic + '  ' + row.agentId + ': ' + (row.code || 'ERROR') + ' ' + (row.error || ''));
+                }
+                if (report.scanned > 0) console.log('Re-cast ' + report.recasted + ' of ' + report.scanned + ' ballot(s); failed ' + report.failed + '.');
+            }
+            process.exit(report.failed > 0 ? 1 : 0);
+        }
+        if (parsed.values.length !== 2) {
+            console.error('Usage: vant consensus recast <topic> <agentId> | --all [--json]');
+            process.exit(2);
+        }
+        const result = await consensus.recastLegacyBallot(parsed.values[0], parsed.values[1]);
+        if (asJson) {
+            console.log(JSON.stringify(result, null, 2));
+        } else if (result && result.recast) {
+            console.log('Re-cast ballot for ' + result.agentId + ' on ' + result.topic
+                + ' (' + result.fromShape + ' -> ' + result.alg + ' ' + result.kid + ')');
+        } else {
+            console.error('recast refused (' + ((result && result.code) || 'ERROR') + '): '
+                + ((result && result.error) || 'unknown error'));
+        }
+        process.exit(result && result.recast ? 0 : 1);
     } else {
         console.log('Usage: vant consensus <command>');
         process.exit(2);
     }
 }
 
-run().catch(console.error);
+run().catch((e) => { console.error(e); process.exitCode = 1; });

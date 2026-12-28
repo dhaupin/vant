@@ -60,6 +60,8 @@ function healthyFacts() {
         uncapped: {},
         // (round 350, T1072) the mesh posture: strict, and no peers to accept
         crew: { mode: 'required', peers: 0 },
+        // (T1198-VANT-1FZZ5) signed brain history configured and verified
+        brainHistory: { ok: true, configured: true, required: true, checked: 3 },
         knownGaps: { present: true, rows: 12 }
     };
 }
@@ -76,8 +78,8 @@ console.log('\n\ud83e\ude7a DOCTOR --SECURITY PINS\n');
 
 // ------------------------------------------------------------ the catalogue ---
 
-pin('D1 the catalogue is 12 checks, each with a unique id, a severity and what it reads', () => {
-    assert.strictEqual(doctor.CHECKS.length, 12, 'CHECKS.length: ' + doctor.CHECKS.length);
+pin('D1 the catalogue is 13 checks, each with a unique id, a severity and what it reads', () => {
+    assert.strictEqual(doctor.CHECKS.length, 13, 'CHECKS.length: ' + doctor.CHECKS.length);
     const ids = doctor.CHECKS.map((c) => c.id);
     assert.deepStrictEqual([...new Set(ids)], ids, 'duplicate check id');
     for (const c of doctor.CHECKS) {
@@ -243,10 +245,11 @@ pin('D16 an unreadable input is unknown, and unknown is NEVER ok', () => {
     delete f.uncapped;
     delete f.knownGaps;
     delete f.crew;
+    delete f.brainHistory;
     const rows = doctor.evaluate(f);
     const unknowns = rows.filter((r) => r.status === 'unknown').map((r) => r.id);
     assert.deepStrictEqual(unknowns.sort(), [
-        'audit-chain', 'auth-door', 'crew-signatures', 'known-gaps-page', 'rest-bind-exposure',
+        'audit-chain', 'auth-door', 'brain-history', 'crew-signatures', 'known-gaps-page', 'rest-bind-exposure',
         'rest-plaintext', 'sandbox-posture', 'uncapped-surfaces'
     ].sort());
     const s = doctor.summarise(rows);
@@ -353,7 +356,7 @@ pin('D20 a path that is a directory is not a secret file (statSync says so)', ()
 pin('D21 run() on THIS tree answers the documented shape and a real verdict', () => {
     const report = doctor.run();
     assert.strictEqual(report.schema, 'vant.doctor-security/1');
-    assert.strictEqual(report.total, 12);
+    assert.strictEqual(report.total, 13);
     assert.ok(['ok', 'warn', 'unknown', 'fail'].includes(report.status));
     assert.strictEqual(report.exitCode,
         report.status === 'fail' ? 1 : (report.status === 'unknown' ? 2 : 0),
