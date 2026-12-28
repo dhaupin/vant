@@ -54,6 +54,8 @@ The same law applies to a record that carries a signature. A signed record names
 | Crew envelope | `lib/crew-bus.js` | `unknown-alg` (the envelope is not dispatched) |
 | Traveler landing row | `lib/traveler.js` | the row is counted `badSignature` |
 | Team roster | `lib/team-snapshot.js` | `unknown-alg` (the roster is not adopted) |
+| Consensus ballot | `lib/consensus.js` | refused with `E_BAD_SIGNATURE` (ballot is not recorded) |
+| Agora vote | `lib/agora-sync.js` | refused with `E_BAD_SIGNATURE` (owner drops the ballot) |
 
 `lib/record-alg.js` owns the registry and the dispatch. `seal(principal, body)` returns `{ alg, kid, sig }`, and `verifySealed({ record, body, pem })` answers on the record's own `alg`:
 
@@ -74,7 +76,7 @@ Single-algorithm records are not deprecated today. When one is, `deprecate(id)` 
 ### What this does not do (signed records)
 
 - It does not ship a post-quantum primitive. It ships the id, the fail-closed refusal and the dual-verify path, so the primitive drops in without a format change.
-- It does not convert consensus ballots or agora votes. Those two call sites are named in the test's pending ledger, with the reason, and the ledger fails if a **new** direct signing site appears. Their stamp lands with the lane that owns those files (`#533`).
+- It does not convert old un-stamped ballots retroactively. Consensus ballot records now carry `alg`, `kid` and `sig` (with `signature` kept as an alias for older readers), and agora vote envelopes carry the same stamp; pre-stamp ballots with only `signature` verify only inside the legacy window. The test's pending ledger is empty, so a **new** direct signing site fails the pin.
 - It does not sign encrypted records. Their tag already covers the ciphertext, and `lib/encrypt.js` names its AEAD in the header (above).
 
 ## What this does not do
@@ -100,8 +102,9 @@ The discrimination limit, stated plainly: the tagged-write pins fail on the tree
 - the registry names each algorithm and its kind (G1), a seal carries `alg` + `kid` and both are covered by the signature (G2), a wrong pinned key is `E_ALG_KID_MISMATCH` (G3);
 - an unknown name refuses and is never checked as ed25519 (G4), the legacy window opens and closes on its date and refuses an unparseable one (G5), a deprecated name verifies only inside the window and is never minted after it (G6);
 - a team roster and a traveler landing row carry the stamp, and an unknown name is refused on both (G7, G8);
-- every direct signing site routes through `lib/record-alg.js`, or is named in the pending ledger with its reason, and a stale entry fails (G9);
+- every direct signing site routes through `lib/record-alg.js` (pending ledger empty), including consensus ballots and agora votes, and a stale entry fails (G9);
 - `ml-dsa-65` refuses as unavailable (G10), and a hybrid record verifies only when both halves verify - a missing or forged second half is refused (G11);
-- a round manifest carries `alg` + `kid` and refuses both a stripped stamp and an unknown algorithm (A12).
+- a round manifest carries `alg` + `kid` and refuses both a stripped stamp and an unknown algorithm (A12);
+- consensus ballots and agora votes carry `alg` + `kid` + `sig`, verify through record-alg, refuse unknown algorithms, wrong key ids and stripped stamps, and keep legacy un-stamped ballots valid only inside the window (`tests/known-gap-record-alg-ballots.test.js`).
 
 Discrimination, measured: on the tree before this change the suite cannot load `lib/record-alg.js` at all, and every producer pin (G7, G8) fails because the row carries no `alg`. The stamp-stripping pins (G2, G4) are the ones that grade an attack the earlier tree could not express: it had no field to downgrade.

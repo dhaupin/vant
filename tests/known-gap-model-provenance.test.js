@@ -43,6 +43,14 @@
  *       closed typed or answer false, never throw
  *   G20 VANT_MODEL_GATEWAY_REQUIRED requires responseSha256 for both HMAC and
  *       Ed25519 gateway attestations while default policy keeps legacy untied
+ *   G21 provider-signed responses verify Ed25519 bytes with mandatory
+ *       responseSha256 and pinned VANT_MODEL_PROVIDER_PUBLIC_KEYS
+ *   G22 provider key rotation, kid pinning, wrong keys and malformed keyrings
+ *       fail closed
+ *   G23 tampered/missing provider response binding, bad signatures, hostile
+ *       inputs and strict policy accept verified provider-signed rows
+ *   G24 provider-signed provenance observes, pins, audits and avoids false
+ *       response-digest drift
  *
  * Run: node tests/known-gap-model-provenance.test.js
  */
@@ -73,7 +81,7 @@ function pin(name, fn) {
     }
 }
 
-const ENV_KEYS = ['VANT_MODEL_GATEWAY_KEY', 'VANT_MODEL_GATEWAY_KID', 'VANT_MODEL_GATEWAY_KEYS', 'VANT_MODEL_GATEWAY_PUBLIC_KEYS', 'VANT_MODEL_GATEWAY_REQUIRED', 'VANT_MODEL_PROVIDER', 'VANT_MODEL', 'VANT_MODEL_VERSION', 'VANT_PROMPT_TEMPLATE_ID'];
+const ENV_KEYS = ['VANT_MODEL_GATEWAY_KEY', 'VANT_MODEL_GATEWAY_KID', 'VANT_MODEL_GATEWAY_KEYS', 'VANT_MODEL_GATEWAY_PUBLIC_KEYS', 'VANT_MODEL_GATEWAY_REQUIRED', 'VANT_MODEL_PROVIDER_PUBLIC_KEYS', 'VANT_MODEL_PROVIDER_KID', 'VANT_MODEL_PROVIDER', 'VANT_MODEL', 'VANT_MODEL_VERSION', 'VANT_PROMPT_TEMPLATE_ID'];
 const savedEnv = {};
 for (const k of ENV_KEYS) savedEnv[k] = process.env[k];
 function clearEnv() {
@@ -129,6 +137,29 @@ function makeEdGateway(payload, opts = {}) {
     const att = { alg: 'ed25519', signature: sig };
     if (opts.noKid !== true) att.kid = opts.kid === undefined ? 'ed-1' : opts.kid;
     return Object.assign({}, fields, { source: 'gateway', attestation: att });
+}
+const PROV_KEYS = {
+    'prov-1': crypto.generateKeyPairSync('ed25519'),
+    'prov-2': crypto.generateKeyPairSync('ed25519')
+};
+const PROV_BASE = {
+    provider: 'provider-sign-vendor',
+    model: 'provider-model',
+    modelVersion: '2026-03-01',
+    promptTemplateId: 'vant.decision.v1'
+};
+function makeProvider(payload, opts = {}) {
+    const fields = Object.assign({}, PROV_BASE, payload);
+    if (fields.responseSha256 === undefined) fields.responseSha256 = provenance.responseDigest('provider response');
+    const bytes = provenance.providerAttestationBytes(fields);
+    const keyPair = opts.keyPair || PROV_KEYS['prov-1'];
+    const sig = opts.signature || crypto.sign(null, Buffer.from(bytes, 'utf8'), keyPair.privateKey).toString('base64');
+    const att = { alg: opts.alg || 'ed25519', signature: sig };
+    if (opts.noKid !== true) att.kid = opts.kid === undefined ? 'prov-1' : opts.kid;
+    return Object.assign({}, fields, { source: 'provider', attestation: att });
+}
+function setProviderRing(keys) {
+    process.env.VANT_MODEL_PROVIDER_PUBLIC_KEYS = JSON.stringify(keys);
 }
 function expectInvalid(fn, label) {
     let err = null;
@@ -653,6 +684,196 @@ pin('G20 strict policy requires response binding for HMAC and Ed25519 gateway at
     }
 });
 
+pin('G21 provider-signed responses verify Ed25519 bytes with mandatory responseSha256', () => {
+    const digest = provenance.responseDigest('provider response body');
+    const canonical = provenance.providerAttestationBytes({
+        provider: '  provider-sign-vendor  ', model: 'provider-model', modelVersion: '2026-03-01',
+        promptTemplateId: 'vant.decision.v1', responseSha256: digest
+    });
+    assert.strictEqual(canonical,
+        '{"model":"provider-model","modelVersion":"2026-03-01","promptTemplateId":"vant.decision.v1","provider":"provider-sign-vendor","responseSha256":"' + digest + '","source":"provider"}',
+        'provider canonical bytes drifted: ' + canonical);
+    expectInvalid(() => provenance.providerAttestationBytes({ provider: 'p', model: 'm' }), 'provider bytes without responseSha256');
+    setProviderRing({ 'prov-1': edRawPublicB64(PROV_KEYS['prov-1']) });
+    delete process.env.VANT_MODEL_PROVIDER_KID;
+    try {
+        const input = makeProvider({ provider: 'provider-signed-vendor', modelVersion: '2026-03-01', responseSha256: digest });
+        const out = provenance.normalize(input);
+        assert.strictEqual(out.source, 'provider', 'source is ' + out.source);
+        assert.strictEqual(out.attested, true, 'provider provenance is not attested: ' + JSON.stringify(out));
+        assert.strictEqual(out.responseSha256, digest, 'provider row lost responseSha256');
+        assert.strictEqual(out.attestation.alg, 'ed25519');
+        assert.strictEqual(out.attestation.kid, 'prov-1');
+        assert.strictEqual(out.attestation.signature, input.attestation.signature, 'provider signature bytes changed');
+        assert.strictEqual(provenance.verifyAttestation(input), true, 'provider attestation did not verify');
+        assert.strictEqual(provenance.verifyAttestation(input, { providerPublicKey: PROV_KEYS['prov-1'].publicKey }), true);
+        assert.strictEqual(provenance.verifyAttestation(input, { providerPublicKey: edRawPublicB64(PROV_KEYS['prov-1']) }), true);
+        assert.strictEqual(provenance.verifyAttestation(input, { providerPublicKeys: { 'prov-1': edPublicPem(PROV_KEYS['prov-1']) } }), true);
+    } finally {
+        delete process.env.VANT_MODEL_PROVIDER_PUBLIC_KEYS;
+        delete process.env.VANT_MODEL_PROVIDER_KID;
+    }
+});
+
+pin('G22 provider key rotation, kid pinning, wrong keys and malformed keyrings fail closed', () => {
+    setProviderRing({
+        'prov-1': edRawPublicB64(PROV_KEYS['prov-1']),
+        'prov-2': edPublicPem(PROV_KEYS['prov-2'])
+    });
+    delete process.env.VANT_MODEL_PROVIDER_KID;
+    try {
+        const p1 = makeProvider({ provider: 'provider-rot-vendor' });
+        const p2 = makeProvider({ provider: 'provider-rot-vendor' }, { keyPair: PROV_KEYS['prov-2'], kid: 'prov-2' });
+        assert.strictEqual(provenance.normalize(p1).attestation.kid, 'prov-1');
+        assert.strictEqual(provenance.normalize(p2).attestation.kid, 'prov-2');
+        assert.strictEqual(provenance.verifyAttestation(p1), true, 'ring did not verify prov-1');
+        assert.strictEqual(provenance.verifyAttestation(p2), true, 'PEM ring key did not verify prov-2');
+        const wrongKey = makeProvider({ provider: 'provider-rot-vendor' }, { keyPair: PROV_KEYS['prov-2'], kid: 'prov-1' });
+        expectInvalid(() => provenance.normalize(wrongKey), 'provider wrong key for kid');
+        assert.strictEqual(provenance.verifyAttestation(wrongKey), false);
+        const unknown = makeProvider({ provider: 'provider-rot-vendor' }, { kid: 'prov-9' });
+        const unknownErr = expectInvalid(() => provenance.normalize(unknown), 'provider unknown kid');
+        assert(/VANT_MODEL_PROVIDER_PUBLIC_KEYS/.test(unknownErr.message), 'unknown provider kid refusal does not name the env: ' + unknownErr.message);
+        assert.strictEqual(provenance.verifyAttestation(unknown), false);
+        const noKid = makeProvider({ provider: 'provider-rot-vendor' }, { noKid: true });
+        expectInvalid(() => provenance.normalize(noKid), 'provider missing kid under ring');
+        assert.strictEqual(provenance.verifyAttestation(noKid), false);
+        process.env.VANT_MODEL_PROVIDER_KID = 'prov-1';
+        expectInvalid(() => provenance.normalize(p2), 'provider pinned kid mismatch');
+        assert.strictEqual(provenance.verifyAttestation(p2), false, 'pinned provider KID accepted another kid');
+        assert.strictEqual(provenance.normalize(p1).attestation.kid, 'prov-1');
+        delete process.env.VANT_MODEL_PROVIDER_KID;
+        const badSig = makeProvider({ provider: 'provider-rot-vendor' }, { signature: Buffer.alloc(64, 2).toString('base64') });
+        expectInvalid(() => provenance.normalize(badSig), 'provider bad signature');
+        assert.strictEqual(provenance.verifyAttestation(badSig), false);
+        const tampered = Object.assign({}, p1, { model: 'other-model' });
+        expectInvalid(() => provenance.normalize(tampered), 'provider field tamper');
+        assert.strictEqual(provenance.verifyAttestation(tampered), false);
+        delete process.env.VANT_MODEL_PROVIDER_PUBLIC_KEYS;
+        assert.strictEqual(provenance.verifyAttestation(p1, { providerPublicKey: PROV_KEYS['prov-1'].publicKey, providerKid: 'prov-1' }), true);
+        assert.strictEqual(provenance.verifyAttestation(p1, { providerPublicKey: PROV_KEYS['prov-1'].publicKey, providerKid: 'prov-2' }), false);
+    } finally {
+        delete process.env.VANT_MODEL_PROVIDER_PUBLIC_KEYS;
+        delete process.env.VANT_MODEL_PROVIDER_KID;
+    }
+});
+
+pin('G23 tampered/missing provider response binding, bad keys and strict policy fail closed', () => {
+    setProviderRing({ 'prov-1': edRawPublicB64(PROV_KEYS['prov-1']) });
+    delete process.env.VANT_MODEL_PROVIDER_KID;
+    try {
+        const digest = provenance.responseDigest('provider strict response');
+        const other = provenance.responseDigest('provider other response');
+        const valid = makeProvider({ provider: 'provider-refuse-vendor', responseSha256: digest });
+        const tampered = Object.assign({}, valid, { modelVersion: '2099-01-01' });
+        expectInvalid(() => provenance.normalize(tampered), 'provider version tamper');
+        assert.strictEqual(provenance.verifyAttestation(tampered), false);
+        const tamperedResponse = Object.assign({}, valid, { responseSha256: other });
+        expectInvalid(() => provenance.normalize(tamperedResponse), 'provider responseSha256 tamper');
+        assert.strictEqual(provenance.verifyAttestation(tamperedResponse), false);
+        const noResponse = Object.assign({}, valid);
+        delete noResponse.responseSha256;
+        const noResponseErr = expectInvalid(() => provenance.normalize(noResponse), 'provider without responseSha256');
+        assert(/responseSha256/.test(noResponseErr.message), 'missing provider response refusal does not name responseSha256: ' + noResponseErr.message);
+        assert.strictEqual(provenance.verifyAttestation(noResponse), false);
+        for (const bad of [digest.toUpperCase(), 'a'.repeat(63), 'g'.repeat(64), null, 42, {}]) {
+            const input = Object.assign({}, valid, { responseSha256: bad });
+            expectInvalid(() => provenance.normalize(input), 'malformed provider responseSha256 ' + JSON.stringify(bad));
+            assert.strictEqual(provenance.verifyAttestation(input), false,
+                'verifyAttestation accepted malformed provider responseSha256 ' + JSON.stringify(bad));
+        }
+        expectInvalid(() => provenance.normalize(makeProvider({ provider: 'provider-refuse-vendor' }, { alg: 'hmac-sha256' })), 'provider HMAC alg');
+        assert.strictEqual(provenance.verifyAttestation(makeProvider({ provider: 'provider-refuse-vendor' }, { alg: 'hmac-sha256' })), false);
+        expectInvalid(() => provenance.normalize(Object.assign({}, valid, { source: 'provider', attestation: [] })), 'provider array attestation');
+        expectInvalid(() => provenance.normalize(Object.assign({}, valid, { source: 'provider', attestation: undefined })), 'provider missing attestation');
+        expectInvalid(() => provenance.normalize(makeProvider({ provider: 'provider-refuse-vendor' }, { kid: 'prov\u001b1' })), 'provider control character kid');
+        const stripped = JSON.parse(JSON.stringify(valid));
+        delete stripped.attestation.alg;
+        expectInvalid(() => provenance.normalize(stripped), 'provider stripped alg');
+        assert.strictEqual(provenance.verifyAttestation(stripped), false);
+        const callerWithProviderAtt = Object.assign({}, valid, { source: 'caller' });
+        expectInvalid(() => provenance.normalize(callerWithProviderAtt), 'caller with provider attestation');
+        assert.strictEqual(provenance.verifyAttestation(callerWithProviderAtt), false);
+        expectInvalid(() => provenance.normalize({ provider: 'anthropic', model: 'm', source: 'provider', responseSha256: digest }), 'provider source without attestation');
+        expectInvalid(() => provenance.normalize({ provider: 'anthropic', model: 'm', source: 'caller', responseSha256: digest }), 'caller with provider responseSha256');
+        const ec = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' });
+        const badRings = [
+            '{', '[]', '{}', '{"prov-1":7}', '{"prov-1":""}', '{" prov-1":"x"}',
+            '{"prov\\u001b1":"x"}',
+            JSON.stringify({ 'prov-1': 'not-a-key' }),
+            JSON.stringify({ 'prov-1': Buffer.alloc(31).toString('base64') }),
+            JSON.stringify({ 'prov-1': ec.publicKey.export({ format: 'pem', type: 'spki' }) })
+        ];
+        for (const raw of badRings) {
+            process.env.VANT_MODEL_PROVIDER_PUBLIC_KEYS = raw;
+            const err = expectInvalid(() => provenance.normalize(valid), 'malformed provider keyring ' + raw.slice(0, 48));
+            assert(/VANT_MODEL_PROVIDER_PUBLIC_KEYS/.test(err.message), 'malformed provider keyring refusal does not name the env: ' + err.message);
+            assert.strictEqual(provenance.verifyAttestation(valid), false, 'verifyAttestation accepted malformed provider keyring ' + raw.slice(0, 48));
+        }
+        setProviderRing({ 'prov-1': edRawPublicB64(PROV_KEYS['prov-1']) });
+        process.env.VANT_MODEL_GATEWAY_REQUIRED = '1';
+        try {
+            assert.strictEqual(provenance.normalize(valid).attested, true, 'strict policy refused a verified provider-signed response');
+            assert.strictEqual(provenance.verifyAttestation(valid), true, 'strict verify refused a verified provider-signed response');
+            expectInvalid(() => provenance.normalize({ provider: 'anthropic', model: 'm', source: 'caller' }), 'caller under strict policy with provider keys');
+            expectInvalid(() => provenance.normalize({ provider: 'anthropic', model: 'm', source: 'declared' }), 'declared under strict policy with provider keys');
+            expectInvalid(() => provenance.normalize(noResponse), 'untied provider under strict policy');
+            assert.strictEqual(provenance.verifyAttestation(noResponse), false);
+        } finally {
+            delete process.env.VANT_MODEL_GATEWAY_REQUIRED;
+        }
+    } finally {
+        delete process.env.VANT_MODEL_PROVIDER_PUBLIC_KEYS;
+        delete process.env.VANT_MODEL_PROVIDER_KID;
+        delete process.env.VANT_MODEL_GATEWAY_REQUIRED;
+    }
+});
+
+pin('G24 provider-signed provenance observes, pins, audits and avoids false response drift', () => {
+    setProviderRing({ 'prov-1': edRawPublicB64(PROV_KEYS['prov-1']) });
+    delete process.env.VANT_MODEL_PROVIDER_KID;
+    try {
+        const digestA = provenance.responseDigest('provider pin response A');
+        const digestB = provenance.responseDigest('provider pin response B');
+        const providerName = 'provider-ed-pin-vendor';
+        const input = makeProvider({ provider: providerName, modelVersion: '2026-04-01', responseSha256: digestA });
+        const observed = provenance.observe(input);
+        assert.strictEqual(observed.pinned, true, 'provider observe did not pin first sight: ' + JSON.stringify(observed));
+        assert.strictEqual(observed.recorded, true, 'provider observe did not record: ' + JSON.stringify(observed));
+        assert.strictEqual(observed.drift, false, 'first provider sight reported drift');
+        assert.strictEqual(observed.current.source, 'provider');
+        assert.strictEqual(observed.current.responseSha256, digestA);
+        const storeA = JSON.parse(fs.readFileSync(pinsPath(), 'utf8'));
+        const pinned = storeA.pins[providerName];
+        assert(pinned && pinned.source === 'provider' && pinned.attested === true && pinned.attestation.alg === 'ed25519' && pinned.attestation.kid === 'prov-1',
+            'provider pin lost attestation metadata: ' + JSON.stringify(pinned));
+        assert(!Object.prototype.hasOwnProperty.call(pinned, 'responseSha256'),
+            'responseSha256 leaked into provider pin identity: ' + JSON.stringify(pinned));
+        const observedB = provenance.observe(makeProvider({ provider: providerName, modelVersion: '2026-04-01', responseSha256: digestB }));
+        assert.strictEqual(observedB.drift, false, 'changed provider response digest falsely drifted: ' + JSON.stringify(observedB));
+        assert.strictEqual(observedB.recorded, false, 'changed provider response digest rewrote pin: ' + JSON.stringify(observedB));
+        const before = entries().length;
+        audit.log('agent:decision', { subject: 'provider signed decision', provenance: input });
+        assert.strictEqual(entries().length, before + 1, 'provider decision row did not land one row');
+        const row = entries()[entries().length - 1];
+        assert.strictEqual(row.data.provenance.source, 'provider');
+        assert.strictEqual(row.data.provenance.attested, true);
+        assert.strictEqual(row.data.provenance.attestation.alg, 'ed25519');
+        assert.strictEqual(row.data.provenance.responseSha256, digestA);
+        const pinOut = provenance.pin(makeProvider({ provider: providerName, modelVersion: '2026-05-01', responseSha256: digestB }));
+        assert.strictEqual(pinOut.drift, true, 'provider version change did not drift');
+        assert.strictEqual(pinOut.current.source, 'provider');
+        const driftRow = entries().filter((e) => e.action === 'model:drift' && e.data && e.data.provider === providerName).pop();
+        assert(driftRow && driftRow.data.attested === true && driftRow.data.attestation.alg === 'ed25519'
+            && driftRow.data.attestation.kid === 'prov-1' && driftRow.data.responseSha256 === digestB,
+            'provider drift row lost attestation metadata: ' + JSON.stringify(driftRow && driftRow.data));
+        assert.strictEqual(audit.verify().valid, true, 'ledger does not verify after provider-signed rows');
+    } finally {
+        delete process.env.VANT_MODEL_PROVIDER_PUBLIC_KEYS;
+        delete process.env.VANT_MODEL_PROVIDER_KID;
+    }
+});
+
 pin('G14 template and model changes append drift rows naming both identities', () => {
     const before = entries().length;
     audit.log('agent:decision', {
@@ -710,6 +931,13 @@ async function runExportPin() {
         const drift = pj.drift.filter((d) => d.provider === GW_PROVIDER).pop();
         assert(drift && drift.attested === true && drift.attestation && drift.attestation.kid === 'gw-1',
             'bundle drift lost the attested marker: ' + JSON.stringify(drift));
+        assert(pj.note.indexOf('provider') !== -1, 'bundle note does not state the provider attestation limit: ' + pj.note);
+        const providerPin = pj.pins && pj.pins['provider-ed-pin-vendor'];
+        assert(providerPin && providerPin.source === 'provider' && providerPin.attested === true
+            && providerPin.attestation && providerPin.attestation.alg === 'ed25519' && providerPin.attestation.kid === 'prov-1',
+            'bundle pin lost the verified provider attestation: ' + JSON.stringify(providerPin));
+        assert(!Object.prototype.hasOwnProperty.call(providerPin, 'responseSha256'),
+            'bundle pin leaked the per-row responseSha256 into provider pin identity');
         const verified = exportBundle.verifyBundle({ dir: outName });
         assert.strictEqual(verified.ok, true, 'bundle verify failed: ' + JSON.stringify(verified).slice(0, 200));
     } finally {

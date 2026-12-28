@@ -27,7 +27,7 @@ Every parameter below was read from the code on this pass. Line numbers can move
 | Auth token signing | HMAC-SHA-256 | `lib/encrypt.js:370`, `lib/encrypt.js:393` |
 | Crew envelope signing | HMAC-SHA-256 | `lib/crew-bus.js:594` |
 | Webhook signature check | HMAC-SHA-256, timing safe | `lib/webhooks.js:538` |
-| Audit head MAC | HMAC-SHA-256 | `lib/audit.js:670` |
+| Audit head MAC | HMAC-SHA-256 | `lib/audit.js:738` |
 | Ballot and key rotation signatures | Ed25519 | `lib/agent-keys.js:211`, `lib/agent-keys.js:222` |
 | Asymmetric encryption | RSA-OAEP-SHA-256 | `lib/encrypt.js:919`, `lib/encrypt.js:941` |
 | RSA signatures | RSA with SHA-256 | `lib/encrypt.js:962` |
@@ -50,7 +50,7 @@ No proprietary or closed algorithm appears in this table. Every row is a publish
 | Password hash output | 64 bytes | `lib/encrypt.js:765` |
 | Token lifetime clamp | 1000 ms to 7 days | `lib/encrypt.js:386` |
 | Minimum RSA key size | 2048 bits | `lib/encrypt.js:905` |
-| Audit head secret floor | 16 characters | `lib/audit.js:644` |
+| Audit head secret floor | 16 characters | `lib/keys.js:69` |
 | Private key file mode | 0600 | `lib/agent-keys.js:143` |
 
 The nonce budget is per process. A restart resets the count, so an install that pins a salt should rotate the salt on a schedule. `docs/security/encryption.md` states the same rule.

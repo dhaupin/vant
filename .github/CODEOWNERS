@@ -26,6 +26,7 @@
 
 # --- identity, keys, crypto, tokens ---
 /lib/agent-keys.js         @dhaupin
+/lib/keys.js               @dhaupin
 /lib/model-provenance.js   @dhaupin
 /lib/encrypt.js            @dhaupin
 /lib/hash.js               @dhaupin
@@ -37,6 +38,9 @@
 
 # --- evidence: the audit chain, the ledgers, the traveler ---
 /lib/audit.js              @dhaupin
+/lib/audit-anchor.js       @dhaupin
+/lib/memory.js             @dhaupin
+/lib/memory-rev.js         @dhaupin
 /lib/ledger.js             @dhaupin
 /lib/kernel-ledger.js      @dhaupin
 /lib/pass-ledger.js        @dhaupin

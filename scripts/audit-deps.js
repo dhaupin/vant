@@ -108,10 +108,16 @@
  * VANT_DEPSTRUCT_TRUST_ROOT_PREVIOUS while root and tlog validFor windows are
  * enforced. When registry integrity keys are pinned (VANT_DEPSTRUCT_REGISTRY_KEYS
  * or trusted-root registryKeys), dist.signatures must verify an ECDSA P-256
- * SHA-256 signature over "name@version:integrity" with a pinned keyid. The TUF
- * update framework remains unverified; without the trust-root env the pinned
- * chain and tlog proof checks are skipped and clearly labelled unverified. It
- * makes NO registry call (and exits 0) when there are zero post-baseline deps.
+ * SHA-256 signature over "name@version:integrity" with a pinned keyid. Pinned
+ * TUF root metadata (VANT_DEPSTRUCT_TUF_ROOT, plus VANT_DEPSTRUCT_TUF_ROOT_PREVIOUS
+ * for staged rollover) verifies Ed25519 threshold signatures over the canonical
+ * `signed` object, the root expiry, and an explicit current+previous rotation
+ * (previous root self threshold/expiry, strictly greater version, old+new
+ * thresholds). Remote TUF update metadata, persisted version state across runs
+ * and publisher-signed provenance remain unverified; without the trust-root env
+ * the pinned chain and tlog proof checks are skipped and clearly labelled
+ * unverified. It makes NO registry call (and exits 0) when there are zero
+ * post-baseline deps after validating any configured pin inputs.
  */
 
 'use strict';
@@ -430,6 +436,10 @@ function verifyDsseSignature(publicKey, pae, signatureBytes) {
 const DEPSTRUCT_TRUST_ROOT_ENV = 'VANT_DEPSTRUCT_TRUST_ROOT';
 const DEPSTRUCT_TRUST_ROOT_PREVIOUS_ENV = 'VANT_DEPSTRUCT_TRUST_ROOT_PREVIOUS';
 const DEPSTRUCT_REGISTRY_KEYS_ENV = 'VANT_DEPSTRUCT_REGISTRY_KEYS';
+const DEPSTRUCT_TUF_ROOT_ENV = 'VANT_DEPSTRUCT_TUF_ROOT';
+const DEPSTRUCT_TUF_ROOT_PREVIOUS_ENV = 'VANT_DEPSTRUCT_TUF_ROOT_PREVIOUS';
+const ED25519_SPKI_PREFIX = Buffer.from('302a300506032b6570032100', 'hex');
+const TUF_ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
 
 function _certFingerprint(cert) {
     return String(cert.fingerprint256 || '').replace(/:/g, '').toUpperCase();
@@ -558,6 +568,280 @@ function _mergeRegistryKeys(primary, previous) {
         out.set(keyid, keyObject);
     }
     return out;
+}
+
+// ---- pinned TUF root metadata (known-gaps wave) ----
+// Verifies a pinned TUF root metadata object and an explicit current+previous
+// rollover. This is the root metadata half of TUF, not a TUF client: remote
+// update metadata, persisted version state across runs and publisher-signed
+// provenance remain outside this check.
+
+/** Deterministic sorted-key JSON bytes for the TUF `signed` object. */
+function _canonicalJson(value) {
+    if (value === null) return 'null';
+    if (Array.isArray(value)) return '[' + value.map(_canonicalJson).join(',') + ']';
+    if (typeof value === 'object') {
+        const keys = Object.keys(value).sort();
+        return '{' + keys.map((k) => JSON.stringify(k) + ':' + _canonicalJson(value[k])).join(',') + '}';
+    }
+    if (typeof value === 'string') return JSON.stringify(value);
+    if (typeof value === 'number') {
+        if (!Number.isFinite(value)) throw new Error('TUF root signed metadata has a non-finite number');
+        return JSON.stringify(value);
+    }
+    if (typeof value === 'boolean') return value ? 'true' : 'false';
+    throw new Error('TUF root signed metadata carries an unsupported value type');
+}
+
+function _parseTufPublicKey(entry, label) {
+    if (!isPlainObject(entry)) throw new Error(`${label} must be an object`);
+    if (entry.keytype !== 'ed25519') throw new Error(`${label}.keytype must be "ed25519"`);
+    if (entry.scheme !== 'ed25519') throw new Error(`${label}.scheme must be "ed25519"`);
+    if (!isPlainObject(entry.keyval) || typeof entry.keyval.public !== 'string' || !entry.keyval.public.trim()) {
+        throw new Error(`${label}.keyval.public must be a non-empty Ed25519 public key`);
+    }
+    const raw = entry.keyval.public.trim();
+    let keyObject;
+    try {
+        if (/^[0-9a-fA-F]{64}$/.test(raw)) {
+            const bytes = Buffer.from(raw, 'hex');
+            keyObject = crypto.createPublicKey({ key: Buffer.concat([ED25519_SPKI_PREFIX, bytes]), format: 'der', type: 'spki' });
+        } else if (raw.includes('-----BEGIN')) {
+            keyObject = crypto.createPublicKey(raw);
+        } else {
+            const bytes = decodeBase64Strict(raw);
+            if (!bytes) throw new Error('not hex, base64 or PEM');
+            if (bytes.length === 32) {
+                keyObject = crypto.createPublicKey({ key: Buffer.concat([ED25519_SPKI_PREFIX, bytes]), format: 'der', type: 'spki' });
+            } else {
+                keyObject = crypto.createPublicKey({ key: bytes, format: 'der', type: 'spki' });
+            }
+        }
+    } catch (e) {
+        throw new Error(`${label}.keyval.public is not a parseable Ed25519 public key`);
+    }
+    if (keyObject.asymmetricKeyType !== 'ed25519') {
+        throw new Error(`${label}.keyval.public must be an Ed25519 public key`);
+    }
+    return keyObject;
+}
+
+function _parseTufExpires(raw, label) {
+    if (typeof raw !== 'string' || !TUF_ISO_RE.test(raw.trim())) {
+        throw new Error(`${label} expires must be an ISO-8601 timestamp with timezone`);
+    }
+    const ms = Date.parse(raw.trim());
+    if (!Number.isFinite(ms)) throw new Error(`${label} expires is not a parseable timestamp`);
+    return ms;
+}
+
+/**
+ * Parse and strictly validate a TUF root metadata object:
+ *   { signed: { _type: 'root', version, expires, keys, roles: { root: { keyids, threshold } } },
+ *     signatures: [{ keyid, sig }] }
+ *
+ * Ed25519 public keys accept a 64-character hex raw key (the TUF keyval
+ * shape), a base64 raw 32-byte key or a PEM/SPKI public key. Malformed shapes
+ * and keys throw (input fault, exit 2); signature threshold, expiry and
+ * rollover verdicts live in verifyTufRoot (verification failures, exit 1).
+ */
+function parseTufRoot(obj, label = DEPSTRUCT_TUF_ROOT_ENV) {
+    if (!isPlainObject(obj)) throw new Error(`${label} is not a JSON object`);
+    const signed = obj.signed;
+    if (!isPlainObject(signed)) throw new Error(`${label} has no signed object`);
+    if (signed._type !== 'root') throw new Error(`${label} signed._type must be "root"`);
+    if (!Number.isInteger(signed.version) || signed.version < 1) {
+        throw new Error(`${label} signed.version must be a positive integer`);
+    }
+    const expires = signed.expires;
+    const expiresMs = _parseTufExpires(expires, label);
+    if (!isPlainObject(signed.keys) || !Object.keys(signed.keys).length) {
+        throw new Error(`${label} signed.keys must be a non-empty object`);
+    }
+    const keys = new Map();
+    for (const keyid of Object.keys(signed.keys)) {
+        if (!_validKeyId(keyid) || keyid !== keyid.trim()) throw new Error(`${label} signed.keys has an invalid keyid`);
+        if (keys.has(keyid)) throw new Error(`${label} signed.keys has duplicate keyid ${keyid}`);
+        keys.set(keyid, _parseTufPublicKey(signed.keys[keyid], `${label} keys[${JSON.stringify(keyid)}]`));
+    }
+    const role = isPlainObject(signed.roles) && isPlainObject(signed.roles.root) ? signed.roles.root : null;
+    if (!role) throw new Error(`${label} signed.roles.root must be an object`);
+    if (!Array.isArray(role.keyids) || !role.keyids.length) {
+        throw new Error(`${label} signed.roles.root.keyids must be a non-empty array`);
+    }
+    if (!Number.isInteger(role.threshold) || role.threshold < 1) {
+        throw new Error(`${label} signed.roles.root.threshold must be a positive integer`);
+    }
+    const keyids = [];
+    const seenKeyids = new Set();
+    for (const rawKid of role.keyids) {
+        if (!_validKeyId(rawKid) || rawKid !== rawKid.trim()) throw new Error(`${label} signed.roles.root.keyids has an invalid keyid`);
+        const kid = rawKid;
+        if (seenKeyids.has(kid)) throw new Error(`${label} signed.roles.root.keyids has duplicate keyid ${kid}`);
+        if (!keys.has(kid)) throw new Error(`${label} signed.roles.root.keyids names unknown keyid ${kid}`);
+        seenKeyids.add(kid);
+        keyids.push(kid);
+    }
+    if (role.threshold > keyids.length) {
+        throw new Error(`${label} signed.roles.root.threshold ${role.threshold} exceeds its ${keyids.length} authorized keyid(s)`);
+    }
+    if (!Array.isArray(obj.signatures)) throw new Error(`${label} signatures must be an array`);
+    const signatures = [];
+    for (let i = 0; i < obj.signatures.length; i++) {
+        const s = obj.signatures[i];
+        if (!isPlainObject(s) || !_validKeyId(s.keyid) || s.keyid !== s.keyid.trim() || typeof s.sig !== 'string' || !s.sig.trim()) {
+            throw new Error(`${label} signatures[${i}] must be { keyid, sig }`);
+        }
+        signatures.push({ keyid: s.keyid, sig: s.sig.trim() });
+    }
+    const canonicalBytes = Buffer.from(_canonicalJson(signed), 'utf8');
+    return {
+        version: signed.version,
+        expires: expires.trim(),
+        expiresMs,
+        keys,
+        keyids,
+        threshold: role.threshold,
+        signatures,
+        canonicalBytes,
+        raw: obj,
+    };
+}
+
+function _decodeTufSignature(value) {
+    if (typeof value !== 'string') return null;
+    const s = value.trim();
+    if (/^[0-9a-fA-F]{128}$/.test(s)) return Buffer.from(s, 'hex');
+    const bytes = decodeBase64Strict(s);
+    if (bytes && bytes.length === 64) return bytes;
+    return null;
+}
+
+function _verifyTufThreshold(root, keys = root.keys, keyids = root.keyids, threshold = root.threshold) {
+    const authorized = new Set(keyids);
+    const valid = new Set();
+    let unknown = 0;
+    let malformed = 0;
+    let bad = 0;
+    for (const entry of root.signatures) {
+        if (!authorized.has(entry.keyid) || !keys.has(entry.keyid)) {
+            unknown += 1;
+            continue;
+        }
+        if (valid.has(entry.keyid)) continue;
+        const bytes = _decodeTufSignature(entry.sig);
+        if (!bytes) {
+            malformed += 1;
+            continue;
+        }
+        let ok = false;
+        try {
+            ok = crypto.verify(null, root.canonicalBytes, keys.get(entry.keyid), bytes) === true;
+        } catch (e) {
+            ok = false;
+        }
+        if (ok) valid.add(entry.keyid);
+        else bad += 1;
+    }
+    return { ok: valid.size >= threshold, valid: [...valid], threshold, authorized: keyids.length, unknown, malformed, bad };
+}
+
+/**
+ * Verify a parsed TUF root's self threshold and expiry, and when `previous` is
+ * given also the staged rollover: previous root self threshold + expiry,
+ * current version strictly greater than previous (rollback refused), current
+ * signatures satisfying the previous root's threshold, and no conflicting
+ * public key under a shared keyid.
+ * Returns { ok, findings: [{ id, message }] }.
+ */
+function verifyTufRoot(root, opts = {}) {
+    const findings = [];
+    const nowMs = Number.isFinite(opts.nowMs) ? opts.nowMs : Date.now();
+    const label = opts.label || 'TUF root';
+    const previous = opts.previous || null;
+    const push = (message) => findings.push({ id: 'provenance:tuf-root', message });
+    if (nowMs >= root.expiresMs) {
+        push(`${label} v${root.version} expired at ${root.expires} (checked ${new Date(nowMs).toISOString()})`);
+    }
+    const self = _verifyTufThreshold(root);
+    if (!self.ok) {
+        push(`${label} v${root.version} signature threshold not met: ${self.valid.length} valid distinct signature(s) for threshold ${self.threshold} (authorized ${self.authorized}, bad ${self.bad}, unknown ${self.unknown}, malformed ${self.malformed})`);
+    }
+    if (previous) {
+        if (nowMs >= previous.expiresMs) {
+            push(`previous TUF root v${previous.version} expired at ${previous.expires} (checked ${new Date(nowMs).toISOString()})`);
+        }
+        const prevSelf = _verifyTufThreshold(previous);
+        if (!prevSelf.ok) {
+            push(`previous TUF root v${previous.version} signature threshold not met: ${prevSelf.valid.length} valid distinct signature(s) for threshold ${prevSelf.threshold}`);
+        }
+        if (!(root.version > previous.version)) {
+            push(`${label} v${root.version} is not greater than previous v${previous.version} — rollback refused`);
+        }
+        const oldOverCurrent = _verifyTufThreshold(root, previous.keys, previous.keyids, previous.threshold);
+        if (!oldOverCurrent.ok) {
+            push(`${label} v${root.version} is not signed by the previous root threshold: ${oldOverCurrent.valid.length} valid distinct signature(s) for previous threshold ${previous.threshold}`);
+        }
+        for (const [keyid, keyObject] of root.keys) {
+            if (!previous.keys.has(keyid)) continue;
+            const a = keyObject.export({ format: 'der', type: 'spki' }).toString('base64');
+            const b = previous.keys.get(keyid).export({ format: 'der', type: 'spki' }).toString('base64');
+            if (a !== b) push(`${label} v${root.version} and previous v${previous.version} have conflicting public keys for keyid ${keyid}`);
+        }
+    }
+    return { ok: findings.length === 0, findings };
+}
+
+function loadTufRoot(filePath, envName = DEPSTRUCT_TUF_ROOT_ENV) {
+    if (typeof filePath !== 'string' || !filePath.trim()) {
+        throw new Error(`${envName} is set but empty`);
+    }
+    let text;
+    try {
+        text = fs.readFileSync(path.resolve(filePath), 'utf8');
+    } catch (e) {
+        throw new Error(`${envName} ${filePath} is not readable (${e.code || e.message})`);
+    }
+    let parsed;
+    try {
+        parsed = JSON.parse(text);
+    } catch (e) {
+        throw new Error(`${envName} ${filePath} is not readable JSON`);
+    }
+    return parseTufRoot(parsed, envName);
+}
+
+/** Load a pinned TUF root and optional previous root for staged rollover. */
+function loadTufRoots(env = process.env) {
+    const has = (key) => Object.prototype.hasOwnProperty.call(env, key);
+    if (!has(DEPSTRUCT_TUF_ROOT_ENV)) {
+        if (has(DEPSTRUCT_TUF_ROOT_PREVIOUS_ENV)) {
+            throw new Error(`${DEPSTRUCT_TUF_ROOT_PREVIOUS_ENV} is set but ${DEPSTRUCT_TUF_ROOT_ENV} is not — a previous TUF root alone is not a valid pin`);
+        }
+        return null;
+    }
+    const current = loadTufRoot(env[DEPSTRUCT_TUF_ROOT_ENV], DEPSTRUCT_TUF_ROOT_ENV);
+    if (!has(DEPSTRUCT_TUF_ROOT_PREVIOUS_ENV)) return { current, previous: null, rollover: false };
+    const previous = loadTufRoot(env[DEPSTRUCT_TUF_ROOT_PREVIOUS_ENV], DEPSTRUCT_TUF_ROOT_PREVIOUS_ENV);
+    for (const [keyid, keyObject] of current.keys) {
+        if (!previous.keys.has(keyid)) continue;
+        const a = keyObject.export({ format: 'der', type: 'spki' }).toString('base64');
+        const b = previous.keys.get(keyid).export({ format: 'der', type: 'spki' }).toString('base64');
+        if (a !== b) {
+            throw new Error(`${DEPSTRUCT_TUF_ROOT_ENV} and ${DEPSTRUCT_TUF_ROOT_PREVIOUS_ENV} have conflicting public keys for keyid ${keyid}`);
+        }
+    }
+    return { current, previous, rollover: true };
+}
+
+/** Verify loaded TUF roots; null returns an empty pass (nothing pinned). */
+function verifyTufRoots(loaded, opts = {}) {
+    if (!loaded) return { ok: true, findings: [] };
+    return verifyTufRoot(loaded.current, {
+        ...opts,
+        previous: loaded.previous || null,
+        label: loaded.rollover ? 'current TUF root' : 'TUF root',
+    });
 }
 
 function _verifyRegistrySignature(keyObject, data, signatureBytes) {
@@ -2068,14 +2352,19 @@ async function provenanceDiff(prevFile) {
 // signed checkpoint; VANT_DEPSTRUCT_TRUST_ROOT_PREVIOUS stages a current +
 // previous rollover and validFor windows are enforced. Pinned registry keys
 // (VANT_DEPSTRUCT_REGISTRY_KEYS or trust-root registryKeys) verify
-// dist.signatures over "name@version:integrity". The TUF update framework
-// remains outside this check. Zero post-baseline deps = pass with NO registry
-// call. A registry or pinned-key/trust-root input fault is exit 2 (never a
-// clean bill); a verification miss is exit 1.
+// dist.signatures over "name@version:integrity". Pinned TUF root metadata
+// (VANT_DEPSTRUCT_TUF_ROOT + optional VANT_DEPSTRUCT_TUF_ROOT_PREVIOUS)
+// verifies Ed25519 threshold signatures, expiry and explicit rollover/rollback
+// rules; remote TUF update metadata and persisted rollback state remain
+// outside this check. Zero post-baseline deps = pass with NO registry call
+// after pin inputs validate. A registry or pinned-key/trust-root/TUF input
+// fault is exit 2 (never a clean bill); a verification miss is exit 1.
 async function provenanceCheck({ json = false } = {}) {
     let trustRoot = null;
+    let tufRoots = null;
     try {
         trustRoot = loadTrustRoots(process.env);
+        tufRoots = loadTufRoots(process.env);
     } catch (e) {
         console.error(`✗ depstruct --provenance-check: ${e.message} — nothing was verified (tool fault, not a clean bill)`);
         process.exitCode = 2;
@@ -2095,6 +2384,14 @@ async function provenanceCheck({ json = false } = {}) {
         return 2;
     }
     const registryKeysPinned = registryKeys.size > 0;
+    const tufCheck = tufRoots ? verifyTufRoots(tufRoots, { nowMs: NOW_MS }) : { ok: true, findings: [] };
+    const tufSummary = tufRoots
+        ? (tufCheck.ok
+            ? (tufRoots.rollover
+                ? 'TUF root metadata threshold + explicit current/previous rollover verified; remote TUF update metadata, persisted rollback state and publisher-signed provenance not verified'
+                : 'TUF root metadata threshold verified; remote TUF update metadata, persisted rollback state and publisher-signed provenance not verified')
+            : 'TUF root metadata verification failed (see findings); remote TUF update metadata not verified')
+        : null;
     let pkg;
     try {
         pkg = JSON.parse(read('package.json'));
@@ -2114,6 +2411,11 @@ async function provenanceCheck({ json = false } = {}) {
     const deps = { ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}) };
     const added = Object.keys(deps).filter((name) => !LEDGER_BASELINE.has(name)).sort();
     const findings = [];
+    if (tufRoots) {
+        for (const f of tufCheck.findings) {
+            findings.push({ id: f.id, page: null, level: 'fail', message: f.message });
+        }
+    }
     let faults = 0;
     for (const name of added) {
         const lockEntry = (lock.packages || {})[`node_modules/${name}`] || {};
@@ -2167,8 +2469,8 @@ async function provenanceCheck({ json = false } = {}) {
                 by: 'scripts/audit-deps.js --provenance-check',
                 from: 'registry packument (VANT_DEPSTRUCT_REGISTRY) + package-lock.json + LEDGER',
                 legend: trustRoot
-                    ? `integrity-bound SLSA bundle check: dist.integrity sha512 + subject name/version/digest match + DSSE signature against the bundle certificate + certificate issuer/integratedTime consistency + pinned Fulcio certificate chain against VANT_DEPSTRUCT_TRUST_ROOT root fingerprint${trustRoot.rollover ? ' (current + previous staged rollover)' : ''} + pinned tlog logId + Rekor inclusion proof and signed checkpoint against the pinned tlog public key + ${registryKeysPinned ? 'pinned registry integrity signatures' : 'well-shaped dist.signatures (registry keys unverified)'} + license match; TUF update framework not verified; baseline rows exempt; zero new deps makes no registry call`
-                    : `integrity-bound SLSA bundle check: dist.integrity sha512 + subject name/version/digest match + DSSE signature against the bundle certificate + certificate issuer/integratedTime consistency + well-shaped dist.signatures${registryKeysPinned ? ' + pinned registry integrity signatures' : ' (registry keys unverified)'} + license match; full Sigstore trust root/Rekor inclusion chain not verified${registryKeysPinned ? '; pinned registry signatures verified' : ''}; baseline rows exempt; zero new deps makes no registry call`,
+                    ? `integrity-bound SLSA bundle check: dist.integrity sha512 + subject name/version/digest match + DSSE signature against the bundle certificate + certificate issuer/integratedTime consistency + pinned Fulcio certificate chain against VANT_DEPSTRUCT_TRUST_ROOT root fingerprint${trustRoot.rollover ? ' (current + previous staged rollover)' : ''} + pinned tlog logId + Rekor inclusion proof and signed checkpoint against the pinned tlog public key + ${registryKeysPinned ? 'pinned registry integrity signatures' : 'well-shaped dist.signatures (registry keys unverified)'} + license match; ${tufSummary || 'TUF update framework not verified'}; baseline rows exempt; zero new deps makes no registry call`
+                    : `integrity-bound SLSA bundle check: dist.integrity sha512 + subject name/version/digest match + DSSE signature against the bundle certificate + certificate issuer/integratedTime consistency + well-shaped dist.signatures${registryKeysPinned ? ' + pinned registry integrity signatures' : ' (registry keys unverified)'} + license match; full Sigstore trust root/Rekor inclusion chain not verified${registryKeysPinned ? '; pinned registry signatures verified' : ''}${tufSummary ? '; ' + tufSummary : ''}; baseline rows exempt; zero new deps makes no registry call`,
             },
         }, null, 2) + '\n');
         process.exitCode = exitCode;
@@ -2177,10 +2479,16 @@ async function provenanceCheck({ json = false } = {}) {
     console.log('\n📋 DEP PROVENANCE CHECK (depstruct)\n');
     console.log(`  new deps: ${added.length}   baseline exempt: ${LEDGER_BASELINE.size}   failed: ${fails}   registry faults: ${faults}`);
     const trustState = trustRoot
-        ? `pinned Fulcio chain + Rekor inclusion/checkpoint verified${trustRoot.rollover ? ' (current + previous rollover)' : ''}${registryKeysPinned ? ' + pinned registry integrity signatures verified' : ' (registry keys unverified)'}; TUF updates not verified`
-        : `unverified (VANT_DEPSTRUCT_TRUST_ROOT unset; full Sigstore trust chain not verified)${registryKeysPinned ? '; pinned registry integrity signatures verified' : ''}`;
+        ? `pinned Fulcio chain + Rekor inclusion/checkpoint verified${trustRoot.rollover ? ' (current + previous rollover)' : ''}${registryKeysPinned ? ' + pinned registry integrity signatures verified' : ' (registry keys unverified)'}; ${tufSummary || 'TUF updates not verified'}`
+        : `unverified (VANT_DEPSTRUCT_TRUST_ROOT unset; full Sigstore trust chain not verified)${registryKeysPinned ? '; pinned registry integrity signatures verified' : ''}${tufSummary ? '; ' + tufSummary : ''}`;
     console.log(`  trust root: ${trustState}`);
     if (!added.length) {
+        if (fails > 0) {
+            for (const f of findings.filter((x) => !x.page)) console.log(`  ✗ ${f.id}: ${f.message}`);
+            console.log(`\n✗ DEP PROVENANCE FAILED — ${fails} finding(s); a new dependency must carry registry provenance and match its ledger row.\n`);
+            process.exitCode = exitCode;
+            return exitCode;
+        }
         console.log('\n✓ DEP PROVENANCE PASS — 0 new dependencies (baseline rows exempt); no registry call was needed.\n');
         process.exitCode = 0;
         return 0;
@@ -2192,14 +2500,15 @@ async function provenanceCheck({ json = false } = {}) {
         console.log(`  ${mine.length ? '✗' : '✓'} ${name}@${version}${row.license ? ` — declared ${row.license}` : ''}`);
         for (const f of mine) console.log(`      ${f.id}: ${f.message}`);
     }
+    for (const f of findings.filter((x) => !x.page)) console.log(`  ✗ ${f.id}: ${f.message}`);
     if (faults > 0) {
         console.log(`\n✗ DEP PROVENANCE NOT VERIFIED — ${faults} registry fault(s); this is a tool fault, not a clean bill.\n`);
     } else if (fails > 0) {
         console.log(`\n✗ DEP PROVENANCE FAILED — ${fails} finding(s); a new dependency must carry registry provenance and match its ledger row.\n`);
     } else {
         console.log(trustRoot
-            ? `\n✓ DEP PROVENANCE PASS — ${added.length} new dep${added.length === 1 ? '' : 's'} verified (integrity-bound attestation + DSSE signature + pinned Fulcio chain${trustRoot.rollover ? ' (current + previous rollover)' : ''} + pinned tlog logId + Rekor inclusion proof/signed checkpoint + ${registryKeysPinned ? 'pinned registry integrity signatures' : 'well-shaped registry signatures (registry keys unverified)'} + license; TUF update framework not verified).\n`
-            : `\n✓ DEP PROVENANCE PASS — ${added.length} new dep${added.length === 1 ? '' : 's'} verified (integrity-bound attestation + DSSE signature + license${registryKeysPinned ? ' + pinned registry integrity signatures' : ''}; full Sigstore trust chain not verified).\n`);
+            ? `\n✓ DEP PROVENANCE PASS — ${added.length} new dep${added.length === 1 ? '' : 's'} verified (integrity-bound attestation + DSSE signature + pinned Fulcio chain${trustRoot.rollover ? ' (current + previous rollover)' : ''} + pinned tlog logId + Rekor inclusion proof/signed checkpoint + ${registryKeysPinned ? 'pinned registry integrity signatures' : 'well-shaped registry signatures (registry keys unverified)'} + license; ${tufSummary || 'TUF update framework not verified'}).\n`
+            : `\n✓ DEP PROVENANCE PASS — ${added.length} new dep${added.length === 1 ? '' : 's'} verified (integrity-bound attestation + DSSE signature + license${registryKeysPinned ? ' + pinned registry integrity signatures' : ''}${tufSummary ? '; ' + tufSummary : ''}; full Sigstore trust chain not verified).\n`);
     }
     process.exitCode = exitCode;
     return exitCode;
@@ -2401,9 +2710,16 @@ module.exports = {
     DEPSTRUCT_TRUST_ROOT_ENV,
     DEPSTRUCT_TRUST_ROOT_PREVIOUS_ENV,
     DEPSTRUCT_REGISTRY_KEYS_ENV,
+    DEPSTRUCT_TUF_ROOT_ENV,
+    DEPSTRUCT_TUF_ROOT_PREVIOUS_ENV,
     parseTrustRoot,
     loadTrustRoot,
     loadTrustRoots,
     mergeTrustRoots,
     parseRegistryKeyRing,
+    parseTufRoot,
+    verifyTufRoot,
+    verifyTufRoots,
+    loadTufRoot,
+    loadTufRoots,
 };

@@ -28,6 +28,8 @@
  *   R6  pure: multi-root staged rollover, root/tlog validFor windows and downgrade/malformed roots fail closed
  *   R7  pure: tlog key rotation works across staged current + previous pinned roots
  *   R8  pure: loadTrustRoots refuses previous-alone/empty/malformed/conflicting-key rollover inputs
+ *   T1  pure: TUF root metadata verifies a threshold of distinct Ed25519 signatures and fails closed
+ *   T2  pure: TUF staged rollover requires previous threshold/expiry, forward version and old+new signatures
  *   A1  CLI: --require-new --manifest passes a post-baseline row with a current review
  *   A2  CLI: overdue review fails with --now; missing metadata fails
  *   A3  CLI: live --require-new and the default census pass with 0 new deps
@@ -41,6 +43,7 @@
  *       self-signed rejects; missing/malformed root files exit 2 (also with zero deps)
  *   V7  CLI: pinned registry signatures verify via env and trust-root metadata; tamper/wrong key fail
  *   V8  CLI: malformed/partial rollover or keyring inputs exit 2; staged rollover verifies old/new
+ *   V9  CLI: pinned TUF root metadata verifies threshold/rollover, labels remaining TUF residual and fails closed
  *
  * Run: node tests/known-gap-dep-review-clock.test.js
  */
@@ -172,6 +175,11 @@ const TRUST_ROOT_FIXTURE_PATH = path.join(ROOT, 'tests', 'fixtures', 'depstruct-
 const TRUST_ROOT_FIXTURE = JSON.parse(fs.readFileSync(TRUST_ROOT_FIXTURE_PATH, 'utf8'));
 const NEXT_TRUST_ROOT_PATH = path.join(ROOT, 'tests', 'fixtures', 'depstruct-trusted-root-next.json');
 const NEXT_TRUST_ROOT = JSON.parse(fs.readFileSync(NEXT_TRUST_ROOT_PATH, 'utf8'));
+const TUF_ROOT_FIXTURE_PATH = path.join(ROOT, 'tests', 'fixtures', 'depstruct-tuf-root.json');
+const TUF_ROOT_FIXTURE = JSON.parse(fs.readFileSync(TUF_ROOT_FIXTURE_PATH, 'utf8'));
+const NEXT_TUF_ROOT_PATH = path.join(ROOT, 'tests', 'fixtures', 'depstruct-tuf-root-next.json');
+const NEXT_TUF_ROOT = JSON.parse(fs.readFileSync(NEXT_TUF_ROOT_PATH, 'utf8'));
+const TUF_NOW = Date.parse('2026-12-28T00:00:00Z');
 const CHAIN_FIXTURE = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'depstruct-chain.json'), 'utf8'));
 const CHAIN_LEAF_KEY_PEM = '-----BEGIN EC PRIVATE KEY-----\nMHcCAQEEIDZ+lgUSx//5P8qUF/kLSlxJ2DOXOKDdguLgzhvzKWgfoAoGCCqGSM49\nAwEHoUQDQgAEYaYI7CQ19oyEFVgVtu9x6+yXRVBXBcZpN9sz0Bd/1B7cHaLp2oUN\nPYPYgsHR13rXyo7GW6D7vpjZ6MjaYr0ecA==\n-----END EC PRIVATE KEY-----\n';
 const CHAIN_LEAF_CERT = new crypto.X509Certificate(Buffer.from(CHAIN_FIXTURE.leaf.rawBytes, 'base64'));
@@ -342,6 +350,59 @@ function trustRootWithCerts(certs) {
 function writeTempTrustRoot(content) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-dep-trust-'));
     const file = path.join(dir, 'trusted-root.json');
+    fs.writeFileSync(file, typeof content === 'string' ? content : JSON.stringify(content));
+    return file;
+}
+
+// Deterministic Ed25519 keys for TUF root metadata pins: a fixed 32-byte seed
+// under the PKCS#8 prefix gives the same key and signature on every run.
+const TUF_SPKI_PREFIX = Buffer.from('302a300506032b6570032100', 'hex');
+const TUF_PKCS8_PREFIX = Buffer.from('302e020100300506032b657004220420', 'hex');
+function tufKey(seedByte) {
+    const priv = crypto.createPrivateKey({
+        key: Buffer.concat([TUF_PKCS8_PREFIX, Buffer.alloc(32, seedByte)]),
+        format: 'der', type: 'pkcs8',
+    });
+    const spki = crypto.createPublicKey(priv).export({ format: 'der', type: 'spki' });
+    const raw = spki.subarray(TUF_SPKI_PREFIX.length);
+    return {
+        priv,
+        hex: raw.toString('hex'),
+        b64: raw.toString('base64'),
+        pem: crypto.createPublicKey(priv).export({ type: 'spki', format: 'pem' }),
+    };
+}
+function tufCanonical(value) {
+    if (value === null) return 'null';
+    if (Array.isArray(value)) return '[' + value.map(tufCanonical).join(',') + ']';
+    if (typeof value === 'object') {
+        return '{' + Object.keys(value).sort().map((k) => JSON.stringify(k) + ':' + tufCanonical(value[k])).join(',') + '}';
+    }
+    if (typeof value === 'string') return JSON.stringify(value);
+    if (typeof value === 'number') return JSON.stringify(value);
+    if (typeof value === 'boolean') return value ? 'true' : 'false';
+    throw new Error('unsupported test TUF value');
+}
+function tufKeyEntry(pub, keytype = 'ed25519', scheme = 'ed25519') {
+    return { keytype, scheme, keyval: { public: pub } };
+}
+function makeTufRoot(opts = {}) {
+    const signed = {
+        _type: 'root',
+        version: opts.version === undefined ? 1 : opts.version,
+        expires: opts.expires || '2035-01-01T00:00:00Z',
+        keys: opts.keys,
+        roles: { root: { keyids: opts.keyids, threshold: opts.threshold } },
+    };
+    const signatures = (opts.signers || []).map((s) => {
+        const sig = crypto.sign(null, Buffer.from(tufCanonical(signed), 'utf8'), s.priv);
+        return { keyid: s.keyid, sig: s.encoding === 'base64' ? sig.toString('base64') : sig.toString('hex') };
+    });
+    return { signed, signatures: signatures.concat(opts.extraSignatures || []) };
+}
+function writeTempTufRoot(content) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-dep-tuf-'));
+    const file = path.join(dir, 'tuf-root.json');
     fs.writeFileSync(file, typeof content === 'string' ? content : JSON.stringify(content));
     return file;
 }
@@ -786,6 +847,142 @@ async function main() {
         assert.throws(() => depstruct.loadTrustRoots({ [CUR]: NEXT_TRUST_ROOT_PATH, [PREV]: conflictPrev }), /conflicting public keys/);
     });
 
+    pin('T1 TUF root metadata verifies a threshold of distinct Ed25519 signatures and fails closed', () => {
+        const k1 = tufKey(0x44);
+        const k2 = tufKey(0x55);
+        const k3 = tufKey(0x66);
+        const hexKeys = { k1: tufKeyEntry(k1.hex), k2: tufKeyEntry(k2.hex), k3: tufKeyEntry(k3.pem) };
+        const rootObj = makeTufRoot({
+            keys: hexKeys, keyids: ['k1', 'k2'], threshold: 2,
+            signers: [{ keyid: 'k1', priv: k1.priv }, { keyid: 'k2', priv: k2.priv }],
+        });
+        const parsed = depstruct.parseTufRoot(rootObj);
+        assert.deepStrictEqual(depstruct.verifyTufRoot(parsed, { nowMs: TUF_NOW }), { ok: true, findings: [] });
+
+        // Base64 raw and PEM SPKI public keys, and a base64 signature, also verify.
+        const mixed = makeTufRoot({
+            version: 2, keys: { k1: tufKeyEntry(k1.b64), k3: tufKeyEntry(k3.pem) }, keyids: ['k1', 'k3'], threshold: 2,
+            signers: [{ keyid: 'k1', priv: k1.priv, encoding: 'base64' }, { keyid: 'k3', priv: k3.priv, encoding: 'hex' }],
+        });
+        assert.deepStrictEqual(depstruct.verifyTufRoot(depstruct.parseTufRoot(mixed), { nowMs: TUF_NOW }), { ok: true, findings: [] });
+
+        // One keyid counted twice is still only one distinct signature.
+        const duplicate = depstruct.parseTufRoot({
+            ...rootObj,
+            signatures: [rootObj.signatures[0], { ...rootObj.signatures[0] }, rootObj.signatures[0]],
+        });
+        const dupVerdict = depstruct.verifyTufRoot(duplicate, { nowMs: TUF_NOW });
+        assert.strictEqual(dupVerdict.ok, false);
+        assert.match(dupVerdict.findings.map((f) => f.message).join(' '), /1 valid distinct signature\(s\) for threshold 2/);
+
+        // A signature under the wrong keyid and an unauthorized keyid do not count.
+        const badSig = { keyid: 'k2', sig: rootObj.signatures[0].sig };
+        const unknownKid = { keyid: 'k3', sig: rootObj.signatures[0].sig };
+        const badParsed = depstruct.parseTufRoot({
+            ...rootObj, signatures: [rootObj.signatures[0], badSig, unknownKid],
+        });
+        const badVerdict = depstruct.verifyTufRoot(badParsed, { nowMs: TUF_NOW });
+        assert.strictEqual(badVerdict.ok, false);
+        assert.match(badVerdict.findings.map((f) => f.message).join(' '), /1 valid distinct signature\(s\) for threshold 2/);
+
+        // Expiry is inclusive: at or after expires the root is expired.
+        const expired = depstruct.parseTufRoot(makeTufRoot({
+            keys: hexKeys, keyids: ['k1', 'k2'], threshold: 2, expires: '2026-12-27T00:00:00Z',
+            signers: [{ keyid: 'k1', priv: k1.priv }, { keyid: 'k2', priv: k2.priv }],
+        }));
+        const expiredVerdict = depstruct.verifyTufRoot(expired, { nowMs: TUF_NOW });
+        assert.strictEqual(expiredVerdict.ok, false);
+        assert.match(expiredVerdict.findings.map((f) => f.message).join(' '), /expired at 2026-12-27T00:00:00Z/);
+
+        // Input faults fail closed at parse time.
+        const p256 = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' }).publicKey.export({ type: 'spki', format: 'pem' });
+        const badRoots = [
+            null,
+            {},
+            { signed: {}, signatures: [] },
+            { ...rootObj, signed: { ...rootObj.signed, _type: 'targets' } },
+            { ...rootObj, signed: { ...rootObj.signed, version: 0 } },
+            { ...rootObj, signed: { ...rootObj.signed, expires: 'tomorrow' } },
+            { ...rootObj, signed: { ...rootObj.signed, keys: {} } },
+            { ...rootObj, signed: { ...rootObj.signed, keys: { k1: tufKeyEntry(k1.hex), k2: { ...tufKeyEntry(k2.hex), keytype: 'rsa' } } } },
+            { ...rootObj, signed: { ...rootObj.signed, keys: { k1: tufKeyEntry(p256) } }, roles: { root: { keyids: ['k1'], threshold: 1 } } },
+            { ...rootObj, signed: { ...rootObj.signed, roles: { root: { keyids: ['k1', 'k2'], threshold: 0 } } } },
+            { ...rootObj, signed: { ...rootObj.signed, roles: { root: { keyids: ['k1', 'k2'], threshold: 3 } } } },
+            { ...rootObj, signed: { ...rootObj.signed, roles: { root: { keyids: ['k1', 'missing'], threshold: 1 } } } },
+            { ...rootObj, signed: { ...rootObj.signed, roles: { root: { keyids: ['k1', 'k1'], threshold: 1 } } } },
+            { ...rootObj, signatures: 'not-an-array' },
+            { ...rootObj, signatures: [{ keyid: 'k1' }] },
+        ];
+        for (const bad of badRoots) {
+            assert.throws(() => depstruct.parseTufRoot(bad), /TUF|root|signed|key|threshold|signature|expires|Ed25519/i);
+        }
+    });
+
+    pin('T2 TUF staged rollover requires previous threshold/expiry, forward version and old+new signatures', () => {
+        const k1 = tufKey(0x44);
+        const k2 = tufKey(0x55);
+        const k3 = tufKey(0x66);
+        const prevObj = makeTufRoot({
+            version: 1, keys: { k1: tufKeyEntry(k1.hex), k2: tufKeyEntry(k2.hex) }, keyids: ['k1', 'k2'], threshold: 2,
+            signers: [{ keyid: 'k1', priv: k1.priv }, { keyid: 'k2', priv: k2.priv }],
+        });
+        const nextObj = makeTufRoot({
+            version: 2, keys: { k1: tufKeyEntry(k1.hex), k2: tufKeyEntry(k2.hex), k3: tufKeyEntry(k3.hex) },
+            keyids: ['k1', 'k3'], threshold: 2,
+            signers: [{ keyid: 'k1', priv: k1.priv }, { keyid: 'k2', priv: k2.priv }, { keyid: 'k3', priv: k3.priv }],
+        });
+        const prev = depstruct.parseTufRoot(prevObj);
+        const next = depstruct.parseTufRoot(nextObj);
+        assert.deepStrictEqual(depstruct.verifyTufRoot(next, { nowMs: TUF_NOW, previous: prev }), { ok: true, findings: [] });
+        assert.deepStrictEqual(depstruct.verifyTufRoot(depstruct.loadTufRoot(TUF_ROOT_FIXTURE_PATH), { nowMs: TUF_NOW }), { ok: true, findings: [] });
+        assert.deepStrictEqual(
+            depstruct.verifyTufRoot(depstruct.loadTufRoot(NEXT_TUF_ROOT_PATH), {
+                nowMs: TUF_NOW, previous: depstruct.loadTufRoot(TUF_ROOT_FIXTURE_PATH),
+            }),
+            { ok: true, findings: [] });
+        assert.strictEqual(depstruct.loadTufRoots({ VANT_DEPSTRUCT_TUF_ROOT: NEXT_TUF_ROOT_PATH, VANT_DEPSTRUCT_TUF_ROOT_PREVIOUS: TUF_ROOT_FIXTURE_PATH }).rollover, true);
+        assert.strictEqual(depstruct.loadTufRoots({ VANT_DEPSTRUCT_TUF_ROOT: TUF_ROOT_FIXTURE_PATH }).rollover, false);
+        assert.strictEqual(depstruct.loadTufRoots({}), null);
+
+        // Rollback: equal or lower version is refused even with enough signatures.
+        const sameVersion = depstruct.parseTufRoot(makeTufRoot({
+            version: 1, keys: { k1: tufKeyEntry(k1.hex), k2: tufKeyEntry(k2.hex), k3: tufKeyEntry(k3.hex) },
+            keyids: ['k1', 'k3'], threshold: 2,
+            signers: [{ keyid: 'k1', priv: k1.priv }, { keyid: 'k2', priv: k2.priv }, { keyid: 'k3', priv: k3.priv }],
+        }));
+        const rollback = depstruct.verifyTufRoot(sameVersion, { nowMs: TUF_NOW, previous: prev });
+        assert.strictEqual(rollback.ok, false);
+        assert.match(rollback.findings.map((f) => f.message).join(' '), /not greater than previous v1 — rollback refused/);
+
+        // The current root must also satisfy the previous root's threshold.
+        const newOnly = depstruct.parseTufRoot(makeTufRoot({
+            version: 2, keys: { k1: tufKeyEntry(k1.hex), k3: tufKeyEntry(k3.hex) }, keyids: ['k1', 'k3'], threshold: 2,
+            signers: [{ keyid: 'k1', priv: k1.priv }, { keyid: 'k3', priv: k3.priv }],
+        }));
+        const oldMissing = depstruct.verifyTufRoot(newOnly, { nowMs: TUF_NOW, previous: prev });
+        assert.strictEqual(oldMissing.ok, false);
+        assert.match(oldMissing.findings.map((f) => f.message).join(' '), /not signed by the previous root threshold/);
+
+        // The previous root must itself be unexpired and satisfy its own threshold.
+        const oldExpired = depstruct.parseTufRoot(makeTufRoot({
+            version: 1, expires: '2026-12-01T00:00:00Z', keys: { k1: tufKeyEntry(k1.hex), k2: tufKeyEntry(k2.hex) },
+            keyids: ['k1', 'k2'], threshold: 2, signers: [{ keyid: 'k1', priv: k1.priv }, { keyid: 'k2', priv: k2.priv }],
+        }));
+        assert.match(depstruct.verifyTufRoot(next, { nowMs: TUF_NOW, previous: oldExpired }).findings.map((f) => f.message).join(' '), /previous TUF root v1 expired/);
+        const oldWeak = depstruct.parseTufRoot({ ...prevObj, signatures: [prevObj.signatures[0]] });
+        assert.match(depstruct.verifyTufRoot(next, { nowMs: TUF_NOW, previous: oldWeak }).findings.map((f) => f.message).join(' '), /previous TUF root v1 signature threshold not met/);
+
+        // Loader input faults: previous alone, empty path, malformed JSON, conflicting keyid.
+        const prevFile = writeTempTufRoot(prevObj);
+        const curFile = writeTempTufRoot(nextObj);
+        assert.throws(() => depstruct.loadTufRoots({ VANT_DEPSTRUCT_TUF_ROOT_PREVIOUS: prevFile }), /previous TUF root alone/);
+        assert.throws(() => depstruct.loadTufRoots({ VANT_DEPSTRUCT_TUF_ROOT: curFile, VANT_DEPSTRUCT_TUF_ROOT_PREVIOUS: '' }), /set but empty/);
+        assert.throws(() => depstruct.loadTufRoots({ VANT_DEPSTRUCT_TUF_ROOT: curFile, VANT_DEPSTRUCT_TUF_ROOT_PREVIOUS: writeTempTufRoot('{bad') }), /not readable JSON/);
+        const conflictObj = JSON.parse(JSON.stringify(nextObj));
+        conflictObj.signed.keys.k1 = tufKeyEntry(k3.hex);
+        assert.throws(() => depstruct.loadTufRoots({ VANT_DEPSTRUCT_TUF_ROOT: writeTempTufRoot(conflictObj), VANT_DEPSTRUCT_TUF_ROOT_PREVIOUS: prevFile }), /conflicting public keys/);
+    });
+
     // ---- admission CLI over a candidate manifest ----
     const rowLiteral = (row) => `'fixture-new-dep': ${JSON.stringify(row)}`;
 
@@ -1185,6 +1382,85 @@ async function main() {
             });
             assert.strictEqual(expiredRun.status, 1, expiredRun.text);
             assert.ok(expiredRun.json.findings.some((f) => /validFor window/.test(f.message)), expiredRun.text);
+        } finally {
+            server.close();
+        }
+    });
+
+    await pinAsync('V9 pinned TUF root metadata verifies threshold/rollover, labels residual and fails closed', async () => {
+        const dead = 'http://127.0.0.1:1';
+        const tufEnv = { VANT_DEPSTRUCT_REGISTRY: dead, VANT_DEPSTRUCT_TUF_ROOT: TUF_ROOT_FIXTURE_PATH };
+        const pass = await runAsync(ROOT, ['--provenance-check', '--json'], tufEnv);
+        assert.strictEqual(pass.status, 0, pass.text);
+        assert.match(pass.json._census.legend, /TUF root metadata threshold verified/);
+        assert.match(pass.json._census.legend, /remote TUF update metadata, persisted rollback state and publisher-signed provenance not verified/);
+        assert.doesNotMatch(pass.json._census.legend, /TUF update framework not verified/);
+        const human = await runAsync(ROOT, ['--provenance-check'], tufEnv);
+        assert.strictEqual(human.status, 0, human.text);
+        assert.match(human.text, /TUF root metadata threshold verified/);
+
+        const roll = await runAsync(ROOT, ['--provenance-check', '--json'], { VANT_DEPSTRUCT_REGISTRY: dead, VANT_DEPSTRUCT_TUF_ROOT: NEXT_TUF_ROOT_PATH, VANT_DEPSTRUCT_TUF_ROOT_PREVIOUS: TUF_ROOT_FIXTURE_PATH });
+        assert.strictEqual(roll.status, 0, roll.text);
+        assert.match(roll.json._census.legend, /TUF root metadata threshold \+ explicit current\/previous rollover verified/);
+        assert.match(roll.json._census.legend, /remote TUF update metadata/);
+
+        // Expiry is a verification failure (exit 1), printed in both modes.
+        const expired = await runAsync(ROOT, ['--provenance-check', '--json', '--now', '2036-01-01'], tufEnv);
+        assert.strictEqual(expired.status, 1, expired.text);
+        assert.ok(expired.json.findings.some((f) => f.id === 'provenance:tuf-root' && /expired/.test(f.message)), expired.text);
+        const expiredHuman = await runAsync(ROOT, ['--provenance-check', '--now', '2036-01-01'], tufEnv);
+        assert.strictEqual(expiredHuman.status, 1, expiredHuman.text);
+        assert.match(expiredHuman.text, /provenance:tuf-root: TUF root v1 expired/);
+        assert.match(expiredHuman.text, /DEP PROVENANCE FAILED/);
+
+        // Rollback (equal version) is a verification failure (exit 1).
+        const rollback = await runAsync(ROOT, ['--provenance-check', '--json'], {
+            VANT_DEPSTRUCT_REGISTRY: dead, VANT_DEPSTRUCT_TUF_ROOT: NEXT_TUF_ROOT_PATH, VANT_DEPSTRUCT_TUF_ROOT_PREVIOUS: NEXT_TUF_ROOT_PATH,
+        });
+        assert.strictEqual(rollback.status, 1, rollback.text);
+        assert.ok(rollback.json.findings.some((f) => f.id === 'provenance:tuf-root' && /rollback refused/.test(f.message)), rollback.text);
+
+        // Malformed/missing/partial inputs are tool faults (exit 2).
+        const malformed = writeTempTufRoot('{"signed":{}}');
+        for (const badEnv of [
+            { VANT_DEPSTRUCT_TUF_ROOT: malformed },
+            { VANT_DEPSTRUCT_TUF_ROOT: path.join(path.dirname(malformed), 'missing-tuf-root.json') },
+            { VANT_DEPSTRUCT_TUF_ROOT_PREVIOUS: TUF_ROOT_FIXTURE_PATH },
+            { VANT_DEPSTRUCT_TUF_ROOT: TUF_ROOT_FIXTURE_PATH, VANT_DEPSTRUCT_TUF_ROOT_PREVIOUS: '' },
+        ]) {
+            const r = await runAsync(ROOT, ['--provenance-check', '--json'], { VANT_DEPSTRUCT_REGISTRY: dead, ...badEnv });
+            assert.strictEqual(r.status, 2, r.text);
+            assert.match(r.text, /tool fault, not a clean bill/);
+        }
+
+        // With a real post-baseline dep, a valid TUF root passes and an expired
+        // one fails the run even when the dependency itself verified.
+        const dir = tempTree(rowLiteral(provRow));
+        candidateManifest(dir);
+        const { server, url } = await withRegistry((req, res) => {
+            if (req.url === '/fixture-new-dep') {
+                res.writeHead(200, { 'content-type': 'application/json' });
+                res.end(JSON.stringify(registryPackument()));
+                return;
+            }
+            if (req.url === ATTESTATION_PATH) {
+                res.writeHead(200, { 'content-type': 'application/json' });
+                res.end(JSON.stringify(fixtureAttestationBody()));
+                return;
+            }
+            res.writeHead(404); res.end('{}');
+        });
+        const depEnv = { VANT_DEPSTRUCT_REGISTRY: url, VANT_DEPSTRUCT_TUF_ROOT: TUF_ROOT_FIXTURE_PATH };
+        try {
+            const depPass = await runAsync(dir, ['--provenance-check', '--json'], depEnv);
+            assert.strictEqual(depPass.status, 0, depPass.text);
+            assert.strictEqual(depPass.json.counts.checked, 1);
+            assert.strictEqual(depPass.json.counts.failed, 0);
+            assert.match(depPass.json._census.legend, /TUF root metadata threshold verified/);
+            const depExpired = await runAsync(dir, ['--provenance-check', '--json', '--now', '2036-01-01'], depEnv);
+            assert.strictEqual(depExpired.status, 1, depExpired.text);
+            assert.strictEqual(depExpired.json.counts.checked, 1);
+            assert.ok(depExpired.json.findings.some((f) => f.id === 'provenance:tuf-root' && /expired/.test(f.message)), depExpired.text);
         } finally {
             server.close();
         }
