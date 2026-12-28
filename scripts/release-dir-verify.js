@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * release-verify - grade a RELEASE DIRECTORY offline (vant#612).
+ * release-dir-verify - grade a RELEASE DIRECTORY offline (vant#612).
  *
  * WHY: the cut is documented as an ordered list of steps, and three of them
  * run inside `.github/workflows/release.yml`. A step that is skipped leaves no
@@ -33,9 +33,9 @@
  *     manual and the checklist page says so.
  *
  * USAGE
- *   node scripts/release-verify.js <dir>                  # human summary
- *   node scripts/release-verify.js <dir> --json           # machine result
- *   node scripts/release-verify.js <dir> --version 0.8.6  # pin the version
+ *   node scripts/release-dir-verify.js <dir>                  # human summary
+ *   node scripts/release-dir-verify.js <dir> --json           # machine result
+ *   node scripts/release-dir-verify.js <dir> --version 0.8.6  # pin the version
  *
  * EXIT  0 verified · 1 findings (named) · 2 cannot measure (no directory, or
  *       an empty one - an unmeasured release is never a pass).
@@ -285,11 +285,11 @@ function main() {
     try {
         args = parseArgs(process.argv.slice(2));
     } catch (e) {
-        console.error('release-verify: ' + e.message);
+        console.error('release-dir-verify: ' + e.message);
         return 2;
     }
     if (args.help || !args.dir) {
-        console.log('usage: node scripts/release-verify.js <dir> [--version X.Y.Z] [--json]');
+        console.log('usage: node scripts/release-dir-verify.js <dir> [--version X.Y.Z] [--json]');
         return args.help ? 0 : 2;
     }
 

@@ -1,33 +1,11 @@
 #!/bin/bash
-# VANT Loader - Load a specific model version
+# VANT Loader - delegate to the current Node loader (bin/load.js).
 #
-# Usage: ./load.sh [version]
-#   version: Model version to load (default: latest)
-#
-# Sets up environment and loads brain
+# Usage: ./bin/load.sh [name] [-h|--help]
+#   name: optional brain name such as public or private; with no name the
+#         loader reads config.ini MODEL_PATH or the active brain.
 
-VERSION=${1:-latest}
-MODEL_DIR="models"
-STATE_DIR="states"
+set -e
 
-echo "Loading VANT..."
-echo "Version: $VERSION"
-
-if [ "$VERSION" = "latest" ]; then
-    # Find highest version
-    VERSION=$(ls -1 "$MODEL_DIR" | grep -E '^v[0-9]' | sort -V | tail -1)
-fi
-
-echo "Loading brain from: $MODEL_DIR/$VERSION"
-
-# Load identity
-if [ -f "$MODEL_DIR/$VERSION/identity.txt" ]; then
-    echo "Identity loaded: $(head -1 $MODEL_DIR/$VERSION/identity.txt)"
-fi
-
-# Set environment
-export VANT_VERSION=$VERSION
-export VANT_MODEL_PATH="$MODEL_DIR/$VERSION"
-export VANT_STATE_PATH="$STATE_DIR"
-
-echo "VANT ready. The Covenant persists."
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+exec node "$SCRIPT_DIR/load.js" "$@"

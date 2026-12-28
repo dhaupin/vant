@@ -224,7 +224,11 @@ function run() {
         // a loopback pod is the operator's own host, so refusing without a way
         // back is a self-lockout with a policy name on it.
         const ip = args[1];
-        if (!ip) {
+        if (ip === '-h' || ip === '--help') {
+            console.log('Usage: vant vaf unblock <ip>\nLift a brute-force block on an address.');
+            return;
+        }
+        if (!ip || ip.startsWith('-')) {
             console.error('Usage: vant vaf unblock <ip>');
             process.exitCode = 2;
             return;

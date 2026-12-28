@@ -40,6 +40,10 @@ const action = argsSet.has('-p') || argsSet.has('--public') ? 'public'
 
 const hybrid = require('../lib/sync');
 
+function routedMessage(value) {
+    return String(value == null ? '' : value).replace(/\bvant hybrid-sync\b/g, 'vant hybrid');
+}
+
 async function run() {
     if (!action) {
         // Show summary (defaults/lists come from the real privacy config now)
@@ -59,7 +63,7 @@ Private Repos: ${summary.privateRepos.join(', ') || 'none'}
     if (action === 'public' || action === 'private') {
         const res = action === 'public' ? await hybrid.pushPublic() : await hybrid.pushPrivate();
         if (!res || res.success !== true) {
-            console.error('✗ ' + ((res && res.error) || ('could not push ' + action + ' repos')));
+            console.error('✗ ' + routedMessage((res && res.error) || ('could not push ' + action + ' repos')));
             process.exit(1);
         }
         console.log('✓ Pushed to ' + action + ' repos: ' + ((res.repos || []).join(', ') || 'none'));
@@ -89,6 +93,6 @@ Private Repos: ${summary.privateRepos.join(', ') || 'none'}
 }
 
 run().catch(e => {
-    console.error('Error:', e.message);
+    console.error('Error:', routedMessage(e && e.message ? e.message : e));
     process.exit(1);
 });

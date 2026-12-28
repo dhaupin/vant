@@ -298,7 +298,7 @@ async function main() {
         case 'learn':
             const learnKey = _pos(args)[1];
             const content = args.slice(2).join(' ');
-            if (!learnKey) {
+            if (!learnKey || !content.trim()) {
                 console.error('Usage: vant memory learn <key> <content>');
                 process.exit(2);
             }

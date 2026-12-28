@@ -115,12 +115,19 @@ if (cmd === 'status' || !cmd) {
     };
     
     let result;
-    if (cmd === 'resolve') {
-        result = resolution.resolve(file, entry, reason, options);
-    } else if (cmd === 'deprecate') {
-        result = resolution.deprecate(file, entry, reason, options);
-    } else {
-        result = resolution.reject(file, entry, reason, options);
+    try {
+        if (cmd === 'resolve') {
+            result = resolution.resolve(file, entry, reason, options);
+        } else if (cmd === 'deprecate') {
+            result = resolution.deprecate(file, entry, reason, options);
+        } else {
+            result = resolution.reject(file, entry, reason, options);
+        }
+    } catch (e) {
+        const message = e && e.message ? e.message : String(e);
+        console.error('Error: ' + message);
+        console.error('Next: run `vant resolution list` to see tracked files or `vant resolution help` for usage.');
+        process.exit(1);
     }
     
     console.log('Marked ' + file + ':' + entry + ' as ' + cmd.toUpperCase());

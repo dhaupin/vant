@@ -284,7 +284,7 @@ vant snapshot --brains <a,b>     # Scope the STONE payload to those brains
                                  #  --brains filters what gets gathered. No
                                  #  filter = full-install capture, and a
                                  #  multi-brain stone says so at create time)
-vant snapshot --output <path>    # Custom output path (inside the repo)
+vant snapshot --output <path>    # Custom output path (inside the project)
 vant snapshot --force            # Accept a GUESSED brain on purpose
                                  # (vant#765: with no models/state.json and
                                  #  more than one brain, the default sink
@@ -306,8 +306,7 @@ vant snapshot --no-verify        # Skip the round-trip verification
 # Note: snapshot checks canWrite. An untouched default sandbox allows with
 # one advisory; a host that has explicitly locked the sandbox down must
 # grant canWrite first (CAPABILITY_NOT_ALLOWED). Sidecars (.manifest.json,
-# .sha256) are gitignored. All paths resolve against the repo root regardless
-# of invocation cwd.
+# .sha256) are gitignored. All paths resolve against the caller project (cwd).
 
 vant error list
 vant error code <code>

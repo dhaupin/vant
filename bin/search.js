@@ -50,7 +50,7 @@ function usage(msg) {
 }
 
 async function run() {
-    if (!action || action === '-h' || action === '--help') {
+    if (action === '-h' || action === '--help') {
         console.log(`
 ╔═══════════════════════════════════════╗
 ║        Vant Search CLI             ║
@@ -75,6 +75,10 @@ Options:
   -t, --max-tokens <N>     Token budget for reranked output (default: rag.tokenLimit, 3000)
 `);
         process.exit(0);
+    }
+
+    if (!action) {
+        usage('`vant search` needs a query: vant search "<query>"');
     }
 
     // (round 44) `vant search --mode rag "auth"` puts the flag first, so the
@@ -276,7 +280,8 @@ Options:
     if (action === '--hybrid' || action === '-H') {
         // Filter out flags from args, keep only the query words
         const queryArgs = queryWords(args.slice(1));
-        query = queryArgs.join(' ') || query;
+        query = queryArgs.join(' ');
+        if (!query) usage('`vant search` needs a query: vant search --hybrid "<query>"');
     }
 
     // Stats
@@ -291,7 +296,8 @@ Options:
     if (action === '--hyde') {
         // Extract query from remaining args (filter out other flags)
         const queryArgs = queryWords(args.slice(1));
-        query = queryArgs.join(' ') || query;
+        query = queryArgs.join(' ');
+        if (!query) usage('`vant search` needs a query: vant search --hyde "<query>"');
         const searchLib = require(path.join(DIR, 'lib', 'search'));
         const result = await searchLib.hyde(query);
         const hydeDoc = result.hyde[0];

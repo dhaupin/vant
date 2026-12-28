@@ -114,7 +114,7 @@ async function main() {
         // getFile is async in lib (pipeline-wrapped)
         const file = await onboard.getFile(filename)
         if (!file) {
-            console.error(`File not found: ${filename}`)
+            console.error(`File not found: ${filename}. Run \`vant onboard files\` to list available brain files.`)
             process.exitCode = 1
             return
         }

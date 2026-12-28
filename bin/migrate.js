@@ -35,6 +35,9 @@
 const args = process.argv.slice(2);
 
 const migrations = require('../lib/migrations');
+// Migrations act on the caller's project tree (cwd), even when this bin is
+// reached from a package install outside that tree.
+migrations.setProjectRoot(process.cwd());
 
 // (round 59) The flag surface is closed: anything dash-shaped that is not one
 // of these is a USAGE refusal (exit 2), never silently ignored. `--brain-name`
