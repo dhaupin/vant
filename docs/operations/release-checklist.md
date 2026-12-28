@@ -13,6 +13,8 @@ description: The steps every cut performs, the command that proves each one, and
 
 A release is cut once. A step that is skipped leaves no trace afterwards, and the person who finds out is a consumer verifying the artefact. So every step below names the command that proves it, and the gate that runs the command when nobody is watching.
 
+The npm tarball and the GitHub release asset are the same bytes. The tarball carries the pod (`index.js`, `bin/`, `lib/`), the dashboard, relay and shared kit sources (`web/dashboard/`, `web/relay/`, `web/kit/`, with the frontend lockfiles needed for `npm ci`), `packs/public/`, the public brain template (`models/public/`), the example configs and `docs/security/known-gaps.md`; it excludes `models/private/`, `packs/control/`, `web/home/`, `labs/`, `scripts/` and `tests/`.
+
 ## The checklist
 
 | # | Step | Proof | Where it runs |

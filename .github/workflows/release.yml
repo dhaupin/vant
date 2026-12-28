@@ -67,10 +67,12 @@ name: release
 #                   own additions, served set == npm pack of this tree,
 #                   identity, consumer install + probe, bin --version).
 #                   vant rider: the tarball ships the POD (bin/, lib/,
-#                   index.js) only. models/tmp/labs/tests/packs/ are
-#                   forbidden additions, and so is web/ (vant#782: the
-#                   frontends deploy separately, and the pod reads only
-#                   their dist/ builds, which never shipped either).
+#                   index.js), the dashboard/relay/kit sources
+#                   (web/dashboard, web/relay, web/kit), the public packs
+#                   (packs/public), the public brain template (models/public),
+#                   the example configs and docs/security/known-gaps.md.
+#                   Private brain data (models/private), packs/control,
+#                   web/home, tmp/labs/tests/ are forbidden additions.
 #                   --gh: the release object exists for the tag and is not a
 #                   draft, its prerelease flag matches the version, its target
 #                   commit == `git rev-parse tag^{commit}`, and the source
@@ -658,5 +660,5 @@ jobs:
           fi
           node scripts/verify-release.cjs --npm --version "$V" --probe "$PROBE" \
             --forbidden 'models/,tmp/,labs/,tests/,packs/,web/' \
-            --allowed 'docs/security/known-gaps.md' "${EXTRA[@]}"
+            --allowed 'docs/security/known-gaps.md,web/dashboard/,web/relay/,web/kit/,packs/public/,models/public/,.env.example' "${EXTRA[@]}"
           node scripts/verify-release.cjs --gh --tag "v$V" --asset "vant-os-$V.tgz"

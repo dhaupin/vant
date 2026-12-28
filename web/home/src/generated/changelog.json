@@ -10,6 +10,10 @@
       "title": "product links everywhere and typed relay edge errors",
       "sections": [
         {
+          "name": "Round 394: The release tarball carries the dashboard, relay, public packs and public brain template (T1019-DOCS-M7T2H)",
+          "items": []
+        },
+        {
           "name": "Round 393: wave v10 adds TUF update metadata and rollback state, encryption migration, ballot legacy closure, memory crash recovery and model signing helpers (T1189-VANT-RFGJR through T1193-VANT-5PCX2)",
           "items": [
             "Dependency provenance: pinned local TUF update metadata (`VANT_DEPSTRUCT_TUF_TIMESTAMP`, `VANT_DEPSTRUCT_TUF_SNAPSHOT`, `VANT_DEPSTRUCT_TUF_TARGETS`) verifies each role's threshold signatures from the verified root, expiry, and exact version/hash/length chain bindings, while `VANT_DEPSTRUCT_TUF_STATE` persists the root/timestamp/snapshot/targets version floor across runs and refuses rollback; remote TUF network fetching and publisher-signed provenance remain named residuals.",
