@@ -4526,3 +4526,14 @@ Laws:
 - **A git history gate verifies exact commits before state moves.** Check every commit in the configured range touching `models/` with explicit SSH verification config and pinned allowed signers, fail closed on unsigned, forged, untrusted, oversized-range or malformed inputs, and keep branch protection as the push-side control.
 
 Still open: the remaining `docs/security/known-gaps.md` rows stay honest (repository permissions are brain permissions by default with the signed-history gate opt-in, the untouched standalone sandbox allows by default, installs without `.env` or legacy plaintext trees stay plaintext unless explicit posture or `--encrypt-existing` is used, third-party trust still lacks TUF root fetching/rotation and publisher-signed provenance, and stock model provenance stays self-attested unless strict mode or a signing provider/gateway is configured). Legacy installs without `VANT_AUDIT_HEAD_SECRET` keep the token fallback unless strict mode is enabled, memory unchecked writes stay last-wins when `VANT_MEMORY_REQUIRE_EXPECT_REV` is off, network filesystems and single-row intents remain limits, and un-stamped ballots still need explicit re-casting before the legacy window closes.
+
+## Discovery: 2026-12-28 - CLI help and error text match their commands (T1019-DOCS-M7T2H)
+
+The CLI help surfaces drifted from the bins they describe: `vant --help` and `vant help <verb>` advertised 11 doctor checks, omitted live health flags (`--strict`, `--quiet`) and whole verb sets for `vaf` (`blocked`/`unblock`), `error` (`stats`/`recent`), `event` (`clear`), `brain` (stack/import/compact/delete), `horcrux` (`drill`) and `agents` (`kill`/`info`/`status`/`prune`), and had no cards for the inline built-ins. The inline `learn`, `remember`, `address`, `locate`, `version`, `distributed` and `all` handlers now answer `-h`/`--help` with usage and exit 0 instead of treating the flag as data or ignoring it; `vant error explain <code>` falls back to `lib/error.js` door messages so known codes like `GITHUB_AUTH` print a real sentence; `vant boot --help` examples use SVG stones; `vant docs --help` and `vant docs-build --help` name the 8 stamped core docs pages; and headless startup points at MCP `POST /mcp/exec` rather than `/call`.
+
+Laws:
+- **Help is a contract, not a label.** A usage line must name the flags and verbs the bin actually accepts, and built-ins must answer `--help` before they parse the flag as data.
+- **An unknown error code explanation must fall through to the library message.** Keep the local short descriptions first, then `DOOR_MESSAGES`, then the explicit placeholder.
+- **Counts in text are code facts.** Doctor's check count comes from the catalogue; docs and help must state 13, and a count change updates every surface in the same pass.
+
+The GH source-tarball check in `scripts/verify-release.cjs` and `.github/workflows/release.yml` now names a file-list match; prose tightening remains for a later pass.

@@ -20,8 +20,8 @@
 //                         the tag and is not a draft, its prerelease flag
 //                         matches the version, its target commit == `git
 //                         rev-parse TAG^{commit}`, and the source tarball's
-//                         file list diffs clean against `git archive` of that
-//                         commit (zero drift).
+//                         file list matches `git archive` of that commit
+//                         (file-list match, not a byte comparison).
 //   --asset <name>        with --gh: assert the release carries an asset
 //                         named <name> whose sha512 equals the registry's
 //                         own integrity metadata for this version - the GH
@@ -537,7 +537,7 @@ function ghLadder(tag, cfg, version, assetName) {
     // bare [${list}] interpolates [''] into [] and hides the finding.
     fail(`GH source tarball drifts from the release commit tree - missing: ${JSON.stringify(missing.slice(0, 10))} extra: ${JSON.stringify(extra.slice(0, 10))}`)
   }
-  say(`[verify-release] PASS GH source tarball == git archive of ${commit.slice(0, 12)} (${archNames.size} files, zero drift)`)
+  say(`[verify-release] PASS GH source tarball file list == git archive of ${commit.slice(0, 12)} (${archNames.size} files, no missing or extra entries)`)
 
   // The release asset, when the repo attaches one: its bytes must equal the
   // registry's own integrity metadata for this version, so the GH release

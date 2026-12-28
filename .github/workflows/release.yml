@@ -76,10 +76,11 @@ name: release
 #                   --gh: the release object exists for the tag and is not a
 #                   draft, its prerelease flag matches the version, its target
 #                   commit == `git rev-parse tag^{commit}`, and the source
-#                   tarball's file list diffs byte-identical against
-#                   `git archive` of that release commit - zero drift.
+#                   tarball's file list matches `git archive` of that release
+#                   commit - no missing or extra entries (file-list check, not
+#                   a byte comparison).
 #                 Both tars judged: the npm tar (served, contents+ladder)
-#                 and the GH source tar (byte-drift vs the release commit).
+#                 and the GH source tar (file list vs the release commit).
 #                 The GH release carries the EXACT served tarball as its asset;
 #                 --asset asserts its sha512 == registry integrity, so the GH
 #                 release and the npm artifact are the SAME bytes.

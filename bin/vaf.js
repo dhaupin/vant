@@ -84,7 +84,7 @@ function refuse(e) {
 
 function usage(message) {
     if (message) console.error(message);
-    console.error('Usage: vant vaf <validate|check|audit|rules> [target]');
+    console.error('Usage: vant vaf <validate|check|audit|rules|blocked|unblock> [target]');
     process.exit(2);
 }
 

@@ -6,6 +6,9 @@
  * Usage:
  *   vant error list                 # List error types
  *   vant error code <code>         # Get error info
+ *   vant error explain <code>      # Explain an error code
+ *   vant error stats                # Show error stats
+ *   vant error recent               # Show recent errors
  */
 
 const args = process.argv.slice(2);
@@ -18,7 +21,9 @@ Vant Error CLI - Error handling
 Usage:
   vant error list                   List error types
   vant error code <code>           Get error info
-  vant error explain <code>        Explain error
+  vant error explain <code>        Explain an error code
+  vant error stats                  Show error stats
+  vant error recent                 Show recent errors
 `);
     process.exit(0);
 }
@@ -53,14 +58,14 @@ function run() {
             process.exit(2);
         }
         const codeVal = Object.prototype.hasOwnProperty.call(error.CODES, code) ? error.CODES[code] : undefined;
-        console.log(`Error ${code}: ${codeVal || 'Unknown'} - ${getErrorDescription(code)}`);
+        console.log(`Error ${code}: ${codeVal || 'Unknown'} - ${getErrorDescription(code, error)}`);
     } else {
-        console.log('Usage: vant error <command>');
+        console.log('Usage: vant error <list|code|explain|stats|recent>');
         process.exit(2);
     }
 }
 
-function getErrorDescription(code) {
+function getErrorDescription(code, error) {
     const descriptions = {
         NOT_FOUND: 'Resource not found',
         STORAGE_NOT_FOUND: 'Storage location not found',
@@ -71,7 +76,10 @@ function getErrorDescription(code) {
         RATE_LIMITED: 'Rate limit exceeded',
         TIMEOUT: 'Operation timed out'
     };
-    return Object.prototype.hasOwnProperty.call(descriptions, code) ? descriptions[code] : 'No description available';
+    if (Object.prototype.hasOwnProperty.call(descriptions, code)) return descriptions[code];
+    const door = error && error.DOOR_MESSAGES;
+    if (door && Object.prototype.hasOwnProperty.call(door, code)) return door[code];
+    return 'No description available';
 }
 
 run();

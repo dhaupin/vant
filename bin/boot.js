@@ -309,13 +309,13 @@ Options:
 
 Examples:
   # From GitHub raw URL
-  vant boot --image=https://raw.githubusercontent.com/user/repo/main/brain.png
+  vant boot --image=https://raw.githubusercontent.com/user/repo/main/brain.svg
 
   # From local file
-  vant boot --image=./brain.png
+  vant boot --image=./brain.svg
 
   # Encrypted
-  vant boot --image=./brain.png --decrypt=secret123
+  vant boot --image=./brain.svg --decrypt=secret123
 
 Security:
   - Only HTTPS allowed for remote URLs
