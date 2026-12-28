@@ -23,7 +23,7 @@ nav_order: 85
 | `/health` | Runs `lib/health.runChecks()` and sends each check name and status |
 | `/sync` | Sends a "syncing" message and a "sync complete" message. It is currently a stub and does not call `lib/sync` |
 
-The bot uses `TELEGRAM_BOT_TOKEN` from the environment. Without a token, `bin/bot.js` prints usage and exits 1.
+The bot uses `TELEGRAM_BOT_TOKEN` from the environment. Without a token, `bin/bot.js` prints usage and exits 1. There are no `/help` or `/stats` command handlers in this build.
 
 ## Prerequisites
 
@@ -69,18 +69,6 @@ The source in v0.8.6 has two known limits:
 
 - The `/start` and `/status` message templates use a literal `' + version + '` inside backtick strings, so the version text is not interpolated. This is a code bug in `bin/bot.js`, not a configuration issue.
 - `/brain` and `/sync` are placeholders. Use the CLI or MCP tools for real brain reads and syncs until those handlers are wired.
-
-## Commands reference
-
-| Command | Description |
-|---------|-------------|
-| `/start` | Welcome message |
-| `/status` | Version, Node version, time, and repo |
-| `/brain` | Placeholder message |
-| `/health` | Run health checks |
-| `/sync` | Placeholder sync message |
-
-There are no `/help` or `/stats` command handlers in this build.
 
 ## Custom handlers and keyboards
 

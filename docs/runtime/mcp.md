@@ -71,7 +71,7 @@ node bin/mcp.js --server --port 4000
 VANT_MCP_BIND=0.0.0.0 vant mcp --server   # plaintext off loopback; use a TLS reverse proxy and mcp.requireKey
 ```
 
-The MCP door has no TLS listener and does not refuse a non-loopback bind. A non-loopback bind serves plaintext and relaxes only the Host check; enable `mcp.requireKey` and put a TLS reverse proxy in front of it.
+The MCP door does not refuse a non-loopback bind: it serves plaintext and relaxes only the Host check. Enable `mcp.requireKey` and put a TLS reverse proxy in front of it (see TLS below).
 
 `vant mcp` with extra flags delegates to `bin/mcp.js`, so `--port`, `--stdio`, and `--help` work through the main CLI.
 

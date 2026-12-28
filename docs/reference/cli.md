@@ -9,7 +9,7 @@ nav_order: 111
 
 # CLI Reference
 
-Every user-facing `vant` command. Signatures were verified against the command implementations in `bin/` for this release. Every command also accepts `-h` or `--help` unless noted otherwise.
+Every user-facing `vant` command. Signatures were verified against the command implementations in `bin/` for this release. Commands accept `-h` or `--help` unless noted: the inline built-ins `learn`, `remember`, `address`, and `locate` treat `--help` as data, and the inline `all` and `distributed` handlers ignore it.
 
 Core commands live in `bin/vant.js`. Everything else is `bin/<command>.js`, dispatched by the main entrypoint.
 
@@ -25,8 +25,8 @@ A routed command's status is the status of what it reported: `0` success (and `-
 |---------|-------------|
 | `vant setup` | Interactive config wizard (use `vant init` for the full first-run wizard) |
 | `vant start` | Startup: migrate + seed + health (pull with `--sync`) |
-| `vant health` | System diagnostics (`--json` = the structured report; either surface exits 1 on a failed check and 0 when every check is ok or warn; `--sweep` = clear write debris) |
-| `vant help` | Show all commands and global flags |
+| `vant health` | System diagnostics (`-q`/`--quiet` = minimal output, `--json` = the structured report, `--sweep` = clear write debris; exits 1 on a failed or unknown check and 0 when every check is ok or warn; `--strict` makes a warn row exit 1) |
+| `vant help` | Show all commands and examples (`vant help <verb>` shows one command card when present) |
 | `vant version` | Show version (`-v`, `--version`) |
 
 ```bash
@@ -153,7 +153,7 @@ vant memory learn goals "Ship the T2 sweep."  # Store a document (persists)
 vant memory recall goals                      # Recall it (learn-layout fallback reads what learn wrote)
 vant memory query goals                       # Read the learned doc directly (same layout, query path)
 
-vant search <query>                # Default: keyword (BM25)
+vant search <query>                # Default: keyword (BM25); fuses the resolved vector lane with reciprocal rank when vector.mode is git or vector
 vant search <query> --mode basic   # Text search
 vant search <query> --mode rag     # LTC text match + rehydrate (no embeddings)
 vant search --hyde <query>         # HyDE transform
@@ -208,7 +208,7 @@ State entries are TTL-cached. Set `ttl` or `expiresAt` through the memory lib AP
 | `vant succession` | Trust level management |
 | `vant snapshot` | Verifiable stego-SVG brain snapshot |
 | `vant brain-unlock` | Restore a brain from an SVG horcrux |
-| `vant error` | Error code lookup and stats |
+| `vant error` | Error code lookup and stats (`list`, `code <code>`, `explain <code>`, `stats`, `recent`) |
 | `vant compute` | Multi-language compute runner |
 
 ```bash
@@ -304,6 +304,8 @@ vant snapshot --no-verify        # Skip the round-trip verification
 vant error list
 vant error code <code>
 vant error explain <code>
+vant error stats
+vant error recent
 ```
 
 `vant node` does not poll GitHub by default. Background sync is opt-in with `--enable-polling` plus `VANT_AGREE_AUTO_SYNC=true` or typing `AGREE` when prompted. It is intended for self-hosted GitLab/Gitea; on GitHub.com use `vant sync`. `vant node --mcp` takes its port from `--mcp-port` (default 3457) and its bind address from `VANT_MCP_BIND`; `VANT_MCP_PORT` is read by the MCP door, not by `vant node`.
@@ -334,7 +336,7 @@ vant config set mcp.apiKey "your-secret-key"   # or: export VANT_AUTH_KEY=...
 | `vant transform` | Data gather and horcrux packaging |
 | `vant compress` | Entropy encoder for brain files (.vpatch) |
 | `vant stego` | Image steganography CLI: brain `snapshot`/`recover`, `capacity`, `upload` (`bin/stego.js`) |
-| `vant brain` | Brain mode control (dual/public/private/remote); `vant brain current` prints the active brain, its path, and WHY it is active (`--brain`, `VANT_BRAIN`, or the state.json stack) |
+| `vant brain` | Brain mode and active-brain management (`mode`, `modes`, `pipeline`, `current`, `list`, `stack`, `push`/`pop`/`switch`/`load`, `merge`, `geo`, `set`/`get`, `size`/`compact`/`restore`/`archives`, `import`/`imports`/`adopt`/`delete`); `vant brain current` prints the active brain, its path, and WHY it is active (`--brain`, `VANT_BRAIN`, or the state.json stack) |
 | `vant format` | Format detection and conversion |
 | `vant schema` | Brain-storage schema validation (`validate`/`lint`, rc 1 when invalid); a schema-vs-data check and schema generation are refused - lib/schema.js has neither |
 | `vant universe` | Genesis snapshots + stored scenario manifests: derive/fork a world's deterministic identity; record/diff/resume content-addressed manifests; resume `--materialize` restores recorded cell values escrow-gated (Wave U3) (`bin/universe.js`) |
@@ -613,7 +615,7 @@ vant conform --verify evidence.zip
 | `vant trace` | Show per-wake execution spans or clear the span ledger |
 | `vant init` | The First Five Minutes wizard (interactive first-boot setup; #182) |
 | `vant qc` | First-user self-check battery (reality, brain, membrane, doors; #181 Part B) |
-| `vant doctor` | Hardening self-check, 11 checks, `unknown` is not a pass (`--security`, `--json`; #577) |
+| `vant doctor` | Hardening self-check, 13 checks, `unknown` is not a pass (`--security`, `--json`; #577) |
 
 ```bash
 vant metrics                    # Registry summary
@@ -854,7 +856,7 @@ vant build-test    # Build verification (cwd-independent)
 vant format-test   # format.js test suite (cwd-independent)
 ```
 
-`bin/test-core.js` resolves the repo's `tests/` directory, so `vant test` runs its five smoke suites, `vant test core` runs the core set, and `vant test full` runs every `tests/*.test.js` file. The maintained sweep is `node tests/run-all.js` (`npm run sweep`), which runs the 891 suites under `tests/` with a per-suite timeout.
+`bin/test-core.js` resolves the repo's `tests/` directory, so `vant test` runs its five smoke suites, `vant test core` runs the core set, and `vant test full` runs every `tests/*.test.js` file. The maintained sweep is `node tests/run-all.js` (`npm run sweep`), which runs every `tests/*.test.js` suite (968 today) with a per-suite timeout.
 
 Some dev tools are invoked with node directly rather than through the `vant` dispatcher:
 

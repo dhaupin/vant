@@ -117,14 +117,14 @@ You ARE:
 ### Read
 
 - [ ] Read brain files
-- [ ] Read models/public/*
+- [ ] Read models/public/<brain>/* and models/private/<brain>/*
 - [ ] Read any file
 - [ ] Return raw
 
 ### Write
 
 - [ ] Write brain files
-- [ ] Write models/public/*
+- [ ] Write models/private/<brain>/*
 - [ ] Write any file
 - [ ] No processing
 

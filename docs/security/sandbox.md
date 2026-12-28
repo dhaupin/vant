@@ -46,7 +46,7 @@ const s = sandbox.create({
 
 ## Capabilities
 
-What an agent can do. The table below lists `DEFAULT_CAPABILITIES` (lib/sandbox.js:317): dangerous capabilities default to false and read capabilities default to true. Passing a `capabilities` option marks the sandbox explicitly configured, so the capability gate enforces the merged table. An UNTOUCHED sandbox instead allows (with a one-time warning) so CLI commands work out of the box:
+What an agent can do. The table below lists `DEFAULT_CAPABILITIES` (lib/sandbox.js:322): dangerous capabilities default to false and read capabilities default to true. Passing a `capabilities` option marks the sandbox explicitly configured, so the capability gate enforces the merged table. An UNTOUCHED sandbox instead allows (with a one-time warning) so CLI commands work out of the box:
 
 | Capability | Explicit default | What |
 |------------|-----------------|------|

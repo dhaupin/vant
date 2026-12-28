@@ -53,7 +53,7 @@ When a primary relay goes dark (a shared host or an edge outage), any other `web
 - No data cache and no store binding exist. The only module-scope state is the forward and stream counters plus a bounded (5000-bucket) per-client-IP fixed-window request counter in `functions/lib/edge-control.cjs`, which holds an address key, minute window, and count only. The hop keeps no request body, envelope, or replay state.
 - Every hop body arrives as an AES-256-GCM envelope encrypted by the client before it reaches this host. The relay forwards ciphertext byte-verbatim and holds no key. The posture page states the same rule.
 
-Pins: `tests/relay-parity.test.js` (the kit and face parity checks, 19 pins), `web/relay/test/readme-truth.test.ts` (this deploy face), and the `vant-relay` crashtest pack.
+Pins: `tests/relay-parity.test.js` (the kit and face parity checks, 22 pins), `web/relay/test/readme-truth.test.ts` (this deploy face), and the `vant-relay` crashtest pack.
 
 ## The contract
 

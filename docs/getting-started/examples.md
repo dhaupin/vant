@@ -11,27 +11,11 @@ nav_order: 17
 
 > Real-world projects and code examples built with Vant.
 
-## Ideas for Projects
+## Working examples
 
-*(No community showcase yet - these are directions worth building, not shipped projects. Submit yours via [GitHub Issues](https://github.com/dhaupin/vant/issues) and it will land here with a real link.)*
-
-## AI Development Agents
-
-- **Auto-Dev Agent**: a self-improving code agent that learns from debugging sessions
-- **Code Review Bot**: an AI that performs code reviews and remembers patterns
-
-## Research Agents
-
-- **Literature Review Agent**: reads papers, synthesizes findings across sessions
-- **Data Analysis Agent**: persistent data exploration and visualization
-
-## Personal Assistants
-
-- **Writing Coach**: helps with writing, remembers style preferences
-- **Learning Assistant**: tracks learning progress across sessions
+The snippets below run against the real library APIs. No community showcase is listed yet; share yours in [GitHub Issues](https://github.com/dhaupin/vant/issues).
 
 ## Use Cases
-Common scenarios where Vant excels.
 
 ### Long-Running Workflows
 

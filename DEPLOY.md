@@ -29,7 +29,7 @@ Vant is a Node.js process whose entire state is your repository: markdown brain 
 | Node.js | 20.19+ (below 27) | `engines.node` is `>=20.19.0 <27.0.0`; CI tests the 20.19 floor, 22, and the 26 ceiling |
 | npm | 9+ | Ships with Node |
 | Git | 2.20+ | Brain sync works through git; branch awareness built in |
-| GitHub PAT | For sync | `repo` scope, set as `GITHUB_TOKEN` in the environment. Vant does not auto-load `.env`; source it or export the value. PRIVATE: treat it like a password - never put it in a config file, a commit, or a public panel field |
+| GitHub PAT | For sync | `repo` scope, set as `GITHUB_TOKEN` in the environment. The `vant` CLI loads a regular 0600 `.env` from the current directory automatically before commands (except `vant init`, which writes it); exported shell values win. PRIVATE: treat it like a password - never put it in a config file, a commit, or a public panel field |
 
 Dependencies are deliberately tiny: `yaml`, `gamestruct`, and the QR symbology lane's two pure-JS MIT packages (`qrcode-generator`, `jsqr`). CLI color is a zero-dependency internal ANSI face in `lib/theme.js` (NO_COLOR/CI/TERM=dumb/piped output renders plain); neither `chalk` nor `js-yaml` is a dependency. No database driver, no Redis client.
 
@@ -77,7 +77,7 @@ That produces a `config.ini` from `config.example.ini` with keys:
 | `POLLING_INTERVAL` | Template default only; no current runtime reader. Use `vant watch --interval` / `vant node --poll-interval` for polling |
 | `MAX_REQUESTS_PER_HOUR` | Read by `lib/vaf.js` from brain config or `vant.config.js` (`vant config set`), not from `config.ini` or the environment |
 
-Vant reads the process environment, not `.env` automatically. Copy `.env.example` to `.env`, add `GITHUB_TOKEN`, then export it or load the file in your shell (`set -a; . ./.env; set +a`); Docker's `--env-file` injects it for a container. Keep `.env` out of version control.
+Vant reads the process environment and loads `.env` automatically before each `vant` command. Copy `.env.example` to `.env` with mode 0600 (`install -m 600 .env.example .env`), add `GITHUB_TOKEN`, and keep exported shell values in mind: they win over the file. Docker's `--env-file` injects it for a container. Keep `.env` out of version control.
 
 ### Verify
 
@@ -122,7 +122,7 @@ Run `vant migrate --status` (or `vant health`) any time you are unsure which lay
 The repo ships a remote-ready `Dockerfile` (node:26-alpine, multi-arch amd64/arm64) and a `docker-compose.yml` (long-running app + optional telegram bot).
 
 ```bash
-# Pull the 0.8.6 release image (latest follows main)
+# Pull the 0.8.6 release image (latest follows main and the legacy release/v0.8.2 branch)
 docker pull dhaupin/vant:0.8.6
 
 # Or build the multi-arch image
@@ -183,7 +183,7 @@ vant config set mcp.apiKey "your-secret-key"
 
 `vant mcp` auto-wires the module surface into JSON-RPC tools (brain read/write, memory store, search, migration status). Browse everything available at `GET http://localhost:3457/tools`. Optionally require `x-api-key`/Bearer via `mcp.requireKey`.
 
-Every listener binds to `127.0.0.1` by default on bare installs (the Docker image overrides to `0.0.0.0` inside the container - see section 3). Plaintext HTTP is allowed on loopback binds; a non-loopback bind without TLS refuses to start unless you pass `--insecure` explicitly. On a VPS, either keep ports on host loopback and front them with a reverse proxy, or widen deliberately with TLS + auth. Always set `mcp.requireKey`/API keys before widening anything.
+Every listener binds to `127.0.0.1` by default on bare installs (the Docker image overrides to `0.0.0.0` inside the container - see section 3). The REST server allows plaintext only on loopback binds; a non-loopback REST bind without TLS refuses to start unless you pass `--insecure` explicitly. The MCP door has no TLS listener and binds plaintext wherever `VANT_MCP_BIND` points, so keep it on loopback or put a TLS reverse proxy in front. On a VPS, either keep ports on host loopback and front them with a reverse proxy, or widen deliberately with TLS + auth. Always set `mcp.requireKey`/API keys before widening anything.
 
 `vant all` starts both in one process (`vant.startFull()`).
 
@@ -459,7 +459,7 @@ Whatever lands ships pre-gated: `web/home/test/config.test.mjs` (rides test.yml)
    | `VANT_PROPERTY_LOCAL_NAME` | `home pod` (any label) | optional; shown in the switcher |
    | `VANT_EDGE_RATE_PER_MIN` | `120` | optional; per-session edge budget |
    | `VANT_RELAY_ENABLED` | `1` | Text, optional; PIGGYBACK THE RELAY on THIS deploy (dashboard-relay flavor, prd-relay.md 4.0): mounts the gated `/api/r/*` Mode R surface on your Pages functions. Off = the routes do not exist (404), same as the pod's unmounted posture |
-   | `VANT_RELAY_GATE_KEY` | 256-bit hex (mint with `vant relay gate`) | **PRIVATE: add as type Secret.** REQUIRED when the relay posture is on; hops MUST present it as `x-relay-gate` (timing-safe). No key set = the surface serves NOTHING (fail-closed). Hop bodies are encrypted envelopes only - plaintext refuses; the edge holds no channel keys |
+   | `VANT_RELAY_GATE_KEY` | 256-bit hex (mint with `vant relay gate`) | **PRIVATE: add as type Secret.** REQUIRED when the relay posture is on; requests sign the raw body bytes as `X-Signature-256` (or carry a complete sealed payload). No key set = the surface serves NOTHING (fail-closed). Hop bodies are encrypted envelopes only - plaintext refuses; the edge holds no channel keys |
    | `VANT_RELAY_POD_ORIGIN` | (declared, unread today) | Contract-declared reserve key: the vendored kit's `EDGE_ENV_KEYS` names it, and NO edge face reads it - the solo relay forwards to the hop frame's client-declared origin, and the piggyback face resolves pods through the `VANT_PROPERTY_<ID>_ORIGIN` pairs above. Documented for surface completeness; removing it is kit surgery, not a settings tweak |
 
    **Email-OTP accounts (P2) - the KV binding:** create a KV namespace (Workers & Pages -> KV -> create, any name; then the Pages project -> Settings -> Functions -> KV namespace bindings) and bind it as `BOLETE_KV`. Until the binding exists, email sign-in answers a typed `E_STORE_UNCONFIGURED` and the paste-token gate stays the fallback - honest by design.
@@ -530,13 +530,13 @@ Four honest postures, each fully supported, off by default:
 | Posture | Where it is set | What it does |
 |---------|-----------------|--------------|
 | OFF (default) | nothing to set | no /api/r surface exists anywhere; a browser that probes it gets the same 404 a pod's unmounted mode gives |
-| POD-ONLY relay (headless flavor) | the pod: `vant config set relay.enabled true` + `vant relay gate` | the REST server mounts the gated `/api/r/*` Mode R surface on its EXISTING posture (loopback/private; widening for WAN hops is YOUR deliberate edge - TLS + auth posture per section 4) |
+| POD-ONLY relay (headless flavor) | the pod: `vant config set relay.enabled true` + `vant relay gate` | the pod mounts the gated `POST /relay` route on the webhook transport when a gate secret is set (loopback/private; widening for WAN hops is YOUR deliberate edge - TLS + auth posture per section 4) |
 | DASHBOARD PIGGYBACK (dashboard-relay flavor) | Pages settings: `VANT_RELAY_ENABLED=1` + `VANT_RELAY_GATE_KEY=<256-bit hex, mint with `vant relay gate`>` | the dashboard's OWN functions serve the same gated Mode R contract (vendored kit, parity-pinned - no separate Pages project; it rides this deploy) |
 | SOLO relay (solo-relay flavor) | its OWN Pages project rooted at `web/relay/` (same two env keys, read at request time) | the PURE live endpoint: chain hops only, no admin surfaces by construction, no default profile pin; exec + the R1 SSE stream-through (`GET /api/r/events`) |
 
 Fail-closed in every posture: enabled without a gate key reports `gateReady: false` on `/api/r/capabilities` and refuses hops and streams with 503 (`E_RELAY_GATE_REQUIRED`); no traffic is forwarded. Hop bodies are encrypted envelopes ONLY (plaintext refuses, no downgrade); the gate header is spent at the gate, never forwarded.
 
-**Using relays is the USER'S side** and never env-side: dashboard Settings #4 carries a **Use relays** toggle (reach pod through relay hops / direct, persisted) plus the operator's run-a-relay posture card that reads `/api/r/capabilities` and states the truth. The dashboard also runs with a relay as a setting: **Run with a relay (web/relay endpoint)** takes the relay's origin and verifies it live against that relay's public caps page. The full operational walkthrough lives in the [relay playbook](/vant/operations/relay-playbook) (serving, hosting the solo flavor, piggybacking, using, verifying); the mechanism spec is [labs/prd-relay.md](labs/prd-relay.md) and the operations page is [docs/operations/relay.md](docs/operations/relay.md).
+**Using relays is the USER'S side** and never env-side: dashboard Settings #4 carries a **Use relays** toggle (reach pod through relay hops / direct, persisted) plus the operator's run-a-relay posture card that reads `/api/r/capabilities` and states the truth. The dashboard also runs with a relay as a setting: **Run with a relay (web/relay endpoint)** takes the relay's origin and verifies it live against that relay's public caps page. The full operational walkthrough lives in the [relay playbook](docs/operations/relay-playbook.md) (serving, hosting the solo flavor, piggybacking, using, verifying); the mechanism spec is [labs/prd-relay.md](labs/prd-relay.md) and the operations page is [docs/operations/relay.md](docs/operations/relay.md).
 
 ### 12.5 Provider mode (planned, not built)
 
@@ -546,7 +546,7 @@ The community-face provider mode is defined in [labs/prd-provider-mode.md](labs/
 
 ## 13. The Docs Site (docs.creadev.org - CI-owned, zero panel work)
 
-The docs hub is the one Vant surface you never deploy by hand: `.github/workflows/docs.yml` is a THIN caller of THE one docs lane (`dhaupin/freestruct/.github/workflows/docs-lane.yml`, pinned at a 40-hex SHA), triggered on `main`, `staging`, and `axolotl`, and the artifact publishes to GitHub Pages (which serves the docs.creadev.org domain). `workflow_dispatch` re-runs it on demand. Nothing to bind, no secrets to mint, no dashboard walk.
+The docs hub is the one Vant surface you never deploy by hand: `.github/workflows/docs.yml` is a THIN caller of THE one docs lane (`dhaupin/freestruct/.github/workflows/docs-lane.yml`, pinned at a 40-hex SHA), triggered on pushes to `main`, `staging`, and `axolotl` and on pull requests that touch `docs/**` or the workflow file, and the artifact publishes to GitHub Pages (which serves the docs.creadev.org domain). `workflow_dispatch` re-runs it on demand. Nothing to bind, no secrets to mint, no dashboard walk.
 
 The runbook lives ONCE in the lane; this repo keeps only the trigger, `permissions`, `concurrency`, and its input pins. Coverage rides every integration lane but the lane's deploy job gates to `main` INSIDE the reusable workflow - once a lane is in a trigger list the trigger no longer keeps its content out of production; the branch check does (vant#272).
 
@@ -559,7 +559,7 @@ The runbook lives ONCE in the lane; this repo keeps only the trigger, `permissio
 | 3. pinned `pagefind --site _site` | the search index is built AFTER freestruct | the engine rewrites the HTML, so the index must match what actually ships |
 | 4. upload artifact + deploy-pages | `docs/_site` goes live (main only) | the whole site lands as one GitHub Pages deployment |
 
-What the freestruct layer generates over the Jekyll output (config: `docs/freestruct.config.yml`; the lane pins the engine EXACT at `freestruct@1.5.0`, and `docs/package.json` mirrors that pin for local dev alongside `pagefind@^1.6.0`; the caller names `pagefind-version` explicitly so CI and a local rebuild index with the same binary): per-page canonical/OG metas (missing-only - the hand-written tags in `_layouts/default.html` are never touched), a full `sitemap.xml` with real lastmod, a basePath-aware `robots.txt` pointer, `feed.xml`, a noindex `404.html`, and the broken-link check. Search stays with Pagefind (`searchIndex: false` - same owner call as the freestruct docs site itself); `basePath: /vant` is trusted, never doubled.
+What the freestruct layer generates over the Jekyll output (config: `docs/freestruct.config.yml`; the lane pins the engine EXACT at `freestruct@1.7.0`, and `docs/package.json` requires `^1.7.0` for local dev alongside `pagefind@^1.6.0`; the caller names `pagefind-version` explicitly so CI and a local rebuild index with the same binary): per-page canonical/OG metas (missing-only - the hand-written tags in `_layouts/default.html` are never touched), a full `sitemap.xml` with real lastmod, a basePath-aware `robots.txt` pointer, `feed.xml`, a noindex `404.html`, and the broken-link check. Search stays with Pagefind (`searchIndex: false` - same owner call as the freestruct docs site itself); `basePath: /vant` is trusted, never doubled.
 
 ### Release stamping + local preview
 
@@ -578,12 +578,12 @@ cd docs && bundle install && bundle exec jekyll serve
 # tools with ONE `npm install --no-save`; a second install prunes the
 # first, so request freestruct + pagefind together:
 cd docs
-npm install --no-save --no-audit --no-fund freestruct@1.5.0 pagefind@1.6.0
+npm install --no-save --no-audit --no-fund freestruct@1.7.0 pagefind@1.6.0
 node node_modules/freestruct/bin/freestruct.mjs --strict
 node node_modules/pagefind/lib/runner/bin.cjs --site _site
 cd ..
 
-# The five docs gates (style, links, frontmatter, language, truthfulness):
+# The docs gates (style, links, frontmatter, nav, language, truthfulness):
 npm run lint:docs
 ```
 
@@ -613,7 +613,7 @@ Both numbers are the gate. One posture green and the other red means a suite is 
 
 ### 14.2 Version truth
 
-`package.json` is the version. The tag must equal it (`v0.8.6`), and `tests/version.test.js` holds the tree honest - it runs as `npm run version:check` in its own CI step and names any drifted claim (Dockerfile ARG, compose env, the release workflow's `MANUAL_FIRST_VERSION`, the Terms line, the shipped template `meta.json`). The docs frontmatter is stamped from the same value (`vant docs-build`), so the site, the tarball, and the tag cannot disagree.
+`package.json` is the version. The tag must equal it (`v0.8.6`), and `tests/version.test.js` holds the tree honest - it runs as `npm run version:check` in its own CI step and names any drifted claim (Dockerfile ARG, compose env, `config.example.ini`, `docs/openapi.yaml`, the release workflow's `MANUAL_FIRST_VERSION`, the Terms line, the shipped template `meta.json`). The docs frontmatter is stamped from the same value (`vant docs-build`), so the site, the tarball, and the tag cannot disagree.
 
 ### 14.3 Changelog stamp
 
@@ -627,7 +627,7 @@ Three jobs, tag-driven:
 |-----|----------------|
 | `publish` | npm Trusted Publishing (OIDC, no token exists) for lane cuts; `prepublishOnly` runs the battery, so a red tree cannot mint a tarball; tag == packaged version; already-served versions skip loudly instead of failing a re-run. For the 0.8.6 manual-first cut, it packs and attests the registry-served tarball into the `release-provenance` artifact and digests it instead of pushing to npm |
 | `release` | downloads the required `release-provenance` artifact, verifies its digest and files, cuts the GH release object from the pushed tag with notes extracted from the changelog, and attaches the tarball, provenance files and reproduction digest |
-| `verify` | the version's dist-tag (`latest`, or `next` for prereleases) == this tree, served sha512 == registry integrity, the release provenance, SBOM and cosign bundle pass `vant verify`, the full pack ladder on the served tarball, and the GH source tarball diffs byte-identical against `git archive` of the release commit. The 0.8.6 cut uses the explicit missing-attestation exception; later cuts require the npm registry attestation |
+| `verify` | the version's dist-tag (`latest`, or `next` for prereleases) == this tree, served sha512 == registry integrity, the release provenance, SBOM and cosign bundle pass `vant verify`, the full pack ladder on the served tarball, and the GH source tarball's file list matches `git archive` of the release commit (same entries, zero missing or extra). The 0.8.6 cut uses the explicit missing-attestation exception; later cuts require the npm registry attestation |
 
 Version 0.8.6 is manual-first by the owner's ruling (vant#275): publish from a machine, then push the tag, so `verify` judges what is already served. The tag lane packs the served tarball and attaches its SLSA provenance, SBOM and cosign bundle from the digest-checked provenance artifact. `workflow_dispatch` with `mode=verify-only` re-runs the trust ladder against what is published without minting anything.
 

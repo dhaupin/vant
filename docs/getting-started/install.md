@@ -129,11 +129,11 @@ docker run -d --name vant \
 
 ### With Config File (sync target only)
 ```bash
-# vant init/setup writes config.ini (repo/branch/stegoframe record).
+# vant init/setup writes config.ini (repo/branch; Stegoframe fields are stored only).
 # The runtime reads GITHUB_REPO for `vant sync` (bin/sync.js) and
-# MODEL_PATH for `vant load` (bin/load.js). Everything else is env vars:
+# MODEL_PATH for `vant load` (bin/load.js). Other settings come from the environment.
 cp config.example.ini config.ini   # set GITHUB_REPO=owner/repo
-cp .env.example .env               # put GITHUB_TOKEN here; Docker injects it via --env-file
+install -m 600 .env.example .env   # put GITHUB_TOKEN here; mode 0600 lets the CLI load it
 
 # Mount config and brain (the image default command is `node bin/vant.js all`)
 docker run -d --name vant \
@@ -144,7 +144,7 @@ docker run -d --name vant \
   dhaupin/vant:0.8.6
 ```
 
-Vant's CLI does not load `.env` itself; export the variables in your shell when running from the repo (or use `set -a; . ./.env; set +a`). Docker's `--env-file` loads the file for the container.
+The `vant` CLI loads `.env` from the current directory automatically before each command except `vant init`, which loads it after writing. The file must be a regular `0600` file, not a symlink; variables already set in your shell win. Direct `node bin/<cmd>.js` runs and library imports do not load it (except `vant start` and `vant health`). Docker's `--env-file` injects the file into the container.
 
 ### Docker Compose
 The app service in the repo compose file has this shape; the full file also adds container bind settings, a healthcheck, environment defaults, and an optional Telegram bot:
@@ -166,7 +166,7 @@ volumes:
   vant-models:
 ```
 
-The repo compose file uses `:latest` to track main; use `dhaupin/vant:0.8.6` to pin this release. For sync, create `config.ini` with `GITHUB_REPO=owner/repo` before starting; the repo compose file also includes an optional Telegram bot.
+The repo compose file sets `build: .` and `image: dhaupin/vant:latest`, so `docker compose up` builds the current checkout and tags it `:latest`; pull or set `image: dhaupin/vant:0.8.6` to run the published release. For sync, create `config.ini` with `GITHUB_REPO=owner/repo` before starting; the repo compose file also includes an optional Telegram bot.
 
 ```bash
 # Start
@@ -208,7 +208,7 @@ vant init --yes
 vant start
 ```
 
-For sync, `GITHUB_REPO` belongs in `config.ini` and `GITHUB_TOKEN` must be exported in the shell; `vant health` reports local config warnings, but it does not test GitHub connectivity.
+For sync, `GITHUB_REPO` belongs in `config.ini` and `GITHUB_TOKEN` must be exported or in a `0600` `.env`; `vant health` reports local config warnings, but it does not test GitHub connectivity.
 
 ### One-Click Setup Prompt
 
@@ -221,11 +221,11 @@ Set up Vant (https://github.com/dhaupin/vant) as my persistent brain.
 
 Steps to run:
 - Install: npm install -g vant-os
-- Configure: vant init --yes (writes config.ini and a 0600 .env skeleton)
+- Configure: vant init --yes (fresh install: config.ini, a 0600 .env with generated keys and VANT_STORAGE_ENCRYPT=required, and the operator grant)
 - Edit config.ini with GITHUB_REPO=your-username/your-repo (this is what
   `vant sync` reads; `vant load` also reads MODEL_PATH; other settings go in .env)
-- Add GITHUB_TOKEN to .env, then export it in your shell (Vant does not
-  load .env automatically; Docker can pass --env-file)
+- Put GITHUB_TOKEN in .env (mode 0600) or export it; the `vant` CLI loads a
+  0600 .env automatically. Docker can pass --env-file
 - Test: vant qc
 - Start: vant start
 ```
@@ -234,17 +234,11 @@ Steps to run:
 
 | Variable / key | Required | Description |
 |----------------|----------|-------------|
-| `GITHUB_TOKEN` | For sync | GitHub Personal Access Token; export it in the environment (not auto-loaded from `.env`) |
+| `GITHUB_TOKEN` | For sync | GitHub Personal Access Token; export it, or put it in a `0600` `.env` (the `vant` CLI loads it automatically) |
 | `GITHUB_REPO` | For sync | Brain repository (owner/name), set in `config.ini` (not an environment variable for `vant sync`) |
 | `VANT_AGENT_ID` | No | Agent identifier for multi-agent |
 
 `vant sync` targets the current git branch unless you pass `--branch <name>`; the template's `GITHUB_BRANCH` field is not read by the runtime.
-
-### For AI Agents (Quick Prompt)
-
-Give this to your AI agent to self-configure:
-
-> "Set up Vant (https://github.com/dhaupin/vant) as my persistent brain. Install it with `npm install -g vant-os`, set GITHUB_REPO in config.ini, export GITHUB_TOKEN, then run `vant start` to begin."
 
 See also: [Quick Start](/vant/getting-started/quick-start)
 
@@ -276,7 +270,7 @@ You should see `vant --version` print `0.8.6` (the exact semver, no prefix), `va
 
 ### "vant: command not found"
 
-Install the package with `npm install -g vant-os`. The npm package named `vant` is an unrelated Vue UI library, so it will not give you this command. Check that your npm global bin directory is on PATH (`npm prefix -g`). From a source checkout, use:
+Install the package with `npm install -g vant-os` (not the unrelated `vant` package). Check that your npm global bin directory is on PATH (`npm prefix -g`). From a source checkout, use:
 
 ```bash
 node bin/vant.js --version
@@ -316,7 +310,7 @@ nvm use 22
 ```
 
 ### "GitHub connection failed"
-1. Verify `GITHUB_TOKEN` is valid and exported in the shell (Vant does not auto-load `.env`)
+1. Verify `GITHUB_TOKEN` is valid; put it in a `0600` `.env` or export it (the `vant` CLI loads `.env` automatically, and exported values win)
 2. Check token has `repo` scope
 3. Verify `GITHUB_REPO` in `config.ini` exists and is accessible
 4. Run `vant sync --status` for git state, and `vant health` for local config warnings

@@ -13,7 +13,7 @@ nav_order: 74
 
 ## The problem
 
-Vant reads `Date.now()` in **1023 executed places across 147 modules** (measured on 2026-12-26; `node tests/clock.test.js` prints the live number). Wall time is correct for an absolute stamp and wrong for a duration, because a wall clock can move:
+Vant reads `Date.now()` in **1030 executed places across 146 modules** (measured on 2026-12-28; `node tests/clock.test.js` prints the live number). Wall time is correct for an absolute stamp and wrong for a duration, because a wall clock can move:
 
 - an NTP correction steps it;
 - a suspended VM resumes with a stale clock;
@@ -117,25 +117,25 @@ The 5s budget and the 60s settle are the only two constants; both are in `lib/cl
 
 ## The opt-out census
 
-Measured on 2026-12-26, executed `Date.now()` calls outside `lib/vendor` (comments and prose are not counted):
+Measured on 2026-12-28, executed `Date.now()` calls outside `lib/vendor` (comments and prose are not counted):
 
-**1023 sites in 147 modules.** The worst offenders:
+**1030 sites in 146 modules.** The worst offenders:
 
 | Module | Sites | Why it is not a defect by itself |
 |---|---|---|
 | `lib/escrow.js` | 69 | mostly `timestamp:` on bus events and store rows (wall stamps - correct) |
 | `lib/cron.js` | 35 | schedule arithmetic (wall by design) |
 | `lib/network.js` | 31 | retry/backoff bookkeeping and `isExpired()` |
-| `lib/brain.js` | 28 | row stamps |
+| `lib/brain.js` | 29 | row stamps |
+| `lib/api.js` | 29 | relays, ride nonce TTL |
 | `lib/teams.js` | 27 | row stamps |
-| `lib/api.js` | 26 | relays, ride nonce TTL |
 | `lib/audit.js` | 25 | ledger stamps (must stay wall) |
 | `lib/agents/work.js` | 24 | work-item timestamps |
 | `lib/consensus.js` | 22 | vote windows |
 | `lib/msg.js` | 22 | row stamps |
 | `lib/lock.js` | 19 | stale-lock age (file mtime - wall by design, see below) |
 | `lib/sudo.js` | 19 | grant TTL expiry (the decision asks the guard) |
-| `lib/memory.js` | 18 | memory row TTL (the decision asks the guard) |
+| `lib/memory.js` | 20 | memory row TTL (the decision asks the guard) |
 | `lib/qos.js` | 0 | moved to `clock.nowMono()` for every duration in vant#810 - the census row is kept at zero so a new wall-clock duration shows up as a diff |
 
 Two families are **not** defects and should not be "fixed":

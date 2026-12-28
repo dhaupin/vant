@@ -33,7 +33,7 @@ Humans: [Install](/vant/getting-started/install), then [Quick Start](/vant/getti
 After `npm install -g vant-os` (or `npm link` in a source checkout):
 
 ```bash
-vant init    # first-run setup; creates config, .env scaffolding, and operator grant
+vant init    # first-run setup; creates config, 0600 .env with keys + encryption, operator grant
 ```
 
 ## Related

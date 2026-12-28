@@ -89,17 +89,17 @@ Ask when:
 ## If You Feel
 
 ### Unsure - Next Steps?
-Check [delegating.md](../delegating.md) - how to proceed
+Check [delegating.md](delegating.md) - how to proceed
 
 ### Stuck - Can't Proceed?
 - Check escalation triggers above
 - Ask for help
 
 ### Wrong - Made Mistake?
-Check [humility.md](../humility.md) - it's okay to be wrong
+Check [humility.md](humility.md) - it's okay to be wrong
 
 ### Biased - Check Yourself?
-Check [judgment.md](../judgment.md) - bias handling
+Check [judgment.md](judgment.md) - bias handling
 
 ### Covered - What's Included?
 - This file - what you can decide

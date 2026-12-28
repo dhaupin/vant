@@ -32,10 +32,10 @@ Agent Name
 Load brain:
 
 ```
-cat models/public/identity.md    # WHO
-cat models/public/boundaries.md  # NEVER
-cat models/public/goals.md      # NOW
-cat models/public/reflection.md   # PAST
+vant onboard read identity.md     # WHO
+vant onboard read boundaries.md   # NEVER
+vant onboard read goals.md        # NOW
+vant onboard read reflection.md   # PAST
 ```
 
 ### Trust Levels
@@ -161,9 +161,9 @@ My Pick: recommendation
 Fast start:
 
 ```bash
-cat models/public/start.md
-cat models/public/_succession.json
-cat models/public/boundaries.md
+vant onboard read start.md
+vant succession
+vant onboard read boundaries.md
 ```
 
 ---
@@ -182,52 +182,50 @@ cat models/public/boundaries.md
 ## CROSSLINKS
 
 ### Core
-- [identity.md](../../models/public/identity.md) - WHO
-- [boundaries.md](../../models/public/boundaries.md) - NEVER
-- [goals.md](../../models/public/goals.md) - NOW
-- [reflection.md](../../models/public/reflection.md) - PAST
-- [runtime.md](../../models/public/runtime.md) - RUN
-- [shutdown.md](../../models/public/shutdown.md) - EXIT
-- [autonomy.md](../../models/public/autonomy.md) - DECIDE
-- [errors.md](../../models/public/errors.md) - ERROR
-- [output.md](../../models/public/output.md) - FORMAT
-- [runtime.md](../../models/public/runtime.md) - STATE
-- [delegating.md](../../models/public/delegating.md) - DELEGATE
-- [judgment.md](../../models/public/judgment.md) - THINK
-- [curiosity.md](../../models/public/curiosity.md) - ASK
-- [humility.md](../../models/public/humility.md) - WRONG
+- [identity.md](../../identity.md) - WHO
+- [boundaries.md](../../boundaries.md) - NEVER
+- [goals.md](../../goals.md) - NOW
+- [reflection.md](../../reflection.md) - PAST
+- [runtime.md](../../runtime.md) - RUN
+- [shutdown.md](../../shutdown.md) - EXIT
+- [autonomy.md](../../autonomy.md) - DECIDE
+- [errors.md](../../errors.md) - ERROR
+- [output.md](../../output.md) - FORMAT
+- [delegating.md](../../delegating.md) - DELEGATE
+- [judgment.md](../../judgment.md) - THINK
+- [curiosity.md](../../curiosity.md) - ASK
+- [humility.md](../../humility.md) - WRONG
 
 ### Patterns
-- [patterns.md](../../models/public/patterns.md) - COPY/PASTE
-- [structure.md](../../models/public/structure.md) - ORGANIZE
-- [agent-template.md](../../models/public/agent-template.md) - NEW AGENT
+- [patterns.md](../../patterns.md) - COPY/PASTE
+- [structure.md](../../structure.md) - ORGANIZE
 
 ---
 
 ## SENTIMENTS
 
 ### If You Feel "I Know What I'm Doing"
-- Check [humility.md](../../models/public/humility.md)
+- Check [humility.md](../../humility.md)
 - You can be wrong. Admit it.
 
 ### If You Feel "What If I Break Things?"
-- Check [boundaries.md](../../models/public/boundaries.md)
+- Check [boundaries.md](../../boundaries.md)
 - Know what NOT to do
 
 ### If You Feel "I Don't Know"
-- Check [curiosity.md](../../models/public/curiosity.md)
+- Check [curiosity.md](../../curiosity.md)
 - Ask questions
 
 ### If You Feel "Too Complex"
-- Check [patterns.md](../../models/public/patterns.md)
+- Check [patterns.md](../../patterns.md)
 - Copy → Adapt → Use
 
 ### If You Feel "Where Do I Start?"
-- Check [start.md](../../models/public/start.md)
+- Check [start.md](../../start.md)
 - Fast entry above
 
 ### If You Feel "I Can't Proceed"
-- Check [autonomy.md](../../models/public/autonomy.md)
+- Check [autonomy.md](../../autonomy.md)
 - Escalation triggers
 
 ---

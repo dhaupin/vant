@@ -98,7 +98,7 @@ The release carries the served tarball (`vant-os-<version>.tgz`), its digest man
 
 ## Docker Tags
 
-Pushing a `v0.8.6` tag also triggers `docker.yml`, which builds and pushes `dhaupin/vant:0.8.6` (no leading `v`), signs the image digest with cosign, and fails the job if the signature does not verify. A push to `main` updates `dhaupin/vant:latest`.
+Pushing a `v0.8.6` tag also triggers `docker.yml`, which builds and pushes `dhaupin/vant:0.8.6` (no leading `v`), signs the image digest with cosign, and fails the job if the signature does not verify. A push to `main` updates `dhaupin/vant:latest`; a push to the legacy `release/v0.8.2` branch also updates `:latest`.
 
 To build the image by hand from the repository root (amd64 and arm64):
 

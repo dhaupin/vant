@@ -87,13 +87,13 @@ docker buildx build --platform linux/amd64,linux/arm64 -t dhaupin/vant --push .
 
 | Tag | Built from | Use for |
 |-----|------------|---------|
-| `latest` | current `main` | Local use or a moving deployment |
+| `latest` | current `main` (and the legacy `release/v0.8.2` branch) | Local use or a moving deployment |
 | `0.8.6` | the `v0.8.6` release tag | Current pinned production version |
 | `X.Y.Z` | any `vX.Y.Z` release tag | Pinned production version (no leading `v`) |
 | `checkpoint-<label>` | a `checkpoint-*` tag | Mid-flight snapshot |
-| `v0.8.2`, `v0.8.4` | the corresponding release branch | Legacy release lines |
+| `v0.8.2`, `v0.8.4` | the corresponding release branch | Legacy release lines (`v0.8.2` also updates `:latest`) |
 
-The Docker workflow (`docker.yml`) pushes signed images on eligible refs. A `v0.8.6` tag builds and pushes `dhaupin/vant:0.8.6`, signs the image digest with cosign, and writes SLSA provenance. A push to `main` updates `dhaupin/vant:latest`. See [Release Signing](/vant/operations/release-signing).
+The Docker workflow (`docker.yml`) pushes signed images on eligible refs. A `v0.8.6` tag builds and pushes `dhaupin/vant:0.8.6`, signs the image digest with cosign, and writes SLSA provenance. A push to `main` updates `dhaupin/vant:latest`; a push to the legacy `release/v0.8.2` branch also updates `:latest`. See [Release Signing](/vant/operations/release-signing).
 
 ## Volumes
 

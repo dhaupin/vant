@@ -39,7 +39,7 @@ This Code of Conduct applies when:
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the project team.
 
-**Contact:** Open an issue or start a discussion.
+**Contact:** Report privately to the repository owner through GitHub. Use the private vulnerability reporting link at https://github.com/dhaupin/vant/security/advisories/new, or contact the maintainer directly. Do not open a public issue or discussion with the details.
 
 All complaints will be reviewed and investigated promptly and fairly.
 

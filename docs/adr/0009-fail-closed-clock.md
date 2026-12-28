@@ -11,7 +11,7 @@ nav_order: 150
 
 ## Status
 
-Accepted. The guard is built and pinned, and most expiry and TTL callers now use it; webhook replay and seal-age checks are the remaining gap this record states rather than hides.
+Accepted. The guard is built and pinned, and all nine callers use it, including the webhook replay, freshness, watermark and rotation checks closed by T1126-VANT-8ZHVF.
 
 ## Context
 

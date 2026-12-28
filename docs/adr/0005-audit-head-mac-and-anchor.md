@@ -39,9 +39,9 @@ The chained form costs one hash per row and one HMAC per head. Without a secret 
 
 ## Evidence
 
-- `lib/audit.js` line 647: `_headPayload` is the exact bytes the MAC covers, and line 660 `_writeHead` signs them (the `hmacSign` call is at line 670).
-- `lib/audit.js` line 753: `readHead` verifies the tag and still accepts the legacy argument order.
-- `lib/audit.js` line 1239: `verify()` walks the chain and compares the head.
-- `lib/audit-anchor.js` line 131: `_sign` keys the HMAC on the secret, and line 201 `_verifyMac` accepts a legacy record.
-- `lib/audit-anchor.js` line 261: `verifyAgainst` answers `truncated` and `forged` against the published head.
+- `lib/audit.js` line 714: `_headPayload` is the exact bytes the MAC covers, and line 727 `_writeHead` signs them (the `hmacSign` call is at line 738).
+- `lib/audit.js` line 821: `readHead` verifies the tag and still accepts the legacy argument order.
+- `lib/audit.js` line 1361: `verify()` walks the chain and compares the head.
+- `lib/audit-anchor.js` line 140: `_sign` keys the HMAC on the secret, and line 216 `_verifyMac` accepts a legacy record.
+- `lib/audit-anchor.js` line 286: `verifyAgainst` answers `truncated` and `forged` against the published head.
 - `tests/audit-anchor.test.js` line 105: the A1 pin; the offsite sink pins run through A1 to A10.

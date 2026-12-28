@@ -25,10 +25,11 @@ Vant has one runtime config layer, per-brain config files, and environment varia
 Rules that matter in practice:
 
 1. A runtime flag wins over everything else.
-2. For a key registered in `ENV_REGISTRY`, an exported env var wins over the persisted brain config. An unset env var gets no vote.
-3. `get(key, defaultValue, { brain })` reads that named brain's config before falling through to global config.
-4. `vant.config.js` is read as data in a null-prototype VM context with code generation disabled. It cannot `require` modules or reach the host process.
-5. `vant config set` persists to the current brain's `config.json` and keeps the in-process flag round-trip. Dedicated accessors such as `mcpRequireKey()` follow the same ladder.
+2. The `vant` CLI loads a regular, non-symlink `0600` `.env` from the current directory before every command except `vant init`, which loads it after writing. Exported shell variables win over values in `.env`. Direct `node bin/<cmd>.js` runs and library imports do not load it (except `bin/health.js` and `bin/start.js`).
+3. For a key registered in `ENV_REGISTRY`, an exported env var wins over the persisted brain config. An unset env var gets no vote.
+4. `get(key, defaultValue, { brain })` reads that named brain's config before falling through to global config.
+5. `vant.config.js` is read as data in a null-prototype VM context with code generation disabled. It cannot `require` modules or reach the host process.
+6. `vant config set` persists to the current brain's `config.json` and keeps the in-process flag round-trip. Dedicated accessors such as `mcpRequireKey()` follow the same ladder.
 
 ## Config files and the `.ini` question
 
@@ -47,8 +48,8 @@ Persist runtime settings with `vant config set <key> <value>` or an environment 
 
 `lib/config.js` registers two inventories:
 
-- `ENV_REGISTRY`: 96 general runtime env vars, with key mapping, type, fallback, and secret flag. This powers `vant config list env`, `vant config get`, and typo detection.
-- `PER_DOMAIN_ENV`: 81 module-owned vars (for example `VANT_SUDO_*`, `VANT_REMOTE_*`, `VANT_STORAGE_*`, and `VANT_MESH_*`). The owning module is the reader of record.
+- `ENV_REGISTRY`: 95 general runtime env vars, with key mapping, type, fallback, and secret flag. This powers `vant config list env`, `vant config get`, and typo detection.
+- `PER_DOMAIN_ENV`: 91 module-owned vars (for example `VANT_SUDO_*`, `VANT_STORAGE_*`, `VANT_MESH_*`, and `VANT_AUDIT_*`). The owning module is the reader of record.
 
 `vant config list env` prints the live resolved values (secrets masked by default). The counts above describe this release; the command output is the source of truth for an installed tree.
 
@@ -60,7 +61,7 @@ Persist runtime settings with `vant config set <key> <value>` or an environment 
 |----------|----------|-------------|
 | `GITHUB_TOKEN` | For sync | GitHub PAT with repo scope. Read from env only; never written to `config.ini`. |
 | `GITHUB_REPO` | For sync | `owner/repo` read by `bin/sync.js` from `config.ini`. `vant config` also recognizes `VANT_GITHUB_REPO`. |
-| `GITHUB_BRANCH` | No | Branch name (default `main`). |
+| `GITHUB_BRANCH` | No | Template field in `config.ini` only; `vant sync` does not read it. Use `--branch <name>` or the current git branch. |
 | `CONFIG_PATH` | No | Path `bin/sync.js` reads for `GITHUB_REPO` (default `config.ini`). |
 | `VANT_GITHUB_TOKEN` | No | Registered alias for the GitHub token getter. `GITHUB_TOKEN` is the usual value. |
 

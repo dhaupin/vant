@@ -75,8 +75,8 @@
       "rel": "models/public/vant/agents/vant-agent-frontend/AGENT.md"
     },
     "general": {
-      "sha256": "14207d0752805f79732900d5e0b824f2a2699037e10a9a12b9172c4f2f86ce9a",
-      "bytes": 5806,
+      "sha256": "a031b71779da32373b51e814ab7f59cef4d77b75aab22e928e595ece2c3bee5e",
+      "bytes": 5369,
       "source": "shipped",
       "rel": "models/public/vant/agents/vant-agent-general/AGENT.md"
     },
@@ -135,8 +135,8 @@
       "rel": "models/public/vant/agents/vant-agent-security/AGENT.md"
     },
     "sed": {
-      "sha256": "6c672127e016104eafdfe4fa194293cc52205087c8d3476727cf8baf9622b86f",
-      "bytes": 3163,
+      "sha256": "8e8521de5c8d328b125cad402a94081112e40b7f256ce164f6198d2f055bf1d8",
+      "bytes": 3209,
       "source": "shipped",
       "rel": "models/public/vant/agents/vant-agent-sed/AGENT.md"
     },

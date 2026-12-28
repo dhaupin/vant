@@ -10,7 +10,7 @@
 
 ## What Is Vant?
 
-Vant is the memory-first agent OS. The soul is a brain: memory files the agent reads when it wakes and writes when it sleeps. The files are plain markdown in your own repository, so git history becomes the memory lineage. Any agent on any stack can use it, because the memory is files and the tool interface is MCP. Around the soul runs the operating layer: boot discipline, storage with a write-ahead journal, a fail-closed security chain, agent crews with governance, relays and carriers across machines, and doors for MCP, REST, and the web.
+Vant is the memory-first agent OS. The soul is a brain: memory files the agent reads when it wakes and writes when it sleeps. The memory lives in files in your own repository, so git history becomes the memory lineage. Any agent on any stack can use it, because the memory is files and the tool interface is MCP. Around the soul runs the operating layer: boot discipline, storage with a write-ahead journal, a fail-closed security chain, agent crews with governance, relays and carriers across machines, and doors for MCP, REST, and the web.
 
 Think of it as: **your soul that reincarnates with full memories.** In practice: on wake, the agent loads identity, goals, lessons, and errors from `models/`; on sleep, it writes what it learned back. The next session starts with all of it.
 
@@ -22,7 +22,7 @@ Think of it as: **your soul that reincarnates with full memories.** In practice:
 | **The memory store** | Key-value state and documents, with TTL and sandbox gating | storage layer, per-brain scoped |
 | **Brain search** | Semantic retrieval over the corpus: embeddings, rerank, git-backed citations | embeddings over brain files |
 
-Everything lives as plain files under `models/`: public template files can travel with git, while private files stay local and are gitignored by default. If you stop using Vant, the memory is still there, readable with `cat`.
+Everything lives as files under `models/`: public templates are plain markdown that can travel with git, while private files stay local and are gitignored by default. Fresh installs seal written files at rest with the key in `.env`; read them with `vant onboard read` or `vant memory query`. Legacy plaintext files are still readable with `cat`.
 
 ## Quick Start
 
@@ -33,7 +33,7 @@ Install from npm. The package is named `vant-os`, and it installs the `vant` com
 ```bash
 npm install -g vant-os
 vant --version             # prints 0.8.6
-vant init                  # config.ini, .env skeleton, operator grant
+vant init                  # config.ini, .env with generated keys, operator grant
 vant start                 # layout check, legacy import, health checks
 ```
 
@@ -54,9 +54,9 @@ npm ci
 npm link                   # puts the `vant` command on your PATH
 ```
 
-`vant init` asks for an optional GitHub repo (for sync) and writes `config.ini`, a 0600 `.env` skeleton with a generated `VANT_TOKEN_SECRET`, and the persisted operator grant. `vant start` checks the brain layout (and imports an old single-brain layout automatically), runs health checks, and gets you ready. In a source checkout without `npm link`, use `node bin/vant.js` for every command.
+`vant init` asks for an optional GitHub repo (for sync). On a fresh install it writes `config.ini`, a 0600 `.env` with generated `VANT_TOKEN_SECRET`, `VANT_STORAGE_KEY` and `VANT_AUDIT_HEAD_SECRET` keys plus `VANT_STORAGE_ENCRYPT=required`, and the persisted operator grant. Existing plaintext installs stay plaintext until `vant init --encrypt-existing`. `vant start` checks the brain layout (and imports an old single-brain layout automatically), runs health checks, and gets you ready. In a source checkout without `npm link`, use `node bin/vant.js` for every command.
 
-When you are ready to sync, set `GITHUB_REPO=owner/repo` in `config.ini` (interactive `vant init` writes it) and export `GITHUB_TOKEN` in your shell. Vant does not load `.env` automatically: add the token there and source it (`set -a; . ./.env; set +a`), or pass it to Docker with `--env-file`.
+When you are ready to sync, set `GITHUB_REPO=owner/repo` in `config.ini` (interactive `vant init` writes it) and put `GITHUB_TOKEN` in `.env` or export it in your shell. The `vant` CLI loads a 0600 `.env` from the current directory automatically before each command except `vant init`, which loads it after writing; variables already set in your shell win. Docker's `--env-file` passes the file to the container.
 
 Vant runs no code at install time. The package declares no `preinstall`, `install` or `postinstall` hook, and no package in the resolved dependency tree carries one either. The only lifecycle scripts here are `prepack` and `prepublishOnly`, and they run on the machine that packs or publishes, never on yours. Nothing at runtime calls a tool binary, so `npm ci --ignore-scripts` leaves a working install. `tests/install-scripts.test.js` holds that line: it reads the package, the lockfile and the installed tree, and it fails when a dependency arrives with a script that nobody allowed.
 
@@ -119,7 +119,7 @@ await memory.learn('key', 'content');        // store a document (category/name 
 const content = await memory.query('key');   // read it back
 ```
 
-The pod's REST sidecar answers `/health` (and the registered routes); `GET /tools` answers **410 Gone** there since the #187 retire - browse or execute tools through the MCP door, whose `/tools` and `/call` aliases stay live. Full REST routes in [REST API](docs/reference/rest-api.md) and [openapi.yaml](docs/openapi.yaml); guest identities in [Multi-Guest Auth](docs/security/multi-guest-auth.md).
+The pod's REST sidecar answers `/health` (and the registered routes); `GET /tools` answers **410 Gone** there since the #187 retire. Browse tools at the MCP door's `GET /tools` and execute them with `POST /mcp/exec`; the REST sidecar's `POST /call` still runs tools. Full REST routes in [REST API](docs/reference/rest-api.md) and [openapi.yaml](docs/openapi.yaml); guest identities in [Multi-Guest Auth](docs/security/multi-guest-auth.md).
 
 ### Environment Variables
 

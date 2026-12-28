@@ -50,11 +50,11 @@ npm link        # puts the `vant` command on your PATH; skip it and use `node bi
 After npm install or a source link, run the first-run sequence - init, layout check, health checks, ready:
 
 ```bash
-vant init       # writes config.ini, .env skeleton, and operator grant
+vant init       # writes config.ini, .env keys + encryption posture, operator grant
 vant start      # layout check, health checks, ready
 ```
 
-`init` asks for an optional GitHub repo (for sync) and uses defaults when stdin is not a terminal. Vant does not load `.env` automatically: export `GITHUB_TOKEN` when you sync, and load the generated `VANT_TOKEN_SECRET` from `.env` (`set -a; . ./.env; set +a`) when tokens must survive a restart.
+`init` asks for an optional GitHub repo (for sync) and uses defaults when stdin is not a terminal. On a fresh install it writes `config.ini`, a 0600 `.env` with generated `VANT_TOKEN_SECRET`, `VANT_STORAGE_KEY` and `VANT_AUDIT_HEAD_SECRET`, `VANT_STORAGE_ENCRYPT=required`, and the persisted operator grant; existing plaintext installs stay plaintext until `vant init --encrypt-existing`. The `vant` CLI loads `.env` from the current directory automatically before each command except `vant init`, which loads it after writing. The file must be a regular `0600` file, not a symlink, and exported shell variables win; direct `node bin/<cmd>.js` runs and library imports do not load it (except `vant start` and `vant health`).
 
 With npm or a source link, start the server from any agent: one command serves the brain as MCP tools.
 
@@ -89,7 +89,7 @@ Core sections, in the order most people need them:
 
 ## Why files in git, in one breath
 
-Ownership: your repo, your history, no lock-in. Review: what the agent learned lands in diffs, so approve or revert it like code. Portability: stop using Vant and the memory survives as plain markdown.
+Ownership: your repo, your history, no lock-in. Review: what the agent learned lands in diffs, so approve or revert it like code. Portability: stop using Vant and the memory survives as files in your repository (public templates are plain markdown; freshly sealed files need the key from `.env`).
 
 The [whitepaper](/vant/whitepaper/agent-first) covers the whole argument - continuity specs, drift, and why the brain tree looks the way it does.
 
