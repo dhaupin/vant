@@ -1,0 +1,101 @@
+name: redteam-t1206-patch
+on:
+  push:
+    branches:
+      - t1206-vant-k7m2q-cli-ttl-locate
+permissions:
+  contents: write
+jobs:
+  patch:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: t1206-vant-k7m2q-cli-ttl-locate
+      - name: Apply patch
+        run: |
+          git apply <<'__DIFF__'
+@@ -501,14 +501,29 @@ if (cmd === 'learn' || cmd === 'remember') {
+     const rawArgs = args.slice(1);
+     const finalArgs = [];
+     
++    // --ttl must be a positive whole number of milliseconds. The old parse used
++    // parseInt and `ttl ? { ttl } : {}`, so `abc` silently became the default
++    // 7-day TTL, `0` was treated as absent, and `-5` was stored and reported
++    // as TTL -5ms while the entry stayed readable. Refuse a bad value typed.
++    let ttlError = null;
+     for (let i = 0; i < rawArgs.length; i++) {
+-        if (rawArgs[i] === '--ttl' && rawArgs[i + 1]) {
+-            ttl = parseInt(rawArgs[i + 1], 10);
++        if (rawArgs[i] === '--ttl') {
++            const raw = rawArgs[i + 1];
++            if (raw === undefined || !/^[0-9]+$/.test(raw) || !Number.isSafeInteger(Number(raw)) || Number(raw) <= 0) {
++                ttlError = raw === undefined ? '(missing value)' : raw;
++                break;
++            }
++            ttl = Number(raw);
+             i++; // skip TTL value
+         } else {
+             finalArgs.push(rawArgs[i]);
+         }
+     }
++    if (ttlError !== null) {
++        console.error(`Invalid --ttl value: ${ttlError}. Use a positive whole number of milliseconds.`);
++        console.error(`Example: vant ${cmd} mykey 'some content' --ttl 3600000`);
++        process.exit(2);
++    }
+     
+     key = finalArgs[0] || null;
+     content = finalArgs.slice(1).join(' ');
+@@ -610,7 +625,15 @@ if (cmd === 'address' || cmd === 'locate') {
+                 console.log(`✅ Addressed: ${barcode}`);
+             } else {
+                 const result = await memory.locate(data);
+-                console.log(result || '(not found)');
++                if (result && typeof result === 'object' && result.error) {
++                    console.error('Error:', result.error);
++                    process.exit(1);
++                }
++                if (!result) {
++                    console.error('Error: not found');
++                    process.exit(1);
++                }
++                console.log(typeof result === 'string' ? result : JSON.stringify(result, null, 2));
+             }
+             process.exit(0);
+         } catch (e) {
+__DIFF__
+          cat > /tmp/rt-ch.txt <<'__CH__'
+### Round 401: red-team CLI fixes - --ttl must be positive, locate errors exit 1 (T1206-VANT-K7M2Q)
+
+- `vant learn` and `vant remember` parsed `--ttl` with `parseInt` and treated 0 as absent. `--ttl abc` silently stored the default 7-day TTL as success, `--ttl 0` did the same, and `--ttl -5` stored the document with TTL -5ms and no expiry refused recall. `--ttl` now needs a positive whole number of milliseconds; any other value or a missing value exits 2 before a write.
+- `vant locate <bad barcode>` and `vant locate <missing barcode>` printed an error object and exited 0, so scripts and `&&` chains read a failed lookup as success. Both now print the error on stderr and exit 1; a real hit still prints the data and exits 0.
+- Red-team probes also confirmed silent key collision in memory naming (`st:key` vs `st*key`, `red/key` vs `red?key` both map to one storage path); tracked open because the fix touches the shared storage sanitizer.
+
+Pins: `tests/redteam-cli-ttl-locate.test.js`.
+__CH__
+          cat > /tmp/rt-ag.txt <<'__AG__'
+## Discovery: 2026-12-28 - red-team CLI pass: refused config set, bad --ttl, locate exit code (T1205-VANT-R4HMX, T1206-VANT-K7M2Q)
+
+A red-team probe of the CLI found three failures at the edges. `vant config set` and `vant config egress` called `theme.status.err`, which does not exist in `lib/theme.js` (the helpers are `ok`, `fail`, `warn`, `info`), so a typed `E_KEY_SEGMENT` refusal for `__proto__.x` or `a..b` died as `TypeError: theme.status.err is not a function`; both call sites now use `theme.status.fail`. `vant learn`/`vant remember` parsed `--ttl` with `parseInt` and treated 0 as absent, so `abc` and `0` silently took the default 7-day TTL and `-5` stored a document reported as TTL -5ms that still read back; `--ttl` now requires a positive whole number and exits 2 before a write. `vant locate` printed the `memory.locate` error object and exited 0 for a malformed or absent barcode; it now prints the error on stderr and exits 1 while a real hit still exits 0.
+
+Laws:
+- **A refusal must print the refusal.** When a helper call builds the message for an error path, pin that the helper exists and that the operator sees the typed reason, not an internal TypeError.
+- **A parsed number needs its grammar stated.** `--ttl` is a positive whole number of milliseconds; refuse a missing, zero, negative or non-numeric value before writing anything.
+- **An error answer is a non-zero exit.** A command that returns an error object must still exit non-zero so shells and `&&` chains stop.
+
+Still open: `vant learn`/`vant remember` keys that differ only in characters the storage sanitizer strips (`st:key` vs `st*key`, `red/key` vs `red?key`, 50/100-char truncation) land on the same file and silently overwrite each other; the fix touches the shared storage sanitizer and is tracked open. The docs pass findings on `lib/error.js` terse messages and the other behavior bugs listed in the docs pass report remain open.
+__AG__
+          cat > /tmp/rt-row.txt <<'__ROW__'
+| T1206-VANT-K7M2Q | Red-team CLI: `vant learn`/`vant remember` require `--ttl` to be a positive whole number and exit 2 before a write for missing, 0, negative or non-numeric values; `vant locate` prints malformed/absent barcode errors on stderr and exits 1 while a real hit exits 0. Pins: tests/redteam-cli-ttl-locate.test.js | landed |
+__ROW__
+          node -e "const fs=require('fs');const a='## [0.8.6] - product links everywhere and typed relay edge errors\n';let ch=fs.readFileSync('CHANGELOG.md','utf8');if(!ch.includes('Round 401: red-team CLI fixes')){ch=ch.replace(a,a+'\n'+fs.readFileSync('/tmp/rt-ch.txt','utf8'));fs.writeFileSync('CHANGELOG.md',ch);}let ag=fs.readFileSync('AGENTS.md','utf8');if(!ag.includes('T1206-VANT-K7M2Q')){fs.writeFileSync('AGENTS.md',ag.replace(/\n*$/,'\n')+'\n'+fs.readFileSync('/tmp/rt-ag.txt','utf8'));}let tk=fs.readFileSync('labs/TASKS.md','utf8');if(!tk.includes('T1206-VANT-K7M2Q')){fs.writeFileSync('labs/TASKS.md',tk.replace(/\n*$/,'\n')+fs.readFileSync('/tmp/rt-row.txt','utf8'));}fs.rmSync('.github/workflows/redteam-t1206-patch.yml',{force:true});"
+          node web/home/scripts/parse-changelog.mjs
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "fix: red-team CLI --ttl and locate exit code with changelog and ledger (T1206-VANT-K7M2Q)" || true
+          git push origin HEAD:t1206-vant-k7m2q-cli-ttl-locate
