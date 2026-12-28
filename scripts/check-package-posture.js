@@ -37,7 +37,7 @@ const PUBLISHER_HOOKS = new Set(['prepack', 'prepare', 'prepublishOnly']);
 const INSTALL_HOOKS = ['preinstall', 'install', 'postinstall', 'prepublish'];
 
 const FORBIDDEN_FILE_PATTERNS = [
-    { re: /^models\/(?!public\/)/, code: 'PACK_SHIP_BRAIN', why: "the private brain is the operator's data; only models/public may ship" },
+    { re: /^models(\/(?!public(\/|$))|$)/, code: 'PACK_SHIP_BRAIN', why: "the private brain is the operator's data; only models/public may ship" },
     { re: /(^|\/)\.env(?!\.example$)(\.|$)/, code: 'PACK_SHIP_ENV', why: 'env files carry credentials; only .env.example may ship' },
     { re: /\.map$/, code: 'PACK_SHIP_SOURCEMAP', why: 'source maps expose internal structure' },
     { re: /(^|\/)node_modules(\/|$)/, code: 'PACK_SHIP_MODULES', why: 'dependencies are not ours to vendor' },
