@@ -9,7 +9,7 @@ description: Serve a relay from the pod, piggyback the dashboard, host the pure 
 
 # The Relay Playbook
 
-> The relay is a connection layer of vant, not an app ([prd-relay.md](https://github.com/dhaupin/vant/blob/axolotl/labs/prd-relay.md)): encrypted pipes connecting installs - and each other - gated so not just anyone flows. This page is the DO-IT recipes; the mechanism lives in [relay.md](/vant/operations/relay). Everything below is the **r/2 webhook-native** face (pass 236 ruling: no `lib/relay` module - the face composes the webhook/door transports).
+> The relay is a connection layer of vant, not an app ([prd-relay.md](https://github.com/dhaupin/vant/blob/axolotl/labs/prd-relay.md)). It connects installs and relays with encrypted pipes, gated so not just anyone flows. This page gives the do-it recipes; the mechanism is in [relay.md](/vant/operations/relay). Everything below is the **r/2 webhook-native** face (pass 236 ruling: no `lib/relay` module - the face composes the webhook/door transports).
 
 The two-sided rule first (prd-relay.md 6.1): **serving** a relay is the operator's posture (env/config, fail-closed); **using** relays is the user's choice in dashboard Settings. They never blur.
 
@@ -55,13 +55,13 @@ const raw = JSON.stringify({
 // The ack carries reply (the upstream's verbatim answer for a hop).
 ```
 
-WAN note: the webhook listener binds loopback by default like every listener (DEPLOY.md section 4). A relay that serves others widens deliberately - TLS edge or `VANT_WEBHOOK_BIND` - the relay layer requires no exposure the pod does not already choose.
+WAN note: the webhook listener binds loopback by default like every listener (DEPLOY.md section 4). A relay that serves others widens deliberately - TLS edge or `VANT_WEBHOOK_BIND`. The relay layer requires no exposure the pod does not already choose.
 
 ## Recipe 2 - piggyback the dashboard (dashboard-relay flavor)
 
 Same r/2 contract, vendored kit, no separate Pages project:
 
-1. Mint a gate secret once: `vant relay gate` (a SECRET - treat it like an API key; shown once). Signers of the dashboard's intake carry it.
+1. Mint a gate secret once: `vant relay gate` (a SECRET - treat it like an API key; shown once). Dashboard intake signers carry it.
 2. Pages project - Settings - Environment variables (both Production and Preview):
 
    ```text
@@ -71,35 +71,37 @@ Same r/2 contract, vendored kit, no separate Pages project:
 
 3. Redeploy; then verify from the browser:
 
-   - `GET https://<your-dashboard>.pages.dev/api/r/capabilities` answers the caps shape (`"flavor":"dashboard-relay"`, wire r/2). - Settings - **Let this site act as a relay** shows the same truth, with a **Check again** button so the card never stale-caches. - The edge intake is `POST /api/r/relay`, the same wire as the pod: HMAC-signed crew envelope, ack with reply.
+   - `GET https://<your-dashboard>.pages.dev/api/r/capabilities` answers the caps shape (`"flavor":"dashboard-relay"`, wire r/2).
+   - Settings - **Let this site act as a relay** shows the same truth, with a **Check again** button so the card never stale-caches.
+   - The edge intake is `POST /api/r/relay`, the same wire as the pod: HMAC-signed crew envelope, ack with reply.
 
 ## Recipe 3 - host the PURE relay (solo flavor, web/relay)
 
-A standalone relay lives in `web/relay/` on its OWN Pages project (root directory `web/relay`, Vite preset, `dist/` output; the functions under `web/relay/functions/` deploy automatically with it - no wrangler config anywhere). Same two env keys as the piggyback, read at request time:
+A standalone relay lives in `web/relay/` on its OWN Pages project. Use root directory `web/relay`, the Vite preset, and `dist/` output; the functions under `web/relay/functions/` deploy automatically with it - no wrangler config anywhere. It reads the same two env keys as the piggyback, at request time:
 
 ```text
 VANT_RELAY_ENABLED=1
 VANT_RELAY_GATE_KEY=<256-bit hex>       # mint once: vant relay gate
 ```
 
-Solo posture, stated on the relay's own page (the authless public / end): flavor `solo-relay` with a NO-default-profile-pin guarantee, the r/2 hop intake (`POST /api/r/relay`, HMAC-gated, ack-with-reply), and the SSE stream-through (`GET /api/r/events?origin=...&path=...&ts=...`, `X-Signature-256` over the query bytes, byte-verbatim). No KV, no accounts, no chain editor of its own - by construction, not by omission.
+Solo posture is stated on the relay's own page (the authless public / end): flavor `solo-relay` with a NO-default-profile-pin guarantee. It has the r/2 hop intake (`POST /api/r/relay`, HMAC-gated, ack-with-reply) and the SSE stream-through (`GET /api/r/events?origin=...&path=...&ts=...`, `X-Signature-256` over the query bytes, byte-verbatim). No KV, no accounts, no chain editor of its own - by construction, not by omission.
 
-**The fallback share:** this arm exists so a dark PRIMARY relay is survivable: any other r/2 relay like it takes the slot, and the CLIENT owns the chain order - the relay itself holds nothing to migrate (no logins, no users, no instance info; every hop body arrives as an AES-256-GCM envelope - encrypted by the client BEFORE it touches the host - and the relay forwards byte-verbatim with no key to open it).
+**The fallback share:** this arm exists so a dark PRIMARY relay is survivable. Any other r/2 relay like it takes the slot, and the CLIENT owns the chain order. The relay holds nothing to migrate: no logins, no users, no instance info. Every hop body arrives as an AES-256-GCM envelope, encrypted by the client BEFORE it touches the host; the relay forwards it byte-verbatim with no key to open it.
 
 ## Recipe 4 - use relays (the user's side)
 
 Dashboard - Settings - **Relay use (how you reach the pod)**:
 
-- **Checked** (`Reach this pod through the relay route when one is set up`) sends sealed requests through the relay route when a channel key is bound and no direct pod address is saved, and is persisted to your profile as a non-sensitive pref. Without a channel key it says traffic stays direct.
+- **Checked** (`Reach this pod through the relay route when one is set up`) sends sealed requests through the relay route when a channel key is bound and no direct pod address is saved. It is persisted to your profile as a non-sensitive pref. Without a channel key it says traffic stays direct.
 - **Unchecked** (the default) is direct Mode A/B.
 
-Honest-by-construction, and live as of the P6b rung: with usage ON, a channel key bound at pairing, and no direct pod address saved, door calls seal to the pod's channel key and ride the edge's relay.ride family; any sealed-lane refusal fails over to the direct pod bridge, and `/chain` names the lane that actually answered. A saved direct pod address sends calls straight to that door before relay use is checked. The one rung still missing is chain-ORDER routing: the exec path does not yet walk your verified hops in order, so `/chain` reports the hop record plus the route that answered, never a hop it did not use.
+Honest-by-construction, and live as of the P6b rung: with usage ON, a channel key bound at pairing, and no direct pod address saved, door calls seal to the pod's channel key and ride the edge's `relay.ride` family. Any sealed-lane refusal fails over to the direct pod bridge, and `/chain` names the lane that actually answered. A saved direct pod address sends calls straight to that door before relay use is checked. The one rung still missing is chain-ORDER routing: the exec path does not yet walk your verified hops in order. So `/chain` reports the hop record plus the route that answered, never a hop it did not use.
 
-**Connect through a relay:** Settings - **Connect through a relay** takes the relay's ORIGIN, and **Check and save** verifies it LIVE against that relay's public caps page (cross-origin readable by contract). The saved origin is a non-sensitive pref (`bolete-relay-endpoint`) and a local record; it does not carry browser calls. With relay use on, a bound channel key, and no direct pod address saved, calls ride this site's relay at `/api/r/relay`. The separate **Relay route (your relays, in order)** section stores the ordered hop list; add each hop with **Check and add** after the same live check. The exec path does not walk saved hops yet.
+**Connect through a relay:** Settings - **Connect through a relay** takes the relay's ORIGIN. **Check and save** verifies it LIVE against that relay's public caps page (cross-origin readable by contract). The saved origin is a non-sensitive pref (`bolete-relay-endpoint`) and a local record; it does not carry browser calls. With relay use on, a bound channel key, and no direct pod address saved, calls ride this site's relay at `/api/r/relay`. The separate **Relay route (your relays, in order)** section stores the ordered hop list; add each hop with **Check and add** after the same live check. The exec path does not walk saved hops yet.
 
 ## Verify the whole pipe (the pins already prove it)
 
-Pin counts grow as the walls grow - the suite output is the truth; this page names WHAT each suite covers, not a number that can quietly rot:
+Pin counts grow as the walls grow, so the suite output is the truth. This page names WHAT each suite covers, not a number that can quietly rot:
 
 ```bash
 node tests/relay.test.js             # the r/2 face, REAL-socket loops
@@ -125,7 +127,7 @@ node scripts/vendor-relay-kit.js --check   # the checksummed contract
 | reply `E_RIDE_DECODE` | wrong/stale channel key (or bent inner payload) | re-envelope with the CURRENT pairing key; rotate if needed |
 | reply `E_RIDE_REPLAY` | same inner nonce inside the TTL window | a fresh nonce per ride (rung 2) |
 | reply `E_RELAY_NEEDS_ENVELOPE` | plaintext `ct` | the pipe is encrypted-only: encrypt with the pairing-time key (`relay.envelope(payload, key)`) |
-| reply `E_RELAY_BAD_ORIGIN` | The target fails the current origin posture | Default posture accepts public https origins only. `relay.intranetOrigins` admits loopback, RFC1918, and IPv6 ULA over http; cloud metadata stays refused. `relay.allowPrivateOrigins` is the lab escape |
+| reply `E_RELAY_BAD_ORIGIN` | target fails the current origin posture | Default posture accepts public https origins only. `relay.intranetOrigins` admits loopback, RFC1918, and IPv6 ULA over http; cloud metadata stays refused. `relay.allowPrivateOrigins` is the lab escape |
 | reply `E_RELAY_UPST` | hop target unreachable | check the origin is live and public |
 | settings card says the deploy is not a relay | this deploy has no relay surface (correct for OFF) | Recipe 2 to piggyback, or leave OFF (first-class posture) |
 | verify fails `not contract r/2` | caps non-contract (old deploy) | the dashboard speaks r/2 only; redeploy that relay from this repo |

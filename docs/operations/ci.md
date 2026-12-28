@@ -23,7 +23,7 @@ push or pull request
 
 ## GitHub Actions
 
-Vant uses GitHub Actions for CI. The workflow files under `.github/workflows/` are the source of truth; this page describes their current shape.
+Vant uses GitHub Actions for CI. Files under `.github/workflows/` are the source of truth; this page describes their current shape.
 
 ### Workflows
 
@@ -39,7 +39,7 @@ Vant uses GitHub Actions for CI. The workflow files under `.github/workflows/` a
 
 ### Test workflow lanes
 
-`test.yml` splits work into independent jobs so wall time is a maximum, not a sum. The `ci` job, the frontend jobs, and most gates run on normal pushes, PRs, and the weekly schedule. They carry a schedule guard so the nightly crontab does not run them.
+`test.yml` splits work into independent jobs so wall time is a maximum, not a sum. The `ci` job, frontend jobs, and most gates run on normal pushes, PRs, and the weekly schedule. A schedule guard keeps the nightly crontab from running them.
 
 | Job | What it does |
 |-----|--------------|
@@ -57,13 +57,13 @@ Vant uses GitHub Actions for CI. The workflow files under `.github/workflows/` a
 | `crashtest-nightly-contract` | Runs the contract table on the nightly schedule |
 | `crashtest-nightly` | Runs the full nightly crashtest fleet on the nightly schedule |
 | `leak-scan` | Scans tracked files, history, and ignore coverage with `scripts/scan-leaks.js` |
-| `audit-dev` | Runs the strict dev-chain census (`npm run audit:dev:strict`) and the new-dependency provenance check (`npm run audit:deps:provenance`, which makes no registry call when there are no post-baseline deps). It blocks on any dev advisory at or above moderate and on a post-baseline dependency with no registry provenance, missing signature or license mismatch |
+| `audit-dev` | Runs the strict dev-chain census (`npm run audit:dev:strict`) and the new-dependency provenance check (`npm run audit:deps:provenance`, with no registry call when post-baseline deps are absent). It blocks on any dev advisory at or above moderate, and on a post-baseline dependency missing registry provenance, signature, or license match |
 | `repro` | Runs `scripts/repro-build.js` and compares two clean pack digests |
 | `sla-report` | Grades open advisories against the response targets on the weekly schedule |
 
-The trigger list follows the staging rule. `staging` is the permanent integration branch. `axolotl` is the free-bird dev branch, so push CI covers it before a PR exists. PR CI keys on the PR's base branch (`main`, `staging`, or `axolotl`), never on its head name. Concurrency uses `cancel-in-progress` for CI runs, so a new push cancels a stale run for the same branch or PR. Release runs serialize per ref and never cancel an in-flight cut.
+The trigger list follows the staging rule. `staging` is the permanent integration branch; `axolotl` is the free-bird dev branch, so push CI covers it before a PR exists. PR CI keys on the PR's base branch (`main`, `staging`, or `axolotl`), never its head name. CI concurrency uses `cancel-in-progress`, so a new push cancels a stale run for the same branch or PR. Release runs serialize per ref and never cancel an in-flight cut.
 
-The second schedule entry is the nightly crashtest fleet. Jobs without a schedule guard would wake on that event too, so each lane carries its own guard. Keep that guard when you add a job.
+The second schedule entry is the nightly crashtest fleet. Jobs without a schedule guard would wake on that event too, so each lane has its own guard. Keep it when you add a job.
 
 ## Run locally
 
@@ -73,11 +73,11 @@ The second schedule entry is the nightly crashtest fleet. Jobs without a schedul
 npm ci
 ```
 
-Use `npm ci` so the lockfile is authoritative.
+Use `npm ci`; the lockfile is authoritative.
 
 ### Run tests
 
-The test commands are documented on [Testing](/vant/operations/testing). The main shapes are:
+Test commands live on [Testing](/vant/operations/testing). The main shapes are:
 
 ```bash
 npm test
@@ -96,7 +96,7 @@ npm run lint:helpers
 npm run lint:locks
 ```
 
-There is no build step for the Node pod. The frontends each have their own build:
+The Node pod has no build step. Each frontend has its own build:
 
 ```bash
 npm run build:home
@@ -121,7 +121,7 @@ npm test
 
 ## Branch protection is verified, not assumed
 
-Every gate above depends on one repository setting: a red pull request cannot merge, and an admin cannot push past it. No file in this tree can see that setting, so `scripts/branch-protection.js` asks the API and answers one verdict for each property.
+Every gate above depends on one repository setting: a red pull request cannot merge, and an admin cannot push past it. No file here can see that setting, so `scripts/branch-protection.js` asks the API and answers one verdict per property.
 
 | Property | It holds when |
 |----------|---------------|
@@ -143,9 +143,9 @@ node scripts/branch-protection.js --from protection.json --root .
 
 Exit codes: `0` every property holds, `1` at least one is off and is named, `2` nothing was measured (no token, an HTTP error, or an unreadable file). A `2` is never a pass.
 
-The check needs a repository admin token because that is what reading protection requires. The `ci` job's own `contents: read` token cannot read it, so this is an operator check, not a step the ordinary lane can run. `--from` exists for that: save the answer once and grade it anywhere. The answer holds settings, not secrets, so it is safe beside a release record.
+Reading protection needs a repository admin token. The `ci` job's own `contents: read` token cannot read it, so this is an operator check, not an ordinary lane step. `--from` exists for that: save the answer once and grade it anywhere. The answer holds settings, not secrets, so it is safe beside a release record.
 
-Run it after any repository settings change and before a release cut. It records the setting; the setting is what enforces it.
+Run it after any repository settings change and before a release cut. It records the setting; the setting enforces it.
 
 **Named gap:** nothing runs this on a schedule yet. A scheduled job needs a stored admin token, which this tree does not have. Until that arrives, the check is an operator step.
 
@@ -159,7 +159,7 @@ A dependency fix driven by an advisory is not feature work, and it does not queu
 | - | `docker-security` | the image base |
 | `github-actions` | `actions-security` | the SHA-pinned action refs |
 
-Dependabot raises a security update PR when a fix is disclosed, independent of the version-update schedule, and cooldown applies to version updates only. The queue rule makes it a lane rather than a label:
+Dependabot raises a security update PR when a fix is disclosed, independent of the version-update schedule; cooldown applies to version updates only. The queue rule makes it a lane, not a label:
 
 1. A reviewer adds the `security` label. Nothing creates it automatically.
 2. The base is `axolotl`, like every other PR.
@@ -173,9 +173,9 @@ Dependabot raises a security update PR when a fix is disclosed, independent of t
 | The auto-merge lane and eligibility rules | `.github/workflows/dependabot-automerge.yml` and `scripts/security-update-gate.js` | `tests/security-automerge.test.js` |
 | The weekly advisory report | The `sla-report` job in `test.yml` | `scripts/cve-clock.js` |
 
-The merge itself: `.github/workflows/dependabot-automerge.yml` runs after a green `VANT CI` run and enables auto-merge on an eligible advisory PR. GitHub performs the merge once the required checks pass, so the lane cannot merge a red tree. `scripts/security-update-gate.js` decides eligibility and refuses by name when a PR is not from Dependabot, is not based on `axolotl`, lacks the `security` label or an open advisory state, is a draft or in conflict, or touches files outside a manifest and its lockfile. The workflow uses `workflow_run` because a `pull_request` run from Dependabot gets a read-only token, and it never checks out PR code.
+The merge itself: `.github/workflows/dependabot-automerge.yml` runs after a green `VANT CI` run and enables auto-merge on an eligible advisory PR. GitHub performs the merge once the required checks pass, so the lane cannot merge a red tree. `scripts/security-update-gate.js` decides eligibility. It refuses by name when a PR is not from Dependabot, is not based on `axolotl`, or lacks the `security` label or an open advisory state. It also refuses a draft, a conflicting PR, or one touching files outside a manifest and its lockfile. The workflow uses `workflow_run` because a `pull_request` run from Dependabot gets a read-only token, and it never checks out PR code.
 
-**Named gaps.** Two settings are owner-side and no file here can verify them: "Allow auto-merge" on the repository and a required-check set naming the wall jobs. The workflow must also exist on the default branch, because `workflow_run` runs that copy. Until then the gate reports `AUTO-MERGE-UNAVAILABLE` and a maintainer merges. The weekly clock rides the `sla-report` job in `test.yml`. It grades the committed advisory ledger, and a row it cannot grade is a refusal, not a pass.
+**Named gaps.** Two settings are owner-side and no file here can verify them: "Allow auto-merge" on the repository and a required-check set naming the wall jobs. The workflow must also exist on the default branch, because `workflow_run` runs that copy. Until then the gate reports `AUTO-MERGE-UNAVAILABLE` and a maintainer merges. The weekly clock rides the `sla-report` job in `test.yml`. It grades the committed advisory ledger; a row it cannot grade is a refusal, not a pass.
 
 ## Troubleshooting
 
