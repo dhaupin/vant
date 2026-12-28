@@ -108,9 +108,10 @@ async function main() {
     // lib/remote.js and lib/remote-transport.js, and both left the baseline.
     // 89, up from 88 (T1018, vant#792 req 1): the rehearsal row attacks
     // lib/horcrux-drill.js (its NO_BRAIN refusal) as well as the restore lane.
-    // 111, up from 90 (T1120): vant-lib-rows attacks 21 more baseline modules
-    // and the new pack adds one directly attacked module.
-    ok('D5b real tree reports the attacked count', /111 attacked/.test(real.stdout), real.stdout);
+    // 115, up from 111 (T1180-VANT-JM19A): vant-lib-rows adds direct rows for
+    // lib/adapters/langchain.js, lib/adapters/synmergia-leisure.js,
+    // lib/bus-durable.js and lib/telegram.js, removing them from the baseline.
+    ok('D5b real tree reports the attacked count', /115 attacked/.test(real.stdout), real.stdout);
 
     // D6 - a clean fixture passes: everything it has is named by a row.
     const clean = fixture({ modules: ['lib/one.js', 'lib/two.js'], named: ['lib/one.js', 'lib/two.js'], withBaseline: true });

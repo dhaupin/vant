@@ -71,7 +71,7 @@ Crashtest's extension surface (`packs:` in any run-root config) accepts ANY dire
 | `vant-kernel` | 10 | the kernel/escrow plane itself (gate-side pins; `tests/kernel.test.js` is the plane, kept) |
 | `vant-kit` | 3 | web/kit contracts + the vendoring ring + the CarrierShare plate census |
 | `vant-leisure` | 6 | `tests/leisure.test.js` (retired whole) |
-| `vant-lib-rows` | 22 | the remaining sensitive lib modules (self-contained in-process/child rows; no native suite) |
+| `vant-lib-rows` | 26 | the remaining sensitive lib modules (self-contained in-process/child rows; no native suite) |
 | `vant-mcp` | 4 | MCP tool census (run-root arm) |
 | `vant-network-wall` | 5 | the outbound-network SSRF wall itself (`lib/network.js` + the `vant_network_fetch` door; lib-level rows + the mcp-exec door row) |
 | `vant-migrations` | 24 | `tests/migrations.test.js` (retired whole 2026-10-27) |
@@ -87,9 +87,9 @@ Crashtest's extension surface (`packs:` in any run-root config) accepts ANY dire
 
 Retired WHOLE to pack rows this campaign: `tests/carriers.test.js`, `tests/migrations.test.js`, `tests/state-wiring.test.js`, `tests/engine-parity-spine.test.js`, `tests/leisure.test.js`, `tests/brain-circuit.test.js`. Trimmed to their uncovered/real-process pins (kept by the reverse-verification law): `tests/traveler-lib.test.js` (CLI), `tests/brain.test.js` (unit pins), `tests/guests.test.js` (H1 #185 lifecycle). Kept as their own module plane: `tests/relay.test.js`, `tests/kernel.test.js`, `tests/escrow-kernel.test.js`, `tests/governance.test.js`, `tests/pass-ledger.test.js`, `tests/memory.test.js`, `tests/relay-parity.test.js` (vendored ring), `tests/crashtest-packs.test.js` (the contract).
 
-### `public/vant-lib-rows` — adversarial rows for the remaining sensitive lib modules (22 rows; all validated)
+### `public/vant-lib-rows` — adversarial rows for the remaining sensitive lib modules (26 rows; all validated)
 
-Self-contained rows that drive the real lib module in a throwaway sandbox and demand the shipped typed/structured refusal on hostile input. The batch closes the row-gate gap census: backup traversal sink + absent artifact, brain-quota hard ceiling + dry-run plan, habitat cross-tenant/partial-boundary/prototype-pollution refusals, hash canonicality + input refusal, header CRLF/NUL injection, purpose-key separation, market consent + invalid restore, corrupt migration manifest fail-closed, peer quarantine + phantom registration (isolated child), zero-preserving numeric defaults, log redaction, ReDoS pattern safety, provider failover/refusal, restore traversal, schema malformed-state verdicts, filename password gating, shell command validation, storage traversal, sudo whitelist/lock, teams invalid input, URL credential handling, and VAF validation. No sockets, no wall clock, no randomness; every fixture is created fresh and reaped by its row.
+Self-contained rows that drive the real lib module in a throwaway sandbox and demand the shipped typed/structured refusal on hostile input. The batch closes the row-gate gap census: backup traversal sink + absent artifact, brain-quota hard ceiling + dry-run plan, durable bus hostile options/channels + prototype-safe handlers, habitat cross-tenant/partial-boundary/prototype-pollution refusals, hash canonicality + input refusal, header CRLF/NUL injection, purpose-key separation, LangChain hostile config + secret non-retention, market consent + invalid restore, corrupt migration manifest fail-closed, peer quarantine + phantom registration (isolated child), zero-preserving numeric defaults, log redaction, ReDoS pattern safety, provider failover/refusal, restore traversal, schema malformed-state verdicts, filename password gating, shell command validation, storage traversal, sudo whitelist/lock, synmergia-leisure hostile world + array refusals, teams invalid input, Telegram token/input refusals, URL credential handling, and VAF validation. No sockets, no wall clock, no randomness; every fixture is created fresh and reaped by its row.
 
 ### `public/vant-brain` — brain-file layer discipline (9 oracles; all armed 2026-10-22; the listing family landed 2026-10-27)
 

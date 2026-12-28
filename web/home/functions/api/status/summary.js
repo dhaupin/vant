@@ -22,6 +22,13 @@ import { takeSummaryBudgetShared } from '../../_lib/status-guard.js'
 export async function onRequestGet(context) {
     const env = context.env
     const budget = await takeSummaryBudgetShared(env && env.DB, context.request)
+    if (budget && budget.code === 'STATUS_GUARD_UNAVAILABLE') {
+        return json(
+            503,
+            { error: 'status guard temporarily unavailable; retry later', code: 'STATUS_GUARD_UNAVAILABLE' },
+            { 'Retry-After': String(budget.retryAfterSeconds || 60) },
+        )
+    }
     if (!budget.allowed) {
         return json(429, { error: 'rate limit exceeded', code: 'RATE_LIMITED' }, { 'Retry-After': String(budget.retryAfterSeconds) })
     }

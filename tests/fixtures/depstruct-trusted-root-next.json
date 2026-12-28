@@ -1,0 +1,43 @@
+{
+  "mediaType": "application/vnd.dev.sigstore.trustedroot+json;version=0.1",
+  "tlogs": [
+    {
+      "baseUrl": "https://rekor.fixture.invalid",
+      "hashAlgorithm": "SHA2_256",
+      "publicKey": {
+        "rawBytes": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE3ghDe5IWac3p5f+TWz6LwE2VZmwavtLCxc2U7lMDyRI3c10eBL4B4INb6w8z9kMR1h++FoNNdKxBW9k4ecJeBw==",
+        "keyDetails": "PKIX_ECDSA_P256_SHA_256",
+        "validFor": {
+          "start": "2026-01-01T00:00:00Z",
+          "end": "2036-01-01T00:00:00Z"
+        }
+      },
+      "logId": {
+        "keyId": "XiyG6/8KJT6JEGlj4nCP9Cq8X4lMdfYODg08nRySyBk="
+      }
+    }
+  ],
+  "certificateAuthorities": [
+    {
+      "subject": {
+        "organization": "sigstore.dev",
+        "commonName": "sigstore-next"
+      },
+      "uri": "https://fulcio-next.fixture.invalid",
+      "certChain": {
+        "certificates": [
+          {
+            "rawBytes": "MIIBwjCCAWmgAwIBAgIUN0iuKpPWJb+mwX5SWdSWw+shllkwCgYIKoZIzj0EAwIwNzEVMBMGA1UECgwMc2lnc3RvcmUuZGV2MR4wHAYDVQQDDBVzaWdzdG9yZS1pbnRlcm1lZGlhdGUwHhcNMjYxMjI3MDIwNzMxWhcNMzYxMjI0MDIwNzMxWjA3MRUwEwYDVQQKDAxzaWdzdG9yZS5kZXYxHjAcBgNVBAMMFXNpZ3N0b3JlLWludGVybWVkaWF0ZTBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABLIflbJRIWJKoivMp8PTzgQK/PgatKWCMjXFeo1+W5xVKbtiNluUnOEuSLVgZiFkN+uvMhEPpExl/TlvZDo8jdKjUzBRMB0GA1UdDgQWBBSX7j+ng1Jd/1yS2FIkhjx62RMIDTAfBgNVHSMEGDAWgBSX7j+ng1Jd/1yS2FIkhjx62RMIDTAPBgNVHRMBAf8EBTADAQH/MAoGCCqGSM49BAMCA0cAMEQCIC4nIM7BJTqX/SasSU2XeGgzdvvG+bGuTSGTFJcq36WRAiBA2f1UV8qIMkrm944TNpbzX3Ku/nci7OoXudUEOfpNRQ=="
+          }
+        ]
+      },
+      "validFor": {
+        "start": "2026-01-01T00:00:00Z",
+        "end": "2036-01-01T00:00:00Z"
+      }
+    }
+  ],
+  "registryKeys": {
+    "SHA256:fixture-reg": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEsh+VslEhYkqiK8ynw9POBAr8+Bq0pYIyNcV6jX5bnFUpu2I2W5Sc4S5ItWBmIWQ3668yEQ+kTGX9OW9kOjyN0g=="
+  }
+}

@@ -61,10 +61,13 @@ function runInit() {
     });
 }
 
-function secretFromEnvFile() {
+function envValue(key) {
     const env = fs.readFileSync(path.join(RUN, '.env'), 'utf8');
-    const m = env.match(/^VANT_TOKEN_SECRET=([^\s#]+)$/m);
+    const m = new RegExp('^' + key + '=([^\\s#]+)$', 'm').exec(env);
     return m ? m[1] : null;
+}
+function secretFromEnvFile() {
+    return envValue('VANT_TOKEN_SECRET');
 }
 
 const first = runInit();
@@ -80,15 +83,26 @@ test('S1 a fresh init writes a 32-byte VANT_TOKEN_SECRET into .env, mode 0600', 
     const mode = fs.statSync(envPath).mode & 0o777;
     assert.strictEqual(mode, 0o600, '.env mode is ' + mode.toString(8) + ', expected 600');
     assert.ok(/VANT_TOKEN_SECRET minted/.test(first.stdout), 'the summary did not say the key was minted');
+    const storageKey = envValue('VANT_STORAGE_KEY');
+    assert.ok(storageKey, 'no VANT_STORAGE_KEY line in .env');
+    assert.ok(/^[0-9a-f]{64}$/.test(storageKey), 'storage key is not 32 bytes hex');
+    assert.notStrictEqual(storageKey, secret, 'storage key must differ from the token signing key');
+    assert.strictEqual(envValue('VANT_STORAGE_ENCRYPT'), 'required', 'fresh init must set VANT_STORAGE_ENCRYPT=required');
+    assert.ok(!first.stdout.includes(secret) && !first.stdout.includes(storageKey), 'init leaked a minted secret to stdout');
 });
 
 const secret = secretFromEnvFile();
 
-test('S2 a rerun keeps the existing value (tokens stay valid)', () => {
+test('S2 a rerun keeps the existing values (tokens and sealed data stay valid)', () => {
+    const storage = envValue('VANT_STORAGE_KEY');
     const again = runInit();
     assert.strictEqual(again.status, 0, 'rerun exited ' + again.status + ': ' + (again.stdout || '').slice(-400));
     assert.strictEqual(secretFromEnvFile(), secret, 'init rotated the signing key on a rerun');
-    assert.ok(/already in \.env/.test(again.stdout), 'the rerun did not say the key was kept');
+    assert.strictEqual(envValue('VANT_STORAGE_KEY'), storage, 'init rotated the storage key on a rerun');
+    assert.strictEqual(envValue('VANT_STORAGE_ENCRYPT'), 'required', 'rerun changed VANT_STORAGE_ENCRYPT');
+    assert.ok(/VANT_TOKEN_SECRET already in \.env/.test(again.stdout), 'the rerun did not say the token key was kept');
+    assert.ok(/VANT_STORAGE_KEY already in \.env/.test(again.stdout), 'the rerun did not say the storage key was kept');
+    assert.ok(!again.stdout.includes(secret) && !again.stdout.includes(storage), 'rerun leaked a secret to stdout');
 });
 
 test('S3 a token minted before a restart verifies in a child with the same key', () => {

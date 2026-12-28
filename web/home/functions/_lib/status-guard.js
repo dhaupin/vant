@@ -4,8 +4,10 @@
  * This is a fixed-window guard keyed on Cloudflare's CF-Connecting-IP. When
  * the Pages D1 binding (`DB`) is present, the counters live in `status_meta`
  * so every isolate enforces the same budget and lockout. If the binding is
- * absent or a shared query fails, the guard falls back to the per-isolate
- * memory counters so a broken store never becomes an open door.
+ * absent (local dev/standalone), the guard uses per-isolate memory counters.
+ * When a D1 binding is present, the shared store is authoritative: a read/write
+ * failure or exhausted CAS retries fails closed with STATUS_GUARD_UNAVAILABLE,
+ * so a D1 outage never grants a fresh per-isolate quota.
  */
 
 const WINDOW_MS = 60_000;
@@ -17,8 +19,10 @@ const FAILURE_WINDOW_MS = 15 * 60_000;
 const META_PREFIX = 'guard:';
 // Shared D1 updates use compare-and-set retries. A burst of concurrent
 // isolates can make one writer lose several races in a row before it lands;
-// 128 retries covers a full admin-window burst without falling back local.
+// 128 retries covers a full admin-window burst. Exhaustion fails closed with
+// STATUS_GUARD_UNAVAILABLE instead of falling back to per-isolate counters.
 const MAX_CAS_ATTEMPTS = 128;
+const GUARD_UNAVAILABLE_RETRY_SECONDS = 60;
 
 const _buckets = new Map();
 const _failures = new Map();
@@ -175,7 +179,15 @@ async function compareAndSetMeta(db, key, expectedRaw, value) {
     const result = await db.prepare(
         'INSERT INTO status_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value WHERE status_meta.value = ?'
     ).bind(key, value, expectedRaw).run();
-    const changes = result && result.meta && Number(result.meta.changes);
+    // Real D1 exposes changes under result.meta.changes. Some local doubles and
+    // older adapters put it at the top level; accept either, but never treat a
+    // missing count as a successful CAS write.
+    let changes = NaN;
+    if (result && result.meta && result.meta.changes !== undefined) {
+        changes = Number(result.meta.changes);
+    } else if (result && result.changes !== undefined) {
+        changes = Number(result.changes);
+    }
     return Number.isFinite(changes) && changes > 0;
 }
 
@@ -226,7 +238,15 @@ async function takeBudgetWithStore(db, scope, request, limit, now, opts = {}) {
         if (!local.allowed) return local;
         return shared;
     } catch (e) {
-        return local;
+        // A bound D1 store is the shared authority. If it cannot answer, fail
+        // closed rather than granting a fresh per-isolate quota.
+        return {
+            allowed: false,
+            remaining: 0,
+            retryAfterSeconds: GUARD_UNAVAILABLE_RETRY_SECONDS,
+            code: 'STATUS_GUARD_UNAVAILABLE',
+            degraded: true,
+        };
     }
 }
 
@@ -285,7 +305,13 @@ export async function adminLockoutShared(db, request, now = Date.now()) {
         }
         return local;
     } catch (e) {
-        return local;
+        return {
+            locked: true,
+            count: (local && local.count) || 0,
+            retryAfterSeconds: GUARD_UNAVAILABLE_RETRY_SECONDS,
+            code: 'STATUS_GUARD_UNAVAILABLE',
+            degraded: true,
+        };
     }
 }
 
@@ -325,18 +351,30 @@ export async function recordAdminFailureShared(db, request, now = Date.now()) {
         }
         throw new Error('status guard failure contention');
     } catch (e) {
-        return local;
+        return {
+            locked: true,
+            count: (local && local.count) || 0,
+            retryAfterSeconds: GUARD_UNAVAILABLE_RETRY_SECONDS,
+            code: 'STATUS_GUARD_UNAVAILABLE',
+            degraded: true,
+        };
     }
 }
 
 export async function clearAdminFailuresShared(db, request) {
     clearAdminFailures(request);
-    if (!db) return;
+    if (!db) return { ok: true, degraded: false };
     try {
         await ensureMetaTable(db);
         await writeMeta(db, failureMetaKey(request), JSON.stringify({ count: 0, firstAt: 0, lockedUntil: 0 }));
+        return { ok: true, degraded: false };
     } catch (e) {
-        // Local state is already cleared; a shared clear failure must not fail auth.
+        return {
+            ok: false,
+            retryAfterSeconds: GUARD_UNAVAILABLE_RETRY_SECONDS,
+            code: 'STATUS_GUARD_UNAVAILABLE',
+            degraded: true,
+        };
     }
 }
 

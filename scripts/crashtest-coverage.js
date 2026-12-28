@@ -59,7 +59,6 @@ const BASELINE_UNREACHED = [
     'lib/adapters/git-vector.js',
     'lib/adapters/mycelium.js',
     'lib/adapters/sidecar.js',
-    'lib/adapters/synmergia-leisure.js',
     // T1059: a pure vocabulary (two frozen string lists + a classify function).
     // Nothing to attack: the value IS the list, and the pins that matter are
     // shape guards (tests/vocabulary-drift.test.js V1-V6).
@@ -105,7 +104,6 @@ const BASELINE_UNREACHED = [
     'lib/security/gates.js',
     'lib/skills.js',
     'lib/subject.js',
-    'lib/telegram.js',
     'lib/term.js',
     'lib/theme.js',
     'lib/update.js',
@@ -137,7 +135,6 @@ const BASELINE_UNREACHED = [
 ];
 
 const BASELINE_TRANSITIVE = [
-    'lib/adapters/langchain.js',
     'lib/adapters/memstruct.js',
     'lib/agents.js',
     'lib/agents/core.js',
@@ -153,7 +150,6 @@ const BASELINE_TRANSITIVE = [
     'lib/boot.js',
     'lib/brain-lock.js',
     'lib/branch.js',
-    'lib/bus-durable.js',
     'lib/canvas.js',
     'lib/citations.js',
     'lib/clock-guard.js',

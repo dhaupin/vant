@@ -31,12 +31,26 @@ import { readJsonCapped } from '../../_lib/request-body.js'
 // generous for those and caps unauthenticated body parsing before auth.
 const MAX_ADMIN_BODY_BYTES = 16 * 1024
 
+function guardUnavailable(retryAfterSeconds) {
+    return json(
+        503,
+        { error: 'status guard temporarily unavailable; retry later', code: 'STATUS_GUARD_UNAVAILABLE' },
+        { 'Retry-After': String(retryAfterSeconds || 60) },
+    )
+}
+
+function isGuardUnavailable(verdict) {
+    return !!(verdict && verdict.code === 'STATUS_GUARD_UNAVAILABLE')
+}
+
 async function refuseInvalidKey(db, request) {
     const already = await adminLockoutShared(db, request)
+    if (isGuardUnavailable(already)) return guardUnavailable(already.retryAfterSeconds)
     if (already) {
         return json(429, { error: 'too many failed admin attempts; retry later', code: 'RATE_LIMITED' }, { 'Retry-After': String(already.retryAfterSeconds) })
     }
     const fail = await recordAdminFailureShared(db, request)
+    if (isGuardUnavailable(fail)) return guardUnavailable(fail.retryAfterSeconds)
     if (fail.locked) {
         return json(429, { error: 'too many failed admin attempts; retry later', code: 'RATE_LIMITED' }, { 'Retry-After': String(fail.retryAfterSeconds) })
     }
@@ -82,14 +96,17 @@ export async function onRequestPost(context) {
     // header-key, body-cap and JSON gates; the local budget above already
     // ran, so pass its verdict instead of charging the isolate twice.
     const locked = await adminLockoutShared(db, context.request)
+    if (isGuardUnavailable(locked)) return guardUnavailable(locked.retryAfterSeconds)
     if (locked) {
         return json(429, { error: 'too many failed admin attempts; retry later', code: 'RATE_LIMITED' }, { 'Retry-After': String(locked.retryAfterSeconds) })
     }
     const budget = await takeAdminBudgetShared(db, context.request, Date.now(), { localVerdict: localBudget })
+    if (isGuardUnavailable(budget)) return guardUnavailable(budget.retryAfterSeconds)
     if (!budget.allowed) {
         return json(429, { error: 'rate limit exceeded', code: 'RATE_LIMITED' }, { 'Retry-After': String(budget.retryAfterSeconds) })
     }
-    await clearAdminFailuresShared(db, context.request)
+    const cleared = await clearAdminFailuresShared(db, context.request)
+    if (isGuardUnavailable(cleared)) return guardUnavailable(cleared.retryAfterSeconds)
     try {
         await ensureSchema(db)
         await seedDefaults(db)

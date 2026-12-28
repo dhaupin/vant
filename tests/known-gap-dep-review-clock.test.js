@@ -23,6 +23,11 @@
  *   B6  pure: pinned chain rejects expired/missing intermediates and malformed trust-root objects
  *   B7  pure: pinned tlog Rekor inclusion proof rejects missing/malformed/mismatched proofs
  *   B8  pure: pinned tlog signed checkpoint rejects bad/missing signatures, hints and root/size mismatches
+ *   G1  pure: pinned registry keys verify ECDSA P-256 signatures over name@version:integrity
+ *   G2  pure: registry signature tampering, wrong/unknown keyid, rotation and malformed keyrings fail closed
+ *   R6  pure: multi-root staged rollover, root/tlog validFor windows and downgrade/malformed roots fail closed
+ *   R7  pure: tlog key rotation works across staged current + previous pinned roots
+ *   R8  pure: loadTrustRoots refuses previous-alone/empty/malformed/conflicting-key rollover inputs
  *   A1  CLI: --require-new --manifest passes a post-baseline row with a current review
  *   A2  CLI: overdue review fails with --now; missing metadata fails
  *   A3  CLI: live --require-new and the default census pass with 0 new deps
@@ -34,6 +39,8 @@
  *   V5  CLI: --provenance-check refuses a mixed lane (usage, exit 2)
  *   V6  CLI: pinned trust root passes a valid chain and labels the Rekor/TUF residual;
  *       self-signed rejects; missing/malformed root files exit 2 (also with zero deps)
+ *   V7  CLI: pinned registry signatures verify via env and trust-root metadata; tamper/wrong key fail
+ *   V8  CLI: malformed/partial rollover or keyring inputs exit 2; staged rollover verifies old/new
  *
  * Run: node tests/known-gap-dep-review-clock.test.js
  */
@@ -163,6 +170,8 @@ const FIXTURE_INTEGRATED_TIME = Math.floor(FIXTURE_CERT.validFromDate.getTime() 
 // intermediate, and a self-signed Rekor tlog public key/logId.
 const TRUST_ROOT_FIXTURE_PATH = path.join(ROOT, 'tests', 'fixtures', 'depstruct-trusted-root.json');
 const TRUST_ROOT_FIXTURE = JSON.parse(fs.readFileSync(TRUST_ROOT_FIXTURE_PATH, 'utf8'));
+const NEXT_TRUST_ROOT_PATH = path.join(ROOT, 'tests', 'fixtures', 'depstruct-trusted-root-next.json');
+const NEXT_TRUST_ROOT = JSON.parse(fs.readFileSync(NEXT_TRUST_ROOT_PATH, 'utf8'));
 const CHAIN_FIXTURE = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'depstruct-chain.json'), 'utf8'));
 const CHAIN_LEAF_KEY_PEM = '-----BEGIN EC PRIVATE KEY-----\nMHcCAQEEIDZ+lgUSx//5P8qUF/kLSlxJ2DOXOKDdguLgzhvzKWgfoAoGCCqGSM49\nAwEHoUQDQgAEYaYI7CQ19oyEFVgVtu9x6+yXRVBXBcZpN9sz0Bd/1B7cHaLp2oUN\nPYPYgsHR13rXyo7GW6D7vpjZ6MjaYr0ecA==\n-----END EC PRIVATE KEY-----\n';
 const CHAIN_LEAF_CERT = new crypto.X509Certificate(Buffer.from(CHAIN_FIXTURE.leaf.rawBytes, 'base64'));
@@ -193,6 +202,7 @@ function makeTlogEntry(opts = {}) {
     const root = opts.rootHash || tlogNodeHash(tlogNodeHash(left, leaf), right);
     const checkpointRoot = opts.checkpointRoot || root;
     const checkpointSize = opts.checkpointSize === undefined ? treeSize : opts.checkpointSize;
+    const logId = opts.logId || PINNED_LOG_ID;
     const origin = opts.origin || 'rekor.fixture.invalid - 1';
     const signer = opts.signer || 'rekor.fixture.invalid';
     const body = `${origin}\n${checkpointSize}\n${checkpointRoot.toString('base64')}\n`;
@@ -201,7 +211,7 @@ function makeTlogEntry(opts = {}) {
         dsaEncoding: 'der',
     });
     if (opts.badCheckpointSignature) sig = Buffer.from(sig).reverse();
-    const hint = opts.wrongHint ? Buffer.from([0, 0, 0, 0]) : PINNED_LOG_HINT;
+    const hint = opts.wrongHint ? Buffer.from([0, 0, 0, 0]) : Buffer.from(logId, 'base64').subarray(0, 4);
     const noteSig = Buffer.concat([hint, sig]);
     const envelope = opts.checkpointEnvelope !== undefined
         ? opts.checkpointEnvelope
@@ -209,7 +219,7 @@ function makeTlogEntry(opts = {}) {
     const hashes = opts.hashes || [left, right];
     return {
         logIndex: String(opts.topIndex === undefined ? index : opts.topIndex),
-        logId: { keyId: PINNED_LOG_ID },
+        logId: { keyId: logId },
         integratedTime: String(opts.integratedTime || CHAIN_INTEGRATED_TIME),
         canonicalizedBody: opts.canonicalizedBody !== undefined ? opts.canonicalizedBody : bodyBytes.toString('base64'),
         inclusionProof: {
@@ -334,6 +344,23 @@ function writeTempTrustRoot(content) {
     const file = path.join(dir, 'trusted-root.json');
     fs.writeFileSync(file, typeof content === 'string' ? content : JSON.stringify(content));
     return file;
+}
+
+const REG_KEYID = 'SHA256:fixture-reg';
+const REG_PUB_PEM = FIXTURE_CERT.publicKey.export({ type: 'spki', format: 'pem' });
+const REG_PUB_DER_B64 = FIXTURE_CERT.publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
+const REG_RING = new Map([[REG_KEYID, FIXTURE_CERT.publicKey]]);
+const ROTATION_PAIR = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+
+function registrySig(name = 'fixture-new-dep', version = '1.2.3', integrity = FIXTURE_INTEGRITY, key = FIXTURE_KEY_PEM, keyid = REG_KEYID) {
+    const data = Buffer.from(`${name}@${version}:${integrity}`, 'utf8');
+    return { keyid, sig: crypto.sign('sha256', data, { key, dsaEncoding: 'der' }).toString('base64') };
+}
+
+function registryPackument(overrides = {}) {
+    const p = packument(overrides);
+    p.versions['1.2.3'].dist.signatures = [registrySig()];
+    return p;
 }
 
 function packument(overrides = {}) {
@@ -631,6 +658,134 @@ async function main() {
         assert.ok(has(checkEntry(malformedSig), 'provenance:tlog-checkpoint', /malformed/));
     });
 
+    // ---- pinned registry keys and staged trust-root rotation ----
+    pin('G1 pinned registry keys verify ECDSA P-256 signatures over name@version:integrity', () => {
+        assert.deepStrictEqual(
+            depstruct.gradeProvenance('fixture-new-dep', validRow, registryPackument(), '1.2.3', { registryKeys: REG_RING }),
+            []);
+        // Unpinned behavior stays shape-only and accepts the legacy fixture signature.
+        assert.deepStrictEqual(depstruct.gradeProvenance('fixture-new-dep', validRow, packument(), '1.2.3'), []);
+        // Scoped names sign the raw scoped name@version:integrity string.
+        const scoped = packument({ name: '@scope/pkg' });
+        scoped.versions['1.2.3'].dist.attestations.url = 'https://registry.npmjs.org/-/npm/v1/attestations/%40scope%2fpkg@1.2.3';
+        scoped.versions['1.2.3'].dist.signatures = [registrySig('@scope/pkg', '1.2.3', FIXTURE_INTEGRITY)];
+        assert.deepStrictEqual(
+            depstruct.gradeProvenance('@scope/pkg', validRow, scoped, '1.2.3', { registryKeys: REG_RING }),
+            []);
+    });
+
+    pin('G2 registry signature tampering, wrong/unknown keyid, rotation and malformed keyrings fail closed', () => {
+        const tampered = registryPackument();
+        tampered.versions['1.2.3'].dist.integrity = 'sha512-' + Buffer.alloc(64, 9).toString('base64');
+        assert.ok(depstruct.gradeProvenance('fixture-new-dep', validRow, tampered, '1.2.3', { registryKeys: REG_RING })
+            .some((p) => p.id === 'provenance:signature' && /did not verify/.test(p.message)));
+
+        const otherPair = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+        const wrongKey = packument();
+        wrongKey.versions['1.2.3'].dist.signatures = [registrySig('fixture-new-dep', '1.2.3', FIXTURE_INTEGRITY, otherPair.privateKey)];
+        assert.ok(depstruct.gradeProvenance('fixture-new-dep', validRow, wrongKey, '1.2.3', { registryKeys: REG_RING })
+            .some((p) => p.id === 'provenance:signature' && /did not verify/.test(p.message)));
+
+        const unknown = packument();
+        unknown.versions['1.2.3'].dist.signatures = [registrySig('fixture-new-dep', '1.2.3', FIXTURE_INTEGRITY, FIXTURE_KEY_PEM, 'SHA256:unknown')];
+        assert.ok(depstruct.gradeProvenance('fixture-new-dep', validRow, unknown, '1.2.3', { registryKeys: REG_RING })
+            .some((p) => p.id === 'provenance:signature' && /names no keyid pinned/.test(p.message)));
+
+        const rotatedRing = new Map([[REG_KEYID, FIXTURE_CERT.publicKey], ['SHA256:next', otherPair.publicKey]]);
+        const rotated = packument();
+        rotated.versions['1.2.3'].dist.signatures = [registrySig('fixture-new-dep', '1.2.3', FIXTURE_INTEGRITY, otherPair.privateKey, 'SHA256:next')];
+        assert.deepStrictEqual(
+            depstruct.gradeProvenance('fixture-new-dep', validRow, rotated, '1.2.3', { registryKeys: rotatedRing }), []);
+        assert.ok(depstruct.gradeProvenance('fixture-new-dep', validRow, rotated, '1.2.3', { registryKeys: REG_RING }).length > 0);
+
+        for (const bad of ['', 'not-json', '{}', '[]']) {
+            assert.throws(() => depstruct.parseRegistryKeyRing(bad), /VANT_DEPSTRUCT_REGISTRY_KEYS|registry/i);
+        }
+        assert.throws(() => depstruct.parseRegistryKeyRing(JSON.stringify({ k: 'not-a-key' })), /not a parseable public key/);
+        const rsa = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 }).publicKey.export({ type: 'spki', format: 'pem' });
+        assert.throws(() => depstruct.parseRegistryKeyRing(JSON.stringify({ k: rsa })), /ECDSA P-256/);
+        assert.throws(() => depstruct.parseRegistryKeyRing(JSON.stringify({ k: REG_PUB_PEM, '': REG_PUB_PEM })), /invalid keyid/);
+        assert.strictEqual(depstruct.parseRegistryKeyRing(JSON.stringify({ [REG_KEYID]: REG_PUB_DER_B64 })).size, 1);
+    });
+
+    pin('R6 multi-root staged rollover, validFor windows and malformed roots fail closed', () => {
+        const next = depstruct.loadTrustRoot(NEXT_TRUST_ROOT_PATH);
+        const prev = depstruct.loadTrustRoot(TRUST_ROOT_FIXTURE_PATH);
+        assert.strictEqual(next.registryKeys instanceof Map && next.registryKeys.size, 1);
+        const merged = depstruct.mergeTrustRoots(next, prev);
+        assert.strictEqual(merged.rollover, true);
+        const check = (body, tr) => depstruct.gradeAttestationBundle(
+            'fixture-new-dep', '1.2.3', FIXTURE_INTEGRITY, body, SLSA_PREDICATE, { trustRoot: tr });
+
+        // Previous root A bundle passes only across the staged rollover.
+        assert.deepStrictEqual(check(fixtureAttestationBody(makeChainBundle()), merged), []);
+        const oldOnly = check(fixtureAttestationBody(makeChainBundle()), next);
+        assert.ok(oldOnly.some((p) => p.id === 'provenance:bundle-certificate' && /no issuer|untrusted self-signed/.test(p.message)), JSON.stringify(oldOnly));
+        // Current root B bundle passes next-only.
+        assert.deepStrictEqual(check(fixtureAttestationBody(makeBundle({ tlogEntries: pinnedTlogs() })), next), []);
+
+        const expired = JSON.parse(JSON.stringify(TRUST_ROOT_FIXTURE));
+        expired.certificateAuthorities[0].validFor = { start: '2020-01-01T00:00:00Z', end: '2025-01-01T00:00:00Z' };
+        expired.tlogs[0].publicKey.validFor = { start: '2020-01-01T00:00:00Z', end: '2025-01-01T00:00:00Z' };
+        const expiredMerged = depstruct.mergeTrustRoots(next, depstruct.parseTrustRoot(expired));
+        const expiredProblems = check(fixtureAttestationBody(makeChainBundle()), expiredMerged);
+        assert.ok(expiredProblems.some((p) => /validFor window/.test(p.message)), JSON.stringify(expiredProblems));
+
+        const expiredTlog = depstruct.parseTrustRoot({ ...TRUST_ROOT_FIXTURE, tlogs: expired.tlogs });
+        const tlogProblems = check(fixtureAttestationBody(makeChainBundle()), expiredTlog);
+        assert.ok(tlogProblems.some((p) => p.id === 'provenance:tlog-validity'), JSON.stringify(tlogProblems));
+
+        const badWindow = JSON.parse(JSON.stringify(TRUST_ROOT_FIXTURE));
+        badWindow.certificateAuthorities[0].validFor = { start: 'not-a-date', end: '2036-01-01T00:00:00Z' };
+        assert.throws(() => depstruct.parseTrustRoot(badWindow), /validFor/);
+        const badLogId = JSON.parse(JSON.stringify(TRUST_ROOT_FIXTURE));
+        badLogId.tlogs[0].logId.keyId = Buffer.alloc(32, 1).toString('base64');
+        assert.throws(() => depstruct.parseTrustRoot(badLogId), /logId\.keyId does not match/);
+        assert.throws(() => depstruct.parseTrustRoot({ ...TRUST_ROOT_FIXTURE, registryKeys: [] }), /registryKeys is empty/);
+    });
+
+    pin('R7 tlog key rotation verifies across staged current and previous roots', () => {
+        const nextPair = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+        const nextPubDer = nextPair.publicKey.export({ type: 'spki', format: 'der' });
+        const nextLogId = crypto.createHash('sha256').update(nextPubDer).digest('base64');
+        const nextTlog = JSON.parse(JSON.stringify(TRUST_ROOT_FIXTURE.tlogs[0]));
+        nextTlog.baseUrl = 'https://rekor-next.fixture.invalid';
+        nextTlog.publicKey.rawBytes = nextPubDer.toString('base64');
+        nextTlog.logId.keyId = nextLogId;
+        const next = depstruct.parseTrustRoot({ ...NEXT_TRUST_ROOT, tlogs: [nextTlog] });
+        const merged = depstruct.mergeTrustRoots(next, depstruct.loadTrustRoot(TRUST_ROOT_FIXTURE_PATH));
+        const check = (body, tr) => depstruct.gradeAttestationBundle(
+            'fixture-new-dep', '1.2.3', FIXTURE_INTEGRITY, body, SLSA_PREDICATE, { trustRoot: tr });
+
+        const entry = makeTlogEntry({
+            logId: nextLogId,
+            signingKeyPem: nextPair.privateKey,
+            origin: 'rekor-next.fixture.invalid - 1',
+            signer: 'rekor-next.fixture.invalid',
+        });
+        const nextBundle = makeBundle({ tlogEntries: [entry] });
+        assert.deepStrictEqual(check(fixtureAttestationBody(nextBundle), next), []);
+        assert.deepStrictEqual(check(fixtureAttestationBody(makeChainBundle()), merged), []);
+        const oldOnly = check(fixtureAttestationBody(makeBundle({ tlogEntries: pinnedTlogs() })), next);
+        assert.ok(oldOnly.some((p) => p.id === 'provenance:bundle-certificate' && /does not match a pinned trusted-root tlog/.test(p.message)), JSON.stringify(oldOnly));
+    });
+
+    pin('R8 loadTrustRoots refuses previous-alone/empty/malformed/conflicting-key rollover inputs', () => {
+        const PREV = depstruct.DEPSTRUCT_TRUST_ROOT_PREVIOUS_ENV;
+        const CUR = depstruct.DEPSTRUCT_TRUST_ROOT_ENV;
+        assert.throws(() => depstruct.loadTrustRoots({ [PREV]: TRUST_ROOT_FIXTURE_PATH }), /previous root alone/);
+        assert.throws(() => depstruct.loadTrustRoots({ [CUR]: TRUST_ROOT_FIXTURE_PATH, [PREV]: '' }), /set but empty/);
+        const badFile = writeTempTrustRoot('{bad');
+        assert.throws(() => depstruct.loadTrustRoots({ [CUR]: TRUST_ROOT_FIXTURE_PATH, [PREV]: badFile }), /not readable JSON/);
+        const rotated = depstruct.loadTrustRoots({ [CUR]: NEXT_TRUST_ROOT_PATH, [PREV]: TRUST_ROOT_FIXTURE_PATH });
+        assert.strictEqual(rotated.rollover, true);
+        assert.strictEqual(rotated.rootFingerprints.size, 2);
+        assert.ok(rotated.tlogs.length >= 2);
+        const other = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' }).publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
+        const conflictPrev = writeTempTrustRoot({ ...TRUST_ROOT_FIXTURE, registryKeys: { [REG_KEYID]: other } });
+        assert.throws(() => depstruct.loadTrustRoots({ [CUR]: NEXT_TRUST_ROOT_PATH, [PREV]: conflictPrev }), /conflicting public keys/);
+    });
+
     // ---- admission CLI over a candidate manifest ----
     const rowLiteral = (row) => `'fixture-new-dep': ${JSON.stringify(row)}`;
 
@@ -853,11 +1008,12 @@ async function main() {
             assert.deepStrictEqual(jsonPass.json.findings, []);
             assert.match(jsonPass.json._census.legend, /pinned Fulcio certificate chain against VANT_DEPSTRUCT_TRUST_ROOT root fingerprint/);
             assert.match(jsonPass.json._census.legend, /Rekor inclusion proof and signed checkpoint against the pinned tlog public key/);
-            assert.match(jsonPass.json._census.legend, /TUF root rotation and registry integrity-signature keys not verified/);
+            assert.match(jsonPass.json._census.legend, /well-shaped dist\.signatures \(registry keys unverified\)/);
+            assert.match(jsonPass.json._census.legend, /TUF update framework not verified/);
             const humanPass = await runAsync(dir, ['--provenance-check'], pinnedEnv);
             assert.strictEqual(humanPass.status, 0, humanPass.text);
             assert.match(humanPass.text, /trust root: pinned Fulcio chain \+ Rekor inclusion\/checkpoint verified/);
-            assert.match(humanPass.text, /pinned Fulcio chain \+ pinned tlog logId \+ Rekor inclusion proof\/signed checkpoint \+ license; TUF\/registry keys not verified/);
+            assert.match(humanPass.text, /pinned Fulcio chain \+ pinned tlog logId \+ Rekor inclusion proof\/signed checkpoint \+ well-shaped registry signatures \(registry keys unverified\) \+ license; TUF update framework not verified/);
             mode = 'self-signed';
             const refused = await runAsync(dir, ['--provenance-check', '--json'], pinnedEnv);
             assert.strictEqual(refused.status, 1, refused.text);
@@ -878,6 +1034,160 @@ async function main() {
         const zeroDepsGood = await runAsync(ROOT, ['--provenance-check', '--json'], { VANT_DEPSTRUCT_TRUST_ROOT: TRUST_ROOT_FIXTURE_PATH, VANT_DEPSTRUCT_REGISTRY: 'http://127.0.0.1:1' });
         assert.strictEqual(zeroDepsGood.status, 0, zeroDepsGood.text);
         assert.strictEqual(zeroDepsGood.json.counts.checked, 0);
+    });
+
+    await pinAsync('V7 pinned registry signatures verify via env and trust-root metadata; tamper and wrong key fail', async () => {
+        const dir = tempTree(rowLiteral(provRow));
+        candidateManifest(dir);
+        let mode = 'ok';
+        const { server, url } = await withRegistry((req, res) => {
+            if (req.url === '/fixture-new-dep') {
+                const p = registryPackument();
+                if (mode === 'tampered') {
+                    p.versions['1.2.3'].dist.integrity = 'sha512-' + Buffer.alloc(64, 9).toString('base64');
+                } else if (mode === 'wrongkey') {
+                    const pair = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+                    p.versions['1.2.3'].dist.signatures = [registrySig('fixture-new-dep', '1.2.3', FIXTURE_INTEGRITY, pair.privateKey)];
+                } else if (mode === 'rotated') {
+                    p.versions['1.2.3'].dist.signatures = [registrySig('fixture-new-dep', '1.2.3', FIXTURE_INTEGRITY, ROTATION_PAIR.privateKey, 'SHA256:next')];
+                }
+                res.writeHead(200, { 'content-type': 'application/json' });
+                res.end(JSON.stringify(p));
+                return;
+            }
+            if (req.url === ATTESTATION_PATH) {
+                res.writeHead(200, { 'content-type': 'application/json' });
+                res.end(JSON.stringify(fixtureAttestationBody(makeChainBundle())));
+                return;
+            }
+            res.writeHead(404); res.end('{}');
+        });
+        const env = {
+            VANT_DEPSTRUCT_REGISTRY: url,
+            VANT_DEPSTRUCT_TRUST_ROOT: TRUST_ROOT_FIXTURE_PATH,
+            VANT_DEPSTRUCT_REGISTRY_KEYS: JSON.stringify({ [REG_KEYID]: REG_PUB_PEM }),
+        };
+        try {
+            const pass = await runAsync(dir, ['--provenance-check', '--json'], env);
+            assert.strictEqual(pass.status, 0, pass.text);
+            assert.match(pass.json._census.legend, /pinned registry integrity signatures/);
+            const human = await runAsync(dir, ['--provenance-check'], env);
+            assert.strictEqual(human.status, 0, human.text);
+            assert.match(human.text, /pinned registry integrity signatures verified/);
+
+            mode = 'tampered';
+            const tampered = await runAsync(dir, ['--provenance-check', '--json'], env);
+            assert.strictEqual(tampered.status, 1, tampered.text);
+            assert.ok(tampered.json.findings.some((f) => f.id === 'provenance:signature'), tampered.text);
+            mode = 'wrongkey';
+            const wrong = await runAsync(dir, ['--provenance-check', '--json'], env);
+            assert.strictEqual(wrong.status, 1, wrong.text);
+            assert.ok(wrong.json.findings.some((f) => f.id === 'provenance:signature' && /did not verify/.test(f.message)), wrong.text);
+
+            mode = 'ok';
+            const metaRoot = writeTempTrustRoot({ ...TRUST_ROOT_FIXTURE, registryKeys: { [REG_KEYID]: REG_PUB_DER_B64 } });
+            const metaOnly = await runAsync(dir, ['--provenance-check', '--json'], {
+                VANT_DEPSTRUCT_REGISTRY: url,
+                VANT_DEPSTRUCT_TRUST_ROOT: metaRoot,
+            });
+            assert.strictEqual(metaOnly.status, 0, metaOnly.text);
+            assert.match(metaOnly.json._census.legend, /pinned registry integrity signatures/);
+
+            mode = 'rotated';
+            const rotationEnv = {
+                ...env,
+                VANT_DEPSTRUCT_REGISTRY_KEYS: JSON.stringify({
+                    [REG_KEYID]: REG_PUB_PEM,
+                    'SHA256:next': ROTATION_PAIR.publicKey.export({ type: 'spki', format: 'pem' }),
+                }),
+            };
+            const rotated = await runAsync(dir, ['--provenance-check', '--json'], rotationEnv);
+            assert.strictEqual(rotated.status, 0, rotated.text);
+        } finally {
+            server.close();
+        }
+    });
+
+    await pinAsync('V8 malformed or partial rollover/keyring inputs exit 2; staged rollover verifies old and new roots', async () => {
+        const dir = tempTree(rowLiteral(provRow));
+        candidateManifest(dir);
+        let mode = 'old';
+        const { server, url } = await withRegistry((req, res) => {
+            if (req.url === '/fixture-new-dep') {
+                res.writeHead(200, { 'content-type': 'application/json' });
+                res.end(JSON.stringify(registryPackument()));
+                return;
+            }
+            if (req.url === ATTESTATION_PATH) {
+                const body = mode === 'old'
+                    ? fixtureAttestationBody(makeChainBundle())
+                    : fixtureAttestationBody(makeBundle({ tlogEntries: pinnedTlogs() }));
+                res.writeHead(200, { 'content-type': 'application/json' });
+                res.end(JSON.stringify(body));
+                return;
+            }
+            res.writeHead(404); res.end('{}');
+        });
+        const baseEnv = { VANT_DEPSTRUCT_REGISTRY: url };
+        try {
+            for (const badEnv of [
+                { ...baseEnv, VANT_DEPSTRUCT_REGISTRY_KEYS: '' },
+                { ...baseEnv, VANT_DEPSTRUCT_REGISTRY_KEYS: '{bad' },
+                { ...baseEnv, VANT_DEPSTRUCT_REGISTRY_KEYS: '{}' },
+                { ...baseEnv, VANT_DEPSTRUCT_REGISTRY_KEYS: JSON.stringify({ k: 'bad' }) },
+                { ...baseEnv, VANT_DEPSTRUCT_TRUST_ROOT_PREVIOUS: TRUST_ROOT_FIXTURE_PATH },
+                { ...baseEnv, VANT_DEPSTRUCT_TRUST_ROOT: TRUST_ROOT_FIXTURE_PATH, VANT_DEPSTRUCT_TRUST_ROOT_PREVIOUS: '' },
+            ]) {
+                const r = await runAsync(dir, ['--provenance-check', '--json'], badEnv);
+                assert.strictEqual(r.status, 2, r.text);
+                assert.match(r.text, /tool fault, not a clean bill/);
+            }
+            const badPrev = writeTempTrustRoot('{bad');
+            const prevBad = await runAsync(dir, ['--provenance-check', '--json'], {
+                ...baseEnv,
+                VANT_DEPSTRUCT_TRUST_ROOT: NEXT_TRUST_ROOT_PATH,
+                VANT_DEPSTRUCT_TRUST_ROOT_PREVIOUS: badPrev,
+            });
+            assert.strictEqual(prevBad.status, 2, prevBad.text);
+
+            const rollEnv = {
+                ...baseEnv,
+                VANT_DEPSTRUCT_TRUST_ROOT: NEXT_TRUST_ROOT_PATH,
+                VANT_DEPSTRUCT_TRUST_ROOT_PREVIOUS: TRUST_ROOT_FIXTURE_PATH,
+            };
+            const oldPass = await runAsync(dir, ['--provenance-check', '--json'], rollEnv);
+            assert.strictEqual(oldPass.status, 0, oldPass.text);
+            assert.match(oldPass.json._census.legend, /current \+ previous staged rollover/);
+            const oldHuman = await runAsync(dir, ['--provenance-check'], rollEnv);
+            assert.strictEqual(oldHuman.status, 0, oldHuman.text);
+            assert.match(oldHuman.text, /current \+ previous rollover/);
+
+            mode = 'next';
+            const nextPass = await runAsync(dir, ['--provenance-check', '--json'], rollEnv);
+            assert.strictEqual(nextPass.status, 0, nextPass.text);
+
+            mode = 'old';
+            const nextOnly = await runAsync(dir, ['--provenance-check', '--json'], {
+                ...baseEnv,
+                VANT_DEPSTRUCT_TRUST_ROOT: NEXT_TRUST_ROOT_PATH,
+            });
+            assert.strictEqual(nextOnly.status, 1, nextOnly.text);
+            assert.ok(nextOnly.json.findings.some((f) => f.id === 'provenance:bundle-certificate'), nextOnly.text);
+
+            const expiredPrevObj = JSON.parse(JSON.stringify(TRUST_ROOT_FIXTURE));
+            expiredPrevObj.certificateAuthorities[0].validFor = { start: '2020-01-01T00:00:00Z', end: '2025-01-01T00:00:00Z' };
+            expiredPrevObj.tlogs[0].publicKey.validFor = { start: '2020-01-01T00:00:00Z', end: '2025-01-01T00:00:00Z' };
+            const expiredPrevFile = writeTempTrustRoot(expiredPrevObj);
+            const expiredRun = await runAsync(dir, ['--provenance-check', '--json'], {
+                ...baseEnv,
+                VANT_DEPSTRUCT_TRUST_ROOT: NEXT_TRUST_ROOT_PATH,
+                VANT_DEPSTRUCT_TRUST_ROOT_PREVIOUS: expiredPrevFile,
+            });
+            assert.strictEqual(expiredRun.status, 1, expiredRun.text);
+            assert.ok(expiredRun.json.findings.some((f) => /validFor window/.test(f.message)), expiredRun.text);
+        } finally {
+            server.close();
+        }
     });
 
     console.log(`\n${results.passed} passed, ${results.failed} failed\n`);

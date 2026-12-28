@@ -32,6 +32,13 @@ const version = require('../lib/version');
 const { spawn } = require('child_process');
 const path = require('path');
 
+// Load .env before any config/brain module reads the environment. `init` is
+// skipped so its own secret minting writes the file first.
+const _rawArgs = process.argv.slice(2);
+const _rawVerb = _rawArgs[0] === '--brain' ? _rawArgs[2]
+    : (_rawArgs[0] && _rawArgs[0].startsWith('--brain=') ? _rawArgs[1] : _rawArgs[0]);
+if (_rawVerb !== 'init') require('../lib/primitives').loadEnvFile();
+
 const BIN_DIR = __dirname;
 
 // DISTRIBUTED: Start as distributed agent node

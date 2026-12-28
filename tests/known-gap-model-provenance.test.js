@@ -37,6 +37,12 @@
  *       rows and pin metadata without false model drift or breaking old pins
  *   G17 malformed or tampered responseSha256 values refuse typed and
  *       verifyAttestation answers false; caller/declared responseSha256 refuses
+ *   G18 Ed25519 gateway attestations verify against pinned base64/PEM public
+ *       keys, rotate by kid, audit and pin, and keep HMAC compatible
+ *   G19 malformed public-key config and hostile Ed25519 signatures/keys fail
+ *       closed typed or answer false, never throw
+ *   G20 VANT_MODEL_GATEWAY_REQUIRED requires responseSha256 for both HMAC and
+ *       Ed25519 gateway attestations while default policy keeps legacy untied
  *
  * Run: node tests/known-gap-model-provenance.test.js
  */
@@ -44,6 +50,7 @@
 'use strict';
 
 const assert = require('assert');
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
@@ -66,7 +73,7 @@ function pin(name, fn) {
     }
 }
 
-const ENV_KEYS = ['VANT_MODEL_GATEWAY_KEY', 'VANT_MODEL_GATEWAY_KID', 'VANT_MODEL_GATEWAY_KEYS', 'VANT_MODEL_GATEWAY_REQUIRED', 'VANT_MODEL_PROVIDER', 'VANT_MODEL', 'VANT_MODEL_VERSION', 'VANT_PROMPT_TEMPLATE_ID'];
+const ENV_KEYS = ['VANT_MODEL_GATEWAY_KEY', 'VANT_MODEL_GATEWAY_KID', 'VANT_MODEL_GATEWAY_KEYS', 'VANT_MODEL_GATEWAY_PUBLIC_KEYS', 'VANT_MODEL_GATEWAY_REQUIRED', 'VANT_MODEL_PROVIDER', 'VANT_MODEL', 'VANT_MODEL_VERSION', 'VANT_PROMPT_TEMPLATE_ID'];
 const savedEnv = {};
 for (const k of ENV_KEYS) savedEnv[k] = process.env[k];
 function clearEnv() {
@@ -101,6 +108,26 @@ function makeGateway(payload, opts = {}) {
     const sig = opts.signature || Encrypt.hmacSign(bytes, opts.key || process.env.VANT_MODEL_GATEWAY_KEY || GW_KEY);
     const att = { alg: opts.alg || 'hmac-sha256', signature: sig };
     if (opts.noKid !== true) att.kid = opts.kid === undefined ? 'gw-1' : opts.kid;
+    return Object.assign({}, fields, { source: 'gateway', attestation: att });
+}
+const ED_KEYS = {
+    'ed-1': crypto.generateKeyPairSync('ed25519'),
+    'ed-2': crypto.generateKeyPairSync('ed25519')
+};
+function edRawPublicB64(keyPair) {
+    const der = keyPair.publicKey.export({ format: 'der', type: 'spki' });
+    return Buffer.from(der).subarray(-32).toString('base64');
+}
+function edPublicPem(keyPair) {
+    return keyPair.publicKey.export({ format: 'pem', type: 'spki' });
+}
+function makeEdGateway(payload, opts = {}) {
+    const fields = Object.assign({}, GW_BASE, payload);
+    const bytes = provenance.attestationBytes(fields);
+    const keyPair = opts.keyPair || ED_KEYS['ed-1'];
+    const sig = opts.signature || crypto.sign(null, Buffer.from(bytes, 'utf8'), keyPair.privateKey).toString('base64');
+    const att = { alg: 'ed25519', signature: sig };
+    if (opts.noKid !== true) att.kid = opts.kid === undefined ? 'ed-1' : opts.kid;
     return Object.assign({}, fields, { source: 'gateway', attestation: att });
 }
 function expectInvalid(fn, label) {
@@ -367,8 +394,12 @@ pin('G13 VANT_MODEL_GATEWAY_REQUIRED refuses self-attested provenance and malfor
         expectInvalid(() => audit.log('agent:decision', { provenance: { provider: 'anthropic', model: 'm' } }), 'audit caller under strict policy');
         assert.strictEqual(entries().length, rowsBefore, 'strict refusal wrote audit rows');
         assert.strictEqual(fs.readFileSync(pinsPath(), 'utf8'), pinsBefore, 'strict refusal rewrote the pin store');
-        const gw = makeGateway({ modelVersion: '2026-01-15' });
-        assert.strictEqual(provenance.normalize(gw).attested, true, 'strict policy refused a valid gateway provenance');
+        const untied = makeGateway({ modelVersion: '2026-01-15' });
+        const strictMiss = expectInvalid(() => provenance.normalize(untied), 'untied gateway under strict policy');
+        assert(/responseSha256/.test(strictMiss.message), 'strict refusal does not name responseSha256: ' + strictMiss.message);
+        assert.strictEqual(provenance.verifyAttestation(untied), false, 'strict verify accepted an untied gateway attestation');
+        const gw = makeGateway({ modelVersion: '2026-01-15', responseSha256: provenance.responseDigest('strict response') });
+        assert.strictEqual(provenance.normalize(gw).attested, true, 'strict policy refused a valid response-bound gateway provenance');
         process.env.VANT_MODEL_PROVIDER = 'openai';
         process.env.VANT_MODEL = 'gpt-4o';
         expectInvalid(() => provenance.declared(), 'declared() under strict policy');
@@ -488,6 +519,140 @@ pin('G17 tampered, malformed, and non-gateway responseSha256 values refuse typed
     assert.strictEqual(provenance.verifyAttestation(valid), true, 'valid response-bound attestation did not verify');
 });
 
+pin('G18 Ed25519 gateway attestations verify, rotate by kid, audit and pin', () => {
+    delete process.env.VANT_MODEL_GATEWAY_KID;
+    process.env.VANT_MODEL_GATEWAY_PUBLIC_KEYS = JSON.stringify({
+        'ed-1': edRawPublicB64(ED_KEYS['ed-1']),
+        'ed-2': edPublicPem(ED_KEYS['ed-2'])
+    });
+    try {
+        const ed1 = makeEdGateway({ provider: 'gateway-ed-vendor', modelVersion: '2026-02-01' });
+        const out = provenance.normalize(ed1);
+        assert.strictEqual(out.attested, true, 'ed25519 provenance was not attested');
+        assert.strictEqual(out.attestation.alg, 'ed25519');
+        assert.strictEqual(out.attestation.kid, 'ed-1');
+        assert.strictEqual(out.attestation.signature, ed1.attestation.signature, 'base64 signature case/bytes changed');
+        assert.strictEqual(provenance.verifyAttestation(ed1), true, 'ed25519 attestation did not verify');
+
+        const ed2 = makeEdGateway({ provider: 'gateway-ed-rotated-vendor' }, { keyPair: ED_KEYS['ed-2'], kid: 'ed-2' });
+        assert.strictEqual(provenance.normalize(ed2).attestation.kid, 'ed-2');
+        assert.strictEqual(provenance.verifyAttestation(ed2), true, 'PEM ed25519 key did not verify');
+
+        const wrongKey = makeEdGateway({ provider: 'gateway-ed-vendor' }, { keyPair: ED_KEYS['ed-2'], kid: 'ed-1' });
+        expectInvalid(() => provenance.normalize(wrongKey), 'ed25519 wrong key for kid');
+        assert.strictEqual(provenance.verifyAttestation(wrongKey), false);
+        const tampered = Object.assign({}, ed1, { model: 'tampered-model' });
+        expectInvalid(() => provenance.normalize(tampered), 'ed25519 field tamper');
+        assert.strictEqual(provenance.verifyAttestation(tampered), false);
+        const badSig = makeEdGateway({ provider: 'gateway-ed-vendor' }, { signature: Buffer.alloc(64, 1).toString('base64') });
+        expectInvalid(() => provenance.normalize(badSig), 'ed25519 bad signature');
+        assert.strictEqual(provenance.verifyAttestation(badSig), false);
+
+        process.env.VANT_MODEL_GATEWAY_KID = 'ed-1';
+        expectInvalid(() => provenance.normalize(ed2), 'ed25519 pinned kid mismatch');
+        assert.strictEqual(provenance.verifyAttestation(ed2), false);
+        delete process.env.VANT_MODEL_GATEWAY_KID;
+        const unknown = makeEdGateway({ provider: 'gateway-ed-vendor' }, { kid: 'ed-9' });
+        const unknownErr = expectInvalid(() => provenance.normalize(unknown), 'ed25519 unknown kid');
+        assert(/VANT_MODEL_GATEWAY_PUBLIC_KEYS/.test(unknownErr.message), 'unknown kid refusal does not name public key env: ' + unknownErr.message);
+        assert.strictEqual(provenance.verifyAttestation(unknown), false);
+        const noKid = makeEdGateway({ provider: 'gateway-ed-vendor' }, { noKid: true });
+        expectInvalid(() => provenance.normalize(noKid), 'ed25519 missing kid');
+        assert.strictEqual(provenance.verifyAttestation(noKid), false);
+
+        const edPin = makeEdGateway({ provider: 'gateway-ed-pin-vendor', responseSha256: provenance.responseDigest('ed response') });
+        const before = entries().length;
+        audit.log('agent:decision', { subject: 'ed25519 gateway', provenance: edPin });
+        assert.strictEqual(entries().length, before + 1, 'ed25519 row did not land one decision row');
+        const row = entries()[entries().length - 1];
+        assert.strictEqual(row.data.provenance.attestation.alg, 'ed25519');
+        assert.strictEqual(row.data.provenance.attestation.kid, 'ed-1');
+        const pinOut = provenance.pin(edPin);
+        assert.strictEqual(pinOut.current.attested, true, 'ed25519 pin lost attested');
+        const pinRow = entries().filter((e) => e.action === 'model:pin' && e.data && e.data.provider === 'gateway-ed-pin-vendor').pop();
+        assert(pinRow && pinRow.data.attested === true && pinRow.data.attestation.alg === 'ed25519', 'ed25519 pin row is wrong: ' + JSON.stringify(pinRow && pinRow.data));
+
+        const hmac = provenance.normalize(makeGateway({}, { key: GW_KEY, kid: 'gw-1' }));
+        assert.strictEqual(hmac.attestation.alg, 'hmac-sha256', 'HMAC path broke while Ed25519 keys are configured');
+    } finally {
+        delete process.env.VANT_MODEL_GATEWAY_PUBLIC_KEYS;
+        process.env.VANT_MODEL_GATEWAY_KID = 'gw-1';
+    }
+});
+
+pin('G19 malformed public-key config and hostile Ed25519 inputs fail closed', () => {
+    delete process.env.VANT_MODEL_GATEWAY_KID;
+    try {
+        const ec = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' });
+        const badRings = [
+            '{', '[]', '{}', '{"ed-1":7}', '{"ed-1":""}', '{" ed-1":"x"}',
+            '{"ed\\u001b1":"x"}',
+            JSON.stringify({ 'ed-1': 'not-a-key' }),
+            JSON.stringify({ 'ed-1': Buffer.alloc(31).toString('base64') }),
+            JSON.stringify({ 'ed-1': ec.publicKey.export({ format: 'pem', type: 'spki' }) }),
+            JSON.stringify({ 'ed-1': '-----BEGIN PUBLIC KEY-----\nbad\n-----END PUBLIC KEY-----' })
+        ];
+        for (const raw of badRings) {
+            process.env.VANT_MODEL_GATEWAY_PUBLIC_KEYS = raw;
+            const gw = makeEdGateway({});
+            const err = expectInvalid(() => provenance.normalize(gw), 'malformed public key ring ' + raw.slice(0, 48));
+            assert(/VANT_MODEL_GATEWAY_PUBLIC_KEYS/.test(err.message), 'malformed keyring refusal does not name the env: ' + err.message);
+            assert.strictEqual(provenance.verifyAttestation(gw), false, 'verifyAttestation accepted malformed keyring ' + raw.slice(0, 48));
+        }
+        delete process.env.VANT_MODEL_GATEWAY_PUBLIC_KEYS;
+        const gw = makeEdGateway({});
+        assert.strictEqual(provenance.verifyAttestation(gw, { publicKey: ED_KEYS['ed-1'].publicKey, kid: 'ed-1' }), true);
+        assert.strictEqual(provenance.verifyAttestation(gw, { publicKey: edRawPublicB64(ED_KEYS['ed-1']), kid: 'ed-1' }), true);
+        assert.strictEqual(provenance.verifyAttestation(gw, { publicKey: ED_KEYS['ed-2'].publicKey }), false);
+        assert.strictEqual(provenance.verifyAttestation(gw, { publicKeys: { 'ed-1': ED_KEYS['ed-1'].publicKey } }), true);
+        assert.strictEqual(provenance.verifyAttestation(gw, { publicKeys: { 'ed-2': edPublicPem(ED_KEYS['ed-2']) } }), false);
+        assert.strictEqual(provenance.verifyAttestation(gw, { publicKeys: {} }), false);
+        assert.strictEqual(provenance.verifyAttestation(gw, { publicKeys: [] }), false);
+        for (const sig of [null, 42, '', 'not-base64!', Buffer.alloc(63).toString('base64'), Buffer.alloc(65).toString('base64')]) {
+            const bad = Object.assign({}, gw, { attestation: Object.assign({}, gw.attestation, { signature: sig }) });
+            assert.strictEqual(provenance.verifyAttestation(bad, { publicKey: ED_KEYS['ed-1'].publicKey }), false,
+                'hostile ed25519 signature verified: ' + String(sig));
+            expectInvalid(() => provenance.normalize(bad), 'hostile ed25519 signature ' + String(sig));
+        }
+    } finally {
+        delete process.env.VANT_MODEL_GATEWAY_PUBLIC_KEYS;
+        process.env.VANT_MODEL_GATEWAY_KID = 'gw-1';
+    }
+});
+
+pin('G20 strict policy requires response binding for HMAC and Ed25519 gateway attestations', () => {
+    const digest = provenance.responseDigest('strict bound response');
+    const hmacUntied = makeGateway({ provider: 'gateway-strict-vendor' }, { kid: 'gw-1', key: GW_KEY });
+    const hmacBound = makeGateway({ provider: 'gateway-strict-vendor', responseSha256: digest }, { kid: 'gw-1', key: GW_KEY });
+    assert.strictEqual(provenance.normalize(hmacUntied).attested, true, 'default policy refused a legacy untied HMAC attestation');
+    assert.strictEqual(provenance.verifyAttestation(hmacUntied), true, 'default verify refused a legacy untied HMAC attestation');
+    delete process.env.VANT_MODEL_GATEWAY_KID;
+    process.env.VANT_MODEL_GATEWAY_PUBLIC_KEYS = JSON.stringify({ 'ed-1': edRawPublicB64(ED_KEYS['ed-1']) });
+    try {
+        const edUntied = makeEdGateway({ provider: 'gateway-strict-ed-vendor' });
+        const edBound = makeEdGateway({ provider: 'gateway-strict-ed-vendor', responseSha256: digest });
+        assert.strictEqual(provenance.normalize(edUntied).attested, true, 'default policy refused a legacy untied Ed25519 attestation');
+        assert.strictEqual(provenance.verifyAttestation(edUntied), true, 'default verify refused a legacy untied Ed25519 attestation');
+        process.env.VANT_MODEL_GATEWAY_REQUIRED = '1';
+        for (const [label, gw] of [['hmac', hmacUntied], ['ed25519', edUntied]]) {
+            const err = expectInvalid(() => provenance.normalize(gw), label + ' untied under strict policy');
+            assert(/responseSha256/.test(err.message), label + ' strict refusal does not name responseSha256: ' + err.message);
+            assert.strictEqual(provenance.verifyAttestation(gw), false, label + ' untied verified under strict policy');
+            const before = entries().length;
+            expectInvalid(() => audit.log('agent:decision', { provenance: gw }), label + ' untied audit under strict policy');
+            assert.strictEqual(entries().length, before, label + ' strict refusal wrote rows');
+        }
+        assert.strictEqual(provenance.normalize(hmacBound).attested, true, 'strict policy refused a bound HMAC attestation');
+        assert.strictEqual(provenance.normalize(edBound).attested, true, 'strict policy refused a bound Ed25519 attestation');
+        assert.strictEqual(provenance.verifyAttestation(hmacBound), true, 'strict verify refused bound HMAC');
+        assert.strictEqual(provenance.verifyAttestation(edBound), true, 'strict verify refused bound Ed25519');
+    } finally {
+        delete process.env.VANT_MODEL_GATEWAY_REQUIRED;
+        delete process.env.VANT_MODEL_GATEWAY_PUBLIC_KEYS;
+        process.env.VANT_MODEL_GATEWAY_KID = 'gw-1';
+    }
+});
+
 pin('G14 template and model changes append drift rows naming both identities', () => {
     const before = entries().length;
     audit.log('agent:decision', {
@@ -539,6 +704,9 @@ async function runExportPin() {
         const pin = pj.pins && pj.pins[GW_PROVIDER];
         assert(pin && pin.attested === true && pin.attestation && pin.attestation.kid === 'gw-1' && pin.attestation.signature,
             'bundle pin lost the verified attestation: ' + JSON.stringify(pin));
+        const edPin = pj.pins && pj.pins['gateway-ed-pin-vendor'];
+        assert(edPin && edPin.attested === true && edPin.attestation && edPin.attestation.alg === 'ed25519' && edPin.attestation.kid === 'ed-1',
+            'bundle pin lost the Ed25519 attestation: ' + JSON.stringify(edPin));
         const drift = pj.drift.filter((d) => d.provider === GW_PROVIDER).pop();
         assert(drift && drift.attested === true && drift.attestation && drift.attestation.kid === 'gw-1',
             'bundle drift lost the attested marker: ' + JSON.stringify(drift));
