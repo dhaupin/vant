@@ -3,12 +3,12 @@
  * npm tarball pins - what `npm pack` actually puts in a consumer's hands
  * (vant#642, lane packaging).
  *
- * `web/` is in the package's `files` array, so every frontend ships: measured
- * on this tree, 650 entries / 10.09 MB unpacked / 3.39 MB packed, of which
- * web/ is 283 entries (44%). That is a size and surface decision nobody has
- * written down at the artifact boundary, and `tests/release-verify.test.js`
- * already treats "vant ships web/" as the owner's call (vant#275). This suite
- * is the boundary that keeps the call honest instead of re-litigating it:
+ * The release ships the pod (bin/, lib/, index.js), the dashboard, relay and
+ * shared kit sources (web/dashboard, web/relay, web/kit), packs/public, the
+ * public brain template (models/public) and the example configs (T1019).
+ * web/home, models/private, packs/control and build residue stay out. This
+ * suite is the boundary that keeps those calls honest instead of re-litigating
+ * them:
  *
  *   T1  the artifact is a pure function of the TREE, not of this machine:
  *       it carries no path git ignores (a frontend's `dist`, its
@@ -76,8 +76,8 @@ const SHIPPING_ROWS = [
     },
     {
         id: 'web-source-files',
-        match: (p) => /^web\/[^/]+\/(index\.html|vite\.config\.(js|mjs|ts)|ssr\.config\.js|tsconfig\.json|postcss\.config\.(js|mjs)|tailwind\.config\.(js|cjs|mjs)|eslint\.config\.(js|mjs)|package\.json|README\.md|wrangler\.(toml|jsonc?)|_headers|_redirects|robots\.txt|favicon\.(svg|ico|png))$/.test(p),
-        why: 'a frontend is a repo of its own; these files are its build inputs and its hosting config',
+        match: (p) => /^web\/[^/]+\/(index\.html|vite\.config\.(js|mjs|ts)|ssr\.config\.js|tsconfig\.json|postcss\.config\.(js|mjs)|tailwind\.config\.(js|cjs|mjs)|eslint\.config\.(js|mjs)|package(-lock)?\.json|README\.md|wrangler\.(toml|jsonc?)|_headers|_redirects|robots\.txt|favicon\.(svg|ico|png))$/.test(p),
+        why: 'a frontend is a repo of its own; these files are its build inputs and hosting config, and package-lock.json makes its documented npm ci work from the tarball',
     },
     {
         id: 'web-docs',
@@ -90,7 +90,7 @@ const SHIPPING_ROWS = [
 const NEVER = [
     { id: 'dist', match: (p) => /^web\/[^/]+\/dist\//.test(p), why: 'a build of the packer\'s machine, not of the consumer\'s tree' },
     { id: 'node_modules', match: (p) => /(^|\/)node_modules\//.test(p), why: 'installed dependencies are the consumer\'s npm ci, not ours' },
-    { id: 'env', match: (p) => /(^|\/)\.env(\.|$)/.test(p) || /\.env\.[a-z]+$/.test(p), why: 'an environment file can carry a live credential' },
+    { id: 'env', match: (p) => /(^|\/)\.env(?!\.example$)(\.|$)/.test(p), why: 'an environment file can carry a live credential; .env.example is the only placeholder' },
     { id: 'private-brain', match: (p) => p.startsWith('models/private/'), why: 'operator brain data never leaves the operator' },
     { id: 'archive', match: (p) => /\.(zip|tar|tgz|tar\.gz)$/.test(p), why: 'a nested archive is an unauditable payload' },
     { id: 'log', match: (p) => /\.(log|pid)$/.test(p), why: 'a run log can carry paths, tokens and prompts' },
@@ -277,13 +277,14 @@ function main() {
 
     // ---- T6: the ceiling ----
     test('T6 size ceiling: entries, unpacked bytes, packed bytes', () => {
-        // 702 entries on the axolotl tip (lib 275, web 270, bin 152) after the
-        // security lane's modules: the entry count tracks module count, so it
-        // moves with real work, while the byte ceilings below are the guard
-        // that catches a build output or a binary sneaking in.
-        const MAX_FILES = 720;
-        const MAX_UNPACKED = 11 * 1024 * 1024;
-        const MAX_PACKED = 4 * 1024 * 1024;
+        // 937 entries on the 0.8.6 release shape (lib 285, web 238, bin 153,
+        // models 184, packs 66), 17.92 MiB unpacked / 6.17 MiB packed. The
+        // entry count tracks module count, so it moves with real work, while
+        // the byte ceilings below are the guard that catches a build output or
+        // a binary sneaking in.
+        const MAX_FILES = 1000;
+        const MAX_UNPACKED = 20 * 1024 * 1024;
+        const MAX_PACKED = 8 * 1024 * 1024;
         const problems = [];
         if (paths.length > MAX_FILES) problems.push(`${paths.length} entries > ${MAX_FILES}`);
         if (unpacked > MAX_UNPACKED) problems.push(`${bytes(unpacked)} unpacked > ${bytes(MAX_UNPACKED)}`);

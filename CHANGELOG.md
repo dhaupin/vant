@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.8.6] - product links everywhere and typed relay edge errors
 
-### Round 394: wave v11 adds remote TUF metadata fetch, audit-head migration, strict memory writes, ballot re-casting and signed brain history (T1194-VANT-Q0YNS through T1198-VANT-1FZZ5)
+### Round 396: wave v11 adds remote TUF metadata fetch, audit-head migration, strict memory writes, ballot re-casting and signed brain history (T1194-VANT-Q0YNS through T1198-VANT-1FZZ5)
 
 - Dependency provenance: `VANT_DEPSTRUCT_TUF_MIRROR` (with optional `VANT_DEPSTRUCT_TUF_MIRROR_TIMEOUT_MS`) fetches timestamp/snapshot/targets metadata from an explicit HTTPS mirror under bounded size and time with redirect, credential, query-string, private-IP and loopback rules, verifies every role and chain binding against the pinned root and persisted version floor, and never takes or rotates the root from the mirror; local and mirror pins are mutually exclusive, and root rotation and publisher-signed provenance remain named residuals.
 - Audit-head migration: `VANT_AUDIT_HEAD_REQUIRE_DEDICATED` refuses the shared token fallback with `ENCRYPT_KEY_INVALID` and fails closed on malformed values, while `vant init --reanchor-audit-head` verifies the ledger, anchor binding and old token MAC, rewrites local and offsite anchors under the dedicated key idempotently, and records one `audit:head-reanchored` row; unset strict mode keeps the warned legacy fallback.
@@ -15,6 +15,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Signed brain history: `lib/brain-history.js` verifies commits touching `models/` against a pinned SSH allowed signers file with bounded git calls and a 500-commit fail-closed cap; opt-in `VANT_BRAIN_HISTORY_REQUIRED=1` refuses at both boot doors with `CONFIG_INVALID`, and `vant doctor --security` reports the `brain-history` row; the gate is off by default, SSH-only, and branch protection still controls pushes.
 
 Pins: `tests/known-gap-dep-tuf-remote.test.js`, `tests/known-gap-dep-review-clock.test.js`, `tests/dep-admission.test.js`, `tests/audit-deps-dev.test.js`, `tests/known-gap-audit-head-migrate.test.js`, `tests/known-gap-audit-head-secret.test.js`, `tests/init-token-secret.test.js`, `tests/known-gap-encryption-default.test.js`, `tests/known-gap-memory-strict.test.js`, `tests/known-gap-memory-cas.test.js`, `tests/memory-rev.test.js`, `tests/memory-conflict.test.js`, `tests/known-gap-ballot-recast.test.js`, `tests/known-gap-record-alg-ballots.test.js`, `tests/consensus.test.js`, `tests/agora-sync.test.js`, `tests/alg-agility.test.js`, `tests/known-gap-brain-history.test.js`, `tests/doctor-security.test.js`, `tests/key-separation-boot.test.js`.
+
+
+### Round 395: the previous release tag is recorded in the branch history (T1019-DOCS-M7T2H)
+
+The `v0.8.4` tag sits on the `release/v0.8.4` line, which was not an ancestor of `axolotl` or `main`, so `git merge-base --is-ancestor v0.8.4 <sha>` failed for every candidate 0.8.6 tag target and the release docs had no commit that could satisfy their own check. `axolotl` now merges the remote `release/v0.8.4` tip (`20120d994`) with the `ours` strategy: the two commits after the May 2026 merge base touch pre-multi-brain paths under `models/public/` that the current `models/public/vant/` layout already supersedes, so the merge records ancestry without reverting the current tree. `docs/operations/release.md` step 6 names the check and the fallback for a promotion branch that lacks it. The release tag itself, promotion, and publish are still owner steps.
+
+### Round 394: The release tarball carries the dashboard, relay, public packs and public brain template (T1019-DOCS-M7T2H)
+
+The pod-only tarball (vant#782) shipped `bin/`, `lib/`, `index.js`, `CHANGELOG.md`, `NOTICE.md` and `docs/security/known-gaps.md`, so an installed release had no dashboard, no relay, no `packs/public`, and no `models/public` template - `vant build-test` could not find `config.example.ini`, `.env.example` or the public model it expects.
+
+`package.json` files now ships `web/dashboard/` and `web/relay/` (including their `package-lock.json` files so the documented `npm ci` build works from the tarball), `web/kit/`, `packs/public/`, `models/public/`, `config.example.ini`, `settings.example.ini`, `mood.example.ini` and `.env.example`. Negations keep test trees, `dist/`, `node_modules/`, tsbuildinfo and dotfiles out. `web/home/`, `models/private/`, `packs/control/` and the dev directories stay forbidden.
+
+Pins: `scripts/check-package-posture.js` allows the three shipping web apps and `models/public` and refuses any other web app or model path; `verify-release.cjs` accepts `.env.example` as the only dotfile exemption; `release.yml`, `tests/package-posture.test.js`, `tests/package-integrity.test.js`, `tests/npm-tarball.test.js`, `tests/release-verify.test.js`, `tests/install-graph.test.js` and the release docs updated together.
 
 ### Round 393: wave v10 adds TUF update metadata and rollback state, encryption migration, ballot legacy closure, memory crash recovery and model signing helpers (T1189-VANT-RFGJR through T1193-VANT-5PCX2)
 

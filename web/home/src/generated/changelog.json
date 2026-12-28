@@ -10,7 +10,7 @@
       "title": "product links everywhere and typed relay edge errors",
       "sections": [
         {
-          "name": "Round 394: wave v11 adds remote TUF metadata fetch, audit-head migration, strict memory writes, ballot re-casting and signed brain history (T1194-VANT-Q0YNS through T1198-VANT-1FZZ5)",
+          "name": "Round 396: wave v11 adds remote TUF metadata fetch, audit-head migration, strict memory writes, ballot re-casting and signed brain history (T1194-VANT-Q0YNS through T1198-VANT-1FZZ5)",
           "items": [
             "Dependency provenance: `VANT_DEPSTRUCT_TUF_MIRROR` (with optional `VANT_DEPSTRUCT_TUF_MIRROR_TIMEOUT_MS`) fetches timestamp/snapshot/targets metadata from an explicit HTTPS mirror under bounded size and time with redirect, credential, query-string, private-IP and loopback rules, verifies every role and chain binding against the pinned root and persisted version floor, and never takes or rotates the root from the mirror; local and mirror pins are mutually exclusive, and root rotation and publisher-signed provenance remain named residuals.",
             "Audit-head migration: `VANT_AUDIT_HEAD_REQUIRE_DEDICATED` refuses the shared token fallback with `ENCRYPT_KEY_INVALID` and fails closed on malformed values, while `vant init --reanchor-audit-head` verifies the ledger, anchor binding and old token MAC, rewrites local and offsite anchors under the dedicated key idempotently, and records one `audit:head-reanchored` row; unset strict mode keeps the warned legacy fallback.",
@@ -18,6 +18,14 @@
             "Legacy ballot re-cast: `consensus.legacyBallots()`, `recastLegacyBallot()`, `recastLegacyBallots()` and `vant consensus legacy|recast` list and re-stamp legacy string and pre-stamp ballots through record-alg with the same outcome, verify after the legacy window closes, and refuse stamped, unknown or missing-key cases without mutating; agora envelopes refused before storage need a fresh stamped vote.",
             "Signed brain history: `lib/brain-history.js` verifies commits touching `models/` against a pinned SSH allowed signers file with bounded git calls and a 500-commit fail-closed cap; opt-in `VANT_BRAIN_HISTORY_REQUIRED=1` refuses at both boot doors with `CONFIG_INVALID`, and `vant doctor --security` reports the `brain-history` row; the gate is off by default, SSH-only, and branch protection still controls pushes."
           ]
+        },
+        {
+          "name": "Round 395: the previous release tag is recorded in the branch history (T1019-DOCS-M7T2H)",
+          "items": []
+        },
+        {
+          "name": "Round 394: The release tarball carries the dashboard, relay, public packs and public brain template (T1019-DOCS-M7T2H)",
+          "items": []
         },
         {
           "name": "Round 393: wave v10 adds TUF update metadata and rollback state, encryption migration, ballot legacy closure, memory crash recovery and model signing helpers (T1189-VANT-RFGJR through T1193-VANT-5PCX2)",

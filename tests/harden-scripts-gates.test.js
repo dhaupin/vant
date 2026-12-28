@@ -148,10 +148,15 @@ test('PP1 package posture normalizes ./ and backslash file entries before matchi
     const codes = (files) => packagePosture.checkPkg({ files }).findings.map((f) => f.code);
     assert.ok(codes(['./models']).includes('PACK_SHIP_BRAIN'), './models shipped the brain');
     assert.ok(codes(['lib\\..\\models']).includes('PACK_SHIP_BRAIN'), 'lib\\..\\models shipped the brain');
+    assert.ok(codes(['./models/private/']).includes('PACK_SHIP_BRAIN'), './models/private/ shipped the brain');
     assert.ok(codes(['./web']).includes('PACK_SHIP_WEB'), './web shipped frontend source');
-    assert.ok(codes(['./web/dashboard']).includes('PACK_SHIP_WEB'), './web/dashboard shipped frontend source');
+    assert.ok(codes(['./web/home']).includes('PACK_SHIP_WEB'), './web/home shipped frontend source');
     assert.strictEqual(packagePosture.checkPkg({ files: ['./lib/', 'index.js'] }).ok, true,
         'normalized control entry was refused');
+    assert.strictEqual(packagePosture.checkPkg({ files: ['./models/public/'] }).ok, true,
+        'normalized public template was refused');
+    assert.strictEqual(packagePosture.checkPkg({ files: ['./web/dashboard/'] }).ok, true,
+        'normalized allowed web app was refused');
 });
 
 test('DC1 missing or empty A-Z / Habitat sections fail instead of passing empty', () => {

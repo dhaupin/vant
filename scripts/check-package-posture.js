@@ -9,17 +9,16 @@
  *      run on a stranger's machine before any review. Publisher-side hooks
  *      (`prepack`, `prepare`, `prepublishOnly`) are allowed: they run on the
  *      publisher's machine and in CI, never on a consumer's install.
- *   2. NO PRIVATE OR BUILD RESIDUE in the declared file set: the brain
- *      (`models/`), env files, source maps, key material and node_modules must
- *      never ship.
+ *   2. NO PRIVATE OR BUILD RESIDUE in the declared file set: private brain
+ *      data (`models/private`), env files, source maps, key material and
+ *      node_modules must never ship. The public template (`models/public`)
+ *      and the example env file (`.env.example`) are allowed.
  *
- *   3. NO FRONTEND SOURCE. The apps under `web/<app>` deploy as their own
- *      artifacts (Pages projects, and `vant-dashboard`/`vant-relay` publish
- *      as their own packages), and the pod never reads them at runtime: Mode
- *      B serves `web/<app>/dist`, which the tarball already excluded. So a
- *      `web/` entry is a refusal now, not a warning (vant#782) - shipping a
- *      private app's source inside a public package is a surface decision
- *      that must not regress silently.
+ *   3. NO UNLISTED FRONTEND SOURCE. The release ships the dashboard, relay
+ *      and shared kit sources (`web/dashboard`, `web/relay`, `web/kit`) so an
+ *      installed pod can serve the dashboard/relay and consumers can build
+ *      them. Any other `web/` entry (bare `web/`, `web/home`, unknown apps) is
+ *      a refusal (vant#782, T1019).
  *
  * Usage:
  *   node scripts/check-package-posture.js            # gate (exit 1 on a finding)
@@ -38,12 +37,13 @@ const PUBLISHER_HOOKS = new Set(['prepack', 'prepare', 'prepublishOnly']);
 const INSTALL_HOOKS = ['preinstall', 'install', 'postinstall', 'prepublish'];
 
 const FORBIDDEN_FILE_PATTERNS = [
-    { re: /^models\/?/, code: 'PACK_SHIP_BRAIN', why: "the brain is the operator's private data" },
-    { re: /(^|\/)\.env(\.|$)/, code: 'PACK_SHIP_ENV', why: 'env files carry credentials' },
+    { re: /^models(\/(?!public(\/|$))|$)/, code: 'PACK_SHIP_BRAIN', why: "the private brain is the operator's data; only models/public may ship" },
+    { re: /(^|\/)\.env(?!\.example$)(\.|$)/, code: 'PACK_SHIP_ENV', why: 'env files carry credentials; only .env.example may ship' },
     { re: /\.map$/, code: 'PACK_SHIP_SOURCEMAP', why: 'source maps expose internal structure' },
     { re: /(^|\/)node_modules(\/|$)/, code: 'PACK_SHIP_MODULES', why: 'dependencies are not ours to vendor' },
     { re: /\.(pem|key|p12|pfx)$/i, code: 'PACK_SHIP_KEY', why: 'key material must never ship' }
 ];
+const WEB_SHIP_ALLOWED = /^web\/(dashboard|relay|kit)\/?$/;
 
 /** Normalize a `files` entry the way npm reads it: POSIX separators, no leading `./`. */
 function normalizeEntry(entry) {
@@ -77,18 +77,17 @@ function checkPkg(pkg) {
                 if (rule.re.test(norm)) findings.push({ code: rule.code, entry: raw, why: rule.why });
             }
         }
-        // (vant#782) A `web/` entry ships frontend source (and a private app's
-        // source) inside a public package. The frontends deploy separately and
-        // the pod reads only `web/<app>/dist`, which was already excluded - so
-        // this is a refusal. Negations (`!web/...`) are skipped above: they
+        // (vant#782, T1019) Only the dashboard, relay and shared kit ship under
+        // web/. Any other web app (web/home, an unknown app, or a bare web/
+        // entry) is refused. Negations (`!web/...`) are skipped above: they
         // only ever subtract.
         const webEntry = entries.find((e) => /^web\/?$/.test(e.norm))
-            || entries.find((e) => /^web\//.test(e.norm));
+            || entries.find((e) => /^web\//.test(e.norm) && !WEB_SHIP_ALLOWED.test(e.norm));
         if (webEntry) {
             findings.push({
                 code: 'PACK_SHIP_WEB',
                 entry: webEntry.raw,
-                why: 'frontend source ships in the package; the apps deploy separately (web/<app>) and the pod reads only their dist/ builds (vant#782)'
+                why: 'only web/dashboard, web/relay and web/kit ship; other web apps deploy separately (vant#782, T1019)'
             });
         }
     }

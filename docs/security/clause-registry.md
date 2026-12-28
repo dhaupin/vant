@@ -70,7 +70,7 @@ A clause this tree does not satisfy lives under `gaps`, never under `clauses`. A
 
 ## The ISO 9001 companion
 
-The quality clauses have their own registry: `lib/conformance/iso9001.json`, documented by `lib/conformance/iso9001.schema.json` and validated by `scripts/conformance-registry.js`. It lives under `lib/` because `vant conform` reads it at run time. The package tarball ships `index.js`, `NOTICE.md`, `bin/`, `lib/`, and `docs/security/known-gaps.md`; it does not ship `labs/`, `scripts/`, or `web/`. A row names a clause, the mechanism that does the work, the record a reviewer reads, and the test that walks the clause:
+The quality clauses have their own registry: `lib/conformance/iso9001.json`, documented by `lib/conformance/iso9001.schema.json` and validated by `scripts/conformance-registry.js`. It lives under `lib/` because `vant conform` reads it at run time. The package tarball ships `index.js`, `NOTICE.md`, `bin/`, `lib/`, `docs/security/known-gaps.md`, `web/dashboard/`, `web/relay/`, `web/kit/` (including the frontend lockfiles), `packs/public/`, `models/public/`, and the example configs (`config.example.ini`, `settings.example.ini`, `mood.example.ini`, `.env.example`); it does not ship `models/private/`, `packs/control/`, `web/home/`, `labs/`, `scripts/`, or `tests/`. A row names a clause, the mechanism that does the work, the record a reviewer reads, and the test that walks the clause:
 
 ```json
 { "clause": "8.7", "title": "Nonconformity is contained and recorded",
