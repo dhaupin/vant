@@ -151,7 +151,13 @@ const ALLOW = [
 // new row is the durable-truth read in lib/encrypt.js `nonceUsage()` (a store
 // that cannot be read answers `durable:null`, it does not claim "no sequences
 // issued"). Round 100 left the constant at 690, so the band hid one site.
-const CENSUS_TOTAL = 691;          // swallow-shaped catches measured 2026-12-14 (round 101)
+// 2026-12-28 re-baseline, to the measurement: 726, not to the 5% slack. Wave
+// v10 adds documented catches around the consensus legacy-ballot policy
+// (lib/consensus.js), memory CAS intent recovery (lib/memory.js), model
+// provenance signing helpers (lib/model-provenance.js), and init/model CLI
+// key-file reads (bin/init.js, bin/model.js). Every new catch explains why it
+// is safe or returns a typed verdict, C1 passes, and UNDOCUMENTED_MAX stays 0.
+const CENSUS_TOTAL = 726;          // swallow-shaped catches measured 2026-12-28 (wave v10)
 // Wave 3 documented the last 32 in place (each catch body now says why the
 // swallow is safe), so the budget is ZERO: a new bare `catch {}` fails C2 and
 // has to either explain itself or be added here with a reason.
