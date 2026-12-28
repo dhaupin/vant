@@ -4587,3 +4587,14 @@ Laws:
 - **A command must not print success or a stack for failure.** Consensus prints a real proposal id, resolution catches missing files with a next step, and known error codes explain themselves while unknown codes exit 2.
 
 Still open: `lib/error.js` door/status messages remain terse without a next step for some GitHub/network/not-found cases (the docs pass's remaining plain-words gap); the three `docs/security/known-gaps.md` rows remain design limits (repository push permissions, legacy/no-`.env` key custody, publisher intent behind a signed version); relay liveness counters stay per-process even though mount status now probes a serving boot; release tag and publish remain owner steps.
+
+
+## Discovery: 2026-12-28 - red-team CLI pass: bad --ttl and locate exit code (T1215-VANT-K7M2Q)
+
+A red-team probe of the CLI found two failures at the edges. `vant learn`/`vant remember` parsed `--ttl` with `parseInt` and treated 0 as absent, so `abc` and `0` silently took the default 7-day TTL and `-5` stored a document reported as TTL -5ms that still read back; `--ttl` now requires a positive whole number and exits 2 before a write. `vant locate` printed the `memory.locate` error object and exited 0 for a malformed or absent barcode; it now prints the error on stderr and exits 1 while a real hit still exits 0.
+
+Laws:
+- **A parsed number needs its grammar stated.** `--ttl` is a positive whole number of milliseconds; refuse a missing, zero, negative or non-numeric value before writing anything.
+- **An error answer is a non-zero exit.** A command that returns an error object must still exit non-zero so shells and `&&` chains stop.
+
+Still open: `vant learn`/`vant remember` keys that differ only in characters the storage sanitizer strips (`st:key` vs `st*key`, `red/key` vs `red?key`, 50/100-char truncation) land on the same file and silently overwrite each other; the fix touches the shared storage sanitizer and is tracked open.
