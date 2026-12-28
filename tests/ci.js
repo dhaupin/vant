@@ -260,7 +260,7 @@ const POSTURE_NONZERO = {
   sync: 'sync needs GITHUB_REPO + GITHUB_TOKEN; unconfigured it explains and exits 1',
   node: 'node with no --mcp and no polling has nothing to serve; it says so and exits 1',
   'brain-unlock': 'brain-unlock needs a password (VANT_BRAIN_PASSWORD or a TTY); CI cannot be prompted',
-  update: 'update checks for a new release over the network; with network denied it explains and exits 1'
+  update: 'update needs network access to check for a new release; with network denied it explains and exits 1'
 };
 
 /**
