@@ -16,6 +16,10 @@ jobs:
       - name: Apply patch
         run: |
           git apply <<'__DIFF__'
+          diff --git a/bin/vant.js b/bin/vant.js
+          index 8efeb87..6c743a4 100755
+          --- a/bin/vant.js
+          +++ b/bin/vant.js
           @@ -501,14 +501,29 @@ if (cmd === 'learn' || cmd === 'remember') {
                const rawArgs = args.slice(1);
                const finalArgs = [];
