@@ -225,12 +225,10 @@ console.log('\n\u{1F511} RECORD ALGORITHM AGILITY\n');
 // ---------------------------------------------------------------- A9 ---
 {
     // Every direct agent-keys sign/verify call site must route through
-    // record-alg. The two exceptions are named, dated and owned; a NEW site
-    // fails this pin, and a stale exception fails it too.
-    const PENDING = {
-        'lib/consensus.js': 'ballot signing is owned by the resync lane this round (#533); the alg stamp lands with its visit',
-        'lib/agora-sync.js': 'agora vote signing is owned by the resync lane this round (#533); the alg stamp lands with its visit'
-    };
+    // record-alg. The pending set is empty: consensus ballots and agora votes
+    // are converted (T1186-VANT-BQWXE); a NEW site fails this pin and a stale
+    // exception fails it too.
+    const PENDING = {};
     const direct = /require\('\.\/agent-keys'\)\.(?:sign|verify)\(|agentKeys\.(?:sign|verify)\(/;
     const found = [];
     for (const name of fs.readdirSync(path.join(ROOT, 'lib'))) {
@@ -247,9 +245,9 @@ console.log('\n\u{1F511} RECORD ALGORITHM AGILITY\n');
         unexpected.length === 0, JSON.stringify(unexpected));
     ok('A9b no pending entry is stale (a converted module leaves the list)',
         stale.length === 0, JSON.stringify(stale));
-    const routed = ['lib/crew-bus.js', 'lib/traveler.js', 'lib/team-snapshot.js', 'lib/round-manifest.js'].filter((rel) =>
+    const routed = ['lib/crew-bus.js', 'lib/traveler.js', 'lib/team-snapshot.js', 'lib/round-manifest.js', 'lib/consensus.js', 'lib/agora-sync.js'].filter((rel) =>
         fs.readFileSync(path.join(ROOT, rel), 'utf8').includes("require('./record-alg')"));
-    ok('A9c the four converted producers actually reference record-alg', routed.length === 4, JSON.stringify(routed));
+    ok('A9c all six converted producers actually reference record-alg', routed.length === 6, JSON.stringify(routed));
 }
 
 // --------------------------------------------------------------- A12 ---

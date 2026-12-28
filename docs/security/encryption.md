@@ -261,7 +261,8 @@ A successful recovery appends `key:recover` to the audit chain (set id, threshol
 
 | Variable | Purpose |
 |----------|---------|
-| `VANT_TOKEN_SECRET` | Secret for signing auth tokens |
+| `VANT_TOKEN_SECRET` | Secret for signing auth tokens; legacy fallback for audit anchor MACs when `VANT_AUDIT_HEAD_SECRET` is unset |
+| `VANT_AUDIT_HEAD_SECRET` | Dedicated audit-head and offsite-anchor HMAC key (minimum 16 characters); unset keeps the token fallback, malformed explicit values fail closed |
 | `VANT_AUTH_KEY` | Canonical shared auth key for the HTTP doors |
 | `VANT_API_KEY`, `VANT_MCP_API_KEY` | Deprecated aliases for `VANT_AUTH_KEY` |
 | `VANT_MSG_ENCRYPTED` | Enable message encryption (default: true) |

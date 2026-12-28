@@ -20,10 +20,10 @@
  *   `vant init --yes`    non-interactive, machine-parseable, sane defaults
  *                        (agents are the majority first-runners)
  *
- * Fresh installs mint VANT_TOKEN_SECRET and a distinct VANT_STORAGE_KEY and
- * default VANT_STORAGE_ENCRYPT to required. config.ini records only a
- * ${GITHUB_TOKEN} placeholder; other secrets are set in the environment or
- * added to .env by the operator.
+ * Fresh installs mint VANT_TOKEN_SECRET, a distinct VANT_STORAGE_KEY and a
+ * distinct VANT_AUDIT_HEAD_SECRET, and default VANT_STORAGE_ENCRYPT to
+ * required. config.ini records only a ${GITHUB_TOKEN} placeholder; other
+ * secrets are set in the environment or added to .env by the operator.
  *
  * Run: node bin/init.js [--yes]
  */
@@ -93,8 +93,9 @@ MAX_REQUESTS_PER_HOUR=360
 const ENV_TEMPLATE = `# Vant environment (secrets live here, never in config.ini)
 # Full variable reference: docs/security/environment.md
 #
-# \`vant init\` mints VANT_TOKEN_SECRET and VANT_STORAGE_KEY below and sets
-# VANT_STORAGE_ENCRYPT=required. The CLI loads this file; exported env wins.
+# \`vant init\` mints VANT_TOKEN_SECRET, VANT_STORAGE_KEY and
+# VANT_AUDIT_HEAD_SECRET below and sets VANT_STORAGE_ENCRYPT=required. The CLI
+# loads this file; exported env wins.
 #
 # Required for sync (repo scope, git push/pull):
 #   GITHUB_TOKEN=
@@ -143,8 +144,10 @@ function writeConfig(repo, room, passphrase) {
  *
  * Without VANT_TOKEN_SECRET, lib/auth.js falls back to an EPHEMERAL in-memory
  * key: every token dies on restart. Without VANT_STORAGE_KEY + required
- * encryption, a fresh brain is plaintext. init owns the file secrets live in,
- * so it mints both keys and sets VANT_STORAGE_ENCRYPT=required.
+ * encryption, a fresh brain is plaintext. Without VANT_AUDIT_HEAD_SECRET the
+ * audit head MAC shares the bearer-token secret (ADR 0007's one shared pair).
+ * init owns the file secrets live in, so it mints all three keys (distinct)
+ * and sets VANT_STORAGE_ENCRYPT=required for fresh installs.
  *
  * IDEMPOTENT BY CONSTRUCTION: existing values and an existing explicit
  * VANT_STORAGE_ENCRYPT setting are never overwritten or rotated - a rerun
@@ -212,6 +215,25 @@ function mintInstallSecrets(options = {}) {
             storage = storage.trim();
         }
 
+        // (T1185-VANT-C0RPB) Separate audit-head MAC key (ADR 0007): minted
+        // idempotently for fresh and legacy installs, distinct from both the
+        // bearer-token secret and the at-rest key.
+        let auditHead = lineValue('VANT_AUDIT_HEAD_SECRET');
+        let auditHeadMinted = false;
+        if (!auditHead || !auditHead.trim()) {
+            let next = generate();
+            for (let tries = 0; (next === token || next === storage) && tries < 40; tries++) next = generate();
+            if (next === token || next === storage) {
+                throw new Error('could not mint an audit-head key distinct from VANT_TOKEN_SECRET and VANT_STORAGE_KEY');
+            }
+            auditHead = next;
+            auditHeadMinted = true;
+            additions.push('# (T1185-VANT-C0RPB) 32-byte audit-head MAC key minted by `vant init` - separate from bearer tokens; back it up.');
+            additions.push('VANT_AUDIT_HEAD_SECRET=' + auditHead);
+        } else {
+            auditHead = auditHead.trim();
+        }
+
         let encryptMinted = false;
         const encryptExists = hasLine('VANT_STORAGE_ENCRYPT');
         if (!encryptExists && freshInstall) {
@@ -229,12 +251,17 @@ function mintInstallSecrets(options = {}) {
         else ok('VANT_TOKEN_SECRET already in .env — kept (not rotated; live tokens stay valid)');
         if (storageMinted) ok('VANT_STORAGE_KEY minted into .env (32-byte at-rest key — brain files and state are sealed; back it up)');
         else ok('VANT_STORAGE_KEY already in .env — kept (not rotated; sealed data stays readable)');
+        if (auditHeadMinted) ok('VANT_AUDIT_HEAD_SECRET minted into .env (32-byte audit-head MAC key — separate from bearer tokens; back it up)');
+        else ok('VANT_AUDIT_HEAD_SECRET already in .env — kept (not rotated; signed anchors stay readable)');
         if (encryptMinted) ok('VANT_STORAGE_ENCRYPT=required written (fresh installs encrypt at rest by default)');
         else if (encryptExists) ok('VANT_STORAGE_ENCRYPT already in .env — kept');
         else ok('VANT_STORAGE_ENCRYPT left unset — existing plaintext install kept; run brain.migrateAtRest() then set required to opt in');
         if (token === storage) warn('VANT_STORAGE_KEY equals VANT_TOKEN_SECRET — key separation refuses boot; set two distinct keys');
+        if (auditHead.length < 16) warn('VANT_AUDIT_HEAD_SECRET in .env is shorter than 16 characters — audit anchor signing fails closed; set a 32-byte key');
+        if (auditHead === token) warn('VANT_AUDIT_HEAD_SECRET equals VANT_TOKEN_SECRET — key separation refuses boot; set a distinct audit-head key');
+        if (auditHead === storage) warn('VANT_AUDIT_HEAD_SECRET equals VANT_STORAGE_KEY — key separation refuses boot; set a distinct audit-head key');
     } catch (e) {
-        warn('install secrets NOT minted (' + e.message.split('\n')[0] + ') — tokens and encryption stay unconfigured until you set VANT_TOKEN_SECRET and VANT_STORAGE_KEY');
+        warn('install secrets NOT minted (' + e.message.split('\n')[0] + ') — tokens, encryption and audit-head signing stay unconfigured until you set VANT_TOKEN_SECRET, VANT_STORAGE_KEY and VANT_AUDIT_HEAD_SECRET');
     }
 }
 

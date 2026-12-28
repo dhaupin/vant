@@ -84,7 +84,7 @@ export VANT_CA_BUNDLE=/etc/vant/proxy-ca.pem
 
 This table lists the variables operators use most. The full declared registry is in [Configuration](/vant/reference/config) and `config.example.ini`.
 
-`vant`, `vant start`, and `vant health` load simple `KEY=VALUE` pairs from the cwd `.env` before config and storage hydrate. The loader accepts only a regular non-symlink file, requires mode `0600` or `0400` on POSIX, ignores comments and blank lines, requires exact variable names and never prints values; variables already set in the process environment always win. Fresh `vant init --yes` installs mint distinct `VANT_TOKEN_SECRET` and `VANT_STORAGE_KEY` values plus `VANT_STORAGE_ENCRYPT=required` into `.env`; legacy installs with existing `models/` content and installs without `.env` keep plaintext unless the operator opts in.
+`vant`, `vant start`, and `vant health` load simple `KEY=VALUE` pairs from the cwd `.env` before config and storage hydrate. The loader accepts only a regular non-symlink file, requires mode `0600` or `0400` on POSIX, ignores comments and blank lines, requires exact variable names and never prints values; variables already set in the process environment always win. Fresh `vant init --yes` installs mint distinct `VANT_TOKEN_SECRET`, `VANT_AUDIT_HEAD_SECRET` and `VANT_STORAGE_KEY` values plus `VANT_STORAGE_ENCRYPT=required` into `.env`; legacy installs with existing `models/` content and installs without `.env` keep plaintext unless the operator opts in, and an install without `VANT_AUDIT_HEAD_SECRET` keeps the legacy `VANT_TOKEN_SECRET` fallback for audit anchors.
 
 ### Core and runtime
 
@@ -136,7 +136,8 @@ This table lists the variables operators use most. The full declared registry is
 
 | Variable | Purpose |
 |----------|---------|
-| `VANT_TOKEN_SECRET` | Secret for signing auth tokens and audit head MACs |
+| `VANT_TOKEN_SECRET` | Secret for signing auth tokens; also the legacy fallback for audit head MACs when `VANT_AUDIT_HEAD_SECRET` is unset |
+| `VANT_AUDIT_HEAD_SECRET` | Dedicated HMAC-SHA-256 key (minimum 16 characters) for the local audit head and offsite anchor; an explicit malformed or short value fails closed with `ENCRYPT_KEY_INVALID`, while unset keeps the legacy `VANT_TOKEN_SECRET` fallback reported by doctor as shared |
 | `VANT_STORAGE_KEY` | Key for at-rest storage and brain encryption |
 | `VANT_STORAGE_ENCRYPT` | At-rest encryption for storage and brain files: `1` or `true` enables the lazy posture, `required` enables encryption and refuses boot without `VANT_STORAGE_KEY`, `0`/`false`/unset keeps plaintext. Fresh `vant init` writes `required` to `.env`; legacy/no-`.env` installs stay plaintext; malformed values fail closed with `CONFIG_INVALID` |
 | `VANT_MSG_ENCRYPTED` | Message encryption (default on) |
@@ -152,7 +153,7 @@ This table lists the variables operators use most. The full declared registry is
 
 ### Model provenance
 
-A caller or `VANT_MODEL_*` declaration on an audit row is self-attested. A gateway that terminates the model call can stamp the resolved version into the row (`source: "gateway"`): Vant verifies an HMAC-SHA256 attestation (shared-secret key ring) or an Ed25519 attestation (pinned public keys) before it stores the row or the pin. A gateway can also bind the exact response bytes by including `responseSha256` from `model-provenance.responseDigest()` in the signed object; under the default policy existing untied attestations still verify and the response hash stays out of the model pin identity. For key rotation, `VANT_MODEL_GATEWAY_KEYS` maps key ids to shared secrets and `VANT_MODEL_GATEWAY_PUBLIC_KEYS` maps key ids to Ed25519 public keys.
+A caller or `VANT_MODEL_*` declaration on an audit row is self-attested. A gateway that terminates the model call can stamp the resolved version into the row (`source: "gateway"`): Vant verifies an HMAC-SHA256 attestation (shared-secret key ring) or an Ed25519 attestation (pinned public keys) before it stores the row or the pin. A gateway can also bind the exact response bytes by including `responseSha256` from `model-provenance.responseDigest()` in the signed object; under the default policy existing untied attestations still verify and the response hash stays out of the model pin identity. For key rotation, `VANT_MODEL_GATEWAY_KEYS` maps key ids to shared secrets and `VANT_MODEL_GATEWAY_PUBLIC_KEYS` maps key ids to Ed25519 public keys. A provider that signs its own response can stamp `source: "provider"` with a mandatory `responseSha256` and an Ed25519 attestation over the canonical provider bytes; Vant verifies it against pinned public keys in `VANT_MODEL_PROVIDER_PUBLIC_KEYS` (with optional `VANT_MODEL_PROVIDER_KID` pinning). Stock providers do not emit these signatures yet, so an install without pinned provider keys stays self-attested.
 
 | Variable | Purpose |
 |----------|---------|
@@ -161,7 +162,9 @@ A caller or `VANT_MODEL_*` declaration on an audit row is self-attested. A gatew
 | `VANT_MODEL_GATEWAY_KID` | Optional key id: when set, a gateway attestation must name the same `kid` in any key mode |
 | `VANT_MODEL_GATEWAY_KEYS` | Optional JSON object mapping `kid` to shared secret for gateway key rotation (for example `{"gw-1":"old-secret","gw-2":"new-secret"}`). When set it takes precedence over `VANT_MODEL_GATEWAY_KEY`; an attestation must name a configured `kid`, and malformed JSON or an invalid entry refuses `E_MODEL_PROVENANCE_INVALID` |
 | `VANT_MODEL_GATEWAY_PUBLIC_KEYS` | Optional JSON object mapping `kid` to a base64 raw 32-byte Ed25519 public key or PEM SPKI public key for `alg: "ed25519"` gateway attestations; malformed JSON, an invalid entry or an unknown `kid` refuses `E_MODEL_PROVENANCE_INVALID` |
-| `VANT_MODEL_GATEWAY_REQUIRED` | Opt-in strict provenance policy: `1` or `true` refuses caller/declared self-attested provenance, requires a verified gateway attestation and requires that attestation to bind `responseSha256`; `0`, `false`, or unset keeps self-attestation and legacy untied gateway attestations; a malformed value fails closed with `E_MODEL_PROVENANCE_INVALID` |
+| `VANT_MODEL_PROVIDER_PUBLIC_KEYS` | Optional JSON object mapping `kid` to a base64 raw 32-byte Ed25519 public key or PEM SPKI public key for `source: "provider"` Ed25519 response attestations; malformed JSON, an invalid entry or an unknown `kid` refuses `E_MODEL_PROVENANCE_INVALID` |
+| `VANT_MODEL_PROVIDER_KID` | Optional key id pin for provider-signed responses: when set, a provider attestation must name the same `kid` |
+| `VANT_MODEL_GATEWAY_REQUIRED` | Opt-in strict provenance policy: `1` or `true` refuses caller/declared self-attested provenance and requires a verified response-bound attestation from either a gateway or a provider-signed response (both must bind `responseSha256`); `0`, `false`, or unset keeps self-attestation and legacy untied gateway attestations; a malformed value fails closed with `E_MODEL_PROVENANCE_INVALID` |
 
 ### Dependency provenance
 
@@ -172,6 +175,8 @@ A caller or `VANT_MODEL_*` declaration on an audit row is self-attested. A gatew
 | `VANT_DEPSTRUCT_TRUST_ROOT` | Path to a pinned Sigstore `trusted_root.json`-shaped file for Fulcio chain verification, Rekor inclusion and signed checkpoints, optional `validFor` windows and pinned registry keys |
 | `VANT_DEPSTRUCT_TRUST_ROOT_PREVIOUS` | Path to the previous pinned trust root during staged rollover; both files must parse strictly and both pin sets apply until removed |
 | `VANT_DEPSTRUCT_REGISTRY_KEYS` | JSON object (or array of `{keyid, key}` entries) mapping npm registry key ids to PEM or base64 DER SPKI public keys for ECDSA P-256 SHA-256 verification of `dist.signatures` |
+| `VANT_DEPSTRUCT_TUF_ROOT` | Path to pinned TUF root metadata JSON; verifies Ed25519 threshold signatures over canonical `signed` metadata and expiry during `--provenance-check`; malformed input exits `2`, verification failure exits `1` |
+| `VANT_DEPSTRUCT_TUF_ROOT_PREVIOUS` | Optional path to the previous pinned TUF root metadata for staged rollover; requires strictly increasing version and both old and new root thresholds; remote TUF updates and persisted version state across runs remain absent |
 
 ## Limitations
 

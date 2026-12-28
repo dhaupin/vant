@@ -87,22 +87,31 @@ test('S1 a fresh init writes a 32-byte VANT_TOKEN_SECRET into .env, mode 0600', 
     assert.ok(storageKey, 'no VANT_STORAGE_KEY line in .env');
     assert.ok(/^[0-9a-f]{64}$/.test(storageKey), 'storage key is not 32 bytes hex');
     assert.notStrictEqual(storageKey, secret, 'storage key must differ from the token signing key');
+    const auditKey = envValue('VANT_AUDIT_HEAD_SECRET');
+    assert.ok(auditKey, 'no VANT_AUDIT_HEAD_SECRET line in .env');
+    assert.ok(/^[0-9a-f]{64}$/.test(auditKey), 'audit-head key is not 32 bytes hex');
+    assert.notStrictEqual(auditKey, secret, 'audit-head key must differ from the token signing key');
+    assert.notStrictEqual(auditKey, storageKey, 'audit-head key must differ from the storage key');
     assert.strictEqual(envValue('VANT_STORAGE_ENCRYPT'), 'required', 'fresh init must set VANT_STORAGE_ENCRYPT=required');
-    assert.ok(!first.stdout.includes(secret) && !first.stdout.includes(storageKey), 'init leaked a minted secret to stdout');
+    assert.ok(/VANT_AUDIT_HEAD_SECRET minted/.test(first.stdout), 'the summary did not say the audit-head key was minted');
+    assert.ok(!first.stdout.includes(secret) && !first.stdout.includes(storageKey) && !first.stdout.includes(auditKey), 'init leaked a minted secret to stdout');
 });
 
 const secret = secretFromEnvFile();
 
-test('S2 a rerun keeps the existing values (tokens and sealed data stay valid)', () => {
+test('S2 a rerun keeps the existing values (tokens, sealed data and anchors stay valid)', () => {
     const storage = envValue('VANT_STORAGE_KEY');
+    const auditKey = envValue('VANT_AUDIT_HEAD_SECRET');
     const again = runInit();
     assert.strictEqual(again.status, 0, 'rerun exited ' + again.status + ': ' + (again.stdout || '').slice(-400));
     assert.strictEqual(secretFromEnvFile(), secret, 'init rotated the signing key on a rerun');
     assert.strictEqual(envValue('VANT_STORAGE_KEY'), storage, 'init rotated the storage key on a rerun');
+    assert.strictEqual(envValue('VANT_AUDIT_HEAD_SECRET'), auditKey, 'init rotated the audit-head key on a rerun');
     assert.strictEqual(envValue('VANT_STORAGE_ENCRYPT'), 'required', 'rerun changed VANT_STORAGE_ENCRYPT');
     assert.ok(/VANT_TOKEN_SECRET already in \.env/.test(again.stdout), 'the rerun did not say the token key was kept');
     assert.ok(/VANT_STORAGE_KEY already in \.env/.test(again.stdout), 'the rerun did not say the storage key was kept');
-    assert.ok(!again.stdout.includes(secret) && !again.stdout.includes(storage), 'rerun leaked a secret to stdout');
+    assert.ok(/VANT_AUDIT_HEAD_SECRET already in \.env/.test(again.stdout), 'the rerun did not say the audit-head key was kept');
+    assert.ok(!again.stdout.includes(secret) && !again.stdout.includes(storage) && !again.stdout.includes(auditKey), 'rerun leaked a secret to stdout');
 });
 
 test('S3 a token minted before a restart verifies in a child with the same key', () => {

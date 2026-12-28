@@ -25,13 +25,16 @@
  *     and prompt template match (or nothing is declared), 1 when any identity
  *     field drifted or the declaration is malformed.
  *
- * RESIDUAL, unchanged: a declaration is self-attestation. The pin records who
- * claimed which model and when; it cannot prove the provider served it. A
- * gateway attestation can use HMAC-SHA256 or Ed25519 and may bind the response
- * bytes with responseSha256 (from lib/model-provenance responseDigest()). An
- * install can opt into gateway-only provenance with
- * VANT_MODEL_GATEWAY_REQUIRED=1|true; declared provenance then refuses typed
- * and gateway attestations must carry responseSha256.
+ * RESIDUAL: a declaration is self-attestation. The pin records who claimed
+ * which model and when; it cannot prove the provider served it. A gateway
+ * attestation can use HMAC-SHA256 or Ed25519 and may bind the response bytes
+ * with responseSha256 (from lib/model-provenance responseDigest()). A provider
+ * that supplies its own Ed25519 response attestation is verified against
+ * pinned keys in VANT_MODEL_PROVIDER_PUBLIC_KEYS and must bind responseSha256;
+ * stock providers do not emit these attestations yet. An install can opt into
+ * signed-response provenance with VANT_MODEL_GATEWAY_REQUIRED=1|true; declared
+ * provenance then refuses typed and gateway or provider attestations must carry
+ * responseSha256.
  */
 
 'use strict';

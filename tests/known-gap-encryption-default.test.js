@@ -147,10 +147,13 @@ pin('D1 fresh init writes distinct keys + required, seals config, and rerun keep
         assert.ok(/^[0-9a-f]{64}$/.test(env.VANT_TOKEN_SECRET || ''), 'token key missing or not 64 hex');
         assert.ok(/^[0-9a-f]{64}$/.test(env.VANT_STORAGE_KEY || ''), 'storage key missing or not 64 hex');
         assert.notStrictEqual(env.VANT_STORAGE_KEY, env.VANT_TOKEN_SECRET, 'keys are equal');
+        assert.ok(/^[0-9a-f]{64}$/.test(env.VANT_AUDIT_HEAD_SECRET || ''), 'audit-head key missing or not 64 hex');
+        assert.notStrictEqual(env.VANT_AUDIT_HEAD_SECRET, env.VANT_TOKEN_SECRET, 'audit-head key equals token key');
+        assert.notStrictEqual(env.VANT_AUDIT_HEAD_SECRET, env.VANT_STORAGE_KEY, 'audit-head key equals storage key');
         assert.strictEqual(env.VANT_STORAGE_ENCRYPT, 'required', 'required posture not written');
         assert.strictEqual(fs.statSync(path.join(cwd, '.env')).mode & 0o777, 0o600, '.env mode is not 0600');
-        assert.ok(!first.out.includes(env.VANT_TOKEN_SECRET) && !first.out.includes(env.VANT_STORAGE_KEY),
-            'init output leaked a key value');
+        assert.ok(!first.out.includes(env.VANT_TOKEN_SECRET) && !first.out.includes(env.VANT_STORAGE_KEY)
+            && !first.out.includes(env.VANT_AUDIT_HEAD_SECRET), 'init output leaked a key value');
         const cfg = path.join(cwd, 'models', 'private', 'vant', 'config.json');
         assert.ok(fs.existsSync(cfg), 'init did not write the brain config');
         assert.ok(fs.readFileSync(cfg, 'utf8').startsWith(BRAIN_SEAL_PREFIX), 'fresh init left config.json plaintext');
@@ -159,6 +162,7 @@ pin('D1 fresh init writes distinct keys + required, seals config, and rerun keep
         const after = envMap(cwd);
         assert.strictEqual(after.VANT_TOKEN_SECRET, env.VANT_TOKEN_SECRET, 'rerun rotated token key');
         assert.strictEqual(after.VANT_STORAGE_KEY, env.VANT_STORAGE_KEY, 'rerun rotated storage key');
+        assert.strictEqual(after.VANT_AUDIT_HEAD_SECRET, env.VANT_AUDIT_HEAD_SECRET, 'rerun rotated audit-head key');
         assert.strictEqual(after.VANT_STORAGE_ENCRYPT, 'required', 'rerun changed the posture');
     } finally { cleanup(cwd); }
 });
