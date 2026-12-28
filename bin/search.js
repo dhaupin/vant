@@ -46,6 +46,7 @@ function queryWords(list) {
 
 function usage(msg) {
     console.error(msg);
+    console.error('Usage: vant search "<query>" [--mode basic|rag|hybrid] [options]');
     process.exit(2);
 }
 

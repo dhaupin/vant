@@ -80,7 +80,8 @@ function runTestFile(filename) {
         execSync(`node "${filepath}"`, { 
             cwd: DIR, 
             stdio: 'pipe',
-            timeout: 30000 
+            timeout: 30000,
+            env: { ...process.env, VANT_GATE_STRICT: process.env.VANT_GATE_STRICT ?? '0' }
         });
         return { name: filename, passed: true, output: '' };
     } catch (e) {

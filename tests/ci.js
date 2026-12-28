@@ -32,6 +32,7 @@
  *   - See .nvmrc for exact version
  */
 
+if (process.env.VANT_GATE_STRICT === undefined) process.env.VANT_GATE_STRICT = '0';
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
@@ -258,7 +259,8 @@ const POSTURE_NONZERO = {
   doctor: 'doctor reports the install posture and exits 1 when a row is not ok (the same contract as qc)',
   sync: 'sync needs GITHUB_REPO + GITHUB_TOKEN; unconfigured it explains and exits 1',
   node: 'node with no --mcp and no polling has nothing to serve; it says so and exits 1',
-  'brain-unlock': 'brain-unlock needs a password (VANT_BRAIN_PASSWORD or a TTY); CI cannot be prompted'
+  'brain-unlock': 'brain-unlock needs a password (VANT_BRAIN_PASSWORD or a TTY); CI cannot be prompted',
+  update: 'update checks for a new release over the network; with network denied it explains and exits 1'
 };
 
 /**

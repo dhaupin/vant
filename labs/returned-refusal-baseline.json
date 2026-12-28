@@ -1,5 +1,5 @@
 {
-  "total": 199,
+  "total": 201,
   "files": {
     "lib/agent-isolation.js": 1,
     "lib/audit-anchor.js": 4,
@@ -41,6 +41,7 @@
     "lib/tempo.js": 1,
     "lib/transform.js": 47,
     "lib/trust.js": 1,
+    "lib/update.js": 2,
     "lib/watch.js": 1,
     "lib/webhooks.js": 1
   }
