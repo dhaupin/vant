@@ -258,8 +258,8 @@ vant system status    # JSON layer status
 # Structured audit ledger (JSON entries, brain-scoped)
 tail -f models/private/<brain>/.audit.json
 
-# Rotated archives
-ls models/audit-rotate/
+# Rotated archives (after the first rotation)
+ls models/audit-rotate/ 2>/dev/null || echo 'no rotated archives yet'
 
 # Process logs are stdout/stderr; capture them with your supervisor
 pm2 logs vant   # or: journalctl -u vant, docker logs vant
@@ -366,7 +366,7 @@ vant health                      # Everything, one screen
 vant system status               # JSON layer status
 vant org status                  # Current scopes + capabilities
 vant rate status                 # Rate limiter state (reset: vant rate reset <clientId>)
-vant config get <key>            # Effective brain-scoped config
+vant config get mcp.requireKey   # Effective brain-scoped config (any key works)
 vant relay status                # r/2 relay posture truth (mounted/gate/channel/counters)
 vant carrier list                # carrier roster (built-ins + this brain's plates)
 vant carrier plates              # persisted plate lanes (ops authoring, no door needed)

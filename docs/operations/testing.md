@@ -41,7 +41,7 @@ node bin/mcp.js --stdio
 ### Debug Commands
 
 ```bash
-# Health check (quiet output with -q)
+# Health check (-q/--quiet is accepted; the report is already terse)
 vant health
 
 # Sync status

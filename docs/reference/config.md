@@ -49,7 +49,7 @@ Persist runtime settings with `vant config set <key> <value>` or an environment 
 `lib/config.js` registers two inventories:
 
 - `ENV_REGISTRY`: 95 general runtime env vars, with key mapping, type, fallback, and secret flag. This powers `vant config list env`, `vant config get`, and typo detection.
-- `PER_DOMAIN_ENV`: 91 module-owned vars (for example `VANT_SUDO_*`, `VANT_STORAGE_*`, `VANT_MESH_*`, and `VANT_AUDIT_*`). The owning module is the reader of record.
+- `PER_DOMAIN_ENV`: 96 module-owned vars (for example `VANT_SUDO_*`, `VANT_STORAGE_*`, `VANT_MESH_*`, and `VANT_AUDIT_*`). The owning module is the reader of record.
 
 `vant config list env` prints the live resolved values (secrets masked by default). The counts above describe this release; the command output is the source of truth for an installed tree.
 
@@ -152,7 +152,7 @@ The r/2 relay face is composed from the webhook transport, the MCP door, and `li
 
 Config reads (`vant config get`, `vant config list`, `vant_config_get`) mask `relay.gateKey` and `relay.channelKey`, including section reads. The MCP config write door refuses them as secret keys.
 
-Recommended order: `vant config set relay.enabled true`, `vant relay gate`, `vant relay channel`, then start the pod (`vant server`, `vant all`, or `vant headless`). OFF is first-class: no route. ON without a gate secret binds nothing (fail-closed).
+Recommended order: `vant config set relay.enabled true`, `vant relay gate`, `vant relay channel`, then start a serving pod (`vant headless` or `vant all`; bare `vant server` serves the built-ins only and does not mount the webhook relay). OFF is first-class: no route. ON without a gate secret binds nothing (fail-closed).
 
 ### Nature and entropy
 

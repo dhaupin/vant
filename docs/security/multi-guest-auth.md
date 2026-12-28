@@ -98,15 +98,14 @@ Redemption consumes the code, marks the pod's pairing spent, and creates a `huma
 ## CLI and MCP surface
 
 ```bash
-vant guest issue --name <name> --role human|agent|observer \
-  [--tools a,b] [--scope org:acme|team:backend|...] [--trust medium] \
-  [--expires 7d] [--brain <name>]
+vant guest issue --name tester --role observer --expires 7d
 vant guest list                  # roster; raw tokens are never shown
-vant guest revoke <id|name>      # denylist: dead at once, in every future process
-vant guest pair --code <code>    # redeem a headless pairing code
-vant guest seat --name <name> [--expires 1h] [--brain <name>]
-                                 # mint a short-lived operator seat token
+vant guest revoke tester         # denylist: dead at once, in every future process
+vant guest pair --code vhpair-...   # redeem a headless pairing code
+vant guest seat --name seat1 --expires 1h   # mint a short-lived operator seat token
 ```
+
+`--role` accepts `human`, `agent` or `observer`; `--tools` takes a comma-separated list; `--scope` takes a scope such as `team:backend`; `--trust` sets a trust level (default `medium`); `--expires` takes a duration such as `7d` or `1h`; `--brain` names another brain. `vant guest revoke` accepts an id or a name.
 
 Admin-class MCP tools are refused to guest tokens. This includes `guest_issue`, `guest_list`, `guest_revoke`, `pairing_voucher_generate`, `security_pipeline_report`, and the authority verbs. The door tool list (`GET /tools` or `/mcp/tools`) shows only exposed tiers, so admin and extended tools are hidden unless the tier includes them (the default is `core`). Use `vant tools list --tier` to see the current tier for every tool.
 

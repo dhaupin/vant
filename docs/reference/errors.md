@@ -3,7 +3,7 @@ version: 0.8.6
 permalink: /reference/errors
 layout: default
 title: Error Codes
-description: Every Vant error code - the stable strings, what triggers them, and the fix the message points to.
+description: Every Vant error code - the stable strings, what triggers them, and the next step in plain words.
 nav_order: 116
 ---
 # Error Codes
@@ -123,64 +123,129 @@ The `errors.RETRY_AFTER_RULES` rule for every code the status table maps to `429
 
 ## Error Codes
 
-Common errors and their meanings.
+Common errors in plain words: what went wrong and what to do next. The generated [Status by Code](#status-by-code) tables list every code and its status class. For a code not listed here, run `vant error list` to see the codes the CLI knows, or `vant error explain <code>` for one of those codes; the raw log line with the same `correlationId` carries the detail. Retry only temporary errors such as timeouts, rate limits and lock waits: a validation or permission error repeats the same refusal until the input or grant changes.
 
-### Configuration
+### Configuration and requests
 
-| Code | Description | Retryable |
-|------|-------------|-----------|
-| `CONFIG_MISSING` | Required config not found | No |
-| `CONFIG_INVALID` | Config value is invalid | No |
+| Code | What went wrong | What to do next |
+|------|-----------------|-----------------|
+| `CONFIG_MISSING` | A required setting is missing from `config.ini`, the brain config or the environment. | Run `vant init` to write defaults, or set the key with `vant config set <key> <value>`. |
+| `CONFIG_INVALID` | A setting has a value the runtime cannot parse or accept. | Fix the value named in the error, then run `vant doctor`. |
+| `CONFIG_NOT_FOUND` | The config file or a named entry does not exist. | Run `vant init` on a fresh install, or check the name with `vant config list`. |
+| `FORMAT_INVALID` | The input is not in a format the command or tool accepts. | Check `vant help <verb>` for valid values and resend the input in the declared format. |
+| `INVALID_LEVEL` | A level name is not one of the accepted values. | Use an accepted level such as `debug`, `info`, `warn` or `error`, then rerun. |
+| `INVALID_PATH` | A path is empty, malformed or outside the allowed rules. | Pass a relative path inside the workspace; do not use `..` or absolute paths. |
+| `API_REQUEST_INVALID` | The request is missing a field or has a bad shape. | Compare the request with the command or tool schema and send only declared fields. |
+| `INPUT_VALIDATION_FAILED` | Input reached a validation check and was refused. | Fix the field named in the error and retry. |
+| `VALIDATION_FAILED` | A schema or value check failed. | Fix the value named in the error, then rerun the command or request. |
+| `VAF_INPUT_INVALID` | Input failed the VAF validation wall. | Fix the field named in the error; run `vant vaf check <value>` to test the value on its own. |
+| `VAF_VALIDATION_FAILED` | A VAF rule refused the value. | Fix the value or type named in the error and retry. |
+| `VAF_CONTENT_BLOCKED` | A content rule blocked the text. | Remove the blocked content; `vant vaf check <value>` shows which rule fired. |
+| `VAF_REQUIRED_FIELD` | A required field is missing. | Add the field named in the error and send the request again. |
+| `VAF_TYPE_INVALID` | A field has the wrong type. | Send the field as a string, number, list or object as its schema declares. |
+| `VAF_TOO_SHORT`, `VAF_TOO_LONG` | A value is shorter or longer than the limit. | Shorten or extend the named value to fit the documented bound, then retry. |
+| `VAF_ARRAY_TOO_LARGE` | A list has more items than the limit. | Split the list into smaller batches and retry. |
+| `VAF_OBJECT_TOO_DEEP` | The request object is nested deeper than the limit. | Flatten the object or send fewer nested levels. |
+| `VAF_PATH_BLOCKED`, `VAF_PATH_TRAVERSAL`, `SECURITY_PATH_TRAVERSAL`, `SECURITY_PATH_ESCAPE`, `SECURITY_ABSOLUTE_PATH`, `PATH_OUTSIDE_ALLOWED_DIRECTORY` | A path is blocked because it is absolute, uses traversal or leaves the allowed directory. | Use a relative path inside the allowed workspace and avoid `..`. |
+| `SECURITY_DANGEROUS_FILENAME` | A filename contains characters or a shape the runtime refuses. | Rename it to a plain filename with letters, numbers, dots and hyphens. |
+| `E_HEADER_INVALID` | An HTTP header name or value carries invalid characters. | Fix the header name or value and resend the request. |
+| `E_TOOL_PAYLOAD_TOO_LARGE` | The tool request body is larger than the cap. | Send a smaller body or split the work into smaller calls. |
+| `E_TOOL_PAYLOAD_DUPLICATE_KEY`, `E_TOOL_PAYLOAD_INVALID` | The JSON body has a duplicate key or is not valid JSON. | Send valid JSON with each key written once. |
+| `E_TOOL_ARGUMENT_UNKNOWN` | The tool call includes an argument the tool does not declare. | Remove the argument names shown in the error and retry. |
+| `MCP_INPUT_INVALID` | A tool input does not match the tool's declared schema. | Read the tool schema, fix the missing or bad params, and call it again. |
 
-### GitHub
+### GitHub and sync
 
-| Code | Description | Retryable |
-|------|-------------|-----------|
-| `GITHUB_AUTH` | Authentication failed | No |
-| `GITHUB_NOT_FOUND` | Repository not found | No |
-| `GITHUB_RATE_LIMIT` | API rate limit exceeded | Yes |
-| `GITHUB_SYNC_FAIL` | Sync operation failed | Yes |
+| Code | What went wrong | What to do next |
+|------|-----------------|-----------------|
+| `GITHUB_AUTH` | GitHub refused the token or the token is missing. | Run `vant secret info github`, then set `GITHUB_TOKEN` in a `0600` `.env` or export it and rerun `vant sync --status`. |
+| `GITHUB_NOT_FOUND` | The repository was not found or the token cannot see it. | Check `GITHUB_REPO` in `config.ini` and give the token `repo` scope, then rerun `vant sync --status`. |
+| `GITHUB_RATE_LIMIT` | GitHub's API rate limit is reached. | Wait for the reset (usually one hour) or reduce sync frequency, then retry `vant sync`. |
+| `GITHUB_SYNC_FAIL` | A sync operation failed part way. | Run `vant sync --status`, fix the auth, network or conflict error it names, then retry `vant sync`. |
+| `SYNC_CONFLICT` | Local and remote history conflict, or the remote moved ahead. | Inspect `vant sync --status`; merge or rebase by hand, then run `vant sync --push` or `vant sync --pull`. |
+| `SYNC_FAILED` | The sync step failed before it finished. | Read the error above it, fix the cause, and retry `vant sync`. |
+| `GIT_ERROR` | Git returned an error for the repository or remote. | Run the failing git command from the log, or `vant sync --status` for the repo state, then fix the repo or remote and retry. |
+| `BRANCH_USE_PROVIDER` | This branch operation belongs to the provider branch workflow. | Use `vant branch` for brain branches or `vant git-branch` for repo branches; `vant help branch` lists the verbs. |
+| `BRANCH_NOT_FOUND` | The named branch does not exist. | List branches with `vant git-branch list` or `vant branch status`, then use an existing name. |
+| `BRANCH_TITLE_REQUIRED` | The branch command needs a title. | Pass the required title argument and rerun the command. |
 
-### Brain
+### Brain, memory and storage
 
-| Code | Description | Retryable |
-|------|-------------|-----------|
-| `BRAIN_LOAD_FAIL` | Failed to load brain | Yes |
-| `BRAIN_SAVE_FAIL` | Failed to save brain | Yes |
-| `BRAIN_VERSION_INVALID` | Invalid brain version | No |
+| Code | What went wrong | What to do next |
+|------|-----------------|-----------------|
+| `BRAIN_NOT_FOUND` | The active brain directory or named brain does not exist. | Run `vant brain current` and `vant brain list`; create the install with `vant init` or select an existing brain. |
+| `BRAIN_LOAD_FAIL` | Brain files could not be read or loaded. | Run `vant health` and `vant validate --check`; fix the file or permission error they name. |
+| `BRAIN_SAVE_FAIL` | A brain write failed before it landed. | Check free disk space and write permission on `models/`, run `vant health`, then retry the write. |
+| `BRAIN_VERSION_INVALID` | The brain layout or version marker is not valid. | Run `vant validate --check` and `vant migrate --status`; apply or repair the layout before retrying. |
+| `BRAIN_PIPELINE_BLOCKED` | A pipeline stage refused the brain read or write. | Run `vant doctor` to see the failing posture row, fix that stage, then retry. |
+| `BRAIN_REMOTE_UNREACHABLE` | A configured remote brain did not answer. | Check the remote URL and network, then retry; local brain files are still readable. |
+| `BRAIN_HANDLER_INVALID` | A brain handler returned an unexpected result. | Run `vant health`; if it repeats, keep the log line and `correlationId` for the report. |
+| `MEMORY_INPUT_INVALID` | A memory key or value failed input checks. | Fix the key or content named in the error; `vant memory --help` lists the accepted forms. |
+| `MEMORY_FORGET_RECEIPT_REQUIRED` | A forget request is missing its required receipt. | Pass the receipt argument the command requires, then retry the forget. |
+| `E_MEMORY_CONFLICT` | The memory row changed since the revision in the write attempt. | Run `vant memory resolve <key> --keep <current or attempted or merged>` with the chosen value, or `vant memory recover --all --json` for interrupted writes. |
+| `E_SEARCH_NO_CORPUS` | The search index has no readable corpus. | Add files to the brain and retry; `vant search --stats` shows the index state. |
+| `STORAGE_NOT_FOUND`, `STORAGE_DATA_NOT_FOUND`, `FILE_NOT_FOUND`, `NOT_FOUND` | The requested record or file is not there. | Check the name and path, or list records with `vant brain list` or `vant storage snapshots`. |
+| `STORAGE_FORMAT_INVALID` | Stored data is corrupt or not in the expected format. | List snapshots with `vant storage snapshots` or backups with `vant backup list`, restore one with `vant storage restore <id>` or `vant backup restore <file>`, then run `vant validate --check`. |
+| `STORAGE_CAPACITY_EXCEEDED`, `STORAGE_LIMIT_EXCEEDED` | The request or stored data is over the size limit. | Send less data; list prunable files with `vant prune --list` before freeing space. |
+| `STORAGE_TYPE_UNKNOWN` | The named storage type is not one the runtime knows. | Use a supported storage type; check the command or tool schema for valid names. |
+| `STORAGE_AUTOSYNC_DISABLED` | Automatic sync is off for this store. | Run `vant sync` by hand, or enable autosync with `vant config set storage.autoSync true` and retry. |
+| `STORAGE_ERROR` | A storage read or write failed. | Run `vant health`, check disk space and permissions on `models/`, then retry. |
+| `STORAGE_READ_DENIED`, `STORAGE_WRITE_DENIED`, `STORAGE_DELETE_DENIED` | The current caller or process lacks permission for this record or file. | Fix the file permission or use a caller with the needed capability, then retry. |
+| `E_INSTALL_LOCK_HELD` | Another process holds the lock for this install. | Wait for that process to finish, then retry; check `vant lock status`. |
+| `E_INSTALL_LOCK_UNAVAILABLE` | The install lock could not be created. | Check write permission on `models/` and retry once no other process is starting. |
+| `ENCRYPT_KEY_REQUIRED` | At-rest encryption is required but the key is missing. | Set `VANT_STORAGE_KEY` in `.env` or the environment, or restore the original key, then retry. |
+| `ENCRYPT_KEY_INVALID` | A key is missing, malformed or wrong for this strict policy. | Check the key variable named in the error; for a legacy audit head run `vant init --reanchor-audit-head --json`. |
+| `DECRYPT_FAIL`, `E_DECRYPT_FAILED` | Decryption failed because the key or password is wrong, or the bytes are damaged. | Recheck the key or password; restore the unmodified file from backup before retrying. |
+| `WAL_SEALED_NO_OPENER`, `WAL_SEALED_UNOPENABLE` | A sealed write-ahead log cannot be opened. | Check the storage key and run `vant health`; restore from backup if the key is lost. |
+| `E_ALG_UNKNOWN`, `E_ALG_UNAVAILABLE`, `E_ALG_REQUIRED`, `E_ALG_KID_MISMATCH`, `E_ALG_NO_KEY` | A signature or record algorithm is missing, unknown or does not match its key id. | Check the pinned key or `kid`, run `vant doctor --security`, and re-sign or enroll the right key. |
 
-### Network
+### Auth, permissions and locks
 
-| Code | Description | Retryable |
-|------|-------------|-----------|
-| `NETWORK_TIMEOUT` | Request timed out | Yes |
-| `NETWORK_OFFLINE` | No network connection | Yes |
+| Code | What went wrong | What to do next |
+|------|-----------------|-----------------|
+| `AUTH_DENIED` | Authentication is missing or the presented token failed. | Set `VANT_AUTH_KEY` or a valid token, check `vant config list env`, then retry. |
+| `PERMISSION_DENIED` | The caller is not allowed to run this operation. | Run the operation as the operator or ask for the capability; `vant doctor --security` shows the posture. |
+| `CAPABILITY_DENIED`, `CAPABILITY_NOT_ALLOWED` | A sandbox capability required by this operation is not granted. | Ask the operator to grant the capability, or use a tool the current policy allows. |
+| `SUDO_DENIED` | This operation needs a sudo grant. | Obtain or request the sudo grant, then rerun the operation. |
+| `SUDO_RESTRICTED` | The operation stays restricted even with sudo. | Use another operation or ask the operator; do not retry the same call. |
+| `SHELL_EXEC_DENIED` | Shell execution is not allowed for this caller or command. | Run the command through an allowed tool, or narrow it to an allowlisted command. |
+| `AGENT_SPAWN_DENIED` | The caller cannot spawn an agent under the current roster or budget rules. | Check the roster and spawn budget, or ask the operator to raise the limit. |
+| `RLS_DENIED` | The record is outside the caller's scope or tenant. | Use a record in the caller's scope, or ask the operator for a scope grant. |
+| `NETWORK_DENIED`, `E_EGRESS_BLOCKED` | The destination or request is blocked by the network policy, or it carries a credential to a blocked host. | Use an allowed host, or remove the credential or ask the operator to update the egress policy. |
+| `BLOCKED_IP` | Too many failed authentication attempts came from this address. | Wait for the block window to end, or ask the operator to run `vant vaf unblock <ip>`. |
+| `LOCK_TIMEOUT`, `LOCK_FAILED`, `LOCK_ACQUIRE_FAILED`, `ELOCKED` | Another process or agent holds the lock, or the lock could not be acquired. | Run `vant lock status`; wait for the holder to release the lock, then retry. |
+| `LOCK_TOKEN_INPUT_INVALID` | A lock token is empty or has the wrong shape. | Pass the token returned by the lock command, or acquire a fresh lock and use that token. |
 
-### Lock
+### Network and services
 
-| Code | Description | Retryable |
-|------|-------------|-----------|
-| `LOCK_TIMEOUT` | Lock acquisition timed out | Yes |
-| `LOCK_FAILED` | Failed to acquire lock | Yes |
+| Code | What went wrong | What to do next |
+|------|-----------------|-----------------|
+| `NETWORK_TIMEOUT` | A network request did not answer in time. | Check the connection and retry; raise `VANT_HTTP_TIMEOUT_MS` if the service is slow but reachable. |
+| `NETWORK_OFFLINE` | The host has no working network connection. | Restore the connection or DNS, check with `curl -sS https://api.github.com`, then retry. |
+| `NETWORK_TLS_REFUSED` | TLS verification failed or the configured CA bundle could not be used. | Check the remote certificate and `VANT_CA_BUNDLE`, install the right CA, then retry. |
+| `REMOTE_CONN_FAILED`, `REMOTE_DISCONNECTED` | A remote service could not be reached or closed the connection. | Check the remote URL and service status, then retry when it is reachable. |
+| `SERVER_START_FAILED` | The local REST or MCP server did not start. | Check the port and bind address, run `vant health`, fix the error in the log, then restart the server. |
+| `API_TIMEOUT`, `API_RESPONSE_ERROR` | An upstream API timed out or returned an unusable response. | Check the provider status and credentials, then retry; keep the request id for a report. |
+| `RATE_LIMITED`, `RATE_LIMIT_EXCEEDED`, `E_DAILY_CAP_EXCEEDED` | A local or upstream rate or daily limit is reached. | Read `Retry-After` when present, wait for the window to reset, or reduce the request rate. |
+| `BUDGET_INSUFFICIENT`, `ESCROW_DENIED`, `SANDBOX_BUDGET_EXCEEDED` | The operation costs more than the remaining budget or escrow allows. | Lower the request cost, wait for the budget window to reset, or ask the operator to top up the budget. |
+| `CIRCUIT_BREAKER_OPEN`, `SANDBOX_CIRCUIT_OPEN` | Repeated failures opened the circuit and paused calls. | Wait for the circuit window to close, fix the failing dependency, then retry. |
+| `E_TAINT_AUTHORITY`, `E_TAINT_INPUT` | A tainted value was used where untainted input is required. | Pass the value through the documented approval path or replace it with trusted input. |
 
-### Steganography
+### Steganography and general
 
-| Code | Description | Retryable |
-|------|-------------|-----------|
-| `STEGO_ENCODE_FAIL` | Failed to encode message | No |
-| `STEGO_DECODE_FAIL` | Failed to decode message | No |
-| `STEGO_INVALID_PNG` | Invalid PNG file | No |
-| `STEGO_MESSAGE_TOO_LONG` | Message exceeds capacity | No |
-| `DECRYPT_FAIL` | Decryption failed | No |
-
-### General
-
-| Code | Description | Retryable |
-|------|-------------|-----------|
-| `UNKNOWN` | Unknown error | No |
+| Code | What went wrong | What to do next |
+|------|-----------------|-----------------|
+| `STEGO_ENCODE_FAIL` | The message could not be encoded into the image. | Check that the input is a valid PNG and the message fits, then retry. |
+| `STEGO_DECODE_FAIL` | The image did not contain a readable message, or the password is wrong. | Recheck the password and use the original unmodified PNG. |
+| `STEGO_INVALID_PNG` | The file is not a valid PNG image. | Convert the file to PNG and pass that file. |
+| `STEGO_MESSAGE_TOO_LONG` | The message is larger than the image can carry. | Shorten the message or use a larger PNG image. |
+| `NOT_IMPLEMENTED` | This command or surface is declared but not built yet. | Use the documented alternative in the message, or check `vant help <verb>` for a supported verb. |
+| `NOT_FOUND` | The requested record or endpoint does not exist. | Check the name or path; list available records with the matching `vant help <verb>` command. |
+| `UNKNOWN`, `INTERNAL_ERROR` | The runtime hit an unexpected error and has no specific code. | Run `vant health`, retry once, and keep the full output plus any `correlationId` for a report. |
 
 ## Handling Errors
-Error codes and troubleshooting.
+
+These examples show how to throw, retry and inspect Vant errors. For a command-line failure, run `vant error explain <code>` first, then the matching next step in the tables above.
 
 ### Throw an Error
 
@@ -197,20 +262,23 @@ throw new errors.VantError('Failed to sync', {
 
 ### Retry Logic
 
+`errors.retry(fn, maxRetries, baseDelay)` defaults to 3 retries and 1000ms base delay. It retries only errors marked retryable.
+
 ```javascript
 const errors = require('./lib/error');
 
 await errors.retry(async () => {
     await syncBrain();
-}, 3); // (fn, maxRetries, baseDelay=1000) - 3 retries
+}, 3); // fn, maxRetries=3, baseDelay=1000
 ```
 
 ### Check if Retryable
-Retry configuration.
 
 ```javascript
+const errors = require('./lib/error');
+
 if (error.retryable) {
-    await retry(error);
+    await errors.retry(syncBrain, 3);
 }
 ```
 
@@ -222,6 +290,12 @@ if (error.retryable) {
 | `GITHUB_AUTH` | Check `vant secret info github`, then set `GITHUB_TOKEN` in a `0600` `.env` or export it and rerun `vant sync --status` |
 | `NETWORK_OFFLINE` | Check connectivity with `curl -sS -o /dev/null -w '%{http_code}\n' https://api.github.com` |
 | `LOCK_TIMEOUT` | Another agent holds the lock; inspect it with `vant lock status` and retry after it releases |
+| `BRAIN_NOT_FOUND` | Run `vant brain current` and `vant brain list`; fix the active brain name or run `vant init` on a fresh install |
+| `E_MEMORY_CONFLICT` | Inspect the row with `vant memory provenance` (pass the id or key), then resolve it with `vant memory resolve <key> --keep current` or `vant memory recover --all --json` |
+| `ENCRYPT_KEY_REQUIRED` | Set `VANT_STORAGE_KEY` in `.env` or the environment, or restore the key that sealed the tree, then run `vant doctor --security` |
+| `E_INSTALL_LOCK_HELD` | Wait for the other process using this install, then retry; `vant lock status` shows brain lease state |
+| `BLOCKED_IP` | Wait for the block window, or ask the operator to run `vant vaf unblock <ip>` |
+| `STORAGE_FORMAT_INVALID` | List snapshots with `vant storage snapshots` and backups with `vant backup list`; restore one with `vant storage restore <id>` or `vant backup restore <file>`, then run `vant validate --check` |
 
 See also: [Troubleshooting](/vant/advanced/troubleshooting), [CLI Reference](/vant/reference/cli)
 

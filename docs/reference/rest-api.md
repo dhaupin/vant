@@ -36,6 +36,8 @@ await api.startREST({ port: 3456 });
 await api.startAll();
 ```
 
+A standalone Node process does not load `.env` for you: export the keys from `.env` before you run it (the `vant` CLI loads a 0600 `.env` itself, direct imports do not).
+
 The `lib/server.js` class is also directly constructable:
 
 ```javascript
