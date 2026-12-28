@@ -11,7 +11,7 @@
  *   vant memory address <data>        # Store at geometric address
  *   vant memory locate <barcode>      # Locate by barcode
  *   vant memory resolve <key>         # List a conflict, or keep one side
- *   vant memory recover [--json]      # Recover interrupted checked learn writes
+ *   vant memory recover [--all] [--json]  # Recover interrupted checked learn writes
  *   vant memory list                  # Show stats
  *   vant memory clear                 # Clear all
  */
@@ -37,8 +37,10 @@ USAGE:
   vant memory resolve <key>         List both sides of a conflict
   vant memory resolve <key> --keep current|attempted|merged [--value <json>]
                                     Resolve a refused write (recorded in the audit chain)
-  vant memory recover [--json]      Recover checked learn writes interrupted by process death
+  vant memory recover [--all] [--json]
+                                    Recover checked learn writes interrupted by process death
                                     (completes when the document landed, rolls the revision back otherwise)
+                                    --all scans every brain under the models tree, sorted by name
   vant memory provenance <id|key>   Show where a row came from (source, trust, session)
   vant memory distrust <pattern> [--by <who>]  Quarantine rows by source (glob, * allowed)
   vant memory list                  Show stats
@@ -122,29 +124,40 @@ function printSide(label, side) {
 }
 
 /**
- * (T1192-VANT-0Q2WS) `vant memory recover [--json]` - heal checked learn()
- * writes interrupted between the revision reservation and the document write.
+ * (T1192-VANT-0Q2WS + T1196-VANT-FFF6H) `vant memory recover [--all] [--json]` - heal checked learn()
+ * writes interrupted between the revision reservation and the document write;
+ * `--all` scans every brain under the models tree in sorted order.
  * Exit 0 when no recovery errors were reported, 1 on errors, 2 on usage.
  */
 async function recoverCmd(mem) {
-    const extra = args.slice(1).filter((a) => a !== '--json');
+    const allowed = new Set(['--json', '--all']);
+    const extra = args.slice(1).filter((a) => !allowed.has(a));
     const badFlag = extra.find((a) => String(a).startsWith('-'));
     if (badFlag || extra.length > 0) {
-        console.error('Usage: vant memory recover [--json]');
+        console.error('Usage: vant memory recover [--all] [--json]');
         process.exit(2);
     }
     if (typeof mem.recover !== 'function') {
         console.error('memory recover is unavailable');
         process.exit(1);
     }
-    const report = await mem.recover();
+    const allBrains = args.includes('--all');
+    const report = await mem.recover(allBrains ? { allBrains: true } : {});
     if (args.includes('--json')) {
         console.log(JSON.stringify(report));
     } else {
-        console.log(`Recovered checked learn writes: scanned ${report.scanned}, completed ${report.completed}, rolled back ${report.rolledBack}, skipped ${report.skipped}, errors ${report.errors.length}`);
+        if (Array.isArray(report.brains)) {
+            console.log(`Recovered checked learn writes across ${report.brains.length} brain(s): scanned ${report.scanned}, completed ${report.completed}, rolled back ${report.rolledBack}, skipped ${report.skipped}, errors ${report.errors.length}`);
+            for (const b of report.brains) {
+                console.log(`  ${b.name}: scanned ${b.scanned}, completed ${b.completed}, rolled back ${b.rolledBack}, skipped ${b.skipped}, errors ${b.errors}`);
+            }
+        } else {
+            console.log(`Recovered checked learn writes: scanned ${report.scanned}, completed ${report.completed}, rolled back ${report.rolledBack}, skipped ${report.skipped}, errors ${report.errors.length}`);
+        }
         for (const e of report.entries || []) {
-            if (e.action === 'error') console.log(`  ERROR ${e.key || e.intent}: ${e.error}`);
-            else console.log(`  ${e.action}${e.key ? ' ' + e.key : ''}${e.rev !== null && e.rev !== undefined ? ' rev ' + e.rev : ''}${e.reason ? ' (' + e.reason + ')' : ''}`);
+            const where = e.brain ? '[' + e.brain + '] ' : '';
+            if (e.action === 'error') console.log(`  ERROR ${where}${e.key || e.intent}: ${e.error}`);
+            else console.log(`  ${e.action}${where ? ' ' + e.brain + ':' : ''}${e.key ? ' ' + e.key : ''}${e.rev !== null && e.rev !== undefined ? ' rev ' + e.rev : ''}${e.reason ? ' (' + e.reason + ')' : ''}`);
         }
     }
     process.exit(report.errors && report.errors.length > 0 ? 1 : 0);

@@ -52,7 +52,11 @@ details: {
 
 The refusal carries both versions, so the caller can show a diff without a second read. `expectRev` must be a non-negative integer: anything else is `MEMORY_INPUT_INVALID`, not a coerced comparison.
 
-A write with **no** `expectRev` keeps last-wins, exactly as before. This is deliberate: `tests/memory-rev.test.js` P11 pins that path, and the seven write doors below are unchanged. Naming the revision is how a caller opts into the refusal.
+A write with **no** `expectRev` keeps last-wins by default, exactly as before. This is deliberate: `tests/memory-rev.test.js` P11 pins that path, and the seven write doors below are unchanged. Naming the revision is how a caller opts into the refusal.
+
+### Strict checked-write policy (T1196-VANT-FFF6H)
+
+Set `VANT_MEMORY_REQUIRE_EXPECT_REV=1` or `true` to refuse every unchecked `memory.learn()`, `memory.state()` and `memory.forget()` write with a typed `MEMORY_INPUT_INVALID` refusal before any document, revision row or intent is touched. `0`, `false` or unset keep the default last-wins behavior; any other value is malformed and fails closed even when the caller passed `expectRev`. The policy is read on each call so a process can flip it per operation. Strict mode still allows checked writes (including internal reservation and `resolveConflict()` calls), and a stale `expectRev` still answers `E_MEMORY_CONFLICT`. `memory.distrust()` calls the state writer without `expectRev`, so under strict mode that operator write is refused too until the policy is turned off or the rule is set through a checked path; the failure is typed and writes nothing.
 
 ## What is covered, and what is not
 
@@ -64,7 +68,7 @@ Covered:
 - `memory.learn()` with `expectRev` (a document; see below), and `memory.learnRev(key)` reads the revision to pass back
 - `memory.resolveConflict()` and `vant memory resolve` apply a refused write's resolution and record it (see "Resolution")
 
-The write doors that can adopt `expectRev` today, one per file. They do NOT pass it yet, so they stay last-wins until a caller asks: `lib/api.js`, `lib/habitat.js`, `lib/nature.js`, `lib/mcp.js` (`vant_memory_state`), `bin/vant.js`, `bin/boot.js`, and `bin/memory.js`.
+The write doors that can adopt `expectRev` today, one per file. They do NOT pass it yet, so with `VANT_MEMORY_REQUIRE_EXPECT_REV` off they stay last-wins until a caller asks; under the strict policy they refuse typed instead of writing unchecked: `lib/api.js`, `lib/habitat.js`, `lib/nature.js`, `lib/mcp.js` (`vant_memory_state`), `bin/vant.js`, `bin/boot.js`, and `bin/memory.js`.
 
 `learn()` documents (`<category>/<key>.md`) are covered by an **opt-in** CAS, because `query()` answers the author's content verbatim and a revision marker inside the document would become part of what the reader sees. The revision rides a reserved state row instead, keyed `learn-rev.<sha256(path)[0..32]>`:
 
@@ -74,7 +78,7 @@ const { rev } = await memory.learnRev('notes/plan');        // 1
 await memory.learn('notes/plan', 'v2', { expectRev: rev }); // rev 2, or E_MEMORY_CONFLICT
 ```
 
-The revision is **reserved before the document bytes move**, under the document's per-key cross-process lock, so a peer cannot read the reserved revision until the checked writer finishes. If the document write throws or is refused, the prior revision row is restored before the lock is released, so a failed write does not advance the revision. A write with **no** `expectRev` is still last-wins - the existing `learn()` call sites are unchanged, exactly like the state doors.
+The revision is **reserved before the document bytes move**, under the document's per-key cross-process lock, so a peer cannot read the reserved revision until the checked writer finishes. If the document write throws or is refused, the prior revision row is restored before the lock is released, so a failed write does not advance the revision. A write with **no** `expectRev` is still last-wins unless `VANT_MEMORY_REQUIRE_EXPECT_REV` is enabled - the existing `learn()` call sites are unchanged, exactly like the state doors.
 
 ### Cross-process checked-write lock
 
@@ -93,9 +97,11 @@ If the process dies inside the checked-write body, the next recovery pass resolv
 
 Recovery runs automatically at the start of the next checked `learn()` for the same document (inside its checked-write lock), and explicitly through `memory.recover()` or `vant memory recover [--json]`. Each pending intent is resolved under its document's checked-write lock; an intent whose lock is held by a live writer is skipped (`skipped` in the report), never entered. A corrupt intent is reported in `errors` and does not stop recovery of other rows; the CLI exits 1 when any error is reported and 0 otherwise. The intent is tombstoned only after the recovery action succeeds, and both directions are idempotent, so a failed clear is retried safely.
 
+`memory.recover({ allBrains: true })` and `vant memory recover --all [--json]` scan every brain returned by the brain registry (`brain.listBrains()`, resolved deterministically and sorted by name) in one pass. The report adds a `brains` array with one `{ name, scanned, completed, rolledBack, skipped, errors }` row per brain, labels each aggregate entry with its `brain`, and refuses with an error when the brain list exceeds 1000 entries instead of silently skipping any. The default `memory.recover()` remains single-brain and keeps its original report shape (no `brains` field).
+
 Still NOT covered, and why:
 
-1. **Simultaneous unchecked saves.** Merge-on-append narrows the window; it does not close it. Two processes that save the semantic store at the same instant can still interleave, and each reads the disk once. The honest claim is that a stale writer no longer drops a peer's row, not that the store is atomic. Writes with **no** `expectRev` also skip the checked-write lock and stay last-wins, so a concurrent unchecked write can still overwrite a checked write.
+1. **Simultaneous unchecked saves.** Merge-on-append narrows the window; it does not close it. Two processes that save the semantic store at the same instant can still interleave, and each reads the disk once. The honest claim is that a stale writer no longer drops a peer's row, not that the store is atomic. With `VANT_MEMORY_REQUIRE_EXPECT_REV` off, writes with **no** `expectRev` also skip the checked-write lock and stay last-wins, so a concurrent unchecked write can still overwrite a checked write; enabling the strict policy refuses those unchecked writes instead of running them.
 2. **Cross-host concurrency and filesystem scope.** The lock coordinates processes that share the same filesystem path. It relies on local O_EXCL/hard-link semantics and a shared wall clock for stale takeover; network filesystems (NFS and similar) with weaker lock or mtime semantics are not guaranteed, and there is no distributed lock across hosts.
 3. **A crash inside the checked-write body.** Process death between the revision reservation and the document write is now recovered from the write-ahead intent, but recovery needs a later pass (the next checked `learn()` for that key or `memory.recover()`), and it restores the prior revision row rather than prior document bytes: a torn document write that does not match `newDocHash` is rolled back at the revision layer, not repaired from a backup. Checked state/forget/resolveConflict writes are single row writes and carry no intent; the lock is still reclaimed by stale takeover after its window.
 
