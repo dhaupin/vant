@@ -107,7 +107,7 @@ async function main() {
             // persists into the current brain's config.json.
             const setRes = config.setConfig(key, value);
             if (setRes && setRes.error) {
-                console.log(theme.status.err('Set failed: ' + setRes.error));
+                console.log(theme.status.fail('Set failed: ' + setRes.error));
                 process.exit(1);
             }
             // (round-2 audit) Echo the value masked for secret keys — the
@@ -186,7 +186,7 @@ async function main() {
                 const egressKey = provider ? 'egress.' + provider : 'egress.mode';
                 const egressRes = config.setConfig(egressKey, choice);
                 if (egressRes && egressRes.error) {
-                    console.log(theme.status.err('Set failed: ' + egressRes.error));
+                    console.log(theme.status.fail('Set failed: ' + egressRes.error));
                     process.exit(1);
                 }
                 console.log(theme.status.ok('Set ' + egressKey + ' ' + choice + (egressRes.persisted ? ' (persisted to ' + egressRes.brain + ')' : ' (runtime only)')));
