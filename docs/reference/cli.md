@@ -9,7 +9,7 @@ nav_order: 111
 
 # CLI Reference
 
-Every user-facing `vant` command. Signatures were verified against the command implementations in `bin/` for this release. Commands accept `-h` or `--help` unless noted: the inline built-ins `learn`, `remember`, `address`, and `locate` treat `--help` as data, and the inline `all` and `distributed` handlers ignore it.
+Every user-facing `vant` command. Signatures were verified against the command implementations in `bin/` for this release. Every command accepts `-h` or `--help` unless noted otherwise.
 
 Core commands live in `bin/vant.js`. Everything else is `bin/<command>.js`, dispatched by the main entrypoint.
 
@@ -133,6 +133,10 @@ The unified memory surface: key-value state, documents, geometric addressing. Se
 | Command | Description |
 |---------|-------------|
 | `vant memory` | Full memory CLI (state, learn, query, address, locate) |
+| `vant learn` | Inline shortcut: store a durable document (`<key> [content] [--ttl <ms>]`) |
+| `vant remember` | Inline shortcut: store a TTL state value, or recall it when content is omitted (`<key> [content] [--ttl <ms>]`) |
+| `vant address` | Inline shortcut: store data at a geometric address and print its barcode |
+| `vant locate` | Inline shortcut: retrieve data stored at a geometric barcode |
 | `vant search` | Search the brain corpus (basic, rag, hybrid, hyde) |
 | `vant rerank` | Rerank and compress brain memories for LLM context |
 | `vant embed` | Embedding provider management |
@@ -331,7 +335,7 @@ vant config set mcp.apiKey "your-secret-key"   # or: export VANT_AUTH_KEY=...
 | `vant mirror` | Replicate storage to mirror paths and verify drift |
 | `vant s3` | S3-compatible remote storage (S3, R2, MinIO, B2) |
 | `vant backup` | Brain backup and restore (`create`, `restore`, `list`, `validate`, `info`, `schedule`) |
-| `vant horcrux` | Backup/restore brain to images |
+| `vant horcrux` | Backup/restore brain to images; `verify`/`drift`/`drill` check stones and rehearse restores |
 | `vant resume` | The resume contract: what to read first, what to re-derive |
 | `vant transform` | Data gather and horcrux packaging |
 | `vant compress` | Entropy encoder for brain files (.vpatch) |
@@ -519,7 +523,7 @@ TELEGRAM_BOT_TOKEN=xxx vant bot   # polling bot
 | `vant sandbox` | Sandbox status and counters (`status`/`list` are real; `create`/`destroy`/`info` are placeholder output) |
 | `vant vaf` | Input validation checks (`validate`, `check`, `audit`, `rules`, `blocked` to list live brute-force blocks with their wait and reason, and `unblock <ip>` to lift one) |
 | `vant sudo` | Privilege elevation and metrics |
-| `vant secret` | List, get, and clear per-process secret types and their env vars |
+| `vant secret` | List, get, info, and clear per-process secret types and their env vars (`set` refuses because the store is per-process memory only; `clear` drops this process's cache) |
 | `vant encrypt` | Generate IDs, hash data, and encrypt or decrypt argument text |
 | `vant rls` | Row-level security context |
 | `vant security` | Security utilities: `audit` runs the lib self-test suite (rc 1 if any test fails), `report` prints layer/capability status; `scan` is REFUSED - lib/security.js has no filesystem scanner |
@@ -600,8 +604,8 @@ vant conform --verify evidence.zip
 | `vant update` | Check for new releases (any non-help argument is usage 2) |
 | `vant bump` | Bump version, commit the change, and tag a release |
 | `vant rate` | Local QoS rate limiter (status, reset clientId; alias s sees status) |
-| `vant docs` | Stamp the package version into docs frontmatter (`build`, default) or serve docs locally with docsify (`serve`) |
-| `vant docs-build` | Stamp the package version into docs frontmatter; `--commit` commits the stamp (the site builds in CI) |
+| `vant docs` | Stamp the package version into the frontmatter of 8 core docs pages (`build`, default) or serve docs locally with docsify (`serve`) |
+| `vant docs-build` | Stamp the package version into the frontmatter of 8 core docs pages; `--commit` commits the stamp (the site builds in CI) |
 | `vant summary` | Show session memory, state, and stats |
 | `vant changelog` | View recent changes |
 | `vant system` | System diagnostics and layer status |

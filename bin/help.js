@@ -21,7 +21,7 @@ const COMMANDS = {
         detail: 'memory, sync --status, governance, forum, encrypt, horcrux, universe,\nescrow and config, each in a fresh process. All green = the install works.'
     },
     doctor: {
-        desc: 'Hardening self-check - 11 checks, unknown is not a pass',
+        desc: 'Hardening self-check - 13 checks, unknown is not a pass',
         usage: 'vant doctor --security [--json]',
         detail: 'Exit 0 = ok or warn, 1 = fail, 2 = unknown (a check could not\nread its input), 3 = usage. See: docs/operations/doctor-security'
     },
@@ -36,7 +36,8 @@ const COMMANDS = {
     },
     health: {
         desc: 'System diagnostics and model check',
-        usage: 'vant health [--json] [--sweep]'
+        usage: 'vant health [--json] [--sweep] [--strict] [-q|--quiet]',
+        detail: 'Exit 0 when every check is ok or warn; --strict treats warn as fatal.\nSee: vant health --help'
     },
     load: {
         desc: 'Load brain files (md, json, yaml, yml, txt)',
@@ -356,17 +357,17 @@ See: vant node --help`
     },
     vaf: {
         desc: 'Input validation (vaf)',
-        usage: 'vant vaf validate <input> | check <input> | audit | rules',
-        detail: 'Input validation.\nSee: vant vaf --help'
+        usage: 'vant vaf validate <input> | check <input> | audit | rules | blocked | unblock <ip>',
+        detail: 'Input validation and blocked-IP management.\nSee: vant vaf --help'
     },
     error: {
         desc: 'Error code lookup and stats',
-        usage: 'vant error list|code <code>|explain <code>',
-        detail: 'Error utilities.\nSee: vant error --help'
+        usage: 'vant error list|code <code>|explain <code>|stats|recent',
+        detail: 'List error codes, look one up, explain it, or show stats and recent errors.\nSee: vant error --help'
     },
     event: {
         desc: 'Event emitter system',
-        usage: 'vant event emit|listen|list|history',
+        usage: 'vant event emit|listen|list|history|clear',
         detail: 'Event system.\nSee: vant event --help'
     },
     
@@ -420,7 +421,7 @@ See: vant node --help`
     // Brain / Memory
     brain: {
         desc: 'Brain source mode switching and active-brain management',
-        usage: 'vant brain mode|modes|pipeline|current|import|adopt|set|get',
+        usage: 'vant brain mode|modes|pipeline|current|list|stack|push|pop|switch|load|merge|geo|size|compact|restore|archives|import|imports|adopt|delete',
         detail: `Switch brain source (dual|public|private|remote).
   mode             Show current mode
   mode <mode>      Set mode (dual|public|private|remote)
@@ -484,8 +485,8 @@ See: vant geometry --help`,
     },
     horcrux: {
         desc: 'Backup/restore brain to images',
-        usage: 'vant horcrux inspect|restore|create|refresh|verify|drift',
-        detail: 'Encrypted brain-in-an-image backup and restore.\nSee: docs/reference/cli'
+        usage: 'vant horcrux inspect|restore|create|refresh|verify|drift|drill',
+        detail: 'Encrypted brain-in-an-image backup, restore, and drill checks.\nSee: docs/reference/cli'
     },
     resume: {
         desc: 'The resume contract',
@@ -526,7 +527,7 @@ See: vant geometry --help`,
     // Additional missing
     agents: {
         desc: 'Agent management',
-        usage: 'vant agents list|spawn',
+        usage: 'vant agents list|spawn|kill|info|status|prune',
         detail: 'Manage agents.\nSee: vant agents --help'
     },
     auth: {
@@ -638,9 +639,34 @@ code. See: vant headless --help (tracked: per-identity H1 in #185)`
         detail: 'Lazy-hydrating islands boot.\nSee: vant islands-boot --help'
     },
     "docs-build": {
-        desc: 'Stamp the package version into docs frontmatter',
+        desc: 'Stamp the package version into 8 core docs pages',
         usage: 'vant docs-build [--commit]',
-        detail: 'Updates docs frontmatter only; --commit commits the stamp. The site builds in CI.\nSee: vant docs-build --help'
+        detail: 'Updates the version in 8 core docs pages; --commit commits the stamp. The site builds in CI.\nSee: vant docs-build --help'
+    },
+    version: {
+        desc: 'Show the Vant version',
+        usage: 'vant version',
+        detail: '-v and --version are aliases.\nSee: vant version --help'
+    },
+    learn: {
+        desc: 'Store a durable document in the learned memory store',
+        usage: 'vant learn <key> [content] [--ttl milliseconds]',
+        detail: 'See: vant learn --help'
+    },
+    remember: {
+        desc: 'Store a TTL state value, or recall it without content',
+        usage: 'vant remember <key> [content] [--ttl milliseconds]',
+        detail: 'See: vant remember --help'
+    },
+    address: {
+        desc: 'Store data at a geometric address and print its barcode',
+        usage: 'vant address <data>',
+        detail: 'See: vant address --help'
+    },
+    locate: {
+        desc: 'Retrieve the data stored at a geometric barcode',
+        usage: 'vant locate <barcode>',
+        detail: 'See: vant locate --help'
     },
     "build-test": {
         desc: 'Build test',
@@ -694,9 +720,9 @@ See: vant spawn --help`
         detail: 'Pipeline runtime ops.\nSee: vant runop --help'
     },
     secret: {
-        desc: 'Secret lookup (env-backed; set/clear are cache-only)',
-        usage: 'vant secret list|get <type>|info <type>|clear <type> [--all]',
-        detail: 'Manage secrets.\nSee: vant secret --help'
+        desc: 'Secret lookup (env-backed; set refuses, clear is cache-only)',
+        usage: 'vant secret list|get <type>|set <type> <value>|info <type>|clear <type> [--all]',
+        detail: 'set is refused (the store is per-process memory only); clear drops this process\'s cache only.\nSee: vant secret --help'
     },
     sudo: {
         desc: 'Scoped privilege elevation',

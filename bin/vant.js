@@ -12,7 +12,7 @@ const version = require('../lib/version');
  *   vant start --distributed - Start as distributed agent node
  *   vant sync         - Pull/push brain from/to GitHub
  *   vant health       - System diagnostics and model check
- *   vant load         - Load brain files (md, json, yaml, ini, txt)
+ *   vant load         - Load brain files (md, json, yaml, yml, txt)
  *   vant run          - Quickstart stub (use start or node)
  *   vant test         - Run build tests
  *   vant changelog    - View recent changes
@@ -484,6 +484,13 @@ function _learnPreflight() {
 
 // Handle learn/remember commands directly
 if (cmd === 'learn' || cmd === 'remember') {
+    if (args[1] === '-h' || args[1] === '--help') {
+        console.log(`Usage: vant ${cmd} <key> [content] [--ttl milliseconds]`);
+        console.log(cmd === 'learn'
+            ? 'Store a durable document in the learned memory store.'
+            : 'Store a TTL state value, or recall it when content is omitted.');
+        process.exit(0);
+    }
     const vant = require('../lib/vant');
     
     // Parse args: extract --ttl first, rest is key + content
@@ -573,6 +580,13 @@ if (cmd === 'learn' || cmd === 'remember') {
 
 // Handle address/locate commands
 if (cmd === 'address' || cmd === 'locate') {
+    if (args[1] === '-h' || args[1] === '--help') {
+        console.log(`Usage: vant ${cmd} <${cmd === 'address' ? 'data' : 'barcode'}>`);
+        console.log(cmd === 'address'
+            ? 'Store data at a geometric address and print its barcode.'
+            : 'Retrieve the data stored at a geometric barcode.');
+        process.exit(0);
+    }
     const vant = require('../lib/vant');
     
     let data = args.slice(1).join(' ');
@@ -619,7 +633,7 @@ Start here:
   vant init         First five minutes: config.ini, .env, operator grant, cheatsheet
                     (--yes for agents; a piped stdin runs those defaults too)
   vant qc           First-user battery: 9 end-to-end round-trips, all green = ready
-  vant doctor       Hardening self-check: 11 checks, unknown is not a pass (--security, --json)
+  vant doctor       Hardening self-check: 13 checks, unknown is not a pass (--security, --json)
   vant start        Startup: migrate, seed, then health (sync opt-in with --sync)
                     first run asks to seed a brain; --brain-name <x> names it,
                     --seed-starter seeds silently, --no-seed opts out
@@ -886,6 +900,10 @@ const script = Object.prototype.hasOwnProperty.call(COMMANDS, cmd) ? COMMANDS[cm
 if (!script) {
     // Built-in commands
     if (cmd === 'version' || cmd === '--version' || cmd === '-v') {
+        if (cmd === 'version' && (args[1] === '-h' || args[1] === '--help')) {
+            console.log('Usage: vant version\n\nShow the Vant version. -v and --version are aliases.');
+            process.exit(0);
+        }
         // Truthful --version contract (the verify-release ladder, vant#275):
         // stdout is EXACTLY the semver - no runtime hydration (the brain
         // load printed its fresh-install notices to stdout before the
@@ -896,6 +914,10 @@ if (!script) {
         process.exit(0);
     }
     if (cmd === 'distributed') {
+        if (args[1] === '-h' || args[1] === '--help') {
+            console.log('Usage: vant distributed\n\nStart as a distributed agent node (registry and consensus layers).');
+            process.exit(0);
+        }
         // Special handler
         distributed(process.argv.slice(3)).then(r => {
             console.log(r);
@@ -905,6 +927,10 @@ if (!script) {
             process.exit(1);
         });
     } else if (cmd === 'mcp' || cmd === 'api' || cmd === 'all' || cmd === 'headless') {
+        if (cmd === 'all' && (args[1] === '-h' || args[1] === '--help')) {
+            console.log('Usage: vant all\n\nLegacy combined server (MCP door plus the bare REST server). Prefer `vant headless`.');
+            process.exit(0);
+        }
         // A service on a throwaway brain has a throwaway identity. Guarded
         // BEFORE any child spawn; bin/mcp.js and bin/node.js guard themselves
         // for direct invocations.

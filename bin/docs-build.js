@@ -11,10 +11,12 @@ USAGE:
   vant docs-build --commit     # ...then git add -A + commit the stamp
 
 NOTES:
-  Version stamping covers the 8 frontmatter'd docs pages. The docs
-  SITE build itself is CI's pipeline: Jekyll renders, npm freestruct
-  runs over the output (docs/freestruct.config.yml), Pagefind indexes
-  (.github/workflows/docs.yml). This door does not build the site.
+  Version stamping updates the frontmatter version of 8 core docs pages:
+  index, install, quick-start, migration, cli, config, schema and
+  api-runtime. Other pages keep their own version. The docs SITE build
+  itself is CI's pipeline: Jekyll renders,
+  npm freestruct runs over the output (docs/freestruct.config.yml), Pagefind
+  indexes (.github/workflows/docs.yml). This door does not build the site.
 `);
     process.exit(0);
 }

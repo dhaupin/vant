@@ -17,7 +17,7 @@ const args = process.argv.slice(2);
 if (args[0] === '-h' || args[0] === '--help' || args[0] === 'help') {
     console.log('Usage: vant docs [build|serve]');
     console.log('');
-    console.log('  build   Stamp the package version into docs frontmatter (default)');
+    console.log('  build   Stamp the package version into the frontmatter of 8 core docs pages (default)');
     console.log('  serve   Serve docs locally with docsify (must be installed)');
     console.log('');
     console.log('The docs site builds in CI; build here runs vant docs-build.');
@@ -40,7 +40,7 @@ switch (command) {
     
   default:
     console.log('Usage: vant docs [build|serve]');
-    console.log('  build   Stamp the package version into docs frontmatter (default)');
+    console.log('  build   Stamp the package version into the frontmatter of 8 core docs pages (default)');
     console.log('  serve   Serve docs locally with docsify (must be installed)');
     process.exit(2);
 }

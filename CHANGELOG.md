@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.8.6] - product links everywhere and typed relay edge errors
 
+### Round 397: CLI help and error text match the commands they describe (T1019-DOCS-M7T2H)
+
+- `vant --help` and `vant help <verb>` now list the real verbs and flags: doctor's 13 checks, health's `--strict`/`--quiet`, vaf `blocked`/`unblock`, error `stats`/`recent`, event `clear`, brain's full verb set, horcrux `drill`, agents' full verbs, and secret's refused `set` versus cache-only `clear`; cards now exist for `version`, `learn`, `remember`, `address` and `locate`.
+- The inline built-ins `learn`, `remember`, `address`, `locate`, `version`, `distributed` and `all` answer `-h`/`--help` with usage and exit 0 instead of treating the flag as data or ignoring it.
+- `vant error explain <code>` falls back to `lib/error.js` door messages for known codes outside the small local map, so codes such as `GITHUB_AUTH` print a real description.
+- `vant boot --help` examples use SVG stones, `vant docs --help` and `vant docs-build --help` name the 8 stamped core docs pages, and headless startup points at MCP `POST /mcp/exec` instead of `/call`.
+- `scripts/verify-release.cjs` and the `.github/workflows/release.yml` header now describe the GH source-tarball check as a file-list match, not a byte-identical comparison.
+
+Pins: `tests/cli-help-gaps.test.js`, `tests/cli-refusal-census.test.js`, `tests/vant-error-status.test.js`, `tests/docs-code-followups-2.test.js`, `tests/release-verify.test.js`.
+
 ### Round 396: wave v11 adds remote TUF metadata fetch, audit-head migration, strict memory writes, ballot re-casting and signed brain history (T1194-VANT-Q0YNS through T1198-VANT-1FZZ5)
 
 - Dependency provenance: `VANT_DEPSTRUCT_TUF_MIRROR` (with optional `VANT_DEPSTRUCT_TUF_MIRROR_TIMEOUT_MS`) fetches timestamp/snapshot/targets metadata from an explicit HTTPS mirror under bounded size and time with redirect, credential, query-string, private-IP and loopback rules, verifies every role and chain binding against the pinned root and persisted version floor, and never takes or rotates the root from the mirror; local and mirror pins are mutually exclusive, and root rotation and publisher-signed provenance remain named residuals.

@@ -8,6 +8,7 @@
  *   vant event listen <event>        # Listen for event
  *   vant event list                  # List event types
  *   vant event history              # Show event history
+ *   vant event clear                 # Clear event history
  */
 
 // A token that starts with `-` is a FLAG, never a value (T1050):
@@ -68,7 +69,7 @@ async function run() {
             evt.clear();
             console.log('Event history cleared');
         } else {
-            console.log('Usage: vant event <command>');
+            console.log('Usage: vant event <emit|listen|list|history|clear>');
             process.exit(2);
         }
     } catch (e) {
