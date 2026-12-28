@@ -37,7 +37,9 @@ nobody set.
 `E_CLOCK_UNTRUSTED` names the decision, the size of the jump and the budget. The
 guard raises one `security:clock` row with code `CLOCK_SKEW_EXCEEDED` and the
 signed jump in milliseconds. A jump found by a decision is reported the same way
-as a jump found by a sample.
+as a jump found by a sample. The shared sampler's periodic timer emits
+`CLOCK_SAMPLE_FAILED` when a sample throws or a guard row is malformed, so a
+broken clock source is a visible refusal rather than a silent gap in the ledger.
 
 ## A stamp from the future
 

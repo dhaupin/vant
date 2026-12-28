@@ -13,7 +13,7 @@ nav_order: 74
 
 ## The problem
 
-Vant reads `Date.now()` in **1030 executed places across 146 modules** (measured on 2026-12-28; `node tests/clock.test.js` prints the live number). Wall time is correct for an absolute stamp and wrong for a duration, because a wall clock can move:
+Vant reads `Date.now()` in **975 executed places across 146 modules** (measured on 2026-12-28; `node tests/clock.test.js` prints the live number). Wall time is correct for an absolute stamp and wrong for a duration, because a wall clock can move:
 
 - an NTP correction steps it;
 - a suspended VM resumes with a stale clock;
@@ -79,9 +79,13 @@ Trust returns after `SETTLE_MS = 60_000` of **monotonic** time with no further j
 
 The event conforms to `vant.security-event/1` (`lib/security-event.js`) and is built through `create()`, so it is a closed, frozen, bounded row that `toJSONL()`/`fromJSONL()` round-trips (pin C6). It is deliberately **not** built through `fromBusEvent()`: that adapter would derive the code `SECURITY_EVENT_UNCLASSIFIED` from the payload, and a clock jump is exactly the row an aggregator must be able to count.
 
+`createSampler()` wraps the shared guard (or an injected guard) in a periodic sampler: an immediate baseline sample, then an unref'd timer every 1 s by default (bounded 1 ms to 60 s, injectable for tests). Healthy samples emit nothing. A trip emits one conforming `security:clock` row, deduplicated per untrusted episode and rate-limited to one row per 60 s of monotonic time; a thrown source or malformed verdict becomes one `CLOCK_SAMPLE_FAILED` row instead of escaping the timer. `start()`, `stop()` and the shared singleton (`startSharedSampler()` / `stopSharedSampler()`) are idempotent and leave no timer behind.
+
+`lib/event-wiring.js` owns the persistence side: `wire()` calls `startClockSampler()`, which listens for `security:clock` and writes the already-conforming row through `audit.log` (and emits it on the bus). `isWired('security:clock')` is true once wired, and `stopClockSampler()` detaches the shared sampler cleanly.
+
 ## The callers
 
-Nine modules ask the guard before answering a freshness question. Each decision names itself in the call, so a refusal names the check that refused.
+Nine modules ask the guard before answering a freshness question. All nine now compute their live durations with monotonic deadlines and ask the guard for the freshness decision; persisted row stamps stay wall time. Each decision names itself in the call, so a refusal names the check that refused.
 
 | Module | Decision that asks the guard |
 |---|---|
@@ -119,23 +123,25 @@ The 5s budget and the 60s settle are the only two constants; both are in `lib/cl
 
 Measured on 2026-12-28, executed `Date.now()` calls outside `lib/vendor` (comments and prose are not counted):
 
-**1030 sites in 146 modules.** The worst offenders:
+**975 sites in 146 modules.** The worst offenders:
 
 | Module | Sites | Why it is not a defect by itself |
 |---|---|---|
-| `lib/escrow.js` | 69 | mostly `timestamp:` on bus events and store rows (wall stamps - correct) |
+| `lib/escrow.js` | 63 | wall stamps and UTC day boundaries (live windows are monotonic) |
 | `lib/cron.js` | 35 | schedule arithmetic (wall by design) |
-| `lib/network.js` | 31 | retry/backoff bookkeeping and `isExpired()` |
 | `lib/brain.js` | 29 | row stamps |
-| `lib/api.js` | 29 | relays, ride nonce TTL |
 | `lib/teams.js` | 27 | row stamps |
 | `lib/audit.js` | 25 | ledger stamps (must stay wall) |
+| `lib/consensus.js` | 25 | vote windows and row stamps |
 | `lib/agents/work.js` | 24 | work-item timestamps |
-| `lib/consensus.js` | 22 | vote windows |
 | `lib/msg.js` | 22 | row stamps |
+| `lib/mcp.js` | 20 | row stamps and request timestamps |
 | `lib/lock.js` | 19 | stale-lock age (file mtime - wall by design, see below) |
-| `lib/sudo.js` | 19 | grant TTL expiry (the decision asks the guard) |
-| `lib/memory.js` | 20 | memory row TTL (the decision asks the guard) |
+| `lib/vaf.js` | 19 | persisted `until` wall stamps and Retry-After display |
+| `lib/network.js` | 18 | retry/backoff bookkeeping and wall stamps (expiry is monotonic) |
+| `lib/sudo.js` | 13 | grant wall stamps and audit rows (TTL deadline is monotonic) |
+| `lib/api.js` | 10 | relay and row stamps (ride nonce TTL is monotonic) |
+| `lib/memory.js` | 9 | persisted row stamps (TTL deadlines are monotonic) |
 | `lib/qos.js` | 0 | moved to `clock.nowMono()` for every duration in vant#810 - the census row is kept at zero so a new wall-clock duration shows up as a diff |
 
 Two families are **not** defects and should not be "fixed":
@@ -143,8 +149,8 @@ Two families are **not** defects and should not be "fixed":
 - **Row stamps.** A ledger row, an audit row, a bus payload's `timestamp:` is an absolute instant a human reads after a restart. Wall time is the right answer.
 - **File-age decisions.** `lib/lock.js` decides staleness from a lockfile's mtime, which is wall time on disk. A monotonic clock cannot answer a question about a file another process wrote. The grace window (`staleMs + graceMs`) is the existing mitigation.
 
-## What is still not wired
+## What remains
 
-- **No timer samples the shared guard.** `require('./lib/clock-guard').shared()` exists, but no subsystem calls `observe()` on it. Each caller module keeps its own guard, and its decision samples the clocks when it runs.
-- **No `security:clock` row reaches the ledger or event wiring.** The caller guards call `createGuard()` without an emitter. The row shape is built and pinned, but nothing subscribes it to `lib/event-wiring.js` or `lib/audit.js` yet.
-- **The other callers still compute ages in wall time.** `lib/qos.js` moved its windows, breaker timeouts and uptimes to `clock.nowMono()` (vant#810), so its guard is now defence in depth rather than the only protection. `sudo`, `api`, `escrow`, `persistent-grants`, `habitat`, `memory` and `network` still ask the guard and then use wall arithmetic; moving each to monotonic deadlines is the remaining work, and `lib/qos.js` is the shape to copy (a `_now()` helper, wall stamps only where a value must survive the process, and a clamped elapsed for a row loaded from disk).
+- **Caller-local guards still detect at decision time.** Each module keeps its own guard, so a decision after a jump refuses immediately even before a timer tick; the shared sampler records trips in the ledger within one sampling interval and is the only emitter.
+- **Cross-process and legacy rows fall back to wall expiry.** A monotonic origin cannot survive a process boundary, so persisted or foreign rows use their wall `expiresAt`/`expires_at` stamp (escrow and memory keep monotonic deadlines for rows minted in this process; loaded rows fall back). Audit/event timestamps and `lib/lock.js` file mtimes stay wall time by design.
+- **The opt-out census above is a baseline measure.** It counts every executed `Date.now()` call, including the wall stamps above; a duration left on wall arithmetic is a defect, not a census entry to preserve.

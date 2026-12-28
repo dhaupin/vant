@@ -101,7 +101,7 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canWrite` | gate.check | `bin/clean.js:34` | `require('../lib/gate').requireCapability('canWrite', { scope: 'clean-cli', operation: 'clean' });` |
 | `canWrite` | gate.check | `bin/compress.js:37` | `require('../lib/gate').requireCapability('canWrite', { scope: 'compress-cli', operation: 'compress' });` |
 | `canRead` | gate.check | `bin/health.js:77` | `function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'health-cli' }); }` |
-| `canWrite` | sandbox.method | `bin/init.js:494` | `if (!sandbox.canWrite() && !NON_INTERACTIVE) warn('sandbox: allowing-by-default this run — the persisted grant above fixes the NEXT process');` |
+| `canWrite` | sandbox.method | `bin/init.js:519` | `if (!sandbox.canWrite() && !NON_INTERACTIVE) warn('sandbox: allowing-by-default this run — the persisted grant above fixes the NEXT process');` |
 | `canRead` | gate.check | `bin/load.js:45` | `function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'load-cli' }); }` |
 | `canRead` | gate.check | `bin/lock.js:47` | `function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'lock-cli' }); }` |
 | `canWrite` | gate.check | `bin/lock.js:48` | `function _checkWrite() { require('../lib/gate').requireCapability('canWrite', { scope: 'lock-cli' }); }` |
@@ -121,7 +121,7 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canWrite` | gate.check | `bin/watch.js:44` | `function _checkWrite() { require('../lib/gate').requireCapability('canWrite', { scope: 'watch-cli' }); }` |
 | `canSpawn` | sandbox.can | `lib/agents/core.js:92` | `if (sb && typeof sb.can === 'function' && !sb.can('canSpawn')) {` |
 | `canRead` | gate.check | `lib/agents/internal.js:431` | `const capability = require('../gate').checkCapability('canRead', { scope: 'agents' });` |
-| `canWrite (write tools)` | mcp.classifier | `lib/api.js:752` | `capability = require('./mcp')._isMcpWriteMethod(r.tool) ? 'write' : 'read';` |
+| `canWrite (write tools)` | mcp.classifier | `lib/api.js:782` | `capability = require('./mcp')._isMcpWriteMethod(r.tool) ? 'write' : 'read';` |
 | `canWrite` | gate.check | `lib/audit.js:47` | `const verdict = require('./gate').checkCapability('canWrite', { scope: 'audit' });` |
 | `canRead` | gate.check | `lib/audit.js:60` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'audit' });` |
 | `canWrite` | gate.check | `lib/boot.js:592` | `const check = gate.checkCapability('canWrite', { scope: 'boot' }) \|\| {};` |
@@ -142,9 +142,9 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canRead` | gate.check | `lib/lineage.js:72` | `if (!gate.checkCapability('canRead', { scope: 'lineage' }).allowed) {` |
 | `canTrade` | module.gate | `lib/market.js:901` | `const capability = _checkCapability('canTrade');` |
 | `canWrite (write tools)` | mcp.classifier | `lib/mcp.js:7198` | `const isWrite = _isMcpWriteMethod(name);` |
-| `canWrite` | gate.check | `lib/memory.js:166` | `gate.requireCapability('canWrite', { scope: 'memory', operation: 'write' });` |
-| `canRead` | gate.check | `lib/memory.js:170` | `gate.requireCapability('canRead', { scope: 'memory', operation: 'read' });` |
-| `canNetwork` | sandbox.can | `lib/network.js:926` | `if (!system && sb && typeof sb.can === 'function' && !sb.can('canNetwork')) {` |
+| `canWrite` | gate.check | `lib/memory.js:184` | `gate.requireCapability('canWrite', { scope: 'memory', operation: 'write' });` |
+| `canRead` | gate.check | `lib/memory.js:188` | `gate.requireCapability('canRead', { scope: 'memory', operation: 'read' });` |
+| `canNetwork` | sandbox.can | `lib/network.js:963` | `if (!system && sb && typeof sb.can === 'function' && !sb.can('canNetwork')) {` |
 | `canWrite` | gate.check | `lib/node-registry.js:137` | `const verdict = gate.checkCapability('canWrite', { scope: 'node-registry' });` |
 | `canRead` | gate.check | `lib/onboard.js:102` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'onboard' });` |
 | `canWrite` | gate.check | `lib/prune.js:36` | `gate.requireCapability('canWrite', { scope: 'prune', operation: 'write' });` |

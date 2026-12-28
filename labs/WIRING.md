@@ -72,7 +72,7 @@
 
 ## 6. Known open husks
 
-- **#122–#144 husk series** — still open (tracked in TASKS; the mass-close was pending the spine landing — it has landed).
+- **#122–#144 husk series** — GitHub issues #122–#144 are closed; the shipped spine/state/geometry primitives are wired or tested (see §4–§5), with `lib/geometry/fold.js` and `lib/state/fold.js` the remaining documented ORPHANs per `labs/SKETCH-facet-layout.md`. The historical TASKS markers are preserved as written.
 - **#158 universe decision** — **RESOLVED (2026-10-08, owner):** keep the fixed default (cross-install determinism IS the #158 point — mesh is the whole point); `VANT_UNIVERSE_SEED` is the opt-in sharding lever; per-brain `universeSeed` config stays the durable override once something writes it. Nothing depreciates: all content-addressed layers (factHash, tree roots, delta ledgerHash, authority hashes) are universe-independent by construction; only PRF-derived addressing (region seedScope, cell addresses) moves with the constant, and the default never moves.
 
 ---
