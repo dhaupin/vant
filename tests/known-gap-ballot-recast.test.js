@@ -319,7 +319,7 @@ function parseJsonOutput(text) {
 
         const batch = await consensus.recastLegacyBallots({ topic: 'rc-refuse' });
         const batchCodes = batch.results.map((r) => r.code).sort();
-        ok('M6 filtered batch reports scanned 3, recasted 0, failed 3 with per-ballot reasons',
+        ok('M6 filtered batch reports scanned 3, recasted 0, and three per-ballot refusals',
             batch.scanned === 3 && batch.recasted === 0 && batch.failed === 3
             && batch.results.length === 3
             && batch.results.every((r) => r.recast === false)
