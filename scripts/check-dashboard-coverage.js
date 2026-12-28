@@ -33,6 +33,9 @@ const VALID_CLASSES = ['guided', 'explorer-only', 'cli-only'];
 
 function loadCatalog() {
     process.env.VANT_GATE_QUIET = process.env.VANT_GATE_QUIET || '1';
+    // (T1205-VANT-Z1KKV) Static catalog read, not a runtime sandbox: keep
+    // default-deny state hydration from refusing the tool registry scan.
+    if (process.env.VANT_GATE_STRICT === undefined) process.env.VANT_GATE_STRICT = '0';
     const mcp = require(path.join(ROOT, 'lib', 'mcp.js'));
     let tools;
     if (typeof mcp.listTools === 'function') {

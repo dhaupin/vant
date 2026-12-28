@@ -31,6 +31,9 @@
  * Run: node tests/audit-round10.test.js
  */
 
+// (T1205-VANT-Z1KKV) This suite pins the legacy untouched-stub advisory path.
+process.env.VANT_GATE_STRICT = process.env.VANT_GATE_STRICT ?? '0';
+
 const path = require('path');
 const cp = require('child_process');
 const ROOT = path.resolve(__dirname, '..');

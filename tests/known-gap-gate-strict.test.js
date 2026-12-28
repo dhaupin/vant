@@ -1,18 +1,21 @@
 #!/usr/bin/env node
 /**
- * Wave-v6 T1166-VANT-ZZ8VG pins for the sandbox standalone advisory and
- * VANT_GATE_STRICT opt-in.
+ * Wave-v6 T1166-VANT-ZZ8VG / wave-v13 T1205-VANT-Z1KKV pins for the sandbox
+ * standalone posture. Default is now strict; explicit 0/false is the legacy
+ * allow-with-advisory opt-out.
  *
- *   S1  genuinely absent sandbox: allows with ONE-TIME advisory (quiet unset)
- *   S2  genuinely absent sandbox: VANT_GATE_QUIET=1 suppresses the advisory
+ *   S1  genuinely absent sandbox: unset default denies typed, no advisory
+ *   S2  explicit VANT_GATE_STRICT=0 allows absent with ONE-TIME advisory;
+ *       VANT_GATE_QUIET=1 suppresses it
  *   S3  untouched stub: VANT_GATE_STRICT=1/true denies with a typed verdict,
  *       getSandbox() returns a refusing stand-in, requireCapability throws
- *   S4  default (unset/0/false) still allows with the advisory and a real
- *       getSandbox(); malformed values deny typed (fail closed), even with an
- *       explicitly configured allow sandbox
+ *   S4  default unset denies untouched stub; explicit 0/false allows with the
+ *       advisory and a real getSandbox(); malformed values deny typed (fail
+ *       closed), even with an explicitly configured allow sandbox
  *   S5  configured sandbox under strict mode still enforces its own verdicts
- *   S6  absent sandbox under strict mode denies typed; toggling strict off
- *       restores the documented allow
+ *   S6  absent sandbox: unset denies typed; explicit 0 restores the documented
+ *       allow; 1/true denies
+ *   S7  VANT_GATE_QUIET=1 suppresses the legacy untouched-stub advisory
  *
  * Every case runs in a child process with a fresh module registry.
  *
@@ -71,12 +74,13 @@ const ABSENT_LOADER = `
 `;
 
 (async () => {
-    console.log('known-gap gate strict posture (T1166-VANT-ZZ8VG)');
+    console.log('known-gap gate strict posture (T1166-VANT-ZZ8VG / T1205-VANT-Z1KKV)');
 
-    await test('S1: absent sandbox allows with one-time advisory', async () => {
+    await test('S1: absent sandbox denies typed by default and emits no advisory', async () => {
         const r = await runScript(`
             const warnings = [];
             console.warn = (...a) => warnings.push(a.join(' '));
+            delete process.env.VANT_GATE_STRICT;
             ${ABSENT_LOADER}
             const gate = require(${GATE});
             const first = gate.checkCapability('canWrite', { scope: 'kg' });
@@ -84,28 +88,48 @@ const ABSENT_LOADER = `
             console.log('RESULT ' + JSON.stringify({
                 first, second, warnings,
                 loadError: gate._sandboxLoadError(),
-                sandbox: gate.getSandbox()
+                sb: gate.getSandbox()
             }));
         `);
-        assert.strictEqual(r.first.allowed, true);
-        assert.strictEqual(r.second.allowed, true);
+        assert.strictEqual(r.first.allowed, false);
+        assert.strictEqual(r.first.code, 'GATE_SANDBOX_NOT_CONFIGURED');
+        assert.strictEqual(r.second.allowed, false);
         assert.strictEqual(r.loadError, null, 'absence must not be recorded as a load failure');
-        assert.strictEqual(r.sandbox, null, 'default absent getSandbox() stays null');
-        assert.strictEqual(r.warnings.length, 1, 'advisory must be one-time: ' + JSON.stringify(r.warnings));
-        assert.match(r.warnings[0], /Sandbox not configured; allowing by default/);
+        assert.strictEqual(r.sb && r.sb._sandboxUnavailable && r.sb._sandboxUnavailable.code, 'GATE_SANDBOX_NOT_CONFIGURED');
+        assert.deepStrictEqual(r.warnings, [], 'default denial must not warn');
     });
 
-    await test('S2: VANT_GATE_QUIET=1 suppresses the absent-sandbox advisory', async () => {
+    await test('S2: explicit 0 allows absent sandbox with one-time advisory (quiet suppresses)', async () => {
         const r = await runScript(`
+            const warnings = [];
+            console.warn = (...a) => warnings.push(a.join(' '));
+            ${ABSENT_LOADER}
+            const gate = require(${GATE});
+            const first = gate.checkCapability('canWrite', { scope: 'kg' });
+            const second = gate.checkCapability('canNetwork', { scope: 'kg' });
+            const sb = gate.getSandbox();
+            console.log('RESULT ' + JSON.stringify({
+                first, second, warnings, sandboxNull: sb === null,
+                loadError: gate._sandboxLoadError()
+            }));
+        `, { VANT_GATE_STRICT: '0' });
+        assert.strictEqual(r.first.allowed, true);
+        assert.strictEqual(r.second.allowed, true);
+        assert.strictEqual(r.sandboxNull, true, 'legacy absent getSandbox() stays null');
+        assert.strictEqual(r.loadError, null);
+        assert.strictEqual(r.warnings.length, 1, 'advisory must be one-time: ' + JSON.stringify(r.warnings));
+        assert.match(r.warnings[0], /Sandbox not configured; allowing by default/);
+
+        const quiet = await runScript(`
             const warnings = [];
             console.warn = (...a) => warnings.push(a.join(' '));
             ${ABSENT_LOADER}
             const gate = require(${GATE});
             const verdict = gate.checkCapability('canWrite', { scope: 'kg' });
             console.log('RESULT ' + JSON.stringify({ verdict, warnings }));
-        `, { VANT_GATE_QUIET: '1' });
-        assert.strictEqual(r.verdict.allowed, true);
-        assert.deepStrictEqual(r.warnings, []);
+        `, { VANT_GATE_STRICT: '0', VANT_GATE_QUIET: '1' });
+        assert.strictEqual(quiet.verdict.allowed, true);
+        assert.deepStrictEqual(quiet.warnings, []);
     });
 
     await test('S3: strict=1/true denies untouched stub typed and returns a refusing getSandbox()', async () => {
@@ -138,7 +162,7 @@ const ABSENT_LOADER = `
             assert.strictEqual(k.verdict.refused, true);
             assert.strictEqual(k.verdict.code, 'GATE_SANDBOX_NOT_CONFIGURED');
             assert.strictEqual(k.verdict.cause, 'VANT_GATE_STRICT');
-            assert.match(k.verdict.error, /VANT_GATE_STRICT requires an explicitly configured sandbox/);
+            assert.match(k.verdict.error, /default deny requires an explicitly configured sandbox/);
             assert.strictEqual(k.requireCode, 'CAPABILITY_NOT_ALLOWED');
             assert.strictEqual(k.sbCode, 'GATE_SANDBOX_NOT_CONFIGURED');
             assert.strictEqual(k.sbCan, false);
@@ -146,7 +170,7 @@ const ABSENT_LOADER = `
         assert.deepStrictEqual(r.warnings, [], 'strict denial must not emit the allow advisory');
     });
 
-    await test('S4: default/0/false allow and malformed values fail closed typed', async () => {
+    await test('S4: unset denies; explicit 0/false allow; malformed values fail closed typed', async () => {
         const r = await runScript(`
             const warnings = [];
             console.warn = (...a) => warnings.push(a.join(' '));
@@ -181,11 +205,13 @@ const ABSENT_LOADER = `
             }
             console.log('RESULT ' + JSON.stringify({ out, malformed, warnings }));
         `);
-        for (const key of ['undefined', '0', 'false', ' FALSE ']) {
-            assert.strictEqual(r.out[key].verdict.allowed, true, key + ' must leave default allow');
+        assert.strictEqual(r.out.undefined.verdict.allowed, false, 'unset must deny untouched stub');
+        assert.strictEqual(r.out.undefined.verdict.code, 'GATE_SANDBOX_NOT_CONFIGURED');
+        for (const key of ['0', 'false', ' FALSE ']) {
+            assert.strictEqual(r.out[key].verdict.allowed, true, key + ' must allow under legacy opt-out');
             assert.strictEqual(r.out[key].sbReal, true, key + ' must expose the real sandbox');
         }
-        assert.strictEqual(r.warnings.length, 1, 'disabled/default posture warns once: ' + JSON.stringify(r.warnings));
+        assert.strictEqual(r.warnings.length, 1, 'legacy opt-out warns once: ' + JSON.stringify(r.warnings));
         for (const key of ['"yes"', '"2"', '""', '"on"']) {
             const m = r.malformed[key];
             assert.strictEqual(m.allowed, false, key + ' must fail closed');
@@ -220,7 +246,7 @@ const ABSENT_LOADER = `
         assert.strictEqual(r.real, true);
     });
 
-    await test('S6: absent sandbox denies typed under strict and allows when strict is off', async () => {
+    await test('S6: absent sandbox denies by default and under strict; explicit 0 restores allow', async () => {
         const r = await runScript(`
             const warnings = [];
             console.warn = (...a) => warnings.push(a.join(' '));
@@ -230,30 +256,35 @@ const ABSENT_LOADER = `
             const normal = gate.checkCapability('canWrite', { scope: 'kg' });
             process.env.VANT_GATE_STRICT = '1';
             const strict = gate.checkCapability('canWrite', { scope: 'kg' });
-            const sb = gate.getSandbox();
+            const strictSb = gate.getSandbox();
+            process.env.VANT_GATE_STRICT = '0';
+            const legacy = gate.checkCapability('canWrite', { scope: 'kg' });
+            const legacySb = gate.getSandbox();
             console.log('RESULT ' + JSON.stringify({
-                normal, strict, warnings,
-                sbCode: sb && sb._sandboxUnavailable && sb._sandboxUnavailable.code,
-                sbCan: !!(sb && sb.can('canWrite'))
+                normal, strict, legacy, warnings,
+                strictSbCode: strictSb && strictSb._sandboxUnavailable && strictSb._sandboxUnavailable.code,
+                legacyNull: legacySb === null
             }));
         `);
-        assert.strictEqual(r.normal.allowed, true);
+        assert.strictEqual(r.normal.allowed, false);
+        assert.strictEqual(r.normal.code, 'GATE_SANDBOX_NOT_CONFIGURED');
         assert.strictEqual(r.strict.allowed, false);
         assert.strictEqual(r.strict.code, 'GATE_SANDBOX_NOT_CONFIGURED');
         assert.strictEqual(r.strict.cause, 'VANT_GATE_STRICT');
-        assert.strictEqual(r.sbCode, 'GATE_SANDBOX_NOT_CONFIGURED');
-        assert.strictEqual(r.sbCan, false);
-        assert.strictEqual(r.warnings.length, 1, 'normal posture still warns once');
+        assert.strictEqual(r.strictSbCode, 'GATE_SANDBOX_NOT_CONFIGURED');
+        assert.strictEqual(r.legacy.allowed, true);
+        assert.strictEqual(r.legacyNull, true);
+        assert.strictEqual(r.warnings.length, 1, 'legacy posture warns once');
     });
 
-    await test('S7: VANT_GATE_QUIET=1 suppresses the untouched-stub advisory', async () => {
+    await test('S7: VANT_GATE_QUIET=1 suppresses the legacy untouched-stub advisory', async () => {
         const r = await runScript(`
             const warnings = [];
             console.warn = (...a) => warnings.push(a.join(' '));
             const gate = require(${GATE});
             const verdict = gate.checkCapability('canWrite', { scope: 'kg' });
             console.log('RESULT ' + JSON.stringify({ verdict, warnings }));
-        `, { VANT_GATE_QUIET: '1' });
+        `, { VANT_GATE_STRICT: '0', VANT_GATE_QUIET: '1' });
         assert.strictEqual(r.verdict.allowed, true);
         assert.deepStrictEqual(r.warnings, []);
     });

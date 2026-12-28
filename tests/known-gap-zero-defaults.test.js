@@ -130,8 +130,8 @@ const ownedFiles = [
             ['lib/connectors/base.js', 'opts.runTimeout ?? opts.timeout ?? this._options.runTimeout'],
             ['lib/connectors/rust.js', 'options.timeout ?? 30000'],
             ['lib/connectors/sidecar.js', 'options.timeout ?? 30000'],
-            ['lib/network.js', "config.get('network.cacheTTL') ?? 60000"],
-            ['lib/network.js', "config.get('network.circuitTimeout') ?? 30000"],
+            ['lib/network.js', "read('network.cacheTTL', null) ?? _NETWORK_CONFIG_DEFAULTS.CACHE_TTL"],
+            ['lib/network.js', "read('network.circuitTimeout', null) ?? _NETWORK_CONFIG_DEFAULTS.CIRCUIT_TIMEOUT"],
             ['lib/node-registry.js', 'filters.timeout ?? 30000'],
             ['lib/shell.js', 'timeout ?? DEFAULT_TIMEOUT']
         ];

@@ -53,6 +53,11 @@ const ROOT = path.resolve(__dirname, '..');
 
 const SCRATCH_BRAIN = require('./scratch-brain').scratchBrain('r631prov' + Date.now().toString(36));
 process.env.VANT_BRAIN = SCRATCH_BRAIN;
+// This suite grades model provenance, not the standalone gate posture.
+process.env.VANT_GATE_STRICT = '0';
+// Legacy self-attested caller/declaration coverage below opts out explicitly;
+// the default strict policy is graded by known-gap-model-default-strict.test.js.
+process.env.VANT_MODEL_GATEWAY_REQUIRED = '0';
 
 const audit = require(path.join(ROOT, 'lib', 'audit'));
 const provenance = require(path.join(ROOT, 'lib', 'model-provenance'));
@@ -96,6 +101,7 @@ function cli(argv, opts = {}) {
         VANT_BRAIN_QUIET: '1'
     });
     for (const k of ['VANT_MODEL_PROVIDER', 'VANT_MODEL', 'VANT_MODEL_VERSION', 'VANT_PROMPT_TEMPLATE_ID', 'VANT_MODEL_GATEWAY_REQUIRED']) delete env[k];
+    env.VANT_MODEL_GATEWAY_REQUIRED = '0';
     if (opts.env) Object.assign(env, opts.env);
     const r = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'vant.js')].concat(argv), {
         cwd: opts.cwd || ROOT,

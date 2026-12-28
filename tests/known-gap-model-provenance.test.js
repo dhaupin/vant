@@ -42,7 +42,7 @@
  *   G19 malformed public-key config and hostile Ed25519 signatures/keys fail
  *       closed typed or answer false, never throw
  *   G20 VANT_MODEL_GATEWAY_REQUIRED requires responseSha256 for both HMAC and
- *       Ed25519 gateway attestations while default policy keeps legacy untied
+ *       Ed25519 gateway attestations while explicit legacy opt-out keeps untied
  *   G21 provider-signed responses verify Ed25519 bytes with mandatory
  *       responseSha256 and pinned VANT_MODEL_PROVIDER_PUBLIC_KEYS
  *   G22 provider key rotation, kid pinning, wrong keys and malformed keyrings
@@ -200,6 +200,10 @@ function expectInvalid(fn, label) {
 }
 
 clearEnv();
+// This suite grades model provenance, not the standalone gate posture.
+process.env.VANT_GATE_STRICT = '0';
+// Keep the legacy assertions below explicit: unset is now strict by default.
+process.env.VANT_MODEL_GATEWAY_REQUIRED = '0';
 process.env.VANT_MODEL_GATEWAY_KEY = GW_KEY;
 process.env.VANT_MODEL_GATEWAY_KID = 'gw-1';
 
@@ -449,6 +453,8 @@ pin('G13 VANT_MODEL_GATEWAY_REQUIRED refuses self-attested provenance and malfor
         delete process.env[k];
     }
     try {
+        delete process.env.VANT_MODEL_GATEWAY_REQUIRED;
+        expectInvalid(() => provenance.normalize({ provider: 'anthropic', model: 'claude-sonnet-4-5', modelVersion: '2025-09-29' }), 'caller under unset default strict policy');
         process.env.VANT_MODEL_GATEWAY_REQUIRED = '1';
         expectInvalid(() => provenance.normalize({ provider: 'anthropic', model: 'claude-sonnet-4-5', modelVersion: '2025-09-29' }), 'caller under strict policy');
         expectInvalid(() => provenance.normalize({ provider: 'anthropic', model: 'm', source: 'declared' }), 'declared under strict policy');
@@ -482,7 +488,7 @@ pin('G13 VANT_MODEL_GATEWAY_REQUIRED refuses self-attested provenance and malfor
         expectInvalid(() => provenance.normalize({ provider: 'anthropic', model: 'm' }), 'case-insensitive strict true');
         assert.strictEqual(provenance.normalize(gw).attested, true, 'strict true refused a valid gateway provenance');
     } finally {
-        delete process.env.VANT_MODEL_GATEWAY_REQUIRED;
+        process.env.VANT_MODEL_GATEWAY_REQUIRED = '0';
         for (const k of declaredKeys) {
             if (savedDeclared[k] === undefined) delete process.env[k]; else process.env[k] = savedDeclared[k];
         }
@@ -554,7 +560,7 @@ pin('G16 response-bound gateway evidence rides rows and pin metadata without dri
         assert.strictEqual(provenance.normalize(bound).responseSha256, digestA,
             'strict gateway policy refused a valid response-bound attestation');
     } finally {
-        delete process.env.VANT_MODEL_GATEWAY_REQUIRED;
+        process.env.VANT_MODEL_GATEWAY_REQUIRED = '0';
     }
 });
 
@@ -708,7 +714,7 @@ pin('G20 strict policy requires response binding for HMAC and Ed25519 gateway at
         assert.strictEqual(provenance.verifyAttestation(hmacBound), true, 'strict verify refused bound HMAC');
         assert.strictEqual(provenance.verifyAttestation(edBound), true, 'strict verify refused bound Ed25519');
     } finally {
-        delete process.env.VANT_MODEL_GATEWAY_REQUIRED;
+        process.env.VANT_MODEL_GATEWAY_REQUIRED = '0';
         delete process.env.VANT_MODEL_GATEWAY_PUBLIC_KEYS;
         process.env.VANT_MODEL_GATEWAY_KID = 'gw-1';
     }
@@ -850,12 +856,12 @@ pin('G23 tampered/missing provider response binding, bad keys and strict policy 
             expectInvalid(() => provenance.normalize(noResponse), 'untied provider under strict policy');
             assert.strictEqual(provenance.verifyAttestation(noResponse), false);
         } finally {
-            delete process.env.VANT_MODEL_GATEWAY_REQUIRED;
+            process.env.VANT_MODEL_GATEWAY_REQUIRED = '0';
         }
     } finally {
         delete process.env.VANT_MODEL_PROVIDER_PUBLIC_KEYS;
         delete process.env.VANT_MODEL_PROVIDER_KID;
-        delete process.env.VANT_MODEL_GATEWAY_REQUIRED;
+        process.env.VANT_MODEL_GATEWAY_REQUIRED = '0';
     }
 });
 
@@ -961,7 +967,7 @@ pin('G25 signing helpers emit response-bound provider and gateway attestations t
         assert.strictEqual(provenance.normalize(hmacSigned).attested, true, 'HMAC gateway helper row did not normalize attested');
         process.env.VANT_MODEL_GATEWAY_REQUIRED = '1';
         assert.strictEqual(provenance.normalize(hmacSigned).attested, true, 'strict policy refused signed response-bound HMAC row');
-        delete process.env.VANT_MODEL_GATEWAY_REQUIRED;
+        process.env.VANT_MODEL_GATEWAY_REQUIRED = '0';
         delete process.env.VANT_MODEL_GATEWAY_KEY;
         delete process.env.VANT_MODEL_GATEWAY_KID;
 
@@ -972,7 +978,7 @@ pin('G25 signing helpers emit response-bound provider and gateway attestations t
         assert.strictEqual(provenance.verifyAttestation(edSigned), true, 'Ed25519 gateway helper did not verify');
         process.env.VANT_MODEL_GATEWAY_REQUIRED = '1';
         assert.strictEqual(provenance.normalize(edSigned).attested, true, 'strict policy refused signed response-bound gateway row');
-        delete process.env.VANT_MODEL_GATEWAY_REQUIRED;
+        process.env.VANT_MODEL_GATEWAY_REQUIRED = '0';
 
         expectInvalid(() => provenance.signGatewayResponse(Object.assign({ response }, GW_BASE), {}), 'gateway missing signing material');
         expectInvalid(() => provenance.signGatewayResponse(Object.assign({ response }, GW_BASE), { secret: GW_KEY, privateKey: ED_KEYS['ed-1'].privateKey }), 'gateway both signing materials');
@@ -1028,7 +1034,7 @@ pin('G26 vant model sign emits verified JSON rows and refuses bad args/files/key
         process.env.VANT_MODEL_GATEWAY_KEY = GW_KEY;
         process.env.VANT_MODEL_GATEWAY_REQUIRED = '1';
         assert.strictEqual(provenance.normalize(grow).attested, true, 'strict policy refused CLI gateway row');
-        delete process.env.VANT_MODEL_GATEWAY_REQUIRED;
+        process.env.VANT_MODEL_GATEWAY_REQUIRED = '0';
 
         const unknown = cliSign(baseArgs.concat(['--key-file', keyFile, '--bogus', 'x']));
         assert.strictEqual(unknown.status, 2, 'unknown flag exited ' + unknown.status);

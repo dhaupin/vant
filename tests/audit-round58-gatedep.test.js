@@ -1,17 +1,20 @@
 /**
  * Round 58 - a broken sandbox module is not an absent one.
  *
- * gate.checkCapability's documented posture allows when there is NO sandbox in
- * the process (standalone usage). _getSandboxMod swallowed every require
- * failure, so a sandbox that was present but unusable (missing transitive
- * dependency, syntax error, partial build) took the same branch: the capability
- * gate answered "allowed" because it could not ask.
+ * gate.checkCapability's standalone posture is deny by default (T1205),
+ * while explicit VANT_GATE_STRICT=0 restores the legacy allow-with-advisory.
+ * _getSandboxMod swallowed every require failure, so a sandbox that was
+ * present but unusable (missing transitive dependency, syntax error, partial
+ * build) took the same branch: the capability gate answered "allowed" because
+ * it could not ask.
  *
  * Pins:
- *   G1  absent sandbox module -> allowed (documented standalone posture)
+ *   G1  absent sandbox module -> denied typed by default (GATE_SANDBOX_NOT_CONFIGURED)
+ *   G1b control: explicit VANT_GATE_STRICT=0 restores the legacy absent allow
  *   G2  sandbox present but missing a transitive dep -> REFUSED, named
  *   G3  sandbox throwing a syntax error -> REFUSED, named
- *   G4  control: an untouched stub passed explicitly still allows
+ *   G4  untouched stub passed explicitly -> denied typed by default
+ *   G4b control: explicit VANT_GATE_STRICT=0 restores the legacy stub allow
  *   G5  control: an explicitly configured sandbox still decides as before
  *
  * Run: node tests/audit-round58-gatedep.test.js
@@ -26,6 +29,7 @@ const ROOT = path.resolve(__dirname, '..');
 const GATE_PATH = path.join(ROOT, 'lib', 'gate.js');
 
 process.env.VANT_GATE_QUIET = '1';
+delete process.env.VANT_GATE_STRICT;
 
 // Load the real module first: the controls need its Sandbox class, and this
 // also proves the normal (working) load path is unaffected below.
@@ -79,15 +83,28 @@ function moduleNotFound(moduleName) {
 
 console.log('\n=== round 58 gate dependency: broken is not absent ===\n');
 
-check('G1 control: an absent sandbox module allows (standalone posture)', () => {
+check('G1 an absent sandbox module is denied by default (standalone posture)', () => {
     withBrokenSandbox(() => moduleNotFound('./sandbox'), (gate) => {
         const verdict = gate.checkCapability('canWrite', { scope: 't' });
-        assert(verdict.allowed === true, 'an absent sandbox must keep the documented allow: ' + JSON.stringify(verdict));
+        assert(verdict.allowed === false, 'an absent sandbox must deny by default: ' + JSON.stringify(verdict));
+        assert(verdict.code === 'GATE_SANDBOX_NOT_CONFIGURED', 'wrong refusal code: ' + JSON.stringify(verdict));
         // The seam is new with this round; absent must never be recorded on it.
         if (typeof gate._sandboxLoadError === 'function') {
             assert(gate._sandboxLoadError() === null, 'absence must not be recorded as a load failure: ' + JSON.stringify(gate._sandboxLoadError()));
         }
     });
+});
+
+check('G1b explicit VANT_GATE_STRICT=0 restores the legacy absent-sandbox allow', () => {
+    process.env.VANT_GATE_STRICT = '0';
+    try {
+        withBrokenSandbox(() => moduleNotFound('./sandbox'), (gate) => {
+            const verdict = gate.checkCapability('canWrite', { scope: 't' });
+            assert(verdict.allowed === true, 'legacy opt-out must allow an absent sandbox: ' + JSON.stringify(verdict));
+        });
+    } finally {
+        delete process.env.VANT_GATE_STRICT;
+    }
 });
 
 check('G2 a missing transitive dependency refuses instead of allowing', () => {
@@ -111,12 +128,26 @@ check('G3 a sandbox that throws a syntax error refuses instead of allowing', () 
     });
 });
 
-check('G4 control: an untouched stub passed explicitly still allows', () => {
+check('G4 an untouched stub passed explicitly is denied by default', () => {
     delete require.cache[GATE_PATH];
     const gate = require(GATE_PATH);
     const stub = new realSandbox.Sandbox();
     const verdict = gate.checkCapability('canWrite', { scope: 't', sandbox: stub });
-    assert(verdict.allowed === true, 'the untouched stub must still allow: ' + JSON.stringify(verdict));
+    assert(verdict.allowed === false, 'the untouched stub must deny by default: ' + JSON.stringify(verdict));
+    assert(verdict.code === 'GATE_SANDBOX_NOT_CONFIGURED', 'wrong refusal code: ' + JSON.stringify(verdict));
+});
+
+check('G4b explicit VANT_GATE_STRICT=0 restores the legacy untouched-stub allow', () => {
+    process.env.VANT_GATE_STRICT = '0';
+    try {
+        delete require.cache[GATE_PATH];
+        const gate = require(GATE_PATH);
+        const stub = new realSandbox.Sandbox();
+        const verdict = gate.checkCapability('canWrite', { scope: 't', sandbox: stub });
+        assert(verdict.allowed === true, 'the legacy opt-out must allow the untouched stub: ' + JSON.stringify(verdict));
+    } finally {
+        delete process.env.VANT_GATE_STRICT;
+    }
 });
 
 check('G5 control: an explicitly configured sandbox still decides', () => {

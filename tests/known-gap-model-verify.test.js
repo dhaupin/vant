@@ -39,6 +39,8 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
+// This suite grades model provenance, not the standalone gate posture.
+process.env.VANT_GATE_STRICT = '0';
 const SCRATCH_BRAIN = require('./scratch-brain').scratchBrain('t1204verify' + Date.now().toString(36));
 
 const provenance = require(path.join(ROOT, 'lib', 'model-provenance'));
@@ -372,8 +374,9 @@ try {
     });
 
     pin('V7 unbound legacy rows refuse in response mode, and strict policy verifies bound rows', () => {
-        expectRefusal(cliVerify(['--response-file', responseFile, '--attestation-file', legacyUnboundFile, '--json'], gatewayHmacEnv),
-            'unbound legacy default policy', 'unbound');
+        expectRefusal(cliVerify(['--response-file', responseFile, '--attestation-file', legacyUnboundFile, '--json'], Object.assign({}, gatewayHmacEnv, {
+            VANT_MODEL_GATEWAY_REQUIRED: '0'
+        })), 'unbound legacy opt-out policy', 'unbound');
         expectRefusal(cliVerify(['--response-file', responseFile, '--attestation-file', legacyUnboundFile, '--json'], Object.assign({}, gatewayHmacEnv, {
             VANT_MODEL_GATEWAY_REQUIRED: '1'
         })), 'unbound legacy strict policy', 'refused');

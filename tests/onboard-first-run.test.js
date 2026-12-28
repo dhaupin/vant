@@ -132,7 +132,7 @@ test('the untouched-sandbox advisory prints once for the same message, twice for
     `;
     const r = spawnSync(process.execPath, ['-e', script], {
         cwd: ROOT, encoding: 'utf8', timeout: 60000,
-        env: { ...process.env, VANT_GATE_QUIET: '' }
+        env: { ...process.env, VANT_GATE_QUIET: '', VANT_GATE_STRICT: '0' }
     });
     assert(r.status === 0, `child exit ${r.status}: ${r.stderr}`);
     const lines = JSON.parse((r.stdout || '').trim().split('\n').pop());

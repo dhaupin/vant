@@ -18,6 +18,9 @@
  * Run: node tests/fresh-dir-routing.test.js
  */
 
+// (T1205-VANT-Z1KKV) This suite exercises legacy standalone library paths.
+process.env.VANT_GATE_STRICT = process.env.VANT_GATE_STRICT ?? '0';
+
 const { execFileSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');

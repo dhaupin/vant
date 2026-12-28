@@ -35,7 +35,7 @@ Scope: the four named gaps from round 85, closed in the same files, plus five mo
 | R86-8 | The security defaults are an inventory with a file and line per row, and the pin fails when a row no longer matches the code | #687 | fixed | 460db416 | `tests/security-defaults.test.js` D1 |
 | R86-9 | The data-flow map names every outbound call site, its destination, its data class and its opt-out | #688 | fixed | 460db416 | `tests/data-flow-map.test.js` |
 
-Accepted gap this round did not close: model provenance is self-attestation. Vant has no language-model call site, so the ledger proves who claimed which model and when, not what the provider served. The limit is stated in [Known Gaps](/vant/security/known-gaps) and in `docs/security/egress.md`; a field named `provenance` must not be read as proof of service.
+Accepted gap this round did not close: model provenance is self-attestation. Vant has no language-model call site, so the ledger proves who claimed which model and when, not what the provider served. Wave v13 later made strict provenance the default (caller/declared self-attestation is refused unless `VANT_MODEL_GATEWAY_REQUIRED=0`), while the remaining limit stays in `docs/security/egress.md`; a field named `provenance` must not be read as proof of service.
 
 ## Round 85 - 2026-12-12
 

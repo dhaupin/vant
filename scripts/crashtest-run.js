@@ -36,6 +36,11 @@ const { pathToFileURL } = require('url');
 
 const ROOT = path.resolve(__dirname, '..');
 
+// (T1205-VANT-Z1KKV) The harness copies and exercises standalone library
+// modules directly instead of booting a configured sandbox; keep its legacy
+// fixture posture unless the caller explicitly sets VANT_GATE_STRICT.
+if (process.env.VANT_GATE_STRICT === undefined) process.env.VANT_GATE_STRICT = '0';
+
 // (CI policy) the KNOWN-FINDING whitelist: honest EXPLOITED verdicts that
 // are documented, pinned findings — not regressions. Under
 // CRASHTEST_RUN_POLICY=strict the run exits 4 for any pack finding outside

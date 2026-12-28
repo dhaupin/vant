@@ -62,6 +62,9 @@
  * Run: node tests/audit-round13.test.js
  */
 
+// (T1205-VANT-Z1KKV) This suite pins legacy untouched-sandbox storage paths.
+process.env.VANT_GATE_STRICT = process.env.VANT_GATE_STRICT ?? '0';
+
 const path = require('path');
 const fs = require('fs');
 const os = require('os');

@@ -25,6 +25,8 @@
  */
 
 'use strict';
+// (T1205-VANT-Z1KKV) This suite pins the legacy untouched-stub advisory path.
+process.env.VANT_GATE_STRICT = process.env.VANT_GATE_STRICT ?? '0';
 
 const assert = require('assert');
 const fs = require('fs');

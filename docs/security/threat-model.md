@@ -75,7 +75,7 @@ One row per surface. The enforcement point is the function that answers the ques
 | Traveler | `lib/traveler.js` | `lib/traveler.js:404` (`contentAddress`) | `tests/traveler-transport-address.test.js`, `tests/traveler-route-binding.test.js` | S T R I D E | [traveler](/vant/security/abuse-cases#traveler) | A privileged hop approval is bound to one traveler and station and burned on use (`E_APPROVAL_SPENT`). A compromised operator approval key can still authorize a hop. |
 | Mesh peer | `lib/crew-bus.js` | `lib/crew-bus.js:453` (`_verifyInbound`), `lib/crew-bus.js:595` (envelope HMAC) | `tests/messaging-envelope.test.js`, `tests/crew-bus-identity.test.js` | S T R I D E | [mesh-peer](/vant/security/abuse-cases#mesh-peer) | The default posture is `required` and refuses a peer with no pinned identity key. An explicit `VANT_CREW_SIGNATURES=auto` opt-in still accepts an unpinned peer with the shared HMAC secret and `vant doctor --security` warns on that posture. |
 | Relay | `lib/api.js` | `lib/api.js:1887` (`relaySend`) | `tests/relay.test.js`, `tests/edge-contract.test.js` | S T I D E | none | The relay edge and sidecar queues are bounded per isolate, not globally. The channel key is the operator's to keep. |
-| Model provider | `lib/network.js` | `lib/network.js:933` (SSRF wall) | `tests/audit-lib-net.test.js` | S T I D | none | Metering is not reconciled to provider usage, so an over-spend is visible only on the bill (vant#634). |
+| Model provider | `lib/network.js` | `lib/network.js:349` (SSRF wall) | `tests/audit-lib-net.test.js` | S T I D | none | Metering is not reconciled to provider usage, so an over-spend is visible only on the bill (vant#634). |
 | Crypto | `lib/encrypt.js` | `lib/encrypt.js:435` (`verifyToken`) | `tests/encrypt.test.js`, `tests/crypto-agility.test.js` | S T R I D E | [crypto](/vant/security/abuse-cases#crypto) | Records name their cipher and signed records name `alg` and `kid`. Only one AEAD ships, and legacy records keep their read path inside the documented window. |
 | Horcrux | `lib/transform.js` | `lib/transform.js:2521` (`restore`) | `tests/audit-round57-horcruxpath.test.js`, `tests/horcrux-census.test.js`, `tests/horcrux-create-guard.test.js` | S T R I D E | [horcrux](/vant/security/abuse-cases#horcrux) | Shards carry content hashes and a quorum, and create refuses an existing target unless forced. A restore still depends on the archive digest checks. |
 | Search context | `lib/search.js` | `lib/search.js:672` (`queryBrain`) | `tests/audit-round54-querybrain.test.js`, `tests/search-trust.test.js` | S T R I D E | [search-context](/vant/security/abuse-cases#search-context) | Retrieval grades hits from recorded provenance and labels unknown content as quoted evidence. A model can still obey a quoted payload; the gate blocks authority, not persuasion. |
@@ -98,7 +98,7 @@ Two further headings are limit notes, not catalog surfaces: **Agent isolation** 
 | STRIDE | Threat | Answer |
 |---|---|---|
 | S | A script or an alias runs a different verb than the operator reads. | The command table refuses an unknown verb; there is no fuzzy match (`bin/vant.js:80`). |
-| T | A path or a value from the shell is taken as trusted because it came from the CLI. | Every value still passes VAF and the capability gate (`lib/vaf.js:1134`, `lib/gate.js:200`). |
+| T | A path or a value from the shell is taken as trusted because it came from the CLI. | Every value still passes VAF and the capability gate (`lib/vaf.js:1198`, `lib/gate.js:227`). |
 | R | A destructive verb leaves no record. | Audit rows carry the action and the caller; `vant audit verify` grades the chain. |
 | I | A command prints a secret it read from config. | Secrets print as `<set>`; the env inventory gate names every variable a module reads. |
 | D | A command reads a whole corpus into memory with no cap. | F1 |
@@ -109,7 +109,7 @@ Two further headings are limit notes, not catalog surfaces: **Agent isolation** 
 | STRIDE | Threat | Answer |
 |---|---|---|
 | S | A caller reaches another brain's root under this brain's identity. | Per-brain roots plus containment. **Agent isolation** (vant#587): a caller that names another agent's brain is refused `E_AGENT_ISOLATED` and audited, unless an explicit, dated `agents.share` grant authorises it (`lib/agent-isolation.js`). The operator seat (no `VANT_AGENT_ID`) owns every brain. |
-| T | A path suffix walks out of its root with `..` or an absolute path. | `checkPathTraversal` refuses before the open (`lib/vaf.js:542`). |
+| T | A path suffix walks out of its root with `..` or an absolute path. | `checkPathTraversal` refuses before the open (`lib/vaf.js:602`). |
 | R | A write lands with no trail. | The brain write path anchors every append (catalog: brain-write). |
 | I | A read returns a file outside the requested category. | Containment is per call; agent isolation refuses another agent's private brain; the RLS layer narrows it further when configured. |
 | D | A directory read walks an unbounded tree. | The listing takes a cap; a tree larger than the census is a known gap (F2). |
@@ -142,7 +142,7 @@ The compute connector runs untrusted snippets in a worker thread with `resourceL
 
 | STRIDE | Threat | Answer |
 |---|---|---|
-| S | A call reaches a look-alike host. | The domain allowlist and the SSRF wall (`lib/network.js:933`). |
+| S | A call reaches a look-alike host. | The domain allowlist and the SSRF wall (`lib/network.js:349`). |
 | T | A prompt is changed between the budget check and the send. | Same process, same call; the escrow decision and the send are one dispatch. |
 | R | A spend is not attributed to an identity. | Escrow rows carry the identity (`lib/pipeline.js:917`). |
 | I | A prompt carries a secret to a provider. | `lib/egress-filter.js` redacts matched values by default on the way out; block mode refuses known credential shapes. |

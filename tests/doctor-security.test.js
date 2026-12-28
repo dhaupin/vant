@@ -62,8 +62,8 @@ function healthyFacts() {
         crew: { mode: 'required', peers: 0 },
         // (T1198-VANT-1FZZ5) signed brain history configured and verified
         brainHistory: { ok: true, configured: true, required: true, checked: 3 },
-        // (T1203-VANT-P6HD8) strict policies enabled
-        strict: { auditHead: '1', gate: '1', memory: '1', modelGateway: '1' },
+        // (T1203-VANT-P6HD8, T1208-VANT-X8Q9G) gate and model default strict when unset
+        strict: { auditHead: '1', gate: undefined, memory: '1', modelGateway: undefined },
         knownGaps: { present: true, rows: 12 }
     };
 }
@@ -226,20 +226,26 @@ pin('D14 uncapped surfaces are listed by name, and an empty census passes', () =
     assert.ok(/rest\.headers/.test(row.detail) && /stream\.queue/.test(row.detail), row.detail);
 });
 
-pin('D15a strict policy rows: enabled is ok, unset or 0 warns, malformed fails closed', () => {
+pin('D15a strict policy rows: enabled and default-strict unset are ok, explicit 0 warns, malformed fails closed', () => {
     const ids = ['audit-head-strict', 'gate-strict', 'memory-strict', 'model-gateway'];
     const fields = ['auditHead', 'gate', 'memory', 'modelGateway'];
+    const defaultStrict = new Set(['gate-strict', 'model-gateway']);
     for (const r of doctor.evaluate(healthyFacts()).filter((x) => ids.includes(x.id))) {
         assert.strictEqual(r.status, 'ok', r.id + ' should be ok in the healthy fixture: ' + JSON.stringify(r));
     }
     for (let i = 0; i < ids.length; i++) {
-        for (const off of ['0', 'false', undefined]) {
+        for (const off of ['0', 'false']) {
             const f = healthyFacts();
             f.strict[fields[i]] = off;
             const rows = doctor.evaluate(f);
             assert.strictEqual(byId(rows, ids[i]).status, 'warn', ids[i] + ' with ' + String(off) + ': ' + JSON.stringify(byId(rows, ids[i])));
             assert.deepStrictEqual(rows.filter((r) => r.status === 'fail').map((r) => r.id), [], ids[i] + ' off must not fail');
         }
+        const unset = healthyFacts();
+        unset.strict[fields[i]] = undefined;
+        const unsetRow = byId(doctor.evaluate(unset), ids[i]);
+        assert.strictEqual(unsetRow.status, defaultStrict.has(ids[i]) ? 'ok' : 'warn',
+            ids[i] + ' unset: ' + JSON.stringify(unsetRow));
         for (const bad of ['yes', '2', '']) {
             const f = healthyFacts();
             f.strict[fields[i]] = bad;
@@ -255,10 +261,14 @@ pin('D15a strict policy rows: enabled is ok, unset or 0 warns, malformed fails c
     }
 });
 
-pin('D15 a short or missing known-gaps page never reads as ok', () => {
+pin('D15 an empty or missing known-gaps page never reads as ok', () => {
+    const empty = healthyFacts();
+    empty.knownGaps = { present: true, rows: 0 };
+    assert.strictEqual(byId(doctor.evaluate(empty), 'known-gaps-page').status, 'warn');
+
     const short = healthyFacts();
     short.knownGaps = { present: true, rows: 2 };
-    assert.strictEqual(byId(doctor.evaluate(short), 'known-gaps-page').status, 'warn');
+    assert.strictEqual(byId(doctor.evaluate(short), 'known-gaps-page').status, 'ok');
 
     const gone = healthyFacts();
     gone.knownGaps = { present: false, rows: 0 };

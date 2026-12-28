@@ -4,12 +4,11 @@
  *
  * A fresh `vant init` already mints a distinct audit-head key, so it writes
  * the strict policy that key makes safe: VANT_AUDIT_HEAD_REQUIRE_DEDICATED=1.
- * VANT_GATE_STRICT stays opt-in: init does not run boot, so an untouched
- * sandbox under strict mode would refuse init's own config and storage writes
- * (and health/doctor reads). Legacy installs keep their posture on a rerun,
- * explicit operator values are never overwritten, and policies that change
- * normal workflows (gate strict, memory expect-rev, model gateway) stay opt-in
- * while doctor reports them.
+ * VANT_GATE_STRICT and VANT_MODEL_GATEWAY_REQUIRED are default strict at
+ * runtime when unset (latest wave v13), so init does not need to write them:
+ * it leaves them unset, legacy installs keep their posture on a rerun, and
+ * explicit operator values are never overwritten. VANT_MEMORY_REQUIRE_EXPECT_REV
+ * stays opt-in while doctor reports every strict row.
  *
  *   P1 fresh init writes the strict audit-head line once, 0600, with distinct keys
  *   P2 rerun is idempotent (no duplicate lines, no rotation)
@@ -120,9 +119,9 @@ check('P1 fresh init writes the strict audit-head line once, with distinct keys 
         assert.notStrictEqual(storage, audit);
         assert.strictEqual(env.VANT_STORAGE_ENCRYPT, 'required');
         assert.strictEqual(env.VANT_AUDIT_HEAD_REQUIRE_DEDICATED, '1');
-        assert.strictEqual(env.VANT_GATE_STRICT, undefined, 'gate strict must stay opt-in (init does not run boot)');
-        assert.strictEqual(env.VANT_MEMORY_REQUIRE_EXPECT_REV, undefined, 'memory strict must stay opt-in');
-        assert.strictEqual(env.VANT_MODEL_GATEWAY_REQUIRED, undefined, 'model gateway strict must stay opt-in');
+        assert.strictEqual(env.VANT_GATE_STRICT, undefined, 'init leaves the gate line unset (strict is the default)');
+        assert.strictEqual(env.VANT_MEMORY_REQUIRE_EXPECT_REV, undefined, 'memory strict stays opt-in');
+        assert.strictEqual(env.VANT_MODEL_GATEWAY_REQUIRED, undefined, 'init leaves the model gateway line unset (strict is the default)');
         for (const key of ['VANT_STORAGE_ENCRYPT', 'VANT_AUDIT_HEAD_REQUIRE_DEDICATED']) {
             assert.strictEqual(countLine(p.cwd, key), 1, key + ' was written more than once');
         }
@@ -192,7 +191,7 @@ check('P4 legacy tree plain rerun keeps its posture (no strict lines added)', ()
         assert.strictEqual(r.status, 0, 'legacy init exited ' + r.status + ': ' + r.out.slice(-500));
         const env = envMap(p.cwd);
         assert.strictEqual(env.VANT_AUDIT_HEAD_REQUIRE_DEDICATED, undefined, 'legacy rerun enabled strict audit-head');
-        assert.strictEqual(env.VANT_GATE_STRICT, undefined, 'legacy rerun enabled strict gate');
+        assert.strictEqual(env.VANT_GATE_STRICT, undefined, 'legacy rerun wrote a gate strict line');
         assert.strictEqual(env.VANT_STORAGE_ENCRYPT, undefined, 'legacy rerun enabled encryption');
         assert.ok(/vant init --encrypt-existing/.test(r.out), 'legacy rerun did not name the migration flag');
     } finally { cleanup(p); }
@@ -214,7 +213,7 @@ check('P5 a shared audit-head key skips strict audit-head writing and warns', ()
         const env = envMap(p.cwd);
         assert.strictEqual(env.VANT_AUDIT_HEAD_REQUIRE_DEDICATED, undefined,
             'strict audit-head was written while the audit-head key equals the token secret');
-        assert.strictEqual(env.VANT_GATE_STRICT, undefined, 'gate strict must stay opt-in');
+        assert.strictEqual(env.VANT_GATE_STRICT, undefined, 'init leaves the gate line unset (strict is the default)');
         assert.ok(/VANT_AUDIT_HEAD_REQUIRE_DEDICATED left unset/.test(r.out), 'missing warning about skipped strict audit-head');
         assert.ok(/equals VANT_TOKEN_SECRET/.test(r.out), 'missing shared-key key-separation warning');
     } finally { cleanup(p); }
@@ -242,9 +241,9 @@ check('P6 doctor --security reports strict rows from the fresh init tree', () =>
         assert.ok(byId('memory-strict'), 'memory-strict row missing');
         assert.ok(byId('model-gateway'), 'model-gateway row missing');
         assert.strictEqual(byId('audit-head-strict').status, 'ok', JSON.stringify(byId('audit-head-strict')));
-        assert.strictEqual(byId('gate-strict').status, 'warn', JSON.stringify(byId('gate-strict')));
+        assert.strictEqual(byId('gate-strict').status, 'ok', JSON.stringify(byId('gate-strict')));
         assert.strictEqual(byId('memory-strict').status, 'warn', JSON.stringify(byId('memory-strict')));
-        assert.strictEqual(byId('model-gateway').status, 'warn', JSON.stringify(byId('model-gateway')));
+        assert.strictEqual(byId('model-gateway').status, 'ok', JSON.stringify(byId('model-gateway')));
         assert.strictEqual(report.total, 17);
     } finally { cleanup(p); }
 });

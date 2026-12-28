@@ -409,7 +409,7 @@ async function main() {
         const baseRole = { name: 'deps', keyids: [ID.deleg], threshold: 1, paths: ['*'] };
         const noKeys = { roles: [baseRole] };
         const bads = [
-            [{ ...valid, succinct_roles: {} }, /unsupported/],
+            [{ ...valid, succinct_roles: {} }, /succinct_roles\.keyids must be a non-empty array/],
             [noKeys, /delegations\.keys must be a non-empty object/],
             [{ keys: {}, roles: [baseRole] }, /delegations\.keys must be a non-empty object/],
             [{ keys: { [ID.deleg]: { keytype: 'rsa', scheme: 'ed25519', keyval: { public: K.deleg.hex } } }, roles: [baseRole] }, /keytype/],
@@ -457,7 +457,7 @@ async function main() {
                 VANT_DEPSTRUCT_TUF_STATE: stateFile,
             });
             assert.strictEqual(pass.status, 0, pass.text);
-            assert.match(pass.json._census.legend, /TUF root metadata threshold \+ remote rotation v1→v3 verified \+ remote TUF timestamp\/snapshot\/targets metadata fetched from mirror \+ hash\/length chain verified; persisted rollback state and publisher-signed provenance not verified/, pass.json._census.legend);
+            assert.match(pass.json._census.legend, /TUF root metadata threshold \+ remote rotation v1→v3 verified \+ remote TUF timestamp\/snapshot\/targets metadata fetched from mirror \+ hash\/length chain verified; TUF target artifact fetch, persisted rollback state and publisher-signed provenance not verified/, pass.json._census.legend);
             const state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
             assert.deepStrictEqual(state.versions, { root: 3, timestamp: 1, snapshot: 1, targets: 1 });
             const rerun = await runProvenance({
@@ -466,7 +466,7 @@ async function main() {
                 VANT_DEPSTRUCT_TUF_STATE: stateFile,
             });
             assert.strictEqual(rerun.status, 0, rerun.text);
-            assert.match(rerun.json._census.legend, /hash\/length chain verified \+ persisted TUF version state floor enforced; publisher-signed provenance not verified/);
+            assert.match(rerun.json._census.legend, /hash\/length chain verified \+ persisted TUF version state floor enforced; TUF target artifact fetch and publisher-signed provenance not verified/);
             assert.ok(mirror.requests.includes('/mirror/2.root.json'));
             assert.ok(mirror.requests.includes('/mirror/3.root.json'));
             assert.ok(mirror.requests.includes('/mirror/4.root.json'), 'expected one 404 probe after the last update');

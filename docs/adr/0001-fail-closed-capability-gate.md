@@ -3,7 +3,7 @@ version: 0.8.6
 permalink: /adr/0001-fail-closed-capability-gate
 layout: default
 title: "ADR 0001: A capability gate that cannot answer refuses"
-description: Absent sandbox allows, an untouched default stub warns once, a present but unusable sandbox refuses typed, and a rate limiter that answers nothing is not a permission.
+description: Standalone library sandboxes deny by default while Vant's operator CLI keeps the advisory, a present but unusable sandbox refuses typed, and a rate limiter that answers nothing is not a permission.
 nav_order: 142
 ---
 
@@ -21,7 +21,7 @@ Two more shapes read as consent. A sandbox module that failed to load fell into 
 
 ## Decision
 
-- A process with no sandbox at all allows. An untouched default stub allows with one advisory per message per minute. The absent case is the standalone posture: `node bin/vant.js` (or a linked `vant`) must work without a sandbox.
+- A standalone library caller with no sandbox or the untouched default stub refuses by default with `GATE_SANDBOX_NOT_CONFIGURED`; explicit `VANT_GATE_STRICT=0` or `false` restores the legacy allow-with-one-advisory posture. Vant's own `bin/` operator entrypoints keep the one-advisory-per-message-per-minute posture while `VANT_GATE_STRICT` is unset so `node bin/vant.js` (or a linked `vant`) works without a sandbox; explicit `1` or `true` denies them too. Boot configures an explicit posture.
 - A sandbox that is present but cannot be asked refuses with `GATE_SANDBOX_UNAVAILABLE`, and the refusal names the cause. Presence without a verdict is not absence.
 - A rate limiter that answers nothing is not a permission: an injected limiter without `check()`, that throws, or that answers no verdict refuses, and the refusal sticks for the process. The built-in limiter is a per-key sliding window with no dependency on `qos`.
 - The one warning is keyed by message, not by scope, so one invocation prints one sentence.
@@ -32,7 +32,7 @@ A partial build or a broken dependency stops traffic instead of running open. Th
 
 ## Alternatives rejected
 
-- Fail closed on an absent sandbox. It would brick the standalone CLI, which is the shape most users start from.
+- Fail closed on an absent sandbox for the operator CLI too when unset. It would brick `node bin/vant.js` without a boot; the default deny applies to library callers, while the operator entrypoints keep the advisory unless `VANT_GATE_STRICT=1` is set.
 - Keep the silent allow. That was the defect: corruption read as permission.
 - Delegate the rate limit to `qos.RateLimiter`. It is async and carries one global 60 per minute cap, so one caller's 20 per minute budget could starve another caller's 5 per minute budget.
 
