@@ -3,7 +3,7 @@ version: 0.8.6
 permalink: /operations/doctor-security
 layout: default
 title: Doctor Security
-description: An operator self-check of the hardening posture - thirteen checks that read real state, each with a remedy, and an honest unknown when a check cannot measure.
+description: An operator self-check of the hardening posture - seventeen checks that read real state, each with a remedy, and an honest unknown when a check cannot measure.
 nav_order: 78
 ---
 
@@ -30,7 +30,7 @@ Exit codes:
 
 `fail` and `unknown` are different on purpose. `vant health` folds `unknown` into 1 because a person or `vant start` reads it; a posture-gate script needs to tell "bad" from "blind". `lib/health-verdict.js` owns the ranking fail > unknown > warn > ok, and this module calls that classifier instead of copying it.
 
-The CLI also exits `1` when the brain layout is read-only or Node is below the support floor, even if every security row is `ok` or `warn`. The layout and Node lines above the checks name that condition. It also scans for orphan holds, travelers, and locks through `lib/orphan-reaper.js`. Orphan findings print beside the checks and appear in `--json` as `orphans` and `orphanProblems`. They are not one of the thirteen graded rows.
+The CLI also exits `1` when the brain layout is read-only or Node is below the support floor, even if every security row is `ok` or `warn`. The layout and Node lines above the checks name that condition. It also scans for orphan holds, travelers, and locks through `lib/orphan-reaper.js`. Orphan findings print beside the checks and appear in `--json` as `orphans` and `orphanProblems`. They are not one of the seventeen graded rows.
 
 ## Version pins it prints
 
@@ -57,13 +57,17 @@ Doctor does not call the sidecar: this door opens no sockets by design. A vector
 | `audit-chain` | critical | `audit.verify()` | The ledger does not match its own digests, or was torn and salvaged |
 | `audit-anchor` | medium | `audit.readHead()`, anchor MAC key source (`VANT_AUDIT_HEAD_SECRET` or legacy `VANT_TOKEN_SECRET`) | The head anchor MAC does not verify, or `VANT_AUDIT_HEAD_SECRET` is invalid (malformed or shorter than 16 characters) |
 | `sandbox-posture` | medium | `sandbox.capabilityPosture()` | Not a fail: allow-by-default is a warning, because it is the documented default |
-| `uncapped-surfaces` | low | `limits.UNCAPPED` | Not a fail: names payload surfaces that carry no cap |
-| `brain-at-rest` | high | `VANT_STORAGE_ENCRYPT`, `VANT_STORAGE_KEY`, prefixes of brain, state, audit and snapshot files | Encryption requested without a key, encryption on while a file is still plaintext, or `VANT_STORAGE_ENCRYPT` has an invalid value |
-| `crew-signatures` | high | `crewBus.status().signatures` (or `VANT_CREW_SIGNATURES`) and the registered peers | Not reachable: explicit `auto` warns even with no peers (a peer with no pinned key can speak with the shared HMAC secret). `legacy` warns because no ed25519 signature is checked, and an unrecognised value is `unknown`. `required` is the pass and the default posture |
-| `brain-history` | high | `VANT_BRAIN_HISTORY_REQUIRED`, `VANT_BRAIN_TRUSTED_SIGNERS`, `VANT_BRAIN_HISTORY_BASE` and git signatures over commits touching `models/` | A commit touching `models/` is unsigned or signed by an untrusted signer, or the gate environment/signers file is invalid. Unconfigured signatures warn; see `docs/security/brain-history.md` |
+| `uncapped-surfaces` | low | `limits.UNCAPPED` | Not a fail: names the payload surfaces that carry no cap |
+| `brain-at-rest` | high | `VANT_STORAGE_ENCRYPT`, `VANT_STORAGE_KEY`, prefixes of brain, state, audit and snapshot files | Encryption is requested without a key, encryption is on while a file is still plaintext, or `VANT_STORAGE_ENCRYPT` has an invalid value |
+| `crew-signatures` | high | `crewBus.status().signatures` (or `VANT_CREW_SIGNATURES`) and the registered peers | Not reachable: explicit `auto` is a warning even with no peers (a peer with no pinned key can speak with the shared HMAC secret), `legacy` is a warning because no ed25519 signature is checked, and an unrecognised value is `unknown`. `required` is the pass and the default posture |
+| `brain-history` | high | `VANT_BRAIN_HISTORY_REQUIRED`, `VANT_BRAIN_TRUSTED_SIGNERS`, `VANT_BRAIN_HISTORY_BASE` and git signatures over commits touching `models/` | A commit touching `models/` is unsigned or signed by an untrusted signer, or the gate environment/signers file is invalid. Unconfigured signatures are a warning; see `docs/security/brain-history.md` |
+| `audit-head-strict` | medium | `VANT_AUDIT_HEAD_REQUIRE_DEDICATED` | Enabled is `ok`; unset or `0` warns because the audit head falls back to `VANT_TOKEN_SECRET`; a malformed value fails closed (`ENCRYPT_KEY_INVALID`). Fresh `vant init` writes `1` when the dedicated key is distinct |
+| `gate-strict` | medium | `VANT_GATE_STRICT` | Enabled is `ok`; unset or `0` warns because untouched standalone sandboxes allow with a one-time advisory; a malformed value fails closed (`GATE_STRICT_INVALID`). Boot still configures an explicit posture either way |
+| `memory-strict` | medium | `VANT_MEMORY_REQUIRE_EXPECT_REV` | Enabled is `ok`; unset or `0` warns because unchecked memory writes keep last-wins behavior; a malformed value fails closed (`MEMORY_INPUT_INVALID`) |
+| `model-gateway` | high | `VANT_MODEL_GATEWAY_REQUIRED` | Enabled is `ok`; unset or `0` warns because caller/declared provenance remains self-attested; a malformed value fails closed (`E_MODEL_PROVENANCE_INVALID`) |
 | `known-gaps-page` | low | row count of `docs/security/known-gaps.md` | Not reachable: a missing or shortened page is `unknown` or `warn` |
 
-Eight rows can reach `fail`: `rest-bind-exposure`, `rest-plaintext`, `auth-door`, `secret-file-permissions`, `audit-chain`, `audit-anchor`, `brain-at-rest` and `brain-history`. The rest are findings on a working install, so they answer `warn`. Failing them would fail every first boot, the same call `lib/health-verdict.js` documents for `vant health`.
+Twelve rows can reach `fail`: `rest-bind-exposure`, `rest-plaintext`, `auth-door`, `secret-file-permissions`, `audit-chain`, `audit-anchor`, `brain-at-rest`, `brain-history`, `audit-head-strict`, `gate-strict`, `memory-strict` and `model-gateway`. The rest are findings on a working install, which is why they answer `warn`: turning them into failures would fail every first boot, the same call `lib/health-verdict.js` documents for `vant health`.
 
 ## What unknown means here
 

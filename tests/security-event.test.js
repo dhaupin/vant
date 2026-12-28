@@ -76,6 +76,7 @@ const CENSUS = {
     'secret:cleared': { status: 'conforms' },
     'secret:denied': { status: 'conforms' },
     'secret:set': { status: 'conforms' },
+    'security:clock': { status: 'conforms' },
     'stego:decoded': { status: 'conforms' },
     'stego:encoded': { status: 'conforms' },
     'storage:error': { status: 'conforms' },

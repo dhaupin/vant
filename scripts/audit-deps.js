@@ -120,13 +120,18 @@
  * VANT_DEPSTRUCT_TUF_STATE persists the highest verified root/timestamp/
  * snapshot/targets versions across runs so a lower version is refused as a
  * rollback. Setting VANT_DEPSTRUCT_TUF_MIRROR fetches timestamp.json,
- * snapshot.json and targets.json from a bounded mirror (HTTPS, or HTTP only on
- * loopback; redirects refused) and verifies them through the same pinned-root,
- * chain and version-floor checks; publisher-signed provenance remains
- * unverified. Without the trust-root env the pinned chain and tlog proof checks
- * are skipped and clearly labelled unverified. It makes NO registry call (and
- * exits 0) when there are zero post-baseline deps after validating any
- * configured pin inputs.
+ * snapshot.json and targets.json (plus delegated role files and a bounded
+ * sequential root rotation chain 2.root.json or a root.json fallback) from a
+ * bounded mirror (HTTPS, or HTTP only on loopback; redirects refused); every
+ * root revision must satisfy old+new thresholds, expiry and strictly forward
+ * versions, delegated roles must satisfy their path/hash delegation and
+ * snapshot binding, and VANT_DEPSTRUCT_TUF_CACHE enables optional
+ * ETag/Last-Modified conditional requests whose cached bytes pass the same
+ * signature, chain and version-floor checks. Publisher-signed provenance
+ * remains unverified. Without the trust-root env the pinned chain and tlog
+ * proof checks are skipped and clearly labelled unverified. It makes NO
+ * registry call (and exits 0) when there are zero post-baseline deps after
+ * validating any configured pin inputs.
  */
 
 'use strict';
@@ -454,12 +459,20 @@ const DEPSTRUCT_TUF_TARGETS_ENV = 'VANT_DEPSTRUCT_TUF_TARGETS';
 const DEPSTRUCT_TUF_STATE_ENV = 'VANT_DEPSTRUCT_TUF_STATE';
 const DEPSTRUCT_TUF_MIRROR_ENV = 'VANT_DEPSTRUCT_TUF_MIRROR';
 const DEPSTRUCT_TUF_MIRROR_TIMEOUT_MS_ENV = 'VANT_DEPSTRUCT_TUF_MIRROR_TIMEOUT_MS';
+const DEPSTRUCT_TUF_CACHE_ENV = 'VANT_DEPSTRUCT_TUF_CACHE';
 const TUF_MIRROR_DEFAULT_TIMEOUT_MS = 10000;
 const TUF_MIRROR_MIN_TIMEOUT_MS = 100;
 const TUF_MIRROR_MAX_TIMEOUT_MS = 60000;
 const TUF_MIRROR_MAX_BYTES = 1024 * 1024;
 const TUF_ROLES = ['root', 'timestamp', 'snapshot', 'targets'];
 const TUF_STATE_SCHEMA = 'vant.depstruct.tuf-state/1';
+const TUF_ROOT_MAX_UPDATES = 32;
+const TUF_DELEGATION_MAX_DEPTH = 8;
+const TUF_DELEGATION_MAX_ROLES = 64;
+const TUF_DELEGATION_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+const TUF_CACHE_SCHEMA = 'vant.depstruct.tuf-http-cache/1';
+const TUF_CACHE_MAX_ENTRIES = 256;
+const TUF_CACHE_MAX_BYTES = 8 * 1024 * 1024;
 const ED25519_SPKI_PREFIX = Buffer.from('302a300506032b6570032100', 'hex');
 const TUF_ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
 
@@ -592,12 +605,12 @@ function _mergeRegistryKeys(primary, previous) {
     return out;
 }
 
-// ---- pinned TUF metadata (known-gaps waves) ----
-// Verifies a pinned TUF root metadata object and an explicit current+previous
-// rollover, plus pinned local timestamp/snapshot/targets metadata chained by
-// version/hash/length and a persisted version-floor state file across runs.
-// This is a pinned local TUF metadata check, not a network TUF client: remote
-// TUF fetching and publisher-signed provenance remain outside this check.
+// ---- TUF metadata (known-gaps waves) ----
+// Verifies pinned or mirror-rotated root metadata, local or remote
+// timestamp/snapshot/targets metadata chained by version/hash/length,
+// delegated targets roles, optional conditional-request caching and a
+// persisted version-floor state file across runs. Publisher-signed provenance
+// remains outside this check.
 
 /** Deterministic sorted-key JSON bytes for the TUF `signed` object. */
 function _canonicalJson(value) {
@@ -765,12 +778,150 @@ function _parseTufMetaEntry(entry, label) {
     return { version: entry.version, length: entry.length, sha256: entry.hashes.sha256.toLowerCase() };
 }
 
+function _parseTufDelegationPath(raw, label) {
+    if (typeof raw !== 'string' || !raw.trim() || raw.length > 256) {
+        throw new Error(`${label} must be a non-empty path pattern up to 256 characters`);
+    }
+    // eslint-disable-next-line no-control-regex
+    if (/[\u0000-\u001f\u007f]/.test(raw)) throw new Error(`${label} contains control characters`);
+    if (raw.startsWith('/') || raw.split('/').some((part) => part === '..')) {
+        throw new Error(`${label} must be a relative target path pattern without .. segments`);
+    }
+    return raw;
+}
+
+/** Parse one TUF targets `signed.delegations` block; unknown features refuse. */
+function _parseTufDelegations(signed, label, depth) {
+    if (!isPlainObject(signed) || !Object.prototype.hasOwnProperty.call(signed, 'delegations')) return null;
+    if (depth > TUF_DELEGATION_MAX_DEPTH) {
+        throw new Error(`${label} delegated roles exceed the ${TUF_DELEGATION_MAX_DEPTH}-level depth limit`);
+    }
+    const delegations = signed.delegations;
+    if (!isPlainObject(delegations)) throw new Error(`${label} signed.delegations must be an object`);
+    for (const field of Object.keys(delegations)) {
+        if (field !== 'keys' && field !== 'roles') {
+            throw new Error(`${label} signed.delegations.${field} is unsupported — delegated roles must use keys and roles only`);
+        }
+    }
+    if (!isPlainObject(delegations.keys) || !Object.keys(delegations.keys).length) {
+        throw new Error(`${label} signed.delegations.keys must be a non-empty object`);
+    }
+    const keys = new Map();
+    for (const keyid of Object.keys(delegations.keys)) {
+        if (!_validKeyId(keyid) || keyid !== keyid.trim()) {
+            throw new Error(`${label} signed.delegations.keys has an invalid keyid`);
+        }
+        keys.set(keyid, _parseTufPublicKey(delegations.keys[keyid], `${label} delegations.keys[${JSON.stringify(keyid)}]`));
+    }
+    if (!Array.isArray(delegations.roles) || !delegations.roles.length) {
+        throw new Error(`${label} signed.delegations.roles must be a non-empty array`);
+    }
+    if (delegations.roles.length > TUF_DELEGATION_MAX_ROLES) {
+        throw new Error(`${label} signed.delegations.roles exceeds the ${TUF_DELEGATION_MAX_ROLES}-role limit`);
+    }
+    const roles = [];
+    const seenNames = new Set();
+    for (let i = 0; i < delegations.roles.length; i++) {
+        const role = delegations.roles[i];
+        const roleLabel = `${label} delegations.roles[${i}]`;
+        if (!isPlainObject(role)) throw new Error(`${roleLabel} must be an object`);
+        const allowed = new Set(['name', 'keyids', 'threshold', 'paths', 'path_hash_prefixes', 'terminating']);
+        for (const field of Object.keys(role)) {
+            if (!allowed.has(field)) throw new Error(`${roleLabel}.${field} is not a supported delegation field`);
+        }
+        if (typeof role.name !== 'string' || !TUF_DELEGATION_NAME_RE.test(role.name)
+            || TUF_ROLES.includes(role.name) || role.name.includes('..') || seenNames.has(role.name)) {
+            throw new Error(`${roleLabel}.name must be a unique safe role name that is not a top-level TUF role`);
+        }
+        seenNames.add(role.name);
+        if (!Array.isArray(role.keyids) || !role.keyids.length) {
+            throw new Error(`${roleLabel}.keyids must be a non-empty array`);
+        }
+        if (!Number.isInteger(role.threshold) || role.threshold < 1) {
+            throw new Error(`${roleLabel}.threshold must be a positive integer`);
+        }
+        const keyids = [];
+        const seenKeyids = new Set();
+        for (const rawKid of role.keyids) {
+            if (!_validKeyId(rawKid) || rawKid !== rawKid.trim() || seenKeyids.has(rawKid) || !keys.has(rawKid)) {
+                throw new Error(`${roleLabel}.keyids must name distinct authorized delegation keyids`);
+            }
+            seenKeyids.add(rawKid);
+            keyids.push(rawKid);
+        }
+        if (role.threshold > keyids.length) {
+            throw new Error(`${roleLabel}.threshold ${role.threshold} exceeds its ${keyids.length} authorized keyid(s)`);
+        }
+        if (role.terminating !== undefined && typeof role.terminating !== 'boolean') {
+            throw new Error(`${roleLabel}.terminating must be a boolean`);
+        }
+        const hasPaths = Object.prototype.hasOwnProperty.call(role, 'paths');
+        const hasPrefixes = Object.prototype.hasOwnProperty.call(role, 'path_hash_prefixes');
+        if (hasPaths && hasPrefixes) {
+            throw new Error(`${roleLabel} cannot carry both paths and path_hash_prefixes`);
+        }
+        if (!hasPaths && !hasPrefixes) {
+            throw new Error(`${roleLabel} must carry paths or path_hash_prefixes`);
+        }
+        let paths = null;
+        let pathHashPrefixes = null;
+        if (hasPaths) {
+            if (!Array.isArray(role.paths) || !role.paths.length) throw new Error(`${roleLabel}.paths must be a non-empty array`);
+            if (role.paths.length > TUF_DELEGATION_MAX_ROLES) throw new Error(`${roleLabel}.paths exceeds the ${TUF_DELEGATION_MAX_ROLES}-entry limit`);
+            paths = role.paths.map((p, idx) => _parseTufDelegationPath(p, `${roleLabel}.paths[${idx}]`));
+        } else {
+            if (!Array.isArray(role.path_hash_prefixes) || !role.path_hash_prefixes.length) {
+                throw new Error(`${roleLabel}.path_hash_prefixes must be a non-empty array`);
+            }
+            if (role.path_hash_prefixes.length > TUF_DELEGATION_MAX_ROLES) {
+                throw new Error(`${roleLabel}.path_hash_prefixes exceeds the ${TUF_DELEGATION_MAX_ROLES}-entry limit`);
+            }
+            for (let j = 0; j < role.path_hash_prefixes.length; j++) {
+                const prefix = role.path_hash_prefixes[j];
+                if (typeof prefix !== 'string' || !/^[0-9a-fA-F]{64}$/.test(prefix)) {
+                    throw new Error(`${roleLabel}.path_hash_prefixes[${j}] must be a 64-character hex sha256 prefix`);
+                }
+            }
+            pathHashPrefixes = role.path_hash_prefixes.map((p) => p.toLowerCase());
+        }
+        roles.push({ name: role.name, keyids, threshold: role.threshold, paths, pathHashPrefixes, terminating: role.terminating === true });
+    }
+    return { keys, roles, depth };
+}
+
+/** True when a target name matches one TUF delegation path pattern or hash prefix. */
+function tufDelegationAllowsTarget(role, targetName) {
+    if (!role || typeof targetName !== 'string') return false;
+    if (Array.isArray(role.paths)) {
+        const special = new Set('.*+?^${}()|[]\\');
+        return role.paths.some((pattern) => {
+            let expr = '^';
+            for (const ch of pattern) {
+                if (ch === '*') expr += '.*';
+                else if (ch === '?') expr += '.';
+                else expr += special.has(ch) ? '\\' + ch : ch;
+            }
+            expr += '$';
+            try {
+                return new RegExp(expr).test(targetName);
+            } catch (e) {
+                return false;
+            }
+        });
+    }
+    if (Array.isArray(role.pathHashPrefixes)) {
+        const digest = crypto.createHash('sha256').update(targetName, 'utf8').digest('hex');
+        return role.pathHashPrefixes.some((prefix) => digest.startsWith(prefix));
+    }
+    return false;
+}
+
 /**
  * Parse and strictly validate a pinned TUF timestamp, snapshot or targets
  * metadata object. Shapes and field types throw (input fault, exit 2);
  * signature, expiry, chain and version verdicts live in verifyTufPins.
  */
-function parseTufMetadata(obj, expectedType, label) {
+function parseTufMetadata(obj, expectedType, label, opts = {}) {
     if (expectedType !== 'timestamp' && expectedType !== 'snapshot' && expectedType !== 'targets') {
         throw new Error(`${label} expected TUF metadata type must be timestamp, snapshot or targets`);
     }
@@ -784,6 +935,8 @@ function parseTufMetadata(obj, expectedType, label) {
     const expires = signed.expires;
     const expiresMs = _parseTufExpires(expires, label);
     let meta = null;
+    let targets = null;
+    let delegations = null;
     if (expectedType === 'timestamp' || expectedType === 'snapshot') {
         const childName = expectedType === 'timestamp' ? 'snapshot.json' : 'targets.json';
         if (!isPlainObject(signed.meta)) throw new Error(`${label} signed.meta must be an object`);
@@ -794,6 +947,7 @@ function parseTufMetadata(obj, expectedType, label) {
         }
     } else {
         if (!isPlainObject(signed.targets)) throw new Error(`${label} signed.targets must be an object`);
+        targets = {};
         for (const [name, desc] of Object.entries(signed.targets)) {
             if (!isPlainObject(desc)) throw new Error(`${label} signed.targets[${JSON.stringify(name)}] must be an object`);
             if (desc.length !== undefined && (!Number.isInteger(desc.length) || desc.length < 0)) {
@@ -807,7 +961,9 @@ function parseTufMetadata(obj, expectedType, label) {
                     }
                 }
             }
+            targets[name] = { length: desc.length, hashes: desc.hashes || null };
         }
+        delegations = _parseTufDelegations(signed, label, Number.isInteger(opts.delegationDepth) ? opts.delegationDepth : 0);
     }
     if (!Array.isArray(obj.signatures)) throw new Error(`${label} signatures must be an array`);
     const signatures = [];
@@ -825,10 +981,66 @@ function parseTufMetadata(obj, expectedType, label) {
         expires: expires.trim(),
         expiresMs,
         meta,
+        targets,
+        delegations,
         signatures,
         canonicalBytes,
         raw: obj,
     };
+}
+
+/** Parse the persisted TUF conditional-request cache file. */
+function parseTufCache(obj, label = DEPSTRUCT_TUF_CACHE_ENV) {
+    if (!isPlainObject(obj)) throw new Error(`${label} is not a JSON object`);
+    if (obj.schema !== TUF_CACHE_SCHEMA) throw new Error(`${label} schema must be "${TUF_CACHE_SCHEMA}"`);
+    if (!isPlainObject(obj.entries)) throw new Error(`${label} entries must be an object`);
+    const keys = Object.keys(obj.entries);
+    if (keys.length > TUF_CACHE_MAX_ENTRIES) throw new Error(`${label} entries exceed the ${TUF_CACHE_MAX_ENTRIES}-entry limit`);
+    if (obj.updatedAt !== undefined && (typeof obj.updatedAt !== 'string' || !TUF_ISO_RE.test(obj.updatedAt))) {
+        throw new Error(`${label} updatedAt must be an ISO-8601 timestamp with timezone`);
+    }
+    const entries = new Map();
+    for (const key of keys) {
+        // eslint-disable-next-line no-control-regex
+        if (typeof key !== 'string' || !key || key.length > 2048 || /[\u0000-\u001f\u007f]/.test(key)) {
+            throw new Error(`${label} has an invalid entry URL`);
+        }
+        let parsedUrl;
+        try {
+            parsedUrl = new URL(key);
+        } catch (e) {
+            throw new Error(`${label} has an invalid entry URL`);
+        }
+        if ((parsedUrl.protocol !== 'https:' && parsedUrl.protocol !== 'http:') || parsedUrl.username || parsedUrl.password
+            || parsedUrl.search || parsedUrl.hash) {
+            throw new Error(`${label} entry URL must be a plain http(s) URL without credentials, query or fragment`);
+        }
+        const entry = obj.entries[key];
+        if (!isPlainObject(entry)) throw new Error(`${label} entry ${JSON.stringify(key)} must be an object`);
+        for (const field of Object.keys(entry)) {
+            if (field !== 'etag' && field !== 'lastModified' && field !== 'body') {
+                throw new Error(`${label} entry ${JSON.stringify(key)} has unknown field ${field}`);
+            }
+        }
+        const etag = entry.etag === undefined || entry.etag === null ? null : entry.etag;
+        const lastModified = entry.lastModified === undefined || entry.lastModified === null ? null : entry.lastModified;
+        // eslint-disable-next-line no-control-regex
+        if (etag !== null && (typeof etag !== 'string' || !etag || etag.length > 512 || /[\u0000-\u001f\u007f]/.test(etag))) {
+            throw new Error(`${label} entry ${JSON.stringify(key)} has an invalid etag`);
+        }
+        // eslint-disable-next-line no-control-regex
+        if (lastModified !== null && (typeof lastModified !== 'string' || !lastModified || lastModified.length > 512 || /[\u0000-\u001f\u007f]/.test(lastModified))) {
+            throw new Error(`${label} entry ${JSON.stringify(key)} has an invalid lastModified`);
+        }
+        if (!etag && !lastModified) throw new Error(`${label} entry ${JSON.stringify(key)} needs etag or lastModified`);
+        const body = decodeBase64Strict(entry.body);
+        if (!body) throw new Error(`${label} entry ${JSON.stringify(key)} body must be non-empty base64`);
+        if (body.length > TUF_MIRROR_MAX_BYTES) {
+            throw new Error(`${label} entry ${JSON.stringify(key)} body exceeds the ${TUF_MIRROR_MAX_BYTES}-byte limit`);
+        }
+        entries.set(key, { etag, lastModified, body });
+    }
+    return { schema: TUF_CACHE_SCHEMA, entries, updatedAt: obj.updatedAt || null };
 }
 
 /** Parse the persisted TUF version-floor state file. */
@@ -1029,6 +1241,34 @@ function _loadTufStatePins(env) {
     return { statePath, state: parseTufState(parsed, DEPSTRUCT_TUF_STATE_ENV) };
 }
 
+/** Load the optional conditional-request cache file for the mirror lane. */
+function _loadTufCache(env) {
+    const has = (key) => Object.prototype.hasOwnProperty.call(env, key);
+    if (!has(DEPSTRUCT_TUF_CACHE_ENV)) return { cachePath: null, cache: null };
+    const rawPath = env[DEPSTRUCT_TUF_CACHE_ENV];
+    if (typeof rawPath !== 'string' || !rawPath.trim()) throw new Error(`${DEPSTRUCT_TUF_CACHE_ENV} is set but empty`);
+    const cachePath = path.resolve(rawPath);
+    let bytes;
+    try {
+        bytes = fs.readFileSync(cachePath);
+    } catch (e) {
+        if (e && e.code === 'ENOENT') {
+            return { cachePath, cache: { schema: TUF_CACHE_SCHEMA, entries: new Map(), updatedAt: null } };
+        }
+        throw new Error(`${DEPSTRUCT_TUF_CACHE_ENV} ${rawPath} is not readable (${(e && (e.code || e.message)) || 'error'})`);
+    }
+    if (bytes.length > TUF_CACHE_MAX_BYTES) {
+        throw new Error(`${DEPSTRUCT_TUF_CACHE_ENV} ${rawPath} is ${bytes.length} bytes — exceeds the ${TUF_CACHE_MAX_BYTES}-byte limit`);
+    }
+    let parsed;
+    try {
+        parsed = JSON.parse(bytes.toString('utf8'));
+    } catch (e) {
+        throw new Error(`${DEPSTRUCT_TUF_CACHE_ENV} ${rawPath} is not readable JSON`);
+    }
+    return { cachePath, cache: parseTufCache(parsed, DEPSTRUCT_TUF_CACHE_ENV) };
+}
+
 /**
  * Load all local TUF pins from env: root (+ optional previous root), optional
  * local timestamp/snapshot/targets metadata, and optional persisted state path.
@@ -1040,6 +1280,9 @@ function loadTufPins(env = process.env) {
     const has = (key) => Object.prototype.hasOwnProperty.call(env, key);
     if (has(DEPSTRUCT_TUF_MIRROR_ENV)) {
         throw new Error(`${DEPSTRUCT_TUF_MIRROR_ENV} requires the async TUF mirror loader (loadTufPinsAsync)`);
+    }
+    if (has(DEPSTRUCT_TUF_CACHE_ENV)) {
+        throw new Error(`${DEPSTRUCT_TUF_CACHE_ENV} requires ${DEPSTRUCT_TUF_MIRROR_ENV} — the conditional cache applies only to the mirror lane`);
     }
     const updateEnvs = [DEPSTRUCT_TUF_TIMESTAMP_ENV, DEPSTRUCT_TUF_SNAPSHOT_ENV, DEPSTRUCT_TUF_TARGETS_ENV];
     const anyUpdate = updateEnvs.some((name) => has(name));
@@ -1068,7 +1311,7 @@ function loadTufPins(env = process.env) {
                 throw new Error(`${DEPSTRUCT_TUF_ROOT_ENV} has no signed.roles.${type} role — TUF ${type} metadata cannot be verified`);
             }
         }
-        updates = { timestamp, snapshot, targets };
+        updates = { timestamp, snapshot, targets, delegated: _collectTufDelegatedLocal(targets) };
     }
     return { roots, updates, state, statePath };
 }
@@ -1212,13 +1455,30 @@ function fetchTufUrl(url, opts = {}) {
             if (timer) clearTimeout(timer);
             resolve(value);
         };
-        const fail = (message) => {
+        const fail = (message, status) => {
             if (req) req.destroy();
-            done({ error: message });
+            const out = { error: message };
+            if (Number.isInteger(status)) out.status = status;
+            done(out);
         };
+        const headers = { accept: 'application/json', 'user-agent': 'vant-depstruct-tuf' };
+        if (isPlainObject(opts.headers)) {
+            for (const [name, value] of Object.entries(opts.headers)) {
+                if (typeof value === 'string') headers[name.toLowerCase()] = value;
+            }
+        }
         try {
-            req = mod.get(parsed, { headers: { accept: 'application/json', 'user-agent': 'vant-depstruct-tuf' }, agent: false }, (res) => {
+            req = mod.get(parsed, { headers, agent: false }, (res) => {
                 const status = Number(res.statusCode);
+                if (status === 304) {
+                    res.resume();
+                    if (opts.conditional === true && Buffer.isBuffer(opts.cacheHit)) {
+                        done({ status: 304, notModified: true, headers: res.headers });
+                    } else {
+                        fail('TUF mirror answered HTTP 304 without a conditional request and cached body — refused', 304);
+                    }
+                    return;
+                }
                 if (status >= 300 && status < 400) {
                     res.resume();
                     fail(`TUF mirror answered HTTP ${status}${res.headers.location ? ' redirect to ' + String(res.headers.location).slice(0, 120) : ''} — redirects are refused`);
@@ -1226,7 +1486,7 @@ function fetchTufUrl(url, opts = {}) {
                 }
                 if (status !== 200) {
                     res.resume();
-                    fail(`TUF mirror answered HTTP ${status}`);
+                    fail(`TUF mirror answered HTTP ${status}`, status);
                     return;
                 }
                 const declared = Number(res.headers['content-length']);
@@ -1249,7 +1509,7 @@ function fetchTufUrl(url, opts = {}) {
                 res.on('error', (e) => fail(`TUF mirror response error: ${(e && e.message) || e}`));
                 res.on('end', () => {
                     if (settled) return;
-                    done({ bytes: Buffer.concat(chunks, total) });
+                    done({ bytes: Buffer.concat(chunks, total), headers: res.headers });
                 });
             });
         } catch (e) {
@@ -1261,9 +1521,36 @@ function fetchTufUrl(url, opts = {}) {
     });
 }
 
-async function _fetchTufMirrorFile(baseUrl, name, expectedType, opts) {
+/** Fetch one mirror URL with optional ETag/Last-Modified conditional cache. */
+async function _fetchTufMirrorCached(baseUrl, name, opts, cacheCtx) {
     const url = new URL(name, baseUrl).toString();
-    const got = await fetchTufUrl(url, opts);
+    const entry = cacheCtx && cacheCtx.entries ? cacheCtx.entries.get(url) : null;
+    const headers = {};
+    if (entry && entry.etag) headers['if-none-match'] = entry.etag;
+    if (entry && entry.lastModified) headers['if-modified-since'] = entry.lastModified;
+    const conditional = Object.keys(headers).length > 0;
+    const got = await fetchTufUrl(url, { ...opts, headers, conditional, cacheHit: conditional ? entry.body : null });
+    if (got.error) return { error: got.error, status: got.status, url };
+    if (got.notModified) {
+        if (!entry || !Buffer.isBuffer(entry.body)) {
+            return { error: 'TUF mirror answered HTTP 304 without cached bytes — refused', status: 304, url };
+        }
+        if (cacheCtx) cacheCtx.next.set(url, entry);
+        return { bytes: entry.body, url, notModified: true };
+    }
+    if (cacheCtx) {
+        const clean = (value) => (typeof value === 'string' && value && value.length <= 512
+            // eslint-disable-next-line no-control-regex
+            && !/[\u0000-\u001f\u007f]/.test(value) ? value : null);
+        const etag = clean(got.headers && got.headers.etag);
+        const lastModified = clean(got.headers && got.headers['last-modified']);
+        if (etag || lastModified) cacheCtx.next.set(url, { etag, lastModified, body: got.bytes });
+    }
+    return { bytes: got.bytes, url, notModified: false };
+}
+
+async function _fetchTufMirrorFile(baseUrl, name, expectedType, opts, parseOpts = {}, cacheCtx = null) {
+    const got = await _fetchTufMirrorCached(baseUrl, name, opts, cacheCtx);
     if (got.error) throw new Error(`TUF mirror ${name} fetch failed: ${got.error}`);
     let parsed;
     try {
@@ -1271,8 +1558,171 @@ async function _fetchTufMirrorFile(baseUrl, name, expectedType, opts) {
     } catch (e) {
         throw new Error(`${DEPSTRUCT_TUF_MIRROR_ENV} ${name} is not valid JSON`);
     }
-    const metadata = parseTufMetadata(parsed, expectedType, `${DEPSTRUCT_TUF_MIRROR_ENV} ${name}`);
-    return { metadata, bytes: got.bytes, path: url };
+    const metadata = parseTufMetadata(parsed, expectedType, `${DEPSTRUCT_TUF_MIRROR_ENV} ${name}`, parseOpts);
+    return { metadata, bytes: got.bytes, path: got.url };
+}
+
+/** Load one delegated targets metadata file from the same local directory. */
+function _readTufDelegatedLocal(dir, roleName, depth) {
+    if (!TUF_DELEGATION_NAME_RE.test(roleName)) throw new Error(`invalid delegated TUF role name ${JSON.stringify(roleName)}`);
+    const fileName = `${roleName}.json`;
+    const baseDir = path.resolve(dir);
+    const filePath = path.resolve(baseDir, fileName);
+    if (path.dirname(filePath) !== baseDir) throw new Error(`TUF delegated role ${fileName} escapes its metadata directory`);
+    let bytes;
+    try {
+        bytes = fs.readFileSync(filePath);
+    } catch (e) {
+        throw new Error(`TUF delegated role ${fileName} is not readable (${(e && (e.code || e.message)) || 'error'})`);
+    }
+    if (bytes.length > TUF_MIRROR_MAX_BYTES) {
+        throw new Error(`TUF delegated role ${fileName} is ${bytes.length} bytes — exceeds the ${TUF_MIRROR_MAX_BYTES}-byte limit`);
+    }
+    let parsed;
+    try {
+        parsed = JSON.parse(bytes.toString('utf8'));
+    } catch (e) {
+        throw new Error(`TUF delegated role ${fileName} is not valid JSON`);
+    }
+    const metadata = parseTufMetadata(parsed, 'targets', `TUF delegated role ${fileName}`, { delegationDepth: depth });
+    return { metadata, bytes, path: filePath };
+}
+
+/** Load every locally delegated targets metadata file, bounded by depth and count. */
+function _collectTufDelegatedLocal(targetsLoaded) {
+    const out = new Map();
+    const walk = (parentLoaded, depth) => {
+        const delegations = parentLoaded.metadata.delegations;
+        if (!delegations) return;
+        if (depth > TUF_DELEGATION_MAX_DEPTH) {
+            throw new Error(`TUF delegated roles exceed the ${TUF_DELEGATION_MAX_DEPTH}-level depth limit`);
+        }
+        const dir = path.dirname(parentLoaded.path || path.dirname(targetsLoaded.path));
+        for (const role of delegations.roles) {
+            if (out.has(role.name)) throw new Error(`TUF delegated role ${role.name} is declared more than once — duplicate role names are refused`);
+            if (out.size >= TUF_DELEGATION_MAX_ROLES) {
+                throw new Error(`TUF delegated roles exceed the ${TUF_DELEGATION_MAX_ROLES}-role limit`);
+            }
+            const loaded = _readTufDelegatedLocal(dir, role.name, depth + 1);
+            out.set(role.name, loaded);
+            walk(loaded, depth + 1);
+        }
+    };
+    walk(targetsLoaded, 0);
+    return out;
+}
+
+/** Fetch every delegated targets metadata file from the mirror, bounded by depth and count. */
+async function _fetchTufDelegatedMirror(baseUrl, targetsLoaded, fetchOpts, cacheCtx = null) {
+    const out = new Map();
+    const walk = async (parentLoaded, depth) => {
+        const delegations = parentLoaded.metadata.delegations;
+        if (!delegations) return;
+        if (depth > TUF_DELEGATION_MAX_DEPTH) {
+            throw new Error(`TUF delegated roles exceed the ${TUF_DELEGATION_MAX_DEPTH}-level depth limit`);
+        }
+        for (const role of delegations.roles) {
+            if (out.has(role.name)) throw new Error(`TUF delegated role ${role.name} is declared more than once — duplicate role names are refused`);
+            if (out.size >= TUF_DELEGATION_MAX_ROLES) {
+                throw new Error(`TUF delegated roles exceed the ${TUF_DELEGATION_MAX_ROLES}-role limit`);
+            }
+            const fileName = `${role.name}.json`;
+            const loaded = await _fetchTufMirrorFile(baseUrl, fileName, 'targets', fetchOpts, { delegationDepth: depth + 1 }, cacheCtx);
+            out.set(role.name, loaded);
+            await walk(loaded, depth + 1);
+        }
+    };
+    await walk(targetsLoaded, 0);
+    return out;
+}
+
+async function _fetchTufMirrorRootFile(baseUrl, name, opts, cacheCtx = null) {
+    const got = await _fetchTufMirrorCached(baseUrl, name, opts, cacheCtx);
+    if (got.error) {
+        if (got.status === 404) return null;
+        throw new Error(`TUF mirror ${name} fetch failed: ${got.error}`);
+    }
+    let parsed;
+    try {
+        parsed = JSON.parse(got.bytes.toString('utf8'));
+    } catch (e) {
+        throw new Error(`${DEPSTRUCT_TUF_MIRROR_ENV} ${name} is not valid JSON`);
+    }
+    return { root: parseTufRoot(parsed, `${DEPSTRUCT_TUF_MIRROR_ENV} ${name}`), bytes: got.bytes, path: got.url, name };
+}
+
+/**
+ * Follow a bounded TUF root rotation chain from the mirror. Each revision must
+ * satisfy the previous trusted root's threshold, its own threshold, a strictly
+ * greater version, expiry and key-continuity rules before it is trusted.
+ */
+async function _fetchTufRootRotation(baseUrl, roots, opts, cacheCtx = null) {
+    const nowMs = Number.isFinite(opts.nowMs) ? opts.nowMs : Date.now();
+    const chain = [roots.current];
+    const findings = [];
+    const files = [];
+    let last = roots.current;
+    let updates = 0;
+    let firstStep = true;
+    while (true) {
+        const nextVersion = last.version + 1;
+        if (!Number.isSafeInteger(nextVersion)) {
+            findings.push({ id: 'provenance:tuf-root', message: 'TUF root version overflow — rotation refused' });
+            break;
+        }
+        if (updates >= TUF_ROOT_MAX_UPDATES) {
+            const probeName = `${nextVersion}.root.json`;
+            const probe = await _fetchTufMirrorRootFile(baseUrl, probeName, opts, cacheCtx);
+            if (probe) {
+                findings.push({ id: 'provenance:tuf-root', message: `TUF mirror ${probeName} exceeds the ${TUF_ROOT_MAX_UPDATES}-update root rotation limit — refused` });
+            }
+            break;
+        }
+        let fileName = `${nextVersion}.root.json`;
+        let got = await _fetchTufMirrorRootFile(baseUrl, fileName, opts, cacheCtx);
+        if (!got && firstStep) {
+            fileName = 'root.json';
+            got = await _fetchTufMirrorRootFile(baseUrl, fileName, opts, cacheCtx);
+        }
+        firstStep = false;
+        if (!got) break;
+        files.push(fileName);
+        const candidate = got.root;
+        if (fileName !== 'root.json' && candidate.version !== nextVersion) {
+            findings.push({ id: 'provenance:tuf-root', message: `TUF mirror ${fileName} carries root v${candidate.version} — filename/version binding refused` });
+            break;
+        }
+        if (fileName === 'root.json') {
+            if (candidate.version === last.version) break;
+            if (candidate.version < last.version) {
+                findings.push({ id: 'provenance:tuf-root', message: `TUF mirror root.json v${candidate.version} is below pinned root v${last.version} — rollback refused` });
+                break;
+            }
+        }
+        const verdict = verifyTufRoot(candidate, { nowMs, previous: last, label: `TUF root ${fileName}` });
+        if (!verdict.ok) {
+            findings.push(...verdict.findings);
+            break;
+        }
+        chain.push(candidate);
+        last = candidate;
+        updates += 1;
+    }
+    const rotated = chain.length > 1;
+    if (rotated) {
+        return {
+            current: last,
+            previous: null,
+            rollover: false,
+            rotated: true,
+            chain,
+            rootFiles: files,
+            rotationFindings: findings,
+            pinPrevious: roots.previous || null,
+            pinRollover: roots.rollover === true,
+        };
+    }
+    return { ...roots, rotated: false, chain, rootFiles: files, rotationFindings: findings };
 }
 
 /** Fetch timestamp/snapshot/targets metadata from a configured TUF mirror. */
@@ -1288,23 +1738,35 @@ async function fetchTufRemote(env = process.env, opts = {}) {
     }
     const timeoutMs = _parseTufMirrorTimeout(env);
     const roots = loadTufRoots(env);
+    const { statePath, state } = _loadTufStatePins(env);
+    const { cachePath, cache } = _loadTufCache(env);
+    const cacheCtx = cache ? { entries: cache.entries, next: new Map() } : null;
+    const maxBytes = Number.isInteger(opts.maxBytes) && opts.maxBytes > 0 ? opts.maxBytes : TUF_MIRROR_MAX_BYTES;
+    const fetchOpts = { timeoutMs, maxBytes };
+    const nowMs = Number.isFinite(opts.nowMs) ? opts.nowMs : Date.now();
+    const effectiveRoots = await _fetchTufRootRotation(base, roots, { timeoutMs, maxBytes, nowMs }, cacheCtx);
     for (const type of ['timestamp', 'snapshot', 'targets']) {
-        if (!roots.current.roles || !roots.current.roles[type]) {
+        if (!effectiveRoots.current.roles || !effectiveRoots.current.roles[type]) {
             throw new Error(`${DEPSTRUCT_TUF_ROOT_ENV} has no signed.roles.${type} role — TUF ${type} metadata cannot be verified`);
         }
     }
-    const { statePath, state } = _loadTufStatePins(env);
-    const maxBytes = Number.isInteger(opts.maxBytes) && opts.maxBytes > 0 ? opts.maxBytes : TUF_MIRROR_MAX_BYTES;
-    const fetchOpts = { timeoutMs, maxBytes };
-    const timestamp = await _fetchTufMirrorFile(base, 'timestamp.json', 'timestamp', fetchOpts);
-    const snapshot = await _fetchTufMirrorFile(base, 'snapshot.json', 'snapshot', fetchOpts);
-    const targets = await _fetchTufMirrorFile(base, 'targets.json', 'targets', fetchOpts);
+    const timestamp = await _fetchTufMirrorFile(base, 'timestamp.json', 'timestamp', fetchOpts, {}, cacheCtx);
+    const snapshot = await _fetchTufMirrorFile(base, 'snapshot.json', 'snapshot', fetchOpts, {}, cacheCtx);
+    const targets = await _fetchTufMirrorFile(base, 'targets.json', 'targets', fetchOpts, {}, cacheCtx);
+    const delegated = await _fetchTufDelegatedMirror(base, targets, fetchOpts, cacheCtx);
+    const files = [
+        ...(effectiveRoots.rootFiles || []),
+        'timestamp.json', 'snapshot.json', 'targets.json',
+        ...[...delegated.keys()].map((name) => `${name}.json`),
+    ];
     return {
-        roots,
-        updates: { timestamp, snapshot, targets },
+        roots: effectiveRoots,
+        updates: { timestamp, snapshot, targets, delegated },
         state,
         statePath,
-        remote: { url: base, timeoutMs, maxBytes, files: ['timestamp.json', 'snapshot.json', 'targets.json'] },
+        cachePath,
+        cacheEntries: cacheCtx ? cacheCtx.next : null,
+        remote: { url: base, timeoutMs, maxBytes, files },
     };
 }
 
@@ -1325,12 +1787,32 @@ function verifyTufPins(pins, opts = {}) {
     const nowMs = Number.isFinite(opts.nowMs) ? opts.nowMs : Date.now();
     const findings = [];
     const roots = pins.roots;
-    const rootResult = verifyTufRoot(roots.current, {
-        nowMs,
-        previous: roots.previous || null,
-        label: roots.rollover ? 'current TUF root' : 'TUF root',
-    });
-    findings.push(...rootResult.findings);
+    if (Array.isArray(roots.rotationFindings) && roots.rotationFindings.length) {
+        findings.push(...roots.rotationFindings);
+    }
+    if (Array.isArray(roots.chain) && roots.chain.length > 1) {
+        const firstResult = verifyTufRoot(roots.chain[0], {
+            nowMs,
+            previous: roots.pinPrevious || null,
+            label: roots.pinRollover ? 'current TUF root' : 'TUF root',
+        });
+        findings.push(...firstResult.findings);
+        for (let i = 1; i < roots.chain.length; i++) {
+            const step = verifyTufRoot(roots.chain[i], {
+                nowMs,
+                previous: roots.chain[i - 1],
+                label: i === roots.chain.length - 1 ? `remote TUF root v${roots.chain[i].version}` : `TUF root v${roots.chain[i].version}`,
+            });
+            findings.push(...step.findings);
+        }
+    } else {
+        const rootResult = verifyTufRoot(roots.current, {
+            nowMs,
+            previous: roots.previous || null,
+            label: roots.rollover ? 'current TUF root' : 'TUF root',
+        });
+        findings.push(...rootResult.findings);
+    }
     const verifiedVersions = { root: roots.current.version };
     if (pins.updates) {
         const root = roots.current;
@@ -1354,9 +1836,7 @@ function verifyTufPins(pins, opts = {}) {
                 findings.push({ id: `provenance:tuf-${type}`, message: `${label} v${metadata.version} signature threshold not met: ${threshold.valid.length} valid distinct signature(s) for threshold ${threshold.threshold} (authorized ${threshold.authorized}, bad ${threshold.bad}, unknown ${threshold.unknown}, malformed ${threshold.malformed})` });
             }
         }
-        const checkBinding = (parentMetadata, parentLabel, childName, childLoaded) => {
-            const entry = parentMetadata.meta && parentMetadata.meta[childName];
-            if (!entry) return;
+        const checkMetaEntry = (entry, parentLabel, childName, childLoaded) => {
             const child = childLoaded.metadata;
             if (entry.version !== child.version) {
                 findings.push({ id: 'provenance:tuf-chain', message: `${parentLabel} names ${childName} v${entry.version} but the file is v${child.version} — version binding refused` });
@@ -1369,8 +1849,65 @@ function verifyTufPins(pins, opts = {}) {
                 findings.push({ id: 'provenance:tuf-chain', message: `${parentLabel} names ${childName} sha256 ${entry.sha256} but the file hash is ${actual} — hash binding refused` });
             }
         };
+        const checkBinding = (parentMetadata, parentLabel, childName, childLoaded) => {
+            const entry = parentMetadata.meta && parentMetadata.meta[childName];
+            if (!entry) return;
+            checkMetaEntry(entry, parentLabel, childName, childLoaded);
+        };
         checkBinding(timestamp.metadata, 'TUF timestamp', 'snapshot.json', snapshot);
         checkBinding(snapshot.metadata, 'TUF snapshot', 'targets.json', targets);
+
+        const delegated = pins.updates.delegated instanceof Map ? pins.updates.delegated : new Map();
+        const seenDelegated = new Set();
+        const checkDelegations = (parentLoaded, parentLabel, depth) => {
+            const delegations = parentLoaded.metadata.delegations;
+            if (!delegations) return;
+            if (depth > TUF_DELEGATION_MAX_DEPTH) {
+                findings.push({ id: 'provenance:tuf-delegation', message: `${parentLabel} delegations exceed the ${TUF_DELEGATION_MAX_DEPTH}-level depth limit — refused` });
+                return;
+            }
+            for (const role of delegations.roles) {
+                const file = `${role.name}.json`;
+                const roleLabel = `TUF delegated role ${role.name}`;
+                const loaded = delegated.get(role.name);
+                if (!loaded) {
+                    findings.push({ id: 'provenance:tuf-delegation', message: `${parentLabel} delegates role ${role.name} but ${file} metadata is missing — delegation refused` });
+                    continue;
+                }
+                if (seenDelegated.has(role.name)) {
+                    findings.push({ id: 'provenance:tuf-delegation', message: `${roleLabel} is declared more than once — duplicate delegated role refused` });
+                    continue;
+                }
+                if (seenDelegated.size >= TUF_DELEGATION_MAX_ROLES) {
+                    findings.push({ id: 'provenance:tuf-delegation', message: `${parentLabel} delegations exceed the ${TUF_DELEGATION_MAX_ROLES}-role limit — refused` });
+                    continue;
+                }
+                seenDelegated.add(role.name);
+                const metadata = loaded.metadata;
+                if (nowMs >= metadata.expiresMs) {
+                    findings.push({ id: 'provenance:tuf-delegation', message: `${roleLabel} v${metadata.version} expired at ${metadata.expires} (checked ${new Date(nowMs).toISOString()})` });
+                }
+                const threshold = _verifyTufThreshold(metadata, delegations.keys, role.keyids, role.threshold);
+                if (!threshold.ok) {
+                    findings.push({ id: 'provenance:tuf-delegation', message: `${roleLabel} v${metadata.version} signature threshold not met: ${threshold.valid.length} valid distinct signature(s) for threshold ${threshold.threshold} (authorized ${threshold.authorized}, bad ${threshold.bad}, unknown ${threshold.unknown}, malformed ${threshold.malformed})` });
+                }
+                const metaEntry = snapshot.metadata.meta && snapshot.metadata.meta[file];
+                if (!metaEntry) {
+                    findings.push({ id: 'provenance:tuf-chain', message: `TUF snapshot does not name delegated metadata ${file} — chain binding refused` });
+                } else {
+                    checkMetaEntry(metaEntry, 'TUF snapshot', file, loaded);
+                }
+                if (metadata.targets) {
+                    for (const targetName of Object.keys(metadata.targets)) {
+                        if (!tufDelegationAllowsTarget(role, targetName)) {
+                            findings.push({ id: 'provenance:tuf-delegation', message: `${roleLabel} lists target ${JSON.stringify(targetName)} outside its delegated paths/hash prefixes — path restriction refused` });
+                        }
+                    }
+                }
+                checkDelegations(loaded, roleLabel, depth + 1);
+            }
+        };
+        checkDelegations(targets, 'TUF targets', 0);
     }
     if (pins.state) {
         for (const [role, floor] of Object.entries(pins.state.versions)) {
@@ -1393,12 +1930,19 @@ function tufSummaryText(pins, check) {
             : 'TUF metadata verification failed (see findings); remote TUF update metadata not verified';
     }
     const parts = [];
-    if (pins.roots.rollover) parts.push('TUF root metadata threshold + explicit current/previous rollover verified');
+    const rotated = pins.roots.rotated === true && Array.isArray(pins.roots.chain) && pins.roots.chain.length > 1;
+    if (rotated) {
+        parts.push(`TUF root metadata threshold + remote rotation v${pins.roots.chain[0].version}→v${pins.roots.current.version} verified`);
+    } else if (pins.roots.rollover) parts.push('TUF root metadata threshold + explicit current/previous rollover verified');
     else parts.push('TUF root metadata threshold verified');
     if (pins.updates) {
         parts.push(pins.remote
             ? 'remote TUF timestamp/snapshot/targets metadata fetched from mirror + hash/length chain verified'
             : 'local TUF timestamp/snapshot/targets metadata + hash/length chain verified');
+        if (pins.updates.delegated instanceof Map && pins.updates.delegated.size > 0) {
+            const count = pins.updates.delegated.size;
+            parts.push(`${count} delegated targets role${count === 1 ? '' : 's'} verified`);
+        }
     }
     if (pins.state) parts.push('persisted TUF version state floor enforced');
     const missing = [];
@@ -1408,6 +1952,50 @@ function tufSummaryText(pins, check) {
     missing.push('publisher-signed provenance');
     const tail = missing.length > 1 ? missing.slice(0, -1).join(', ') + ' and ' + missing[missing.length - 1] : missing[0];
     return parts.join(' + ') + '; ' + tail + ' not verified';
+}
+
+/** Atomically persist conditional-request validators and bodies after a clean pass. */
+function writeTufCache(cachePath, entries) {
+    if (!(entries instanceof Map) || entries.size === 0) return { written: false, entries: 0 };
+    if (entries.size > TUF_CACHE_MAX_ENTRIES) {
+        throw new Error(`${DEPSTRUCT_TUF_CACHE_ENV} exceeds the ${TUF_CACHE_MAX_ENTRIES}-entry limit`);
+    }
+    const out = {};
+    for (const [url, entry] of entries) {
+        // eslint-disable-next-line no-control-regex
+        if (typeof url !== 'string' || !/^https?:\/\//.test(url) || url.length > 2048 || /[\u0000-\u001f\u007f]/.test(url)) {
+            throw new Error(`${DEPSTRUCT_TUF_CACHE_ENV} has an invalid entry URL`);
+        }
+        if (!entry || !Buffer.isBuffer(entry.body) || entry.body.length === 0 || entry.body.length > TUF_MIRROR_MAX_BYTES) {
+            throw new Error(`${DEPSTRUCT_TUF_CACHE_ENV} entry ${JSON.stringify(url)} has an invalid body`);
+        }
+        const etag = entry.etag === undefined || entry.etag === null ? null : entry.etag;
+        const lastModified = entry.lastModified === undefined || entry.lastModified === null ? null : entry.lastModified;
+        if (!etag && !lastModified) throw new Error(`${DEPSTRUCT_TUF_CACHE_ENV} entry ${JSON.stringify(url)} needs etag or lastModified`);
+        for (const value of [etag, lastModified]) {
+            // eslint-disable-next-line no-control-regex
+            if (value !== null && (typeof value !== 'string' || !value || value.length > 512 || /[\u0000-\u001f\u007f]/.test(value))) {
+                throw new Error(`${DEPSTRUCT_TUF_CACHE_ENV} entry ${JSON.stringify(url)} has an invalid validator`);
+            }
+        }
+        out[url] = { etag, lastModified, body: entry.body.toString('base64') };
+    }
+    const body = { schema: TUF_CACHE_SCHEMA, entries: out, updatedAt: new Date().toISOString() };
+    const text = JSON.stringify(body, null, 2) + '\n';
+    if (Buffer.byteLength(text) > TUF_CACHE_MAX_BYTES) {
+        throw new Error(`${DEPSTRUCT_TUF_CACHE_ENV} ${cachePath} would exceed the ${TUF_CACHE_MAX_BYTES}-byte limit`);
+    }
+    let tmp = null;
+    try {
+        fs.mkdirSync(path.dirname(cachePath), { recursive: true });
+        tmp = `${cachePath}.tmp-${process.pid}-${crypto.randomBytes(6).toString('hex')}`;
+        fs.writeFileSync(tmp, text);
+        fs.renameSync(tmp, cachePath);
+    } catch (e) {
+        if (tmp) { try { fs.unlinkSync(tmp); } catch (e2) { /* best effort */ } }
+        throw new Error(`${DEPSTRUCT_TUF_CACHE_ENV} ${cachePath} could not be written (${(e && (e.code || e.message)) || 'error'})`);
+    }
+    return { written: true, entries: entries.size };
 }
 
 /** Atomically persist the highest verified TUF versions (create/update only). */
@@ -2952,9 +3540,12 @@ async function provenanceDiff(prevFile) {
 // thresholds, expiry and hash/length chain bindings, and
 // VANT_DEPSTRUCT_TUF_STATE persists the highest verified versions across runs
 // so a lower version is refused as a rollback. VANT_DEPSTRUCT_TUF_MIRROR
-// fetches timestamp/snapshot/targets over the network with redirect, size and
-// timeout bounds and verifies them through the same pinned-root and state-floor
-// rules; publisher-signed provenance remains outside this check. Zero
+// fetches a bounded root rotation chain, timestamp/snapshot/targets and any
+// delegated targets role files over the network with redirect, size and timeout
+// bounds and verifies them through the same pinned-root, delegation and
+// state-floor rules; VANT_DEPSTRUCT_TUF_CACHE adds optional ETag/Last-Modified
+// conditional requests without skipping any verification. Publisher-signed
+// provenance remains outside this check. Zero
 // post-baseline deps = pass with NO registry call after pin inputs validate. A
 // registry or pinned-key/trust-root/TUF input fault is exit 2 (never a clean
 // bill); a verification miss is exit 1.
@@ -2963,7 +3554,7 @@ async function provenanceCheck({ json = false } = {}) {
     let tufPins = null;
     try {
         trustRoot = loadTrustRoots(process.env);
-        tufPins = await loadTufPinsAsync(process.env);
+        tufPins = await loadTufPinsAsync(process.env, { nowMs: NOW_MS });
     } catch (e) {
         console.error(`✗ depstruct --provenance-check: ${e.message} — nothing was verified (tool fault, not a clean bill)`);
         process.exitCode = 2;
@@ -3050,6 +3641,15 @@ async function provenanceCheck({ json = false } = {}) {
     }
     const fails = findings.length;
     const exitCode = faults > 0 ? 2 : (fails > 0 ? 1 : 0);
+    if (tufPins && tufPins.cachePath && faults === 0 && fails === 0) {
+        try {
+            writeTufCache(tufPins.cachePath, tufPins.cacheEntries);
+        } catch (e) {
+            console.error(`✗ depstruct --provenance-check: ${e.message} — nothing was verified (tool fault, not a clean bill)`);
+            process.exitCode = 2;
+            return 2;
+        }
+    }
     if (tufPins && tufPins.statePath && faults === 0 && fails === 0) {
         try {
             writeTufState(tufPins.statePath, tufCheck.verifiedVersions, tufPins.state);
@@ -3320,9 +3920,14 @@ module.exports = {
     DEPSTRUCT_TUF_STATE_ENV,
     DEPSTRUCT_TUF_MIRROR_ENV,
     DEPSTRUCT_TUF_MIRROR_TIMEOUT_MS_ENV,
+    DEPSTRUCT_TUF_CACHE_ENV,
     TUF_MIRROR_DEFAULT_TIMEOUT_MS,
     TUF_MIRROR_MAX_BYTES,
     TUF_STATE_SCHEMA,
+    TUF_CACHE_SCHEMA,
+    TUF_ROOT_MAX_UPDATES,
+    TUF_DELEGATION_MAX_DEPTH,
+    TUF_DELEGATION_MAX_ROLES,
     parseTrustRoot,
     loadTrustRoot,
     loadTrustRoots,
@@ -3331,6 +3936,8 @@ module.exports = {
     parseTufRoot,
     parseTufMetadata,
     parseTufState,
+    parseTufCache,
+    tufDelegationAllowsTarget,
     verifyTufRoot,
     verifyTufRoots,
     verifyTufPins,

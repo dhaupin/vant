@@ -13,6 +13,7 @@
  *                                   [--by <who>] [--json]
  *   vant model list [--json]
  *   vant model verify [--json]
+ *   vant model verify --response-file <path> --attestation-file <path> [--json]
  *   vant model sign --response-file <path> --provider <p> --model <m>
  *                   [--model-version <v>] [--prompt-template-id <id>]
  *                   [--source provider|gateway] [--kid <kid>]
@@ -25,9 +26,16 @@
  *   - A malformed provider/model is the module's typed refusal
  *     (`E_MODEL_PROVENANCE_INVALID`), printed with its code, exit 1.
  *   - A missing verb or argument is a usage error, exit 2.
- *   - `verify` answers the DECLARATION against the pin: 0 when model, version
- *     and prompt template match (or nothing is declared), 1 when any identity
- *     field drifted or the declaration is malformed.
+ *   - `verify` without file flags answers the DECLARATION against the pin: 0
+ *     when model, version and prompt template match (or nothing is declared),
+ *     1 when any identity field drifted or the declaration is malformed.
+ *   - `verify --response-file <path> --attestation-file <path>` verifies an
+ *     offline signed response row (the JSON printed by `vant model sign`)
+ *     against the pinned provider/gateway public keys or gateway secret. Both
+ *     files are required, the row must carry responseSha256 equal to the exact
+ *     response bytes digest, and unbound, mismatched, tampered, wrong-source,
+ *     wrong-kid, malformed or unknown-key rows refuse exit 1. Success is exit
+ *     0; an unreadable file or missing companion flag is a usage/input exit 2.
  *
  * RESIDUAL: a declaration is self-attestation. The pin records who claimed
  * which model and when; it cannot prove the provider served it. A gateway
@@ -37,10 +45,12 @@
  * pinned keys in VANT_MODEL_PROVIDER_PUBLIC_KEYS and must bind responseSha256;
  * stock providers must call model-provenance.signProviderResponse() or sit
  * behind a signing gateway. `vant model sign` signs a response row from key
- * files without printing key material. An install can opt into
- * signed-response provenance with VANT_MODEL_GATEWAY_REQUIRED=1|true; declared
- * provenance then refuses typed and gateway or provider attestations must carry
- * responseSha256.
+ * files without printing key material, and `vant model verify` with files
+ * verifies that row offline. An install can opt into signed-response
+ * provenance with VANT_MODEL_GATEWAY_REQUIRED=1|true; declared provenance then
+ * refuses typed and gateway or provider attestations must carry
+ * responseSha256. Vant still calls no model, so verification is only as strong
+ * as trust in the pinned provider or gateway key.
  */
 
 'use strict';
@@ -69,6 +79,14 @@ Usage:
         Compare the DECLARED model (VANT_MODEL_PROVIDER / VANT_MODEL /
         VANT_MODEL_VERSION / VANT_PROMPT_TEMPLATE_ID) with its pin. Exit 1 on
         drift or a malformed declaration.
+
+  vant model verify --response-file <path> --attestation-file <path> [--json]
+        Verify an offline signed response row (the JSON printed by vant model
+        sign) against pinned provider/gateway public keys or the gateway
+        secret. Both files are required; the row must carry responseSha256 that
+        matches the exact response bytes. Unbound, mismatched, tampered,
+        wrong-source, wrong-kid, malformed and unknown-key rows refuse.
+        Exit: 0 verified, 1 refused, 2 usage/input.
 
   vant model sign --response-file <path> --provider <p> --model <m>
                   [--model-version <v>] [--prompt-template-id <id>]
@@ -100,6 +118,135 @@ function _print(value) {
 function _fail(message, code) {
     if (jsonOut) console.log(JSON.stringify({ ok: false, code: code || 'E_MODEL_PROVENANCE', error: message }, null, 2));
     else console.error((code ? '[' + code + '] ' : '') + message);
+}
+
+/** Refuse offline response verification with one stable shape and exit 1. */
+function _refuseResponseVerify(state, message, attFile, responseFile, code) {
+    const out = {
+        ok: false,
+        mode: 'response-attestation',
+        state,
+        code: code || 'E_MODEL_PROVENANCE_INVALID',
+        detail: message,
+        error: message,
+        attestationFile: attFile,
+        responseFile
+    };
+    if (jsonOut) console.log(JSON.stringify(out, null, 2));
+    else console.log('\u2717 Model response provenance: REFUSED (' + state + ') - ' + message);
+    process.exit(1);
+}
+
+/**
+ * `vant model verify --response-file ... --attestation-file ...`:
+ * verify a signed provenance row offline against pinned keys and bind it to
+ * the exact response bytes. This mode is always response-bound (even when the
+ * library's default policy still accepts legacy untied gateway rows), because
+ * an operator who supplies response bytes asked for that binding.
+ */
+function _verifyResponseFiles(provenance, attFile, responseFile) {
+    let responseBytes;
+    try {
+        responseBytes = fs.readFileSync(responseFile);
+    } catch (e) {
+        console.error('Cannot read --response-file: ' + e.message);
+        return usage(2);
+    }
+    let attRaw;
+    try {
+        attRaw = fs.readFileSync(attFile, 'utf8');
+    } catch (e) {
+        console.error('Cannot read --attestation-file: ' + e.message);
+        return usage(2);
+    }
+    let row;
+    try {
+        row = JSON.parse(attRaw);
+    } catch (e) {
+        return _refuseResponseVerify('invalid-attestation-file',
+            'attestation file is not valid JSON: ' + e.message, attFile, responseFile);
+    }
+    if (!row || typeof row !== 'object' || Array.isArray(row)) {
+        return _refuseResponseVerify('invalid-attestation-file',
+            'attestation file must be one JSON provenance row object (the output of `vant model sign`)',
+            attFile, responseFile);
+    }
+    let normalized;
+    try {
+        normalized = provenance.normalize(row);
+    } catch (e) {
+        return _refuseResponseVerify('refused', (e && e.message) || String(e),
+            attFile, responseFile, (e && e.code) || 'E_MODEL_PROVENANCE_INVALID');
+    }
+    if (!normalized.attested || !normalized.attestation) {
+        return _refuseResponseVerify('refused',
+            'attestation row did not normalize as a verified gateway or provider attestation',
+            attFile, responseFile);
+    }
+    if (!normalized.responseSha256) {
+        return _refuseResponseVerify('unbound',
+            'response-bound attestation required: responseSha256 is missing from the attestation row',
+            attFile, responseFile);
+    }
+    let digest;
+    try {
+        digest = provenance.responseDigest(responseBytes);
+    } catch (e) {
+        return _refuseResponseVerify('refused', (e && e.message) || String(e),
+            attFile, responseFile, (e && e.code) || 'E_MODEL_PROVENANCE_INVALID');
+    }
+    if (normalized.responseSha256 !== digest) {
+        return _refuseResponseVerify('response-mismatch',
+            'responseSha256 does not match the response bytes: row ' + normalized.responseSha256
+                + ', response ' + digest,
+            attFile, responseFile);
+    }
+    let verified = false;
+    try {
+        verified = provenance.verifyAttestation(row) === true;
+    } catch (e) {
+        verified = false;
+    }
+    if (!verified) {
+        return _refuseResponseVerify('refused',
+            'attestation did not verify against the pinned key configuration',
+            attFile, responseFile);
+    }
+    const attestation = {
+        alg: normalized.attestation.alg,
+        kid: normalized.attestation.kid
+    };
+    const out = {
+        ok: true,
+        mode: 'response-attestation',
+        state: 'verified',
+        detail: 'signed ' + normalized.source + ' provenance verified and bound to the response bytes',
+        source: normalized.source,
+        provider: normalized.provider,
+        model: normalized.model,
+        modelVersion: normalized.modelVersion,
+        promptTemplateId: normalized.promptTemplateId,
+        responseSha256: normalized.responseSha256,
+        responseDigest: digest,
+        responseBound: true,
+        alg: attestation.alg,
+        kid: attestation.kid,
+        attestation,
+        attestationFile: attFile,
+        responseFile
+    };
+    if (jsonOut) console.log(JSON.stringify(out, null, 2));
+    else {
+        console.log('\u2713 Model response provenance: VERIFIED - ' + out.detail);
+        console.log('  Model: ' + out.provider + '/' + out.model
+            + (out.modelVersion ? ' (' + out.modelVersion + ')' : '')
+            + (out.promptTemplateId ? ' template=' + out.promptTemplateId : ''));
+        console.log('  Attestation: ' + out.source + ' ' + out.alg
+            + (out.kid ? ' kid=' + out.kid : ''));
+        console.log('  Response: sha256 ' + out.responseSha256 + ' matches ' + out.responseFile);
+        console.log('  Row: ' + out.attestationFile);
+    }
+    process.exit(0);
 }
 
 async function run() {
@@ -310,6 +457,36 @@ async function run() {
     }
 
     if (sub === 'verify' || sub === 'check') {
+        const verifyTakes = new Set(['--attestation-file', '--response-file']);
+        const verifyValues = {};
+        for (let i = 1; i < args.length; i++) {
+            const token = args[i];
+            if (token === '--json') continue;
+            if (!token.startsWith('--')) {
+                console.error('Unexpected argument: ' + token);
+                return usage(2);
+            }
+            if (!verifyTakes.has(token)) {
+                console.error('Unknown option: ' + token);
+                return usage(2);
+            }
+            const value = args[i + 1];
+            if (value === undefined || value === '' || value.startsWith('--')) {
+                console.error(token + ' needs a value');
+                return usage(2);
+            }
+            verifyValues[token] = value;
+            i++;
+        }
+        const attFile = verifyValues['--attestation-file'] || null;
+        const responseFile = verifyValues['--response-file'] || null;
+        if (attFile || responseFile) {
+            if (!attFile || !responseFile) {
+                console.error('model verify response mode needs both --response-file and --attestation-file');
+                return usage(2);
+            }
+            return _verifyResponseFiles(provenance, attFile, responseFile);
+        }
         const store = provenance.pins();
         let declared = null;
         let declaredError = null;

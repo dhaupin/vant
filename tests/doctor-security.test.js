@@ -62,6 +62,8 @@ function healthyFacts() {
         crew: { mode: 'required', peers: 0 },
         // (T1198-VANT-1FZZ5) signed brain history configured and verified
         brainHistory: { ok: true, configured: true, required: true, checked: 3 },
+        // (T1203-VANT-P6HD8) strict policies enabled
+        strict: { auditHead: '1', gate: '1', memory: '1', modelGateway: '1' },
         knownGaps: { present: true, rows: 12 }
     };
 }
@@ -78,8 +80,8 @@ console.log('\n\ud83e\ude7a DOCTOR --SECURITY PINS\n');
 
 // ------------------------------------------------------------ the catalogue ---
 
-pin('D1 the catalogue is 13 checks, each with a unique id, a severity and what it reads', () => {
-    assert.strictEqual(doctor.CHECKS.length, 13, 'CHECKS.length: ' + doctor.CHECKS.length);
+pin('D1 the catalogue is 17 checks, each with a unique id, a severity and what it reads', () => {
+    assert.strictEqual(doctor.CHECKS.length, 17, 'CHECKS.length: ' + doctor.CHECKS.length);
     const ids = doctor.CHECKS.map((c) => c.id);
     assert.deepStrictEqual([...new Set(ids)], ids, 'duplicate check id');
     for (const c of doctor.CHECKS) {
@@ -224,6 +226,35 @@ pin('D14 uncapped surfaces are listed by name, and an empty census passes', () =
     assert.ok(/rest\.headers/.test(row.detail) && /stream\.queue/.test(row.detail), row.detail);
 });
 
+pin('D15a strict policy rows: enabled is ok, unset or 0 warns, malformed fails closed', () => {
+    const ids = ['audit-head-strict', 'gate-strict', 'memory-strict', 'model-gateway'];
+    const fields = ['auditHead', 'gate', 'memory', 'modelGateway'];
+    for (const r of doctor.evaluate(healthyFacts()).filter((x) => ids.includes(x.id))) {
+        assert.strictEqual(r.status, 'ok', r.id + ' should be ok in the healthy fixture: ' + JSON.stringify(r));
+    }
+    for (let i = 0; i < ids.length; i++) {
+        for (const off of ['0', 'false', undefined]) {
+            const f = healthyFacts();
+            f.strict[fields[i]] = off;
+            const rows = doctor.evaluate(f);
+            assert.strictEqual(byId(rows, ids[i]).status, 'warn', ids[i] + ' with ' + String(off) + ': ' + JSON.stringify(byId(rows, ids[i])));
+            assert.deepStrictEqual(rows.filter((r) => r.status === 'fail').map((r) => r.id), [], ids[i] + ' off must not fail');
+        }
+        for (const bad of ['yes', '2', '']) {
+            const f = healthyFacts();
+            f.strict[fields[i]] = bad;
+            const rows = doctor.evaluate(f);
+            assert.strictEqual(byId(rows, ids[i]).status, 'fail', ids[i] + ' with ' + String(bad) + ': ' + JSON.stringify(byId(rows, ids[i])));
+            assert.ok(/fail(s)? closed/.test(byId(rows, ids[i]).detail), 'invalid policy must say it fails closed');
+        }
+    }
+    const missing = healthyFacts();
+    delete missing.strict;
+    for (const id of ids) {
+        assert.strictEqual(byId(doctor.evaluate(missing), id).status, 'unknown', id + ' without collected facts must be unknown');
+    }
+});
+
 pin('D15 a short or missing known-gaps page never reads as ok', () => {
     const short = healthyFacts();
     short.knownGaps = { present: true, rows: 2 };
@@ -246,11 +277,13 @@ pin('D16 an unreadable input is unknown, and unknown is NEVER ok', () => {
     delete f.knownGaps;
     delete f.crew;
     delete f.brainHistory;
+    delete f.strict;
     const rows = doctor.evaluate(f);
     const unknowns = rows.filter((r) => r.status === 'unknown').map((r) => r.id);
     assert.deepStrictEqual(unknowns.sort(), [
-        'audit-chain', 'auth-door', 'brain-history', 'crew-signatures', 'known-gaps-page', 'rest-bind-exposure',
-        'rest-plaintext', 'sandbox-posture', 'uncapped-surfaces'
+        'audit-chain', 'audit-head-strict', 'auth-door', 'brain-history', 'crew-signatures', 'gate-strict',
+        'known-gaps-page', 'memory-strict', 'model-gateway', 'rest-bind-exposure', 'rest-plaintext',
+        'sandbox-posture', 'uncapped-surfaces'
     ].sort());
     const s = doctor.summarise(rows);
     assert.strictEqual(s.status, 'unknown');
@@ -356,7 +389,7 @@ pin('D20 a path that is a directory is not a secret file (statSync says so)', ()
 pin('D21 run() on THIS tree answers the documented shape and a real verdict', () => {
     const report = doctor.run();
     assert.strictEqual(report.schema, 'vant.doctor-security/1');
-    assert.strictEqual(report.total, 13);
+    assert.strictEqual(report.total, 17);
     assert.ok(['ok', 'warn', 'unknown', 'fail'].includes(report.status));
     assert.strictEqual(report.exitCode,
         report.status === 'fail' ? 1 : (report.status === 'unknown' ? 2 : 0),
