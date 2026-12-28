@@ -77,10 +77,8 @@ vant islands boundaries
 # Componentized boot: list, auto-hydrate, or hydrate one island
 vant islands-boot --list
 vant islands-boot --prompt "fix github pr"
-vant islands-boot --island identity
+vant islands-boot --island github
 ```
-
-`--island <name>` hydrates one island. A static island such as `identity` works on a fresh install; a lazy island with no stored data, such as `github`, exits 1 with `Hydrate failed: github`.
 
 ## API Usage
 
@@ -100,7 +98,7 @@ const hydrated = await islands.autoHydrate('fix github pr');
 // Hydrates matching islands with data; static islands are always available
 
 // Hydrate one island
-await islands.hydrate('identity');
+await islands.hydrate('github');
 
 // Inspect the merged manifest
 const manifest = await islands.getManifest();

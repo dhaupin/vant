@@ -130,8 +130,8 @@ For `vant sync`, put `GITHUB_REPO=owner/repo` in `config.ini` (interactive `vant
 ### Generate Self-Signed Certificate (Development)
 
 ```bash
-# Generate certificate (non-interactive, localhost)
-openssl req -x509 -newkey rsa:4096 -keyout key.pem -out cert.pem -days 365 -nodes -subj "/CN=localhost"
+# Generate certificate
+openssl req -x509 -newkey rsa:4096 -keyout key.pem -out cert.pem -days 365 -nodes
 
 # Start server with certificate
 vant server --cert cert.pem --key key.pem

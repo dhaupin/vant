@@ -76,8 +76,6 @@ At session start:
 ```bash
 # Read trust level (private brain first; the public copy is only a fallback)
 cat models/private/vant/_succession.json
-# If that file does not exist yet, print the effective level instead:
-vant succession status
 ```
 
 Look for `succession.trust.default`.

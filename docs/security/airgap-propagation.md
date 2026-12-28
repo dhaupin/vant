@@ -56,11 +56,9 @@ const out = require('./lib/stego').decode('propagated.png', {
 Decode a whole-brain horcrux with:
 
 ```bash
-VANT_BRAIN_PASSWORD=pw vant horcrux inspect stone.svg
-VANT_BRAIN_PASSWORD=pw vant horcrux restore stone.svg
+vant horcrux inspect stone.svg
+vant horcrux restore stone.svg
 ```
-
-Set `VANT_BRAIN_PASSWORD` to the stone password when the filename does not use the `<agent>-p_<password>.svg` boot convention inside a `boot/` directory.
 
 Then configure the target and start Vant:
 

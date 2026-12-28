@@ -78,14 +78,12 @@ Create audit reports.
 # Generate markdown report to stdout
 vant audit
 
-# Write to a file inside the repo root
+# Write to a file
 vant audit --out AUDIT.md
 
 # JSON output for tooling
 vant audit --json
 ```
-
-`--out` resolves under the repository root and refuses paths outside it; run the command from the repo root or pass a repo-relative path.
 
 ### Report Contents
 

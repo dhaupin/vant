@@ -74,8 +74,8 @@ The convention has teeth. A pin that passes only because the test mirrors the bu
 For contributors, the practical bar:
 
 ```bash
-# touched a lib module? run its suite with your change (for example:)
-node tests/memory-conflict.test.js
+# touched a lib module? its suite runs with your change
+node tests/<the-suite>.test.js
 
 # touched docs? the docs gate chain runs clean
 npm run lint:docs

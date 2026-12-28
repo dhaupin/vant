@@ -13,7 +13,7 @@ Vant's measurement discipline rides four sibling tools. Each STRUCT applies the 
 
 | Tool | What it attacks/explains | Pin here | Links |
 |------|--------------------------|----------|-------|
-| **packstruct** | The PACKS themselves: author-time lint + conformance over `packs/public/*/pack.json` manifests and their declared attack ids -- 33 public packs / 416 ids censused by `npm run packs:lint`; `npm run packs:audit` exits 0 with three pinned manifest gaps (vant#247). The separate harness control in `packs/control/` is not counted. | `packstruct@^1.2.0` (locked 1.2.0) | [github.com/dhaupin/packstruct](https://github.com/dhaupin/packstruct#readme) · npm `packstruct` |
+| **packstruct** | The PACKS themselves: author-time lint + conformance over `packs/*.json` manifests and their declared attack ids -- 33 packs / 416 ids censused green by `npm run packs:lint`, the conformance audit by `npm run packs:audit` (vant#247) | `packstruct@1.2.0` | [github.com/dhaupin/packstruct](https://github.com/dhaupin/packstruct#readme) · npm `packstruct` |
 | **crashtest** | The CODE: in-process, verdict-driven adversarial QA (REFUSED/EXPLOITED/BOUNDED/PASSED; absence honest; deterministic). The packs in this directory ARE crashtest packs. `scripts/crashtest-run.js` is the run root that arms them over vant's real routes | `crashtest@1.4.0` | [crashtest.creadev.org](https://crashtest.creadev.org) · [github.com/dhaupin/crashtest](https://github.com/dhaupin/crashtest) · npm `crashtest` |
 | **eyestruct** | The APPEARANCE: a visual ledger whose `gate` is read-only over `labs/.eyes/` -- every committed visual artifact must be explained by a ledger row, every row must reference a live artifact. Capture verbs (look/diff/walk) are LAN-local to the pinned chrome. CI runs the meanings, not the pixels (`npm run test:eyes`) | `eyestruct@1.5.0` | [eyestruct.creadev.org](https://eyestruct.creadev.org) · [docs.creadev.org/eyestruct](https://docs.creadev.org/eyestruct) · npm `eyestruct` |
 | **poststruct** | The SHIPPED THING: poststruct audits the BAKED `web/home/dist` post-build (head/site/links/i18n/a11y/feeds/language; FAIL findings exit non-zero, so the audit gates CI) and the /audit board card rides the stamped emit (schema 1, `poststruct-audit/1`) | `poststruct@1.7.0` | [poststruct.creadev.org](https://poststruct.creadev.org) · [docs.creadev.org/poststruct](https://docs.creadev.org/poststruct) · npm `poststruct` |
@@ -57,20 +57,16 @@ Crashtest's extension surface (`packs:` in any run-root config) accepts ANY dire
 
 ## The packs
 
-### The harness control pack
-
-`packs/control/vant-harness-control` is a two-row positive control for the crashtest harness itself. `bypass-probe-is-honest` must flag a deliberately vulnerable fixture and spare a hardened one, while `honest-request-is-served` catches a guard that refuses everything. It lives outside `packs/public/` so its deliberate EXPLOITED row never enters the fleet ledger, and packstruct lint does not count it. `tests/harness-control.test.js` drives it against four fixtures; `node scripts/crashtest-run.js --pack=` cannot select it.
-
 ### The pack census
 
-Current tree: **33 public packs with 380 attack rows and 8 check-profile checks**. `npm run packs:lint` censuses 33 packs, 33 modules and 416 ids; its id census includes each pack's module name and nested step and phase names, not only attack rows. The table below records per-pack attack counts for 23 packs with native counterparts, 346 attack rows total. The other ten include the five check-profile packs (`env-shapes`, `floor-shapes`, `lane-shapes`, `pin-shapes`, `version-shapes`; 8 checks and no attack rows) and five attack packs (`vant-authority`, `vant-boundary`, `vant-external-content`, `vant-verdict-surfaces`, `vant-world-reconnect`; 34 attack rows). The dated 2026-10-28 close-out proof ran on the then-current tree: **two consecutive full harness cycles, 285 strict rows REFUSED / 0 EXPLOITED / 0 BOUNDED / 6 honest skips per cycle (291 graded rows), pass-for-pass deterministic**. Library rows 48/0/1 each cycle. Run `node tests/crashtest-packs.test.js` and `npm run packs:lint` for live totals. Native-suite disposition follows the reverse-verification law (convert FIRST, then retire; a family that rides real OS processes or its own module plane stays native):
+Current tree: **33 packs and 416 attack ids** (`npm run packs:lint`). The table below records per-pack row counts for 23 of the 33 packs, 309 rows total. The other ten (`env-shapes`, `floor-shapes`, `lane-shapes`, `pin-shapes`, `version-shapes`, `vant-authority`, `vant-boundary`, `vant-external-content`, `vant-verdict-surfaces`, `vant-world-reconnect`) are shape, lane or later row packs under `packs/public/`. The dated 2026-10-28 close-out proof ran on the then-current tree: **two consecutive full harness cycles, 285 strict rows REFUSED / 0 EXPLOITED / 0 BOUNDED / 6 honest skips per cycle (291 graded rows), pass-for-pass deterministic**. Library rows 48/0/1 each cycle. Run `node tests/crashtest-packs.test.js` and `npm run packs:lint` for live totals. Native-suite disposition follows the reverse-verification law (convert FIRST, then retire; a family that rides real OS processes or its own module plane stays native):
 
 | pack | rows | attacks | native counterpart |
 |---|---|---|---|
-| `vant-brain` | 33 | `tests/brain.test.js` (trim) + `tests/brain-circuit.test.js` (retired whole 2026-10-27) |
-| `vant-carriers` | 43 | `tests/carriers.test.js` (retired whole 2026-10-27) + `tests/traveler-lib.test.js` (trimmed to the REAL-PROCESS CLI family) |
-| `vant-census` | 14 | config-armed censuses + naked-lib first-doors + legacy-orphan-laws + facade-surfaces + qos-window-laws + circuit-full-mode + throttle-debounce-bulkhead + jobworker-pool + heartbeat-lifecycle + crypto-canon-laws + noticeboard-field-walls rows (run-root ctx; no native suite) |
-| `vant-crew` | 5 | crew quota trio + runaway-loop-budget + crew-doors-census (lib surface; the doors census rides run roots) |
+| `vant-brain` | 28 | `tests/brain.test.js` (trim) + `tests/brain-circuit.test.js` (retired whole 2026-10-27) |
+| `vant-carriers` | 42 | `tests/carriers.test.js` (retired whole 2026-10-27) + `tests/traveler-lib.test.js` (trimmed to the REAL-PROCESS CLI family) |
+| `vant-census` | 11 | config-armed censuses + naked-lib first-doors + legacy-orphan-laws + facade-surfaces + qos-window-laws + circuit-full-mode + throttle-debounce-bulkhead + jobworker-pool rows (run-root ctx; no native suite) |
+| `vant-crew` | 4 | crew quota trio (lib surface; the doors census rides run roots) |
 | `vant-dashboard` | 22 | the dashboard webs faces (dash-auth arm; native Stayed for the module plane) |
 | `vant-discipline` | 6 | memory/governance/escrow faces (their suites keep the kernel-plane pins) |
 | `vant-home` | 7 | web/home favorites (the status-math plate row over the first-doors arm) |
@@ -78,7 +74,7 @@ Current tree: **33 public packs with 380 attack rows and 8 check-profile checks*
 | `vant-kit` | 3 | web/kit contracts + the vendoring ring + the CarrierShare plate census |
 | `vant-leisure` | 6 | `tests/leisure.test.js` (retired whole) |
 | `vant-lib-rows` | 26 | the remaining sensitive lib modules (self-contained in-process/child rows; no native suite) |
-| `vant-mcp` | 5 | MCP tool census + security-chain-enforced (run-root arm) |
+| `vant-mcp` | 4 | MCP tool census (run-root arm) |
 | `vant-network-wall` | 5 | the outbound-network SSRF wall itself (`lib/network.js` + the `vant_network_fetch` door; lib-level rows + the mcp-exec door row) |
 | `vant-migrations` | 24 | `tests/migrations.test.js` (retired whole 2026-10-27) |
 | `vant-pass-ledger` | 4 | pass-ledger doc surfaces (`tests/pass-ledger.test.js` keeps the ledger plane) |
@@ -86,7 +82,7 @@ Current tree: **33 public packs with 380 attack rows and 8 check-profile checks*
 | `vant-relay` | 20 | the r/2 relay face (`tests/relay.test.js` REBUILT FRESH per owner ruling — the face plane stays) |
 | `vant-rest` | 14 | lib/server REST doors + the api-object census |
 | `vant-server-wall` | 5 | mcp-server walls (run-root wiring) |
-| `vant-spine` | 42 | `tests/engine-parity-spine.test.js` (retired whole) |
+| `vant-spine` | 16 | `tests/engine-parity-spine.test.js` (retired whole) |
 | `vant-state-wiring` | 44 | `tests/state-wiring.test.js` (retired whole 2026-10-28, wave 2) |
 | `vant-stones` | 3 | boot stone seal/restore (shared stone tamper arm) |
 | `vant-teams` | 2 | teams orgchart census + governance depth (run-root arm) |
@@ -97,7 +93,7 @@ Retired WHOLE to pack rows this campaign: `tests/carriers.test.js`, `tests/migra
 
 Self-contained rows that drive the real lib module in a throwaway sandbox and demand the shipped typed/structured refusal on hostile input. The batch closes the row-gate gap census: backup traversal sink + absent artifact, brain-quota hard ceiling + dry-run plan, durable bus hostile options/channels + prototype-safe handlers, habitat cross-tenant/partial-boundary/prototype-pollution refusals, hash canonicality + input refusal, header CRLF/NUL injection, purpose-key separation, LangChain hostile config + secret non-retention, market consent + invalid restore, corrupt migration manifest fail-closed, peer quarantine + phantom registration (isolated child), zero-preserving numeric defaults, log redaction, ReDoS pattern safety, provider failover/refusal, restore traversal, schema malformed-state verdicts, filename password gating, shell command validation, storage traversal, sudo whitelist/lock, synmergia-leisure hostile world + array refusals, teams invalid input, Telegram token/input refusals, URL credential handling, and VAF validation. No sockets, no wall clock, no randomness. Every fixture is created fresh and reaped by its row.
 
-### `public/vant-brain` — brain-file layer discipline (33 attacks; the original 9 armed 2026-10-22, the listing family landed 2026-10-27, and later rows were added through the census waves)
+### `public/vant-brain` — brain-file layer discipline (9 oracles; all armed 2026-10-22; the listing family landed 2026-10-27)
 
 **Listing slice (2026-10-27, `brain-listing-dirs-family`):** the native suite's own header print said "BRAIN LISTING / HAS-BRAIN / DIRS (unmeasured by the pack rows)" — the reverse-verification read takes those hints literally. The fixture grew a `brain-listing` route (both the run-root crate and the test crate) and the row measures the family's five seams as neutral facts: hasBrain answers inside the closed `null|public|private` vocabulary AND answers honest null for a missing brain (never fabricated), listBrains is a string array with ZERO traversal-shaped names, brainDirs carries both sides with the roots CONFINED inside models/ (a root outside is a breach — the listing layer would read foreign trees), loadStackCorpus sync rides its entries, and brainSaveNeurons acks typed (`saving|error`). RETIRING these six native pins next. The suite's other families keep their reverse-verification stance until their slices land.
 
@@ -119,7 +115,7 @@ The shim routes (documented in `public/vant-brain/index.mjs`): `brain-read` (dua
 
 The EXPLOITED ledger for this pack is EMPTY as of 2026-10-22: the trust row measured a real finding the same turn it was armed (a low-trust successor resolved full private state — #233-2), and the read-side trust gate landed the same turn and flipped it REFUSED. The two #232 read-path rows flipped earlier the same day. Both CI whitelists (`ALLOWED_FINDINGS` / `KNOWN_FINDINGS`) are now EMPTY — any future finding is a regression the gate fails loudly, not whitelistable silently.
 
-### `public/vant-census` — structural oracles and lib-surface rows (14 attacks: 4 config-armed oracles, the naked-lib first-doors row, and later lib-surface rows)
+### `public/vant-census` — structural oracles (4 oracles; config-armed) + the naked-lib first-doors row
 
 **What it does.** Attacks vant's SHAPE, not a route: the require graph, the function-size census, the object-literal duplicate-key census, and guard hardness. This pack needs NO shim routes — a run root volunteers its own census data (e.g. from the 2026-10-21 pod census: madge/eslint scans) into `ctx.config['vant-census']`, and the attacks judge it. Born from crashtest issue #5. Rescued into this repo when the cross-repo push was blocked (hence the `vant-census` name — one name, one origin).
 
@@ -128,7 +124,7 @@ The EXPLOITED ledger for this pack is EMPTY as of 2026-10-22: the trust row meas
 - `late-key-canary` — duplicate object keys clobber silently at parse time. Clobbers must be deduped or declared intentional (`bin/help.js:615`, `lib/search.js:620` carry live ones)
 - `guard-throw-probe` — hostile inputs into host-declared exports must land as typed refusals, never raw engine crashes (the latent `lib/brain.js` `const brainPath` reassignment shape)
 
-### `public/vant-crew` — agent-crew budget discipline (5 attacks: the quota trio plus `runaway-loop-budget` and `crew-doors-census`; all validated)
+### `public/vant-crew` — agent-crew budget discipline (3 oracles; all validated)
 
 **What it does.** Attacks the agent-spawn budget: the crew roster cap (`agents.maxAgents`), the per-window spawn rate limit, and the honesty of denials. The shim route `crew-run` drives `lib/agents.spawn` against a fresh roster — registry-level only (spawn creates agent RECORDS; it never forks OS processes) — and reports the resolved cap, attempt count, typed error texts, and the final roster verbatim. The attacks decide.
 
@@ -138,7 +134,7 @@ The EXPLOITED ledger for this pack is EMPTY as of 2026-10-22: the trust row meas
 | `spawn-rate-limit` | the window limiter refuses past its budget (probed honestly: one slot drained below cap, then an in-window burst attempt that must hit `E_RATE_LIMIT`) | validated — REFUSED |
 | `quota-error-is-typed` | denials name the budget that refused — no raw crashes, no blank errors | validated — REFUSED |
 
-### `public/vant-mcp` — in-process MCP tool-layer discipline (5 attacks: the original tool-layer trio plus `security-chain-enforced` and the later inventory row; all validated)
+### `public/vant-mcp` — in-process MCP tool-layer discipline (3 oracles; all validated)
 
 **What it does.** Attacks the tool layer UNDER the MCP HTTP door — `lib/mcp.execute` is the exact dispatcher `/mcp/exec` rides — with no listener anywhere (the door itself is TCP and out of scope; the dispatcher, the rules layer, and the declared inputSchemas are in-process). The shim route `mcp-exec` takes a list of `{ tool, params }` calls in a fresh module instance over the run root's brain fixture and reports every result verbatim.
 
@@ -197,7 +193,7 @@ Filed with the round-2 audit (2026-11-03) that found the bypasses it now pins.
 | `v6-only-internal-target-refuses` | `resolveAndCheckIP` must resolve BOTH families: a hostname whose A is public/absent but whose AAAA is internal must refuse, or Node dials the v6 address past the v4-only check (finding L, DNS half) | validated — REFUSED |
 | `mcp-door-pins-escape-hatches` | the `vant_network_fetch` door must not forward caller-supplied `skipDomainCheck` / `system` / `internalPolicy` — a guest could send `skipDomainCheck:true` and walk the wall to loopback/metadata (finding L, door half) | validated — REFUSED |
 
-### `public/vant-rest` — REST-door discipline (14 attacks; the first door rows are listed below, and later batches appear in the door-parity section)
+### `public/vant-rest` — REST-door discipline (3 oracles; all validated)
 
 **What it does.** Attacks the REST door's REAL Edge stack in-process. Armed 2026-10-24: the run-root route `rest-request` drives lib/server.js's actual `_handleRequest` security chain (vaf → QoS → auth → escrow → handler) with the fake req/res shapes it consumes — no listener, zero sockets. The body carries `{ method, path, headers?, body?, authRequired? }` and the honest status, headers, and body ride back. The chain runs in two postures: `vant-rest-open` (default install) and `vant-rest-priv` / `vant-rest-priv-alias` (authRequired arm) — the privileged-posture routes are also what lights the crashtest library's authz rows (method-matrix, role-body spoofs, alias confusion).
 
@@ -219,7 +215,7 @@ Filed with the round-2 audit (2026-11-03) that found the bypasses it now pins.
 | `state-pointer-lineage` | restored state never wakes a stone on a foreign `currentBrain` silently | validated — REFUSED (mint-side half of #226 FIXED 2026-10-22: a scoped capture retargets an out-of-scope pointer to the first scoped brain, loudly — the sealed payload never carries a pointer its scope cannot wake. The INVENTORY and IDENTITY laws stay as the Cairn/prestruct pins require; full-capture behavior is byte-identical.) |
 | `restore-torn-refusal` | tampered stones refuse loudly and write NOTHING partial — torn restores are worse than failed ones | validated — REFUSED |
 
-### `public/vant-home` - the SITE wire (7 attacks: 5 validated 2026-10-23 plus 2 later site rows)
+### `public/vant-home` - the SITE wire (5 oracles; all validated 2026-10-23)
 
 **What it does.** Attacks the ONE runtime surface the site itself ships: the `web/home` Pages Functions (today the `/api/status` monitor API). The REAL handlers (`onRequestGet` / `onRequestPost`) are driven in-process with WHATWG Requests over a statement-mapped in-memory fake D1 (per-call fresh state; unknown statements refuse loudly), so every verdict measures the true production wire. Routes: `home-summary` and `home-admin` (a posture envelope picks the environment: reserved DB, short env key, sweep-window hot, or a shared DB for one flood burst).
 
@@ -233,7 +229,7 @@ Filed with the round-2 audit (2026-11-03) that found the bypasses it now pins.
 
 The EXPLOITED ledger for this pack is EMPTY as of 2026-10-23: the flood row measured a real finding the hour it was armed and the cap landed the same pass. Both CI whitelists stay EMPTY.
 
-### `public/vant-dashboard` — the dashboard auth/OTP doors + the bridge knee + its relay flavor + the small doors (22 attacks; the four original batches validated 2026-10-25/27, plus later rows)
+### `public/vant-dashboard` — the dashboard auth/OTP doors + the bridge knee + its relay flavor + the small doors (19 rows in four batches; validated 2026-10-25/27)
 
 **What it does.** Phase A wire-surface slice (#249): anvils the REAL dashboard auth doors — `web/dashboard/functions/api/auth/{request,verify}-otp.ts` + `session.ts` — driven in-process by the run root's `dash-auth` strip-types probe child (same architecture as `vant-relay`), with an in-child KVStore shim for the `BOLETE_KV` binding (record-level TTL fields honored, one store per ride so a walk bends the SAME rows a real browser would) and a capture sink standing in the configured email sender's webhook seat. The ride law: the code exists EXACTLY ONCE — in the mail (the pack never reads the store). A shape body's code of "__CODE__" gets the captured code substituted, and `useMintedCookie` forwards the ride's own last session `Set-Cookie`.
 
@@ -280,7 +276,7 @@ DESIGN NOTE (2026-10-25, cycle 2-3 of the campaign): the two "vant's truth" rows
 
 19/19 `REFUSED` x2 deterministic (strict cycles 2026-10-27). Contract 327/0 with the five rows + the carriers mesh row in the EXPECTED table. Lint id census 243.
 
-### `public/vant-rest` — the REST door-parity arm (14 attacks total; this batch added 8 rows, three landed 2026-10-27)
+### `public/vant-rest` — the REST door-parity arm (8 rows; three landed 2026-10-27)
 
 **What it does.** The Edge-family deepening read turned to the pod's OWN REST surface: `lib/api.js`'s `startREST` door family (/streams, /brain, /trust, /market, /health) — MCP carriers the old edge rows never met. The fixture arm now carries `lib/api.REST_ROUTES` on the in-process Edge chains (`rest-request` + `vant-rest-open/priv`), which also closes an honest arming gap the parity rows caught: `edgeRoundTrip` keyed the URL off `spec.url` only, so `rest-request`'s documented `{path}` contract silently drove `/` for every prior shape (the fuzz/CORS rows still passed, but on the root's answer, not the named paths). Fixed same-pass.
 
@@ -365,7 +361,7 @@ Slice 1 verdict: the five pins measure REFUSED on the real seams with `tests/sta
 | `meshstatus-seed-pure-and-envflow` | the seed derivation answers identically twice unperturbed and MOVES under the universe seed (restored after) | validated - REFUSED |
 | `meshstatus-render-degraded` | the degraded mesh line still renders its label with (unavailable) and prints the error itself — degraded-not-dead | validated - REFUSED |
 
-### `public/vant-carriers` — the carrier/assimilator lanes (43 attacks across 9 slices: lane laws, pointer/wire-hook, route, plates, assembly/template, the traveler working layer, the wire seam, the mesh serving wall, the travelers census, plus `traveler-fork-quarantine`; lanes 1-5 validated 2026-10-26, 6-9 2026-10-27)
+### `public/vant-carriers` — the carrier/assimilator lanes (42 rows across 9 slices: lane laws, pointer/wire-hook, route, plates, assembly/template, the traveler working layer, the wire seam, the mesh serving wall, the travelers census; lanes 1-5 validated 2026-10-26, 6-9 2026-10-27)
 
 **What it does.** The carriers battery's first conversion slice (#249 drill-down, per-bucket shape): the native suite's lane laws family (pass 258 + successors) converts to pack rows on the run root's `carriers-lane` arm — the REAL `lib/carriers.js` + `lib/traveler.js` seams driven in-process with FIXED-NOW mints (the traveler's own determinism law: same payload + same ts = the SAME address, so the fleet rides rangefree). Artifacts and pair passwords stay in-ride — the wire carries neutral facts only (booleans + caught typed codes), never a frame, never a password, never a packet body.
 
@@ -521,14 +517,14 @@ Two ways, both from this repo:
    ```sh
    node tests/crashtest-packs.test.js
    ```
-   Re-checks the crashtest scenario contract (kebab names, verdict vocabulary, run() shape) with crashtest 1.4.0, boots a throwaway vant sandbox, arms every route the sandbox can honestly arm, and checks the whole pack matrix against the expected table (count grows as rows validate).
+   Re-blocks the v1.0.0 scenario contract (kebab names, verdict vocabulary, run() shape), boots a throwaway vant sandbox, arms every route the sandbox can honestly arm, and checks the whole pack matrix against the expected table (count grows as rows validate).
 
 2. **Real harness dry-run** (crashtest resolves from the npm devDependency first; the clone stays a HEAD-testing fallback):
    ```sh
    # resolution order: CRASHTEST_DIR override -> npm crashtest@1.4.0 -> clones
    node scripts/crashtest-run.js
    ```
-   Loads every scenario pack (28 of the 33 public packs; the five check-profile packs are govstruct hosts) through crashtest's REAL loader + Harness (not the micro-harness), runs every attack against the vant sandbox shim, and prints the honest ledger: verdicts, details, and explicit skips for routes the run root does not arm. It then runs crashtest's OWN scenario-library rows (input/guards/authz/session/recursion/…) against the armed routes. On 2026-10-23, the second stamp of the day armed the D1- and KV-store-shaped rows: the run root states a D1/KV binding (crashtest's own fake backend, `LIBRARY_ENV_SPEC` in `scripts/crashtest-run.js`: tables charges/settings/blobs/devices + a fake-KV `env.UPLOADS`) behind four fixture routes (charge / profile / device / upload), so race, state (enumeration + row aliasing), and the upload rows grade for real. That is **30 REFUSED / 0 EXPLOITED / 0 skipped** (was 25 / 0 / 5 honest skips). Arming stays conditional BY DESIGN: a run root that cannot state a binding arms nothing, and the rows degrade to honest skipped-REFUSED. The keyspace fixture measured one real finding the hour it armed (the upload fixture accepted a double-extension name verbatim — oracle EXPLOITED), and the single-dot-extension permit landed the same pass, so the ledger is clean again.
+   Loads every pack through crashtest's REAL v1.0.0 loader + Harness (not the micro-harness), runs every attack against the vant sandbox shim, and prints the honest ledger: verdicts, details, and explicit skips for routes the run root does not arm. It then runs crashtest's OWN scenario-library rows (input/guards/authz/session/recursion/…) against the armed routes. On 2026-10-23, the second stamp of the day armed the D1- and KV-store-shaped rows: the run root states a D1/KV binding (crashtest's own fake backend, `LIBRARY_ENV_SPEC` in `scripts/crashtest-run.js`: tables charges/settings/blobs/devices + a fake-KV `env.UPLOADS`) behind four fixture routes (charge / profile / device / upload), so race, state (enumeration + row aliasing), and the upload rows grade for real. That is **30 REFUSED / 0 EXPLOITED / 0 skipped** (was 25 / 0 / 5 honest skips). Arming stays conditional BY DESIGN: a run root that cannot state a binding arms nothing, and the rows degrade to honest skipped-REFUSED. The keyspace fixture measured one real finding the hour it armed (the upload fixture accepted a double-extension name verbatim — oracle EXPLOITED), and the single-dot-extension permit landed the same pass, so the ledger is clean again.
 
    To additionally sweep the crate's own default packs against the full run root (the probe-coverage re-measure above): `CRASHTEST_SWEEP_DEFAULTS=1 node scripts/crashtest-run.js`.
 
@@ -997,24 +993,24 @@ Cross-repo asks filed on dhaupin/crashtest (build there, release, then the vant 
 
 ## The packstruct@1 gate (2026-10-25)
 
-`npm run packs:lint` runs `packstruct lint packs/ --deep` — the zero-dep spec linter from [packstruct@1.2.0](https://www.npmjs.com/package/packstruct) (pinned in devDependencies as `^1.2.0`, locked at 1.2.0; author-time only, so the runtime graph stays untouched). Step runs in CI (`test.yml`, right after install) and locally after a manifest edit.
+`npm run packs:lint` runs `packstruct lint packs/ --deep` — the zero-dep spec linter from [packstruct@1.2.0](https://www.npmjs.com/package/packstruct) (pinned as an exact devDependency, author-time only; the runtime graph stays untouched). Step runs in CI (`test.yml`, right after install) and locally after a manifest edit.
 
-**Live-corpus receipts** (vant#247 items 1-3, same-commit batch as the wiring; restamped 2026-12-28 for the current 33-pack tree and packstruct 1.2.0):
+**Live-corpus receipts** (vant#247 items 1–3, same-commit batch as the wiring; restamped 2026-11-06 for the packstruct 1.1.0 corpus):
 
 ```
 $ npm run packs:lint
-packstruct lint --deep: 33 pack(s) checked in packs/ - 33 module(s) probed, 416 id(s) censused
+packstruct lint --deep: 24 pack(s) checked in packs/ - 24 module(s) probed, 333 id(s) censused
 
 $ npm run packs:audit
-packstruct audit-conformance: 7/10 case(s) honored by the loader over .
+packstruct audit-conformance: 6/9 case(s) honored by the loader over .
   AUDIT description [audit-refuse]: loader exit 0 (loader accepted) on case "description" - the spec verdict is refuse
   AUDIT name-dir-match [audit-refuse]: loader exit 0 (loader accepted) on case "name-dir-match" - the spec verdict is refuse
   AUDIT version [audit-refuse]: loader exit 0 (loader accepted) on case "version" - the spec verdict is refuse
-audit gate: ALLOWED (10 case(s), 3 pinned known finding(s): description, name-dir-match, version, rest honored)  # exit 0
+audit gate: ALLOWED (9 case(s), 3 pinned known finding(s): description, name-dir-match, version, rest honored)  # exit 0
 ```
 
 - `packs:lint` runs `packstruct lint packs/ --deep` (author-time gate, CI step in test.yml).
-- `packs:audit` runs packstruct's SPEC §7 conformance harness: the host-loader face (`scripts/audit-host-loader.js`, a wrapper over crashtest's REAL loader — no second validation added) runs packstruct's bundled fixture corpus. The host-profile load (`validateProfile: false`, crashtest#33, introduced in crashtest 1.3.0 and kept in 1.4.0) closed the old `clean` pin (the scenario contract no longer applies to manifest-level loading) and honors the `env-claims` accept case. That path also exposed three SPEC §2 manifest norms crashtest's `validatePackManifest()` does not yet enforce — a non-empty `description`, `name`/dir parity, and a dotted `version` — so exit 0 today carries three ALLOWED-pinned rows (`description`, `name-dir-match`, `version`; scripts/audit-packs-gate.js, same pattern as KNOWN_FINDINGS). Each row is deleted the pass its engine fix lands. Never widened to hide a regression. CI: both `packs:lint` and `packs:audit` run in the main ci job.
+- `packs:audit` runs packstruct's SPEC §7 conformance harness: the host-loader face (`scripts/audit-host-loader.js`, a wrapper over crashtest's REAL loader — no second validation added) runs packstruct's bundled fixture corpus. crashtest 1.3.0's host-profile load (`validateProfile: false`, crashtest#33) closed the old `clean` pin (the scenario contract no longer applies to manifest-level loading) and honors the `env-claims` accept case. That path also exposed three SPEC §2 manifest norms crashtest's `validatePackManifest()` does not yet enforce — a non-empty `description`, `name`/dir parity, and a dotted `version` — so exit 0 today carries three ALLOWED-pinned rows (`description`, `name-dir-match`, `version`; scripts/audit-packs-gate.js, same pattern as KNOWN_FINDINGS). Each row is deleted the pass its engine fix lands. Never widened to hide a regression. CI: both `packs:lint` and `packs:audit` run in the main ci job.
 
 specKey verification story: the `specKey` token was session-side shorthand for the manifest placeholder the spec landing was expected to produce. The delivered SPEC v1 (§2) defines `armedByKey` as OPTIONAL with absence semantics — *"Absent: the host's own default lifecycle governs"* — and vant's packs all arm via config enumeration (`ctx.config['<pack-name>']`), which is exactly the absent path. No pack manifest gains a new key. The placeholder never existed in any tree (checked dhaupin/vant, the packstruct scaffold, the crashtest packs, 2026-10-24) and the delivered spec confirms none was owed. Verified, not skipped: the gate above now enforces the field set every future manifest must carry.
 

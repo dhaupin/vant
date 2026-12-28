@@ -21,10 +21,10 @@ Search the corpus:
 vant search "why did the WAL replay fail"
 ```
 
-The default CLI command runs the hybrid engine, which is keyword BM25 when `vector.mode` is unset; `--hybrid` is the explicit spelling. When `vector.mode` is `git` or `vector`, it also fuses the lane's ranking by reciprocal rank ([Vector Modes](/vant/reference/vector-modes)). The result payload names what ran: `mode: 'hybrid'`, `fusion: 'rrf'` with a lane, and `mode: 'bm25'`, `fusion: 'none'` without one. The CLI prints `=== Hybrid Search ===` on the default path even when the result is `mode: 'bm25'`, and `vant search --stats` reports `mode: 'bm25'` without a vector lane. A lane that cannot answer degrades to BM25 and the payload says `vector: { ok: false }`. Embedding search is the explicit semantic path - the `vant_search_semantic` MCP tool, or `search.semantic()` in code. All modes:
+The default CLI command uses keyword BM25. The same engine backs `--hybrid`; when `vector.mode` is `git` or `vector`, it also fuses the lane's ranking by reciprocal rank ([Vector Modes](/vant/reference/vector-modes)). The answer names what ran: `mode: 'hybrid'`, `fusion: 'rrf'` with a lane, and `mode: 'bm25'`, `fusion: 'none'` without one. A lane that cannot answer degrades to BM25 and the payload says `vector: { ok: false }`. Embedding search is the explicit semantic path - the `vant_search_semantic` MCP tool, or `search.semantic()` in code. All modes:
 
 ```bash
-vant search "query"                # default hybrid path (BM25 without a vector lane)
+vant search "query"                # keyword BM25 (default)
 vant search "query" --mode basic   # text search over current brain files
 vant search "query" --mode rag     # LTC text match + rehydrate (no embeddings)
 vant search --hybrid "query"       # explicit hybrid (BM25 + the resolved vector lane)

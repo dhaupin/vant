@@ -90,9 +90,9 @@ When `vant boot` cannot find any usable boot source (no `--image`, every source 
 Important, verified against the code (`bin/boot.js enterAmnesiaMode`): **no brain file is deleted or wiped.** Amnesia Mode writes an amnesia state marker under the brain's state directory. An older build printed "Cleaning brain and starting fresh" but never deleted anything; the current wording says exactly what happens. Recovery is manual:
 
 ```bash
-vant horcrux restore models/public/vant/boot/<agent>-p_<pw>.svg <pw>
-# or restore a JSON backup on an install that still has its VANT_STORAGE_KEY:
-vant backup restore models/backup/backup-json-<timestamp>.json
+vant horcrux restore <svg> <password>
+# or
+vant backup restore backups/<file>.tar.gz
 ```
 
 ## Related

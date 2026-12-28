@@ -137,7 +137,7 @@ A refused write exists only in the caller that hit it, so the CLI asks the opera
 vant memory resolve invoice:4421 --expect-rev 2 --attempted '{"body":"draft"}'
 ```
 
-It prints the stored revision, timestamp and value, then the refused revision and value when supplied, in one read of the row, so the two revisions cannot disagree. The exit code says what happened:
+It prints the stored side (`Stored: rev 3, value ...`) and the refused side (`Refused: rev 2, value ...`) in one read of the row, so the two revisions cannot disagree. The exit code says what happened:
 
 | code | meaning |
 |---|---|

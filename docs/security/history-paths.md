@@ -28,8 +28,6 @@ All 49 were `models/private/...`, added in July 2026 and earlier, removed from H
 
 ## The rewrite
 
-Install `git-filter-repo` first (`pip install git-filter-repo` or your package manager); it is not bundled with git.
-
 ```bash
 git filter-repo --path models/private --path secrets --invert-paths
 ```
@@ -80,8 +78,8 @@ If the fresh check passes, the gate failure is local. Re-clone or prune the stal
 The old `E_EMPTY_BASELINE` refusal is gone. It existed so nobody could gut the list to pass while 49 paths sat in history; with the history clean an empty list is the correct state, and emptying it now makes the gate stricter rather than weaker.
 
 ```bash
-node scripts/history-paths.js            # report; exit 1 on growth or rot
-node scripts/history-paths.js --check    # the same check, spelled for CI
+node scripts/history-paths.js            # report, exit 0
+node scripts/history-paths.js --check    # exit 1 on growth or rot
 node scripts/history-paths.js --json     # machine output
 node scripts/history-paths.js --repo ../other-checkout
 node scripts/history-paths.js --from /tmp/name-only.txt   # grade a captured list

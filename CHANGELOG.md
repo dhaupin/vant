@@ -6,16 +6,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.8.6] - product links everywhere and typed relay edge errors
 
-### Round 400: docs commands tested in scratch, error tables in plain words, site and example copy corrected (T1019-DOCS-M7T2H)
-
-- Tested documented shell commands and examples in throwaway folders and corrected docs where they differed from the runtime: non-interactive TLS certificate generation, fresh-start seeding before `vant onboard read`, audit output paths, relay mount behavior, cron process lifetime, horcrux paths and passwords, memory bind errors, history report exit codes and more.
-- Rewrote `docs/reference/errors.md` error tables around two questions, what went wrong and what to do next, covering 132 codes with concrete next commands while keeping the generated status block in sync.
-- Checked `web/home` public copy against repo truth: private brain files stay local and gitignored, `vant sync` uses GitHub while the sync library covers more providers, install commands match the docs, and functions docs match first-read seeding.
-- Corrected example configs and scripts: `config.example.ini`, `.env.example`, `settings.example.ini`, `mood.example.ini` and `load.example.py` match the current layout and readers, and `bin/poll.example.sh` parses `--interval` correctly with a working `vant stego` hint.
-- Updated `packs/README.md` with measured totals (33 public packs, 380 attack rows, 8 checks), the harness control pack and what `packs:lint` counts; `packs:lint` and `packs:audit` pass.
-
-Pins: `tests/docs.test.js`, `tests/docs-truthfulness.test.js`, `tests/error-status-table.test.js`, `tests/error.test.js`, `tests/config-registry.test.js`, `tests/package-integrity.test.js`, `web/home` vitest suite.
-
 ### Round 399: docs prose tightening, wave v11/v12 truth sync and actionable commands (T1019-DOCS-M7T2H)
 
 - Tightened long sentences and repetition across `DEPLOY.md`, `packs/README.md` and the release and operations docs while keeping every command, table row and fact, and added the merge rule in `AGENTS.md` that requires agents to merge their own PR once CI is green.

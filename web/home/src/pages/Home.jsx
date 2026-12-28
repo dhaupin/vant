@@ -18,13 +18,13 @@ import stats from '../generated/stats.json'
 
 const FAQ = [
     ['What is a brain in Vant?', 'A set of markdown files in models/ that store identity, goals, lessons, errors, and preferences. The agent reads them when a session starts and writes what it learned before it ends. The next session inherits everything.', 'https://docs.creadev.org/vant/memory/brain'],
-    ['Where does the memory live?', 'In your own project, as plain files: public brain files travel with your repository, and private files stay local and gitignored by default. Vant never puts your memory in someone else\'s database. If you stop using Vant, the memory is still there, readable with cat.', null],
-    ['Do I need GitHub?', 'A Git host is needed for sync. The vant sync command uses GitHub; the sync library also supports GitLab, Bitbucket, Gitea, and self-hosted providers. Without sync, Vant still runs fully on local files.', 'https://docs.creadev.org/vant/integrations/'],
-    ['Is my brain private?', 'Yes. Private brain files stay local and gitignored by default, and shared files are only as public as the repository you put them in. Only you and the agents you authorize can access them, and there is no external service holding a copy.', null],
+    ['Where does the memory live?', 'In your own repository, as plain files. Vant never puts your memory in someone else\'s database. If you stop using Vant, the memory is still there, readable with cat.', null],
+    ['Do I need GitHub?', 'A Git host is needed for sync. GitHub, GitLab, Bitbucket, Gitea, and self-hosted providers work. Without sync, Vant still runs fully on local files.', 'https://docs.creadev.org/vant/integrations/'],
+    ['Is my brain private?', 'Yes. Use a private repository and only you and the agents you authorize can access it. There is no external service holding a copy.', null],
     ['How do agents connect?', 'Through MCP: start the server with vant mcp and it auto-wires the module surface into JSON-RPC tools. Agents can also use the CLI, the REST API, or read the brain files directly.', 'https://docs.creadev.org/vant/runtime/mcp'],
     ['Can multiple agents share one install?', 'Yes. Each agent gets a branch and a named brain context, so concurrent work stays isolated and shared memory merges by pull request.', 'https://docs.creadev.org/vant/multi-agent/agents'],
     ['Can I run Vant across several machines?', 'Yes. Multiple installs connect through gated relay surfaces, and encrypted carriers hand memory between them. Federation playbooks cover the multi-install topologies, from two pods to a full org.', 'https://docs.creadev.org/vant/operations/relay'],
-    ['What stops an agent from writing bad lessons?', 'Public brain files land in git, so shared lessons arrive as reviewable diffs and revert like any file; private lessons stay local and gitignored by default. Succession trust levels decide how much each agent generation may do unattended.', 'https://docs.creadev.org/vant/multi-agent/succession'],
+    ['What stops an agent from writing bad lessons?', 'Lessons land in git, so they arrive as reviewable diffs and revert like any file. Succession trust levels decide how much each agent generation may do unattended.', 'https://docs.creadev.org/vant/multi-agent/succession'],
     ['How safe is it to run unattended?', 'Every memory operation passes a security chain - sandbox capabilities, input validation, rate limiting, escrow approval - and failures refuse with typed codes instead of half-writing state. Storage is write-ahead journaled and atomic.', 'https://docs.creadev.org/vant/security/'],
     ['Is there a GUI?', 'Yes. The Brain dashboard at brain.creadev.org is a browser window into a running install: sessions, agent rosters, carrier packets, budgets, ledgers, decisions. The CLI and the REST API stay first-class for headless and CI use.', 'https://brain.creadev.org', true],
     ['Does Vant cost money?', 'No. Vant is open source under MIT. A Git host is optional and needed only for sync. Hosted embeddings use your own API key; the default hash provider needs nothing.', null],
@@ -51,7 +51,7 @@ export default function Home() {
                 <h1 className="fx-reveal">Every session starts over. <em>Except yours.</em></h1>
                 <p className="lede fx-reveal">
                     Vant is the <strong>memory-first agent OS</strong>: the soul is a brain of{' '}
-                    <strong>markdown memory files in your own project</strong>, and the layer around it carries
+                    <strong>markdown memory files in your own repository</strong>, and the layer around it carries
                     {' '}transports, governance, and runtime. Read when a session opens, written before it closes, inherited every time after.
                     {' '}Git history becomes the memory lineage. No database, no lock-in, readable with <strong>cat</strong>.
                     {' '}Start with one agent on your laptop,
@@ -128,7 +128,7 @@ export default function Home() {
                         </div>
                         <div className="card fx-reveal fx-d2">
                             <h3>Keep what matters</h3>
-                            <p>Write lessons back, commit, push. Shared files live in your repo and private files stay local (gitignored by default), so the next session starts with everything. Skip a session and nothing breaks: the memory is files, it waits.</p>
+                            <p>Write lessons back, commit, push. Plain files in your repo, so the next session starts with everything. Skip a session and nothing breaks: the memory is files, it waits.</p>
                             <Term copyLabel="Copy keep commands">
                                 <span className="prompt">$ </span><span className="cmd">git</span> add models/ &amp;&amp; <span className="cmd">git</span> commit -m <span className="cmt">"agent: session learnings"</span>{'\n'}
                                 <span className="prompt">$ </span><span className="cmd">git</span> push
@@ -165,7 +165,7 @@ export default function Home() {
             <section>
                 <div className="container">
                     <div className="sec-head fx-reveal"><span className="sec-idx">03</span><h2>Three memory systems, one home</h2></div>
-                    <p className="sub fx-reveal">Not one memory: three, with different jobs. All of them are files under models/ in your install.</p>
+                    <p className="sub fx-reveal">Not one memory: three, with different jobs. All of them are files under models/ in your repository.</p>
                     <div className="grid-3">
                         <div className="card fx-reveal">
                             <h3>The brain</h3>
@@ -192,15 +192,15 @@ export default function Home() {
             <section>
                 <div className="container">
                     <div className="sec-head fx-reveal"><span className="sec-idx">04</span><h2>Git is the feature</h2></div>
-                    <p className="sub fx-reveal">Your shared memory is files in your repo, so every Git workflow is a memory workflow.</p>
+                    <p className="sub fx-reveal">Your memory is files in your repo, so every Git workflow is a memory workflow.</p>
                     <div className="grid-3">
                         <div className="card fx-reveal">
                             <h3>Ownership</h3>
-                            <p>Your files, your history, your backup story. Stop using Vant and the memory survives as files. Exportable forever.</p>
+                            <p>Your repo, your history, your backup story. Stop using Vant and the memory survives as files. Exportable forever.</p>
                         </div>
                         <div className="card fx-reveal fx-d1">
                             <h3>Review</h3>
-                            <p>Shared memory changes show up in diffs. Approve lessons in a pull request, revert the bad ones, blame the file to find where a habit started. Private files stay local and gitignored by default.</p>
+                            <p>What your agent learned shows up in diffs. Approve lessons in a pull request, revert the bad ones, blame the file to find where a habit started.</p>
                         </div>
                         <div className="card fx-reveal fx-d2">
                             <h3>Branches</h3>
@@ -373,7 +373,7 @@ export default function Home() {
             <section className="soul">
                 <div className="container">
                     <blockquote className="fx-reveal">A <span className="fx-word">soul</span> that reincarnates with <span className="fx-word">full memories</span>.</blockquote>
-                    <p className="fx-reveal fx-d1">That is the metaphor. On disk it is concrete: markdown files in models/, loaded when a session opens, written before it closes, committed and pushed for shared files, backed up for private ones. The next session inherits all of it, and git history keeps every generation auditable.</p>
+                    <p className="fx-reveal fx-d1">That is the metaphor. On disk it is concrete: markdown files in models/, loaded when a session opens, written before it closes, committed and pushed. The next session inherits all of it, and git history keeps every generation auditable.</p>
                 </div>
             </section>
 
@@ -386,7 +386,7 @@ export default function Home() {
                             <h3>A strong fit when</h3>
                             <ul>
                                 <li>You run coding agents and want session continuity without a hosted service</li>
-                                <li>You want to review shared lessons in a diff before they stick</li>
+                                <li>You want to review what your agent learned in a diff before it sticks</li>
                                 <li>You are building an agent crew that needs a separate memory per agent</li>
                                 <li>You want memory in CI: read or write brain state over REST</li>
                             </ul>

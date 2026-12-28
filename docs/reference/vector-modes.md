@@ -64,8 +64,7 @@ Ask the resolver what it will do before you run it:
 
 ```sh
 VANT_VECTOR_MODE=git node -e "console.log(require('./lib/vector-modes').resolve())"
-# { mode: 'git', kind: 'files', connector: 'git-vector', adapter: 'git-vector',
-#   source: 'env', reason: 'VANT_VECTOR_MODE=git', detail: 'git-tracked MYCS3 + append-only MYCD3 delta (no daemon)' }
+# git files git-vector git-vector env | VANT_VECTOR_MODE=git
 ```
 
 ## Lane receipts

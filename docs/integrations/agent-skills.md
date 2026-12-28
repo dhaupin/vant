@@ -49,8 +49,6 @@ The body contains the skill instructions and examples.
 There is no routed CLI export command. Copy the skill directories you want into your agent's skills directory:
 
 ```bash
-mkdir -p ~/.claude/skills
-
 # Copy one skill
 cp -r models/public/vant/skills/vant-skill-api ~/.claude/skills/vant-skill-api
 

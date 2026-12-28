@@ -17,12 +17,12 @@ export default function Privacy() {
                 <p className="sub">The canonical policy lives in the repository: <a href="https://github.com/dhaupin/vant/blob/main/docs/security/privacy.md">docs/security/privacy.md</a> and <a href="https://github.com/dhaupin/vant/blob/main/LEGAL.md">LEGAL.md</a>. This page is the human-readable summary.</p>
 
                 <h2>Your brain is your repo</h2>
-                <p>Vant never puts your memory in someone else's database. Memory is markdown files under models/: public files travel with your repository, while private files stay local and gitignored by default. Shared files are only as public as the repository you put them in. Only you and the agents you authorize can access them, and there is no external service holding a copy.</p>
+                <p>Vant never puts your memory in someone else's database. Memory is markdown files under models/ in a repository, private if you make the repo private. Only you and the agents you authorize can access it. There is no external service holding a copy.</p>
 
                 <h2>What Vant sends over the network</h2>
                 <ul>
-                    <li>Your Git host when you sync: GitHub for the <code>vant sync</code> CLI, or GitLab, Bitbucket, Gitea, and self-hosted providers through the sync library</li>
-                    <li>A Git provider token, only if you provide one (revocable at any time)</li>
+                    <li>Your Git host (GitHub, GitLab, Bitbucket, Gitea, or self-hosted) when you sync</li>
+                    <li>A GitHub token, only if you provide one (revocable at any time)</li>
                     <li>Hosted embeddings, only if you configure an embed provider with your own API key. The default hash provider needs nothing and sends nothing</li>
                 </ul>
 
@@ -37,8 +37,8 @@ export default function Privacy() {
                 <h2>Data control</h2>
                 <ul>
                     <li>Stop using Vant and the memory survives as files, readable with cat</li>
-                    <li>Private files stay local and gitignored; a private repo keeps shared files private too</li>
-                    <li>Revoke the Git provider token to cut Vant's network access</li>
+                    <li>Private repo = private brain, full stop</li>
+                    <li>Revoke the GitHub token to cut Vant's network access</li>
                 </ul>
 
                 <a className="backtop" href="https://github.com/dhaupin/vant/blob/main/docs/security/privacy.md">Full privacy policy →</a>

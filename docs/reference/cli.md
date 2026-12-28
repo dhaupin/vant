@@ -568,10 +568,9 @@ vant secret set <type> <val>  # refuses (rc 1): the store is per-process, so a s
 vant secret clear <type>
 vant secret clear --all
 
-export VANT_AUTH_KEY="$(openssl rand -hex 32)"   # or set it in .env / mcp.apiKey
-CIPHERTEXT=$(vant encrypt encrypt "secret text") # data rides the argument; there is no file flag
+vant encrypt encrypt "secret text"   # data rides the argument; there is no file flag
 vant encrypt decrypt "$CIPHERTEXT"
-vant encrypt key                                 # prints ENCRYPT_KEY=<32 bytes of material>
+vant encrypt key                     # prints ENCRYPT_KEY=<32 bytes of material>
 
 vant rls init
 vant rls workspace <name>
@@ -636,14 +635,11 @@ vant metrics --prom             # Prometheus exposition format
 vant metrics storage            # Per-store aggregation
 
 # Cron: interval specs only ("30s", "10m", "2h", ms). Jobs are scheduler
-# slots in one running process - not persisted across restarts. A one-shot
-# CLI invocation is its own process, so a slot added by `vant cron add` is
-# gone when that command exits; use lib/cron.schedule() inside a long-lived
-# process for slots that list, run, grant or remove must see. For fixed
+# slots in the running process - not persisted across restarts. For fixed
 # system-time schedules drive this from a real crontab entry.
 vant cron list                 # Scheduled slots in THIS process
-vant cron add <spec> <cmd>     # Prints the job id; the slot ends when this command exits
-vant cron remove <id>          # Removes a slot in this process
+vant cron add <spec> <cmd>     # Prints the job id to paste into remove
+vant cron remove <id>          # Removes a slot added in this process
 vant cron run <id>             # Settles lastRun/lastOutcome/nextRun like a timer fire
 vant cron grant <id> --for 30d --by <you>  # Renews a job's authority (never widens the set)
 vant cron status               # runs/failures/timeouts/refusals/overlaps/inFlight/lastSkip
@@ -740,7 +736,7 @@ vant notices post "Q3 platform call set" --body "Thursday 1400 UTC, three orgs" 
 vant notices list
 vant notices pull --all
 vant notices broadcast
-vant notices bridge forum-q3-platform-call-abc123   # scoped topic refuses scoped_topic; unknown topic refuses not_found
+vant notices bridge forum-q3-platform-call-abc123   # scoped topics refuse by design
 
 # Observability
 vant mesh status
