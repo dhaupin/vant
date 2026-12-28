@@ -58,7 +58,7 @@ export const STATUS_BY_CODE: Readonly<Record<string, number>> = {
   "E_ALG_KID_MISMATCH": 500,
   "E_ALG_KIND": 500,
   "E_ALG_NO_KEY": 500,
-  "E_ALG_REQUIRED": 500,
+  "E_ALG_REQUIRED": 400,
   "E_ALG_UNAVAILABLE": 500,
   "E_ALG_UNKNOWN": 500,
   "E_ALREADY_RESOLVED": 409,
