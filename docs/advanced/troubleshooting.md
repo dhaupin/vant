@@ -120,9 +120,9 @@ The error is `Brain not found` (code `BRAIN_NOT_FOUND` or `BRAIN_LOAD_FAIL`).
 
 ```bash
 vant health          # Diagnose issues
-vant health --quiet  # Minimal output
+vant health --quiet  # Accepted; the report is already terse
 vant rate            # Check Vant's local QoS rate limiter
-vant update          # Check for updates
+vant update          # Check for updates (prints a warning when network access is off)
 ```
 
 ## Advanced Issues

@@ -48,6 +48,14 @@ vant init --yes      # or: vant init < /dev/null (a piped stdin runs the same de
 
 `vant init` writes a 0600 `.env` with generated `VANT_TOKEN_SECRET`, `VANT_STORAGE_KEY` and `VANT_AUDIT_HEAD_SECRET` keys (fresh installs also set `VANT_STORAGE_ENCRYPT=required` and `VANT_AUDIT_HEAD_REQUIRE_DEDICATED=1` when the dedicated audit-head key is distinct). The `vant` CLI loads `.env` automatically before each command except `vant init`, which loads it after writing; exported shell variables win. Existing plaintext installs stay plaintext until `vant init --encrypt-existing`.
 
+Seed the starter brain and run the health check once:
+
+```bash
+vant start
+```
+
+`vant start` seeds `models/private/vant/` with `identity.md`, `start.md`, `goals.md` and `lessons.md`, checks the layout and health, and ends with `[Start] Ready!`. Fresh installs report warnings for backup and sandbox until those are configured; `vant health --strict` fails on warnings.
+
 Then prove the install end to end before you trust it with a brain:
 
 ```bash
@@ -87,13 +95,13 @@ vant onboard files      # List the brain files
 vant onboard read identity.md
 ```
 
-In a non-interactive session, read the files directly:
+In a non-interactive session, read the active brain through the CLI:
 
 ```bash
-cat models/public/vant/identity.md
+vant onboard read identity.md
 ```
 
-Adjust the path to your brain name and to `models/private/<brain>/` for private memory files. A programmatic wake looks like:
+`vant start` seeds the private brain at `models/private/vant/`. Fresh installs seal those files at rest, so `cat` on a private file prints ciphertext; use `vant onboard read` or `vant memory query`. In a source checkout, `models/public/vant/identity.md` is the plaintext template, readable with `cat` when present. A programmatic wake looks like:
 
 ```javascript
 const brain = require('./lib/brain');

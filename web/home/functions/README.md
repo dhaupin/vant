@@ -10,7 +10,7 @@ These Pages Functions serve the public APIs under `web/home/functions/`. All con
 2. Open the **vant-home Pages project -> Settings -> Bindings -> Add -> D1 database binding**.
 3. Set the variable name to **`DB`** and choose **`vant-pub`**. Save.
 
-That is the whole wiring. Tables create themselves on first read (`ensureSchema`). Twelve owner-named endpoints seed themselves on first boot (`seedDefaults`): six Vant surfaces plus six sibling family sites, at defaults version 2. A defaults-version bump inserts only missing names, so a deliberate `endpoint.remove` stays removed. To apply the schema through the versioned migration instead, run this from `web/home`:
+That is the whole wiring. Tables create themselves on first read (`ensureSchema`). Twelve owner-named endpoints seed themselves on first read (`seedDefaults`): six Vant surfaces plus six sibling family sites, at defaults version 2. A defaults-version bump inserts only names missing at the bump, so a future bump can restore a default you removed; `endpoint.reset` restores all twelve. To apply the schema through the versioned migration instead, run this from `web/home`:
 
 ```bash
 npx wrangler d1 migrations apply vant-pub --remote
@@ -53,6 +53,7 @@ jobs:
   ping:
     runs-on: ubuntu-latest
     steps:
+      # Replace <your-project> with your Pages subdomain before committing.
       - run: curl -fsS https://<your-project>.pages.dev/api/status/summary > /dev/null
 ```
 

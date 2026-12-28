@@ -67,12 +67,14 @@ Env for the wire subcommands: `VANT_NODE_NAME`, `VANT_NODE_PORT`, `VANT_MESH_SEC
 
 The bridge turns a finished consensus topic into a board note, and it is deliberately choosy:
 
+- **Missing topic:** refused with `not_found`. Bridge only a topic that already exists on this node.
 - **Unscoped topic:** bridged. The note carries the outcome (status, vote count) with the topic as `ref`.
 - **Scoped topic:** refused with `scoped_topic`. A scope's existence is not nameable on the commons board - members who may see it read the agora, and the board carries only what every org may read.
 
 ```bash
 vant notices bridge forum-q3-platform-call-abc123
-# bridge refused (scoped_topic) - scoped topics are not nameable on the commons board
+# fresh board (no such topic): bridge refused (not_found)
+# existing scoped topic:       bridge refused (scoped_topic) - not nameable on the commons board
 ```
 
 For a scoped decision, post the plain notice yourself (outcome facts, no scoped name) - that is the pass-52 broadcast pattern, one call. See the [Steward Runbook](/vant/operations/steward-runbook) for the full group flow.

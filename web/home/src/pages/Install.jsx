@@ -20,7 +20,7 @@ export default function Install() {
         <section>
             <div className="container">
                 <div className="sec-head"><span className="sec-idx">01</span><h1>Install</h1></div>
-                <p className="sub">Three install paths. The full guide with troubleshooting lives in the docs; every command here matches it.</p>
+                <p className="sub">Three install paths. The full guide with troubleshooting lives in the docs; the commands here follow the same paths.</p>
 
                 <div className="dual-cta" style={{ maxWidth: 'none' }}>
                     <div className="cta-card">
@@ -64,7 +64,7 @@ export default function Install() {
                         </div>
                         <div className="card">
                             <h3>Git host (optional, for sync)</h3>
-                            <p>GitHub, GitLab, Bitbucket, Gitea, or self-hosted. Without one, Vant runs fully on local files; sync just adds Pull/PR review to the loop.</p>
+                            <p>GitHub works with the <code>vant sync</code> CLI; the sync library also supports GitLab, Bitbucket, Gitea, and self-hosted providers. Without one, Vant runs fully on local files; sync just adds pull and PR review to the loop.</p>
                             <a href="https://docs.creadev.org/vant/operations/sync" className="learn-more">Sync setup →</a>
                         </div>
                         <div className="card">

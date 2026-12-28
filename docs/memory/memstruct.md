@@ -58,10 +58,11 @@ const merged = memstruct.sync(localStore, remoteStore);   // or memstruct.sync(n
 
 ## Validation
 
-The store validates with the memstruct CLI:
+Export the current brain to `store.json`, lint it in process, or lint the exported file with the memstruct CLI:
 
 ```bash
-node -e "require('./lib/connectors').memstruct().lint()"
+node -e "const fs=require('fs'); fs.writeFileSync('store.json', JSON.stringify(require('./lib/connectors').memstruct().exportStore(), null, 2));"
+node -e "const m=require('./lib/connectors').memstruct(); console.log(JSON.stringify(m.lint(), null, 2));"
 npx memstruct lint store.json
 ```
 

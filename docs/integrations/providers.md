@@ -29,7 +29,7 @@ Vant automatically detects which provider to use based on your git remote URL:
 # GitHub
 git remote add origin https://github.com/owner/repo
 
-# GitLab  
+# GitLab
 git remote add origin https://gitlab.com/owner/repo
 
 # Bitbucket
