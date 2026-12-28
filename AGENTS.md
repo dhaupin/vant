@@ -4598,3 +4598,17 @@ Laws:
 - **An error answer is a non-zero exit.** A command that returns an error object must still exit non-zero so shells and `&&` chains stop.
 
 Still open: `vant learn`/`vant remember` keys that differ only in characters the storage sanitizer strips (`st:key` vs `st*key`, `red/key` vs `red?key`, 50/100-char truncation) land on the same file and silently overwrite each other; the fix touches the shared storage sanitizer and is tracked open.
+
+
+## Discovery: 2026-12-28 - red-team CLI pass: memory argument guards and rerank options (T1216-VANT-4QZ8N)
+
+A red-team probe of the memory and rerank CLIs found four input-handling holes. `vant memory state k --bogus` stored the literal flag as the value, `vant memory state --bogus k v` shifted the key/value, and `vant memory state k` printed success with no value; `state`/`set` now refuse flag tokens as unknown options (with a hint that `vant memory` has no `--ttl` flag) and require a non-empty value before any write. `vant memory clear --bogus` ran despite an unknown option; `clear` now refuses arguments. `vant rerank` accepted non-numeric and zero `--top-k`/`--max-tokens` values; both now require a positive whole number and exit 2 before output. `vant rerank refine` with no query printed blank results with exit 0, and `refine --top-k 10` used the flag as the query; `refine` now finds the query after options and refuses a missing one with exit 2.
+
+Laws:
+- **A flag is never data, including in values.** Refuse unknown options before a write; never join raw argv into a stored value.
+- **A usage line is a promise.** When a command says `<value>` is required, a missing or empty value is exit 2, not a success line.
+- **A destructive verb accepts no guessed options.** `clear --bogus` must not run.
+- **A numeric option states its grammar.** `--top-k` and `--max-tokens` are positive whole numbers; refuse `abc` and `0` before output, never print NaN.
+- **A subcommand locates its query after its options.** A flag in the query position is a missing query.
+
+Still open: `vant memory clear` prints `Cleared` but only clears the semantic store and cache; persisted state rows and learned documents remain readable, while the CLI help and docs say "Clear all". Also `vant memory clear` does not await `memory.clear()`. Needs a decision: wipe state rows and documents, or state what clear actually does.

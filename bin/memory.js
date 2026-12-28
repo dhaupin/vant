@@ -19,6 +19,7 @@
 // A token that starts with `-` is a FLAG, never a value (T1050):
 // `vant <verb> --typo` used to write garbage into a durable record.
 const _pos = require('../lib/cli-args').positionals;
+const _isFlag = require('../lib/cli-args').isFlag;
 const args = process.argv.slice(2);
 const action = args[0];
 
@@ -271,16 +272,32 @@ async function main() {
     switch (action) {
         // Store state (key-value)
         case 'state':
-        case 'set':
-            const key = _pos(args)[1];
-            const value = args.slice(2).join(' ');
-            if (!key) {
+        case 'set': {
+            // T1050: a token starting with `-` is a flag, never a value. This
+            // door read raw args, so `state k --bogus` stored the literal flag,
+            // `state --bogus k v` shifted key/value, and `state k` printed
+            // success with no value. Refuse flags and require a real value.
+            const rest = args.slice(1);
+            const badFlag = rest.find((a) => _isFlag(a));
+            if (badFlag) {
+                console.error('Unknown option: ' + badFlag);
+                if (badFlag === '--ttl') {
+                    console.error('`vant memory` has no --ttl flag. Use: vant remember <key> <value> --ttl <ms>');
+                }
+                console.error('Usage: vant memory state <key> <value>');
+                process.exit(2);
+            }
+            const pos = _pos(args);
+            const key = pos[1];
+            const value = pos.slice(2).join(' ');
+            if (!key || !value.trim()) {
                 console.error('Usage: vant memory state <key> <value>');
                 process.exit(2);
             }
             await mem.state(key, value);
             console.log('Stored:', key);
             break;
+        }
 
         // Recall state
         case 'recall':
@@ -392,6 +409,13 @@ async function main() {
             break;
 
         case 'clear':
+            // A destructive verb takes no options. `clear --bogus` (a typo, or
+            // an assumed --dry-run) used to clear the store anyway.
+            if (args.length > 1) {
+                console.error('Unknown option: ' + args.slice(1).join(' '));
+                console.error('Usage: vant memory clear');
+                process.exit(2);
+            }
             mem.clear();
             console.log('Cleared');
             break;
