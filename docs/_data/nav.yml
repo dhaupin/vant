@@ -337,6 +337,8 @@
     url: /vant/security/verify
   - title: Dependency Admission
     url: /vant/security/dependency-admission
+  - title: Signed Brain History
+    url: /vant/security/brain-history
   - title: Content Taint
     url: /vant/security/taint
   - title: Delegation

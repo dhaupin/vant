@@ -119,8 +119,11 @@
  * the verified root, expiry, version and hash/length chain bindings, and
  * VANT_DEPSTRUCT_TUF_STATE persists the highest verified root/timestamp/
  * snapshot/targets versions across runs so a lower version is refused as a
- * rollback. Remote TUF network fetching and publisher-signed provenance remain
- * unverified; without the trust-root env the pinned chain and tlog proof checks
+ * rollback. Setting VANT_DEPSTRUCT_TUF_MIRROR fetches timestamp.json,
+ * snapshot.json and targets.json from a bounded mirror (HTTPS, or HTTP only on
+ * loopback; redirects refused) and verifies them through the same pinned-root,
+ * chain and version-floor checks; publisher-signed provenance remains
+ * unverified. Without the trust-root env the pinned chain and tlog proof checks
  * are skipped and clearly labelled unverified. It makes NO registry call (and
  * exits 0) when there are zero post-baseline deps after validating any
  * configured pin inputs.
@@ -130,6 +133,7 @@
 
 const crypto = require('crypto');
 const fs = require('fs');
+const net = require('net');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
@@ -448,6 +452,12 @@ const DEPSTRUCT_TUF_TIMESTAMP_ENV = 'VANT_DEPSTRUCT_TUF_TIMESTAMP';
 const DEPSTRUCT_TUF_SNAPSHOT_ENV = 'VANT_DEPSTRUCT_TUF_SNAPSHOT';
 const DEPSTRUCT_TUF_TARGETS_ENV = 'VANT_DEPSTRUCT_TUF_TARGETS';
 const DEPSTRUCT_TUF_STATE_ENV = 'VANT_DEPSTRUCT_TUF_STATE';
+const DEPSTRUCT_TUF_MIRROR_ENV = 'VANT_DEPSTRUCT_TUF_MIRROR';
+const DEPSTRUCT_TUF_MIRROR_TIMEOUT_MS_ENV = 'VANT_DEPSTRUCT_TUF_MIRROR_TIMEOUT_MS';
+const TUF_MIRROR_DEFAULT_TIMEOUT_MS = 10000;
+const TUF_MIRROR_MIN_TIMEOUT_MS = 100;
+const TUF_MIRROR_MAX_TIMEOUT_MS = 60000;
+const TUF_MIRROR_MAX_BYTES = 1024 * 1024;
 const TUF_ROLES = ['root', 'timestamp', 'snapshot', 'targets'];
 const TUF_STATE_SCHEMA = 'vant.depstruct.tuf-state/1';
 const ED25519_SPKI_PREFIX = Buffer.from('302a300506032b6570032100', 'hex');
@@ -994,17 +1004,45 @@ function loadTufMetadata(filePath, envName, expectedType) {
     return { metadata: parseTufMetadata(parsed, expectedType, envName), bytes, path: path.resolve(filePath) };
 }
 
+/** Load the optional persisted TUF version-floor state file. */
+function _loadTufStatePins(env) {
+    const has = (key) => Object.prototype.hasOwnProperty.call(env, key);
+    if (!has(DEPSTRUCT_TUF_STATE_ENV)) return { statePath: null, state: null };
+    const rawPath = env[DEPSTRUCT_TUF_STATE_ENV];
+    if (typeof rawPath !== 'string' || !rawPath.trim()) throw new Error(`${DEPSTRUCT_TUF_STATE_ENV} is set but empty`);
+    const statePath = path.resolve(rawPath);
+    let text = null;
+    try {
+        text = fs.readFileSync(statePath, 'utf8');
+    } catch (e) {
+        if (!e || e.code !== 'ENOENT') {
+            throw new Error(`${DEPSTRUCT_TUF_STATE_ENV} ${rawPath} is not readable (${(e && (e.code || e.message)) || 'error'})`);
+        }
+    }
+    if (text === null) return { statePath, state: null };
+    let parsed;
+    try {
+        parsed = JSON.parse(text);
+    } catch (e) {
+        throw new Error(`${DEPSTRUCT_TUF_STATE_ENV} ${rawPath} is not readable JSON`);
+    }
+    return { statePath, state: parseTufState(parsed, DEPSTRUCT_TUF_STATE_ENV) };
+}
+
 /**
- * Load all TUF pins from env: root (+ optional previous root), optional local
- * timestamp/snapshot/targets metadata, and optional persisted state path.
+ * Load all local TUF pins from env: root (+ optional previous root), optional
+ * local timestamp/snapshot/targets metadata, and optional persisted state path.
  * Any malformed, missing or partial pin input throws (tool fault, exit 2).
- * Returns null when no TUF pin is configured.
+ * Returns null when no TUF pin is configured. Remote mirror pins use
+ * loadTufPinsAsync/fetchTufRemote instead.
  */
 function loadTufPins(env = process.env) {
     const has = (key) => Object.prototype.hasOwnProperty.call(env, key);
+    if (has(DEPSTRUCT_TUF_MIRROR_ENV)) {
+        throw new Error(`${DEPSTRUCT_TUF_MIRROR_ENV} requires the async TUF mirror loader (loadTufPinsAsync)`);
+    }
     const updateEnvs = [DEPSTRUCT_TUF_TIMESTAMP_ENV, DEPSTRUCT_TUF_SNAPSHOT_ENV, DEPSTRUCT_TUF_TARGETS_ENV];
     const anyUpdate = updateEnvs.some((name) => has(name));
-    const stateSet = has(DEPSTRUCT_TUF_STATE_ENV);
     const roots = loadTufRoots(env);
     if (!roots) {
         const stray = [...updateEnvs, DEPSTRUCT_TUF_STATE_ENV].find((name) => has(name));
@@ -1013,30 +1051,7 @@ function loadTufPins(env = process.env) {
         }
         return null;
     }
-    let statePath = null;
-    let state = null;
-    if (stateSet) {
-        const rawPath = env[DEPSTRUCT_TUF_STATE_ENV];
-        if (typeof rawPath !== 'string' || !rawPath.trim()) throw new Error(`${DEPSTRUCT_TUF_STATE_ENV} is set but empty`);
-        statePath = path.resolve(rawPath);
-        let text = null;
-        try {
-            text = fs.readFileSync(statePath, 'utf8');
-        } catch (e) {
-            if (!e || e.code !== 'ENOENT') {
-                throw new Error(`${DEPSTRUCT_TUF_STATE_ENV} ${rawPath} is not readable (${(e && (e.code || e.message)) || 'error'})`);
-            }
-        }
-        if (text !== null) {
-            let parsed;
-            try {
-                parsed = JSON.parse(text);
-            } catch (e) {
-                throw new Error(`${DEPSTRUCT_TUF_STATE_ENV} ${rawPath} is not readable JSON`);
-            }
-            state = parseTufState(parsed, DEPSTRUCT_TUF_STATE_ENV);
-        }
-    }
+    const { statePath, state } = _loadTufStatePins(env);
     let updates = null;
     if (anyUpdate) {
         for (const name of updateEnvs) {
@@ -1056,6 +1071,247 @@ function loadTufPins(env = process.env) {
         updates = { timestamp, snapshot, targets };
     }
     return { roots, updates, state, statePath };
+}
+
+/** Parse an IPv4 literal into four octets, or null when it is not one. */
+function _parseIpv4Literal(host) {
+    const match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+    if (!match) return null;
+    const parts = match.slice(1).map(Number);
+    if (parts.some((n) => n > 255)) return null;
+    return parts;
+}
+
+function _ipv4Scope(parts) {
+    const [a, b, c] = parts;
+    if (a === 127) return 'loopback';
+    if (a === 0 || a === 10 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31)
+        || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127)
+        || (a === 198 && (b === 18 || b === 19)) || (a === 192 && b === 0 && c === 0)
+        || (a === 192 && b === 0 && c === 2) || (a === 198 && b === 51 && c === 100)
+        || (a === 203 && b === 0 && c === 113) || a >= 224 || a === 255) return 'private';
+    return 'public';
+}
+
+/** Classify an IP literal as loopback, private/non-routable or public; null for hostnames. */
+function _ipLiteralScope(hostname) {
+    const host = hostname.startsWith('[') && hostname.endsWith(']') ? hostname.slice(1, -1) : hostname;
+    const kind = net.isIP(host);
+    if (kind === 4) {
+        const parts = _parseIpv4Literal(host);
+        return parts ? _ipv4Scope(parts) : 'private';
+    }
+    if (kind === 6) {
+        const lower = host.toLowerCase();
+        if (lower.includes('%')) return 'private';
+        if (lower === '::1' || lower === '0:0:0:0:0:0:0:1') return 'loopback';
+        if (lower === '::' || lower === '0:0:0:0:0:0:0:0') return 'private';
+        if (lower.startsWith('::ffff:')) {
+            const tail = lower.slice(7);
+            const mapped = _parseIpv4Literal(tail);
+            if (mapped) return _ipv4Scope(mapped);
+            return 'private';
+        }
+        const first = lower.split(':')[0];
+        const firstGroup = first ? parseInt(first, 16) : 0;
+        if ((firstGroup >= 0xfc00 && firstGroup <= 0xfdff)
+            || (firstGroup >= 0xfe80 && firstGroup <= 0xfebf)
+            || (firstGroup >= 0xff00 && firstGroup <= 0xffff)
+            || lower.startsWith('64:ff9b:')) return 'private';
+        return 'public';
+    }
+    return null;
+}
+
+function _isLoopbackHostname(hostname) {
+    const scope = _ipLiteralScope(hostname);
+    if (scope !== null) return scope === 'loopback';
+    const lower = hostname.toLowerCase().replace(/\.$/, '');
+    return lower === 'localhost' || lower.endsWith('.localhost');
+}
+
+/**
+ * Validate a TUF mirror base URL. HTTPS is required except on loopback hosts,
+ * where plain HTTP is allowed for local mirrors and offline tests. Credentials,
+ * query strings, fragments, private/non-routable IP literals are refused.
+ * Returns the normalized base URL (always ending in `/`).
+ */
+function parseTufMirrorUrl(raw) {
+    if (typeof raw !== 'string' || !raw.trim()) {
+        throw new Error(`${DEPSTRUCT_TUF_MIRROR_ENV} is set but empty`);
+    }
+    const text = raw.trim();
+    // eslint-disable-next-line no-control-regex
+    if (/[\u0000-\u001f\u007f]/.test(text)) {
+        throw new Error(`${DEPSTRUCT_TUF_MIRROR_ENV} contains control characters`);
+    }
+    let url;
+    try {
+        url = new URL(text);
+    } catch (e) {
+        throw new Error(`${DEPSTRUCT_TUF_MIRROR_ENV} is not a valid URL`);
+    }
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') {
+        throw new Error(`${DEPSTRUCT_TUF_MIRROR_ENV} must use https (http is allowed only on loopback hosts)`);
+    }
+    if (url.username || url.password) throw new Error(`${DEPSTRUCT_TUF_MIRROR_ENV} must not carry credentials`);
+    if (url.search || url.hash) throw new Error(`${DEPSTRUCT_TUF_MIRROR_ENV} must not carry a query string or fragment`);
+    const host = url.hostname;
+    if (!host) throw new Error(`${DEPSTRUCT_TUF_MIRROR_ENV} has no host`);
+    const scope = _ipLiteralScope(host);
+    if (scope === 'private') {
+        throw new Error(`${DEPSTRUCT_TUF_MIRROR_ENV} refuses private, link-local or metadata IP literal ${host}`);
+    }
+    const loopback = _isLoopbackHostname(host);
+    if (url.protocol === 'http:' && !loopback) {
+        throw new Error(`${DEPSTRUCT_TUF_MIRROR_ENV} allows http only on loopback hosts; use https for ${host}`);
+    }
+    let pathname = url.pathname || '/';
+    if (!pathname.endsWith('/')) pathname += '/';
+    const base = new URL(`${url.protocol}//${url.host}${pathname}`);
+    if (base.origin !== url.origin) throw new Error(`${DEPSTRUCT_TUF_MIRROR_ENV} base URL escaped its origin`);
+    return base.toString();
+}
+
+function _parseTufMirrorTimeout(env) {
+    if (!Object.prototype.hasOwnProperty.call(env, DEPSTRUCT_TUF_MIRROR_TIMEOUT_MS_ENV)) return TUF_MIRROR_DEFAULT_TIMEOUT_MS;
+    const raw = env[DEPSTRUCT_TUF_MIRROR_TIMEOUT_MS_ENV];
+    if (typeof raw !== 'string' || !/^\d+$/.test(raw.trim())) {
+        throw new Error(`${DEPSTRUCT_TUF_MIRROR_TIMEOUT_MS_ENV} must be an integer between ${TUF_MIRROR_MIN_TIMEOUT_MS} and ${TUF_MIRROR_MAX_TIMEOUT_MS} milliseconds`);
+    }
+    const value = Number(raw.trim());
+    if (!Number.isInteger(value) || value < TUF_MIRROR_MIN_TIMEOUT_MS || value > TUF_MIRROR_MAX_TIMEOUT_MS) {
+        throw new Error(`${DEPSTRUCT_TUF_MIRROR_TIMEOUT_MS_ENV} must be between ${TUF_MIRROR_MIN_TIMEOUT_MS} and ${TUF_MIRROR_MAX_TIMEOUT_MS} milliseconds`);
+    }
+    return value;
+}
+
+/** Bounded GET of one remote TUF metadata file; redirects and oversized bodies refuse. */
+function fetchTufUrl(url, opts = {}) {
+    const timeoutMs = Number.isFinite(opts.timeoutMs) && opts.timeoutMs > 0 ? Math.floor(opts.timeoutMs) : TUF_MIRROR_DEFAULT_TIMEOUT_MS;
+    const maxBytes = Number.isInteger(opts.maxBytes) && opts.maxBytes > 0 ? opts.maxBytes : TUF_MIRROR_MAX_BYTES;
+    return new Promise((resolve) => {
+        let parsed;
+        try {
+            parsed = url instanceof URL ? url : new URL(String(url));
+        } catch (e) {
+            resolve({ error: 'invalid TUF mirror URL' });
+            return;
+        }
+        const mod = parsed.protocol === 'https:' ? require('https') : parsed.protocol === 'http:' ? require('http') : null;
+        if (!mod) {
+            resolve({ error: `unsupported TUF mirror protocol ${parsed.protocol}` });
+            return;
+        }
+        let settled = false;
+        let timer = null;
+        let req = null;
+        const done = (value) => {
+            if (settled) return;
+            settled = true;
+            if (timer) clearTimeout(timer);
+            resolve(value);
+        };
+        const fail = (message) => {
+            if (req) req.destroy();
+            done({ error: message });
+        };
+        try {
+            req = mod.get(parsed, { headers: { accept: 'application/json', 'user-agent': 'vant-depstruct-tuf' }, agent: false }, (res) => {
+                const status = Number(res.statusCode);
+                if (status >= 300 && status < 400) {
+                    res.resume();
+                    fail(`TUF mirror answered HTTP ${status}${res.headers.location ? ' redirect to ' + String(res.headers.location).slice(0, 120) : ''} — redirects are refused`);
+                    return;
+                }
+                if (status !== 200) {
+                    res.resume();
+                    fail(`TUF mirror answered HTTP ${status}`);
+                    return;
+                }
+                const declared = Number(res.headers['content-length']);
+                if (Number.isFinite(declared) && declared > maxBytes) {
+                    fail(`TUF mirror response declared ${declared} bytes — exceeds the ${maxBytes}-byte limit`);
+                    return;
+                }
+                const chunks = [];
+                let total = 0;
+                res.on('data', (chunk) => {
+                    const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+                    total += bytes.length;
+                    if (total > maxBytes) {
+                        fail(`TUF mirror response exceeded the ${maxBytes}-byte limit`);
+                        return;
+                    }
+                    chunks.push(bytes);
+                });
+                res.on('aborted', () => fail('TUF mirror response aborted'));
+                res.on('error', (e) => fail(`TUF mirror response error: ${(e && e.message) || e}`));
+                res.on('end', () => {
+                    if (settled) return;
+                    done({ bytes: Buffer.concat(chunks, total) });
+                });
+            });
+        } catch (e) {
+            done({ error: `TUF mirror request failed: ${(e && e.message) || e}` });
+            return;
+        }
+        timer = setTimeout(() => fail(`TUF mirror did not answer within ${timeoutMs}ms`), timeoutMs);
+        req.on('error', (e) => done({ error: `TUF mirror request failed: ${(e && e.message) || e}` }));
+    });
+}
+
+async function _fetchTufMirrorFile(baseUrl, name, expectedType, opts) {
+    const url = new URL(name, baseUrl).toString();
+    const got = await fetchTufUrl(url, opts);
+    if (got.error) throw new Error(`TUF mirror ${name} fetch failed: ${got.error}`);
+    let parsed;
+    try {
+        parsed = JSON.parse(got.bytes.toString('utf8'));
+    } catch (e) {
+        throw new Error(`${DEPSTRUCT_TUF_MIRROR_ENV} ${name} is not valid JSON`);
+    }
+    const metadata = parseTufMetadata(parsed, expectedType, `${DEPSTRUCT_TUF_MIRROR_ENV} ${name}`);
+    return { metadata, bytes: got.bytes, path: url };
+}
+
+/** Fetch timestamp/snapshot/targets metadata from a configured TUF mirror. */
+async function fetchTufRemote(env = process.env, opts = {}) {
+    const has = (key) => Object.prototype.hasOwnProperty.call(env, key);
+    const base = parseTufMirrorUrl(env[DEPSTRUCT_TUF_MIRROR_ENV]);
+    const localSet = [DEPSTRUCT_TUF_TIMESTAMP_ENV, DEPSTRUCT_TUF_SNAPSHOT_ENV, DEPSTRUCT_TUF_TARGETS_ENV].filter((name) => has(name));
+    if (localSet.length) {
+        throw new Error(`${DEPSTRUCT_TUF_MIRROR_ENV} cannot be combined with local TUF metadata pins (${localSet.join(', ')}) — choose a single metadata source`);
+    }
+    if (!has(DEPSTRUCT_TUF_ROOT_ENV)) {
+        throw new Error(`${DEPSTRUCT_TUF_MIRROR_ENV} requires ${DEPSTRUCT_TUF_ROOT_ENV} as the pinned trust anchor`);
+    }
+    const timeoutMs = _parseTufMirrorTimeout(env);
+    const roots = loadTufRoots(env);
+    for (const type of ['timestamp', 'snapshot', 'targets']) {
+        if (!roots.current.roles || !roots.current.roles[type]) {
+            throw new Error(`${DEPSTRUCT_TUF_ROOT_ENV} has no signed.roles.${type} role — TUF ${type} metadata cannot be verified`);
+        }
+    }
+    const { statePath, state } = _loadTufStatePins(env);
+    const maxBytes = Number.isInteger(opts.maxBytes) && opts.maxBytes > 0 ? opts.maxBytes : TUF_MIRROR_MAX_BYTES;
+    const fetchOpts = { timeoutMs, maxBytes };
+    const timestamp = await _fetchTufMirrorFile(base, 'timestamp.json', 'timestamp', fetchOpts);
+    const snapshot = await _fetchTufMirrorFile(base, 'snapshot.json', 'snapshot', fetchOpts);
+    const targets = await _fetchTufMirrorFile(base, 'targets.json', 'targets', fetchOpts);
+    return {
+        roots,
+        updates: { timestamp, snapshot, targets },
+        state,
+        statePath,
+        remote: { url: base, timeoutMs, maxBytes, files: ['timestamp.json', 'snapshot.json', 'targets.json'] },
+    };
+}
+
+/** Async TUF pin loader: remote mirror when configured, else the local pin loader. */
+async function loadTufPinsAsync(env = process.env, opts = {}) {
+    if (Object.prototype.hasOwnProperty.call(env, DEPSTRUCT_TUF_MIRROR_ENV)) return fetchTufRemote(env, opts);
+    return loadTufPins(env);
 }
 
 /**
@@ -1131,14 +1387,23 @@ function verifyTufPins(pins, opts = {}) {
 /** Human/legend summary for the configured TUF pin set. */
 function tufSummaryText(pins, check) {
     if (!pins) return null;
-    if (!check || !check.ok) return 'TUF metadata verification failed (see findings); remote TUF update metadata not verified';
+    if (!check || !check.ok) {
+        return pins.remote
+            ? 'TUF metadata verification failed (see findings); publisher-signed provenance not verified'
+            : 'TUF metadata verification failed (see findings); remote TUF update metadata not verified';
+    }
     const parts = [];
     if (pins.roots.rollover) parts.push('TUF root metadata threshold + explicit current/previous rollover verified');
     else parts.push('TUF root metadata threshold verified');
-    if (pins.updates) parts.push('local TUF timestamp/snapshot/targets metadata + hash/length chain verified');
+    if (pins.updates) {
+        parts.push(pins.remote
+            ? 'remote TUF timestamp/snapshot/targets metadata fetched from mirror + hash/length chain verified'
+            : 'local TUF timestamp/snapshot/targets metadata + hash/length chain verified');
+    }
     if (pins.state) parts.push('persisted TUF version state floor enforced');
     const missing = [];
-    missing.push(pins.updates ? 'remote TUF network fetch' : 'remote TUF update metadata');
+    if (!pins.updates) missing.push('remote TUF update metadata');
+    else if (!pins.remote) missing.push('remote TUF network fetch');
     if (!pins.state) missing.push('persisted rollback state');
     missing.push('publisher-signed provenance');
     const tail = missing.length > 1 ? missing.slice(0, -1).join(', ') + ' and ' + missing[missing.length - 1] : missing[0];
@@ -2686,17 +2951,19 @@ async function provenanceDiff(prevFile) {
 // (VANT_DEPSTRUCT_TUF_TIMESTAMP / _SNAPSHOT / _TARGETS) verifies role
 // thresholds, expiry and hash/length chain bindings, and
 // VANT_DEPSTRUCT_TUF_STATE persists the highest verified versions across runs
-// so a lower version is refused as a rollback. Remote TUF network fetching and
-// publisher-signed provenance remain outside this check. Zero post-baseline
-// deps = pass with NO registry call after pin inputs validate. A registry or
-// pinned-key/trust-root/TUF input fault is exit 2 (never a clean bill); a
-// verification miss is exit 1.
+// so a lower version is refused as a rollback. VANT_DEPSTRUCT_TUF_MIRROR
+// fetches timestamp/snapshot/targets over the network with redirect, size and
+// timeout bounds and verifies them through the same pinned-root and state-floor
+// rules; publisher-signed provenance remains outside this check. Zero
+// post-baseline deps = pass with NO registry call after pin inputs validate. A
+// registry or pinned-key/trust-root/TUF input fault is exit 2 (never a clean
+// bill); a verification miss is exit 1.
 async function provenanceCheck({ json = false } = {}) {
     let trustRoot = null;
     let tufPins = null;
     try {
         trustRoot = loadTrustRoots(process.env);
-        tufPins = loadTufPins(process.env);
+        tufPins = await loadTufPinsAsync(process.env);
     } catch (e) {
         console.error(`✗ depstruct --provenance-check: ${e.message} — nothing was verified (tool fault, not a clean bill)`);
         process.exitCode = 2;
@@ -3051,6 +3318,10 @@ module.exports = {
     DEPSTRUCT_TUF_SNAPSHOT_ENV,
     DEPSTRUCT_TUF_TARGETS_ENV,
     DEPSTRUCT_TUF_STATE_ENV,
+    DEPSTRUCT_TUF_MIRROR_ENV,
+    DEPSTRUCT_TUF_MIRROR_TIMEOUT_MS_ENV,
+    TUF_MIRROR_DEFAULT_TIMEOUT_MS,
+    TUF_MIRROR_MAX_BYTES,
     TUF_STATE_SCHEMA,
     parseTrustRoot,
     loadTrustRoot,
@@ -3069,4 +3340,8 @@ module.exports = {
     loadTufRoots,
     loadTufMetadata,
     loadTufPins,
+    loadTufPinsAsync,
+    parseTufMirrorUrl,
+    fetchTufUrl,
+    fetchTufRemote,
 };

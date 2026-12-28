@@ -25,13 +25,20 @@
  *                        keys, then seal the tree through brain.migrateAtRest()
  *                        (T1190-VANT-7QBTD). A plain rerun keeps a legacy
  *                        plaintext tree unchanged.
+ *   `vant init --reanchor-audit-head`
+ *                        guided migration for the legacy shared-token audit
+ *                        head MAC (T1195-VANT-7G5NQ): verify the old anchor
+ *                        under VANT_TOKEN_SECRET and re-sign the local head and
+ *                        offsite sink records under the dedicated
+ *                        VANT_AUDIT_HEAD_SECRET. Idempotent; refuses forged,
+ *                        missing or mismatched anchors.
  *
  * Fresh installs mint VANT_TOKEN_SECRET, a distinct VANT_STORAGE_KEY and a
  * distinct VANT_AUDIT_HEAD_SECRET, and default VANT_STORAGE_ENCRYPT to
  * required. config.ini records only a ${GITHUB_TOKEN} placeholder; other
  * secrets are set in the environment or added to .env by the operator.
  *
- * Run: node bin/init.js [--yes] [--encrypt-existing]
+ * Run: node bin/init.js [--yes] [--encrypt-existing] [--reanchor-audit-head [--json]]
  */
 
 'use strict';
@@ -46,6 +53,7 @@ const ENV_FILE = '.env';
 const _args = process.argv.slice(2);
 if (_args.includes('-h') || _args.includes('--help')) {
     console.log(`Usage: vant init [--yes] [--encrypt-existing] [-h|--help]
+       vant init --reanchor-audit-head [--json] [-h|--help]
 
 First Five Minutes wizard. Writes config.ini, an .env skeleton, a persisted
 operator grant, and a cheat sheet. --yes uses non-interactive defaults; a
@@ -58,12 +66,22 @@ through brain.migrateAtRest(). An explicit VANT_STORAGE_ENCRYPT=0/false/empty
 value refuses the flag with exit 1 and changes nothing. Plain reruns keep a
 legacy plaintext install unchanged.
 
+--reanchor-audit-head migrates a legacy audit head anchor MACed with the shared
+VANT_TOKEN_SECRET to the dedicated VANT_AUDIT_HEAD_SECRET (local head and any
+configured offsite sink records), then records an audit:head-reanchored row.
+It runs on its own (do not combine with --encrypt-existing), loads .env,
+requires a valid distinct dedicated key, verifies the old token MAC and the
+ledger binding, and refuses a forged, missing or mismatched anchor with exit 1
+without changing anything. Rerunning after migration changes nothing (--yes is
+accepted and ignored). --json prints the machine-readable result.
+
 Secrets are never collected: set GITHUB_TOKEN and other secrets in the
 environment. config.ini records only a placeholder.`);
     process.exit(0);
 }
 const YES = process.argv.includes('--yes');
 const ENCRYPT_EXISTING = process.argv.includes('--encrypt-existing');
+const REANCHOR_AUDIT_HEAD = process.argv.includes('--reanchor-audit-head');
 // A piped or redirected stdin has no terminal to answer on: readline resolves
 // every prompt as EOF, so the interactive path printed one question and exited
 // 0 having written nothing. Run the --yes defaults instead and say which path
@@ -322,7 +340,42 @@ async function interactiveSteps(rl) {
     return { repo, room, passphrase };
 }
 
+async function runReanchorAuditHead() {
+    const argv = process.argv.slice(2);
+    const json = argv.includes('--json');
+    const allowed = new Set(['--reanchor-audit-head', '--json', '--yes']);
+    const unknown = argv.filter((a) => !allowed.has(a));
+    if (unknown.length > 0) {
+        console.error('init --reanchor-audit-head: unknown argument ' + unknown[0] + ' (allowed: --reanchor-audit-head, --json, --yes)');
+        process.exit(2);
+    }
+    require('../lib/primitives').loadEnvFile();
+    let result;
+    try {
+        result = require('../lib/audit').reanchorHead();
+    } catch (e) {
+        const out = { ok: false, code: e && e.code ? e.code : null, error: (e && e.message) || String(e) };
+        if (json) console.log(JSON.stringify(out, null, 2));
+        else console.error('  ✗ init --reanchor-audit-head: ' + out.error);
+        process.exitCode = 1;
+        return;
+    }
+    if (json) {
+        console.log(JSON.stringify(result, null, 2));
+    } else if (result.migrated) {
+        console.log('  ✓ audit head re-anchored to the dedicated VANT_AUDIT_HEAD_SECRET (seq ' + result.seq + ')'
+            + (result.offsite && result.offsite.configured ? ', offsite records rewritten: ' + result.offsite.migrated : '')
+            + (result.auditRow ? '; audit row seq ' + result.auditRow.seq : ''));
+    } else if (result.offsite && result.offsite.migrated > 0) {
+        console.log('  ✓ audit head already used the dedicated key (seq ' + result.seq + '); offsite records rewritten: ' + result.offsite.migrated);
+    } else {
+        console.log('  ✓ audit head already uses the dedicated VANT_AUDIT_HEAD_SECRET (seq ' + result.seq + ') — nothing changed');
+    }
+    process.exitCode = 0;
+}
+
 async function main() {
+    if (REANCHOR_AUDIT_HEAD) return await runReanchorAuditHead();
     const banner = YES ? 'vant init --yes (non-interactive)'
         : NO_TTY ? 'vant init (no terminal — --yes defaults)'
         : 'vant init';
