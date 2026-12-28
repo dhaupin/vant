@@ -19,17 +19,21 @@ The two-sided rule first (prd-relay.md 6.1): **serving** a relay is the operator
 vant config set relay.enabled true    # persisted to the CURRENT brain
 vant relay gate                       # the HMAC secret (shown ONCE) - the GATE
 vant relay channel                    # the e2e channel key (shown ONCE)
-vant server                           # (or all / headless) - the boot mounts the face
+vant all                              # combined pod; mounts the webhook relay
 ```
+
+Use `vant headless` (the preferred serving pod) or the legacy `vant all` to mount the relay; bare `vant server` serves the REST built-ins only and does not mount the webhook relay.
 
 To stop serving, set `vant config set relay.enabled false` and restart the boot. This build has no `vant relay off` verb.
 
 Verify - all three must hold:
 
 ```bash
-# 1. posture truth from the CLI (liveness counters are per-process)
+# 1. the serving boot log names the mount, and status shows the config it read
+# (mounted and liveness counters are per-process: a fresh CLI reports mounted: false)
 vant relay status
-#   expect: mounted: true, route: POST /relay (webhook transport, HMAC-gated)
+#   expect: enabled: true, gate ready: true, route: POST /relay (webhook transport, HMAC-gated)
+#   serving boot log: [vant] Relay mounted: POST /relay (contract r/2, HMAC gate)
 
 # 2. the gate rings: an UNSIGNED post refuses 401
 curl -s -o /dev/null -w '%{http_code}\n' -X POST http://127.0.0.1:3467/relay \

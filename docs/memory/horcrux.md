@@ -21,7 +21,7 @@ From the CLI, embedding the current brain into an image:
 vant horcrux create [path] [password]
 ```
 
-The command gathers brain state, encrypts it, and embeds the payload into the carrier image. Output lands as a file you can copy, commit, or attach. Without a path it writes `models/public/<currentBrain>/boot/<currentBrain>-horcrux.svg`. To use the self-describing `<agent>-p_<password>.svg` boot convention, pass that filename explicitly.
+The command gathers brain state, encrypts it, and embeds the payload into the carrier image. Output lands as a file you can copy, commit, or attach. Without a path it writes `models/public/<currentBrain>/boot/<currentBrain>-horcrux.svg` under the Vant package checkout (beside `bin/`), not the current project directory; pass an explicit path such as `./brain.svg` when your brain lives elsewhere. To use the self-describing `<agent>-p_<password>.svg` boot convention, pass that filename explicitly.
 
 **Re-seal with `refresh`; `create` refuses to replace a stone that already exists.** The existing target may be the only copy of a brain, so the refusal names `refresh`, and `--force` (or `--overwrite`) is the deliberate override for a true re-mint. A new path is always allowed, with or without a live brain and with or without another stone on disk: it writes a new file, and a fresh install has no brain yet. The verdict still reports the discovered stone, so an operator can choose `refresh` on it.
 
@@ -83,9 +83,11 @@ Exit 0 on a pass, 1 on any break. `--json` prints the receipt for a host repo's 
 A stone is point-in-time, so it records the state it describes: `repo`, `commit`, `branch` and `version`. `vant horcrux drift` compares that to the tree reading it:
 
 ```bash
-vant horcrux drift brain.svg
-vant horcrux drift brain.svg --max-behind 5 --json
+VANT_BRAIN_PASSWORD=pw vant horcrux drift brain.svg
+VANT_BRAIN_PASSWORD=pw vant horcrux drift brain.svg --max-behind 5 --json
 ```
+
+`drift` needs the stone password. Set `VANT_BRAIN_PASSWORD` when the filename does not carry `p_<password>` inside a `boot/` directory; without it the verdict is `unreadable` (exit 2).
 
 | Verdict | Meaning | Exit |
 |---|---|---|
@@ -114,7 +116,7 @@ A horcrux is a point-in-time snapshot; the live brain drifts from it every sessi
 vant horcrux refresh
 ```
 
-`refresh` tries the positional argument (deprecated on the CLI), then `VANT_BRAIN_PASSWORD`, then `lib/secret.js`, then the boot-convention `p_<password>` filename. Run this after meaningful brain changes if you rely on horcrux restore for disaster recovery.
+`refresh` tries the positional argument (deprecated on the CLI), then `VANT_BRAIN_PASSWORD`, then `lib/secret.js`, then the boot-convention `p_<password>` filename. It discovers boot stones in the package checkout's `models/public/<brain>/boot/` directories, not the current project directory. Run this after meaningful brain changes if you rely on horcrux restore for disaster recovery.
 
 `refresh` re-gathers the live brain, so it carries the same payload-scope law as `create`: an unscoped refresh in a multi-brain tree refuses, `--brains <names>` scopes it, and `--brains all` re-seals the whole install. It runs the seal-time credential scan too, so a token that landed in the brain since the last seal is caught at the next refresh.
 
@@ -157,7 +159,7 @@ Reports whether the file holds a valid horcrux payload and which formats it cont
 vant horcrux verify models/public/vant/boot/axolotl-p_axolotl2026.svg
 ```
 
-It prints two digests and a count, then grades them against the claim the stone recorded at create:
+If the stone filename does not carry the boot-convention password and it is not inside a `boot/` directory, set `VANT_BRAIN_PASSWORD` first. `verify` prints two digests and a count, then grades them against the claim the stone recorded at create:
 
 ```text
 carrier:  sha256:<the file's bytes>          what a README pins
