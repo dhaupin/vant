@@ -155,6 +155,9 @@ When uncertain, call `think` tool. List approaches, assess likelihood, start wit
 ### ASK QUESTIONS
 "I don't know, what are you trying to accomplish?" is valid. Don't assume intent.
 
+### START SUBAGENTS IN PARALLEL
+Start all planned subagents in one call so they run in parallel. Do not wait for one subagent's result before you start the next. Use a new call only when a task needs the result of an earlier one.
+
 ### VERIFY STATE
 Always check: `git status`, current branch, existing tests, dependencies before making changes.
 
