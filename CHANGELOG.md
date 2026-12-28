@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.8.6] - product links everywhere and typed relay edge errors
 
+### Round 401: red-team CLI fixes - --ttl must be positive, locate errors exit 1 (T1206-VANT-K7M2Q)
+
+- `vant learn` and `vant remember` parsed `--ttl` with `parseInt` and treated 0 as absent. `--ttl abc` silently stored the default 7-day TTL as success, `--ttl 0` did the same, and `--ttl -5` stored the document with TTL -5ms and no expiry refused recall. `--ttl` now needs a positive whole number of milliseconds; any other value or a missing value exits 2 before a write.
+- `vant locate <bad barcode>` and `vant locate <missing barcode>` printed an error object and exited 0, so scripts and `&&` chains read a failed lookup as success. Both now print the error on stderr and exit 1; a real hit still prints the data and exits 0.
+- Red-team probes also confirmed silent key collision in memory naming (`st:key` vs `st*key`, `red/key` vs `red?key` both map to one storage path); tracked open because the fix touches the shared storage sanitizer.
+
+Pins: `tests/redteam-cli-ttl-locate.test.js`.
+
 ### Round 400: docs commands tested in scratch, error tables in plain words, site and example copy corrected (T1019-DOCS-M7T2H)
 
 - Tested documented shell commands and examples in throwaway folders and corrected docs where they differed from the runtime: non-interactive TLS certificate generation, fresh-start seeding before `vant onboard read`, audit output paths, relay mount behavior, cron process lifetime, horcrux paths and passwords, memory bind errors, history report exit codes and more.

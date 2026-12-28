@@ -501,13 +501,28 @@ if (cmd === 'learn' || cmd === 'remember') {
     const rawArgs = args.slice(1);
     const finalArgs = [];
     
+    // --ttl must be a positive whole number of milliseconds. The old parse used
+    // parseInt and `ttl ? { ttl } : {}`, so `abc` silently became the default
+    // 7-day TTL, `0` was treated as absent, and `-5` was stored and reported
+    // as TTL -5ms while the entry stayed readable. Refuse a bad value typed.
+    let ttlError = null;
     for (let i = 0; i < rawArgs.length; i++) {
-        if (rawArgs[i] === '--ttl' && rawArgs[i + 1]) {
-            ttl = parseInt(rawArgs[i + 1], 10);
+        if (rawArgs[i] === '--ttl') {
+            const raw = rawArgs[i + 1];
+            if (raw === undefined || !/^[0-9]+$/.test(raw) || !Number.isSafeInteger(Number(raw)) || Number(raw) <= 0) {
+                ttlError = raw === undefined ? '(missing value)' : raw;
+                break;
+            }
+            ttl = Number(raw);
             i++; // skip TTL value
         } else {
             finalArgs.push(rawArgs[i]);
         }
+    }
+    if (ttlError !== null) {
+        console.error(`Invalid --ttl value: ${ttlError}. Use a positive whole number of milliseconds.`);
+        console.error(`Example: vant ${cmd} mykey 'some content' --ttl 3600000`);
+        process.exit(2);
     }
     
     key = finalArgs[0] || null;
@@ -610,7 +625,15 @@ if (cmd === 'address' || cmd === 'locate') {
                 console.log(`✅ Addressed: ${barcode}`);
             } else {
                 const result = await memory.locate(data);
-                console.log(result || '(not found)');
+                if (result && typeof result === 'object' && result.error) {
+                    console.error('Error:', result.error);
+                    process.exit(1);
+                }
+                if (!result) {
+                    console.error('Error: not found');
+                    process.exit(1);
+                }
+                console.log(typeof result === 'string' ? result : JSON.stringify(result, null, 2));
             }
             process.exit(0);
         } catch (e) {
