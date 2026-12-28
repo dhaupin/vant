@@ -121,7 +121,7 @@ git tag -a v0.8.6 -m "vant-os 0.8.6" <promoted-main-sha>
 git push origin v0.8.6
 ```
 
-Gate: `release.yml` refuses a pushed tag that is not `v` plus the packaged version. Tag the promoted commit, never `axolotl`: the previous release tag sits on a separate `release/*` line, so it is not an ancestor of the dev branch, and tagging the dev line would ship a release whose history excludes the last one. Check with `git merge-base --is-ancestor v0.8.4 <sha>` before choosing the target.
+Gate: `release.yml` refuses a pushed tag that is not `v` plus the packaged version. Tag the promoted commit, never `axolotl`: a release ships from the promoted `main` line, and `git merge-base --is-ancestor v0.8.4 <sha>` must exit 0 for the target commit so the new release's history includes the last one. `axolotl` carries the `release/v0.8.4` ancestry merge since Round 395; if a promotion branch fails the check, merge `origin/release/v0.8.4` into that branch first.
 
 ### 7. Watch the three jobs
 

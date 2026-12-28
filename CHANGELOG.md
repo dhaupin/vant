@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.8.6] - product links everywhere and typed relay edge errors
 
+### Round 395: the previous release tag is recorded in the branch history (T1019-DOCS-M7T2H)
+
+The `v0.8.4` tag sits on the `release/v0.8.4` line, which was not an ancestor of `axolotl` or `main`, so `git merge-base --is-ancestor v0.8.4 <sha>` failed for every candidate 0.8.6 tag target and the release docs had no commit that could satisfy their own check. `axolotl` now merges the remote `release/v0.8.4` tip (`20120d994`) with the `ours` strategy: the two commits after the May 2026 merge base touch pre-multi-brain paths under `models/public/` that the current `models/public/vant/` layout already supersedes, so the merge records ancestry without reverting the current tree. `docs/operations/release.md` step 6 names the check and the fallback for a promotion branch that lacks it. The release tag itself, promotion, and publish are still owner steps.
+
 ### Round 394: The release tarball carries the dashboard, relay, public packs and public brain template (T1019-DOCS-M7T2H)
 
 The pod-only tarball (vant#782) shipped `bin/`, `lib/`, `index.js`, `CHANGELOG.md`, `NOTICE.md` and `docs/security/known-gaps.md`, so an installed release had no dashboard, no relay, no `packs/public`, and no `models/public` template - `vant build-test` could not find `config.example.ini`, `.env.example` or the public model it expects.

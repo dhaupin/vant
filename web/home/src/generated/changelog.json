@@ -10,6 +10,10 @@
       "title": "product links everywhere and typed relay edge errors",
       "sections": [
         {
+          "name": "Round 395: the previous release tag is recorded in the branch history (T1019-DOCS-M7T2H)",
+          "items": []
+        },
+        {
           "name": "Round 394: The release tarball carries the dashboard, relay, public packs and public brain template (T1019-DOCS-M7T2H)",
           "items": []
         },
