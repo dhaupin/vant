@@ -633,7 +633,7 @@ Start here:
   vant init         First five minutes: config.ini, .env, operator grant, cheatsheet
                     (--yes for agents; a piped stdin runs those defaults too)
   vant qc           First-user battery: 9 end-to-end round-trips, all green = ready
-  vant doctor       Hardening self-check: 13 checks, unknown is not a pass (--security, --json)
+  vant doctor       Hardening self-check: 17 checks, unknown is not a pass (--security, --json)
   vant start        Startup: migrate, seed, then health (sync opt-in with --sync)
                     first run asks to seed a brain; --brain-name <x> names it,
                     --seed-starter seeds silently, --no-seed opts out

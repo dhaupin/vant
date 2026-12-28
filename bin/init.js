@@ -34,9 +34,13 @@
  *                        missing or mismatched anchors.
  *
  * Fresh installs mint VANT_TOKEN_SECRET, a distinct VANT_STORAGE_KEY and a
- * distinct VANT_AUDIT_HEAD_SECRET, and default VANT_STORAGE_ENCRYPT to
- * required. config.ini records only a ${GITHUB_TOKEN} placeholder; other
- * secrets are set in the environment or added to .env by the operator.
+ * distinct VANT_AUDIT_HEAD_SECRET, default VANT_STORAGE_ENCRYPT to required,
+ * and write VANT_AUDIT_HEAD_REQUIRE_DEDICATED=1 when the dedicated key is
+ * distinct. Legacy install reruns keep their existing posture; VANT_GATE_STRICT,
+ * memory expect-rev and model gateway strictness stay opt-in because they
+ * change normal workflows, and `vant doctor --security` reports them.
+ * config.ini records only a ${GITHUB_TOKEN} placeholder; other secrets are set
+ * in the environment or added to .env by the operator.
  *
  * Run: node bin/init.js [--yes] [--encrypt-existing] [--reanchor-audit-head [--json]]
  */
@@ -126,8 +130,9 @@ const ENV_TEMPLATE = `# Vant environment (secrets live here, never in config.ini
 # Full variable reference: docs/security/environment.md
 #
 # \`vant init\` mints VANT_TOKEN_SECRET, VANT_STORAGE_KEY and
-# VANT_AUDIT_HEAD_SECRET below and sets VANT_STORAGE_ENCRYPT=required. The CLI
-# loads this file; exported env wins.
+# VANT_AUDIT_HEAD_SECRET below and sets VANT_STORAGE_ENCRYPT=required on fresh
+# installs, plus VANT_AUDIT_HEAD_REQUIRE_DEDICATED=1 when the audit-head key is
+# distinct. The CLI loads this file; exported env wins.
 #
 # Required for sync (repo scope, git push/pull):
 #   GITHUB_TOKEN=
@@ -301,6 +306,23 @@ function mintInstallSecrets(options = {}) {
             additions.push('VANT_STORAGE_ENCRYPT=required');
         }
 
+        // (T1203-VANT-P6HD8) Fresh installs write the strict policy their
+        // minted keys already satisfy. Legacy installs keep their posture on
+        // rerun, and an explicit operator setting (including 0) is never
+        // overwritten. VANT_GATE_STRICT stays opt-in: an untouched sandbox does
+        // not run boot here, so enabling it would refuse init's own config and
+        // storage writes. Memory expect-rev and model-gateway strictness also
+        // remain opt-in because they change normal write/CLI workflows; doctor
+        // reports all three as warnings until enabled.
+        let auditHeadStrictMinted = false;
+        const auditHeadStrictExists = hasLine('VANT_AUDIT_HEAD_REQUIRE_DEDICATED');
+        const auditHeadDistinct = auditHead.length >= 16 && auditHead !== token;
+        if (freshInstall && !auditHeadStrictExists && auditHeadDistinct) {
+            auditHeadStrictMinted = true;
+            additions.push('# (T1203-VANT-P6HD8) Fresh installs refuse the shared-token audit-head fallback.');
+            additions.push('VANT_AUDIT_HEAD_REQUIRE_DEDICATED=1');
+        }
+
         if (additions.length) {
             const lead = env && !env.endsWith('\n') ? env + '\n' : env;
             fs.writeFileSync(ENV_FILE, lead + (lead ? '\n' : '') + additions.join('\n') + '\n', { mode: 0o600 });
@@ -319,6 +341,9 @@ function mintInstallSecrets(options = {}) {
                 : 'VANT_STORAGE_ENCRYPT=required written (fresh installs encrypt at rest by default)');
         } else if (encryptExists) ok('VANT_STORAGE_ENCRYPT already in .env — kept');
         else ok('VANT_STORAGE_ENCRYPT left unset — existing plaintext install kept; run `vant init --encrypt-existing` to seal it (or brain.migrateAtRest() then set required)');
+        if (auditHeadStrictMinted) ok('VANT_AUDIT_HEAD_REQUIRE_DEDICATED=1 written (fresh installs refuse the shared-token audit-head fallback)');
+        else if (auditHeadStrictExists) ok('VANT_AUDIT_HEAD_REQUIRE_DEDICATED already in .env — kept');
+        else if (freshInstall && !auditHeadDistinct) warn('VANT_AUDIT_HEAD_REQUIRE_DEDICATED left unset — VANT_AUDIT_HEAD_SECRET is not a valid distinct key; fix key separation before enabling strict audit-head writes');
         if (token === storage) warn('VANT_STORAGE_KEY equals VANT_TOKEN_SECRET — key separation refuses boot; set two distinct keys');
         if (auditHead.length < 16) warn('VANT_AUDIT_HEAD_SECRET in .env is shorter than 16 characters — audit anchor signing fails closed; set a 32-byte key');
         if (auditHead === token) warn('VANT_AUDIT_HEAD_SECRET equals VANT_TOKEN_SECRET — key separation refuses boot; set a distinct audit-head key');
