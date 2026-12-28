@@ -108,7 +108,7 @@ node scripts/brain-checksums.js verify models/private/<brain>
 vant validate --check
 ```
 
-Then confirm that the write path works again, not just the read path: make one small, real change through the agent and watch `vant health` stay clean and `vant lock status` show the lease released.
+Then confirm that the write path works again, not just the read path: make one small, real change through the agent (`vant memory learn restore-check "restore verified"`) and watch `vant health` stay clean and `vant lock status` show the lease released.
 
 ## Do not
 

@@ -117,7 +117,7 @@ The guard is created lazily per module and re-created when the clock source chan
 | C10 | bad input is a typed refusal, not a raw throw |
 | C12 | neither new module reads `Date.now()` itself |
 
-The 5s budget and the 60s settle are the only two constants; both are in `lib/clock.js` / `lib/clock-guard.js` with their reasons in prose.
+The 5s budget (`SKEW_BUDGET_MS`) and the 60s settle (`SETTLE_MS`) are the core window constants in `lib/clock.js` / `lib/clock-guard.js` with their reasons in prose. The sampler also defines `SAMPLE_INTERVAL_MS=1000`, `MAX_SAMPLE_INTERVAL_MS=60000` and `SAMPLE_DEDUPE_MS=60000`.
 
 ## The opt-out census
 

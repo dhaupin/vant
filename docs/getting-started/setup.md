@@ -12,7 +12,7 @@ nav_order: 14
 
 ## Quick Setup
 
-Use `vant init` for the first five minutes. On a fresh install it writes `config.ini`, a 0600 `.env` with generated `VANT_TOKEN_SECRET`, `VANT_STORAGE_KEY` and `VANT_AUDIT_HEAD_SECRET` keys plus `VANT_STORAGE_ENCRYPT=required`, persists the operator grant, and runs non-interactively when stdin is not a terminal. Existing plaintext installs stay plaintext until `vant init --encrypt-existing`:
+Use `vant init` for the first five minutes. On a fresh install it writes `config.ini`, a 0600 `.env` with generated `VANT_TOKEN_SECRET`, `VANT_STORAGE_KEY` and `VANT_AUDIT_HEAD_SECRET` keys, `VANT_STORAGE_ENCRYPT=required`, `VANT_AUDIT_HEAD_REQUIRE_DEDICATED=1` when the dedicated audit-head key is distinct, persists the operator grant, and runs non-interactively when stdin is not a terminal. Existing plaintext installs stay plaintext until `vant init --encrypt-existing`:
 
 ```bash
 vant init
@@ -111,6 +111,7 @@ The `vant` CLI loads `.env` from the current directory automatically before each
 | `VANT_BRAIN` | Active brain name (also the `vant migrate --apply` import fallback) | `vant` |
 | `VANT_STORAGE_PATH` | State-store path | models/private |
 | `VANT_STORAGE_ENCRYPT` / `VANT_STORAGE_KEY` | At-rest encryption for the file store. Fresh `vant init` sets `required` and mints `VANT_STORAGE_KEY`; legacy plaintext stays unset until `vant init --encrypt-existing` | required on fresh init / minted |
+| `VANT_AUDIT_HEAD_REQUIRE_DEDICATED` | Strict audit-head policy: `1`/`true` refuses the shared `VANT_TOKEN_SECRET` fallback; fresh `vant init` writes `1` when `VANT_AUDIT_HEAD_SECRET` is distinct | `1` on fresh init; legacy stays unset |
 | `VANT_MCP_PORT` / `VANT_MCP_BIND` | MCP server port / bind | 3457 / 127.0.0.1 |
 
 ### Optional - Git Providers & Mesh
@@ -172,21 +173,36 @@ Inside the image the binds default to `0.0.0.0` so Docker port mapping works. Re
 - [ ] Set `VANT_AUTH_KEY` for server auth (`VANT_API_KEY` is a deprecated alias)
 - [ ] Bind to localhost in development
 - [ ] Review firewall rules
-- [ ] Enable rate limiting
+- [ ] Enable rate limiting (`export VANT_MCP_RATE_LIMIT=240`; `0` disables)
 
 ## Troubleshooting
 
 ### "API rate limit exceeded"
 
-Set `GITHUB_TOKEN` environment variable.
+Set `GITHUB_TOKEN` and inspect the remaining budget:
+
+```bash
+export GITHUB_TOKEN=ghp_xxxxxxxxxxxx   # or write it to a 0600 .env
+curl -sS -H "Authorization: Bearer $GITHUB_TOKEN" https://api.github.com/rate_limit
+```
 
 ### "Connection refused"
 
 Check the server process and port; `vant health` reports local state, not whether a server process is listening.
 
+```bash
+vant server --port 3456           # start the REST sidecar
+curl -sS http://127.0.0.1:3456/health
+```
+
 ### "TLS certificate error"
 
-Set up TLS certificates (see [TLS Setup](#tls-setup) above); the dev server also accepts `VANT_SERVER_INSECURE=1` for plain HTTP.
+Set up TLS certificates (see [TLS Setup](#tls-setup) above) and start the server with them; the dev server also accepts `VANT_SERVER_INSECURE=1` for plain HTTP.
+
+```bash
+vant server --cert cert.pem --key key.pem
+VANT_SERVER_INSECURE=1 vant server   # dev only, plain HTTP
+```
 
 ---
 

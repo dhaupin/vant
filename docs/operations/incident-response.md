@@ -79,7 +79,7 @@ cp -a models/private /tmp/incident-$(date +%F)/models-private
 
 If a secret escaped, rotate it in this phase - before any scrub, before any repair. A credential that reached a pushed commit is disclosed even if you force-push it away in the same minute. The order is rotate, scrub, announce, and [SECURITY.md](https://github.com/dhaupin/vant/blob/axolotl/.github/SECURITY.md) carries the full leak sequence.
 
-Copy only the dotfiles that exist; note any that were missing. To stop a door rather than the whole install, narrow it instead of killing the process: set `mcp.requireKey` to `true` to close an open MCP door, revoke the guest with `vant guest revoke <id>`, or stop the relay with `vant config set relay.enabled false` and a restart of the serving boot. Every one of those is a change, so the copy above comes first.
+Copy only the dotfiles that exist; note any that were missing. To stop a door rather than the whole install, narrow it instead of killing the process: run `vant config set mcp.requireKey true` and restart to close an open MCP door, revoke the guest with `vant guest revoke <id>`, or stop the relay with `vant config set relay.enabled false` and a restart of the serving boot. Every one of those is a change, so the copy above comes first.
 
 ### 3. Eradicate
 
@@ -102,7 +102,7 @@ vant health
 node scripts/brain-checksums.js verify models/private/<brain>
 ```
 
-All three must answer clean before the incident is closed. `vant health` alone is not enough: it reads state, not the content of every file. Then make one small, real write through the agent and watch the lease release, because a read path that works says nothing about a write path that refuses.
+All three must answer clean before the incident is closed. `vant health` alone is not enough: it reads state, not the content of every file. Then make one small, real write through the agent (`vant memory learn post-incident-check "write path verified"`) and watch the lease release (`vant lock status`), because a read path that works says nothing about a write path that refuses.
 
 ### 5. Review
 

@@ -182,6 +182,11 @@ The audit head (`.audit-head.json`) and the offsite anchor records are MACed wit
 
 - **Strict policy.** `VANT_AUDIT_HEAD_REQUIRE_DEDICATED=1` or `true` refuses the shared fallback with typed `ENCRYPT_KEY_INVALID` on writes, reads and offsite publication; a missing dedicated key fails closed instead of silently falling back. `0`, `false` or unset keep today's warned legacy fallback, and any other value fails closed naming the variable. With the dedicated key present, the strict mode works end to end.
 - **Adding the key to a legacy install.** Setting `VANT_AUDIT_HEAD_SECRET` on an install whose old anchor was MACed with the token secret changes the MAC key, so the old anchor fails closed until it is re-anchored. `vant init --reanchor-audit-head` (add `--json` for machine output) loads the cwd `.env` safely, requires a valid dedicated key distinct from `VANT_TOKEN_SECRET`, verifies the ledger rows and chain, the anchor-to-ledger binding and the old token MAC (both the current and the round-78 legacy MAC order), then rewrites the local head under the dedicated key. When an offsite anchor directory is configured, every sink record is verified under the new key or the old token secret and re-MACed under the dedicated key; an unverified sink record refuses the whole migration before any local write. The migration then appends one `audit:head-reanchored` row (`from`, `to`, `seq`, `offsiteRecords`), so the head advances under the dedicated key and the trail verifies clean.
+
+```bash
+vant init --reanchor-audit-head --json
+```
+
 - **Refusals and idempotence.** Re-anchoring refuses with exit `1` and changes nothing when the dedicated key is missing, malformed or equal to the token key, when the strict policy value is malformed, when the anchor is absent, forged or does not match the current ledger head, when a ledger row or chain link does not verify, or when the legacy MAC cannot be verified under a usable `VANT_TOKEN_SECRET`. Rerunning after a successful migration changes nothing and reports `alreadyMigrated: true`. No key material is printed.
 - **Limits.** Re-anchoring is an explicit operator migration, not automatic; an install without a dedicated key keeps the fallback unless the strict policy is enabled. The old token secret must remain available during migration to verify the legacy anchor, and the offsite sink files are rewritten in place (atomically per file). It does not change ledger rows or encryption posture.
 
@@ -199,7 +204,7 @@ A secret is only a secret while nobody else can read it. Vant keeps two files th
 
 ### The CLI `.env` loader
 
-`vant init` mints three distinct 32-byte hex keys into the cwd `.env` with mode 0600: `VANT_TOKEN_SECRET`, `VANT_STORAGE_KEY` and `VANT_AUDIT_HEAD_SECRET`. On a fresh install it also writes `VANT_STORAGE_ENCRYPT=required` when no explicit setting exists. A rerun never rotates an existing key and never overwrites an existing `VANT_STORAGE_ENCRYPT` value. The CLI entry points (`bin/vant.js`, `bin/start.js` and direct `bin/health.js`) load that file before config, storage or the VAF chain reads the environment, so a fresh install enforces the required posture without a manual export. `vant init` itself writes the keys before loading the file.
+`vant init` mints three distinct 32-byte hex keys into the cwd `.env` with mode 0600: `VANT_TOKEN_SECRET`, `VANT_STORAGE_KEY` and `VANT_AUDIT_HEAD_SECRET`. On a fresh install it also writes `VANT_STORAGE_ENCRYPT=required` when no explicit setting exists and `VANT_AUDIT_HEAD_REQUIRE_DEDICATED=1` when the dedicated key is distinct. A rerun never rotates an existing key and never overwrites an existing `VANT_STORAGE_ENCRYPT` or `VANT_AUDIT_HEAD_REQUIRE_DEDICATED` value. The CLI entry points (`bin/vant.js`, `bin/start.js` and direct `bin/health.js`) load that file before config, storage or the VAF chain reads the environment, so a fresh install enforces the required posture without a manual export. `vant init` itself writes the keys before loading the file.
 
 The loader (`lib/primitives.js` `loadEnvFile`) reads only the cwd `.env`; symlinks, non-regular files, files with group/other access and unreadable files are skipped with a warning. It never prints values, a second load is a no-op, and variables already set in the process environment always win. The full loader rules are on [Environment & Limits](/vant/security/environment). Installs with no `.env` and direct library callers keep the plaintext default unless they export the encryption variables themselves.
 
@@ -211,7 +216,7 @@ An OS keychain is an OPTIONAL backend, off by default, with no added dependency.
 
 ## The brain tree at rest
 
-A brain is the most sensitive artifact in the product: the operator's context, decisions and work. Fresh installs created by `vant init` encrypt at rest by default: `.env` carries a distinct `VANT_STORAGE_KEY` and `VANT_STORAGE_ENCRYPT=required`, the CLI loads it, and the first brain config plus seeded starter files and `models/state.json` are sealed. Existing plaintext installs can switch through the guided `vant init --encrypt-existing` path (below); installs without `.env` and direct library use that does not set the variables still store plaintext. When encryption is on it covers the brain itself, not only the generic file store:
+A brain is the most sensitive artifact in the product: the operator's context, decisions and work. Fresh installs created by `vant init` encrypt at rest by default: `.env` carries a distinct `VANT_STORAGE_KEY`, `VANT_STORAGE_ENCRYPT=required` and `VANT_AUDIT_HEAD_REQUIRE_DEDICATED=1` when the audit-head key is distinct, the CLI loads it, and the first brain config plus seeded starter files and `models/state.json` are sealed. Existing plaintext installs can switch through the guided `vant init --encrypt-existing` path (below); installs without `.env` and direct library use that does not set the variables still store plaintext. When encryption is on it covers the brain itself, not only the generic file store:
 
 ```bash
 export VANT_STORAGE_KEY='<a long random string>'
@@ -280,7 +285,7 @@ A successful recovery appends `key:recover` to the audit chain (set id, threshol
 |----------|---------|
 | `VANT_TOKEN_SECRET` | Secret for signing auth tokens; legacy fallback for audit anchor MACs when `VANT_AUDIT_HEAD_SECRET` is unset |
 | `VANT_AUDIT_HEAD_SECRET` | Dedicated audit-head and offsite-anchor HMAC key (minimum 16 characters); unset keeps the token fallback, malformed explicit values fail closed; use `vant init --reanchor-audit-head` when adding it to a legacy install |
-| `VANT_AUDIT_HEAD_REQUIRE_DEDICATED` | Strict audit-head policy: `1`/`true` refuses the shared `VANT_TOKEN_SECRET` fallback with `ENCRYPT_KEY_INVALID`; `0`/`false`/unset keep the warned legacy fallback; malformed values fail closed |
+| `VANT_AUDIT_HEAD_REQUIRE_DEDICATED` | Strict audit-head policy: `1`/`true` refuses the shared `VANT_TOKEN_SECRET` fallback with `ENCRYPT_KEY_INVALID`; fresh `vant init` writes `1` when `VANT_AUDIT_HEAD_SECRET` is distinct; `0`/`false`/unset keep the warned legacy fallback; malformed values fail closed |
 | `VANT_AUTH_KEY` | Canonical shared auth key for the HTTP doors |
 | `VANT_API_KEY`, `VANT_MCP_API_KEY` | Deprecated aliases for `VANT_AUTH_KEY` |
 | `VANT_MSG_ENCRYPTED` | Enable message encryption (default: true) |

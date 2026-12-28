@@ -49,6 +49,13 @@ Check:
 - `GITHUB_REPO` in `config.ini` names a repository you can reach
 - The network connection works
 
+```bash
+vant secret info github
+grep '^GITHUB_REPO=' config.ini
+curl -sS -o /dev/null -w '%{http_code}\n' https://api.github.com
+vant sync --status
+```
+
 ## Sync Issues
 
 ### Diverged branch
@@ -72,7 +79,11 @@ GitHub errors carry code `GITHUB_RATE_LIMIT`:
 The upstream rate limit is reached. Retry later.
 ```
 
-Wait for the reset (usually one hour) or reduce sync frequency.
+Wait for the reset (usually one hour) or reduce sync frequency. Check the remaining budget:
+
+```bash
+curl -sS -H "Authorization: Bearer $GITHUB_TOKEN" https://api.github.com/rate_limit
+```
 
 ## Brain Issues
 
@@ -81,14 +92,14 @@ Wait for the reset (usually one hour) or reduce sync frequency.
 The error is `Brain not found` (code `BRAIN_NOT_FOUND` or `BRAIN_LOAD_FAIL`).
 
 **Fix**:
-1. Check the active brain directory under `models/private/<brain>/` or `models/public/<brain>/` exists (and run `vant migrate --status` on an old tree)
+1. Check the active brain (`vant brain current`, `vant brain list`) and that its directory under `models/private/<brain>/` or `models/public/<brain>/` exists (and run `vant migrate --status` on an old tree)
 2. Verify brain files are valid markdown
-3. Run `vant health`
+3. Run `vant validate --check` and `vant health`
 
 ### Memory lost
 
 **Fix**:
-1. Check backups or Horcrux images for private brain files; private files are gitignored by default
+1. Check backups or Horcrux images for private brain files; private files are gitignored by default. List them with `vant backup list` and `vant storage snapshots`, then restore with `vant storage restore <id>` or `vant backup restore <file>`
 2. Check the remote history for tracked public files, then `vant sync --pull` to restore
 
 ## Node Issues
@@ -97,12 +108,12 @@ The error is `Brain not found` (code `BRAIN_NOT_FOUND` or `BRAIN_LOAD_FAIL`).
 
 **Fix**:
 1. Check port `VANT_MCP_PORT` (default 3457) is not in use
-2. Restart the MCP server: `vant mcp`
+2. Start or restart the MCP server (`vant mcp`) and probe it: `curl -sS http://127.0.0.1:3457/mcp/tools`
 
 ### Connection refused
 
 **Fix**:
-1. Verify the node is running
+1. Verify the node is running and its port is listening: `vant health`, then `curl -sS http://127.0.0.1:3457/mcp/tools` for the MCP door
 2. Check firewall rules
 
 ## Common Commands
@@ -125,7 +136,7 @@ Provider API request timed out after 15000ms
 ```
 
 **Fix**:
-- Set `VANT_HTTP_TIMEOUT_MS` (default 15000) or `VANT_GIT_TIMEOUT_MS` (default 60000) for HTTP and git timeouts
+- Set `VANT_HTTP_TIMEOUT_MS` (default 15000) or `VANT_GIT_TIMEOUT_MS` (default 60000) for HTTP and git timeouts, for example `export VANT_HTTP_TIMEOUT_MS=30000`
 - `POLLING_INTERVAL` is a template default with no current runtime reader. Use `vant watch --interval <seconds>` for watch polling. `vant node` starts polling with `--enable-polling` (or `-P`) plus either `VANT_AGREE_AUTO_SYNC=true` or typing `AGREE` when prompted; `--poll-interval <sec>` sets the interval.
 - Check firewall and network settings
 
@@ -136,7 +147,7 @@ Provider API request timed out after 15000ms
 **Fix**:
 - Split the brain into categories
 - Use git LFS for large files
-- Archive old lessons
+- Archive old lessons, and list prunable files first with `vant prune --list`
 
 ### Git corruption
 
@@ -156,7 +167,7 @@ Error: Permission denied (publickey)
 ```
 
 **Fix**:
-- Use HTTPS with a token (recommended)
+- Use HTTPS with a token (recommended): `git remote set-url origin https://github.com/user/repo.git`
 - Or add an SSH key: `git remote set-url origin git@github.com:user/repo.git`
 
 ### Token expired
@@ -166,6 +177,7 @@ Token checks return `invalid_or_expired`; guest tokens return `invalid, expired,
 **Fix**:
 - Generate a new token: https://github.com/settings/tokens
 - Put it in `.env` (mode 0600) or export it; the `vant` CLI loads `.env` automatically
+- Check what Vant sees with `vant secret info github`, then verify sync with `vant sync --status`
 
 ## VAF Blocked Input
 

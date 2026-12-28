@@ -146,7 +146,15 @@ This verifies pinned local update metadata and a persisted version floor; use th
 
 Set `VANT_DEPSTRUCT_TUF_MIRROR` to a base URL to fetch the root rotation chain, the three update metadata files and any delegated role files over the network instead of reading local update files. `VANT_DEPSTRUCT_TUF_ROOT` (and optional `VANT_DEPSTRUCT_TUF_ROOT_PREVIOUS`) remains the pinned trust anchor. Local `VANT_DEPSTRUCT_TUF_TIMESTAMP` / `_SNAPSHOT` / `_TARGETS` pins and `VANT_DEPSTRUCT_TUF_MIRROR` are mutually exclusive; setting both, or setting the mirror without a root, exits `2`. The conditional cache variable below requires the mirror lane; setting it without `VANT_DEPSTRUCT_TUF_MIRROR` exits `2`.
 
-- The mirror fetches `<base>/timestamp.json`, then `<base>/snapshot.json`, then `<base>/targets.json` (the base path always ends in `/`), then every `<base>/<role>.json` named by a targets delegation. Each file is capped at 1 MiB and the request timeout defaults to 10 s; `VANT_DEPSTRUCT_TUF_MIRROR_TIMEOUT_MS` overrides it only as an integer from 100 to 60000 (a malformed value exits `2`).
+```bash
+export VANT_DEPSTRUCT_TUF_ROOT=/path/to/root.json
+export VANT_DEPSTRUCT_TUF_MIRROR=https://mirror.example/tuf/
+export VANT_DEPSTRUCT_TUF_STATE=/path/to/tuf-state.json
+export VANT_DEPSTRUCT_TUF_CACHE=/path/to/tuf-cache.json
+node scripts/audit-deps.js --provenance-check
+```
+
+- After the root rotation chain is confirmed against the pinned root (see Root rotation below), the mirror fetches `<base>/timestamp.json`, then `<base>/snapshot.json`, then `<base>/targets.json` (the base path always ends in `/`), then every `<base>/<role>.json` named by a targets delegation. Each file is capped at 1 MiB and the request timeout defaults to 10 s; `VANT_DEPSTRUCT_TUF_MIRROR_TIMEOUT_MS` overrides it only as an integer from 100 to 60000 (a malformed value exits `2`).
 - URL rules: `https` is required except on loopback hosts (`localhost`, `*.localhost`, `127.0.0.0/8`, `[::1]`), where plain `http` is allowed for local mirrors and tests. Credentials, query strings and fragments refuse; private, link-local, metadata and other non-routable IP literals refuse. The URL preflight does not resolve DNS; an operator-supplied public hostname that resolves to an internal address is a DNS/firewall concern, not blocked here.
 - Redirects are refused (any 3xx other than a valid cached 304 is a tool fault); non-200 answers, aborted or oversized responses, hung requests and missing or malformed metadata files are tool faults (exit `2`), never a clean bill.
 - Root rotation: starting at the pinned root version + 1, the mirror may serve `<base>/<n>.root.json` revisions sequentially; when the first revision file is absent it tries `<base>/root.json` once (a same-version `root.json` is a no-op, a lower version refuses). Every candidate must parse, be unexpired at the check time, carry a strictly greater version, satisfy both its own root threshold and the previous trusted root threshold, avoid conflicting public keys under a shared keyid, and match the versioned filename it was served under. At most 32 root revisions are followed; a further revision refuses. Failures exit `1` with `provenance:tuf-root`, the final accepted root verifies the update metadata, and the `VANT_DEPSTRUCT_TUF_STATE` root floor applies to the final accepted version.

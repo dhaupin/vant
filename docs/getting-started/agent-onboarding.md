@@ -46,7 +46,7 @@ A fresh install that has never been booted has no `config.ini`, no `.env`, and n
 vant init --yes      # or: vant init < /dev/null (a piped stdin runs the same defaults)
 ```
 
-`vant init` writes a 0600 `.env` with generated `VANT_TOKEN_SECRET`, `VANT_STORAGE_KEY` and `VANT_AUDIT_HEAD_SECRET` keys (fresh installs also set `VANT_STORAGE_ENCRYPT=required`). The `vant` CLI loads `.env` automatically before each command except `vant init`, which loads it after writing; exported shell variables win. Existing plaintext installs stay plaintext until `vant init --encrypt-existing`.
+`vant init` writes a 0600 `.env` with generated `VANT_TOKEN_SECRET`, `VANT_STORAGE_KEY` and `VANT_AUDIT_HEAD_SECRET` keys (fresh installs also set `VANT_STORAGE_ENCRYPT=required` and `VANT_AUDIT_HEAD_REQUIRE_DEDICATED=1` when the dedicated audit-head key is distinct). The `vant` CLI loads `.env` automatically before each command except `vant init`, which loads it after writing; exported shell variables win. Existing plaintext installs stay plaintext until `vant init --encrypt-existing`.
 
 Then prove the install end to end before you trust it with a brain:
 

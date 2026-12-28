@@ -12,8 +12,8 @@ const COMMANDS = {
     // Core
     init: {
         desc: 'First five minutes - config.ini, .env, operator grant, cheatsheet',
-        usage: 'vant init [--yes] [-h|--help]',
-        detail: 'Non-interactive by default when stdin is not a terminal (agents).\nSee: docs/getting-started/quick-start'
+        usage: 'vant init [--yes] [--encrypt-existing] [--reanchor-audit-head [--json]]',
+        detail: 'Non-interactive by default when stdin is not a terminal (agents).\n--encrypt-existing seals a plaintext install; --reanchor-audit-head\nmigrates a legacy audit-head anchor. See: docs/getting-started/quick-start'
     },
     qc: {
         desc: 'First-user battery - 9 end-to-end round-trips',
@@ -21,7 +21,7 @@ const COMMANDS = {
         detail: 'memory, sync --status, governance, forum, encrypt, horcrux, universe,\nescrow and config, each in a fresh process. All green = the install works.'
     },
     doctor: {
-        desc: 'Hardening self-check - 13 checks, unknown is not a pass',
+        desc: 'Hardening self-check - 17 checks, unknown is not a pass',
         usage: 'vant doctor --security [--json]',
         detail: 'Exit 0 = ok or warn, 1 = fail, 2 = unknown (a check could not\nread its input), 3 = usage. See: docs/operations/doctor-security'
     },
@@ -243,9 +243,9 @@ See: vant node --help`
         detail: 'Manage operation quotas.\nSee: vant escrow --help'
     },
     model: {
-        desc: 'Model provenance - pin, list and verify the model behind a decision',
-        usage: 'vant model pin <provider> <model> [--version <v>] | list | verify',
-        detail: 'The pin records who claimed which model and when. verify compares the\ndeclared model (VANT_MODEL_PROVIDER / VANT_MODEL) with its pin and exits 1 on\ndrift. See: docs/reference/cli'
+        desc: 'Model provenance - pin, list, verify and sign the model behind a decision',
+        usage: 'vant model pin <provider> <model> [--version <v>] | list | verify [--response-file <path> --attestation-file <path>] | sign --response-file <path> --provider <p> --model <m> (--key-file <pem> | --secret-file <path>)',
+        detail: 'The pin records who claimed which model and when. verify compares the\ndeclared model (VANT_MODEL_PROVIDER / VANT_MODEL) with its pin and exits 1 on\ndrift; with --response-file and --attestation-file it verifies a signed\nresponse offline. sign prints a response-bound provenance row.\nSee: docs/reference/cli'
     },
     governance: {
         desc: 'System governance rules',
