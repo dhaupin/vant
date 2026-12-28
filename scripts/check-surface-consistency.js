@@ -202,8 +202,9 @@ check('AGENTS.md multi-brain layout matches onboarding', agentsDoc.includes('mod
 const cliDoc = read('docs/reference/cli.md');
 // Inline handlers in bin/vant.js that never appear in COMMANDS: the
 // `if (!script)` block (version/distributed/mcp/api/all), the headless
-// route, and the learn/remember guard before the dispatcher.
-const INLINE_HANDLERS = new Set(['version', 'distributed', 'mcp', 'api', 'all', 'headless', 'learn', 'remember']);
+// route, and the learn/remember and address/locate guards before the
+// dispatcher.
+const INLINE_HANDLERS = new Set(['version', 'distributed', 'mcp', 'api', 'all', 'headless', 'learn', 'remember', 'address', 'locate']);
 // 'headless' rides the same inline block (bin/vant.js: `cmd === 'mcp' ||
 // cmd === 'api' || cmd === 'all' || cmd === 'headless'`) - the pass-210
 // serving pod front door was documented (cli.md 2 rows) but never added

@@ -16,6 +16,7 @@
             "The inline built-ins `learn`, `remember`, `address`, `locate`, `version`, `distributed` and `all` answer `-h`/`--help` with usage and exit 0 instead of treating the flag as data or ignoring it.",
             "`vant error explain <code>` falls back to `lib/error.js` door messages for known codes outside the small local map, so codes such as `GITHUB_AUTH` print a real description.",
             "`vant boot --help` examples use SVG stones, `vant docs --help` and `vant docs-build --help` name the 8 stamped core docs pages, and headless startup points at MCP `POST /mcp/exec` instead of `/call`.",
+            "`docs/reference/cli.md` now documents the inline `learn`, `remember`, `address` and `locate` shortcuts, and `scripts/check-surface-consistency.js` recognizes the inline `address` and `locate` handlers.",
             "`scripts/verify-release.cjs` and the `.github/workflows/release.yml` header now describe the GH source-tarball check as a file-list match, not a byte-identical comparison."
           ]
         },
