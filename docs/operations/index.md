@@ -63,7 +63,7 @@ description: Running Vant day to day - storage, sync, cron, CI, events, networki
 | [Chain Witness](/vant/operations/chain-witness) | Per-process proof that the MCP security chain ran |
 | [Clock](/vant/operations/clock) | Wall versus monotonic time and the skew guard |
 | [Posture Metrics](/vant/operations/posture-metrics) | Refusal counts from the audit ledger |
-| [Doctor Security](/vant/operations/doctor-security) | Thirteen-check hardening self-check |
+| [Doctor Security](/vant/operations/doctor-security) | Seventeen-check hardening self-check |
 | [Docker Hardening](/vant/operations/docker-hardening) | Read-only container, dropped capabilities, and writable paths |
 | [Crashtest Coverage](/vant/operations/crashtest-coverage) | Module coverage from attack packs and the ratchet |
 | [Layout Downgrade](/vant/operations/downgrade) | Read-only refusal on a newer brain layout |

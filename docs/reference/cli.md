@@ -132,7 +132,7 @@ The unified memory surface: key-value state, documents, geometric addressing. Se
 
 | Command | Description |
 |---------|-------------|
-| `vant memory` | Full memory CLI (state, learn, query, address, locate) |
+| `vant memory` | Full memory CLI (state, learn, query, address, locate, resolve, recover, provenance, distrust); `recover [--all] [--json]` clears interrupted checked writes, `resolve <key> --keep current|attempted|merged` applies a refused write's resolution, `provenance <id|key>` shows a row's source and trust, and `distrust <pattern>` quarantines rows by source |
 | `vant learn` | Inline shortcut: store a durable document (`<key> [content] [--ttl <ms>]`) |
 | `vant remember` | Inline shortcut: store a TTL state value, or recall it when content is omitted (`<key> [content] [--ttl <ms>]`) |
 | `vant address` | Inline shortcut: store data at a geometric address and print its barcode |
@@ -150,6 +150,10 @@ vant memory learn <key> <content>  # Learn document (persists)
 vant memory query <key>            # Query document (learn-store reader)
 vant memory address <data>         # Store at geometric address
 vant memory locate <barcode>       # Locate by barcode
+vant memory resolve <key> --keep current --by operator     # Resolve a refused write
+vant memory recover --all --json                           # Recover interrupted checked writes
+vant memory provenance <id|key>                            # Show a row's source and trust
+vant memory distrust 'web:*.example' --by operator        # Quarantine rows by source
 vant memory list                   # Show stats
 vant memory clear                  # Clear all
 
@@ -349,6 +353,8 @@ vant config set mcp.apiKey "your-secret-key"   # or: export VANT_AUTH_KEY=...
 | `vant model` | Model provenance (vant#631): `pin <provider> <model> [--version <v>] [--template <id>] [--by <who>]` records the pin and one audit row (a changed version appends `model:drift` naming both); `list` shows the pins in `<brain>/state/model-pins.json`; `verify` compares the declared model with its pin and exits 1 on drift or a malformed declaration; `verify --response-file <path> --attestation-file <path> [--json]` verifies an offline signed response row against pinned provider/gateway keys or the gateway secret, requires `responseSha256` to match the exact response bytes, and exits 0 verified / 1 refused / 2 usage or unreadable input. A caller or declared pin is a record, not proof: it says who claimed which model and when, never what the provider served. A `source: "gateway"` audit row is different: its HMAC-SHA256 or Ed25519 attestation is verified against pinned gateway keys before it lands, so it is as strong as trust in that gateway key (`bin/model.js`) |
 
 ```bash
+vant model verify --response-file response.txt --attestation-file attestation.json --json
+vant model sign --response-file response.txt --provider openai --model gpt-4o --key-file key.pem --json
 vant storage                # Show storage status
 vant cache clear            # Clear cache
 vant universe snapshot my-world   # Derive (seed, cells, fingerprint) from (universe, name)
@@ -622,6 +628,8 @@ vant conform --verify evidence.zip
 | `vant doctor` | Hardening self-check, 17 checks, `unknown` is not a pass (`--security`, `--json`; #577) |
 
 ```bash
+vant init --encrypt-existing            # Seal an existing plaintext install
+vant init --reanchor-audit-head --json  # Migrate a legacy audit-head anchor
 vant metrics                    # Registry summary
 vant metrics --prom             # Prometheus exposition format
 vant metrics storage            # Per-store aggregation
@@ -747,7 +755,7 @@ Experimental social, governance, and meta surfaces. Each is a real module with i
 | `vant governance` | Governance decision making (unknown subcommand is usage 2) |
 | `vant market` | Knowledge trading (list, bid, trade, search, stats; `get`/`list` answer an `{error}` object and exit 1 when the lookup fails) + paid skills (Wave U6.5/6.6 productized: `skill-list/buy/deliver/settle/status/sweep/gate` - delivery-confirmed settlement over real escrow, TTL evidence sweep for stale holds, shill-resistant pre-trade reputation; `skill-list --supply N|Infinity` opts a skill into scarcity (default unlimited labor, enforced `E_SKILL_SOLD_OUT`); settlement identity: only the buyer of record settles; gated by `market.skillsEnabled`, env alias `VANT_MARKET_SKILLS_ENABLED`, sweep TTL `VANT_MARKET_SKILLS_TRADE_TTL_MS`) ([reference](/vant/reference/escrow), [playbook](/vant/operations/skills-marketplace)) |
 | `vant forum` | Forum and discussion (list, post, view, message, decisions, links) - tenancy-aware: anonymous sees the global commons only; votes ride consensus; `decisions <barcode>` inspects a thread's deliberation->decision trail (link, ballots, escrow holds, voted outcome - Wave U4) |
-| `vant consensus` | Consensus ledger operations (status, propose, vote, leaders) |
+| `vant consensus` | Consensus ledger operations (status, propose, vote, leaders, `legacy [--json]`, `recast <topic> <agentId> [--json]`, `recast --all [--json]`) |
 | `vant context` | Prompt caching and context engine |
 | `vant recursion` | Recursion engine (run, unwind, status, list) |
 | `vant registry` | Agent registry (trust-gated: list, get, register, remove, count, summary) |
@@ -782,6 +790,11 @@ vant forum links                            # every thread with a linked vote
 
 # Observability
 vant mesh status --peers --json
+
+# Consensus migration
+vant consensus legacy --json
+vant consensus recast <topic> <agentId> --json
+vant consensus recast --all --json
 ```
 
 QC pass-204/205 CLI door live-fire (exit-code contract holds): usage=2, typed refusal=1, gate-off query=3; self-buy, third-party settle, oversold supply, oversize/empty payloads all refuse typed through `bin/market.js`.

@@ -9,11 +9,11 @@ description: The steps every cut performs, the command that proves each one, and
 
 # Release Checklist
 
-> The checklist, not the story. The ordered cut is on [Release](/vant/operations/release); credential custody is on [Release Signing](/vant/operations/release-signing). This page answers one question: which step is proven by which command, and which steps still depend on a person remembering.
+> The checklist, not the story. The ordered cut is on [Release](/vant/operations/release); credential custody is on [Release Signing](/vant/operations/release-signing). This page answers one question: which command proves each step, and which steps still depend on a person.
 
-A release is cut once. A step that is skipped leaves no trace afterwards, and the person who finds out is a consumer verifying the artefact. So every step below names the command that proves it, and the gate that runs the command when nobody is watching.
+A release is cut once, and a skipped step leaves no trace until a consumer verifies the artefact. Each step below names the command that proves it and the gate that runs the command when nobody is watching.
 
-The npm tarball and the GitHub release asset are the same bytes. The tarball carries the pod (`index.js`, `bin/`, `lib/`), `CHANGELOG.md`, `NOTICE.md`, `README.md`, the dashboard, relay and shared kit sources (`web/dashboard/`, `web/relay/`, `web/kit/`, with the frontend lockfiles needed for `npm ci`), `packs/public/`, the public brain template (`models/public/`), the example configs and `docs/security/known-gaps.md`; it excludes `models/private/`, `packs/control/`, `web/home/`, `labs/`, `scripts/` and `tests/`.
+The npm tarball and the GitHub release asset are the same bytes. The tarball carries the pod (`index.js`, `bin/`, `lib/`), `CHANGELOG.md`, `NOTICE.md`, `README.md`, the dashboard, relay and shared kit sources (`web/dashboard/`, `web/relay/`, `web/kit/`, with the frontend lockfiles needed for `npm ci`), `packs/public/`, and the public brain template (`models/public/`). It also carries the example configs and `docs/security/known-gaps.md`. It excludes `models/private/`, `packs/control/`, `web/home/`, `labs/`, `scripts/` and `tests/`.
 
 ## The checklist
 
@@ -27,13 +27,13 @@ The npm tarball and the GitHub release asset are the same bytes. The tarball car
 | 6 | The registry serves these bytes under the version's dist-tag | `node scripts/verify-release.cjs --npm --version 0.8.6 --allow-missing-npm-attestation` | `release.yml` verify (dist-tag `latest`, or `next` for prereleases; the flag is 0.8.6 only; later cuts omit it) |
 | 7 | The release carries the publish job's tarball and provenance files | `node scripts/verify-release.cjs --gh --tag v0.8.6 --asset vant-os-0.8.6.tgz` | `release.yml` verify (also refuses drafts and prerelease flag drift) |
 | 8 | The npm package installs and runs | `npm install -g vant-os@0.8.6` then `vant --version` prints `0.8.6` | **manual** - global install smoke; `release.yml` verify covers the served tarball in row 6 |
-| 9 | The Docker Hub image pulls and runs | `docker pull dhaupin/vant:0.8.6` and `docker run --rm dhaupin/vant:0.8.6 node bin/vant.js --version` prints `0.8.6`; `cosign verify dhaupin/vant@<digest>` against the `docker.yml` identity | `docker.yml` verifies the signature; the pull smoke is **manual** |
+| 9 | The Docker Hub image pulls and runs | `docker pull dhaupin/vant:0.8.6`; `docker run --rm dhaupin/vant:0.8.6 node bin/vant.js --version` prints `0.8.6`; `cosign verify dhaupin/vant@<digest>` against the `docker.yml` identity | `docker.yml` verifies the signature; the pull smoke is **manual** |
 | 10 | The docs build | `npm run lint:docs && npm run build:home` | the `ci` job runs the docs gates and home build; `docs.yml` builds the Jekyll/freestruct/Pagefind docs site |
 | 11 | The release directory is complete | `node scripts/release-dir-verify.js release/v0.8.6` | **manual** - no job assembles the directory yet |
-| 12 | Release provenance, SBOM, and signature bundle are attached and checked | `vant verify vant-os-0.8.6.tgz --provenance <file> --sbom <file> --bundle <file>` | `release.yml` verify for every current cut (vant#539 and later); older cuts may lack the files. The release attaches the SLSA provenance, SBOM, and cosign bundle from the digest-checked provenance artifact over the registry-served tarball. The 0.8.6 hand publish has no npm registry attestation and uses the explicit verifier exception; later cuts carry the npm registry attestation. `verify-only` warns on older cuts that lack the files. Run `cosign verify-blob --bundle ... <tarball>` for the raw signature check |
+| 12 | Release provenance, SBOM, and signature bundle are attached and checked | `vant verify vant-os-0.8.6.tgz --provenance <file> --sbom <file> --bundle <file>` | `release.yml` verify for every current cut (vant#539 and later); older cuts may lack the files. The release attaches the SLSA provenance, SBOM, and cosign bundle from the digest-checked provenance artifact over the registry-served tarball. The 0.8.6 hand publish has no npm registry attestation and uses the explicit verifier exception. Later cuts carry the npm registry attestation. `verify-only` warns on older cuts that lack the files. Run `cosign verify-blob --bundle ... <tarball>` for the raw signature check |
 | 13 | Advisories are reconciled | read `docs/security/advisories.md` and the response targets in `.github/SECURITY.md` | **manual** - recorded in the release record |
 
-Rows 1-7, 10, and the provenance gate in row 12 fail the cut itself. The npm and Docker smoke commands in rows 8 and 9, the release-directory check in row 11, and the advisory review in row 13 are checks a person runs, which is why they are written down here.
+Rows 1-7, 10, and the provenance gate in row 12 fail the cut itself. A person runs the npm and Docker smoke commands in rows 8 and 9, the release-directory check in row 11, and the advisory review in row 13. They are written down here for that reason.
 
 ## The release directory
 
@@ -44,7 +44,7 @@ node scripts/release-dir-verify.js release/v0.8.6
 node scripts/release-dir-verify.js release/v0.8.6 --json
 ```
 
-It requires the tarball, a CycloneDX SBOM, `SHA256SUMS`, an in-toto provenance statement and the notes. It recomputes every sums row, checks that the tarball and the SBOM are listed, checks that the filename and the SBOM agree on the version, and checks that the provenance subject names the tarball **and** carries its sha256 - an attestation about different bytes fails. Exit 2 means it cannot measure the directory, and that is never a pass.
+It requires the tarball, a CycloneDX SBOM, `SHA256SUMS`, an in-toto provenance statement and the notes. It recomputes every sums row, checks that the tarball and the SBOM are listed, and checks that the filename and the SBOM agree on the version. It also checks that the provenance subject names the tarball **and** carries its sha256; an attestation about different bytes fails. Exit 2 means it cannot measure the directory, and that is never a pass.
 
 A directory for a cut looks like this:
 
@@ -70,4 +70,4 @@ Two honest limits. No job assembles this directory or attaches it to the release
 
 ## When a row fails
 
-Name the row, not the release: a failed cut is re-run, and every step in `release.yml` is idempotent by design (an already-served version skips, an existing release object is carried forward, an existing draft is published, and the asset re-uploads with `--clobber`). Do not delete and re-push a tag to retry; the release object and the asset are keyed to it, and the ladder judges the tag's commit.
+Name the row, not the release. A failed cut is re-run. Every step in `release.yml` is idempotent by design: an already-served version skips, an existing release object is carried forward, an existing draft is published, and the asset re-uploads with `--clobber`. Do not delete and re-push a tag to retry; the release object and the asset are keyed to it, and the ladder judges the tag's commit.

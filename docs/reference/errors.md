@@ -218,10 +218,10 @@ if (error.retryable) {
 
 | Error | Solution |
 |-------|----------|
-| `GITHUB_RATE_LIMIT` | Wait 1 hour or use different token |
-| `GITHUB_AUTH` | Check GITHUB_TOKEN in .env |
-| `NETWORK_OFFLINE` | Check internet connection |
-| `LOCK_TIMEOUT` | Another agent holds the lock |
+| `GITHUB_RATE_LIMIT` | Wait for the reset, or check it with `curl -sS -H "Authorization: Bearer $GITHUB_TOKEN" https://api.github.com/rate_limit` |
+| `GITHUB_AUTH` | Check `vant secret info github`, then set `GITHUB_TOKEN` in a `0600` `.env` or export it and rerun `vant sync --status` |
+| `NETWORK_OFFLINE` | Check connectivity with `curl -sS -o /dev/null -w '%{http_code}\n' https://api.github.com` |
+| `LOCK_TIMEOUT` | Another agent holds the lock; inspect it with `vant lock status` and retry after it releases |
 
 See also: [Troubleshooting](/vant/advanced/troubleshooting), [CLI Reference](/vant/reference/cli)
 

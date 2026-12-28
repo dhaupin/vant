@@ -161,6 +161,9 @@ Start all planned subagents in one call so they run in parallel. Do not wait for
 ### VERIFY STATE
 Always check: `git status`, current branch, existing tests, dependencies before making changes.
 
+### MERGE YOUR OWN PR WHEN CI IS GREEN
+Read the queue first (`node scripts/pr-queue.js --base=axolotl`), then merge your own PR into `axolotl` as soon as CI is green. Do not wait for the owner to merge it.
+
 ### PROSE FLOW
 Living prose never hard-wraps at commit time: paragraphs flow (one line per paragraph, no mid-sentence breaks), and dated history keeps its era wording. `node scripts/unwrap-prose.cjs <file.md> ...` joins hard-wrapped prose before you commit (family canon, from eyestruct@bfb53b1; it never touches frontmatter, fenced or indented code, tables, headings, thematic breaks, or HTML blocks).
 

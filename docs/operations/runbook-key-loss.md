@@ -54,7 +54,15 @@ The two rows that are not recoverable in place are the stone password and the at
 
    `horcrux inspect` previews the contents with the password. `verify-backup.js` exits `0` only for `restorable` and `1` for a refusal; a refusal cannot tell "corrupt" and "wrong password" apart, and it says so.
 
-3. **For at-rest encryption, stop writing and find the old key.** There is no re-key command. The store refuses with `STORAGE_DECRYPT_KEY_REQUIRED` rather than guessing. Options, in order: recover `VANT_STORAGE_KEY` from the secret store or the host's env backup; restore a backup taken before encryption was switched on; treat the ciphertext as lost and restore the brain from a stone or a snapshot. Do not set a new key on the same tree and keep writing.
+3. **For at-rest encryption, stop writing and find the old key.** There is no re-key command. The store refuses with `STORAGE_DECRYPT_KEY_REQUIRED` rather than guessing. Options, in order: recover `VANT_STORAGE_KEY` from the secret store or the host's env backup; restore a backup taken before encryption was switched on; treat the ciphertext as lost and restore the brain from a stone or a snapshot. Do not set a new key on the same tree and keep writing. If you find the old key, re-enter it and check what is readable before restoring anything:
+
+   ```bash
+   export VANT_STORAGE_KEY=<old-key>
+   vant health
+   vant storage snapshots
+   vant storage restore <id>                        # only if a snapshot is the recovery path
+   vant horcrux restore models/backup/<stone>.svg   # or restore from a stone
+   ```
 
 4. **Rotate the keys that can be rotated, one at a time.** For the mesh, re-running the ceremony re-keys the pair, and both sides must run their half:
 

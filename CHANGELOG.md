@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.8.6] - product links everywhere and typed relay edge errors
 
+### Round 399: docs prose tightening, wave v11/v12 truth sync and actionable commands (T1019-DOCS-M7T2H)
+
+- Tightened long sentences and repetition across `DEPLOY.md`, `packs/README.md` and the release and operations docs while keeping every command, table row and fact, and added the merge rule in `AGENTS.md` that requires agents to merge their own PR once CI is green.
+- Synced docs with wave v11/v12 code: fresh `vant init` writes `VANT_AUDIT_HEAD_REQUIRE_DEDICATED=1` when the dedicated audit-head key is distinct, doctor docs and help cards say 17 checks, `vant model verify` reads the declared model, the clock sampler constants are named, TUF mirror verification order and refresh/cache variables are documented, consensus re-cast result fields are accurate, brain-history doctor states are complete, and the `memory`, `init`, `consensus` and `model` CLI rows and help cards list the real verbs and flags.
+- Made troubleshooting and runbooks actionable with runnable commands and flags: error-table fixes, GitHub/rate-limit/sync probes, MCP and REST health probes, brain and backup inspection, storage-key recovery, incident response and mesh-split verification commands.
+
+Pins: `tests/docs.test.js`, `tests/docs-truthfulness.test.js`, `tests/cli-help-gaps.test.js`, `tests/doctor-security.test.js`, `tests/docker-hardening.test.js`.
+
 ### Round 398: wave v12 adds TUF root rotation and delegated roles, clock-guard sampling, monotonic deadlines, fresh-install audit-head strict mode, doctor strict rows and offline model response verification (T1199-VANT-MKCB0 through T1204-VANT-RPGEG)
 
 - Dependency provenance: `VANT_DEPSTRUCT_TUF_MIRROR` now fetches a bounded sequential root rotation chain (`2.root.json` onward, or one-time `root.json`) and delegated targets role files alongside timestamp/snapshot/targets metadata; each root revision verifies against the trusted root old and new thresholds, expiry, strictly increasing version and key continuity, rollback stays refused by `VANT_DEPSTRUCT_TUF_STATE`, delegations enforce threshold, expiry, path/hash-prefix and snapshot bindings, and optional `VANT_DEPSTRUCT_TUF_CACHE` adds conditional ETag/Last-Modified requests whose cached bytes pass all the same verification; target artifact fetch, `succinct_roles` and publisher-signed provenance remain named residuals.

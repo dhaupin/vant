@@ -9,7 +9,7 @@ nav_order: 78
 
 # Doctor security
 
-`vant health` answers "does this runtime work". This answers a different question: "is it safe to leave running as configured". A green health line has never implied a hardened install, and the two checks read different things.
+`vant health` answers "does this runtime work". This page asks: "is it safe to leave running as configured". A green health line has never implied a hardened install; the two checks read different things.
 
 The code is `lib/doctor-security.js`; the door is `bin/doctor.js`, routed as `vant doctor`.
 
@@ -28,34 +28,34 @@ Exit codes:
 | 2 | unknown | A check could not read its input. This is not a pass. |
 | 3 | usage | Unknown argument or malformed invocation. |
 
-The `fail` and `unknown` codes are different on purpose. `vant health` folds `unknown` into 1 because a person or `vant start` reads it; a script that automates a posture gate needs to tell "bad" from "blind". The ranking is the one `lib/health-verdict.js` already owns: fail > unknown > warn > ok. This module calls that classifier instead of copying it.
+`fail` and `unknown` are different on purpose. `vant health` folds `unknown` into 1 because a person or `vant start` reads it; a posture-gate script needs to tell "bad" from "blind". `lib/health-verdict.js` owns the ranking fail > unknown > warn > ok, and this module calls that classifier instead of copying it.
 
-The CLI also exits `1` when the brain layout is read-only or the Node version is below the support floor, even if every security row is `ok` or `warn`; the layout and Node lines above the checks name that condition. It also scans for orphan holds, travelers, and locks through `lib/orphan-reaper.js`. Orphan findings print beside the checks and appear in `--json` as `orphans` and `orphanProblems`, not as one of the seventeen graded rows.
+The CLI also exits `1` when the brain layout is read-only or Node is below the support floor, even if every security row is `ok` or `warn`. The layout and Node lines above the checks name that condition. It also scans for orphan holds, travelers, and locks through `lib/orphan-reaper.js`. Orphan findings print beside the checks and appear in `--json` as `orphans` and `orphanProblems`. They are not one of the seventeen graded rows.
 
 ## Version pins it prints
 
-Three facts print above the checks, because each can drift silently and none is a hardening verdict on its own: the brain layout the tree was written for, the Node support verdict, and the mycelium pin.
+Three facts print above the checks: the brain layout the tree was written for, the Node support verdict, and the mycelium pin. Each can drift silently and none is a hardening verdict on its own.
 
 ```text
 mycelium: pinned 2584986  bytes: MYCS3 (reads MYCS1/MYCS2/MYCS3) / MYCD3 (reads MYCD1/MYCD2)  wire: contract 2
 sidecar: not contacted (doctor opens no sockets) - a vector search reads its live contract
 ```
 
-The commit comes from `lib/vendor/mycelium/VENDOR.json`; the wire contract is `MyceliumConnector.SUPPORTED_CONTRACT`, the same number `connect()` enforces. The `--json` report carries the same facts under `mycelium` (`commit`, `snapshot`, `delta`, `contract`, `vendoredAt`).
+The commit comes from `lib/vendor/mycelium/VENDOR.json`. The wire contract is `MyceliumConnector.SUPPORTED_CONTRACT`, the same number `connect()` enforces. The `--json` report carries the same facts under `mycelium` (`commit`, `snapshot`, `delta`, `contract`, `vendoredAt`).
 
-Doctor does not call the sidecar: this door opens no sockets by design, so a live sidecar version is read by a vector search, not by doctor. A vendor manifest that cannot be read prints `mycelium: pin unreadable - <reason>` rather than an empty pass.
+Doctor does not call the sidecar: this door opens no sockets by design. A vector search reads a live sidecar version, not doctor. A vendor manifest that cannot be read prints `mycelium: pin unreadable - <reason>` rather than an empty pass.
 
 ## The checks
 
 | Check | Severity | What it reads | A fail means |
 |-------|----------|---------------|--------------|
-| `rest-bind-exposure` | critical | `config.serverBind()`, `config.serverCert()` | The REST door is reachable from another host and has no TLS |
+| `rest-bind-exposure` | critical | `config.serverBind()`, `config.serverCert()` | The REST door is reachable from another host with no TLS |
 | `rest-plaintext` | high | bind, cert, `VANT_SERVER_INSECURE` | Plaintext HTTP on a non-loopback bind |
 | `auth-door` | high | `config.authPosture()` | No auth key and a wide bind: the door answers anyone |
 | `secret-file-permissions` | high | mode of `.env` and `config.ini`, whether each holds a secret-shaped line | A secret file is readable by group or other |
-| `operator-grant` | high | `config.loadBrainConfig().orgchart.operatorScopes` | Not a fail: a missing `write` scope is a warning that a fresh write process can bounce |
-| `audit-chain` | critical | `audit.verify()` | The ledger does not match its own digests, or it was torn and salvaged |
-| `audit-anchor` | medium | `audit.readHead()`, anchor MAC key source (`VANT_AUDIT_HEAD_SECRET` or legacy `VANT_TOKEN_SECRET`) | The head anchor exists but its MAC does not verify, or `VANT_AUDIT_HEAD_SECRET` is invalid (malformed or shorter than 16 characters) |
+| `operator-grant` | high | `config.loadBrainConfig().orgchart.operatorScopes` | Not a fail: a missing `write` scope warns that a fresh write process can bounce |
+| `audit-chain` | critical | `audit.verify()` | The ledger does not match its own digests, or was torn and salvaged |
+| `audit-anchor` | medium | `audit.readHead()`, anchor MAC key source (`VANT_AUDIT_HEAD_SECRET` or legacy `VANT_TOKEN_SECRET`) | The head anchor MAC does not verify, or `VANT_AUDIT_HEAD_SECRET` is invalid (malformed or shorter than 16 characters) |
 | `sandbox-posture` | medium | `sandbox.capabilityPosture()` | Not a fail: allow-by-default is a warning, because it is the documented default |
 | `uncapped-surfaces` | low | `limits.UNCAPPED` | Not a fail: names the payload surfaces that carry no cap |
 | `brain-at-rest` | high | `VANT_STORAGE_ENCRYPT`, `VANT_STORAGE_KEY`, prefixes of brain, state, audit and snapshot files | Encryption is requested without a key, encryption is on while a file is still plaintext, or `VANT_STORAGE_ENCRYPT` has an invalid value |
@@ -71,16 +71,16 @@ Twelve rows can reach `fail`: `rest-bind-exposure`, `rest-plaintext`, `auth-door
 
 ## What unknown means here
 
-Every fact is collected in its own `try`. A module that throws, a config that answers nothing, a ledger that cannot be read: the check that needed it answers `unknown` with a remedy, and the overall status rises to `unknown`. There is no path where a missing input renders as `ok`. The script never prints a pass line while an `unknown` is present; it prints `COULD NOT MEASURE` and names the rows.
+Every fact is collected in its own `try`. A module that throws, a config that answers nothing, or a ledger that cannot be read makes the check that needed it answer `unknown` with a remedy. The overall status then rises to `unknown`. No path renders a missing input as `ok`. The script never prints a pass line while an `unknown` is present; it prints `COULD NOT MEASURE` and names the rows.
 
 ## What it does not check
 
 - **Anything that needs a network call.** No provider probe, no certificate expiry, no DNS. A doctor that reaches out is a doctor an attacker can point somewhere else.
-- **The brain's content.** Injection-shaped text in memory is `security.checkBrainHealth()` and the crashtest packs, not this.
-- **A docker posture.** `docs/operations/docker-hardening.md` covers the container flags; this module reads the install from inside the process, so it cannot see a read-only root or a dropped capability.
+- **The brain's content.** Injection-shaped text in memory belongs to `security.checkBrainHealth()` and the crashtest packs, not this check.
+- **A docker posture.** `docs/operations/docker-hardening.md` covers the container flags. This module reads the install from inside the process, so it cannot see a read-only root or a dropped capability.
 - **Remediation.** Every row carries a remedy, and nothing here runs it. A self-check that changes the tree cannot be trusted to grade it.
 - **Per-tenant or per-agent posture.** This grades one install.
 
 ## Wiring
 
-The module is self-contained and read-only. The route is `vant doctor` in `bin/vant.js`'s command table, dispatching to `bin/doctor.js`; the script in `scripts/` is a wrapper for a checkout that has no CLI on the PATH.
+The module is self-contained and read-only. `vant doctor` in `bin/vant.js`'s command table routes to `bin/doctor.js`; the script in `scripts/` is a wrapper for a checkout that has no CLI on the PATH.

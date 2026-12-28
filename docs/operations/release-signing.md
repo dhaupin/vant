@@ -9,20 +9,20 @@ description: Who holds what for a release, how identity rotates when it must, ho
 
 # Release Signing and Key Custody
 
-> Vant ships with **no long-lived signing key**. Release trust comes from a short-lived identity that GitHub mints per job run, plus provenance bound to the tarball digest: the npm registry attestation for lane-published cuts, and the release's attached SLSA provenance, SBOM and cosign bundle for the 0.8.6 manual-first cut. This page is the custody record for that identity: who holds each credential, how to rotate it, how to recover when it is lost or compromised, and what a consumer must do when it changes.
+> Vant ships with **no long-lived signing key**. Release trust comes from a short-lived identity that GitHub mints per job run, plus provenance bound to the tarball digest. Lane-published cuts carry the npm registry attestation; the 0.8.6 manual-first cut carries the release's attached SLSA provenance, SBOM and cosign bundle. This page is the custody record for that identity: who holds each credential, how to rotate it, how to recover when it is lost or compromised, and what a consumer must do when it changes.
 
 The cut procedure itself lives in [Release](/vant/operations/release). This page covers only custody and trust.
 
 ## The short version
 
-There is no private key to store, back up, or leak. For lane-published cuts, the trust anchor is the pair `dhaupin/vant` plus `.github/workflows/release.yml`: npm accepts a publish only from that repository and that workflow file, proven by an OpenID Connect token that GitHub issues for one job run and that expires with it.
+There is no private key to store, back up, or leak. For lane-published cuts, the trust anchor is the pair `dhaupin/vant` plus `.github/workflows/release.yml`. npm accepts a publish only from that repository and that workflow file, proven by an OpenID Connect token that GitHub issues for one job run and that expires with it.
 
 - `release.yml` declares `permissions: id-token: write` and publishes with `npm publish --provenance`.
 - For lane-published cuts, the npm registry records a **provenance attestation** that binds the tarball digest to the repository, the workflow file, and the commit.
 - The 0.8.6 hand publish happens outside GitHub OIDC, so npm records no registry attestation for it. The tag lane packs the registry-served tarball, attests it in GitHub Actions, and attaches the SLSA provenance, SBOM and cosign bundle to the release.
-- `scripts/verify-release.cjs` refuses a cut whose npm registry attestation is missing by default; only the 0.8.6 cut passes `--allow-missing-npm-attestation`, which relaxes that one check while still verifying the version's dist-tag (`latest`, or `next` for prereleases), the served tarball's `dist.integrity`, the full tarball ladder, and the GitHub release asset. It refuses a draft release object, a prerelease flag that disagrees with the version, any tarball that does not hash to `dist.integrity`, or any release asset that is not the same bytes.
+- `scripts/verify-release.cjs` refuses a cut whose npm registry attestation is missing by default. Only the 0.8.6 cut passes `--allow-missing-npm-attestation`, which relaxes that one check while still verifying the version's dist-tag (`latest`, or `next` for prereleases), the served tarball's `dist.integrity`, the full tarball ladder, and the GitHub release asset. It refuses a draft release object, a prerelease flag that disagrees with the version, any tarball that does not hash to `dist.integrity`, or any release asset that is not the same bytes.
 
-A consequence worth stating plainly: **key rotation for a release is credential rotation plus a settings change.** No consumer re-pins a public key, because no public key exists (see [Known gaps](#known-gaps)).
+A consequence: **key rotation for a release is credential rotation plus a settings change.** No consumer re-pins a public key, because no public key exists (see [Known gaps](#known-gaps)).
 
 ## What the chain proves, and how to check it
 
@@ -56,7 +56,7 @@ Some controls live outside the tree. Branch protection is an operator check (`GI
 
 ## Rotation
 
-Rotate when, and only when, the trigger is real. Each row is a complete procedure.
+Rotate only when the trigger is real. Each row is a complete procedure.
 
 ### The npm account credential
 
@@ -65,7 +65,7 @@ Trigger: staff change, device loss, a suspected credential exposure, or the sche
 1. Sign in on npmjs.com, change the password, and re-enrol the second factor.
 2. Revoke every session and every personal access token on the account.
 3. Confirm the trusted publisher row still names `dhaupin/vant` and `release.yml`; a password change does not touch it, but a session-wide revocation is the moment to read it back.
-4. Run a `verify-only` dispatch of `release.yml` to confirm an already published cut still passes. It does not publish, so the next real published cut (a tag push or a `publish` dispatch on a version tag) is what proves the lane still mints.
+4. Run a `verify-only` dispatch of `release.yml` to confirm an already published cut still passes. It does not publish. The next real published cut (a tag push or a `publish` dispatch on a version tag) is what proves the lane still mints.
 
 ### The trusted publisher row
 
@@ -97,7 +97,7 @@ Trigger: a compromised collaborator account, a lost laptop with a live GitHub se
 
 ## Recovery
 
-Every recovery path starts with the same measurement, and it never starts with deleting a tag. A tag is the key the release object and its asset hang on, and `verify-release.cjs` judges the tag's commit.
+Every recovery path starts with the same measurement and never with deleting a tag. A tag keys the release object and its asset, and `verify-release.cjs` judges the tag's commit.
 
 For 0.8.6, add `--allow-missing-npm-attestation` to the npm leg; omit it for later versions.
 
@@ -108,7 +108,7 @@ node scripts/verify-release.cjs --gh --tag v0.8.6 --asset vant-os-0.8.6.tgz
 
 ### Lost second factor, account still yours
 
-Use the npm recovery codes. If they are gone too, npm support is the only path, and this is the one case where a release is blocked with no local remedy: no publish can proceed without the account, and that refusal is correct. Existing versions stay installable the whole time, because a published tarball needs no account to serve.
+Use the npm recovery codes. If they are gone too, npm support is the only path. This is the one case where a release is blocked with no local remedy: no publish can proceed without the account, and that refusal is correct. Existing versions stay installable the whole time, because a published tarball needs no account to serve.
 
 ### Trusted publisher row deleted or misspelled
 
@@ -128,7 +128,7 @@ The next publish refuses. Re-add the row as in [Rotation](#the-trusted-publisher
 2. Rotate the repository secrets.
 3. Diff the release list and the tag list against the changelog. A tag with no changelog entry, or a release with no matching tag commit, is evidence.
 4. Re-run both `verify-release.cjs` legs on the current version.
-5. If a tag was moved, treat the release as suspect rather than repairing it in place: cut a new patch version. Moving a tag back is not a remedy, because consumers may already hold the bytes.
+5. If a tag was moved, treat the release as suspect: cut a new patch version. Do not move the tag back; consumers may already hold the bytes.
 
 ### The bytes do not match
 
@@ -140,7 +140,7 @@ sha512sum /tmp/vant-os-0.8.6.tgz
 npm view vant-os@0.8.6 dist.integrity
 ```
 
-Then re-run the release lane (a tag re-run or a publish dispatch on the tag) so the release job re-uploads the assets with `--clobber`; `verify-only` only checks and never attaches files. A partial attachment repairs itself on that lane re-run; a registry-side mismatch is a patch release, not an edit.
+Then re-run the release lane (a tag re-run or a publish dispatch on the tag) so the release job re-uploads the assets with `--clobber`. `verify-only` checks only and never attaches files. A partial attachment repairs itself on that lane re-run; a registry-side mismatch needs a patch release, not an edit.
 
 ## What a consumer does when identity rotates
 
@@ -155,7 +155,7 @@ When a version carries no provenance bundle in its release, or a later lane-publ
 
 ## Known gaps
 
-These are real and are named here instead of being written around. Each is a tracked issue or an owner-side setting.
+These are real, and each is a tracked issue or an owner-side setting.
 
 | Gap | What is missing | Where it is tracked |
 |-----|-----------------|---------------------|

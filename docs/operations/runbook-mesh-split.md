@@ -72,7 +72,12 @@ Run this when any of these is true:
 
 ## Verify
 
-The mesh is whole when every registered peer answers its shareable report in `vant mesh status --peers`, `vant agora status` shows no pending round-trips you cannot explain, and both sides agree on the topics they share. Then vote once on a scratch topic and watch the ack carry a verdict rather than a transport error.
+The mesh is whole when every registered peer answers its shareable report in `vant mesh status --peers`, `vant agora status` shows no pending round-trips you cannot explain, and both sides agree on the topics they share. Then vote once on a scratch topic and watch the ack carry a verdict rather than a transport error:
+
+```bash
+vant consensus propose scratch-check
+vant consensus vote <id> yay
+```
 
 ## Do not
 

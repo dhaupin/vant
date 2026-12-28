@@ -221,7 +221,7 @@ Set up Vant (https://github.com/dhaupin/vant) as my persistent brain.
 
 Steps to run:
 - Install: npm install -g vant-os
-- Configure: vant init --yes (fresh install: config.ini, a 0600 .env with generated keys and VANT_STORAGE_ENCRYPT=required, and the operator grant)
+- Configure: vant init --yes (fresh install: config.ini, a 0600 .env with generated keys, VANT_STORAGE_ENCRYPT=required and VANT_AUDIT_HEAD_REQUIRE_DEDICATED=1 when the dedicated key is distinct, and the operator grant)
 - Edit config.ini with GITHUB_REPO=your-username/your-repo (this is what
   `vant sync` reads; `vant load` also reads MODEL_PATH; other settings go in .env)
 - Put GITHUB_TOKEN in .env (mode 0600) or export it; the `vant` CLI loads a
@@ -310,9 +310,9 @@ nvm use 22
 ```
 
 ### "GitHub connection failed"
-1. Verify `GITHUB_TOKEN` is valid; put it in a `0600` `.env` or export it (the `vant` CLI loads `.env` automatically, and exported values win)
+1. Verify `GITHUB_TOKEN`: run `vant secret info github`, or check the value in a `0600` `.env` / shell export (the `vant` CLI loads `.env` automatically, and exported values win)
 2. Check token has `repo` scope
-3. Verify `GITHUB_REPO` in `config.ini` exists and is accessible
+3. Check `GITHUB_REPO` in `config.ini`: `grep '^GITHUB_REPO=' config.ini`, then confirm the repository exists and is accessible
 4. Run `vant sync --status` for git state, and `vant health` for local config warnings
 
 ### Docker Issues

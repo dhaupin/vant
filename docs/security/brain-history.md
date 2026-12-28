@@ -21,6 +21,14 @@ Create an SSH allowed signers file with one line per trusted signer:
 you@example.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA...
 ```
 
+Configure Git to sign commits with that SSH key:
+
+```bash
+git config gpg.format ssh
+git config user.signingkey ~/.ssh/id_ed25519.pub
+git config commit.gpgsign true
+```
+
 Pin it and turn on the strict boot gate:
 
 ```bash
@@ -28,7 +36,7 @@ export VANT_BRAIN_TRUSTED_SIGNERS=/secure/allowed_signers
 export VANT_BRAIN_HISTORY_REQUIRED=1
 ```
 
-Run `vant doctor --security` to see the `brain-history` row before you turn on strict mode. The doctor row is `ok` when every commit touching `models/` in range is signed by a pinned signer, `warn` when signers are unconfigured, and `fail` when verification fails or the environment is malformed.
+Run `vant doctor --security` to see the `brain-history` row before you turn on strict mode. The doctor row is `ok` when every commit touching `models/` in range is signed by a pinned signer, `warn` when signers are unconfigured and strict mode is off, and `fail` when verification fails, strict mode is on without signers, or the environment is malformed.
 
 ## What the gate verifies
 
