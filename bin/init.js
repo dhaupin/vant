@@ -19,13 +19,19 @@
  *   `vant init`          interactive (prompts for what users must choose)
  *   `vant init --yes`    non-interactive, machine-parseable, sane defaults
  *                        (agents are the majority first-runners)
+ *   `vant init --encrypt-existing`
+ *                        guided migration path for an existing plaintext
+ *                        install: write the required posture, mint missing
+ *                        keys, then seal the tree through brain.migrateAtRest()
+ *                        (T1190-VANT-7QBTD). A plain rerun keeps a legacy
+ *                        plaintext tree unchanged.
  *
  * Fresh installs mint VANT_TOKEN_SECRET, a distinct VANT_STORAGE_KEY and a
  * distinct VANT_AUDIT_HEAD_SECRET, and default VANT_STORAGE_ENCRYPT to
  * required. config.ini records only a ${GITHUB_TOKEN} placeholder; other
  * secrets are set in the environment or added to .env by the operator.
  *
- * Run: node bin/init.js [--yes]
+ * Run: node bin/init.js [--yes] [--encrypt-existing]
  */
 
 'use strict';
@@ -39,17 +45,25 @@ const CONFIG_FILE = 'config.ini';
 const ENV_FILE = '.env';
 const _args = process.argv.slice(2);
 if (_args.includes('-h') || _args.includes('--help')) {
-    console.log(`Usage: vant init [--yes] [-h|--help]
+    console.log(`Usage: vant init [--yes] [--encrypt-existing] [-h|--help]
 
 First Five Minutes wizard. Writes config.ini, an .env skeleton, a persisted
 operator grant, and a cheat sheet. --yes uses non-interactive defaults; a
 non-terminal stdin also uses those defaults.
+
+--encrypt-existing migrates an existing plaintext install: mints any missing
+keys (never rotating existing ones), writes VANT_STORAGE_ENCRYPT=required when
+unset, and seals the existing brain tree, audit archives and state pointer
+through brain.migrateAtRest(). An explicit VANT_STORAGE_ENCRYPT=0/false/empty
+value refuses the flag with exit 1 and changes nothing. Plain reruns keep a
+legacy plaintext install unchanged.
 
 Secrets are never collected: set GITHUB_TOKEN and other secrets in the
 environment. config.ini records only a placeholder.`);
     process.exit(0);
 }
 const YES = process.argv.includes('--yes');
+const ENCRYPT_EXISTING = process.argv.includes('--encrypt-existing');
 // A piped or redirected stdin has no terminal to answer on: readline resolves
 // every prompt as EOF, so the interactive path printed one question and exited
 // 0 having written nothing. Run the --yes defaults instead and say which path
@@ -173,8 +187,26 @@ function hasExistingModelContent() {
     }
 }
 
+// (T1190-VANT-7QBTD) Preflight for --encrypt-existing: an explicit posture that
+// disables encryption is the operator's choice, so the flag refuses BEFORE any
+// write (config.ini, .env or brain files) instead of overwriting it.
+function encryptExistingPostureRefusal() {
+    if (!ENCRYPT_EXISTING) return null;
+    let env = '';
+    try { env = fs.readFileSync(ENV_FILE, 'utf8'); } catch (e) { return null; }
+    const m = /^\s*VANT_STORAGE_ENCRYPT\s*=\s*(.*?)\s*$/m.exec(env);
+    if (!m) return null;
+    const raw = m[1].trim();
+    const norm = raw.toLowerCase();
+    if (norm === 'required' || norm === '1' || norm === 'true') return null;
+    return 'refusing --encrypt-existing: .env sets VANT_STORAGE_ENCRYPT='
+        + (raw ? JSON.stringify(raw.slice(0, 40)) : '(empty)')
+        + ' — set it to required (or 1) or remove the line and rerun; nothing was changed';
+}
+
 function mintInstallSecrets(options = {}) {
     const freshInstall = options.freshInstall === true;
+    const encryptExisting = options.encryptExisting === true;
     try {
         let env = '';
         try { env = fs.readFileSync(ENV_FILE, 'utf8'); } catch (e) { env = ''; }
@@ -236,7 +268,17 @@ function mintInstallSecrets(options = {}) {
 
         let encryptMinted = false;
         const encryptExists = hasLine('VANT_STORAGE_ENCRYPT');
-        if (!encryptExists && freshInstall) {
+        if (encryptExists && encryptExisting) {
+            const rawPosture = (lineValue('VANT_STORAGE_ENCRYPT') || '').trim();
+            const norm = rawPosture.toLowerCase();
+            if (norm !== 'required' && norm !== '1' && norm !== 'true') {
+                return {
+                    ok: false, refused: true,
+                    error: 'VANT_STORAGE_ENCRYPT=' + (rawPosture ? JSON.stringify(rawPosture.slice(0, 40)) : '(empty)')
+                        + ' in .env refuses --encrypt-existing — set it to required (or 1) or remove the line and rerun'
+                };
+            }
+        } else if (!encryptExists && (freshInstall || encryptExisting)) {
             encryptMinted = true;
             additions.push('VANT_STORAGE_ENCRYPT=required');
         }
@@ -253,15 +295,21 @@ function mintInstallSecrets(options = {}) {
         else ok('VANT_STORAGE_KEY already in .env — kept (not rotated; sealed data stays readable)');
         if (auditHeadMinted) ok('VANT_AUDIT_HEAD_SECRET minted into .env (32-byte audit-head MAC key — separate from bearer tokens; back it up)');
         else ok('VANT_AUDIT_HEAD_SECRET already in .env — kept (not rotated; signed anchors stay readable)');
-        if (encryptMinted) ok('VANT_STORAGE_ENCRYPT=required written (fresh installs encrypt at rest by default)');
-        else if (encryptExists) ok('VANT_STORAGE_ENCRYPT already in .env — kept');
-        else ok('VANT_STORAGE_ENCRYPT left unset — existing plaintext install kept; run brain.migrateAtRest() then set required to opt in');
+        if (encryptMinted) {
+            ok(encryptExisting && !freshInstall
+                ? 'VANT_STORAGE_ENCRYPT=required written (existing install switched to encryption at rest)'
+                : 'VANT_STORAGE_ENCRYPT=required written (fresh installs encrypt at rest by default)');
+        } else if (encryptExists) ok('VANT_STORAGE_ENCRYPT already in .env — kept');
+        else ok('VANT_STORAGE_ENCRYPT left unset — existing plaintext install kept; run `vant init --encrypt-existing` to seal it (or brain.migrateAtRest() then set required)');
         if (token === storage) warn('VANT_STORAGE_KEY equals VANT_TOKEN_SECRET — key separation refuses boot; set two distinct keys');
         if (auditHead.length < 16) warn('VANT_AUDIT_HEAD_SECRET in .env is shorter than 16 characters — audit anchor signing fails closed; set a 32-byte key');
         if (auditHead === token) warn('VANT_AUDIT_HEAD_SECRET equals VANT_TOKEN_SECRET — key separation refuses boot; set a distinct audit-head key');
         if (auditHead === storage) warn('VANT_AUDIT_HEAD_SECRET equals VANT_STORAGE_KEY — key separation refuses boot; set a distinct audit-head key');
+        return { ok: true, refused: false };
     } catch (e) {
-        warn('install secrets NOT minted (' + e.message.split('\n')[0] + ') — tokens, encryption and audit-head signing stay unconfigured until you set VANT_TOKEN_SECRET, VANT_STORAGE_KEY and VANT_AUDIT_HEAD_SECRET');
+        const message = e.message.split('\n')[0];
+        warn('install secrets NOT minted (' + message + ') — tokens, encryption and audit-head signing stay unconfigured until you set VANT_TOKEN_SECRET, VANT_STORAGE_KEY and VANT_AUDIT_HEAD_SECRET');
+        return { ok: false, refused: false, error: message };
     }
 }
 
@@ -286,6 +334,13 @@ async function main() {
         console.log('  Rerun `vant init` in a terminal to answer the optional GitHub/transport questions.\n');
     }
 
+    // (T1190-VANT-7QBTD) Refuse an explicit disabling posture before any write.
+    const postureRefusal = encryptExistingPostureRefusal();
+    if (postureRefusal) {
+        console.error('  ✗ ' + postureRefusal);
+        process.exit(1);
+    }
+
     const rl = !NON_INTERACTIVE ? readline.createInterface({ input: process.stdin, output: process.stdout }) : null;
 
     // a. config.ini --------------------------------------------
@@ -308,7 +363,14 @@ async function main() {
     // Keys are minted once and never rotated by a rerun. The strict default
     // posture is written only for a truly fresh install (no existing model
     // files), so legacy plaintext installs are not broken by an init rerun.
-    mintInstallSecrets({ freshInstall: !hasExistingModelContent() });
+    const secretsResult = mintInstallSecrets({
+        freshInstall: !hasExistingModelContent(),
+        encryptExisting: ENCRYPT_EXISTING
+    });
+    if (ENCRYPT_EXISTING && (!secretsResult || secretsResult.ok !== true)) {
+        console.error('  ✗ init --encrypt-existing: ' + ((secretsResult && secretsResult.error) || 'install secrets could not be written'));
+        process.exit(1);
+    }
     // Load what init just wrote (after the write) so its own config write and
     // health child see the fresh install's real encryption posture.
     try { require('../lib/primitives').loadEnvFile(); } catch (e) { /* loader is best-effort and warns itself */ }
@@ -349,6 +411,28 @@ async function main() {
         }
     } catch (e) {
         warn('operator grant step failed: ' + e.message.split('\n')[0] + ' — run `vant org config --set-operator-scopes read,write,spawn,execute`');
+    }
+
+    // c2. (T1190-VANT-7QBTD) --encrypt-existing seals the existing plaintext tree
+    // after .env carries the at-rest key and posture. Any migration error is a
+    // failed run (exit 1) and is reported on stderr, never swallowed.
+    let migrationError = null;
+    if (ENCRYPT_EXISTING) {
+        try {
+            const report = require('../lib/brain').migrateAtRest();
+            if (!report || (Array.isArray(report.errors) && report.errors.length > 0)) {
+                const errs = (report && report.errors) || ['migrateAtRest returned no report'];
+                migrationError = errs.length + ' error(s) sealing the existing tree';
+                for (const line of errs) console.error('  ✗ migrateAtRest: ' + line);
+            } else {
+                ok('existing tree sealed under encryption at rest (scanned ' + (report.scanned || 0)
+                    + ', sealed ' + (report.sealed || 0) + ', already sealed ' + (report.alreadySealed || 0)
+                    + ', verified ' + (report.verified || 0) + ')');
+            }
+        } catch (e) {
+            migrationError = (e && e.message) || String(e);
+            console.error('  ✗ init --encrypt-existing: ' + migrationError);
+        }
     }
 
     // d. echo the allow-by-default honesty callout (#182 sandbox honesty) --
@@ -392,7 +476,8 @@ async function main() {
     // g. the cheatsheet (the wake→work→sleep loop, previously doc-implied only)
     for (const line of CHEATSHEET) console.log(line);
 
-    const fatal = warnings.some((w) => /NOT persisted|failed:/i.test(w));
+    if (migrationError) console.log('  ✗ encryption migration failed: ' + migrationError);
+    const fatal = !!migrationError || warnings.some((w) => /NOT persisted|failed:/i.test(w));
     process.exit(fatal ? 1 : 0);
 }
 

@@ -82,11 +82,22 @@ Checked writes (`expectRev`) serialize their whole re-read -> compare -> write b
 
 The **semantic store** (`memory/experiences`, one JSON array rewritten whole) now **merges** instead of overwriting. An append re-reads the on-disk list and unions it with this process's rows by row `id` (older rows fall back to type + timestamp + payload), then applies the size cap to the OLDEST end. So a writer that loaded before a peer appended no longer erases the peer's row. `clear()` and `clearType()` pass no merge: a wipe must not resurrect what it erased.
 
+### Crash recovery for checked learn writes (T1192-VANT-0Q2WS)
+
+A checked `learn()` write now persists a **write-ahead intent** row (`state/learn-intent.<digest>.json`, reserved beside the `learn-rev.<digest>` revision row) before it reserves the new revision. The intent records the document path, workspace, revision row key, prior revision bytes, `priorDocHash`, `newDocHash`, `newRev`, byte count, timestamp and owning process. On a caught failure the prior revision row is restored and the intent is tombstoned as before.
+
+If the process dies inside the checked-write body, the next recovery pass resolves the intent from the document bytes:
+
+- the document matches `newDocHash`: the write is completed forward (the revision row is kept or restored at `newRev`) and the intent is cleared;
+- the document does not match (the document write never landed): the prior revision row is restored and the intent is cleared.
+
+Recovery runs automatically at the start of the next checked `learn()` for the same document (inside its checked-write lock), and explicitly through `memory.recover()` or `vant memory recover [--json]`. Each pending intent is resolved under its document's checked-write lock; an intent whose lock is held by a live writer is skipped (`skipped` in the report), never entered. A corrupt intent is reported in `errors` and does not stop recovery of other rows; the CLI exits 1 when any error is reported and 0 otherwise. The intent is tombstoned only after the recovery action succeeds, and both directions are idempotent, so a failed clear is retried safely.
+
 Still NOT covered, and why:
 
 1. **Simultaneous unchecked saves.** Merge-on-append narrows the window; it does not close it. Two processes that save the semantic store at the same instant can still interleave, and each reads the disk once. The honest claim is that a stale writer no longer drops a peer's row, not that the store is atomic. Writes with **no** `expectRev` also skip the checked-write lock and stay last-wins, so a concurrent unchecked write can still overwrite a checked write.
 2. **Cross-host concurrency and filesystem scope.** The lock coordinates processes that share the same filesystem path. It relies on local O_EXCL/hard-link semantics and a shared wall clock for stale takeover; network filesystems (NFS and similar) with weaker lock or mtime semantics are not guaranteed, and there is no distributed lock across hosts.
-3. **A crash inside the checked-write body.** Caught document-write failures restore the prior revision row, but process death between the revision reservation and the document write can still leave the revision one ahead of the document. The lock is reclaimed by stale takeover after its window; the reservation is not transactional.
+3. **A crash inside the checked-write body.** Process death between the revision reservation and the document write is now recovered from the write-ahead intent, but recovery needs a later pass (the next checked `learn()` for that key or `memory.recover()`), and it restores the prior revision row rather than prior document bytes: a torn document write that does not match `newDocHash` is rolled back at the revision layer, not repaired from a backup. Checked state/forget/resolveConflict writes are single row writes and carry no intent; the lock is still reclaimed by stale takeover after its window.
 
 Brains that already have a `state/` directory on disk (including the shipped `models/public/vant/state/`) upgrade on the next write to each row, so the upgrade path is not theoretical.
 

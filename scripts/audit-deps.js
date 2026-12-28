@@ -113,11 +113,17 @@
  * for staged rollover) verifies Ed25519 threshold signatures over the canonical
  * `signed` object, the root expiry, and an explicit current+previous rotation
  * (previous root self threshold/expiry, strictly greater version, old+new
- * thresholds). Remote TUF update metadata, persisted version state across runs
- * and publisher-signed provenance remain unverified; without the trust-root env
- * the pinned chain and tlog proof checks are skipped and clearly labelled
- * unverified. It makes NO registry call (and exits 0) when there are zero
- * post-baseline deps after validating any configured pin inputs.
+ * thresholds). Pinned local TUF update metadata
+ * (VANT_DEPSTRUCT_TUF_TIMESTAMP / VANT_DEPSTRUCT_TUF_SNAPSHOT /
+ * VANT_DEPSTRUCT_TUF_TARGETS) verifies each role's threshold signatures against
+ * the verified root, expiry, version and hash/length chain bindings, and
+ * VANT_DEPSTRUCT_TUF_STATE persists the highest verified root/timestamp/
+ * snapshot/targets versions across runs so a lower version is refused as a
+ * rollback. Remote TUF network fetching and publisher-signed provenance remain
+ * unverified; without the trust-root env the pinned chain and tlog proof checks
+ * are skipped and clearly labelled unverified. It makes NO registry call (and
+ * exits 0) when there are zero post-baseline deps after validating any
+ * configured pin inputs.
  */
 
 'use strict';
@@ -438,6 +444,12 @@ const DEPSTRUCT_TRUST_ROOT_PREVIOUS_ENV = 'VANT_DEPSTRUCT_TRUST_ROOT_PREVIOUS';
 const DEPSTRUCT_REGISTRY_KEYS_ENV = 'VANT_DEPSTRUCT_REGISTRY_KEYS';
 const DEPSTRUCT_TUF_ROOT_ENV = 'VANT_DEPSTRUCT_TUF_ROOT';
 const DEPSTRUCT_TUF_ROOT_PREVIOUS_ENV = 'VANT_DEPSTRUCT_TUF_ROOT_PREVIOUS';
+const DEPSTRUCT_TUF_TIMESTAMP_ENV = 'VANT_DEPSTRUCT_TUF_TIMESTAMP';
+const DEPSTRUCT_TUF_SNAPSHOT_ENV = 'VANT_DEPSTRUCT_TUF_SNAPSHOT';
+const DEPSTRUCT_TUF_TARGETS_ENV = 'VANT_DEPSTRUCT_TUF_TARGETS';
+const DEPSTRUCT_TUF_STATE_ENV = 'VANT_DEPSTRUCT_TUF_STATE';
+const TUF_ROLES = ['root', 'timestamp', 'snapshot', 'targets'];
+const TUF_STATE_SCHEMA = 'vant.depstruct.tuf-state/1';
 const ED25519_SPKI_PREFIX = Buffer.from('302a300506032b6570032100', 'hex');
 const TUF_ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
 
@@ -570,11 +582,12 @@ function _mergeRegistryKeys(primary, previous) {
     return out;
 }
 
-// ---- pinned TUF root metadata (known-gaps wave) ----
+// ---- pinned TUF metadata (known-gaps waves) ----
 // Verifies a pinned TUF root metadata object and an explicit current+previous
-// rollover. This is the root metadata half of TUF, not a TUF client: remote
-// update metadata, persisted version state across runs and publisher-signed
-// provenance remain outside this check.
+// rollover, plus pinned local timestamp/snapshot/targets metadata chained by
+// version/hash/length and a persisted version-floor state file across runs.
+// This is a pinned local TUF metadata check, not a network TUF client: remote
+// TUF fetching and publisher-signed provenance remain outside this check.
 
 /** Deterministic sorted-key JSON bytes for the TUF `signed` object. */
 function _canonicalJson(value) {
@@ -664,27 +677,18 @@ function parseTufRoot(obj, label = DEPSTRUCT_TUF_ROOT_ENV) {
         if (keys.has(keyid)) throw new Error(`${label} signed.keys has duplicate keyid ${keyid}`);
         keys.set(keyid, _parseTufPublicKey(signed.keys[keyid], `${label} keys[${JSON.stringify(keyid)}]`));
     }
-    const role = isPlainObject(signed.roles) && isPlainObject(signed.roles.root) ? signed.roles.root : null;
-    if (!role) throw new Error(`${label} signed.roles.root must be an object`);
-    if (!Array.isArray(role.keyids) || !role.keyids.length) {
-        throw new Error(`${label} signed.roles.root.keyids must be a non-empty array`);
+    if (!isPlainObject(signed.roles)) throw new Error(`${label} signed.roles must be an object`);
+    const roles = {};
+    for (const roleName of TUF_ROLES) {
+        const parsedRole = _parseTufRole(signed, keys, roleName, label);
+        if (!parsedRole) {
+            if (roleName === 'root') throw new Error(`${label} signed.roles.root must be an object`);
+            continue;
+        }
+        roles[roleName] = parsedRole;
     }
-    if (!Number.isInteger(role.threshold) || role.threshold < 1) {
-        throw new Error(`${label} signed.roles.root.threshold must be a positive integer`);
-    }
-    const keyids = [];
-    const seenKeyids = new Set();
-    for (const rawKid of role.keyids) {
-        if (!_validKeyId(rawKid) || rawKid !== rawKid.trim()) throw new Error(`${label} signed.roles.root.keyids has an invalid keyid`);
-        const kid = rawKid;
-        if (seenKeyids.has(kid)) throw new Error(`${label} signed.roles.root.keyids has duplicate keyid ${kid}`);
-        if (!keys.has(kid)) throw new Error(`${label} signed.roles.root.keyids names unknown keyid ${kid}`);
-        seenKeyids.add(kid);
-        keyids.push(kid);
-    }
-    if (role.threshold > keyids.length) {
-        throw new Error(`${label} signed.roles.root.threshold ${role.threshold} exceeds its ${keyids.length} authorized keyid(s)`);
-    }
+    const role = roles.root;
+    const keyids = role.keyids;
     if (!Array.isArray(obj.signatures)) throw new Error(`${label} signatures must be an array`);
     const signatures = [];
     for (let i = 0; i < obj.signatures.length; i++) {
@@ -702,10 +706,136 @@ function parseTufRoot(obj, label = DEPSTRUCT_TUF_ROOT_ENV) {
         keys,
         keyids,
         threshold: role.threshold,
+        roles,
         signatures,
         canonicalBytes,
         raw: obj,
     };
+}
+
+/** Parse one TUF role entry from a root's signed.roles (null when absent). */
+function _parseTufRole(signed, keys, roleName, label) {
+    if (!isPlainObject(signed.roles) || !Object.prototype.hasOwnProperty.call(signed.roles, roleName)) return null;
+    const role = signed.roles[roleName];
+    if (!isPlainObject(role)) throw new Error(`${label} signed.roles.${roleName} must be an object`);
+    if (!Array.isArray(role.keyids) || !role.keyids.length) {
+        throw new Error(`${label} signed.roles.${roleName}.keyids must be a non-empty array`);
+    }
+    if (!Number.isInteger(role.threshold) || role.threshold < 1) {
+        throw new Error(`${label} signed.roles.${roleName}.threshold must be a positive integer`);
+    }
+    const keyids = [];
+    const seenKeyids = new Set();
+    for (const rawKid of role.keyids) {
+        if (!_validKeyId(rawKid) || rawKid !== rawKid.trim()) throw new Error(`${label} signed.roles.${roleName}.keyids has an invalid keyid`);
+        const kid = rawKid;
+        if (seenKeyids.has(kid)) throw new Error(`${label} signed.roles.${roleName}.keyids has duplicate keyid ${kid}`);
+        if (!keys.has(kid)) throw new Error(`${label} signed.roles.${roleName}.keyids names unknown keyid ${kid}`);
+        seenKeyids.add(kid);
+        keyids.push(kid);
+    }
+    if (role.threshold > keyids.length) {
+        throw new Error(`${label} signed.roles.${roleName}.threshold ${role.threshold} exceeds its ${keyids.length} authorized keyid(s)`);
+    }
+    return { keyids, threshold: role.threshold };
+}
+
+/** Parse one meta entry from a TUF timestamp or snapshot metadata object. */
+function _parseTufMetaEntry(entry, label) {
+    if (!isPlainObject(entry)) throw new Error(`${label} must be an object`);
+    if (!Number.isInteger(entry.version) || entry.version < 1) {
+        throw new Error(`${label}.version must be a positive integer`);
+    }
+    if (!Number.isInteger(entry.length) || entry.length < 0) {
+        throw new Error(`${label}.length must be a non-negative integer`);
+    }
+    if (!isPlainObject(entry.hashes) || typeof entry.hashes.sha256 !== 'string' || !/^[0-9a-fA-F]{64}$/.test(entry.hashes.sha256)) {
+        throw new Error(`${label}.hashes.sha256 must be a 64-character hex sha256 digest`);
+    }
+    return { version: entry.version, length: entry.length, sha256: entry.hashes.sha256.toLowerCase() };
+}
+
+/**
+ * Parse and strictly validate a pinned TUF timestamp, snapshot or targets
+ * metadata object. Shapes and field types throw (input fault, exit 2);
+ * signature, expiry, chain and version verdicts live in verifyTufPins.
+ */
+function parseTufMetadata(obj, expectedType, label) {
+    if (expectedType !== 'timestamp' && expectedType !== 'snapshot' && expectedType !== 'targets') {
+        throw new Error(`${label} expected TUF metadata type must be timestamp, snapshot or targets`);
+    }
+    if (!isPlainObject(obj)) throw new Error(`${label} is not a JSON object`);
+    const signed = obj.signed;
+    if (!isPlainObject(signed)) throw new Error(`${label} has no signed object`);
+    if (signed._type !== expectedType) throw new Error(`${label} signed._type must be "${expectedType}"`);
+    if (!Number.isInteger(signed.version) || signed.version < 1) {
+        throw new Error(`${label} signed.version must be a positive integer`);
+    }
+    const expires = signed.expires;
+    const expiresMs = _parseTufExpires(expires, label);
+    let meta = null;
+    if (expectedType === 'timestamp' || expectedType === 'snapshot') {
+        const childName = expectedType === 'timestamp' ? 'snapshot.json' : 'targets.json';
+        if (!isPlainObject(signed.meta)) throw new Error(`${label} signed.meta must be an object`);
+        if (!isPlainObject(signed.meta[childName])) throw new Error(`${label} signed.meta must carry ${childName}`);
+        meta = {};
+        for (const name of Object.keys(signed.meta)) {
+            meta[name] = _parseTufMetaEntry(signed.meta[name], `${label} signed.meta[${JSON.stringify(name)}]`);
+        }
+    } else {
+        if (!isPlainObject(signed.targets)) throw new Error(`${label} signed.targets must be an object`);
+        for (const [name, desc] of Object.entries(signed.targets)) {
+            if (!isPlainObject(desc)) throw new Error(`${label} signed.targets[${JSON.stringify(name)}] must be an object`);
+            if (desc.length !== undefined && (!Number.isInteger(desc.length) || desc.length < 0)) {
+                throw new Error(`${label} signed.targets[${JSON.stringify(name)}].length must be a non-negative integer`);
+            }
+            if (desc.hashes !== undefined) {
+                if (!isPlainObject(desc.hashes)) throw new Error(`${label} signed.targets[${JSON.stringify(name)}].hashes must be an object`);
+                for (const [alg, digest] of Object.entries(desc.hashes)) {
+                    if (typeof digest !== 'string' || !/^[0-9a-fA-F]{32,128}$/.test(digest)) {
+                        throw new Error(`${label} signed.targets[${JSON.stringify(name)}].hashes.${alg} must be a hex digest`);
+                    }
+                }
+            }
+        }
+    }
+    if (!Array.isArray(obj.signatures)) throw new Error(`${label} signatures must be an array`);
+    const signatures = [];
+    for (let i = 0; i < obj.signatures.length; i++) {
+        const s = obj.signatures[i];
+        if (!isPlainObject(s) || !_validKeyId(s.keyid) || s.keyid !== s.keyid.trim() || typeof s.sig !== 'string' || !s.sig.trim()) {
+            throw new Error(`${label} signatures[${i}] must be { keyid, sig }`);
+        }
+        signatures.push({ keyid: s.keyid, sig: s.sig.trim() });
+    }
+    const canonicalBytes = Buffer.from(_canonicalJson(signed), 'utf8');
+    return {
+        type: expectedType,
+        version: signed.version,
+        expires: expires.trim(),
+        expiresMs,
+        meta,
+        signatures,
+        canonicalBytes,
+        raw: obj,
+    };
+}
+
+/** Parse the persisted TUF version-floor state file. */
+function parseTufState(obj, label = DEPSTRUCT_TUF_STATE_ENV) {
+    if (!isPlainObject(obj)) throw new Error(`${label} is not a JSON object`);
+    if (obj.schema !== TUF_STATE_SCHEMA) throw new Error(`${label} schema must be "${TUF_STATE_SCHEMA}"`);
+    if (!isPlainObject(obj.versions)) throw new Error(`${label} versions must be an object`);
+    const versions = {};
+    for (const [role, version] of Object.entries(obj.versions)) {
+        if (!TUF_ROLES.includes(role)) throw new Error(`${label} versions has unknown role ${role}`);
+        if (!Number.isInteger(version) || version < 1) throw new Error(`${label} versions.${role} must be a positive integer`);
+        versions[role] = version;
+    }
+    if (obj.updatedAt !== undefined && (typeof obj.updatedAt !== 'string' || !TUF_ISO_RE.test(obj.updatedAt))) {
+        throw new Error(`${label} updatedAt must be an ISO-8601 timestamp with timezone`);
+    }
+    return { schema: TUF_STATE_SCHEMA, versions, updatedAt: obj.updatedAt || null };
 }
 
 function _decodeTufSignature(value) {
@@ -842,6 +972,203 @@ function verifyTufRoots(loaded, opts = {}) {
         previous: loaded.previous || null,
         label: loaded.rollover ? 'current TUF root' : 'TUF root',
     });
+}
+
+/** Load one pinned TUF update metadata file, keeping its raw bytes for chain binding. */
+function loadTufMetadata(filePath, envName, expectedType) {
+    if (typeof filePath !== 'string' || !filePath.trim()) {
+        throw new Error(`${envName} is set but empty`);
+    }
+    let bytes;
+    try {
+        bytes = fs.readFileSync(path.resolve(filePath));
+    } catch (e) {
+        throw new Error(`${envName} ${filePath} is not readable (${e.code || e.message})`);
+    }
+    let parsed;
+    try {
+        parsed = JSON.parse(bytes.toString('utf8'));
+    } catch (e) {
+        throw new Error(`${envName} ${filePath} is not readable JSON`);
+    }
+    return { metadata: parseTufMetadata(parsed, expectedType, envName), bytes, path: path.resolve(filePath) };
+}
+
+/**
+ * Load all TUF pins from env: root (+ optional previous root), optional local
+ * timestamp/snapshot/targets metadata, and optional persisted state path.
+ * Any malformed, missing or partial pin input throws (tool fault, exit 2).
+ * Returns null when no TUF pin is configured.
+ */
+function loadTufPins(env = process.env) {
+    const has = (key) => Object.prototype.hasOwnProperty.call(env, key);
+    const updateEnvs = [DEPSTRUCT_TUF_TIMESTAMP_ENV, DEPSTRUCT_TUF_SNAPSHOT_ENV, DEPSTRUCT_TUF_TARGETS_ENV];
+    const anyUpdate = updateEnvs.some((name) => has(name));
+    const stateSet = has(DEPSTRUCT_TUF_STATE_ENV);
+    const roots = loadTufRoots(env);
+    if (!roots) {
+        const stray = [...updateEnvs, DEPSTRUCT_TUF_STATE_ENV].find((name) => has(name));
+        if (stray) {
+            throw new Error(`${stray} is set but ${DEPSTRUCT_TUF_ROOT_ENV} is not — TUF update metadata and persisted state need a pinned root`);
+        }
+        return null;
+    }
+    let statePath = null;
+    let state = null;
+    if (stateSet) {
+        const rawPath = env[DEPSTRUCT_TUF_STATE_ENV];
+        if (typeof rawPath !== 'string' || !rawPath.trim()) throw new Error(`${DEPSTRUCT_TUF_STATE_ENV} is set but empty`);
+        statePath = path.resolve(rawPath);
+        let text = null;
+        try {
+            text = fs.readFileSync(statePath, 'utf8');
+        } catch (e) {
+            if (!e || e.code !== 'ENOENT') {
+                throw new Error(`${DEPSTRUCT_TUF_STATE_ENV} ${rawPath} is not readable (${(e && (e.code || e.message)) || 'error'})`);
+            }
+        }
+        if (text !== null) {
+            let parsed;
+            try {
+                parsed = JSON.parse(text);
+            } catch (e) {
+                throw new Error(`${DEPSTRUCT_TUF_STATE_ENV} ${rawPath} is not readable JSON`);
+            }
+            state = parseTufState(parsed, DEPSTRUCT_TUF_STATE_ENV);
+        }
+    }
+    let updates = null;
+    if (anyUpdate) {
+        for (const name of updateEnvs) {
+            if (!has(name)) {
+                throw new Error(`${name} is required when TUF update metadata is pinned (set timestamp, snapshot and targets together)`);
+            }
+            if (typeof env[name] !== 'string' || !env[name].trim()) throw new Error(`${name} is set but empty`);
+        }
+        const timestamp = loadTufMetadata(env[DEPSTRUCT_TUF_TIMESTAMP_ENV], DEPSTRUCT_TUF_TIMESTAMP_ENV, 'timestamp');
+        const snapshot = loadTufMetadata(env[DEPSTRUCT_TUF_SNAPSHOT_ENV], DEPSTRUCT_TUF_SNAPSHOT_ENV, 'snapshot');
+        const targets = loadTufMetadata(env[DEPSTRUCT_TUF_TARGETS_ENV], DEPSTRUCT_TUF_TARGETS_ENV, 'targets');
+        for (const type of ['timestamp', 'snapshot', 'targets']) {
+            if (!roots.current.roles || !roots.current.roles[type]) {
+                throw new Error(`${DEPSTRUCT_TUF_ROOT_ENV} has no signed.roles.${type} role — TUF ${type} metadata cannot be verified`);
+            }
+        }
+        updates = { timestamp, snapshot, targets };
+    }
+    return { roots, updates, state, statePath };
+}
+
+/**
+ * Verify loaded TUF pins: root threshold/expiry/rollover, local timestamp ->
+ * snapshot -> targets role thresholds/expiry/version/hash/length chain, and the
+ * persisted version floor for every role verified in this run.
+ * Returns { ok, findings: [{ id, message }], verifiedVersions }.
+ */
+function verifyTufPins(pins, opts = {}) {
+    if (!pins) return { ok: true, findings: [], verifiedVersions: null };
+    const nowMs = Number.isFinite(opts.nowMs) ? opts.nowMs : Date.now();
+    const findings = [];
+    const roots = pins.roots;
+    const rootResult = verifyTufRoot(roots.current, {
+        nowMs,
+        previous: roots.previous || null,
+        label: roots.rollover ? 'current TUF root' : 'TUF root',
+    });
+    findings.push(...rootResult.findings);
+    const verifiedVersions = { root: roots.current.version };
+    if (pins.updates) {
+        const root = roots.current;
+        const timestamp = pins.updates.timestamp;
+        const snapshot = pins.updates.snapshot;
+        const targets = pins.updates.targets;
+        for (const [type, loaded] of [['timestamp', timestamp], ['snapshot', snapshot], ['targets', targets]]) {
+            const metadata = loaded.metadata;
+            const role = root.roles[type];
+            if (!role) {
+                findings.push({ id: `provenance:tuf-${type}`, message: `TUF root v${root.version} defines no ${type} role` });
+                continue;
+            }
+            verifiedVersions[type] = metadata.version;
+            const label = `TUF ${type}`;
+            if (nowMs >= metadata.expiresMs) {
+                findings.push({ id: `provenance:tuf-${type}`, message: `${label} v${metadata.version} expired at ${metadata.expires} (checked ${new Date(nowMs).toISOString()})` });
+            }
+            const threshold = _verifyTufThreshold(metadata, root.keys, role.keyids, role.threshold);
+            if (!threshold.ok) {
+                findings.push({ id: `provenance:tuf-${type}`, message: `${label} v${metadata.version} signature threshold not met: ${threshold.valid.length} valid distinct signature(s) for threshold ${threshold.threshold} (authorized ${threshold.authorized}, bad ${threshold.bad}, unknown ${threshold.unknown}, malformed ${threshold.malformed})` });
+            }
+        }
+        const checkBinding = (parentMetadata, parentLabel, childName, childLoaded) => {
+            const entry = parentMetadata.meta && parentMetadata.meta[childName];
+            if (!entry) return;
+            const child = childLoaded.metadata;
+            if (entry.version !== child.version) {
+                findings.push({ id: 'provenance:tuf-chain', message: `${parentLabel} names ${childName} v${entry.version} but the file is v${child.version} — version binding refused` });
+            }
+            if (entry.length !== childLoaded.bytes.length) {
+                findings.push({ id: 'provenance:tuf-chain', message: `${parentLabel} names ${childName} length ${entry.length} but the file is ${childLoaded.bytes.length} bytes — length binding refused` });
+            }
+            const actual = crypto.createHash('sha256').update(childLoaded.bytes).digest('hex');
+            if (entry.sha256 !== actual) {
+                findings.push({ id: 'provenance:tuf-chain', message: `${parentLabel} names ${childName} sha256 ${entry.sha256} but the file hash is ${actual} — hash binding refused` });
+            }
+        };
+        checkBinding(timestamp.metadata, 'TUF timestamp', 'snapshot.json', snapshot);
+        checkBinding(snapshot.metadata, 'TUF snapshot', 'targets.json', targets);
+    }
+    if (pins.state) {
+        for (const [role, floor] of Object.entries(pins.state.versions)) {
+            const current = verifiedVersions[role];
+            if (current === undefined) continue;
+            if (current < floor) {
+                findings.push({ id: 'provenance:tuf-rollback', message: `TUF ${role} v${current} is below persisted state floor v${floor} — rollback refused` });
+            }
+        }
+    }
+    return { ok: findings.length === 0, findings, verifiedVersions };
+}
+
+/** Human/legend summary for the configured TUF pin set. */
+function tufSummaryText(pins, check) {
+    if (!pins) return null;
+    if (!check || !check.ok) return 'TUF metadata verification failed (see findings); remote TUF update metadata not verified';
+    const parts = [];
+    if (pins.roots.rollover) parts.push('TUF root metadata threshold + explicit current/previous rollover verified');
+    else parts.push('TUF root metadata threshold verified');
+    if (pins.updates) parts.push('local TUF timestamp/snapshot/targets metadata + hash/length chain verified');
+    if (pins.state) parts.push('persisted TUF version state floor enforced');
+    const missing = [];
+    missing.push(pins.updates ? 'remote TUF network fetch' : 'remote TUF update metadata');
+    if (!pins.state) missing.push('persisted rollback state');
+    missing.push('publisher-signed provenance');
+    const tail = missing.length > 1 ? missing.slice(0, -1).join(', ') + ' and ' + missing[missing.length - 1] : missing[0];
+    return parts.join(' + ') + '; ' + tail + ' not verified';
+}
+
+/** Atomically persist the highest verified TUF versions (create/update only). */
+function writeTufState(statePath, verifiedVersions, existingState) {
+    const merged = Object.assign({}, existingState ? existingState.versions : {});
+    let changed = !existingState;
+    for (const [role, version] of Object.entries(verifiedVersions || {})) {
+        if (!Number.isInteger(version) || version < 1) continue;
+        if (merged[role] === undefined || version > merged[role]) {
+            merged[role] = version;
+            changed = true;
+        }
+    }
+    if (!changed) return { written: false, versions: merged };
+    const body = { schema: TUF_STATE_SCHEMA, versions: merged, updatedAt: new Date().toISOString() };
+    let tmp = null;
+    try {
+        fs.mkdirSync(path.dirname(statePath), { recursive: true });
+        tmp = `${statePath}.tmp-${process.pid}-${crypto.randomBytes(6).toString('hex')}`;
+        fs.writeFileSync(tmp, JSON.stringify(body, null, 2) + '\n');
+        fs.renameSync(tmp, statePath);
+    } catch (e) {
+        if (tmp) { try { fs.unlinkSync(tmp); } catch (e2) { /* best effort */ } }
+        throw new Error(`${DEPSTRUCT_TUF_STATE_ENV} ${statePath} could not be written (${(e && (e.code || e.message)) || 'error'})`);
+    }
+    return { written: true, versions: merged };
 }
 
 function _verifyRegistrySignature(keyObject, data, signatureBytes) {
@@ -2355,16 +2682,21 @@ async function provenanceDiff(prevFile) {
 // dist.signatures over "name@version:integrity". Pinned TUF root metadata
 // (VANT_DEPSTRUCT_TUF_ROOT + optional VANT_DEPSTRUCT_TUF_ROOT_PREVIOUS)
 // verifies Ed25519 threshold signatures, expiry and explicit rollover/rollback
-// rules; remote TUF update metadata and persisted rollback state remain
-// outside this check. Zero post-baseline deps = pass with NO registry call
-// after pin inputs validate. A registry or pinned-key/trust-root/TUF input
-// fault is exit 2 (never a clean bill); a verification miss is exit 1.
+// rules; pinned local timestamp/snapshot/targets metadata
+// (VANT_DEPSTRUCT_TUF_TIMESTAMP / _SNAPSHOT / _TARGETS) verifies role
+// thresholds, expiry and hash/length chain bindings, and
+// VANT_DEPSTRUCT_TUF_STATE persists the highest verified versions across runs
+// so a lower version is refused as a rollback. Remote TUF network fetching and
+// publisher-signed provenance remain outside this check. Zero post-baseline
+// deps = pass with NO registry call after pin inputs validate. A registry or
+// pinned-key/trust-root/TUF input fault is exit 2 (never a clean bill); a
+// verification miss is exit 1.
 async function provenanceCheck({ json = false } = {}) {
     let trustRoot = null;
-    let tufRoots = null;
+    let tufPins = null;
     try {
         trustRoot = loadTrustRoots(process.env);
-        tufRoots = loadTufRoots(process.env);
+        tufPins = loadTufPins(process.env);
     } catch (e) {
         console.error(`✗ depstruct --provenance-check: ${e.message} — nothing was verified (tool fault, not a clean bill)`);
         process.exitCode = 2;
@@ -2384,14 +2716,8 @@ async function provenanceCheck({ json = false } = {}) {
         return 2;
     }
     const registryKeysPinned = registryKeys.size > 0;
-    const tufCheck = tufRoots ? verifyTufRoots(tufRoots, { nowMs: NOW_MS }) : { ok: true, findings: [] };
-    const tufSummary = tufRoots
-        ? (tufCheck.ok
-            ? (tufRoots.rollover
-                ? 'TUF root metadata threshold + explicit current/previous rollover verified; remote TUF update metadata, persisted rollback state and publisher-signed provenance not verified'
-                : 'TUF root metadata threshold verified; remote TUF update metadata, persisted rollback state and publisher-signed provenance not verified')
-            : 'TUF root metadata verification failed (see findings); remote TUF update metadata not verified')
-        : null;
+    const tufCheck = tufPins ? verifyTufPins(tufPins, { nowMs: NOW_MS }) : { ok: true, findings: [], verifiedVersions: null };
+    const tufSummary = tufSummaryText(tufPins, tufCheck);
     let pkg;
     try {
         pkg = JSON.parse(read('package.json'));
@@ -2411,7 +2737,7 @@ async function provenanceCheck({ json = false } = {}) {
     const deps = { ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}) };
     const added = Object.keys(deps).filter((name) => !LEDGER_BASELINE.has(name)).sort();
     const findings = [];
-    if (tufRoots) {
+    if (tufPins) {
         for (const f of tufCheck.findings) {
             findings.push({ id: f.id, page: null, level: 'fail', message: f.message });
         }
@@ -2457,6 +2783,15 @@ async function provenanceCheck({ json = false } = {}) {
     }
     const fails = findings.length;
     const exitCode = faults > 0 ? 2 : (fails > 0 ? 1 : 0);
+    if (tufPins && tufPins.statePath && faults === 0 && fails === 0) {
+        try {
+            writeTufState(tufPins.statePath, tufCheck.verifiedVersions, tufPins.state);
+        } catch (e) {
+            console.error(`✗ depstruct --provenance-check: ${e.message} — nothing was verified (tool fault, not a clean bill)`);
+            process.exitCode = 2;
+            return 2;
+        }
+    }
     if (json) {
         process.stdout.write(JSON.stringify({
             schema: 1,
@@ -2712,14 +3047,26 @@ module.exports = {
     DEPSTRUCT_REGISTRY_KEYS_ENV,
     DEPSTRUCT_TUF_ROOT_ENV,
     DEPSTRUCT_TUF_ROOT_PREVIOUS_ENV,
+    DEPSTRUCT_TUF_TIMESTAMP_ENV,
+    DEPSTRUCT_TUF_SNAPSHOT_ENV,
+    DEPSTRUCT_TUF_TARGETS_ENV,
+    DEPSTRUCT_TUF_STATE_ENV,
+    TUF_STATE_SCHEMA,
     parseTrustRoot,
     loadTrustRoot,
     loadTrustRoots,
     mergeTrustRoots,
     parseRegistryKeyRing,
     parseTufRoot,
+    parseTufMetadata,
+    parseTufState,
     verifyTufRoot,
     verifyTufRoots,
+    verifyTufPins,
+    tufSummaryText,
+    writeTufState,
     loadTufRoot,
     loadTufRoots,
+    loadTufMetadata,
+    loadTufPins,
 };

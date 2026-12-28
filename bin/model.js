@@ -13,6 +13,10 @@
  *                                   [--by <who>] [--json]
  *   vant model list [--json]
  *   vant model verify [--json]
+ *   vant model sign --response-file <path> --provider <p> --model <m>
+ *                   [--model-version <v>] [--prompt-template-id <id>]
+ *                   [--source provider|gateway] [--kid <kid>]
+ *                   (--key-file <pem> | --secret-file <path>) [--json]
  *
  * Contract:
  *   - `pin` writes the pin store and one `model:pin` row (or `model:drift` when
@@ -31,13 +35,17 @@
  * with responseSha256 (from lib/model-provenance responseDigest()). A provider
  * that supplies its own Ed25519 response attestation is verified against
  * pinned keys in VANT_MODEL_PROVIDER_PUBLIC_KEYS and must bind responseSha256;
- * stock providers do not emit these attestations yet. An install can opt into
+ * stock providers must call model-provenance.signProviderResponse() or sit
+ * behind a signing gateway. `vant model sign` signs a response row from key
+ * files without printing key material. An install can opt into
  * signed-response provenance with VANT_MODEL_GATEWAY_REQUIRED=1|true; declared
  * provenance then refuses typed and gateway or provider attestations must carry
  * responseSha256.
  */
 
 'use strict';
+
+const fs = require('fs');
 
 const args = process.argv.slice(2);
 const sub = args[0] || '';
@@ -61,6 +69,15 @@ Usage:
         Compare the DECLARED model (VANT_MODEL_PROVIDER / VANT_MODEL /
         VANT_MODEL_VERSION / VANT_PROMPT_TEMPLATE_ID) with its pin. Exit 1 on
         drift or a malformed declaration.
+
+  vant model sign --response-file <path> --provider <p> --model <m>
+                  [--model-version <v>] [--prompt-template-id <id>]
+                  [--source provider|gateway] [--kid <kid>]
+                  (--key-file <pem> | --secret-file <path>) [--json]
+        Sign a response-bound provenance row over the exact response bytes
+        (Ed25519 for a provider; Ed25519 or HMAC-SHA256 for a gateway) and
+        print the JSON row to stdout. Key material is read from files and
+        never printed. Exit: 0 signed, 1 signing refusal, 2 usage/input.
 
 The pin is a record, not proof: an agent declares its model, and the ledger
 proves who claimed what and when.
@@ -198,6 +215,98 @@ async function run() {
         }
         console.log('  File: ' + store.file);
         return;
+    }
+
+    if (sub === 'sign' || sub === 'attest') {
+        const takes = new Set(['--response-file', '--provider', '--model', '--model-version', '--prompt-template-id', '--source', '--kid', '--key-file', '--secret-file']);
+        const values = {};
+        for (let i = 1; i < args.length; i++) {
+            const token = args[i];
+            if (token === '--json') continue;
+            if (!token.startsWith('--')) {
+                console.error('Unexpected argument: ' + token);
+                return usage(2);
+            }
+            if (!takes.has(token)) {
+                console.error('Unknown option: ' + token);
+                return usage(2);
+            }
+            const value = args[i + 1];
+            if (value === undefined || value === '' || value.startsWith('--')) {
+                console.error(token + ' needs a value');
+                return usage(2);
+            }
+            values[token] = value;
+            i++;
+        }
+        const source = (values['--source'] || 'provider').trim();
+        if (source !== 'provider' && source !== 'gateway') {
+            console.error('--source must be provider or gateway');
+            return usage(2);
+        }
+        const responseFile = values['--response-file'];
+        const keyFile = values['--key-file'];
+        const secretFile = values['--secret-file'];
+        if (!responseFile || !values['--provider'] || !values['--model']) {
+            console.error('model sign needs --response-file, --provider and --model');
+            return usage(2);
+        }
+        if (source === 'provider' && (!keyFile || secretFile)) {
+            console.error('model sign --source provider needs --key-file and no --secret-file');
+            return usage(2);
+        }
+        if (source === 'gateway' && (!!keyFile === !!secretFile)) {
+            console.error('model sign --source gateway needs exactly one of --key-file or --secret-file');
+            return usage(2);
+        }
+        let response;
+        try {
+            response = fs.readFileSync(responseFile);
+        } catch (e) {
+            console.error('Cannot read --response-file: ' + e.message);
+            return usage(2);
+        }
+        const input = {
+            response,
+            provider: values['--provider'],
+            model: values['--model'],
+            modelVersion: values['--model-version'],
+            promptTemplateId: values['--prompt-template-id']
+        };
+        const signOpts = {};
+        if (values['--kid'] !== undefined) signOpts.kid = values['--kid'];
+        try {
+            let signed;
+            if (keyFile) {
+                let pem;
+                try { pem = fs.readFileSync(keyFile, 'utf8'); } catch (e) {
+                    console.error('Cannot read --key-file: ' + e.message);
+                    return usage(2);
+                }
+                signOpts.privateKey = pem;
+                signed = source === 'provider'
+                    ? provenance.signProviderResponse(input, signOpts)
+                    : provenance.signGatewayResponse(input, signOpts);
+            } else {
+                let secret;
+                try { secret = fs.readFileSync(secretFile, 'utf8'); } catch (e) {
+                    console.error('Cannot read --secret-file: ' + e.message);
+                    return usage(2);
+                }
+                secret = secret.replace(/\r?\n$/, '');
+                if (!secret) {
+                    console.error('--secret-file is empty');
+                    return usage(2);
+                }
+                signOpts.secret = secret;
+                signed = provenance.signGatewayResponse(input, signOpts);
+            }
+            console.log(JSON.stringify(signed, null, 2));
+            process.exit(0);
+        } catch (e) {
+            console.error((e.code ? '[' + e.code + '] ' : '') + e.message);
+            process.exit(1);
+        }
     }
 
     if (sub === 'verify' || sub === 'check') {

@@ -19,6 +19,15 @@
  *   D7  required with missing key in .env still refuses start typed, no writes
  *   D8  malformed VANT_STORAGE_ENCRYPT in .env fails closed CONFIG_INVALID
  *   D9  legacy no-.env start and direct library storage stay plaintext
+ *   D10 `vant init --encrypt-existing` seals an existing plaintext tree, mints
+ *       distinct keys, writes required (0600) and round-trips under that key
+ *   D11 rerunning --encrypt-existing is idempotent (keys kept, no double-seal)
+ *   D12 explicit off/0/false/empty VANT_STORAGE_ENCRYPT refuses exit 1 and
+ *       leaves .env, brain files and config.ini untouched
+ *   D13 plain rerun keeps the legacy tree plaintext and points at the flag
+ *
+ * (T1190-VANT-7QBTD) The migration path closes the "existing plaintext tree
+ * whose vant init rerun leaves the posture unset" residual.
  *
  * Run: node tests/known-gap-encryption-default.test.js
  */
@@ -37,7 +46,7 @@ const START = path.join(ROOT, 'bin', 'start.js');
 const VANT = path.join(ROOT, 'bin', 'vant.js');
 const PRIMITIVES = path.join(ROOT, 'lib', 'primitives.js');
 const Storage = require(path.join(ROOT, 'lib', 'storage.js'));
-const { BRAIN_SEAL_PREFIX } = require(path.join(ROOT, 'lib', 'storage', 'shared.js'));
+const { BRAIN_SEAL_PREFIX, unsealBrainContent } = require(path.join(ROOT, 'lib', 'storage', 'shared.js'));
 const CODE_REQUIRED = 'STORAGE_ENCRYPT_KEY_REQUIRED';
 
 let passed = 0;
@@ -73,9 +82,9 @@ function cleanEnv(overrides = {}) {
     for (const key of ['VANT_STORAGE_ENCRYPT', 'VANT_STORAGE_KEY', 'VANT_TOKEN_SECRET', 'VANT_LOG_LEVEL']) delete env[key];
     return Object.assign(env, overrides);
 }
-function runInit(cwd, envOverrides = {}) {
+function runInit(cwd, envOverrides = {}, extraArgs = []) {
     const home = tmpDir('home');
-    const r = spawnSync(process.execPath, [INIT, '--yes'], {
+    const r = spawnSync(process.execPath, [INIT, '--yes'].concat(extraArgs), {
         cwd,
         encoding: 'utf8',
         timeout: 120000,
@@ -84,6 +93,17 @@ function runInit(cwd, envOverrides = {}) {
     });
     cleanup(home);
     return { status: r.status, signal: r.signal, out: String(r.stdout || '') + String(r.stderr || '') };
+}
+function makeLegacyTree(cwd) {
+    const identity = path.join(cwd, 'models', 'private', 'vant', 'identity.md');
+    const audit = path.join(cwd, 'models', 'audit-rotate', 'audit-1.json');
+    fs.mkdirSync(path.dirname(identity), { recursive: true });
+    fs.mkdirSync(path.dirname(audit), { recursive: true });
+    const identityText = 'NAME: legacy\nPURPOSE: plaintext install\n';
+    const auditText = '{"row":1,"action":"legacy"}\n';
+    fs.writeFileSync(identity, identityText);
+    fs.writeFileSync(audit, auditText);
+    return { identity, identityText, audit, auditText };
 }
 function envMap(cwd) {
     const text = fs.readFileSync(path.join(cwd, '.env'), 'utf8');
@@ -371,6 +391,97 @@ pin('D9 legacy no-.env start and direct storage stay plaintext', () => {
         cleanup(cwd);
         cleanup(storeDir);
     }
+});
+
+pin('D10 --encrypt-existing seals an existing plaintext tree and writes required plus distinct keys (0600)', () => {
+    const cwd = tmpDir('migrate');
+    try {
+        const tree = makeLegacyTree(cwd);
+        const r = runInit(cwd, {}, ['--encrypt-existing']);
+        assert.strictEqual(r.signal, null, 'init killed by ' + r.signal);
+        assert.strictEqual(r.status, 0, 'init exited ' + r.status + ': ' + r.out.slice(-600));
+        const env = envMap(cwd);
+        assert.ok(/^[0-9a-f]{64}$/.test(env.VANT_TOKEN_SECRET || ''), 'token key missing or not 64 hex');
+        assert.ok(/^[0-9a-f]{64}$/.test(env.VANT_STORAGE_KEY || ''), 'storage key missing or not 64 hex');
+        assert.ok(/^[0-9a-f]{64}$/.test(env.VANT_AUDIT_HEAD_SECRET || ''), 'audit-head key missing or not 64 hex');
+        assert.notStrictEqual(env.VANT_STORAGE_KEY, env.VANT_TOKEN_SECRET, 'storage key equals token key');
+        assert.notStrictEqual(env.VANT_AUDIT_HEAD_SECRET, env.VANT_TOKEN_SECRET, 'audit-head key equals token key');
+        assert.notStrictEqual(env.VANT_AUDIT_HEAD_SECRET, env.VANT_STORAGE_KEY, 'audit-head key equals storage key');
+        assert.strictEqual(env.VANT_STORAGE_ENCRYPT, 'required', 'required posture not written');
+        assert.strictEqual(fs.statSync(path.join(cwd, '.env')).mode & 0o777, 0o600, '.env mode is not 0600');
+        assert.ok(!r.out.includes(env.VANT_STORAGE_KEY) && !r.out.includes(env.VANT_TOKEN_SECRET)
+            && !r.out.includes(env.VANT_AUDIT_HEAD_SECRET), 'init output leaked a key value');
+        const sealedIdentity = fs.readFileSync(tree.identity, 'utf8');
+        assert.ok(sealedIdentity.startsWith(BRAIN_SEAL_PREFIX), 'legacy brain file was not sealed');
+        assert.strictEqual(unsealBrainContent(sealedIdentity, env.VANT_STORAGE_KEY), tree.identityText,
+            'sealed legacy brain file did not round-trip under the minted key');
+        const sealedAudit = fs.readFileSync(tree.audit, 'utf8');
+        assert.ok(sealedAudit.startsWith(BRAIN_SEAL_PREFIX), 'legacy audit archive was not sealed');
+        assert.strictEqual(unsealBrainContent(sealedAudit, env.VANT_STORAGE_KEY), tree.auditText,
+            'sealed audit archive did not round-trip under the minted key');
+        assert.ok(/existing install switched to encryption at rest/.test(r.out), 'summary did not say the posture switched');
+        assert.ok(/existing tree sealed under encryption at rest/.test(r.out), 'summary did not report the migration');
+    } finally { cleanup(cwd); }
+});
+
+pin('D11 --encrypt-existing rerun is idempotent: keys kept, no double-seal', () => {
+    const cwd = tmpDir('migrate-again');
+    try {
+        const tree = makeLegacyTree(cwd);
+        const first = runInit(cwd, {}, ['--encrypt-existing']);
+        assert.strictEqual(first.status, 0, 'first init exited ' + first.status + ': ' + first.out.slice(-500));
+        const before = envMap(cwd);
+        const sealedBefore = fs.readFileSync(tree.identity, 'utf8');
+        const again = runInit(cwd, {}, ['--encrypt-existing']);
+        assert.strictEqual(again.signal, null, 'rerun killed by ' + again.signal);
+        assert.strictEqual(again.status, 0, 'rerun exited ' + again.status + ': ' + again.out.slice(-500));
+        const after = envMap(cwd);
+        assert.strictEqual(after.VANT_STORAGE_KEY, before.VANT_STORAGE_KEY, 'rerun rotated the storage key');
+        assert.strictEqual(after.VANT_TOKEN_SECRET, before.VANT_TOKEN_SECRET, 'rerun rotated the token key');
+        assert.strictEqual(after.VANT_AUDIT_HEAD_SECRET, before.VANT_AUDIT_HEAD_SECRET, 'rerun rotated the audit-head key');
+        assert.strictEqual(after.VANT_STORAGE_ENCRYPT, 'required', 'rerun changed the posture');
+        const count = (fs.readFileSync(path.join(cwd, '.env'), 'utf8').match(/^VANT_STORAGE_ENCRYPT=/gm) || []).length;
+        assert.strictEqual(count, 1, 'duplicate VANT_STORAGE_ENCRYPT lines written');
+        const sealedAfter = fs.readFileSync(tree.identity, 'utf8');
+        assert.strictEqual(sealedAfter, sealedBefore, 'rerun rewrote a sealed file');
+        assert.strictEqual(unsealBrainContent(sealedAfter, after.VANT_STORAGE_KEY), tree.identityText);
+        assert.ok(/sealed 0, already sealed [1-9]/.test(again.out), 'rerun did not report already-sealed files: ' + again.out.slice(-400));
+        assert.ok(!again.out.includes(after.VANT_STORAGE_KEY), 'rerun leaked the key');
+    } finally { cleanup(cwd); }
+});
+
+pin('D12 --encrypt-existing refuses explicit disabling posture with exit 1 and changes nothing', () => {
+    for (const posture of ['off', '0', 'false', '']) {
+        const cwd = tmpDir('migrate-refuse');
+        try {
+            const tree = makeLegacyTree(cwd);
+            const envText = 'VANT_TOKEN_SECRET=' + 'a'.repeat(64) + '\nVANT_STORAGE_ENCRYPT=' + posture + '\n';
+            fs.writeFileSync(path.join(cwd, '.env'), envText, { mode: 0o600 });
+            const r = runInit(cwd, {}, ['--encrypt-existing']);
+            assert.strictEqual(r.signal, null, 'init killed by ' + r.signal);
+            assert.strictEqual(r.status, 1, 'posture ' + JSON.stringify(posture) + ' did not exit 1: ' + r.out.slice(-400));
+            assert.ok(/refusing --encrypt-existing/.test(r.out), 'refusal not reported: ' + r.out.slice(-300));
+            assert.ok(/VANT_STORAGE_ENCRYPT/.test(r.out), 'refusal did not name VANT_STORAGE_ENCRYPT');
+            assert.strictEqual(fs.readFileSync(path.join(cwd, '.env'), 'utf8'), envText, '.env changed on refusal');
+            assert.strictEqual(fs.readFileSync(tree.identity, 'utf8'), tree.identityText, 'brain file changed on refusal');
+            assert.strictEqual(fs.readFileSync(tree.audit, 'utf8'), tree.auditText, 'audit archive changed on refusal');
+            assert.ok(!fs.existsSync(path.join(cwd, 'config.ini')), 'config.ini was written before the refusal');
+        } finally { cleanup(cwd); }
+    }
+});
+
+pin('D13 plain rerun keeps a legacy tree plaintext and names --encrypt-existing', () => {
+    const cwd = tmpDir('legacy-control');
+    try {
+        const tree = makeLegacyTree(cwd);
+        const r = runInit(cwd);
+        assert.strictEqual(r.signal, null, 'init killed by ' + r.signal);
+        assert.strictEqual(r.status, 0, 'plain init exited ' + r.status + ': ' + r.out.slice(-500));
+        const env = envMap(cwd);
+        assert.ok(!Object.prototype.hasOwnProperty.call(env, 'VANT_STORAGE_ENCRYPT'), 'plain rerun wrote a posture');
+        assert.strictEqual(fs.readFileSync(tree.identity, 'utf8'), tree.identityText, 'plain rerun sealed a legacy file');
+        assert.ok(/vant init --encrypt-existing/.test(r.out), 'plain rerun did not point at the guided flag');
+    } finally { cleanup(cwd); }
 });
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed\n');

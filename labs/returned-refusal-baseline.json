@@ -1,5 +1,5 @@
 {
-  "total": 183,
+  "total": 199,
   "files": {
     "lib/agent-isolation.js": 1,
     "lib/audit-anchor.js": 4,
@@ -22,7 +22,7 @@
     "lib/health-report.js": 2,
     "lib/market.js": 5,
     "lib/mcp.js": 14,
-    "lib/memory.js": 1,
+    "lib/memory.js": 17,
     "lib/mesh-status.js": 3,
     "lib/msg.js": 2,
     "lib/network.js": 7,

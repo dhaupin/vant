@@ -54,6 +54,8 @@
 /lib/webhooks.js           @dhaupin
 /lib/crew-bus.js           @dhaupin
 /lib/messaging.js          @dhaupin
+/lib/agora-sync.js         @dhaupin
+/bin/init.js               @dhaupin
 
 # --- mesh identity ---
 /lib/genesis.js            @dhaupin

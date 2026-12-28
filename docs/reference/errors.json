@@ -172,7 +172,7 @@
       "status": 500
     },
     "E_ALG_REQUIRED": {
-      "status": 500
+      "status": 400
     },
     "E_ALG_UNAVAILABLE": {
       "status": 500

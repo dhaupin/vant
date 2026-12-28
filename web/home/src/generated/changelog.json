@@ -10,6 +10,16 @@
       "title": "product links everywhere and typed relay edge errors",
       "sections": [
         {
+          "name": "Round 393: wave v10 adds TUF update metadata and rollback state, encryption migration, ballot legacy closure, memory crash recovery and model signing helpers (T1189-VANT-RFGJR through T1193-VANT-5PCX2)",
+          "items": [
+            "Dependency provenance: pinned local TUF update metadata (`VANT_DEPSTRUCT_TUF_TIMESTAMP`, `VANT_DEPSTRUCT_TUF_SNAPSHOT`, `VANT_DEPSTRUCT_TUF_TARGETS`) verifies each role's threshold signatures from the verified root, expiry, and exact version/hash/length chain bindings, while `VANT_DEPSTRUCT_TUF_STATE` persists the root/timestamp/snapshot/targets version floor across runs and refuses rollback; remote TUF network fetching and publisher-signed provenance remain named residuals.",
+            "Encryption migration: `vant init --encrypt-existing` writes `VANT_STORAGE_ENCRYPT=required` when no posture line exists, mints missing distinct keys without rotating existing ones, refuses an explicit disabling posture, and seals an existing plaintext tree through `brain.migrateAtRest()` idempotently; plain init reruns leave legacy plaintext trees unchanged and name the guided flag.",
+            "Ballot legacy closure: consensus merge, tally, get and verify apply one shared policy that refuses legacy plain-string ballots and un-enrolled pre-stamp ballots outside the record-alg legacy window (and under `allowLegacy: false`), while stamped ballots and in-window legacy records keep working; agora vote envelopes follow the same window rule and legacy HMAC minting refuses outside the window.",
+            "Memory CAS recovery: checked `learn` writes persist a write-ahead intent before reserving the revision, `memory.recover()` and `vant memory recover` complete forward when the document matches the new bytes or restore the prior revision row otherwise, and the next checked learn heals its key automatically; unchecked writes, network filesystems and live-process locks remain named limits.",
+            "Model provenance helpers: `signProviderResponse()` and `signGatewayResponse()` build response-bound Ed25519 or gateway HMAC attestations over the canonical bytes, `vant model sign` emits a signed row from key files without exposing key material, and verification round-trips through `verifyAttestation`; stock providers must call the helper or sit behind a signing gateway, and stock installs stay self-attested."
+          ]
+        },
+        {
           "name": "Round 392: wave v9 adds TUF root metadata rollover, dedicated audit-head keys, record-alg ballot stamps, atomic memory CAS and provider-signed model responses (T1184-VANT-8X9KH through T1188-VANT-KKCBJ)",
           "items": [
             "Dependency provenance: `VANT_DEPSTRUCT_TUF_ROOT` and optional `VANT_DEPSTRUCT_TUF_ROOT_PREVIOUS` verify pinned TUF root metadata Ed25519 threshold signatures over canonical `signed` bytes, expiry, strictly increasing versions and old plus new root thresholds during an explicit two-file rollover; remote TUF update metadata, timestamp/snapshot/targets roles, persisted version state across runs and publisher-signed provenance remain named residuals.",

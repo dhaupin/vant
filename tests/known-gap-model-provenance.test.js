@@ -51,6 +51,11 @@
  *       inputs and strict policy accept verified provider-signed rows
  *   G24 provider-signed provenance observes, pins, audits and avoids false
  *       response-digest drift
+ *   G25 signProviderResponse/signGatewayResponse emit response-bound
+ *       Ed25519/HMAC attestations that round-trip through normalize() and
+ *       verifyAttestation(), and refuse malformed keys, inputs and kids
+ *   G26 `vant model sign` emits a JSON row verified by pinned keys, never
+ *       prints key material, and refuses bad args/files/keys with clean exits
  *
  * Run: node tests/known-gap-model-provenance.test.js
  */
@@ -61,6 +66,7 @@ const assert = require('assert');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const SCRATCH_BRAIN = require('./scratch-brain').scratchBrain('k1136prov' + Date.now().toString(36));
@@ -160,6 +166,30 @@ function makeProvider(payload, opts = {}) {
 }
 function setProviderRing(keys) {
     process.env.VANT_MODEL_PROVIDER_PUBLIC_KEYS = JSON.stringify(keys);
+}
+function snapshotModelEnv() {
+    const snap = {};
+    for (const k of ENV_KEYS) snap[k] = process.env[k];
+    return snap;
+}
+function restoreModelEnv(snap) {
+    for (const k of ENV_KEYS) {
+        if (snap[k] === undefined) delete process.env[k]; else process.env[k] = snap[k];
+    }
+}
+/** Run the real `vant model sign` child. A child needs a deadline (child-bounds). */
+function cliSign(argv, opts = {}) {
+    const env = Object.assign({}, process.env);
+    for (const k of ENV_KEYS) delete env[k];
+    if (opts.env) Object.assign(env, opts.env);
+    const r = spawnSync(process.execPath, [path.join(ROOT, 'bin', 'vant.js'), 'model', 'sign'].concat(argv), {
+        cwd: opts.cwd || ROOT,
+        env,
+        encoding: 'utf8',
+        timeout: 60000,
+        killSignal: 'SIGKILL'
+    });
+    return { status: r.status, stdout: r.stdout || '', stderr: r.stderr || '', error: r.error };
 }
 function expectInvalid(fn, label) {
     let err = null;
@@ -871,6 +901,164 @@ pin('G24 provider-signed provenance observes, pins, audits and avoids false resp
     } finally {
         delete process.env.VANT_MODEL_PROVIDER_PUBLIC_KEYS;
         delete process.env.VANT_MODEL_PROVIDER_KID;
+    }
+});
+
+pin('G25 signing helpers emit response-bound provider and gateway attestations that verify', () => {
+    const snap = snapshotModelEnv();
+    try {
+        clearEnv();
+        const response = 'provider response bytes \u00e9';
+        const digest = provenance.responseDigest(response);
+        const seedB64 = Buffer.from(PROV_KEYS['prov-1'].privateKey.export({ format: 'der', type: 'pkcs8' })).subarray(-32).toString('base64');
+        const seedHex = Buffer.from(PROV_KEYS['prov-1'].privateKey.export({ format: 'der', type: 'pkcs8' })).subarray(-32).toString('hex');
+        const pem = PROV_KEYS['prov-2'].privateKey.export({ format: 'pem', type: 'pkcs8' });
+        const identity = { provider: 'provider-sign-vendor', model: 'provider-model', modelVersion: '2026-03-01', promptTemplateId: 'vant.decision.v1' };
+
+        const signedRaw = provenance.signProviderResponse(Object.assign({ response }, identity), { privateKey: seedB64, kid: 'prov-1' });
+        assert.strictEqual(signedRaw.source, 'provider');
+        assert.strictEqual(signedRaw.responseSha256, digest, 'signer digest disagrees with responseDigest');
+        assert.strictEqual(signedRaw.attestation.alg, 'ed25519');
+        assert.strictEqual(signedRaw.attestation.kid, 'prov-1');
+        assert(!Object.prototype.hasOwnProperty.call(signedRaw, 'version'), 'raw signing output must normalize, not carry version');
+        setProviderRing({ 'prov-1': edRawPublicB64(PROV_KEYS['prov-1']) });
+        assert.strictEqual(provenance.verifyAttestation(signedRaw), true, 'raw-seed provider signature did not verify');
+        const normalized = provenance.normalize(signedRaw);
+        assert.strictEqual(normalized.attested, true, 'signed provider row did not normalize attested');
+        assert.strictEqual(normalized.responseSha256, digest);
+        assert.strictEqual(provenance.verifyAttestation(Object.assign({}, signedRaw, { model: 'other-model' })), false, 'tampered model still verified');
+        assert.strictEqual(provenance.verifyAttestation(Object.assign({}, signedRaw, { responseSha256: provenance.responseDigest('other') })), false, 'tampered responseSha256 still verified');
+        expectInvalid(() => provenance.normalize(Object.assign({}, signedRaw, { model: 'other-model' })), 'tampered signed provider row');
+
+        const signedHex = provenance.signProviderResponse(Object.assign({}, identity, { responseSha256: digest }), { privateKey: seedHex });
+        assert.strictEqual(provenance.verifyAttestation(signedHex, { providerPublicKey: edRawPublicB64(PROV_KEYS['prov-1']) }), true, 'hex-seed signature did not verify');
+        assert(!Object.prototype.hasOwnProperty.call(signedHex.attestation, 'kid'), 'absent kid should stay absent');
+
+        const signedPem = provenance.signProviderResponse({ responseSha256: digest, provider: 'provider-pem-vendor', model: 'provider-model' }, { privateKey: pem, kid: 'prov-2' });
+        setProviderRing({ 'prov-2': edPublicPem(PROV_KEYS['prov-2']) });
+        assert.strictEqual(provenance.verifyAttestation(signedPem), true, 'PEM provider signature did not verify');
+        process.env.VANT_MODEL_PROVIDER_KID = 'prov-2';
+        assert.strictEqual(provenance.normalize(signedPem).attestation.kid, 'prov-2');
+        delete process.env.VANT_MODEL_PROVIDER_KID;
+
+        expectInvalid(() => provenance.signProviderResponse({ response, responseSha256: provenance.responseDigest('different'), provider: 'p', model: 'm' }, { privateKey: pem }), 'mismatched response digest');
+        expectInvalid(() => provenance.signProviderResponse({ provider: 'p', model: 'm' }, { privateKey: pem }), 'missing response');
+        expectInvalid(() => provenance.signProviderResponse(Object.assign({ response }, identity), {}), 'missing private key');
+        expectInvalid(() => provenance.signProviderResponse(Object.assign({ response }, identity), { privateKey: 'not-a-key' }), 'malformed private key');
+        expectInvalid(() => provenance.signProviderResponse(Object.assign({ response }, identity), { privateKey: ED_KEYS['ed-1'].publicKey }), 'public key as private key');
+        expectInvalid(() => provenance.signProviderResponse(Object.assign({ response }, identity), { privateKey: pem, kid: 'bad\u001bkid' }), 'control character kid');
+        expectInvalid(() => provenance.signProviderResponse(Object.assign({ response }, identity), { privateKey: pem, kid: 7 }), 'non-string kid');
+
+        const hmacSigned = provenance.signGatewayResponse(Object.assign({ response }, GW_BASE), { secret: GW_KEY, kid: 'gw-1' });
+        assert.strictEqual(hmacSigned.source, 'gateway');
+        assert.strictEqual(hmacSigned.responseSha256, provenance.responseDigest(response));
+        assert.strictEqual(hmacSigned.attestation.alg, 'hmac-sha256');
+        assert.strictEqual(provenance.verifyAttestation(hmacSigned, { key: GW_KEY, kid: 'gw-1' }), true, 'HMAC gateway helper did not verify');
+        assert.strictEqual(provenance.verifyAttestation(Object.assign({}, hmacSigned, { modelVersion: 'tampered' }), { key: GW_KEY, kid: 'gw-1' }), false, 'tampered gateway row still verified');
+
+        process.env.VANT_MODEL_GATEWAY_KEY = GW_KEY;
+        process.env.VANT_MODEL_GATEWAY_KID = 'gw-1';
+        assert.strictEqual(provenance.normalize(hmacSigned).attested, true, 'HMAC gateway helper row did not normalize attested');
+        process.env.VANT_MODEL_GATEWAY_REQUIRED = '1';
+        assert.strictEqual(provenance.normalize(hmacSigned).attested, true, 'strict policy refused signed response-bound HMAC row');
+        delete process.env.VANT_MODEL_GATEWAY_REQUIRED;
+        delete process.env.VANT_MODEL_GATEWAY_KEY;
+        delete process.env.VANT_MODEL_GATEWAY_KID;
+
+        const edSigned = provenance.signGatewayResponse(Object.assign({ response }, GW_BASE), { privateKey: ED_KEYS['ed-1'].privateKey, kid: 'ed-1' });
+        assert.strictEqual(edSigned.attestation.alg, 'ed25519');
+        process.env.VANT_MODEL_GATEWAY_PUBLIC_KEYS = JSON.stringify({ 'ed-1': edRawPublicB64(ED_KEYS['ed-1']) });
+        process.env.VANT_MODEL_GATEWAY_KID = 'ed-1';
+        assert.strictEqual(provenance.verifyAttestation(edSigned), true, 'Ed25519 gateway helper did not verify');
+        process.env.VANT_MODEL_GATEWAY_REQUIRED = '1';
+        assert.strictEqual(provenance.normalize(edSigned).attested, true, 'strict policy refused signed response-bound gateway row');
+        delete process.env.VANT_MODEL_GATEWAY_REQUIRED;
+
+        expectInvalid(() => provenance.signGatewayResponse(Object.assign({ response }, GW_BASE), {}), 'gateway missing signing material');
+        expectInvalid(() => provenance.signGatewayResponse(Object.assign({ response }, GW_BASE), { secret: GW_KEY, privateKey: ED_KEYS['ed-1'].privateKey }), 'gateway both signing materials');
+        expectInvalid(() => provenance.signGatewayResponse(Object.assign({ response }, GW_BASE), { secret: '' }), 'gateway empty secret');
+        expectInvalid(() => provenance.signGatewayResponse(Object.assign({ response }, GW_BASE), { privateKey: ED_KEYS['ed-1'].publicKey }), 'gateway public key as private key');
+        expectInvalid(() => provenance.signGatewayResponse({ provider: 'p', model: 'm' }, { secret: GW_KEY }), 'gateway missing response binding');
+    } finally {
+        restoreModelEnv(snap);
+    }
+});
+
+pin('G26 vant model sign emits verified JSON rows and refuses bad args/files/keys cleanly', () => {
+    const snap = snapshotModelEnv();
+    const tmp = fs.mkdtempSync(path.join(ROOT, '.tmp-1193-sign-'));
+    try {
+        clearEnv();
+        const responseBytes = Buffer.from('cli signed response bytes');
+        const responseFile = path.join(tmp, 'response.txt');
+        fs.writeFileSync(responseFile, responseBytes);
+        const keyFile = path.join(tmp, 'provider-key.pem');
+        fs.writeFileSync(keyFile, PROV_KEYS['prov-1'].privateKey.export({ format: 'pem', type: 'pkcs8' }));
+        const secretFile = path.join(tmp, 'gateway-secret.txt');
+        fs.writeFileSync(secretFile, GW_KEY + '\n');
+        const baseArgs = ['--json', '--response-file', responseFile, '--provider', 'provider-cli-vendor', '--model', 'provider-model', '--model-version', '2026-06-01', '--prompt-template-id', 'vant.decision.v1'];
+
+        const r = cliSign(baseArgs.concat(['--key-file', keyFile, '--kid', 'prov-1']));
+        assert.strictEqual(r.status, 0, 'model sign exited ' + r.status + ': ' + r.stderr + r.stdout);
+        assert(!/PRIVATE KEY/.test(r.stdout), 'stdout leaked key material');
+        assert(!/PRIVATE KEY/.test(r.stderr), 'stderr leaked key material');
+        const row = JSON.parse(r.stdout);
+        assert.strictEqual(row.source, 'provider');
+        assert.strictEqual(row.provider, 'provider-cli-vendor');
+        assert.strictEqual(row.model, 'provider-model');
+        assert.strictEqual(row.responseSha256, provenance.responseDigest(responseBytes));
+        assert.strictEqual(row.attestation.alg, 'ed25519');
+        assert.strictEqual(row.attestation.kid, 'prov-1');
+        assert.strictEqual(provenance.verifyAttestation(row, { providerPublicKey: edRawPublicB64(PROV_KEYS['prov-1']), providerKid: 'prov-1' }), true, 'CLI provider row did not verify');
+
+        const rg = cliSign(['--source', 'gateway', '--response-file', responseFile, '--provider', 'gateway-cli-vendor', '--model', 'gateway-model', '--secret-file', secretFile, '--kid', 'gw-1']);
+        assert.strictEqual(rg.status, 0, 'gateway sign exited ' + rg.status + ': ' + rg.stderr);
+        assert(!/gateway-test-key/.test(rg.stdout + rg.stderr), 'secret leaked in output');
+        const grow = JSON.parse(rg.stdout);
+        assert.strictEqual(grow.source, 'gateway');
+        assert.strictEqual(grow.attestation.alg, 'hmac-sha256');
+        assert.strictEqual(provenance.verifyAttestation(grow, { key: GW_KEY, kid: 'gw-1' }), true, 'CLI gateway HMAC row did not verify');
+
+        const rge = cliSign(['--source', 'gateway', '--response-file', responseFile, '--provider', 'gateway-cli-vendor', '--model', 'gateway-model', '--key-file', keyFile, '--kid', 'prov-1']);
+        assert.strictEqual(rge.status, 0, 'gateway Ed25519 sign exited ' + rge.status + ': ' + rge.stderr);
+        const gerow = JSON.parse(rge.stdout);
+        assert.strictEqual(gerow.attestation.alg, 'ed25519');
+        assert.strictEqual(provenance.verifyAttestation(gerow, { publicKey: edRawPublicB64(PROV_KEYS['prov-1']), kid: 'prov-1' }), true, 'CLI gateway Ed25519 row did not verify');
+
+        process.env.VANT_MODEL_GATEWAY_KEY = GW_KEY;
+        process.env.VANT_MODEL_GATEWAY_REQUIRED = '1';
+        assert.strictEqual(provenance.normalize(grow).attested, true, 'strict policy refused CLI gateway row');
+        delete process.env.VANT_MODEL_GATEWAY_REQUIRED;
+
+        const unknown = cliSign(baseArgs.concat(['--key-file', keyFile, '--bogus', 'x']));
+        assert.strictEqual(unknown.status, 2, 'unknown flag exited ' + unknown.status);
+        assert(/Unknown option/.test(unknown.stderr), 'unknown flag message missing: ' + unknown.stderr);
+        const missing = cliSign(['--provider', 'p']);
+        assert.strictEqual(missing.status, 2, 'missing args exited ' + missing.status);
+        const providerSecret = cliSign(baseArgs.concat(['--secret-file', secretFile]));
+        assert.strictEqual(providerSecret.status, 2, 'provider with secret-file exited ' + providerSecret.status);
+        const gatewayNoKey = cliSign(['--source', 'gateway'].concat(baseArgs));
+        assert.strictEqual(gatewayNoKey.status, 2, 'gateway without key exited ' + gatewayNoKey.status);
+        const gatewayBoth = cliSign(['--source', 'gateway'].concat(baseArgs, ['--key-file', keyFile, '--secret-file', secretFile]));
+        assert.strictEqual(gatewayBoth.status, 2, 'gateway with both materials exited ' + gatewayBoth.status);
+        const badSource = cliSign(['--source', 'other'].concat(baseArgs, ['--key-file', keyFile]));
+        assert.strictEqual(badSource.status, 2, 'bad source exited ' + badSource.status);
+        const missingKey = cliSign(baseArgs.concat(['--key-file', path.join(tmp, 'missing.pem')]));
+        assert.strictEqual(missingKey.status, 2, 'missing key file exited ' + missingKey.status);
+        const missingResponse = cliSign(['--response-file', path.join(tmp, 'missing.txt'), '--provider', 'p', '--model', 'm', '--key-file', keyFile]);
+        assert.strictEqual(missingResponse.status, 2, 'missing response file exited ' + missingResponse.status);
+        const junkKey = path.join(tmp, 'junk.pem');
+        fs.writeFileSync(junkKey, 'not a key');
+        const refused = cliSign(baseArgs.concat(['--key-file', junkKey]));
+        assert.strictEqual(refused.status, 1, 'malformed key exited ' + refused.status);
+        assert(/E_MODEL_PROVENANCE_INVALID/.test(refused.stderr), 'malformed key refusal is not typed: ' + refused.stderr);
+        const emptySecretFile = path.join(tmp, 'empty-secret.txt');
+        fs.writeFileSync(emptySecretFile, '\n');
+        const emptySecret = cliSign(['--source', 'gateway', '--response-file', responseFile, '--provider', 'gateway-cli-vendor', '--model', 'gateway-model', '--secret-file', emptySecretFile]);
+        assert.strictEqual(emptySecret.status, 2, 'empty secret file exited ' + emptySecret.status);
+    } finally {
+        restoreModelEnv(snap);
+        try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) { /* best effort */ }
     }
 });
 
