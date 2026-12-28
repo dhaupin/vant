@@ -113,7 +113,7 @@ The MCP tools `islands_canAccess` (decision, resolving the current agent's ident
 
 ## Per-workspace memory namespacing
 
-Memory state (`memory.state`/`memory.recall`) participates in the same subject chain. When a workspace resolves - explicit `workspace`/`userCtx` options, else the current agent's habitat identity - the key is scoped into a per-workspace namespace on disk: `ws<wsLen>.<ws>.<key>` (e.g. `ws4.acme.proj`). The length prefix + dot separators keep the namespace unambiguous under the storage key sanitizer (colons do not survive; bare concatenation is collidable), and a 100-char composite budget fails closed with `VAF_INPUT_INVALID` instead of silently truncating.
+Memory state (`memory.state`/`memory.recall`) participates in the same subject chain. When a workspace resolves - explicit `workspace`/`userCtx` options, else the current agent's habitat identity - the key is scoped into a per-workspace namespace on disk: `ws<wsLen>.<ws>.<key>` (e.g. `ws4.acme.proj`). The length prefix + dot separators keep the namespace unambiguous in stored file names (bare concatenation stays collidable; key names the storage mapping cannot keep verbatim now carry a `~<hash>` suffix instead of being silently merged), and a 100-char composite budget fails closed with `VAF_INPUT_INVALID` instead of silently truncating.
 
 - Namespaces are **isolating, not additive**: a resolved workspace reads only its own rows; anonymous callers never see scoped rows; flat keys keep working unchanged for anonymous callers.
 - `workspace: null` (or `""`) pins a call **unscoped** - the escape hatch used by process-global state (habitat `_habitat`, nature `_flywheel`, context history) so persistence never fragments per workspace.

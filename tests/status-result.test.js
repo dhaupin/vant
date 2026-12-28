@@ -164,7 +164,7 @@ test('S21: an array of refused rows gives each row its own class and retry hint'
         { index: 0, refusal: true, code: 'RATE_LIMIT_EXCEEDED', status: 429,
             message: 'Too many requests. Retry later.', detail: 'Rate limit exceeded', retryAfterSeconds: 5 },
         { index: 1, refusal: true, code: 'NOT_FOUND', status: 404,
-            message: 'The requested record was not found.', detail: 'Listing not found', retryAfterSeconds: null }
+            message: 'The requested record was not found. Check the name and try again.', detail: 'Listing not found', retryAfterSeconds: null }
     ]);
 });
 

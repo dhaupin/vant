@@ -3,7 +3,7 @@
  * Vant Relay CLI - the r/2 WEBHOOK-NATIVE FACE (prd-relay.md §2, pass 236)
  *
  * Usage:
- *   vant relay status    # posture truth + liveness counters (this process)
+ *   vant relay status    # posture truth + liveness counters (the serving boot's when present)
  *   vant relay gate      # generate + persist the gate key (the HMAC secret)
  *   vant relay channel   # generate + persist the e2e channel key (shown once)
  *
@@ -18,7 +18,11 @@ const crypto = require('crypto');
 const vaf = require('../lib/vaf');
 const args = process.argv.slice(2);
 
-if (args[0] === '-h' || args[0] === '--help' || args[0] === 'help') {
+// Help anywhere wins before any subcommand runs: `relay gate --help` used to
+// fall through and mint + persist a live gate key while the caller only asked
+// how the command works. `relay status --help` printed status for the same
+// reason. -h/--help on any argument, or `relay help`, prints this text only.
+if (args.some((a) => a === '-h' || a === '--help') || args[0] === 'help') {
     console.log(`
 Vant Relay CLI - the r/2 webhook-native relay face (prd-relay.md, §2)
 
@@ -69,14 +73,18 @@ vaf.check(cmd, { type: 'string', name: 'cmd', maxLength: 20 });
 const relay = require('../lib/api').relay;
 const config = require('../lib/config');
 
-/** Ask the local webhook listener whether the relay route is mounted there.
- * `relay.status().mounted` is this process's memory, so a fresh CLI reported
- * false even while a serving boot held POST /relay. The webhook server's
- * unauthenticated /info/relay metadata answers without exposing the secret. */
+/** Ask the local webhook listener whether the relay route is mounted there,
+ * and read its liveness counters when it publishes them.
+ * `relay.status().mounted` and its counters belong to THIS process, so a fresh
+ * CLI reported false and zeros even while a serving boot held POST /relay.
+ * The webhook server's unauthenticated /info/relay metadata answers the mount
+ * and the serving process's non-secret liveness counters without exposing the
+ * secret. Returns `{ mounted, stats }`. */
 function probeRelayMount() {
     const http = require('http');
     return new Promise((resolve) => {
         let done = false;
+        const miss = { mounted: false, stats: null };
         const finish = (value) => {
             if (done) return;
             done = true;
@@ -86,7 +94,7 @@ function probeRelayMount() {
         if (!host || host === '0.0.0.0') host = '127.0.0.1';
         else if (host === '::' || host === '[::]') host = '::1';
         const port = config.webhookPort();
-        if (!Number.isInteger(port) || port <= 0) return finish(false);
+        if (!Number.isInteger(port) || port <= 0) return finish(miss);
         const hostPart = host.includes(':') && !host.startsWith('[') ? '[' + host + ']' : host;
         let req;
         try {
@@ -103,32 +111,39 @@ function probeRelayMount() {
                     if (body.length < 8192) body += chunk;
                 });
                 res.on('end', () => {
-                    if (res.statusCode !== 200) return finish(false);
+                    if (res.statusCode !== 200) return finish(miss);
                     try {
                         const info = JSON.parse(body);
-                        return finish(info && (info.id === 'relay' || info.name === 'relay'));
+                        const mounted = !!(info && (info.id === 'relay' || info.name === 'relay'));
+                        const stats = mounted && info.liveness && info.liveness.stats
+                            && typeof info.liveness.stats === 'object' ? info.liveness.stats : null;
+                        return finish({ mounted, stats });
                     } catch (e) {
-                        return finish(false);
+                        return finish(miss);
                     }
                 });
-                res.on('error', () => finish(false));
+                res.on('error', () => finish(miss));
             });
         } catch (e) {
-            return finish(false);
+            return finish(miss);
         }
-        req.on('error', () => finish(false));
+        req.on('error', () => finish(miss));
         req.setTimeout(750, () => {
             try { req.destroy(); } catch (e) { /* already closed */ }
-            finish(false);
+            finish(miss);
         });
     });
 }
 
 async function printStatus() {
     let st = relay.status();
+    let serving = null;
     if (!st.mounted) {
-        const servingMounted = await probeRelayMount();
-        if (servingMounted) st = { ...st, mounted: true };
+        serving = await probeRelayMount();
+        if (serving.mounted) {
+            st = { ...st, mounted: true };
+            if (serving.stats) st = { ...st, stats: serving.stats };
+        }
     }
     console.log('Vant Relay face (' + st.flavor + ', wire ' + st.contract + '):');
     console.log('  enabled:      ' + st.enabled);
@@ -139,7 +154,10 @@ async function printStatus() {
     console.log('  events:       ' + st.events.join(', '));
     console.log('  e2e posture:  envelope-required (encrypted pipes only - no plain rides)');
     console.log('');
-    console.log('  liveness (this process; the serving boot counts its own):');
+    const liveSource = serving && serving.mounted
+        ? (serving.stats ? 'serving boot' : 'this process; the serving boot did not report counters')
+        : 'this process; no serving boot answered';
+    console.log('  liveness (' + liveSource + '):');
     const s = st.stats;
     console.log('    hops served: ' + (s.hopsServed || 0) + '  forwarded: ' + (s.hopsForwarded || 0) + '  upstream refuses: ' + (s.upstreamRefs || 0));
     console.log('    rides served: ' + (s.ridesServed || 0) + '  replays refused: ' + (s.ridesReplayed || 0) + '  decode refusals: ' + (s.rideDecodeRefused || 0));

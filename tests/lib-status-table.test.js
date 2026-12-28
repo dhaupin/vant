@@ -102,8 +102,8 @@ function test(name, fn) {
  * will not accept. Each answers a 4xx so the code and the sentence survive.
  */
 const CALLER = [
-    ['FILE_NOT_FOUND', 404, 'The requested file is not there.'],
-    ['STORAGE_DATA_NOT_FOUND', 404, 'The requested record was not found.'],
+    ['FILE_NOT_FOUND', 404, 'The requested file is not there. Check the path and try again.'],
+    ['STORAGE_DATA_NOT_FOUND', 404, 'The requested record was not found. Check the name and try again.'],
     ['FORMAT_INVALID', 400, 'The requested form is not supported.'],
     ['INVALID_LEVEL', 400, 'The level is not valid.'],
     ['LOCK_TOKEN_INPUT_INVALID', 400, 'The request is not valid.'],

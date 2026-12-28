@@ -4598,3 +4598,15 @@ Laws:
 - **An error answer is a non-zero exit.** A command that returns an error object must still exit non-zero so shells and `&&` chains stop.
 
 Still open: `vant learn`/`vant remember` keys that differ only in characters the storage sanitizer strips (`st:key` vs `st*key`, `red/key` vs `red?key`, 50/100-char truncation) land on the same file and silently overwrite each other; the fix touches the shared storage sanitizer and is tracked open.
+
+## Discovery: 2026-12-28 - wave v15 closes plain errors, relay liveness, key collisions and CLI input/help truth (T1216-VANT-KYC3K through T1219-VANT-2SV20)
+
+Four tasks closed the remaining docs-pass and red-team findings for 0.8.6 with receipt tests. Plain error messages now state the next step for GitHub, network and not-found families while staying wire-safe; relay liveness counters report the serving boot's truth over `/info/relay` with an honest label fallback; memory keys map collision-free with a read-only legacy fallback; and a short CLI hunt fixed `relay gate --help` minting a live key, `vant learn` storing empty content, and `vant memory state` storing a missing value.
+
+Laws:
+- **A plain error names the fix, not only the failure.** Door/status sentences say what went wrong and what to do next, stay within the 160-char wire budget with no paths or stack words, and `vant error explain` reads the same catalogue rows.
+- **Liveness counters belong to the process that serves traffic.** A fresh CLI reads the serving boot's non-secret counters from `/info/relay` and labels them as the serving boot's; with no serving boot it labels its own zeros. Never put secrets in live metadata.
+- **Lossy key sanitizing is a collision bug.** Never strip or truncate distinct keys into one stored name. Plain names inside the caps stay unchanged; lossy or over-cap names get a readable sanitized prefix plus `~<hash of the raw input>` before the trailing extension, and reads keep a legacy-path fallback so old rows stay readable. Writes never mkdir the raw category.
+- **Help never mutates, and missing input refuses before side effects.** `--help` on any relay subcommand prints help without minting keys; `vant learn` with missing/empty content and `vant memory state` with no value exit 2 with usage before init or any write.
+
+Still open: the three `docs/security/known-gaps.md` rows remain design limits (repository push permissions, legacy/no-`.env` key custody, publisher intent behind a signed version); release tag and publish remain owner steps. All four wave v15 task keys are landed.

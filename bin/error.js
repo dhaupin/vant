@@ -90,16 +90,16 @@ function resolveCode(code, error) {
 
 function getErrorDescription(code, error, codeVal) {
     const descriptions = {
-        NOT_FOUND: 'Resource not found',
-        STORAGE_NOT_FOUND: 'Storage location not found',
-        NETWORK_ERROR: 'Network operation failed',
-        AUTH_FAILED: 'Authentication failed',
-        PERMISSION_DENIED: 'Permission denied',
-        VALIDATION_ERROR: 'Input validation failed',
-        RATE_LIMITED: 'Rate limit exceeded',
-        TIMEOUT: 'Operation timed out',
-        BRAIN_NOT_FOUND: 'The active brain directory or named brain does not exist.',
-        E_MEMORY_CONFLICT: 'The memory row changed since the revision in the write attempt.'
+        NOT_FOUND: 'Resource not found. Check the name or path, then retry.',
+        STORAGE_NOT_FOUND: 'Storage location not found. Check the name or path, then retry.',
+        NETWORK_ERROR: 'Network operation failed. Check the connection, then retry.',
+        AUTH_FAILED: 'Authentication failed. Check the credential, then retry.',
+        PERMISSION_DENIED: 'Permission denied. Ask the operator for the needed grant, then retry.',
+        VALIDATION_ERROR: 'Input validation failed. Fix the named field, then retry.',
+        RATE_LIMITED: 'Rate limit exceeded. Wait for the window to reset, then retry.',
+        TIMEOUT: 'The operation timed out. Check the service, then retry.',
+        BRAIN_NOT_FOUND: 'The active brain directory or named brain does not exist. Run vant brain list to see the brains, then retry.',
+        E_MEMORY_CONFLICT: 'The memory row changed since the revision in the write attempt. Read it again, then retry.'
     };
     if (Object.prototype.hasOwnProperty.call(descriptions, code)) return descriptions[code];
     if (codeVal && Object.prototype.hasOwnProperty.call(descriptions, codeVal)) return descriptions[codeVal];

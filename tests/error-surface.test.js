@@ -214,7 +214,7 @@ pin('E4 a hostile corpus is never echoed on the wire', () => {
 
     pin('E5 MCP door: a missing image answers 404 with catalogue text', () => {
         assert.strictEqual(gone.status, 404, 'missing image status ' + gone.status + ': ' + gone.body.slice(0, 200));
-        assert.strictEqual(gone.json && gone.json.message, 'The requested record was not found.', 'missing image body: ' + gone.body.slice(0, 200));
+        assert.strictEqual(gone.json && gone.json.message, 'The requested record was not found. Check the name and try again.', 'missing image body: ' + gone.body.slice(0, 200));
         assert.strictEqual(gone.json && gone.json.code, CODES.STORAGE_NOT_FOUND, 'missing image lost its code');
         assertClean(gone.json, 'missing image');
     });

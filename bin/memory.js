@@ -274,7 +274,10 @@ async function main() {
         case 'set':
             const key = _pos(args)[1];
             const value = args.slice(2).join(' ');
-            if (!key) {
+            // A missing value used to store '' and print `Stored: <key>` even
+            // though recall() then answered (not found). Refuse typed before
+            // any write, matching `memory learn`.
+            if (!key || !value.trim()) {
                 console.error('Usage: vant memory state <key> <value>');
                 process.exit(2);
             }
