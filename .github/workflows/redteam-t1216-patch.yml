@@ -1,0 +1,29 @@
+name: redteam-t1216-patch
+on:
+  push:
+    branches:
+      - t1216-vant-4qz8n-cli-arg-guard
+permissions:
+  contents: write
+jobs:
+  patch:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: t1216-vant-4qz8n-cli-arg-guard
+      - name: Apply round 3 patch
+        run: |
+          python3 .github/redteam-r3/apply.py
+          cp .github/redteam-r3/test.js tests/redteam-cli-arg-guard.test.js
+          node web/home/scripts/parse-changelog.mjs
+          node web/home/scripts/gen-stats.mjs
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "fix: red-team CLI arg guards for memory and rerank (T1216-VANT-4QZ8N)"
+          git push
+          git rm -r .github/redteam-r3 .github/workflows/redteam-t1216-patch.yml
+          git commit -m "chore: remove temporary red-team patch files (T1216-VANT-4QZ8N)"
+          git push
