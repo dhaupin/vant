@@ -66,9 +66,19 @@ async function run() {
             console.error('Usage: vant consensus propose <data>');
             process.exit(2);
         }
-        const result = await consensus.create(data);
+        const result = await consensus.create(data, {
+            ballot: ['yay', 'nay'],
+            minQuorum: 1,
+            requireRegistry: false,
+            useTrustWeight: false
+        });
+        if (!result || result.error) {
+            console.error('Could not create proposal: ' + ((result && result.error) || 'no result'));
+            console.error('Use a topic of 1-100 letters, digits, underscore or hyphen: vant consensus propose <topic>');
+            process.exit(1);
+        }
         console.log('Proposed:', data);
-        console.log('  ID:', result.id);
+        console.log('  ID:', result.id || result.topic);
     } else if (subcmd === 'vote') {
         const id = _pos(args)[1];
         const vote = _pos(args)[2];

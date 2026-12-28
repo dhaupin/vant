@@ -93,7 +93,7 @@ The exit code follows the status ranking above. Advisory lines, such as the sand
 
 ## Capabilities: which posture am I in?
 
-The capability chain is safe-by-default: an untouched sandbox allows with a one-time advisory. That is deliberate, but it means a silently allow-by-default install used to look the same as an enforcing one. Health now says which posture is active:
+The capability chain is safe-by-default: an untouched or absent standalone library sandbox is denied by default, while Vant's operator CLI entrypoints keep the one-time advisory until configured unless `VANT_GATE_STRICT=1`. Health still reports which capability posture is active:
 
 ```text
 Capabilities:

@@ -352,7 +352,7 @@ function removeDir(dir) {
 
 /** Child environment: coverage on, the operator's brain pointer out. */
 function childEnv(dir) {
-    const env = { ...process.env, NODE_V8_COVERAGE: dir };
+    const env = { ...process.env, NODE_V8_COVERAGE: dir, VANT_GATE_STRICT: process.env.VANT_GATE_STRICT ?? '0' };
     delete env.VANT_BRAIN;
     return env;
 }

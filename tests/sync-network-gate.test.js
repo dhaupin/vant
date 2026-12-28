@@ -24,6 +24,8 @@
  */
 
 'use strict';
+// (T1205-VANT-Z1KKV) This suite exercises legacy standalone library paths.
+process.env.VANT_GATE_STRICT = process.env.VANT_GATE_STRICT ?? '0';
 
 const assert = require('assert');
 const fs = require('fs');

@@ -23,8 +23,8 @@
  * recorded in `docs/security/history-paths.md` with its measured evidence, and
  * `refs/pull/*` still reaches the old blobs until GitHub Support purges them.
  *
- *   node scripts/history-paths.js                  # report, exit 0
- *   node scripts/history-paths.js --check          # exit 1 on growth or rot
+ *   node scripts/history-paths.js                  # report; exit 1 on growth or rot
+ *   node scripts/history-paths.js --check          # same check, kept for CI spelling
  *   node scripts/history-paths.js --json           # machine output
  *   node scripts/history-paths.js --repo <dir>     # inspect another checkout
  *   node scripts/history-paths.js --allow <file>   # JSON array, replaces baseline

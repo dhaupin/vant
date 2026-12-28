@@ -1,4 +1,6 @@
 'use strict';
+// (T1205-VANT-Z1KKV) This suite pins the legacy untouched-stub posture control.
+process.env.VANT_GATE_STRICT = process.env.VANT_GATE_STRICT ?? '0';
 /**
  * Audit round 64, lane 1 — the MCP scenario door's capability lift.
  *

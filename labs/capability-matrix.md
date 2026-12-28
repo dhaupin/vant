@@ -27,8 +27,8 @@ The functions that answer. Each row is resolved against its source text.
 
 | mechanism | answers | site |
 |---|---|---|
-| `gate.checkCapability` | sandbox.can(capability); allows when the sandbox is absent (standalone) or is the untouched stub, else enforces | `lib/gate.js:200` |
-| `gate.requireCapability` | the same verdict, thrown as CAPABILITY_NOT_ALLOWED | `lib/gate.js:272` |
+| `gate.checkCapability` | sandbox.can(capability); default-denies an untouched or absent standalone library sandbox, enforces a configured sandbox, and explicit VANT_GATE_STRICT=0 allows the legacy advisory posture | `lib/gate.js:227` |
+| `gate.requireCapability` | the same verdict, thrown as CAPABILITY_NOT_ALLOWED | `lib/gate.js:300` |
 | `sandbox.can` | true only for capabilities[cap] === true, a sudo task scope, or an active durable grant | `lib/sandbox.js:768` |
 | `sandbox._canExecute` | the static capability for a work type, then the quota and concurrency limits | `lib/sandbox.js:446` |
 | `mcp._isMcpWriteMethod` | write (fail closed) or read; picks the pipeline, and the write pipeline asks canWrite | `lib/mcp.js:331` |
@@ -100,7 +100,7 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canWrite` | gate.check | `bin/carrier.js:60` | `verdict = require('../lib/gate').checkCapability('canWrite', { scope: 'carrier-cli', operation });` |
 | `canWrite` | gate.check | `bin/clean.js:34` | `require('../lib/gate').requireCapability('canWrite', { scope: 'clean-cli', operation: 'clean' });` |
 | `canWrite` | gate.check | `bin/compress.js:37` | `require('../lib/gate').requireCapability('canWrite', { scope: 'compress-cli', operation: 'compress' });` |
-| `canRead` | gate.check | `bin/health.js:77` | `function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'health-cli' }); }` |
+| `canRead` | gate.check | `bin/health.js:78` | `function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'health-cli' }); }` |
 | `canWrite` | sandbox.method | `bin/init.js:519` | `if (!sandbox.canWrite() && !NON_INTERACTIVE) warn('sandbox: allowing-by-default this run — the persisted grant above fixes the NEXT process');` |
 | `canRead` | gate.check | `bin/load.js:45` | `function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'load-cli' }); }` |
 | `canRead` | gate.check | `bin/lock.js:47` | `function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'lock-cli' }); }` |
@@ -120,7 +120,7 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canRead` | gate.check | `bin/watch.js:43` | `function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'watch-cli' }); }` |
 | `canWrite` | gate.check | `bin/watch.js:44` | `function _checkWrite() { require('../lib/gate').requireCapability('canWrite', { scope: 'watch-cli' }); }` |
 | `canSpawn` | sandbox.can | `lib/agents/core.js:92` | `if (sb && typeof sb.can === 'function' && !sb.can('canSpawn')) {` |
-| `canRead` | gate.check | `lib/agents/internal.js:431` | `const capability = require('../gate').checkCapability('canRead', { scope: 'agents' });` |
+| `canRead` | gate.check | `lib/agents/internal.js:433` | `const capability = require('../gate').checkCapability('canRead', { scope: 'agents' });` |
 | `canWrite (write tools)` | mcp.classifier | `lib/api.js:782` | `capability = require('./mcp')._isMcpWriteMethod(r.tool) ? 'write' : 'read';` |
 | `canWrite` | gate.check | `lib/audit.js:47` | `const verdict = require('./gate').checkCapability('canWrite', { scope: 'audit' });` |
 | `canRead` | gate.check | `lib/audit.js:60` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'audit' });` |
@@ -135,16 +135,16 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canRead` | gate.check | `lib/config.js:65` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'config' });` |
 | `canNetwork` | gate.check | `lib/connectors/hermes.js:129` | `const verdict = gate.checkCapability('canNetwork', { scope: 'hermes' });` |
 | `canRead` | gate.check | `lib/context.js:111` | `const verdict = gate.checkCapability('canRead', { scope: 'context' });` |
-| `canWrite` | gate.check | `lib/forum.js:1179` | `? gate.checkCapability('canWrite', { scope: 'forum' })` |
+| `canWrite` | gate.check | `lib/forum.js:1190` | `? gate.checkCapability('canWrite', { scope: 'forum' })` |
 | `canRead` | gate.check | `lib/health.js:57` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'health' });` |
 | `canRead` | gate.check | `lib/islands.js:71` | `if (!gate.checkCapability('canRead', { scope: 'islands' }).allowed) {` |
 | `canWrite` | gate.check | `lib/lineage.js:34` | `if (!gate.checkCapability('canWrite', { scope: 'lineage' }).allowed) {` |
 | `canRead` | gate.check | `lib/lineage.js:72` | `if (!gate.checkCapability('canRead', { scope: 'lineage' }).allowed) {` |
-| `canTrade` | module.gate | `lib/market.js:901` | `const capability = _checkCapability('canTrade');` |
+| `canTrade` | module.gate | `lib/market.js:908` | `const capability = _checkCapability('canTrade');` |
 | `canWrite (write tools)` | mcp.classifier | `lib/mcp.js:7198` | `const isWrite = _isMcpWriteMethod(name);` |
 | `canWrite` | gate.check | `lib/memory.js:184` | `gate.requireCapability('canWrite', { scope: 'memory', operation: 'write' });` |
 | `canRead` | gate.check | `lib/memory.js:188` | `gate.requireCapability('canRead', { scope: 'memory', operation: 'read' });` |
-| `canNetwork` | sandbox.can | `lib/network.js:963` | `if (!system && sb && typeof sb.can === 'function' && !sb.can('canNetwork')) {` |
+| `canNetwork` | sandbox.can | `lib/network.js:1006` | `if (!system && sb && typeof sb.can === 'function' && !sb.can('canNetwork')) {` |
 | `canWrite` | gate.check | `lib/node-registry.js:137` | `const verdict = gate.checkCapability('canWrite', { scope: 'node-registry' });` |
 | `canRead` | gate.check | `lib/onboard.js:102` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'onboard' });` |
 | `canWrite` | gate.check | `lib/prune.js:36` | `gate.requireCapability('canWrite', { scope: 'prune', operation: 'write' });` |
@@ -176,11 +176,11 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canRead` | gate.check | `lib/sync.js:59` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'sync' });` |
 | `canWrite` | gate.check | `lib/sync.js:66` | `const verdict = require('./gate').checkCapability('canWrite', { scope: 'sync' });` |
 | `canNetwork` | gate.check | `lib/sync.js:137` | `const verdict = require('./gate').checkCapability('canNetwork', { scope: 'sync' });` |
-| `canWrite` | module.gate | `lib/teams.js:652` | `if (!_checkCapability('canWrite')) {` |
-| `canWrite` | module.gate | `lib/teams.js:867` | `if (!_checkCapability('canWrite')) {` |
-| `canWrite` | module.gate | `lib/teams.js:1049` | `if (!_checkCapability('canWrite')) {` |
-| `canWrite` | module.gate | `lib/teams.js:1192` | `if (!_checkCapability('canWrite')) {` |
-| `canWrite` | module.gate | `lib/teams.js:1317` | `if (!_checkCapability('canWrite')) {` |
+| `canWrite` | module.gate | `lib/teams.js:656` | `if (!_checkCapability('canWrite')) {` |
+| `canWrite` | module.gate | `lib/teams.js:871` | `if (!_checkCapability('canWrite')) {` |
+| `canWrite` | module.gate | `lib/teams.js:1053` | `if (!_checkCapability('canWrite')) {` |
+| `canWrite` | module.gate | `lib/teams.js:1196` | `if (!_checkCapability('canWrite')) {` |
+| `canWrite` | module.gate | `lib/teams.js:1321` | `if (!_checkCapability('canWrite')) {` |
 | `canRead` | gate.check | `lib/transform.js:221` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'transform' });` |
 | `canWrite` | traveler._can | `lib/traveler.js:1184` | `if (!_can('write')) {` |
 | `canWrite` | traveler._can | `lib/traveler.js:1302` | `if (!_can('write')) throw coded(CODES.STEP, 'sandbox write capability required to resolve a fork.');` |

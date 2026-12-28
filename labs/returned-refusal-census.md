@@ -16,8 +16,8 @@ The census is a candidate list, not a verdict: it over-counts by design. Degrade
 
 | Metric | Count |
 |--------|-------|
-| Uncoded returned refusals (candidate sites) | 199 |
-| Files with at least one | 42 |
+| Uncoded returned refusals (candidate sites) | 201 |
+| Files with at least one | 43 |
 
 ## Per-file counts
 
@@ -50,6 +50,7 @@ The census is a candidate list, not a verdict: it over-counts by design. Degrade
 | `lib/sandbox.js` | 2 |
 | `lib/skills.js` | 2 |
 | `lib/state-store.js` | 2 |
+| `lib/update.js` | 2 |
 | `lib/agent-isolation.js` | 1 |
 | `lib/audit.js` | 1 |
 | `lib/canvas.js` | 1 |

@@ -24,7 +24,8 @@
  *   P1  a resolved-but-unusable module makes checkCapability DENY       (was: allow)
  *   P2  the same state makes getSandbox() a refusing stand-in, not null (was: null)
  *   P3  a mid-load partial is still transient: allow, null (CONTROL)
- *   P4  a genuinely absent sandbox is still standalone: allow, null (CONTROL)
+ *   P4  a genuinely absent sandbox denies by default (refusing stand-in);
+ *       explicit VANT_GATE_STRICT=0 restores the legacy allow, null (CONTROL)
  *   P5  a module that throws still denies with its cause (CONTROL)
  *   P6  canBrain('read') honours a configured canRead:false            (was: true)
  *   P7  canBrain('write') honours a granted canWrite:true              (was: false)
@@ -110,19 +111,22 @@ async function check(name, fn) {
 
 function assert(cond, msg) { if (!cond) throw new Error(msg); }
 
-function child(mode) {
+function child(mode, extraEnv = {}) {
+    const env = {
+        ...process.env,
+        VANT_BRAIN: '',
+        VANT_TEST_ROOT: ROOT,
+        VANT_GATE_CHILD: '1',
+        VANT_GATE_MODE: mode,
+        VANT_GATE_QUIET: '1'
+    };
+    delete env.VANT_GATE_STRICT;
+    Object.assign(env, extraEnv);
     const res = spawnSync(process.execPath, [__filename], {
         cwd: ROOT,
         encoding: 'utf8',
         timeout: 30000,
-        env: {
-            ...process.env,
-            VANT_BRAIN: '',
-            VANT_TEST_ROOT: ROOT,
-            VANT_GATE_CHILD: '1',
-            VANT_GATE_MODE: mode,
-            VANT_GATE_QUIET: '1'
-        }
+        env
     });
     if (res.error) throw new Error('child ' + mode + ' failed to run: ' + res.error.message);
     if (res.status !== 0) {
@@ -159,10 +163,18 @@ async function main() {
         assert(out.nullish === true, 'a mid-load partial produced a sandbox object');
     });
 
-    await check('P4 a genuinely absent sandbox keeps the standalone posture (CONTROL)', async () => {
+    await check('P4 a genuinely absent sandbox denies by default (CONTROL)', async () => {
         const out = child('absent');
-        assert(out.allowed === true, 'the documented standalone posture was denied');
-        assert(out.nullish === true, 'an absent sandbox produced a sandbox object');
+        assert(out.allowed === false, 'the default posture must deny an absent sandbox');
+        assert(out.code === 'GATE_SANDBOX_NOT_CONFIGURED', 'the refusal is not named: ' + out.code);
+        assert(out.nullish === false, 'default getSandbox() must return a refusing stand-in');
+        assert(out.unavailable === 'GATE_SANDBOX_NOT_CONFIGURED', 'wrong stand-in code: ' + out.unavailable);
+    });
+
+    await check('P4b explicit VANT_GATE_STRICT=0 restores the legacy absent posture (CONTROL)', async () => {
+        const out = child('absent', { VANT_GATE_STRICT: '0' });
+        assert(out.allowed === true, 'legacy opt-out must allow an absent sandbox');
+        assert(out.nullish === true, 'legacy absent sandbox accessor stays null');
     });
 
     await check('P5 a module that throws on load still denies with a named code (CONTROL)', async () => {

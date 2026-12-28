@@ -1,5 +1,11 @@
 'use strict';
 
+// (T1205-VANT-Z1KKV) The gate default is now deny for untouched standalone
+// library use. Suites that exercise legacy library paths opt out explicitly
+// here unless they set VANT_GATE_STRICT themselves; the default-deny receipt
+// tests delete/override it in fresh children.
+if (process.env.VANT_GATE_STRICT === undefined) process.env.VANT_GATE_STRICT = '0';
+
 /**
  * Per-suite scratch-brain lifecycle (pass 378).
  *

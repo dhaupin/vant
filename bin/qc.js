@@ -23,6 +23,10 @@ const fs = require('fs');
 const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
+// The battery tests the CALLER'S project (cwd), while its child CLIs live in
+// the package install root. Using ROOT for child cwd tested the install tree
+// instead of the scratch project the operator asked about.
+const PROJECT = path.resolve(process.cwd());
 const asJson = process.argv.includes('--json');
 // (round 18) A bare argument was ignored and the battery ran anyway (9 pins,
 // report, exit 0) — the same law audit-ledger was hardened for: a stray arg
@@ -144,7 +148,7 @@ function notApplicable(reason) {
 /** Drive the real CLI: fresh process, same interface the operator uses. */
 function cli(bin, args, opts = {}) {
     const child = spawnSync('node', [path.join(ROOT, 'bin', bin), ...args], {
-        cwd: ROOT,
+        cwd: PROJECT,
         encoding: 'utf8',
         timeout: opts.timeoutMs ?? 90000,
         input: opts.input || undefined,
@@ -209,7 +213,7 @@ Usage: vant qc [--json] [-h|--help|help]\n
         // sync is git-backed, so the check needs a checkout. An npm-installed
         // vant-os has no .git; say so instead of failing the battery.
         const inTree = spawnSync('git', ['rev-parse', '--is-inside-work-tree'],
-            { cwd: ROOT, encoding: 'utf8', timeout: 15000 });
+            { cwd: PROJECT, encoding: 'utf8', timeout: 15000 });
         if (!inTree || String(inTree.stdout || '').trim() !== 'true') {
             throw notApplicable('this install is not a git checkout, and `vant sync` is git-backed');
         }
@@ -259,7 +263,7 @@ Usage: vant qc [--json] [-h|--help|help]\n
 
     // 6. horcrux create → inspect (the resurrection loop's first half)
     const STONE = 'qc-battery-' + process.pid + '-stone.svg';
-    cleanup(() => { try { require('fs').unlinkSync(path.join(ROOT, STONE)); } catch (e) {} });
+    cleanup(() => { try { require('fs').unlinkSync(path.join(PROJECT, STONE)); } catch (e) {} });
     pin('horcrux: create → inspect (stones stay restorable)', () => {
         // A stone must NAME its scope (round 202): an unscoped `horcrux create`
         // is refused in a multi-brain tree, so this battery could only pass on

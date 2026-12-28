@@ -198,7 +198,13 @@ async function main() {
     // the module's own __dirname sits under /home.
     let HOME_LINK = null;
     try {
-        HOME_LINK = path.join(os.homedir(), 'vant-r57-install-' + process.pid);
+        // The pin needs a blocked prefix (as on a CI runner under /home). On a
+        // host whose home is elsewhere (e.g. /workspace), use /tmp so L6 still
+        // exercises the wall outside the install.
+        const home = path.resolve(os.homedir());
+        const blocked = ['/etc/', '/usr/', '/bin/', '/sbin/', '/var/', '/root/', '/home/', '/tmp/', '/opt/', '/boot/', '/dev/', '/sys/', '/proc/', '/snap/'];
+        const base = blocked.some((p) => home.startsWith(p)) ? home : os.tmpdir();
+        HOME_LINK = path.join(base, 'vant-r57-install-' + process.pid);
         rmrf(HOME_LINK);
         fs.symlinkSync(ROOT, HOME_LINK, 'dir');
     } catch (e) {

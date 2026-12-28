@@ -9,7 +9,7 @@ nav_order: 44
 
 # Sudo & Escalation
 
-The static capability table and an explicitly configured sandbox are deny-by-default. Dangerous capabilities (write, network, exec, spawn) are refused until a **time-bounded, audited escalation** grants them. An untouched default sandbox allows with one advisory until it is configured. Sandbox capability checks (`sandbox.can('canWrite')`, or the equivalent `canWrite()` helpers) consult sudo when a task exists, so grants apply everywhere consistently, lib and CLI alike.
+The static capability table and an explicitly configured sandbox are deny-by-default. Dangerous capabilities (write, network, exec, spawn) are refused until a **time-bounded, audited escalation** grants them. An untouched or absent standalone library sandbox is denied by default; Vant's own `bin/` operator entrypoints allow with one advisory until configured unless `VANT_GATE_STRICT=1`, and explicit `VANT_GATE_STRICT=0` restores the legacy advisory posture for library callers. Sandbox capability checks (`sandbox.can('canWrite')`, or the equivalent `canWrite()` helpers) consult sudo when a task exists, so grants apply everywhere consistently, lib and CLI alike.
 
 ## The model
 
@@ -65,7 +65,7 @@ Tombstone coverage is FAIL-CLOSED in both directions (audit round 4, R4-3; pins 
 
 ## CLI write gates
 
-CLIs that perform destructive or write operations check write capability before acting (`vant clean`, `vant snapshot`, `vant compress --adaptive`, `vant succession log`, `vant bump --yes`). An untouched default sandbox allows with one advisory. An explicitly locked-down sandbox refuses with `CAPABILITY_NOT_ALLOWED`. Dry-run modes stay ungated.
+CLIs that perform destructive or write operations check write capability before acting (`vant clean`, `vant snapshot`, `vant compress --adaptive`, `vant succession log`, `vant bump --yes`). Vant's operator entrypoints allow with one advisory while the sandbox is untouched and `VANT_GATE_STRICT` is unset; standalone library callers are denied by default unless `VANT_GATE_STRICT=0`. An explicitly locked-down sandbox refuses with `CAPABILITY_NOT_ALLOWED`. Dry-run modes stay ungated.
 
 ## Audit trail
 

@@ -69,6 +69,83 @@ vaf.check(cmd, { type: 'string', name: 'cmd', maxLength: 20 });
 const relay = require('../lib/api').relay;
 const config = require('../lib/config');
 
+/** Ask the local webhook listener whether the relay route is mounted there.
+ * `relay.status().mounted` is this process's memory, so a fresh CLI reported
+ * false even while a serving boot held POST /relay. The webhook server's
+ * unauthenticated /info/relay metadata answers without exposing the secret. */
+function probeRelayMount() {
+    const http = require('http');
+    return new Promise((resolve) => {
+        let done = false;
+        const finish = (value) => {
+            if (done) return;
+            done = true;
+            resolve(value);
+        };
+        let host = config.webhookBind();
+        if (!host || host === '0.0.0.0') host = '127.0.0.1';
+        else if (host === '::' || host === '[::]') host = '::1';
+        const port = config.webhookPort();
+        if (!Number.isInteger(port) || port <= 0) return finish(false);
+        const hostPart = host.includes(':') && !host.startsWith('[') ? '[' + host + ']' : host;
+        let req;
+        try {
+            req = http.get({
+                hostname: hostPart.replace(/^\[|\]$/g, ''),
+                port,
+                path: '/info/relay',
+                family: hostPart.startsWith('[') ? 6 : undefined,
+                headers: { 'User-Agent': 'vant-relay-status' }
+            }, (res) => {
+                let body = '';
+                res.setEncoding('utf8');
+                res.on('data', (chunk) => {
+                    if (body.length < 8192) body += chunk;
+                });
+                res.on('end', () => {
+                    if (res.statusCode !== 200) return finish(false);
+                    try {
+                        const info = JSON.parse(body);
+                        return finish(info && (info.id === 'relay' || info.name === 'relay'));
+                    } catch (e) {
+                        return finish(false);
+                    }
+                });
+                res.on('error', () => finish(false));
+            });
+        } catch (e) {
+            return finish(false);
+        }
+        req.on('error', () => finish(false));
+        req.setTimeout(750, () => {
+            try { req.destroy(); } catch (e) { /* already closed */ }
+            finish(false);
+        });
+    });
+}
+
+async function printStatus() {
+    let st = relay.status();
+    if (!st.mounted) {
+        const servingMounted = await probeRelayMount();
+        if (servingMounted) st = { ...st, mounted: true };
+    }
+    console.log('Vant Relay face (' + st.flavor + ', wire ' + st.contract + '):');
+    console.log('  enabled:      ' + st.enabled);
+    console.log('  mounted:      ' + st.mounted + (st.enabled && !st.mounted ? '  (restart the boot (vant server|all|headless) to mount)' : ''));
+    console.log('  gate ready:   ' + st.gateReady + (st.enabled && !st.gateReady ? '  (no HMAC secret - nothing binds until: vant relay gate)' : ''));
+    console.log('  channel:      ' + (st.channelReady ? 'bound (the ride dispatch opens envelopes with it)' : 'not set - rides refuse until: vant relay channel'));
+    console.log('  route:        ' + st.route + ' (webhook transport, HMAC-gated: X-Signature-256)');
+    console.log('  events:       ' + st.events.join(', '));
+    console.log('  e2e posture:  envelope-required (encrypted pipes only - no plain rides)');
+    console.log('');
+    console.log('  liveness (this process; the serving boot counts its own):');
+    const s = st.stats;
+    console.log('    hops served: ' + (s.hopsServed || 0) + '  forwarded: ' + (s.hopsForwarded || 0) + '  upstream refuses: ' + (s.upstreamRefs || 0));
+    console.log('    rides served: ' + (s.ridesServed || 0) + '  replays refused: ' + (s.ridesReplayed || 0) + '  decode refusals: ' + (s.rideDecodeRefused || 0));
+    console.log('    gate refusals: ' + (s.gateRefused || 0));
+}
+
 if (cmd === 'channel') {
     const key = crypto.randomBytes(32).toString('hex');
     const r = config.setConfig('relay.channelKey', key);
@@ -85,28 +162,12 @@ if (cmd === 'channel') {
     console.log('  holds it; the relay.ride dispatch below opens envelopes with it.');
     console.log('  Rotate by re-running: vant relay channel');
     process.exit(0);
-}
-
-if (cmd === 'status' || cmd === '-s') {
-    const st = relay.status();
-    console.log('Vant Relay face (' + st.flavor + ', wire ' + st.contract + '):');
-    console.log('  enabled:      ' + st.enabled);
-    console.log('  mounted:      ' + st.mounted + (st.enabled && !st.mounted ? '  (restart the boot (vant server|all|headless) to mount)' : ''));
-    console.log('  gate ready:   ' + st.gateReady + (st.enabled && !st.gateReady ? '  (no HMAC secret - nothing binds until: vant relay gate)' : ''));
-    console.log('  channel:      ' + (st.channelReady ? 'bound (the ride dispatch opens envelopes with it)' : 'not set - rides refuse until: vant relay channel'));
-    console.log('  route:        ' + st.route + ' (webhook transport, HMAC-gated: X-Signature-256)');
-    console.log('  events:       ' + st.events.join(', '));
-    console.log('  e2e posture:  envelope-required (encrypted pipes only - no plain rides)');
-    console.log('');
-    console.log('  liveness (this process; the serving boot counts its own):');
-    const s = st.stats;
-    console.log('    hops served: ' + (s.hopsServed || 0) + '  forwarded: ' + (s.hopsForwarded || 0) + '  upstream refuses: ' + (s.upstreamRefs || 0));
-    console.log('    rides served: ' + (s.ridesServed || 0) + '  replays refused: ' + (s.ridesReplayed || 0) + '  decode refusals: ' + (s.rideDecodeRefused || 0));
-    console.log('    gate refusals: ' + (s.gateRefused || 0));
-    process.exit(0);
-}
-
-if (cmd === 'gate') {
+} else if (cmd === 'status' || cmd === '-s') {
+    printStatus().catch((e) => {
+        console.error('relay status: ' + ((e && e.message) || e));
+        process.exit(1);
+    });
+} else if (cmd === 'gate') {
     const key = crypto.randomBytes(32).toString('hex');
     const r = config.setConfig('relay.gateKey', key);
     if (r && r.error) {
@@ -122,7 +183,7 @@ if (cmd === 'gate') {
     console.log('  when they POST /relay. It is spent at verification only; it');
     console.log('  never rides inside a hop/ride payload. Rotate by re-running.');
     process.exit(0);
+} else {
+    console.log('Usage: vant relay [status|gate|channel]  (-h for the posture walkthrough)');
+    process.exit(2);
 }
-
-console.log('Usage: vant relay [status|gate|channel]  (-h for the posture walkthrough)');
-process.exit(2);

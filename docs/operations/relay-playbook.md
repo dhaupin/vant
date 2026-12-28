@@ -30,7 +30,7 @@ Verify - all three must hold:
 
 ```bash
 # 1. the serving boot log names the mount, and status shows the config it read
-# (mounted and liveness counters are per-process: a fresh CLI reports mounted: false)
+# (liveness counters are per-process; a fresh CLI probes the local /info/relay and reports mounted: true while a serving boot holds /relay)
 vant relay status
 #   expect: enabled: true, gate ready: true, route: POST /relay (webhook transport, HMAC-gated)
 #   serving boot log: [vant] Relay mounted: POST /relay (contract r/2, HMAC gate)

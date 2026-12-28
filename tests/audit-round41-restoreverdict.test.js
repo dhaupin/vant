@@ -118,7 +118,8 @@ async function runRestore(p, scopes) {
             R41_ROOT: ROOT,
             R41_SCOPES: scopes || '',
             R41_PAYLOAD: JSON.stringify(p),
-            VANT_BRAIN: ''
+            VANT_BRAIN: '',
+            VANT_GATE_STRICT: '0'
         }
     });
     const line = String(stdout).split('\n').find((l) => l.startsWith('__R41__'));

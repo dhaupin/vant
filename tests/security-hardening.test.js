@@ -236,13 +236,20 @@ test('trust exports contain no stray gatherState injections in _defaults', () =>
 // "untouched stub" check was always true and gates allowed everything even
 // after explicit configuration. The shared gate uses _explicitlyConfigured.
 
-asyncTest('gate: untouched default sandbox stub allows (safe-by-default)', async () => {
+asyncTest('gate: untouched default sandbox stub denies by default (VANT_GATE_STRICT unset)', async () => {
     const sandboxMod = require(path.join(ROOT, 'lib', 'sandbox'));
     const gate = require(path.join(ROOT, 'lib', 'gate'));
     // Fresh-process semantics: clear any explicit config from earlier tests
     delete sandboxMod.defaultSandbox._explicitlyConfigured;
-    const c = gate.checkCapability('canWrite', { scope: 'hardening-test' });
-    return { success: c.allowed === true };
+    const prev = process.env.VANT_GATE_STRICT;
+    delete process.env.VANT_GATE_STRICT;
+    let c;
+    try { c = gate.checkCapability('canWrite', { scope: 'hardening-test' }); }
+    finally {
+        if (prev === undefined) delete process.env.VANT_GATE_STRICT;
+        else process.env.VANT_GATE_STRICT = prev;
+    }
+    return { success: c.allowed === false && c.code === 'GATE_SANDBOX_NOT_CONFIGURED' };
 });
 
 asyncTest('gate: explicitly configured deny blocks trust.record (hole closed)', async () => {

@@ -34,6 +34,10 @@
 
 'use strict';
 
+// (T1205-VANT-Z1KKV) This suite pins legacy at-rest storage behavior and does
+// not configure a sandbox; opt into the legacy gate posture explicitly.
+process.env.VANT_GATE_STRICT = process.env.VANT_GATE_STRICT ?? '0';
+
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');

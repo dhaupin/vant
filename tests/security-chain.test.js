@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 // Hermetic: this suite owns its brain; the operator's active brain is never touched.
+// (T1205-VANT-Z1KKV) This suite pins the legacy untouched-sandbox path.
+process.env.VANT_GATE_STRICT = '0';
 require('./scratch-brain').scratchBrain('rb-security-chain');
 
 /**
@@ -67,7 +69,7 @@ test('pipeline.runChain is a function (the one chain exists)', () => {
     return true;
 });
 
-test('benign write with unconfigured sandbox: allowed, returns cleanup callable', async () => {
+test('benign write with legacy VANT_GATE_STRICT=0 unconfigured sandbox: allowed, returns cleanup callable', async () => {
     const res = await pipeline.runChain(
         'test.write',
         { write: true, scope: 'test', category: 'notes', key: 'k1', content: 'hello world' }

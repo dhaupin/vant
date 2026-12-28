@@ -57,7 +57,7 @@ const MECHANISMS = [
         name: 'gate.checkCapability',
         file: 'lib/gate.js',
         text: 'function checkCapability(capability, options = {})',
-        answers: 'sandbox.can(capability); allows when the sandbox is absent (standalone) or is the untouched stub, else enforces'
+        answers: 'sandbox.can(capability); default-denies an untouched or absent standalone library sandbox, enforces a configured sandbox, and explicit VANT_GATE_STRICT=0 allows the legacy advisory posture'
     },
     {
         name: 'gate.requireCapability',

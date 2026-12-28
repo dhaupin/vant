@@ -186,9 +186,12 @@ for (const suite of sharded) {
             encoding: 'utf8',
             timeout: timeoutFor(suiteCost(suite)),
             stdio: ['ignore', 'pipe', 'pipe'],
+            // (T1205-VANT-Z1KKV) Suites keep their legacy standalone-sandbox
+            // fixtures unless they explicitly override VANT_GATE_STRICT; the
+            // default-deny receipt suites delete/override it in fresh children.
             env: runBrain
-                ? { ...process.env, VANT_SWEEP: '1', VANT_BRAIN: runBrain }
-                : { ...process.env, VANT_SWEEP: '1' }
+                ? { ...process.env, VANT_SWEEP: '1', VANT_BRAIN: runBrain, VANT_GATE_STRICT: process.env.VANT_GATE_STRICT ?? '0' }
+                : { ...process.env, VANT_SWEEP: '1', VANT_GATE_STRICT: process.env.VANT_GATE_STRICT ?? '0' }
         });
         // Suites self-report totals in their output. The backstop exists for a
         // suite that FAILS A PIN AND STILL EXITS 0, so it has to read the

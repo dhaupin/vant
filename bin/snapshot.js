@@ -41,14 +41,14 @@ const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
 
-// (pass 22) Every path this CLI touches resolves from the REPO ROOT, not the
-// caller's cwd. The dispatcher intentionally spawns routed commands in the
-// CALLER's cwd, so a relative --output (or anything derived from cwd) used to
-// land in the wrong tree or trip vaf's path checks — the exact cwd-fragility
-// class the fresh-dir routing guard exists for. All relative inputs are now
-// normalized against REPO_ROOT before use.
+// The package root locates Vant's own modules. Brain content and snapshot
+// outputs belong to the CALLER'S project (process.cwd()), the same tree the
+// dispatcher keeps for every routed command. Anchoring project paths at the
+// package checkout made a scratch-folder snapshot read and write the source
+// repo's models/ tree instead of the scratch brain.
 const REPO_ROOT = path.resolve(__dirname, '..');
-const fromRoot = (p) => (path.isAbsolute(p) ? p : path.join(REPO_ROOT, p));
+const PROJECT_ROOT = process.cwd();
+const fromRoot = (p) => (path.isAbsolute(p) ? p : path.join(PROJECT_ROOT, p));
 
 // (1b) Capability gate — snapshot writes land in models/ + sidecar files
 //
@@ -157,9 +157,9 @@ function deriveOutput(args) {
     // Validate the RELATIVE path; toHorcrux/atomicWrite resolve from cwd.
 
     if (args.output) {
-        const rel = path.relative(REPO_ROOT, path.resolve(args.output));
+        const rel = path.relative(PROJECT_ROOT, path.resolve(args.output));
         if (rel.startsWith('..') || path.isAbsolute(rel)) {
-            throw new Error('--output must stay inside the repo (got: ' + args.output + ')');
+            throw new Error('--output must stay inside the project (got: ' + args.output + ')');
         }
         const vaf = require(path.join(REPO_ROOT, 'lib', 'vaf'));
         const check = vaf.checkPathTraversal(rel);
@@ -224,7 +224,7 @@ function _currentBrainName() {
         if (typeof name === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(name)) return name;
     } catch (e) { /* fall through */ }
     try {
-        const state = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'models', 'state.json'), 'utf8'));
+        const state = JSON.parse(fs.readFileSync(path.join(PROJECT_ROOT, 'models', 'state.json'), 'utf8'));
         if (typeof state.currentBrain === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(state.currentBrain)) return state.currentBrain;
         if (Array.isArray(state.stack) && state.stack.length > 0) return state.stack[0];
     } catch (e) { /* fall through */ }
@@ -239,9 +239,9 @@ let plan = { usedTmp: false, absTarget: null };
 function getGitContext() {
     try {
         const { execSync } = require('child_process');
-        const commit = execSync('git rev-parse HEAD', { cwd: REPO_ROOT, encoding: 'utf8' }).trim();
-        const branch = execSync('git rev-parse --abbrev-ref HEAD', { cwd: REPO_ROOT, encoding: 'utf8' }).trim();
-        const dirty = execSync('git status --porcelain', { cwd: REPO_ROOT, encoding: 'utf8' }).trim();
+        const commit = execSync('git rev-parse HEAD', { cwd: PROJECT_ROOT, encoding: 'utf8' }).trim();
+        const branch = execSync('git rev-parse --abbrev-ref HEAD', { cwd: PROJECT_ROOT, encoding: 'utf8' }).trim();
+        const dirty = execSync('git status --porcelain', { cwd: PROJECT_ROOT, encoding: 'utf8' }).trim();
         return { commit, branch, dirty: dirty.length > 0 };
     } catch (e) {
         return { commit: 'unknown', branch: 'unknown', dirty: false, error: e.message };
@@ -262,12 +262,9 @@ async function run() {
     // and smoke runs see output; refusal still precedes ANY file write.
     _checkWrite();
     const output = deriveOutput(args);
-    // (pass 22/23) Anchor the rest of the run at the repo root. deriveOutput
-    // already normalized a user's relative --output against THEIR cwd. The
-    // safe-write helper chdirs for the encode window; the sidecar writes
-    // below go through fromRoot(). The chdir here covers anything else that
-    // might resolve relative paths (defensive, kept from pass 22).
-    if (process.cwd() !== REPO_ROOT) process.chdir(REPO_ROOT);
+    // Project paths resolve from the caller's cwd (PROJECT_ROOT). Do not
+    // chdir to the package checkout: lib/transform gathers models/ relative
+    // to cwd, and a scratch-folder snapshot must seal the scratch brain.
     const password = await getPassword(args);
     const git = getGitContext();
     // (pass 22) Backup-safety plan: overwrite an existing horcrux via the
@@ -321,7 +318,7 @@ async function run() {
     }
     if (args.brains && args.brains.length === 1) {
         try {
-            const state = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'models', 'state.json'), 'utf8'));
+            const state = JSON.parse(fs.readFileSync(path.join(PROJECT_ROOT, 'models', 'state.json'), 'utf8'));
             const liveCurrent = state.currentBrain || (state.stack && state.stack[0]) || null;
             if (liveCurrent && liveCurrent !== args.brains[0]) {
                 console.log(`   ⚠ embedded shared state wakes currentBrain=${liveCurrent} on this ${args.brains[0]}-scoped stone;`);
@@ -330,7 +327,7 @@ async function run() {
         } catch (e) { /* no state file → nothing to warn about */ }
     }
 
-    // Make sure the target directory exists (resolved from REPO_ROOT, not cwd)
+    // Make sure the target directory exists (resolved from the caller project)
     fs.mkdirSync(path.dirname(fromRoot(output)), { recursive: true });
 
     console.log('=== Vant Brain Snapshot ===');
@@ -350,6 +347,7 @@ async function run() {
     // returns the decoded+validated payload so the contents summary
     // doesn't re-read the file.
     const outcome = await safeWriteHorcrux(output, {
+        anchorRoot: PROJECT_ROOT,
         label: 'snapshot',
         log: (m) => console.log(m),
         password: password,
@@ -372,9 +370,8 @@ async function run() {
     // validation and was discarded; it is written before the replace so a
     // crash between rename and final output still documents what landed.
     const writeManifest = () => {
-        // Sidecars resolve from REPO_ROOT — the repo-relative `output` string
-        // must never be handed to writeFileSync bare (cwd-relative write, the
-        // bug class this pass removes).
+        // Sidecars resolve from PROJECT_ROOT — the project-relative `output`
+        // string must never be handed to writeFileSync bare.
         const manifestPath = fromRoot(output + '.manifest.json');
         const manifest = {
             created: new Date().toISOString(),

@@ -24,7 +24,7 @@ Each row is checked against the code by `tests/security-defaults.test.js`: the t
 | `sandbox.canNetwork` | `false` | `lib/sandbox.js` `canNetwork: false, // fetch() to external APIs - DENY by default` | `setCapabilities({ canNetwork: true })` |
 | `sandbox.canExec` | `false` | `lib/sandbox.js` `canExec: false, // shell exec - DENY by default` | `setCapabilities({ canExec: true })`, or a sudo scope |
 | `sandbox.canSpawn` | `false` | `lib/sandbox.js` `canSpawn: false, // create sub-agents - DENY by default` | `setCapabilities({ canSpawn: true })` |
-| `gate.unconfigured` | `allow with a one-time advisory` | `lib/gate.js` header, `untouched default stub -> allow with ONE-TIME warning` | configure a sandbox posture at boot, and the gate enforces |
+| `gate.unconfigured` | `default deny` | `lib/gate.js` header, `untouched default stub -> deny with a typed verdict by default` | configure a sandbox posture at boot, or set `VANT_GATE_STRICT=0` for the legacy one-time advisory; `bin/` operator entrypoints keep the legacy advisory when unset |
 | `mcp.bind` | `127.0.0.1` | `lib/config.js` `mcpBindAddress()` | `VANT_MCP_BIND` in the environment before start |
 | `mcp.requireKey` | `false` | `lib/config.js` env registry, `fallback: false` | `vant config set mcp.requireKey true` or `VANT_MCP_REQUIRE_KEY=true` |
 | `server.bind` | `127.0.0.1` | `lib/config.js` `serverBind()` | `VANT_SERVER_BIND` in the environment before start |

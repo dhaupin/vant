@@ -169,6 +169,7 @@ function makeTree() {
         prov = await child(provTree, `
             const fs = require('fs');
             const REPO = process.env.REPO;
+            process.env.VANT_MODEL_GATEWAY_REQUIRED = '0';
             const mp = require(REPO + '/lib/model-provenance');
             const out = {};
             try { out.traversal = mp.pinsFile({ brain: '../../../../../escaped' }); }

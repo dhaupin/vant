@@ -59,10 +59,11 @@ if (unknownFlags.length > 0) {
 
 // Parse: support both -q/--quiet, and --sweep (pass 117 debris janitor:
 // operator intent to actually REMOVE stranded write temps, not just report).
-// -q/--quiet is accepted and documented; the report is already terse.
+// -q/--quiet renders only the verdict line; the full human report stays the default.
 const argsSet = new Set(args);
 const sweep = argsSet.has('--sweep');
 const jsonMode = argsSet.has('--json');
+const quiet = argsSet.has('-q') || argsSet.has('--quiet');
 // (vant#609) STRICT MODE: a machine that wants "only a fully green tree passes"
 // asks for it. The default keeps `warn` non-fatal, because a fresh install has
 // no .env and has never backed up - making that fatal turned every first boot
@@ -120,7 +121,7 @@ function run() {
     _checkRead();
     const report = collect({ sweep, strict });
     const anchorNote = anchorBaselineIfNeeded(report);
-    const { text, verdict: v } = render(report, { anchorNote });
+    const { text, verdict: v } = render(report, { anchorNote, quiet });
     process.stdout.write(text);
     return v;
 }

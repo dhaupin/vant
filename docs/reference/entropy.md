@@ -253,7 +253,7 @@ Lossless by construction: the concatenation of `segmentsData` (in `segments` off
 
 ## Security
 
-- Capability gate: output requires sandbox `canWrite`. An untouched default sandbox allows with one printed advisory (same posture as `vant snapshot`/`vant clean`); an explicitly locked-down sandbox refuses with `CAPABILITY_NOT_ALLOWED`.
+- Capability gate: output requires sandbox `canWrite`. Standalone library callers are denied by default when the sandbox is untouched or absent (`VANT_GATE_STRICT=0` restores the legacy advisory); Vant's operator entrypoints keep the one-advisory posture while the sandbox is untouched (same posture as `vant snapshot`/`vant clean`). An explicitly locked-down sandbox refuses with `CAPABILITY_NOT_ALLOWED`.
 - Tamper-evidence: `decompress()` verifies the latent seed and throws `ENTROPY_TAMPERED` on mismatch. It writes the output file before the check, so delete that file on refusal.
 - The `vant compress` command writes under the requested output directory (`models/latent` default). The `createAdaptivePatch` helper also writes `adaptive.vpatch` and a temporary `entropy-adaptive-*` directory in the current working directory.
 - Hash source: `lib/hash.js` (the one hash source).

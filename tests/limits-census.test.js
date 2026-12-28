@@ -81,7 +81,7 @@ const PARITY = [
         // timeout default earlier in the file (measured: it read 60000).
         re: /const maxBodyChars = \(\(\) => \{[\s\S]{0,400}?return ([\d\s*+]+);/, unit: 'chars' },
     { surface: 'network.response', file: 'lib/network.js',
-        re: /MAX_BODY_CHARS:\s*config\.get\('network\.maxBodyChars'\)\s*\|\|\s*([\d\s*+]+),/, unit: 'chars' },
+        re: /MAX_BODY_CHARS:\s*([\d\s*+]+),/, unit: 'chars' },
     { surface: 'stream.shard', file: 'lib/stream.js',
         re: /const STREAM_SHARD_LIMIT = ([\d\s*+]+);/, unit: 'chars' },
 ];

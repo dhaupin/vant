@@ -417,6 +417,13 @@ function cmdVerify(args) {
 
 // -------------------------------------------------------------------- main ---
 
+// Operator CLI: this script is an explicit entrypoint and needs read/write for
+// the bundle and audit ledger. Libraries keep the default-deny posture.
+try {
+    require(path.join(__dirname, '..', 'lib', 'sandbox')).defaultSandbox
+        .setCapabilities({ canRead: true, canWrite: true });
+} catch (e) { /* sandbox unavailable: the gate will report the real refusal */ }
+
 const parsed = parseArgs(process.argv.slice(2));
 const command = parsed._[0];
 try {

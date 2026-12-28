@@ -80,6 +80,10 @@ jobs:
     # runner's worst shuffle. The gates below are independent of the sweep
     # shards and run alongside them for free.
     timeout-minutes: 12
+    env:
+      # Legacy gate harnesses read config/audit state; strict default-deny receipts
+      # inside the suites spawn with VANT_GATE_STRICT unset and remain strict.
+      VANT_GATE_STRICT: '0'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -993,6 +997,8 @@ jobs:
 
       - name: Crashtest contract table (BASE grader vs the PR's code)
         working-directory: ${{ runner.temp }}/base
+        env:
+          VANT_GATE_STRICT: '0'
         run: node tests/ci-crashtest-gate.js --phase=a
 
       - name: Pack changes in this PR (job summary)

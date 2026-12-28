@@ -103,8 +103,13 @@ async function main() {
 
         const gaps = read('docs/security/known-gaps.md');
         report('known gaps match the closed rows',
-            gaps.includes('Untouched standalone library use') &&
-            gaps.includes('Default deny for the untouched standalone stub') &&
+            gaps.includes('Repository permissions are brain permissions') &&
+            gaps.includes('Encryption at rest is not required') &&
+            gaps.includes('Third-party code is trusted by version') &&
+            !gaps.includes('An unconfigured sandbox allows') &&
+            !gaps.includes('A model provenance is self-attested') &&
+            !gaps.includes('Untouched standalone library use') &&
+            !gaps.includes('Default deny for the untouched standalone stub') &&
             !gaps.includes('records 26 deferred') && !gaps.includes('reports one gap') &&
             !gaps.includes('VANT_TEST') && !gaps.includes('The boot network floor is permissive') &&
             !gaps.includes('Door auth lockout is not wired') && !gaps.includes('The build chain is reported'),

@@ -387,10 +387,12 @@ let cmd = (!args[0] || args[0] === '-h' || args[0] === '--help') ? 'help' : args
 // this rail and never touch the runtime, so they skip loading lib/vaf: its
 // require hydrates config, sandbox, brain and storage, ~40ms of a ~60ms
 // `vant --version`. `help <cmd>` hands off to bin/help.js, which runs its
-// own vaf check (and prints the one sandbox advisory) itself. Every other
-// verb is checked exactly as before.
-const _staticBuiltin = cmd === 'help' || cmd === 'version' || cmd === '--version' ||
-    cmd === '-v' || cmd === 'vant';
+// own vaf check (and prints the one sandbox advisory) itself. `init` also
+// skips this rail: it repairs the .env/encryption posture and must run
+// before any config/storage hydration, so a hydration refusal must not be
+// relabeled `Unknown command: init`. Every other verb is checked as before.
+const _staticBuiltin = cmd === 'help' || cmd === 'init' || cmd === 'version' ||
+    cmd === '--version' || cmd === '-v' || cmd === 'vant';
 if (cmd && !_staticBuiltin) {
     try {
         require('../lib/vaf').check(cmd, {type: "string", name: "cmd", maxLength: 20});

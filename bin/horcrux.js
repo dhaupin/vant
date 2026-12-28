@@ -191,8 +191,10 @@ function brainHasContent(dir) {
 
 async function run() {
     const path = require('path');
-    const REPO_ROOT = path.resolve(__dirname, '..');
-    const defaultPath = findDefaultHorcrux(REPO_ROOT);
+    // Brain and boot artifacts live in the CALLER'S project (cwd-anchored),
+    // not in the package checkout that contains this bin (lib/anchor.js).
+    const PROJECT_ROOT = path.resolve(process.cwd());
+    const defaultPath = findDefaultHorcrux(PROJECT_ROOT);
 
     // The defaultPath helper handles multibrain scanning below. Keeping
     // the variable so the inspect/restore branches stay readable.    
@@ -274,6 +276,15 @@ async function run() {
         }
         
     } else if (subcmd === 'restore') {
+        if (args[1] === '-h' || args[1] === '--help') {
+            console.log(`vant horcrux restore [path] [password]
+
+  path      stone to restore from (default: first discovered boot stone)
+  password  the decryption key; env VANT_BRAIN_PASSWORD or p_<password> in the filename
+
+Restores into the current project's models/ tree. -h/--help prints this text and exits 0.`);
+            process.exit(0);
+        }
         const horcruxPath = _pos(args)[1] || defaultPath;
         const positionalPw = _pos(args)[2];
 
@@ -339,7 +350,7 @@ terminal and no password is given, create refuses instead of waiting.`);
                 const name = resolveBrainName();
                 if (typeof name === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(name)) return name;
             } catch (e) { /* fall through */ }
-            const stack = readBrainStack(REPO_ROOT);
+            const stack = readBrainStack(PROJECT_ROOT);
             return stack[0] || 'vant';
         })();
         // (vant#716) THE MINT VERB IS NOT THE OVERWRITE VERB BY DEFAULT.
@@ -353,7 +364,7 @@ terminal and no password is given, create refuses instead of waiting.`);
         // PASSWORD, and `create --force <path>` ignore the path entirely.
         const positionals = args.slice(1).filter((a) => typeof a === 'string' && !a.startsWith('-'));
         const explicitPath = positionals[0] || null;
-        const outputPath = explicitPath || path.join(REPO_ROOT, 'models', 'public', currentBrain, 'boot', `${currentBrain}-horcrux.svg`);
+        const outputPath = explicitPath || path.join(PROJECT_ROOT, 'models', 'public', currentBrain, 'boot', `${currentBrain}-horcrux.svg`);
         const force = args.includes('--force') || args.includes('--overwrite');
 
         // (vant#765) A guessed brain is only acceptable when the guess cannot be
@@ -379,7 +390,7 @@ terminal and no password is given, create refuses instead of waiting.`);
                 const resolved = resolveBrainPath();
                 if (resolved && typeof resolved.path === 'string' && resolved.path) return resolved.path;
             } catch (e) { /* fall through to the default layout */ }
-            return path.join(REPO_ROOT, 'models', 'private', currentBrain);
+            return path.join(PROJECT_ROOT, 'models', 'private', currentBrain);
         })();
         let createVerdict;
         try {
@@ -671,7 +682,8 @@ terminal and no password is given, create refuses instead of waiting.`);
         const { safeWriteHorcrux } = require('../lib/horcrux-safe');
         console.log('Refreshing boot horcrux:', target);
 
-        await safeWriteHorcrux(path.relative(REPO_ROOT, target), {
+        await safeWriteHorcrux(path.relative(PROJECT_ROOT, target), {
+            anchorRoot: PROJECT_ROOT,
             label: 'horcrux',
             log: (m) => console.log(m.replace(/^ {3}/, '  ')),
             password,
