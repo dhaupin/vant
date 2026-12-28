@@ -10,6 +10,14 @@
       "title": "product links everywhere and typed relay edge errors",
       "sections": [
         {
+          "name": "Round 403: red-team CLI fixes - --ttl must be positive, locate errors exit 1 (T1215-VANT-K7M2Q)",
+          "items": [
+            "`vant learn` and `vant remember` parsed `--ttl` with `parseInt` and treated 0 as absent. `--ttl abc` silently stored the default 7-day TTL as success, `--ttl 0` did the same, and `--ttl -5` stored the document with TTL -5ms and no expiry refused recall. `--ttl` now needs a positive whole number of milliseconds; any other value or a missing value exits 2 before a write.",
+            "`vant locate <bad barcode>` and `vant locate <missing barcode>` printed an error object and exited 0, so scripts and `&&` chains read a failed lookup as success. Both now print the error on stderr and exit 1; a real hit still prints the data and exits 0.",
+            "Red-team probes also confirmed silent key collision in memory naming (`st:key` vs `st*key`, `red/key` vs `red?key` both map to one storage path); tracked open because the fix touches the shared storage sanitizer."
+          ]
+        },
+        {
           "name": "Round 402: wave v14 fixes the documented CLI, path and script bugs (T1209-VANT-5MHTS through T1214-VANT-71W4M)",
           "items": [
             "Config, init, repos and snapshot (`T1209-VANT-5MHTS`): `vant init` dispatches before VAF/config hydration so `--encrypt-existing` and `--reanchor-audit-head --json` work after encryption is enabled; `vant config set` rejects invalid booleans and persists valid ones (including `storage.autoSync`), which lets `vant repos --pull` honor the opt-in; `vant snapshot` anchors content, git context, output containment and sidecars at the caller project instead of the package checkout.",
