@@ -11,6 +11,7 @@
  *   vant memory address <data>        # Store at geometric address
  *   vant memory locate <barcode>      # Locate by barcode
  *   vant memory resolve <key>         # List a conflict, or keep one side
+ *   vant memory recover [--json]      # Recover interrupted checked learn writes
  *   vant memory list                  # Show stats
  *   vant memory clear                 # Clear all
  */
@@ -36,6 +37,8 @@ USAGE:
   vant memory resolve <key>         List both sides of a conflict
   vant memory resolve <key> --keep current|attempted|merged [--value <json>]
                                     Resolve a refused write (recorded in the audit chain)
+  vant memory recover [--json]      Recover checked learn writes interrupted by process death
+                                    (completes when the document landed, rolls the revision back otherwise)
   vant memory provenance <id|key>   Show where a row came from (source, trust, session)
   vant memory distrust <pattern> [--by <who>]  Quarantine rows by source (glob, * allowed)
   vant memory list                  Show stats
@@ -116,6 +119,35 @@ function printSide(label, side) {
     const when = side.storedAt ? new Date(Number(side.storedAt)).toISOString() : 'unknown time';
     console.log(`${label}: rev ${side.rev}${side.legacy ? ' (pre-revision row)' : ''}, written ${when}`);
     console.log(`  value: ${JSON.stringify(side.value)}`);
+}
+
+/**
+ * (T1192-VANT-0Q2WS) `vant memory recover [--json]` - heal checked learn()
+ * writes interrupted between the revision reservation and the document write.
+ * Exit 0 when no recovery errors were reported, 1 on errors, 2 on usage.
+ */
+async function recoverCmd(mem) {
+    const extra = args.slice(1).filter((a) => a !== '--json');
+    const badFlag = extra.find((a) => String(a).startsWith('-'));
+    if (badFlag || extra.length > 0) {
+        console.error('Usage: vant memory recover [--json]');
+        process.exit(2);
+    }
+    if (typeof mem.recover !== 'function') {
+        console.error('memory recover is unavailable');
+        process.exit(1);
+    }
+    const report = await mem.recover();
+    if (args.includes('--json')) {
+        console.log(JSON.stringify(report));
+    } else {
+        console.log(`Recovered checked learn writes: scanned ${report.scanned}, completed ${report.completed}, rolled back ${report.rolledBack}, skipped ${report.skipped}, errors ${report.errors.length}`);
+        for (const e of report.entries || []) {
+            if (e.action === 'error') console.log(`  ERROR ${e.key || e.intent}: ${e.error}`);
+            else console.log(`  ${e.action}${e.key ? ' ' + e.key : ''}${e.rev !== null && e.rev !== undefined ? ' rev ' + e.rev : ''}${e.reason ? ' (' + e.reason + ')' : ''}`);
+        }
+    }
+    process.exit(report.errors && report.errors.length > 0 ? 1 : 0);
 }
 
 /**
@@ -299,6 +331,11 @@ async function main() {
         // (vant#627) List a conflict's two sides, or keep one (audited)
         case 'resolve':
             await resolveCmd(mem);
+            break;
+
+        // (T1192-VANT-0Q2WS) Recover interrupted checked learn writes
+        case 'recover':
+            await recoverCmd(mem);
             break;
 
         // (vant#582) Where a row came from.

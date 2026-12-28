@@ -1,0 +1,21 @@
+{
+  "signed": {
+    "_type": "targets",
+    "version": 1,
+    "expires": "2035-01-01T00:00:00Z",
+    "targets": {
+      "fixture-new-dep-1.2.3.tgz": {
+        "length": 128,
+        "hashes": {
+          "sha256": "61fb3395080eff0310a03e62463bd5aedafecb140fe9e1b02016432ea6146c1e"
+        }
+      }
+    }
+  },
+  "signatures": [
+    {
+      "keyid": "82e9ddbea0afa491fe6088ed87ec3564bd0ec47c07aa1102e07bb40e154a4b66",
+      "sig": "20ae07a8ecfe2d22f843c5950d69b431b14c3f9a24d3b152b28c9e673964bf4d30ce70ffa314c721dd7147c8f01dd3f166e2cec1bc490811c9ba6f7b3ff8f203"
+    }
+  ]
+}

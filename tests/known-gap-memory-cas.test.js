@@ -28,6 +28,15 @@
  * prior read. Without the lock both children read rev 1 and both succeed;
  * with it one waits, reads rev 2 and gets E_MEMORY_CONFLICT. The failed-write
  * pin fails on the pre-lock learn() because the reserved rev stayed at 1.
+ *
+ * (T1192-VANT-0Q2WS) CRASH RECOVERY pins M7-M12: a checked learn() write
+ * persists a write-ahead intent before reserving the revision. A child that
+ * exits after the reservation but before the document write leaves the
+ * revision one ahead of the document; memory.recover() (and the next checked
+ * write for the key) rolls it back. A child that exits after the document
+ * write but before clearing the intent recovers forward. Corrupt intents are
+ * reported without stopping other rows; a live lock is skipped; CLI exit
+ * codes and unchecked-write silence are pinned.
  */
 
 const assert = require('assert');
@@ -149,6 +158,73 @@ function learnRaceScript(key, expectedRev) {
     ].join('\n');
 }
 
+// (T1192-VANT-0Q2WS) Intent helpers for the crash-recovery pins.
+function learnPathParts(key) {
+    const parts = key.split('/');
+    return { category: parts[0] || 'learnings', fileKey: parts.slice(1).join('/') || 'default.md' };
+}
+function revStoreKeyFor(key) {
+    const { category, fileKey } = learnPathParts(key);
+    return 'learn-rev.' + hash.sha256(category + '/' + fileKey).slice(0, 32);
+}
+function intentStoreKeyFor(key) {
+    const { category, fileKey } = learnPathParts(key);
+    return 'learn-intent.' + hash.sha256(category + '/' + fileKey).slice(0, 32);
+}
+async function diskIntent(key) {
+    const row = await brain.load('state/' + intentStoreKeyFor(key) + '.json', { fresh: true });
+    if (!row) return null;
+    const raw = (row && typeof row === 'object' && typeof row.content === 'string') ? row.content : row;
+    return typeof raw === 'string' ? JSON.parse(raw) : raw;
+}
+/**
+ * Spawn a child that dies inside a checked learn() write: mode 'before-doc'
+ * exits after the revision reservation but before brain.write lands the
+ * document; mode 'after-doc' writes the document then exits before the intent
+ * is cleared.
+ */
+function crashLearnScript(key, content, expectedRev, mode) {
+    const { category, fileKey } = learnPathParts(key);
+    const lines = [
+        '(async () => {',
+        '  const ROOT = ' + JSON.stringify(ROOT) + ';',
+        '  const brain = require(ROOT + "/lib/brain");',
+        '  const origWrite = brain.write;',
+        '  brain.write = async (category, fileKey, ...rest) => {',
+        '    const isDoc = category === ' + JSON.stringify(category) + ' && fileKey === ' + JSON.stringify(fileKey) + ';'
+    ];
+    if (mode === 'before-doc') {
+        lines.push('    if (isDoc) process.exit(99);');
+        lines.push('    return origWrite(category, fileKey, ...rest);');
+    } else {
+        lines.push('    const out = await origWrite(category, fileKey, ...rest);');
+        lines.push('    if (isDoc) process.exit(98);');
+        lines.push('    return out;');
+    }
+    lines.push(
+        '  };',
+        '  const m = require(ROOT + "/lib/memory").memory;',
+        '  await m.learn(' + JSON.stringify(key) + ', ' + JSON.stringify(content) + ', { ttl: 600000, expectRev: ' + expectedRev + ' });',
+        '  process.exit(0);',
+        '})().catch((e) => { console.error("CHILD-FAIL:" + ((e && e.stack) || e)); process.exit(1); });'
+    );
+    return lines.join('\n');
+}
+
+async function runCrash(script, expectedExitCode) {
+    try {
+        await spawnCollect(process.execPath, ['-e', script], {
+            cwd: ROOT, env: process.env, timeoutMs: 30000, label: 'memory-cas-crash'
+        });
+    } catch (e) {
+        assert(!e.timedOut, 'crash child timed out');
+        assert.strictEqual(e.code, expectedExitCode,
+            'crash child exited ' + e.code + ' (signal ' + e.signal + '), expected ' + expectedExitCode + ': ' + e.stderr);
+        return;
+    }
+    assert.fail('crash child exited 0 unexpectedly');
+}
+
 (async () => {
     console.log('\nMEMORY CHECKED-WRITE LOCKS (T1187-VANT-SQ1MC)\n');
 
@@ -259,6 +335,142 @@ function learnRaceScript(key, expectedRev) {
         const resolved = await m.resolveConflict(key, { keep: 'current', resolvedBy: 'pin-operator' });
         assert(resolved && resolved.rev === 2, 'resolveConflict did not take rev 2: ' + JSON.stringify(resolved));
         assertNoLocks('resolveConflict');
+    });
+
+    await pin('M7 process death after reservation and before the document write rolls back via recover()', async () => {
+        const m = new memoryMod.Memory();
+        await m._ready;
+        const key = 'kgcas-crash/doc-' + stamp();
+        await m.learn(key, 'v1-seed', { ttl: 600000, expectRev: 0 });
+        await runCrash(crashLearnScript(key, 'v2-crash', 1, 'before-doc'), 99);
+        // Residue: the reservation landed (rev 2) while the document is still v1.
+        const before = await m.learnRev(key);
+        assert.strictEqual(before.rev, 2, 'expected reserved rev 2 after crash, got ' + JSON.stringify(before));
+        assert.strictEqual(await diskDoc(key), 'v1-seed', 'document must still be the prior bytes after pre-doc crash');
+        const intentBefore = await diskIntent(key);
+        assert(intentBefore && intentBefore.schema === 'vant.memory-cas-intent/1' && intentBefore.newRev === 2,
+            'write-ahead intent not persisted before the reservation: ' + JSON.stringify(intentBefore));
+        const report = await m.recover();
+        assert(report.scanned >= 1 && report.rolledBack >= 1 && report.errors.length === 0,
+            'recover did not roll back the interrupted write: ' + JSON.stringify(report));
+        const after = await m.learnRev(key);
+        assert(after.rev === 1 && after.legacy !== true,
+            'revision was not rolled back to 1: ' + JSON.stringify(after));
+        assert.strictEqual(await diskDoc(key), 'v1-seed', 'rollback must not change the prior document');
+        const intentAfter = await diskIntent(key);
+        assert(intentAfter && intentAfter.cleared === true, 'intent was not cleared after recovery: ' + JSON.stringify(intentAfter));
+        assertNoLocks('crash rollback');
+        const retried = await m.learn(key, 'v2-ok', { ttl: 600000, expectRev: 1 });
+        assert(retried && retried.rev === 2, 'retry after recovery did not land at rev 2: ' + JSON.stringify(retried));
+        assert.strictEqual(await diskDoc(key), 'v2-ok');
+        const clean = await m.recover();
+        assert.strictEqual(clean.scanned, 0, 'cleared intent was scanned again: ' + JSON.stringify(clean));
+    });
+
+    await pin('M8 process death after the document write and before intent clear recovers forward', async () => {
+        const m = new memoryMod.Memory();
+        await m._ready;
+        const key = 'kgcas-crash/doc-fwd-' + stamp();
+        await m.learn(key, 'v1-seed', { ttl: 600000, expectRev: 0 });
+        await runCrash(crashLearnScript(key, 'v2-crash-after', 1, 'after-doc'), 98);
+        assert.strictEqual(await diskDoc(key), 'v2-crash-after', 'document bytes should have landed before the crash');
+        const before = await m.learnRev(key);
+        assert.strictEqual(before.rev, 2, 'expected reserved rev 2 after post-doc crash, got ' + JSON.stringify(before));
+        const intentBefore = await diskIntent(key);
+        assert(intentBefore && intentBefore.cleared !== true, 'intent should still be pending: ' + JSON.stringify(intentBefore));
+        const report = await m.recover();
+        assert(report.scanned >= 1 && report.completed >= 1 && report.rolledBack === 0 && report.errors.length === 0,
+            'recover did not complete the forward write: ' + JSON.stringify(report));
+        const after = await m.learnRev(key);
+        assert.strictEqual(after.rev, 2, 'forward recovery must keep rev 2: ' + JSON.stringify(after));
+        assert.strictEqual(await diskDoc(key), 'v2-crash-after');
+        const intentAfter = await diskIntent(key);
+        assert(intentAfter && intentAfter.cleared === true, 'intent was not cleared after forward recovery: ' + JSON.stringify(intentAfter));
+        assertNoLocks('crash forward');
+        const next = await m.learn(key, 'v3-ok', { ttl: 600000, expectRev: 2 });
+        assert(next && next.rev === 3, 'next checked write after forward recovery failed: ' + JSON.stringify(next));
+    });
+
+    await pin('M9 the next checked learn() heals its own crash residue automatically', async () => {
+        const m = new memoryMod.Memory();
+        await m._ready;
+        const key = 'kgcas-crash/doc-auto-' + stamp();
+        await m.learn(key, 'v1-seed', { ttl: 600000, expectRev: 0 });
+        await runCrash(crashLearnScript(key, 'v2-crash', 1, 'before-doc'), 99);
+        assert.strictEqual((await m.learnRev(key)).rev, 2, 'residue not present before automatic heal');
+        const wrote = await m.learn(key, 'v2-auto', { ttl: 600000, expectRev: 1 });
+        assert(wrote && wrote.rev === 2, 'automatic heal + checked write did not land at rev 2: ' + JSON.stringify(wrote));
+        assert.strictEqual(await diskDoc(key), 'v2-auto');
+        const intent = await diskIntent(key);
+        assert(intent && intent.cleared === true, 'intent not cleared after automatic heal: ' + JSON.stringify(intent));
+        assertNoLocks('automatic heal');
+    });
+
+    await pin('M10 a corrupt intent is reported without stopping recovery of other rows', async () => {
+        const m = new memoryMod.Memory();
+        await m._ready;
+        const goodKey = 'kgcas-crash/doc-good-' + stamp();
+        await m.learn(goodKey, 'v1-seed', { ttl: 600000, expectRev: 0 });
+        await runCrash(crashLearnScript(goodKey, 'v2-crash', 1, 'before-doc'), 99);
+        const corruptKey = 'kgcas-crash/doc-corrupt-' + stamp();
+        const corruptStore = intentStoreKeyFor(corruptKey);
+        await brain.write('state', corruptStore + '.json', '{not valid json');
+        const report = await m.recover();
+        assert(report.errors.some((e) => e.intent === corruptStore), 'corrupt intent not reported: ' + JSON.stringify(report));
+        assert(report.rolledBack >= 1, 'valid intent was not recovered beside the corrupt one: ' + JSON.stringify(report));
+        const goodAfter = await m.learnRev(goodKey);
+        assert.strictEqual(goodAfter.rev, 1, 'valid key was not rolled back: ' + JSON.stringify(goodAfter));
+        // Clear the corrupt row so later pins see a clean brain (the scratch brain is removed on exit).
+        await brain.write('state', corruptStore + '.json', JSON.stringify({ schema: 'vant.memory-cas-intent/1', cleared: true }));
+    });
+
+    await pin('M11 vant memory recover --json runs recovery and refuses unknown flags (exit 2)', async () => {
+        const m = new memoryMod.Memory();
+        await m._ready;
+        const key = 'kgcas-crash/doc-cli-' + stamp();
+        await m.learn(key, 'v1-seed', { ttl: 600000, expectRev: 0 });
+        await runCrash(crashLearnScript(key, 'v2-crash', 1, 'before-doc'), 99);
+        const out = await spawnCollect(process.execPath, [path.join(ROOT, 'bin', 'memory.js'), 'recover', '--json'], {
+            cwd: ROOT, env: process.env, timeoutMs: 30000, label: 'memory-recover-cli'
+        });
+        const parsed = JSON.parse(String(out.stdout || '').trim().split('\n').pop());
+        assert(parsed.rolledBack >= 1 && parsed.errors.length === 0,
+            'CLI recover did not roll back the crash residue: ' + JSON.stringify(parsed));
+        assert.strictEqual((await m.learnRev(key)).rev, 1, 'CLI recover did not restore rev 1');
+        let usageErr = null;
+        try {
+            await spawnCollect(process.execPath, [path.join(ROOT, 'bin', 'memory.js'), 'recover', '--bogus'], {
+                cwd: ROOT, env: process.env, timeoutMs: 30000, label: 'memory-recover-bad-flag'
+            });
+        } catch (e) { usageErr = e; }
+        assert(usageErr && usageErr.code === 2, 'unknown recover flag did not exit 2: ' + (usageErr && usageErr.code));
+    });
+
+    await pin('M12 recover skips a key whose live checked-write lock is held; unchecked learn leaves no intent', async () => {
+        const m = new memoryMod.Memory();
+        await m._ready;
+        const key = 'kgcas-crash/doc-locked-' + stamp();
+        await m.learn(key, 'v1-seed', { ttl: 600000, expectRev: 0 });
+        await runCrash(crashLearnScript(key, 'v2-crash', 1, 'before-doc'), 99);
+        const lockPath = lock.pathFor('memory-cas', hash.sha256(revStoreKeyFor(key)).slice(0, 32), { brain: m._getBrainName() });
+        let releaseHolder = null;
+        const holder = lock.withLock(lockPath, () => new Promise((resolve) => { releaseHolder = resolve; }), {
+            staleMs: 10000, graceMs: 2000, waitMs: 0, failMode: 'closed', body: { token: 'pin-holder' }
+        });
+        await new Promise((r) => setTimeout(r, 30));
+        const skipped = await m.recover();
+        assert(skipped.skipped >= 1 && skipped.rolledBack === 0 && skipped.errors.length === 0,
+            'live lock was not skipped: ' + JSON.stringify(skipped));
+        assert.strictEqual((await m.learnRev(key)).rev, 2, 'skipped recovery must not change the row');
+        releaseHolder();
+        await holder;
+        const healed = await m.recover();
+        assert(healed.rolledBack >= 1 && healed.errors.length === 0, 'recover after lock release failed: ' + JSON.stringify(healed));
+        assert.strictEqual((await m.learnRev(key)).rev, 1);
+        const uncheckedKey = 'kgcas-crash/doc-unchecked-' + stamp();
+        await m.learn(uncheckedKey, 'no-cas');
+        assert.strictEqual(await diskIntent(uncheckedKey), null, 'unchecked learn must not create an intent row');
+        assertNoLocks('live lock skip and unchecked');
     });
 
     console.log('\n=== memory checked-write locks: ' + passed + ' passed, ' + failed + ' failed ===');

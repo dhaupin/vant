@@ -30,6 +30,8 @@
  *   R8  pure: loadTrustRoots refuses previous-alone/empty/malformed/conflicting-key rollover inputs
  *   T1  pure: TUF root metadata verifies a threshold of distinct Ed25519 signatures and fails closed
  *   T2  pure: TUF staged rollover requires previous threshold/expiry, forward version and old+new signatures
+ *   T3  pure: TUF update metadata shapes, role thresholds, chain/state parsing and state writes fail closed
+ *   T4  CLI: TUF timestamp/snapshot/targets chain verifies, persisted state floor blocks rollback, tamper/expiry/input faults fail
  *   A1  CLI: --require-new --manifest passes a post-baseline row with a current review
  *   A2  CLI: overdue review fails with --now; missing metadata fails
  *   A3  CLI: live --require-new and the default census pass with 0 new deps
@@ -179,6 +181,11 @@ const TUF_ROOT_FIXTURE_PATH = path.join(ROOT, 'tests', 'fixtures', 'depstruct-tu
 const TUF_ROOT_FIXTURE = JSON.parse(fs.readFileSync(TUF_ROOT_FIXTURE_PATH, 'utf8'));
 const NEXT_TUF_ROOT_PATH = path.join(ROOT, 'tests', 'fixtures', 'depstruct-tuf-root-next.json');
 const NEXT_TUF_ROOT = JSON.parse(fs.readFileSync(NEXT_TUF_ROOT_PATH, 'utf8'));
+const UPDATE_TUF_ROOT_PATH = path.join(ROOT, 'tests', 'fixtures', 'depstruct-tuf-root-update.json');
+const UPDATE_TUF_ROOT = JSON.parse(fs.readFileSync(UPDATE_TUF_ROOT_PATH, 'utf8'));
+const TUF_TIMESTAMP_PATH = path.join(ROOT, 'tests', 'fixtures', 'depstruct-tuf-timestamp.json');
+const TUF_SNAPSHOT_PATH = path.join(ROOT, 'tests', 'fixtures', 'depstruct-tuf-snapshot.json');
+const TUF_TARGETS_PATH = path.join(ROOT, 'tests', 'fixtures', 'depstruct-tuf-targets.json');
 const TUF_NOW = Date.parse('2026-12-28T00:00:00Z');
 const CHAIN_FIXTURE = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'depstruct-chain.json'), 'utf8'));
 const CHAIN_LEAF_KEY_PEM = '-----BEGIN EC PRIVATE KEY-----\nMHcCAQEEIDZ+lgUSx//5P8qUF/kLSlxJ2DOXOKDdguLgzhvzKWgfoAoGCCqGSM49\nAwEHoUQDQgAEYaYI7CQ19oyEFVgVtu9x6+yXRVBXBcZpN9sz0Bd/1B7cHaLp2oUN\nPYPYgsHR13rXyo7GW6D7vpjZ6MjaYr0ecA==\n-----END EC PRIVATE KEY-----\n';
@@ -405,6 +412,21 @@ function writeTempTufRoot(content) {
     const file = path.join(dir, 'tuf-root.json');
     fs.writeFileSync(file, typeof content === 'string' ? content : JSON.stringify(content));
     return file;
+}
+function writeTempTufFile(name, content) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-dep-tuf-update-'));
+    const file = path.join(dir, name);
+    fs.writeFileSync(file, typeof content === 'string' ? content : JSON.stringify(content));
+    return file;
+}
+function tufUpdateEnv(rootPath, extra = {}) {
+    return {
+        VANT_DEPSTRUCT_TUF_ROOT: rootPath,
+        VANT_DEPSTRUCT_TUF_TIMESTAMP: TUF_TIMESTAMP_PATH,
+        VANT_DEPSTRUCT_TUF_SNAPSHOT: TUF_SNAPSHOT_PATH,
+        VANT_DEPSTRUCT_TUF_TARGETS: TUF_TARGETS_PATH,
+        ...extra,
+    };
 }
 
 const REG_KEYID = 'SHA256:fixture-reg';
@@ -981,6 +1003,188 @@ async function main() {
         const conflictObj = JSON.parse(JSON.stringify(nextObj));
         conflictObj.signed.keys.k1 = tufKeyEntry(k3.hex);
         assert.throws(() => depstruct.loadTufRoots({ VANT_DEPSTRUCT_TUF_ROOT: writeTempTufRoot(conflictObj), VANT_DEPSTRUCT_TUF_ROOT_PREVIOUS: prevFile }), /conflicting public keys/);
+    });
+
+    pin('T3 TUF update metadata shapes, role thresholds, chain/state parsing and state writes fail closed', () => {
+        // Root fixture with timestamp/snapshot/targets roles loads and every metadata parses.
+        const root = depstruct.loadTufRoot(UPDATE_TUF_ROOT_PATH);
+        assert.deepStrictEqual(root.roles.timestamp, { keyids: UPDATE_TUF_ROOT.signed.roles.timestamp.keyids, threshold: 1 });
+        const timestamp = depstruct.loadTufMetadata(TUF_TIMESTAMP_PATH, depstruct.DEPSTRUCT_TUF_TIMESTAMP_ENV, 'timestamp');
+        const snapshot = depstruct.loadTufMetadata(TUF_SNAPSHOT_PATH, depstruct.DEPSTRUCT_TUF_SNAPSHOT_ENV, 'snapshot');
+        const targets = depstruct.loadTufMetadata(TUF_TARGETS_PATH, depstruct.DEPSTRUCT_TUF_TARGETS_ENV, 'targets');
+        assert.strictEqual(timestamp.metadata.meta['snapshot.json'].version, 1);
+        assert.strictEqual(snapshot.metadata.meta['targets.json'].version, 1);
+        assert.strictEqual(targets.metadata.version, 1);
+        const pins = depstruct.loadTufPins(tufUpdateEnv(UPDATE_TUF_ROOT_PATH));
+        const ok = depstruct.verifyTufPins(pins, { nowMs: TUF_NOW });
+        assert.strictEqual(ok.ok, true);
+        assert.deepStrictEqual(ok.findings, []);
+        assert.deepStrictEqual(ok.verifiedVersions, { root: 1, timestamp: 1, snapshot: 1, targets: 1 });
+        assert.match(depstruct.tufSummaryText(pins, ok), /local TUF timestamp\/snapshot\/targets metadata \+ hash\/length chain verified/);
+
+        // Persisted floor refuses a lower presented version (equal passes).
+        const floorPins = { ...pins, state: { schema: depstruct.TUF_STATE_SCHEMA, versions: { root: 1, timestamp: 2 } } };
+        const rollback = depstruct.verifyTufPins(floorPins, { nowMs: TUF_NOW });
+        assert.strictEqual(rollback.ok, false);
+        assert.ok(rollback.findings.some((f) => f.id === 'provenance:tuf-rollback' && /timestamp v1 is below persisted state floor v2/.test(f.message)));
+        assert.strictEqual(depstruct.verifyTufPins({ ...pins, state: { schema: depstruct.TUF_STATE_SCHEMA, versions: { root: 1, timestamp: 1 } } }, { nowMs: TUF_NOW }).ok, true);
+
+        // Root role parsing strictness for the update roles.
+        const k = tufKey(0x81);
+        const baseRoot = makeTufRoot({ keys: { k1: tufKeyEntry(k.hex) }, keyids: ['k1'], threshold: 1, signers: [{ keyid: 'k1', priv: k.priv }] });
+        assert.throws(() => depstruct.parseTufRoot({ ...baseRoot, signed: { ...baseRoot.signed, roles: { ...baseRoot.signed.roles, timestamp: { keyids: ['k1'], threshold: 0 } } } }), /threshold/);
+        assert.throws(() => depstruct.parseTufRoot({ ...baseRoot, signed: { ...baseRoot.signed, roles: { ...baseRoot.signed.roles, snapshot: { keyids: ['missing'], threshold: 1 } } } }), /unknown keyid/);
+        assert.throws(() => depstruct.parseTufRoot({ ...baseRoot, signed: { ...baseRoot.signed, roles: { ...baseRoot.signed.roles, targets: { keyids: ['k1', 'k1'], threshold: 1 } } } }), /duplicate keyid/);
+        assert.strictEqual(depstruct.parseTufRoot(TUF_ROOT_FIXTURE).roles.timestamp, undefined);
+
+        // Metadata shapes fail closed (input fault, exit 2).
+        const tsObj = JSON.parse(fs.readFileSync(TUF_TIMESTAMP_PATH, 'utf8'));
+        const snapObj = JSON.parse(fs.readFileSync(TUF_SNAPSHOT_PATH, 'utf8'));
+        const badMeta = [
+            [null, 'timestamp'], [{}, 'timestamp'],
+            [{ signed: {}, signatures: [] }, 'timestamp'],
+            [{ ...tsObj, signed: { ...tsObj.signed, _type: 'snapshot' } }, 'timestamp'],
+            [{ ...tsObj, signed: { ...tsObj.signed, version: 0 } }, 'timestamp'],
+            [{ ...tsObj, signed: { ...tsObj.signed, expires: 'tomorrow' } }, 'timestamp'],
+            [{ ...tsObj, signed: { ...tsObj.signed, meta: {} } }, 'timestamp'],
+            [{ ...tsObj, signed: { ...tsObj.signed, meta: { 'snapshot.json': { ...tsObj.signed.meta['snapshot.json'], hashes: { sha256: 'zz' } } } } }, 'timestamp'],
+            [{ ...tsObj, signed: { ...tsObj.signed, meta: { 'snapshot.json': { ...tsObj.signed.meta['snapshot.json'], length: -1 } } } }, 'timestamp'],
+            [{ ...snapObj, signed: { ...snapObj.signed, meta: { 'targets.json': { ...snapObj.signed.meta['targets.json'], version: 0 } } } }, 'snapshot'],
+            [{ signed: { _type: 'targets', version: 1, expires: '2035-01-01T00:00:00Z', targets: [] }, signatures: [] }, 'targets'],
+            [{ signed: { _type: 'targets', version: 1, expires: '2035-01-01T00:00:00Z', targets: { a: { length: -1 } } }, signatures: [] }, 'targets'],
+            [{ ...tsObj, signatures: [{ keyid: 'kt' }] }, 'timestamp'],
+        ];
+        for (const [obj, type] of badMeta) {
+            assert.throws(() => depstruct.parseTufMetadata(obj, type, 'fixture'), /TUF|fixture|signed|meta|signature|targets|expires|version|length|hash|keyid/i);
+        }
+        assert.throws(() => depstruct.parseTufMetadata(tsObj, 'root', 'fixture'), /timestamp, snapshot or targets/);
+
+        // State shapes fail closed and writes merge versions atomically/idempotently.
+        const badState = [
+            null, {}, { schema: 'other/1', versions: {} },
+            { schema: depstruct.TUF_STATE_SCHEMA, versions: [] },
+            { schema: depstruct.TUF_STATE_SCHEMA, versions: { root: 0 } },
+            { schema: depstruct.TUF_STATE_SCHEMA, versions: { root: 1, nope: 1 } },
+            { schema: depstruct.TUF_STATE_SCHEMA, versions: { root: 1 }, updatedAt: 'yesterday' },
+        ];
+        for (const bad of badState) assert.throws(() => depstruct.parseTufState(bad), /TUF|state|schema|versions|role|positive|updatedAt/i);
+        const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-dep-tuf-state-'));
+        const stateFile = path.join(stateDir, 'nested', 'tuf-state.json');
+        const first = depstruct.writeTufState(stateFile, { root: 1, timestamp: 1 }, null);
+        assert.strictEqual(first.written, true);
+        const saved = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+        assert.strictEqual(saved.schema, depstruct.TUF_STATE_SCHEMA);
+        assert.deepStrictEqual(saved.versions, { root: 1, timestamp: 1 });
+        const same = depstruct.writeTufState(stateFile, { root: 1, timestamp: 1 }, depstruct.parseTufState(saved));
+        assert.strictEqual(same.written, false);
+        const bumped = depstruct.writeTufState(stateFile, { root: 2, snapshot: 3 }, depstruct.parseTufState(saved));
+        assert.strictEqual(bumped.written, true);
+        assert.deepStrictEqual(JSON.parse(fs.readFileSync(stateFile, 'utf8')).versions, { root: 2, timestamp: 1, snapshot: 3 });
+        assert.strictEqual(fs.readdirSync(path.dirname(stateFile)).filter((n) => n.includes('.tmp-')).length, 0);
+    });
+
+    await pinAsync('T4 TUF timestamp/snapshot/targets chain verifies, persisted state floor blocks rollback, tamper/expiry/input faults fail', async () => {
+        const dead = 'http://127.0.0.1:1';
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-dep-tuf-cli-'));
+        const stateFile = path.join(dir, 'tuf-state.json');
+        const env = tufUpdateEnv(UPDATE_TUF_ROOT_PATH, { VANT_DEPSTRUCT_REGISTRY: dead, VANT_DEPSTRUCT_TUF_STATE: stateFile });
+        const pass = await runAsync(ROOT, ['--provenance-check', '--json'], env);
+        assert.strictEqual(pass.status, 0, pass.text);
+        assert.match(pass.json._census.legend, /TUF root metadata threshold verified \+ local TUF timestamp\/snapshot\/targets metadata \+ hash\/length chain verified/);
+        assert.match(pass.json._census.legend, /remote TUF network fetch/);
+        const state1 = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+        assert.strictEqual(state1.schema, depstruct.TUF_STATE_SCHEMA);
+        assert.deepStrictEqual(state1.versions, { root: 1, timestamp: 1, snapshot: 1, targets: 1 });
+        const human = await runAsync(ROOT, ['--provenance-check'], env);
+        assert.strictEqual(human.status, 0, human.text);
+        assert.match(human.text, /local TUF timestamp\/snapshot\/targets metadata \+ hash\/length chain verified \+ persisted TUF version state floor enforced/);
+
+        // Idempotent equal-version rerun leaves the state file unchanged (no rewrite).
+        await new Promise((resolve) => setTimeout(resolve, 25));
+        const before = fs.readFileSync(stateFile, 'utf8');
+        const rerun = await runAsync(ROOT, ['--provenance-check', '--json'], env);
+        assert.strictEqual(rerun.status, 0, rerun.text);
+        assert.strictEqual(fs.readFileSync(stateFile, 'utf8'), before);
+
+        // Persisted floor refuses a lower presented version and is not overwritten.
+        const floorFile = path.join(dir, 'floor.json');
+        fs.writeFileSync(floorFile, JSON.stringify({ schema: depstruct.TUF_STATE_SCHEMA, versions: { root: 1, timestamp: 2, snapshot: 1, targets: 1 } }));
+        const floorEnv = { ...env, VANT_DEPSTRUCT_TUF_STATE: floorFile };
+        const rollback = await runAsync(ROOT, ['--provenance-check', '--json'], floorEnv);
+        assert.strictEqual(rollback.status, 1, rollback.text);
+        assert.ok(rollback.json.findings.some((f) => f.id === 'provenance:tuf-rollback' && /timestamp v1 is below persisted state floor v2/.test(f.message)), rollback.text);
+        assert.deepStrictEqual(JSON.parse(fs.readFileSync(floorFile, 'utf8')).versions, { root: 1, timestamp: 2, snapshot: 1, targets: 1 });
+
+        // Root-only pin still enforces/updates the persisted root floor and keeps other roles.
+        const rootFloorFile = path.join(dir, 'root-floor.json');
+        fs.writeFileSync(rootFloorFile, JSON.stringify({ schema: depstruct.TUF_STATE_SCHEMA, versions: { root: 1, snapshot: 5 } }));
+        const rootOnly = await runAsync(ROOT, ['--provenance-check', '--json'], { VANT_DEPSTRUCT_REGISTRY: dead, VANT_DEPSTRUCT_TUF_ROOT: UPDATE_TUF_ROOT_PATH, VANT_DEPSTRUCT_TUF_STATE: rootFloorFile });
+        assert.strictEqual(rootOnly.status, 0, rootOnly.text);
+        assert.deepStrictEqual(JSON.parse(fs.readFileSync(rootFloorFile, 'utf8')).versions, { root: 1, snapshot: 5 });
+        fs.writeFileSync(rootFloorFile, JSON.stringify({ schema: depstruct.TUF_STATE_SCHEMA, versions: { root: 2 } }));
+        const rootRollback = await runAsync(ROOT, ['--provenance-check', '--json'], { VANT_DEPSTRUCT_REGISTRY: dead, VANT_DEPSTRUCT_TUF_ROOT: UPDATE_TUF_ROOT_PATH, VANT_DEPSTRUCT_TUF_STATE: rootFloorFile });
+        assert.strictEqual(rootRollback.status, 1, rootRollback.text);
+        assert.ok(rootRollback.json.findings.some((f) => f.id === 'provenance:tuf-rollback' && /root v1 is below persisted state floor v2/.test(f.message)), rootRollback.text);
+
+        // Tampered signature fails verification and never writes state.
+        const tsObj = JSON.parse(fs.readFileSync(TUF_TIMESTAMP_PATH, 'utf8'));
+        const badSig = JSON.parse(JSON.stringify(tsObj));
+        badSig.signatures[0].sig = (badSig.signatures[0].sig[0] === 'a' ? 'b' : 'a') + badSig.signatures[0].sig.slice(1);
+        const tamperedState = path.join(dir, 'no-state-tamper.json');
+        const tamperedEnv = tufUpdateEnv(UPDATE_TUF_ROOT_PATH, {
+            VANT_DEPSTRUCT_REGISTRY: dead,
+            VANT_DEPSTRUCT_TUF_TIMESTAMP: writeTempTufFile('timestamp.json', badSig),
+            VANT_DEPSTRUCT_TUF_STATE: tamperedState,
+        });
+        const tampered = await runAsync(ROOT, ['--provenance-check', '--json'], tamperedEnv);
+        assert.strictEqual(tampered.status, 1, tampered.text);
+        assert.ok(tampered.json.findings.some((f) => f.id === 'provenance:tuf-timestamp' && /signature threshold not met/.test(f.message)), tampered.text);
+        assert.strictEqual(fs.existsSync(tamperedState), false);
+
+        // Chain bindings: hash, length and version mismatches fail without state write.
+        const chainState = path.join(dir, 'no-state-chain.json');
+        const chainEnv = tufUpdateEnv(UPDATE_TUF_ROOT_PATH, {
+            VANT_DEPSTRUCT_REGISTRY: dead,
+            VANT_DEPSTRUCT_TUF_SNAPSHOT: writeTempTufFile('snapshot.json', fs.readFileSync(TUF_SNAPSHOT_PATH, 'utf8') + ' '),
+            VANT_DEPSTRUCT_TUF_STATE: chainState,
+        });
+        const chain = await runAsync(ROOT, ['--provenance-check', '--json'], chainEnv);
+        assert.strictEqual(chain.status, 1, chain.text);
+        assert.ok(chain.json.findings.some((f) => f.id === 'provenance:tuf-chain' && /length binding refused/.test(f.message)), chain.text);
+        assert.ok(chain.json.findings.some((f) => f.id === 'provenance:tuf-chain' && /hash binding refused/.test(f.message)), chain.text);
+        assert.strictEqual(fs.existsSync(chainState), false);
+        const snapVersionObj = JSON.parse(fs.readFileSync(TUF_SNAPSHOT_PATH, 'utf8'));
+        snapVersionObj.signed.version = 2;
+        const versionEnv = tufUpdateEnv(UPDATE_TUF_ROOT_PATH, {
+            VANT_DEPSTRUCT_REGISTRY: dead,
+            VANT_DEPSTRUCT_TUF_SNAPSHOT: writeTempTufFile('snapshot-v2.json', snapVersionObj),
+            VANT_DEPSTRUCT_TUF_STATE: path.join(dir, 'no-state-version.json'),
+        });
+        const version = await runAsync(ROOT, ['--provenance-check', '--json'], versionEnv);
+        assert.strictEqual(version.status, 1, version.text);
+        assert.ok(version.json.findings.some((f) => f.id === 'provenance:tuf-chain' && /version binding refused/.test(f.message)), version.text);
+
+        // Expired metadata fails with per-role findings.
+        const expired = await runAsync(ROOT, ['--provenance-check', '--json', '--now', '2036-01-01'], env);
+        assert.strictEqual(expired.status, 1, expired.text);
+        for (const role of ['root', 'timestamp', 'snapshot', 'targets']) {
+            assert.ok(expired.json.findings.some((f) => f.id === `provenance:tuf-${role}` && /expired/.test(f.message)), role + ': ' + expired.text);
+        }
+
+        // Input faults (exit 2): malformed state, wrong schema, partial envs, missing root role, state alone.
+        for (const badEnv of [
+            { ...env, VANT_DEPSTRUCT_TUF_STATE: writeTempTufFile('bad-state.json', '{bad') },
+            { ...env, VANT_DEPSTRUCT_TUF_STATE: writeTempTufFile('schema-state.json', JSON.stringify({ schema: 'other/1', versions: {} })) },
+            { VANT_DEPSTRUCT_REGISTRY: dead, VANT_DEPSTRUCT_TUF_ROOT: UPDATE_TUF_ROOT_PATH, VANT_DEPSTRUCT_TUF_TIMESTAMP: TUF_TIMESTAMP_PATH },
+            { VANT_DEPSTRUCT_REGISTRY: dead, VANT_DEPSTRUCT_TUF_ROOT: UPDATE_TUF_ROOT_PATH, VANT_DEPSTRUCT_TUF_TIMESTAMP: TUF_TIMESTAMP_PATH, VANT_DEPSTRUCT_TUF_SNAPSHOT: TUF_SNAPSHOT_PATH, VANT_DEPSTRUCT_TUF_TARGETS: '' },
+            { ...tufUpdateEnv(TUF_ROOT_FIXTURE_PATH), VANT_DEPSTRUCT_REGISTRY: dead },
+            { VANT_DEPSTRUCT_REGISTRY: dead, VANT_DEPSTRUCT_TUF_STATE: path.join(dir, 'alone.json') },
+            { ...tufUpdateEnv(UPDATE_TUF_ROOT_PATH), VANT_DEPSTRUCT_REGISTRY: dead, VANT_DEPSTRUCT_TUF_STATE: '' },
+        ]) {
+            const bad = await runAsync(ROOT, ['--provenance-check', '--json'], badEnv);
+            assert.strictEqual(bad.status, 2, bad.text);
+            assert.match(bad.text, /tool fault, not a clean bill/);
+        }
     });
 
     // ---- admission CLI over a candidate manifest ----
