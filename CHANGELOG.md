@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.8.6] - product links everywhere and typed relay edge errors
 
+### Round 404: red-team CLI argument guards - memory state/clear and rerank options (T1216-VANT-4QZ8N)
+
+- `vant memory state k --bogus` stored the literal `--bogus` as the value, `vant memory state --bogus k v` shifted the key/value so `k` held `k v`, and `vant memory state k` printed `Stored: k` with no value while recall said not found. A token starting with `-` is now refused as an unknown option before any write, `--ttl` names the real `vant remember <key> <value> --ttl <ms>` door, and a missing or empty value exits 2 with usage.
+- `vant memory clear --bogus` ran the destructive clear despite an unknown option. It now refuses any argument with exit 2 and keeps the store.
+- `vant rerank <query> -k abc`, `-t abc`, `rerank compress -t abc` and `-t 0` accepted NaN/non-positive budgets and printed `Max Tokens: NaN` or empty results. `--top-k` and `--max-tokens` now require a positive whole number and exit 2 before output.
+- `vant rerank refine` with no query printed blank results with exit 0, and `vant rerank refine --top-k 10` used `--top-k` as the query. `refine` now finds the real query after options, refuses a missing one with exit 2, and still accepts options before or after the query.
+
+Pins: `tests/redteam-cli-arg-guard.test.js`.
+
 ### Round 403: red-team CLI fixes - --ttl must be positive, locate errors exit 1 (T1215-VANT-K7M2Q)
 
 - `vant learn` and `vant remember` parsed `--ttl` with `parseInt` and treated 0 as absent. `--ttl abc` silently stored the default 7-day TTL as success, `--ttl 0` did the same, and `--ttl -5` stored the document with TTL -5ms and no expiry refused recall. `--ttl` now needs a positive whole number of milliseconds; any other value or a missing value exits 2 before a write.
