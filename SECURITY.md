@@ -67,8 +67,8 @@ clock" and is not a claim about responsiveness.
 What this clock cannot see, stated rather than hidden: a report that never got
 a row, and a reply that happened outside the repository. GitHub's own clock
 (`scripts/security-intake-clock.js`) measures the fix half from advisories,
-and `scripts/cve-clock.js` grades the published ledger. Three clocks, three
-halves of the same policy.
+and `scripts/cve-clock.js` grades the published ledger. Three clocks cover
+different parts of the same policy.
 
 ## GitHub settings an owner must enable
 

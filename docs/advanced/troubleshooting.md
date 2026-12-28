@@ -25,77 +25,60 @@ Common issues and fixes.
 > paste with a new issue if it still looks wrong.
 
 ## Health Check Failures
-Diagnose system health issues.
 
 ### Config not found
-Create config file.
 
-Error:
+`vant health` reports:
 
 ```text
-Error: Config file not found
+config.ini not found (run `vant init` to write it)
 ```
 
-Run first-run setup, or the interactive wizard:
-
-```bash
-vant init
-vant setup
-```
+Run the first-run wizard (`vant init`) or the config-only wizard (`vant setup`).
 
 ### GitHub connection failed
-Check GitHub credentials.
 
-Error:
+`vant sync` refuses with:
 
 ```text
-Error: Cannot connect to GitHub
+Sync is not configured - missing GITHUB_REPO (the brain repo, e.g. you/your-brain) and GITHUB_TOKEN (repo scope).
 ```
 
-Debug steps:
-- Check `GITHUB_TOKEN` is exported in your shell (Vant does not auto-load `.env`)
-- Verify `GITHUB_REPO` in `config.ini` exists and is accessible
-- Check network connection
+Check:
+- `GITHUB_TOKEN` is exported or in a `0600` `.env` (the `vant` CLI loads `.env` automatically; exported values win)
+- `GITHUB_REPO` in `config.ini` names a repository you can reach
+- The network connection works
 
 ## Sync Issues
-Debug common issues.
 
-### Merge conflict
-Resolve version conflicts.
+### Diverged branch
 
-Error:
+`vant sync --pull` is fast-forward only and refuses divergence:
 
 ```text
-Error: Merge conflict in brain
+[Sync] REFUSED: '<branch>' and origin/<branch> have diverged; refusing to rewrite history.
 ```
 
 Resolve:
-- Fetch and inspect the branch (`git fetch origin`, `git status`); `vant sync --pull` is fast-forward only and refuses divergence
-- Merge or rebase manually in brain files
+- Fetch and inspect the branch (`git fetch origin`, `git status`)
+- Merge or rebase the brain files by hand
 - `vant sync --push`
 
 ### Rate limit exceeded
-Handle API quota limits.
 
-Error:
+GitHub errors carry code `GITHUB_RATE_LIMIT`:
 
 ```text
-Error: GitHub API rate limit exceeded
+The upstream rate limit is reached. Retry later.
 ```
 
-Wait:
-- Wait for reset (usually 1 hour)
-- Reduce sync frequency
+Wait for the reset (usually one hour) or reduce sync frequency.
 
 ## Brain Issues
-Brain file structure and management.
 
 ### Brain not loading
-Test brain loading.
 
-```text
-Error: Cannot load brain
-```
+The error is `Brain not found` (code `BRAIN_NOT_FOUND` or `BRAIN_LOAD_FAIL`).
 
 **Fix**:
 1. Check the active brain directory under `models/private/<brain>/` or `models/public/<brain>/` exists (and run `vant migrate --status` on an old tree)
@@ -109,7 +92,6 @@ Error: Cannot load brain
 2. Check the remote history for tracked public files, then `vant sync --pull` to restore
 
 ## Node Issues
-Debug common issues.
 
 ### MCP not responding
 
@@ -120,46 +102,43 @@ Debug common issues.
 ### Connection refused
 
 **Fix**:
-1. Verify node is running
+1. Verify the node is running
 2. Check firewall rules
 
 ## Common Commands
-Available commands.
 
 ```bash
 vant health          # Diagnose issues
-vant health --quiet # Minimal output
-vant rate          # Check Vant's local QoS rate limiter
-vant update        # Check for updates
+vant health --quiet  # Minimal output
+vant rate            # Check Vant's local QoS rate limiter
+vant update          # Check for updates
 ```
 
 ## Advanced Issues
-Advanced troubleshooting.
 
-### Network Timeouts
-Timeout configuration.
+### Network timeouts
+
+Provider calls fail with code `NETWORK_TIMEOUT`:
 
 ```text
-Error: Request timed out
+Provider API request timed out after 15000ms
 ```
 
 **Fix**:
 - Set `VANT_HTTP_TIMEOUT_MS` (default 15000) or `VANT_GIT_TIMEOUT_MS` (default 60000) for HTTP and git timeouts
 - `POLLING_INTERVAL` is a template default with no current runtime reader. Use `vant watch --interval <seconds>` for watch polling. `vant node` starts polling with `--enable-polling` (or `-P`) plus either `VANT_AGREE_AUTO_SYNC=true` or typing `AGREE` when prompted; `--poll-interval <sec>` sets the interval.
-- Check firewall/network
-- Use different network
+- Check firewall and network settings
 
-### Large Brain
+### Large brain
 
 **Symptoms**: Slow loads, sync timeouts
 
 **Fix**:
-- Split brain into categories
+- Split the brain into categories
 - Use git LFS for large files
 - Archive old lessons
 
-### Git Corruption
-Handle corrupted brain files.
+### Git corruption
 
 ```text
 Error: fatal: unsafe repository
@@ -170,27 +149,23 @@ Error: fatal: unsafe repository
 git config --global --add safe.directory /path/to/repo
 ```
 
-### Permission Denied
-Fix permission errors.
+### Permission denied
 
 ```text
 Error: Permission denied (publickey)
 ```
 
 **Fix**:
-- Use HTTPS with token (recommended)
-- Or add SSH key: `git remote set-url origin git@github.com:user/repo.git`
+- Use HTTPS with a token (recommended)
+- Or add an SSH key: `git remote set-url origin git@github.com:user/repo.git`
 
-### Token Expired
-Fix token errors.
+### Token expired
 
-```text
-Error: Token expired
-```
+Token checks return `invalid_or_expired`; guest tokens return `invalid, expired, or revoked guest token`.
 
 **Fix**:
-- Generate new token: https://github.com/settings/tokens
-- Update `.env`, then export the new token in your shell (Vant does not auto-load `.env`)
+- Generate a new token: https://github.com/settings/tokens
+- Put it in `.env` (mode 0600) or export it; the `vant` CLI loads `.env` automatically
 
 ## VAF Blocked Input
 
@@ -210,21 +185,19 @@ Error: Path blocked: ... (in key)
 - Read the refusal text: it names the field and the rule that fired.
 
 ### Blocked: Path Traversal
-Handle blocked requests.
 
 ```text
-Error: Path traversal detected: ../etc/passwd
+Path blocked: Path traversal detected (in <field>)
 ```
 
 **Fix**:
-- Use relative paths within project
-- Don't use `../` in file parameters
+- Use paths within the project
+- Do not use `../` in file parameters
 
 ### Blocked: Script/XSS
-Handle blocked requests.
 
 ```text
-Error: Content blocked (prose lane): /<script>/
+Content blocked (prose lane): <pattern>
 ```
 
 **Fix**:
@@ -232,10 +205,9 @@ Error: Content blocked (prose lane): /<script>/
 - Quote or escape HTML in code examples; the prose lane still blocks executable markup
 
 ### Blocked: Shell Commands
-Handle blocked requests.
 
 ```text
-Error: Content blocked: /rm -rf/
+Content blocked: /\brm\s+-rf\b/i
 ```
 
 **Fix**:
@@ -244,8 +216,8 @@ Error: Content blocked: /rm -rf/
 
 ## Limitations
 
-| Limitation Description |
-|-----------|-------------|
+| Limit |
+|-------|
 | GitHub rate limits 5,000/hour authenticated |
 | File size GitHub max 100MB per file |
 | Repo size Free tier: 1GB max |

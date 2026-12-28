@@ -3,7 +3,7 @@ version: 0.8.6
 permalink: /getting-started/setup
 layout: default
 title: Setup Guide
-description: Run the interactive setup wizard to write Vant's config and environment scaffolding.
+description: Configure Vant - config.ini, environment variables, TLS, and the setup wizard.
 nav_order: 14
 ---
 # Setup Guide
@@ -12,13 +12,13 @@ nav_order: 14
 
 ## Quick Setup
 
-Use `vant init` for the first five minutes. It writes `config.ini` and `.env` scaffolding, persists the operator grant, and runs non-interactively when stdin is not a terminal:
+Use `vant init` for the first five minutes. On a fresh install it writes `config.ini`, a 0600 `.env` with generated `VANT_TOKEN_SECRET`, `VANT_STORAGE_KEY` and `VANT_AUDIT_HEAD_SECRET` keys plus `VANT_STORAGE_ENCRYPT=required`, persists the operator grant, and runs non-interactively when stdin is not a terminal. Existing plaintext installs stay plaintext until `vant init --encrypt-existing`:
 
 ```bash
 vant init
 ```
 
-`vant setup` remains the interactive wizard for entering sync and transport details:
+`vant setup` remains the interactive wizard for config.ini details (sync; Stegoframe fields are stored only):
 
 ```bash
 vant setup
@@ -61,13 +61,13 @@ Detection is content-based and idempotent, safe to run any time, no-op on alread
 
 This page lists the vars most installs touch. The full registry (every `VANT_*` var mapped to its config key, including RAG, prune, marking, webhook, and QoS knobs) lives in the [Config Reference](/vant/reference/config): `config.get` and the env registry are the same source of truth.
 
-Vant reads the process environment, not a `.env` file automatically. `vant init` writes `.env` with a generated `VANT_TOKEN_SECRET`; load it with `set -a; . ./.env; set +a` or export vars directly. Docker's `--env-file` performs that injection for a container.
+The `vant` CLI loads `.env` from the current directory automatically before each command except `vant init`, which loads it after writing. The file must be a regular `0600` file, not a symlink; exported shell variables win. Direct `node bin/<cmd>.js` runs and library imports do not load it (except `vant start` and `vant health`). Docker's `--env-file` injects the file for a container.
 
 ### Required for sync
 
 | Variable | Description | How to Get |
 |----------|------------|------------|
-| `GITHUB_TOKEN` | GitHub API token for `vant sync` (export it in the environment; Vant does not auto-load `.env`) | [Create token](https://github.com/settings/tokens) |
+| `GITHUB_TOKEN` | GitHub API token for `vant sync` (export it, or put it in a `0600` `.env`; the `vant` CLI loads `.env` automatically) | [Create token](https://github.com/settings/tokens) |
 
 `GITHUB_TOKEN` is only required when you use sync / the GitHub API. A local, sync-less install runs fine with no token at all. `vant sync` reads the repository from `GITHUB_REPO` in `config.ini`; `VANT_GITHUB_TOKEN` is accepted by the wider config layer and connectors, not by `vant sync`.
 
@@ -90,7 +90,7 @@ Vant reads the process environment, not a `.env` file automatically. `vant init`
 | Variable | Description |
 |----------|------------|
 | `VANT_AUTH_KEY` | API key for the REST/MCP doors (the canonical secret; `VANT_API_KEY` and `VANT_MCP_API_KEY` still work as deprecated aliases) |
-| `VANT_TOKEN_SECRET` | Signing key for auth tokens and signed audit/delete receipts; without it, tokens are ephemeral per process and do not survive a restart. `vant init` mints one into `.env`. |
+| `VANT_TOKEN_SECRET` | Signing key for auth tokens and signed audit/delete receipts; without it, tokens are ephemeral per process and do not survive a restart. `vant init` mints one into `.env`, along with `VANT_STORAGE_KEY` and `VANT_AUDIT_HEAD_SECRET`. |
 | `VANT_MCP_REQUIRE_KEY` | `true` forces key auth on MCP POSTs |
 | `VANT_MODE` | Force `cli`, `mcp`, or `headless` mode |
 | `VANT_API_KEY` | Deprecated alias for `VANT_AUTH_KEY` |
@@ -110,7 +110,7 @@ Vant reads the process environment, not a `.env` file automatically. `vant init`
 | `MODEL_PATH` / `VANT_BRAIN_PATH` | Legacy brain path overrides read by a few CLI paths; libraries resolve the active brain through `VANT_BRAIN` and `models/state.json` instead | `models/private` from `vant init`; otherwise the active brain |
 | `VANT_BRAIN` | Active brain name (also the `vant migrate --apply` import fallback) | `vant` |
 | `VANT_STORAGE_PATH` | State-store path | models/private |
-| `VANT_STORAGE_ENCRYPT` / `VANT_STORAGE_KEY` | At-rest encryption for the file store | off / - |
+| `VANT_STORAGE_ENCRYPT` / `VANT_STORAGE_KEY` | At-rest encryption for the file store. Fresh `vant init` sets `required` and mints `VANT_STORAGE_KEY`; legacy plaintext stays unset until `vant init --encrypt-existing` | required on fresh init / minted |
 | `VANT_MCP_PORT` / `VANT_MCP_BIND` | MCP server port / bind | 3457 / 127.0.0.1 |
 
 ### Optional - Git Providers & Mesh

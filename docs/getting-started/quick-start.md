@@ -34,7 +34,7 @@ npm link        # puts the `vant` command on your PATH
 vant init
 ```
 
-The wizard writes `config.ini` (non-secret settings, including `GITHUB_REPO` when you enter a repo), a 0600 `.env` skeleton with a generated `VANT_TOKEN_SECRET` (secrets live there, never in `config.ini`), and the persisted operator grant that stops the next process from bouncing on its own writes. It collects no secrets. Vant does not load `.env` automatically: add `GITHUB_TOKEN` (repo scope) and export it in your shell (or `set -a; . ./.env; set +a`) when you are ready to sync.
+On a fresh install, the wizard writes `config.ini` (non-secret settings, including `GITHUB_REPO` when you enter a repo), a 0600 `.env` with generated `VANT_TOKEN_SECRET`, `VANT_STORAGE_KEY` and `VANT_AUDIT_HEAD_SECRET` plus `VANT_STORAGE_ENCRYPT=required` (secrets live there, never in `config.ini`), and the persisted operator grant that stops the next process from bouncing on its own writes. It collects no secrets. Existing plaintext installs stay plaintext until `vant init --encrypt-existing`. The `vant` CLI loads `.env` automatically before each command; put `GITHUB_TOKEN` (repo scope) there or export it in your shell when you are ready to sync.
 
 With no terminal attached (an agent, a pipe, CI), `vant init` runs those same defaults instead of waiting on prompts you cannot answer:
 

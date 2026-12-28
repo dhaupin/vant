@@ -52,7 +52,7 @@ A consequence worth stating plainly: **key rotation for a release is credential 
 
 There is deliberately **no `NPM_TOKEN`**. The `release.yml` header states this: a stored publish token would be a credential that outlives a job and can be copied out of a runner. Its absence is the control.
 
-Two things are outside this repository and cannot be proven from the tree: GitHub tag protection and branch protection (organisation settings), and the npm account's recovery codes. See [Known gaps](#known-gaps).
+Some controls live outside the tree. Branch protection is an operator check (`GITHUB_TOKEN=... node scripts/branch-protection.js --repo dhaupin/vant --branch main`, documented in [CI](/vant/operations/ci)), not a CI step. GitHub tag protection and the npm account's recovery codes are owner-recorded settings. See [Known gaps](#known-gaps).
 
 ## Rotation
 
@@ -65,7 +65,7 @@ Trigger: staff change, device loss, a suspected credential exposure, or the sche
 1. Sign in on npmjs.com, change the password, and re-enrol the second factor.
 2. Revoke every session and every personal access token on the account.
 3. Confirm the trusted publisher row still names `dhaupin/vant` and `release.yml`; a password change does not touch it, but a session-wide revocation is the moment to read it back.
-4. Run a `verify-only` dispatch of `release.yml` to prove the lane still mints.
+4. Run a `verify-only` dispatch of `release.yml` to confirm an already published cut still passes. It does not publish, so the next real published cut (a tag push or a `publish` dispatch on a version tag) is what proves the lane still mints.
 
 ### The trusted publisher row
 
@@ -73,7 +73,7 @@ Trigger: the workflow file is renamed or moved, the repository is renamed or tra
 
 1. On npmjs.com, delete the existing trusted publisher row for `vant-os`.
 2. Add it again: repository `dhaupin/vant`, workflow file `release.yml`, environment `npm-release`.
-3. Push the next tag, or dispatch `verify-only`. A cut whose row no longer matches refuses at npm with an authorisation error; the row is the gate.
+3. Push the next tag, or dispatch `publish` on a version tag, to prove the row still mints. `verify-only` only re-checks an already published cut. A cut whose row no longer matches refuses at npm with an authorisation error; the row is the gate.
 
 Old attestations stay valid. An attestation is bound to a commit and a workflow, not to the current settings, so rotation never invalidates a shipped release.
 
@@ -164,5 +164,5 @@ These are real and are named here instead of being written around. Each is a tra
 | advisory publication is GitHub-only | Published advisories live in GitHub Security Advisories and `CHANGELOG.md`. There is no separate mailing list or feed | vant#572 |
 | recovery codes are undocumented | where the npm account's recovery codes are stored is not recorded in this repository | owner decision |
 | 0.8.6 has no npm registry attestation | `0.8.6` is the hand-published first cut; it happens outside GitHub OIDC, so npm records no registry attestation for it. The tag lane packs the registry-served tarball, generates its SLSA provenance, SBOM and cosign bundle, and attaches them to the release; verify those with `vant verify`. npm registry attestations begin with the lane-published cuts after 0.8.6 | `MANUAL_FIRST_VERSION` in `release.yml` |
-| repository protection is invisible in the tree | tag protection and branch protection are GitHub settings; this page cannot prove they are on | owner to record |
+| repository protection is partly outside the tree | branch protection is an operator check through `scripts/branch-protection.js` (documented in operations/ci, not run in CI); tag protection is an owner-recorded GitHub setting | owner to record |
 | image verification needs the registry | `docker.yml` signs and verifies pushed image digests with cosign and build provenance, but an air-gapped consumer must verify the bundle offline with `cosign verify` | vant#539 |

@@ -14,7 +14,7 @@ A CI cache is a directory an earlier run wrote, restored into a later run's work
 ## The rule
 
 1. No workflow caches `node_modules`. A dependency tree is `npm ci`'s job, and `npm ci` deletes `node_modules` and reinstalls it from the lockfile.
-2. A release-class workflow (`release.yml`, `publish.yml`, `docker.yml`) declares no cache at all: no `actions/cache` step, no `setup-node` `cache:`. A release build starts from a fresh install.
+2. The audit classifies `release.yml`, `publish.yml` and `docker.yml` as release-class; this repo has `release.yml` and `docker.yml`. A release-class workflow declares no cache at all: no `actions/cache` step, no `setup-node` `cache:`. A release build starts from a fresh install.
 3. A cache key or `restore-keys` entry is never built from PR-controlled context (`github.head_ref`, `github.event.pull_request.*`, `refs/pull`). A key a pull request chooses is a key a pull request can pre-fill.
 4. A release-class `run:` block uses `npm ci`, never a bare `npm install`. A global install (`npm install -g`) is not this rule.
 

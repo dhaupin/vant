@@ -61,7 +61,7 @@ Four rules make the mesh safe to reason about, and each one is pinned by tests:
 3. **Membership facts travel, scope content does not.** Scoped decisions stay in the agora; the board carries only plain outcome notices. The bridge refuses scoped topics by design.
 4. **Money is recorded, not held.** A cross-node payment debits the buyer's escrow locally; the other side records a claim. No shared bank.
 
-## Next
+## Where to go next
 
 - Join a running mesh: [Join a Mesh playbook](/vant/operations/federation-playbooks)
 - Run the group pattern as an operator: [Steward Runbook](/vant/operations/steward-runbook)

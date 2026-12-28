@@ -30,7 +30,7 @@ From the repo root:
 ```bash
 npm run build:home     # regenerates stats and changelog, then runs prestruct build
 npm run lint:home      # home checks, style check, and stats check
-npm run lint:web       # eslint coverage for web paths
+(cd web/home && npm run lint)  # home eslint
 ```
 
 From `web/home`:

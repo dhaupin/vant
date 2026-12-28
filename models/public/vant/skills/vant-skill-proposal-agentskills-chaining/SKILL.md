@@ -274,6 +274,6 @@ This proposal adds chaining to these existing patterns:
 
 ## See Also
 
-- [chain-test/SKILL.md](chain-test/SKILL.md) - Example chain skill
-- [test-e2e/SKILL.md](test-e2e/SKILL.md) - Example skill
+- [vant-skill-chain-test/SKILL.md](../vant-skill-chain-test/SKILL.md) - Example chain skill
+- [vant-skill-test-e2e/SKILL.md](../vant-skill-test-e2e/SKILL.md) - Example skill
 - https://agentskills.io/specification - Current spec

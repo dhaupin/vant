@@ -24,20 +24,22 @@ Vant Instance
 | Stegoframe room | GitHub directly |
 | Triage protocol | Resolution system |
 | Voting/consensus | Not implemented |
-| env: VANT_ROOM_ID | GITHUB_REPO, GITHUB_BRANCH |
+| env: VANT_ROOM_ID | config.ini: GITHUB_REPO; env: GITHUB_TOKEN |
 
 ---
 
 ## CONFIGURATION
 
-```bash
-# Required
-export GITHUB_REPO="owner/repo"
-export GITHUB_BRANCH="main"
+`bin/sync.js` reads `GITHUB_REPO` from `config.ini` (written by `vant init` or `vant setup`; override the path with `CONFIG_PATH`). `GITHUB_TOKEN` is read from the environment, including a 0600 `.env` that the `vant` CLI loads automatically.
 
-# Optional - from config.ini or env
+```ini
+# config.ini (set by `vant init` or `vant setup`)
+GITHUB_REPO=owner/repo
+```
+
+```bash
+# Environment or .env
 export GITHUB_TOKEN="ghp_xxx"  # For private repos
-export STEGOFRAME_URL="https://stegoframe.creadev.org"  # Legacy only
 ```
 
 ---
@@ -125,7 +127,7 @@ Three tiers (v0.8.6):
 
 1. **Static state** - Immutable facts, never changes - identity.json, _succession.json
 
-2. **Current state** - Active task per prompt - models/public/goals.md, lessons.md
+2. **Current state** - Active task per prompt - models/private/<brain>/goals.md, lessons.md
 
 3. **Temp state** - Wiped on prune - states/active/, cache files
 

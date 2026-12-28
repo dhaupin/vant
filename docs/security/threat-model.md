@@ -66,39 +66,39 @@ One row per surface. The enforcement point is the function that answers the ques
 
 | Surface | Module | Enforcement point | Test | STRIDE | Catalog section | Residual risk |
 |---|---|---|---|---|---|---|
-| CLI | `bin/vant.js` | `bin/vant.js:73` (the command table) | `tests/cli-smoke.test.js` | S T E | none | The operator is the principal, so the CLI cannot be a second wall: a mistyped verb refuses rather than guesses, and every value still passes VAF and the capability gate. |
-| MCP door | `lib/mcp.js` | `lib/mcp.js:7128` (`_executeTool`), then `lib/guests.js:684`, `lib/tool-payload.js:422` | `tests/guests.test.js` | S T R I D E | [mcp-door](/vant/security/abuse-cases#mcp-door) | The default surface is the core tier (vant#684), which includes four write-class tools; an extended or admin tool needs an explicit, audited opt-in. |
-| REST door | `lib/server.js` | `lib/server.js:971` (key check) | `tests/auth.test.js` | S T R I D E | [rest-door](/vant/security/abuse-cases#rest-door) | A route the operator never keyed is reachable on loopback; the bind is the exposure control. |
-| Webhook intake | `lib/webhooks.js` | `lib/webhooks.js:538` (HMAC over the raw body) | `tests/webhook-hardening.test.js` | S T R I D E | [webhooks](/vant/security/abuse-cases#webhooks) | Route creation, rotation and filter widening ask `canWrite` (vant#685), so a configured sandbox without it refuses; an untouched stub stays allow-with-advisory, per the house gate posture. |
-| Brain write | `lib/brain.js` | `lib/brain.js:4383` (`write`) | `tests/audit-round61-braingate.test.js`, `tests/brain-import-quarantine.test.js` | S T R I D E | [brain-write](/vant/security/abuse-cases#brain-write) | A foreign brain stages inert in `<name>-import` with a provenance manifest and needs a confirmed, audited adopt. A human can still adopt hostile content after reading the report. |
-| Storage paths | `lib/storage/file.js`, `lib/agent-isolation.js` | `lib/storage/file.js:495` (`_assertAgentScope`), `lib/agent-isolation.js:266` (`checkPath`) | `tests/agent-isolation.test.js` | S T I E | none | Containment is checked per call; a symlink created between the check and the open is the classic race, and nothing pins that window. Agent isolation (below) applies to crew agents only. |
+| CLI | `bin/vant.js` | `bin/vant.js:80` (the command table) | `tests/cli-smoke.test.js` | S T E | none | The operator is the principal, so the CLI cannot be a second wall: a mistyped verb refuses rather than guesses, and every value still passes VAF and the capability gate. |
+| MCP door | `lib/mcp.js` | `lib/mcp.js:7144` (`_executeTool`), then `lib/guests.js:720`, `lib/tool-payload.js:422` | `tests/guests.test.js` | S T R I D E | [mcp-door](/vant/security/abuse-cases#mcp-door) | The default surface is the core tier (vant#684), which includes four write-class tools; an extended or admin tool needs an explicit, audited opt-in. |
+| REST door | `lib/server.js` | `lib/server.js:974` (key check) | `tests/auth.test.js` | S T R I D E | [rest-door](/vant/security/abuse-cases#rest-door) | A route the operator never keyed is reachable on loopback; the bind is the exposure control. |
+| Webhook intake | `lib/webhooks.js` | `lib/webhooks.js:633` (HMAC over the raw body) | `tests/webhook-hardening.test.js` | S T R I D E | [webhooks](/vant/security/abuse-cases#webhooks) | Route creation, rotation and filter widening ask `canWrite` (vant#685), so a configured sandbox without it refuses; an untouched stub stays allow-with-advisory, per the house gate posture. |
+| Brain write | `lib/brain.js` | `lib/brain.js:4570` (`write`) | `tests/audit-round61-braingate.test.js`, `tests/brain-import-quarantine.test.js` | S T R I D E | [brain-write](/vant/security/abuse-cases#brain-write) | A foreign brain stages inert in `<name>-import` with a provenance manifest and needs a confirmed, audited adopt. A human can still adopt hostile content after reading the report. |
+| Storage paths | `lib/storage/file.js`, `lib/agent-isolation.js` | `lib/storage/file.js:513` (`_assertAgentScope`), `lib/agent-isolation.js:266` (`checkPath`) | `tests/agent-isolation.test.js` | S T I E | none | Containment is checked per call; a symlink created between the check and the open is the classic race, and nothing pins that window. Agent isolation (below) applies to crew agents only. |
 | Traveler | `lib/traveler.js` | `lib/traveler.js:404` (`contentAddress`) | `tests/traveler-transport-address.test.js`, `tests/traveler-route-binding.test.js` | S T R I D E | [traveler](/vant/security/abuse-cases#traveler) | A privileged hop approval is bound to one traveler and station and burned on use (`E_APPROVAL_SPENT`). A compromised operator approval key can still authorize a hop. |
 | Mesh peer | `lib/crew-bus.js` | `lib/crew-bus.js:453` (`_verifyInbound`), `lib/crew-bus.js:595` (envelope HMAC) | `tests/messaging-envelope.test.js`, `tests/crew-bus-identity.test.js` | S T R I D E | [mesh-peer](/vant/security/abuse-cases#mesh-peer) | The default posture is `required` and refuses a peer with no pinned identity key. An explicit `VANT_CREW_SIGNATURES=auto` opt-in still accepts an unpinned peer with the shared HMAC secret and `vant doctor --security` warns on that posture. |
-| Relay | `lib/api.js` | `lib/api.js:1709` (`relaySend`) | `tests/relay.test.js`, `tests/edge-contract.test.js` | S T I D E | none | The relay edge and sidecar queues are bounded per isolate, not globally. The channel key is the operator's to keep. |
-| Model provider | `lib/network.js` | `lib/network.js:196` (SSRF wall) | `tests/audit-lib-net.test.js` | S T I D | none | Metering is not reconciled to provider usage, so an over-spend is visible only on the bill (vant#634). |
-| Crypto | `lib/encrypt.js` | `lib/encrypt.js:403` (`verifyToken`) | `tests/encrypt.test.js`, `tests/crypto-agility.test.js` | S T R I D E | [crypto](/vant/security/abuse-cases#crypto) | Records name their cipher and signed records name `alg` and `kid`. Only one AEAD ships, and legacy records keep their read path inside the documented window. |
+| Relay | `lib/api.js` | `lib/api.js:1887` (`relaySend`) | `tests/relay.test.js`, `tests/edge-contract.test.js` | S T I D E | none | The relay edge and sidecar queues are bounded per isolate, not globally. The channel key is the operator's to keep. |
+| Model provider | `lib/network.js` | `lib/network.js:933` (SSRF wall) | `tests/audit-lib-net.test.js` | S T I D | none | Metering is not reconciled to provider usage, so an over-spend is visible only on the bill (vant#634). |
+| Crypto | `lib/encrypt.js` | `lib/encrypt.js:435` (`verifyToken`) | `tests/encrypt.test.js`, `tests/crypto-agility.test.js` | S T R I D E | [crypto](/vant/security/abuse-cases#crypto) | Records name their cipher and signed records name `alg` and `kid`. Only one AEAD ships, and legacy records keep their read path inside the documented window. |
 | Horcrux | `lib/transform.js` | `lib/transform.js:2521` (`restore`) | `tests/audit-round57-horcruxpath.test.js`, `tests/horcrux-census.test.js`, `tests/horcrux-create-guard.test.js` | S T R I D E | [horcrux](/vant/security/abuse-cases#horcrux) | Shards carry content hashes and a quorum, and create refuses an existing target unless forced. A restore still depends on the archive digest checks. |
 | Search context | `lib/search.js` | `lib/search.js:672` (`queryBrain`) | `tests/audit-round54-querybrain.test.js`, `tests/search-trust.test.js` | S T R I D E | [search-context](/vant/security/abuse-cases#search-context) | Retrieval grades hits from recorded provenance and labels unknown content as quoted evidence. A model can still obey a quoted payload; the gate blocks authority, not persuasion. |
-| Agent exec | `lib/connectors/node.js` | `lib/connectors/node.js:131` (`_runBounded`), `lib/connectors/sandbox-worker.js:1` (worker entry) | `tests/audit-round4.test.js`, `tests/compute-sandbox-ceiling.test.js` | S T R I D E | [agent-exec](/vant/security/abuse-cases#agent-exec) | A thread is a resource boundary, not a jail: code that reaches native objects can still use the process's privilege. Memory and wall clock are bounded and every run leaves an audit row. |
-| Escrow and authority | `lib/escrow.js` | `lib/pipeline.js:933` (escrow consult) | `tests/escrow.test.js` | S T R I D E | [escrow-authority](/vant/security/abuse-cases#escrow-authority) | Escrow budget reads remain caller-addressed. vant#587 landed per-brain storage isolation, not per-agent escrow views. |
+| Agent exec | `lib/connectors/node.js` | `lib/connectors/node.js:133` (`_runBounded`), `lib/connectors/sandbox-worker.js:30` (worker entry) | `tests/audit-round4.test.js`, `tests/compute-sandbox-ceiling.test.js` | S T R I D E | [agent-exec](/vant/security/abuse-cases#agent-exec) | A thread is a resource boundary, not a jail: code that reaches native objects can still use the process's privilege. Memory and wall clock are bounded and every run leaves an audit row. |
+| Escrow and authority | `lib/escrow.js` | `lib/pipeline.js:917` (escrow consult) | `tests/escrow.test.js` | S T R I D E | [escrow-authority](/vant/security/abuse-cases#escrow-authority) | Escrow budget reads remain caller-addressed. vant#587 landed per-brain storage isolation, not per-agent escrow views. |
 | Islands | `lib/islands.js` | `lib/islands.js:335` (frozen tables) | `tests/island-source-allowlist.test.js` | S T R I D E | [islands](/vant/security/abuse-cases#islands) | The manifest is still a hand-editable file. The frozen source and runtime tables bound what an island may load, not what an approved definition declares. |
-| Secrets and config | `lib/config.js` | `lib/config.js:949` (`tokenSecret`) | `tests/init-token-secret.test.js` | S T R I D E | [secrets-config](/vant/security/abuse-cases#secrets-config) | A token secret generated per process makes every old receipt unverifiable; the loss runbook names the trade. |
-| Web frontends | `web/dashboard/src/api.ts` | `web/dashboard/src/api.ts:128` (`token`) | `tests/check-web-headers.test.js` | S T I | none | Each frontend's `_headers` file is checked for CSP, framing, and referrer policy. Pages does not apply `_headers` to Functions responses, so those routes set their own headers, and a Pages setting can override the file. |
+| Secrets and config | `lib/config.js` | `lib/config.js:965` (`tokenSecret`) | `tests/init-token-secret.test.js` | S T R I D E | [secrets-config](/vant/security/abuse-cases#secrets-config) | A token secret generated per process makes every old receipt unverifiable; the loss runbook names the trade. |
+| Web frontends | `web/dashboard/src/api.ts` | `web/dashboard/src/api.ts:131` (`token`) | `tests/check-web-headers.test.js` | S T I | none | Each frontend's `_headers` file is checked for CSP, framing, and referrer policy. Pages does not apply `_headers` to Functions responses, so those routes set their own headers, and a Pages setting can override the file. |
 | Operator terminal | `lib/term.js` | `lib/term.js:49` (`sanitize`) | `tests/terminal-hygiene.test.js` | S T I | none | Sanitising the value protects printed output; a tool that writes to a file the operator later `cat`s is outside this control. |
 | CI workflows | `.github/workflows` | `scripts/ci-workflow-posture.js:527` (`RULES`) | `tests/ci-workflow-posture.test.js`, `tests/branch-protection.test.js` | S T R I D E | [ci-workflows](/vant/security/abuse-cases#ci-workflows) | Branch protection is measured by `scripts/branch-protection.js`, but reading it needs an admin token, so it is an operator or scheduled check rather than part of the ordinary CI job. |
 
 ## Surfaces the catalog does not cover
 
-These six surfaces have a row above and no `###` section in the [abuse-case catalog](/vant/security/abuse-cases) yet. The analysis lives here until it moves there; the catalog stays the canonical home because `scripts/abuse-catalog.js` keeps its cells honest. A cell names either a control or a finding id (`F1`-`F4`) defined under [Open findings](#open-findings).
+Six surfaces below have a row above and no `###` section in the [abuse-case catalog](/vant/security/abuse-cases) yet: CLI, Storage paths, Relay, Model provider, Web frontends, and Operator terminal. The analysis lives here until it moves there; the catalog stays the canonical home because `scripts/abuse-catalog.js` keeps its cells honest. A cell names either a control or a finding id (`F1`-`F4`) defined under [Open findings](#open-findings).
 
-Two headings below are limit notes, not catalog surfaces: **Agent isolation** explains the storage seam, and **Agent exec** explains the worker behind the catalogued `agent-exec` surface.
+Two further headings are limit notes, not catalog surfaces: **Agent isolation** explains the storage seam, and **Agent exec** explains the worker behind the catalogued `agent-exec` surface.
 
 ### CLI (`bin/vant.js`)
 
 | STRIDE | Threat | Answer |
 |---|---|---|
-| S | A script or an alias runs a different verb than the operator reads. | The command table refuses an unknown verb; there is no fuzzy match (`bin/vant.js:73`). |
-| T | A path or a value from the shell is taken as trusted because it came from the CLI. | Every value still passes VAF and the capability gate (`lib/vaf.js:958`, `lib/gate.js:169`). |
+| S | A script or an alias runs a different verb than the operator reads. | The command table refuses an unknown verb; there is no fuzzy match (`bin/vant.js:80`). |
+| T | A path or a value from the shell is taken as trusted because it came from the CLI. | Every value still passes VAF and the capability gate (`lib/vaf.js:1134`, `lib/gate.js:200`). |
 | R | A destructive verb leaves no record. | Audit rows carry the action and the caller; `vant audit verify` grades the chain. |
 | I | A command prints a secret it read from config. | Secrets print as `<set>`; the env inventory gate names every variable a module reads. |
 | D | A command reads a whole corpus into memory with no cap. | F1 |
@@ -109,7 +109,7 @@ Two headings below are limit notes, not catalog surfaces: **Agent isolation** ex
 | STRIDE | Threat | Answer |
 |---|---|---|
 | S | A caller reaches another brain's root under this brain's identity. | Per-brain roots plus containment. **Agent isolation** (vant#587): a caller that names another agent's brain is refused `E_AGENT_ISOLATED` and audited, unless an explicit, dated `agents.share` grant authorises it (`lib/agent-isolation.js`). The operator seat (no `VANT_AGENT_ID`) owns every brain. |
-| T | A path suffix walks out of its root with `..` or an absolute path. | `checkPathTraversal` refuses before the open (`lib/vaf.js:517`). |
+| T | A path suffix walks out of its root with `..` or an absolute path. | `checkPathTraversal` refuses before the open (`lib/vaf.js:542`). |
 | R | A write lands with no trail. | The brain write path anchors every append (catalog: brain-write). |
 | I | A read returns a file outside the requested category. | Containment is per call; agent isolation refuses another agent's private brain; the RLS layer narrows it further when configured. |
 | D | A directory read walks an unbounded tree. | The listing takes a cap; a tree larger than the census is a known gap (F2). |
@@ -131,7 +131,7 @@ The compute connector runs untrusted snippets in a worker thread with `resourceL
 
 | STRIDE | Threat | Answer |
 |---|---|---|
-| S | A peer claims a channel it does not hold the key for. | The payload is AES-256-GCM; a wrong key fails the tag (`lib/api.js:1709`). |
+| S | A peer claims a channel it does not hold the key for. | The payload is AES-256-GCM; a wrong key fails the tag (`lib/api.js:1334`). |
 | T | An envelope is altered in flight. | The GCM tag covers the ciphertext. |
 | R | A relayed send is denied by the peer and looks delivered. | The response is recorded; a 5xx is not a delivery. |
 | I | A relay send reaches an internal origin. | HTTPS-only by default, private origins are explicit opt-in, metadata is refused. |
@@ -142,9 +142,9 @@ The compute connector runs untrusted snippets in a worker thread with `resourceL
 
 | STRIDE | Threat | Answer |
 |---|---|---|
-| S | A call reaches a look-alike host. | The domain allowlist and the SSRF wall (`lib/network.js:196`). |
+| S | A call reaches a look-alike host. | The domain allowlist and the SSRF wall (`lib/network.js:933`). |
 | T | A prompt is changed between the budget check and the send. | Same process, same call; the escrow decision and the send are one dispatch. |
-| R | A spend is not attributed to an identity. | Escrow rows carry the identity (`lib/pipeline.js:933`). |
+| R | A spend is not attributed to an identity. | Escrow rows carry the identity (`lib/pipeline.js:917`). |
 | I | A prompt carries a secret to a provider. | `lib/egress-filter.js` redacts matched values by default on the way out; block mode refuses known credential shapes. |
 | D | A provider outage becomes an unbounded retry storm. | The circuit breaker opens after the threshold. |
 | E | A provider answer is treated as an instruction. | The [Model Output Law](/vant/security/model-output-law): model text is never a principal. |
@@ -153,7 +153,7 @@ The compute connector runs untrusted snippets in a worker thread with `resourceL
 
 | STRIDE | Threat | Answer |
 |---|---|---|
-| S | A browser tab calls a door with a token it was not given. | A Bearer token from a pasted guest token or a server-bound session, never baked into the bundle (`web/dashboard/src/api.ts:159`). |
+| S | A browser tab calls a door with a token it was not given. | A Bearer token from a pasted guest token or a server-bound session, never baked into the bundle (`web/dashboard/src/api.ts:162`). |
 | T | A frontend build ships a secret into the bundle. | The one-way boundary plus the Pages-setting rule; a leak scan reads the tree. |
 | R | A frontend action cannot be traced to a person. | The door records the request; the token identifies the guest, not the human. |
 | I | A dashboard shows another habitat's data. | The door's own habitat scoping, not the page. |
@@ -218,6 +218,6 @@ Threats on the surfaces above with no control today and no issue tracking them. 
 - every adversary class appears in at least one row;
 - the page is linked from the security index, and the boundaries page links here.
 
-Earlier line citations such as `lib/mcp.js:6883` refer to the function `_executeTool` before later code shifts; the current line is `lib/mcp.js:7128`.
+Earlier line citations such as `lib/mcp.js:6883` refer to the function `_executeTool` before later code shifts; the current line is `lib/mcp.js:7144`.
 
 A row that loses its residual risk, or a citation that moves past the end of its file, fails the suite. A new surface is added to the registry in `scripts/abuse-catalog.js` first; the pin then refuses this page until it names the same surface.

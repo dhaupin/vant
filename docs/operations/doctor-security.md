@@ -3,7 +3,7 @@ version: 0.8.6
 permalink: /operations/doctor-security
 layout: default
 title: Doctor Security
-description: An operator self-check of the hardening posture - eleven checks that read real state, each with a remedy, and an honest unknown when a check cannot measure.
+description: An operator self-check of the hardening posture - twelve checks that read real state, each with a remedy, and an honest unknown when a check cannot measure.
 nav_order: 78
 ---
 
@@ -30,7 +30,7 @@ Exit codes:
 
 The `fail` and `unknown` codes are different on purpose. `vant health` folds `unknown` into 1 because a person or `vant start` reads it; a script that automates a posture gate needs to tell "bad" from "blind". The ranking is the one `lib/health-verdict.js` already owns: fail > unknown > warn > ok. This module calls that classifier instead of copying it.
 
-The CLI also exits `1` when the brain layout is read-only or the Node version is below the support floor, even if every security row is `ok` or `warn`; the layout and Node lines above the checks name that condition. It also scans for orphan holds, travelers, and locks through `lib/orphan-reaper.js`. Orphan findings print beside the checks and appear in `--json` as `orphans` and `orphanProblems`, not as one of the eleven graded rows.
+The CLI also exits `1` when the brain layout is read-only or the Node version is below the support floor, even if every security row is `ok` or `warn`; the layout and Node lines above the checks name that condition. It also scans for orphan holds, travelers, and locks through `lib/orphan-reaper.js`. Orphan findings print beside the checks and appear in `--json` as `orphans` and `orphanProblems`, not as one of the twelve graded rows.
 
 ## Version pins it prints
 
@@ -55,10 +55,10 @@ Doctor does not call the sidecar: this door opens no sockets by design, so a liv
 | `secret-file-permissions` | high | mode of `.env` and `config.ini`, whether each holds a secret-shaped line | A secret file is readable by group or other |
 | `operator-grant` | high | `config.loadBrainConfig().orgchart.operatorScopes` | Not a fail: a missing `write` scope is a warning that a fresh write process can bounce |
 | `audit-chain` | critical | `audit.verify()` | The ledger does not match its own digests, or it was torn and salvaged |
-| `audit-anchor` | medium | `audit.readHead()` | The head anchor exists but its MAC does not verify |
+| `audit-anchor` | medium | `audit.readHead()`, anchor MAC key source (`VANT_AUDIT_HEAD_SECRET` or legacy `VANT_TOKEN_SECRET`) | The head anchor exists but its MAC does not verify, or `VANT_AUDIT_HEAD_SECRET` is invalid (malformed or shorter than 16 characters) |
 | `sandbox-posture` | medium | `sandbox.capabilityPosture()` | Not a fail: allow-by-default is a warning, because it is the documented default |
 | `uncapped-surfaces` | low | `limits.UNCAPPED` | Not a fail: names the payload surfaces that carry no cap |
-| `brain-at-rest` | high | `VANT_STORAGE_ENCRYPT`, `VANT_STORAGE_KEY`, the prefix of one brain file | Encryption is requested without a key, or encryption is on while a brain file is still plaintext |
+| `brain-at-rest` | high | `VANT_STORAGE_ENCRYPT`, `VANT_STORAGE_KEY`, prefixes of brain, state, audit and snapshot files | Encryption is requested without a key, encryption is on while a file is still plaintext, or `VANT_STORAGE_ENCRYPT` has an invalid value |
 | `crew-signatures` | high | `crewBus.status().signatures` (or `VANT_CREW_SIGNATURES`) and the registered peers | Not reachable: explicit `auto` is a warning even with no peers (a peer with no pinned key can speak with the shared HMAC secret), `legacy` is a warning because no ed25519 signature is checked, and an unrecognised value is `unknown`. `required` is the pass and the default posture |
 | `known-gaps-page` | low | row count of `docs/security/known-gaps.md` | Not reachable: a missing or shortened page is `unknown` or `warn` |
 

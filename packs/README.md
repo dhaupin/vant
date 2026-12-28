@@ -4,7 +4,7 @@ This directory ships **crashtest attack packs**: bundles of adversarial scenario
 
 - **Crashtest**: <https://github.com/dhaupin/crashtest> — on npm as `crashtest@1.4.0` (this repo's devDependency; adopted at v1.1.0 for the S0→S1 campaign, vant#249, bumped to 1.2.0 at the #273 sign-off, 1.3.0 in the 2026-11-06 family pass, then 1.4.0 in the 2026-12-02 family sweep); live harness: <https://crashtest.creadev.org>
 - **Where the packs target**: this repo (dhaupin/vant), `packs/public/<name>/`
-- **Run/validate from vant's side**: `node tests/crashtest-packs.test.js` (contract + verdict ledger, 533 checks)
+- **Run/validate from vant's side**: `node tests/crashtest-packs.test.js` (contract + verdict ledger; the live check count prints at the end of each run)
 - **Real-harness dry run against vant**: `node scripts/crashtest-run.js` (see "Running the packs against vant")
 
 ## The STRUCT toolchain (the four sisters)
@@ -13,7 +13,7 @@ Vant's measurement discipline rides four sibling tools; each STRUCT is the same 
 
 | Tool | What it attacks/explains | Pin here | Links |
 |------|--------------------------|----------|-------|
-| **packstruct** | The PACKS themselves: author-time lint + conformance over `packs/*.json` manifests and their declared attack ids -- 33 packs / 412 ids censused green by `npm run packs:lint`, the conformance audit by `npm run packs:audit` (vant#247) | `packstruct@1.2.0` | [github.com/dhaupin/packstruct](https://github.com/dhaupin/packstruct#readme) · npm `packstruct` |
+| **packstruct** | The PACKS themselves: author-time lint + conformance over `packs/*.json` manifests and their declared attack ids -- 33 packs / 416 ids censused green by `npm run packs:lint`, the conformance audit by `npm run packs:audit` (vant#247) | `packstruct@1.2.0` | [github.com/dhaupin/packstruct](https://github.com/dhaupin/packstruct#readme) · npm `packstruct` |
 | **crashtest** | The CODE: in-process, verdict-driven adversarial QA (REFUSED/EXPLOITED/BOUNDED/PASSED; absence honest; deterministic). The packs in this directory ARE crashtest packs; `scripts/crashtest-run.js` is the run root that arms them over vant's real routes | `crashtest@1.4.0` | [crashtest.creadev.org](https://crashtest.creadev.org) · [github.com/dhaupin/crashtest](https://github.com/dhaupin/crashtest) · npm `crashtest` |
 | **eyestruct** | The APPEARANCE: a visual ledger whose `gate` is read-only over `labs/.eyes/` -- every committed visual artifact must be explained by a ledger row, every row must reference a live artifact. Capture verbs (look/diff/walk) are LAN-local to the pinned chrome; CI runs the meanings, not the pixels (`npm run test:eyes`) | `eyestruct@1.5.0` | [eyestruct.creadev.org](https://eyestruct.creadev.org) · [docs.creadev.org/eyestruct](https://docs.creadev.org/eyestruct) · npm `eyestruct` |
 | **poststruct** | The SHIPPED THING: poststruct audits the BAKED `web/home/dist` post-build (head/site/links/i18n/a11y/feeds/language; FAIL findings exit non-zero, so the audit gates CI) and the /audit board card rides the stamped emit (schema 1, `poststruct-audit/1`) | `poststruct@1.7.0` | [poststruct.creadev.org](https://poststruct.creadev.org) · [docs.creadev.org/poststruct](https://docs.creadev.org/poststruct) · npm `poststruct` |
@@ -55,9 +55,9 @@ Crashtest's extension surface (`packs:` in any run-root config) accepts ANY dire
 
 ## The packs
 
-### The run close-out census (2026-10-28, live counts; the older "reaches N rows" lines below are their slice-time claims)
+### The pack census
 
-**291 rows across 22 packs** (strict + honest typed skips graded live each fire). The close-out proof run on the final tree: **two consecutive full harness cycles, 285 strict rows REFUSED / 0 EXPLOITED / 0 BOUNDED / 6 honest skips per cycle (291 graded rows), pass-for-pass deterministic**; library rows 48/0/1 each cycle. Native-suite disposition, per the campaign's reverse-verification law (convert FIRST, then retire; a family that rides real OS processes or its own module plane stays native):
+Current tree: **33 packs and 416 attack ids** (`npm run packs:lint`). The table below records per-pack row counts for 23 of the 33 packs, 309 rows in total; the other ten packs (`env-shapes`, `floor-shapes`, `lane-shapes`, `pin-shapes`, `version-shapes`, `vant-authority`, `vant-boundary`, `vant-external-content`, `vant-verdict-surfaces`, `vant-world-reconnect`) are shape, lane or later row packs listed under `packs/public/`. The dated 2026-10-28 close-out proof ran on the then-current tree: **two consecutive full harness cycles, 285 strict rows REFUSED / 0 EXPLOITED / 0 BOUNDED / 6 honest skips per cycle (291 graded rows), pass-for-pass deterministic**; library rows 48/0/1 each cycle. Run `node tests/crashtest-packs.test.js` and `npm run packs:lint` for live totals. Native-suite disposition, per the campaign's reverse-verification law (convert FIRST, then retire; a family that rides real OS processes or its own module plane stays native):
 
 | pack | rows | attacks | native counterpart |
 |---|---|---|---|

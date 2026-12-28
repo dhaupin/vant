@@ -21,7 +21,7 @@ description: One-liner memory for hobbyists and solo devs - copy, paste, and you
 - [Ask your notes](#ask-your-notes)
 - [When you want sync](#when-you-want-sync)
 - [A tiny agent habit](#a-tiny-agent-habit)
-- [Where the deep docs live](#where-the-deep-docs-live)
+- [Where the deep docs live](#related)
 
 ## One minute: give your project a memory
 
@@ -31,7 +31,7 @@ Install once with `npm install -g vant-os`, or see [Install](/vant/getting-start
 vant memory learn todos/login-page "ship the login page, then the settings page"
 ```
 
-That's it. The note is in your project's brain, on disk, in plain markdown you can open and read.
+That's it. The note is in your project's brain on disk as a markdown document; `vant memory query` reads it back. Fresh installs seal written files at rest with the key in `.env`.
 
 ## Five minutes: notes that stick
 
@@ -56,7 +56,7 @@ vant memory state session-id abc123
 vant memory recall session-id
 ```
 
-Read everything the brain holds (it is plain markdown under `models/private/<brain>/` - `vant onboard files` or plain `cat` will show every entry):
+Read everything the brain holds (`vant onboard files` lists the files under `models/private/<brain>/`; fresh installs seal written files at rest and need the key from `.env`, while legacy plaintext files can still be opened with `cat`):
 
 ```bash
 vant memory list            # engine stats (semantic/state/counters)
@@ -76,7 +76,7 @@ Search runs keyword BM25 by default, so the words you stored match best; the `va
 
 ## When you want sync
 
-Everything above works offline with zero accounts. When you want the public brain to travel with the repo, set `GITHUB_REPO=your-username/your-brain-repo` in `config.ini` (interactive `vant init` asks for it) and export `GITHUB_TOKEN` in your shell. Vant does not load `.env` automatically; if you keep the token there, load it with `set -a; . ./.env; set +a` (or pass it to Docker with `--env-file`).
+Everything above works offline with zero accounts. When you want the public brain to travel with the repo, set `GITHUB_REPO=your-username/your-brain-repo` in `config.ini` (interactive `vant init` asks for it) and export `GITHUB_TOKEN` in your shell or put it in a `0600` `.env`. The `vant` CLI loads `.env` automatically; Docker can pass `--env-file`.
 
 ```bash
 # config.ini: GITHUB_REPO=your-username/your-brain-repo
@@ -86,7 +86,7 @@ vant sync --push
 vant sync --pull
 ```
 
-This is the original premise: ship the public memory with the repo. Plain markdown files in a git repo you own - never locked into a vendor. Private files stay local and are gitignored by default; use backup or Horcrux for those.
+This is the original premise: ship the public memory with the repo. Files in a git repo you own - never locked into a vendor. Private files stay local and are gitignored by default; use backup or Horcrux for those.
 
 ## A tiny agent habit
 

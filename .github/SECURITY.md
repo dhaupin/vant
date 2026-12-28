@@ -58,7 +58,7 @@ These are targets for a small maintainer team, not a commercial SLA:
 | Medium (low-cost denial of service, disclosure of non-secret state) | 5 business days | 15 days | 90 days |
 | Low (hardening, defense-in-depth, documentation mismatch) | 10 business days | Best effort | Next minor |
 
-The fix targets are checked by `scripts/cve-clock.js` against the advisory ledger in `labs/security-advisories.json` (it parses this table, so a loosened number loosens nothing silently). It exits 2, not 0, when there is no ledger to grade. CI runs it on every pull request and the weekly cron re-runs that lane, so an overdue advisory fails a job; [Security Advisories](https://docs.creadev.org/vant/security/advisories) states the verdicts and the two clocks.
+The fix targets are checked by `scripts/cve-clock.js` against the advisory ledger in `labs/security-advisories.json` (it parses this table, so a loosened number loosens nothing silently). It exits 2, not 0, when there is no ledger to grade. The weekly `sla-report` job runs it on the schedule (`0 0 * * 0`), not on pull requests, so an overdue advisory fails that job; [Security Advisories](https://docs.creadev.org/vant/security/advisories) states the verdicts and the two clocks.
 
 Every fix follows the project's law: **a reproduction first, the fix second, a pinned test third.** The pin must fail without the fix; a security change that cannot demonstrate that is not finished.
 
@@ -99,7 +99,7 @@ Two published artefacts carry this table: the [threat model](https://docs.creade
 | Outbound network | SSRF wall: loopback, RFC1918, link-local, and cloud-metadata targets refused, with a DNS-rebinding re-check | `lib/network.js` |
 | Guest identities | Guest-issued reads and execs refused; authority verbs are admin-only and refused before the handler runs | `lib/guests.js`, `lib/mcp.js` |
 | Webhooks | HMAC verified **before** replay check; `/info` exposes non-secret metadata only; browser CORS is opt-in | `lib/webhooks.js` |
-| Relay | HTTPS-only by default; intranet origins are explicit opt-in; cloud metadata refused in every posture | `lib/api.js`, `lib/relay*.js` |
+| Relay | HTTPS-only by default; intranet origins are explicit opt-in; cloud metadata refused in every posture | `lib/webhooks.js` (HMAC route `POST /relay`), `lib/api.js`; edge: `web/kit/contracts/relay-contract.js` and the web function apps |
 | Crew bus and mesh | HMAC envelopes, bounded replay window, scoped visibility on cross-node merges | `lib/crew-bus.js`, `lib/consensus.js`, `lib/agora-sync.js` |
 | Crypto | AES-256-GCM, HMAC, token signing; a missing or empty key is a typed refusal, never a silent pass | `lib/encrypt.js` |
 

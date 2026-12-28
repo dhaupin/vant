@@ -8,6 +8,11 @@
 > **Historical snapshot (2026-12-16):** measured at `7c1cc5e9`. Re-run each
 > receipt before relying on it; commits after that point may change counts,
 > gates, or blockers.
+>
+> **Ancestry update (2026-12-28):** the G3 ancestry gap below is closed. PR #853
+> merged `release/v0.8.4` into `axolotl` (Round 395, merge `f0ff69658`), so
+> `git merge-base --is-ancestor v0.8.4 <sha>` now passes for commits on that
+> line. The measurements below stay as dated history.
 
 The short version: the *release* checkpoint (an `v0.8.6` tag) cannot succeed
 today from any commit, for two independent mechanical reasons — the registry
@@ -176,7 +181,7 @@ currently 18 commits behind `axolotl` (G6). `verify-only` dispatch is safe.
 |---|---|---|---|
 | G1 | **The registry has never served `vant-os`.** Both `npm view vant-os version` and `npm view vant-os versions --json` answer `E404 … GET https://registry.npmjs.org/vant-os - Not found`. OIDC trusted publishing cannot bootstrap a name that does not exist — npm has no pending-publisher equivalent, so the first publish is manual by design. | the 404s above; npm docs on trusted publishers plus four independent write-ups of the same chicken-and-egg | `npm login` + `npm publish --access public` (§2 step 3), then register the trusted publisher (§2 step 4) |
 | G2 | **The release body exceeded GitHub's cap ~3×.** `node scripts/release-notes.js 0.8.6` printed **4,725 lines / 372,219 bytes** against a **125,000-character** cap (`HTTP 422 … body is too long`). | measured here; the cap and the exact 422 are documented in the GitHub CLI issue tracker and several independent release runs | **FIXED** (`7925f84f`): the generator emits **43,113 bytes / 42,740 chars** — bounded tiers, every section heading kept, omissions stated in place, `--full`/`--full-out` preserving all 372,219 bytes; `tests/release-notes-budget.test.js` (6 pins) fails against the old generator |
-| G3 | **The previous tag is not in this line's history.** `git merge-base --is-ancestor v0.8.4 HEAD` → 1; `v0.8.4` = `5a19b2ad` (2026-05-06, `release/v0.8.4`); `git describe` → `v0.8.2-3299`. Tagging `axolotl` would ship a release whose history excludes the last one. | the ancestry probe and `git log -1 v0.8.4` | tag the promoted `main` commit, never `axolotl` (§2 step 6) |
+| G3 | **The previous tag is not in this line's history.** `git merge-base --is-ancestor v0.8.4 HEAD` → 1; `v0.8.4` = `5a19b2ad` (2026-05-06, `release/v0.8.4`); `git describe` → `v0.8.2-3299`. Tagging `axolotl` would ship a release whose history excludes the last one. | the ancestry probe and `git log -1 v0.8.4` | tag the promoted `main` commit, never `axolotl` (§2 step 6); **closed by PR #853 (Round 395)** — see the ancestry update above |
 | G4 | **154 `## [Unreleased]` sections and no version heading for this era.** First at line 10; the newest version-stamped heading is `## [0.8.6] - 2026-08-29` at line 4727. The extraction law ("every current Unreleased section") therefore grows without bound, which is how G2 happened. | `grep -c '^## \[Unreleased\]' CHANGELOG.md` → 154 at the time (0 after the restamp); `grep -c '^## \[0.8.6\]'` → 158 | **CLOSED 2026-12-04** (owner ruling): the 154 pass sections are labelled `## [0.8.6]`, and `scripts/release-notes.js` now extracts the current version's UNDATED run, ending at the first dated release heading - so an already-shipped block cannot leak in. `tests/release-notes-budget.test.js` pins both halves (B2 the version label, B7 the dated cutoff). |
 | G5 | **The docker `checkpoint-*` tag is a documented no-op.** The trigger list and `docker/metadata-action` both name `checkpoint-*`, but the `build`/`Push to Hub` chains only handle `main`, `release/v0.8.2`, `release/v0.8.4`, and `refs/tags/v*`. A `checkpoint-*` push builds nothing and pushes nothing, and the job goes green. | **FIXED** (`377419e7`). Both chains carry the arm (`dhaupin/vant:checkpoint-<label>`) and an unmatched ref now fails with an `::error` instead of exiting 0 green (the fail-loud `else` is the one addition to the patch below). The same commit fixed `${github.ref#refs/tags/v}`, which is not a bash parameter expansion, so every `v*` build had been failing before docker ran. |
 | G6 | **A `workflow_dispatch` publish can tag the wrong commit.** The tag==version gate is inside `if [ "$EVENT" = "push" ]`, and `gh release create "$TAG"` passes no `--target`, so dispatch-publish from a branch cuts the tag at the default branch HEAD. | read of `release.yml` gate step and release job | **FIXED** (`377419e7`): a publish dispatch is refused unless the ref is exactly `refs/tags/v<version>`, `gh release create` passes `--target`, and verify-release grades that target. |
@@ -244,7 +249,7 @@ currently 18 commits behind `axolotl` (G6). `verify-only` dispatch is safe.
 | `git worktree add .wt/checkpoint -b wt/checkpoint axolotl` | HEAD `7c1cc5e9` |
 | `node -p "require('./package.json').version"` | `0.8.6`; engines `node >=20.19.0` |
 | `git tag --sort=-creatordate` | only `v0.8.4`, `v0.8.2` |
-| `git merge-base --is-ancestor v0.8.4 HEAD` | exit 1 (not an ancestor) |
+| `git merge-base --is-ancestor v0.8.4 HEAD` | exit 1 (not an ancestor at `7c1cc5e9`; now passes after PR #853) |
 | `git describe --tags` | `v0.8.2-3299-g7c1cc5e9` |
 | `git rev-list --left-right --count origin/main...HEAD` | `7 18` |
 | `npm view vant-os version` / `versions --json` | `E404` — package absent |

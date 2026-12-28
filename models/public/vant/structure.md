@@ -95,7 +95,7 @@ Use for:
 
 ```bash
 # Commands
-cat models/public/start.md
+vant onboard read start.md
 ```
 
 ---
@@ -104,12 +104,12 @@ cat models/public/start.md
 
 Format:
 ```
-[filename.md](../../models/public/filename.md)
+[identity.md](./identity.md)
 ```
 
 With label:
 ```
-[filename.md](../../models/public/filename.md) - WHAT
+[identity.md](./identity.md) - WHO
 ```
 
 ---

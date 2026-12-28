@@ -14,7 +14,7 @@ Common questions about Vant.
 
 ### What is Vant?
 
-Vant is persistent memory for AI agents, stored as plain files in your own repository (for example GitHub, GitLab, or Gitea). Agents read the memory when a session starts and write what they learned before it ends. A runtime underneath keeps the memory operations safe, and an MCP server exposes the whole surface as tools.
+Vant is persistent memory for AI agents, stored as files in your own repository (for example GitHub, GitLab, or Gitea). Public templates are plain markdown; fresh installs seal written files at rest. Agents read the memory when a session starts and write what they learned before it ends. A runtime underneath keeps the memory operations safe, and an MCP server exposes the whole surface as tools.
 
 ### How do I install Vant?
 
@@ -28,7 +28,7 @@ You can also pull the container image `dhaupin/vant:0.8.6` from Docker Hub or cl
 
 ### Do I need GitHub?
 
-No. Vant keeps your brain as plain files under `models/`, so a local install works offline. A git remote (GitHub, GitLab, Gitea, or Bitbucket) adds:
+No. Vant keeps your brain as files under `models/` (fresh installs seal written files at rest; public templates are plain markdown), so a local install works offline. A git remote (GitHub, GitLab, Gitea, or Bitbucket) adds:
 - Sync (push/pull from anywhere)
 - Version control (every change is a commit)
 - Backup (the repo is your cold storage)
@@ -82,30 +82,12 @@ Yes. `git clone` your brain repo for the public layer; copy `models/private/<bra
 ## Comparison
 How Vant compares to alternatives.
 
-### vs Vector Databases
-
-| Vant | Vector DB |
-|------|----------|
-| Full context (markdown) | Embeddings only |
-| Git-based | API-based |
-| Session inheritance | Semantic search |
-| Free (open source) | Often paid |
-
-### vs Cloud Memory APIs
-
-| Vant | Cloud APIs |
-|------|----------|
-| Your data stays yours | Data leaves your control |
-| Git version control | No versioning |
-| Open source | Proprietary |
-
-### vs Prompt Engineering
-
-| Vant | Prompts Only |
-|------|-------------|
-| Persistent | Lost each session |
-| Structured memory | Slop accumulation |
-| Version control | No history |
+| Vant | Vector databases | Cloud memory APIs | Prompts only |
+|------|------------------|-------------------|--------------|
+| Full context in files under `models/` | Embeddings only | Data leaves your control | Lost each session |
+| Git-based version control | API-based | No versioning | No history |
+| Session inheritance | Semantic search | - | Slop accumulation |
+| Open source | Often paid | Proprietary | - |
 
 ---
 

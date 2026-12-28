@@ -154,23 +154,23 @@ One secret must not do two jobs: a leak of the MAC key would become a token forg
 ```text
 root key (a secret the caller holds, optional)
   -> purpose key   HKDF-SHA256(root, info="vant:purpose:<purpose>")
-       purposes: token | bus | storage | sign
+       purposes: token | bus | storage | sign | audit-head
   -> key id        kid_<12 hex> - a public label for logs and audit rows
 ```
 
-A purpose key is either its **own** material (`VANT_TOKEN_SECRET`, `VANT_STORAGE_KEY`, a bus secret handed to `configure()`, a signing key file) or **derived** from the root. Both are supported. The same material under two purposes is refused.
+A purpose key is either its **own** material (`VANT_TOKEN_SECRET`, `VANT_STORAGE_KEY`, `VANT_AUDIT_HEAD_SECRET`, a bus secret handed to `configure()`, a signing key file) or **derived** from the root. Both are supported. The same material under two purposes is refused.
 
 | Call | What it answers |
 |------|-----------------|
 | `keys.derive(root, purpose, {label})` | a 32-byte purpose key, distinct per purpose and label |
-| `keys.fromEnv(env)` | the records the environment declares (`VANT_TOKEN_SECRET`, `VANT_STORAGE_KEY`) |
+| `keys.fromEnv(env)` | the records the environment declares (`VANT_TOKEN_SECRET`, `VANT_STORAGE_KEY`, and `VANT_AUDIT_HEAD_SECRET` when set) |
 | `keys.audit(records)` | `{ok, checked, keys, collisions}` - one `kid` per key, no secret material |
 | `keys.assertSeparated(records)` | the same verdict, or a typed `ENCRYPT_KEY_INVALID` refusal naming the colliding purposes |
 | `keys.kid(material)` | the public `kid_...` label for one key |
 
 A runtime secret (the crew-bus HMAC key, a signing key file) is not visible to `fromEnv()`. A caller that holds one passes it as a record, and the audit grades it the same way. A root that doubles as a working key is refused: a root that is used directly is not a root.
 
-**Enforced at boot.** `lib/config.js` `assertKeySeparation()` puts the resolved environment through the rule, and BOTH boot doors call it before any state moves: `lib/vant.js` init (the programmatic runtime) and `lib/boot.js` init (the layer boot used by the API and MCP doors). A configuration where `VANT_TOKEN_SECRET` and `VANT_STORAGE_KEY` are the same material is refused with the typed `ENCRYPT_KEY_INVALID`; the message names the colliding purposes and their sources, never the material. A stock install with one key, or none, still starts: an absent key is skipped, not a collision.
+**Enforced at boot.** `lib/config.js` `assertKeySeparation()` puts the resolved environment through the rule, and BOTH boot doors call it before any state moves: `lib/vant.js` init (the programmatic runtime) and `lib/boot.js` init (the layer boot used by the API and MCP doors). A configuration where two purposes share the same material (for example `VANT_TOKEN_SECRET` and `VANT_STORAGE_KEY`) is refused with the typed `ENCRYPT_KEY_INVALID`; the message names the colliding purposes and their sources, never the material. A stock install with one key, or none, still starts: an absent key is skipped, not a collision.
 
 `vant health` carries the same verdict as a `keys` row: `ok` with the accounted purpose keys and their `kid` labels, or `fail` naming the collision. The row is computed from the live environment, so a health process that never booted still answers honestly.
 
@@ -190,9 +190,9 @@ A secret is only a secret while nobody else can read it. Vant keeps two files th
 
 ### The CLI `.env` loader
 
-`vant init` mints `VANT_TOKEN_SECRET` and a distinct `VANT_STORAGE_KEY` (32 random bytes each, hex) into the cwd `.env` with mode 0600, and writes `VANT_STORAGE_ENCRYPT=required` when no explicit setting exists. A rerun never rotates either existing key and never overwrites an existing `VANT_STORAGE_ENCRYPT` value. The CLI entry points (`bin/vant.js`, `bin/start.js` and direct `bin/health.js`) load that file before config, storage or the VAF chain reads the environment, so a fresh install enforces the required posture without a manual export. `vant init` itself writes the keys before loading the file.
+`vant init` mints three distinct 32-byte hex keys into the cwd `.env` with mode 0600: `VANT_TOKEN_SECRET`, `VANT_STORAGE_KEY` and `VANT_AUDIT_HEAD_SECRET`. On a fresh install it also writes `VANT_STORAGE_ENCRYPT=required` when no explicit setting exists. A rerun never rotates an existing key and never overwrites an existing `VANT_STORAGE_ENCRYPT` value. The CLI entry points (`bin/vant.js`, `bin/start.js` and direct `bin/health.js`) load that file before config, storage or the VAF chain reads the environment, so a fresh install enforces the required posture without a manual export. `vant init` itself writes the keys before loading the file.
 
-The loader (`lib/primitives.js` `loadEnvFile`) is deliberately small and fail-closed: it reads only the cwd `.env`; symlinks, non-regular files, files readable by group/other on POSIX (anything but 0600/0400) and unreadable files are skipped with a non-secret warning; blank lines and `#` comments are ignored; an optional leading `export ` and matching single/double quotes are accepted; malformed, invalid-key, duplicate-after-first and empty lines are skipped with a line-number warning. Values are never printed or returned. Variables already set in the process environment always win, so an explicit `VANT_STORAGE_ENCRYPT=0 vant start` overrides `.env`, and a second load is a no-op. Existing installs with no `.env` and direct library callers keep the plaintext default unless they export the encryption variables themselves.
+The loader (`lib/primitives.js` `loadEnvFile`) reads only the cwd `.env`; symlinks, non-regular files, files with group/other access and unreadable files are skipped with a warning. It never prints values, a second load is a no-op, and variables already set in the process environment always win. The full loader rules are on [Environment & Limits](/vant/security/environment). Installs with no `.env` and direct library callers keep the plaintext default unless they export the encryption variables themselves.
 
 On the read side, `lib/config.js` checks the mode of the brain config before it parses it. A file with group or other bits set (0644, 0640, 0664) is still read - refusing to read the operator's own config would lock them out of their install - but the read logs a warning that names the mode and the exact command that fixes it (`chmod 600 <absolute path>`). A stricter mode such as 0400 is left alone: a read never loosens a mode.
 
