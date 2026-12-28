@@ -56,6 +56,7 @@
 
 'use strict';
 
+if (process.env.VANT_GATE_STRICT === undefined) process.env.VANT_GATE_STRICT = '0';
 const fs = require('fs');
 const os = require('os');
 const path = require('path');

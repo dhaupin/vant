@@ -120,7 +120,7 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canRead` | gate.check | `bin/watch.js:43` | `function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'watch-cli' }); }` |
 | `canWrite` | gate.check | `bin/watch.js:44` | `function _checkWrite() { require('../lib/gate').requireCapability('canWrite', { scope: 'watch-cli' }); }` |
 | `canSpawn` | sandbox.can | `lib/agents/core.js:92` | `if (sb && typeof sb.can === 'function' && !sb.can('canSpawn')) {` |
-| `canRead` | gate.check | `lib/agents/internal.js:431` | `const capability = require('../gate').checkCapability('canRead', { scope: 'agents' });` |
+| `canRead` | gate.check | `lib/agents/internal.js:433` | `const capability = require('../gate').checkCapability('canRead', { scope: 'agents' });` |
 | `canWrite (write tools)` | mcp.classifier | `lib/api.js:782` | `capability = require('./mcp')._isMcpWriteMethod(r.tool) ? 'write' : 'read';` |
 | `canWrite` | gate.check | `lib/audit.js:47` | `const verdict = require('./gate').checkCapability('canWrite', { scope: 'audit' });` |
 | `canRead` | gate.check | `lib/audit.js:60` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'audit' });` |
@@ -135,12 +135,12 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canRead` | gate.check | `lib/config.js:65` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'config' });` |
 | `canNetwork` | gate.check | `lib/connectors/hermes.js:129` | `const verdict = gate.checkCapability('canNetwork', { scope: 'hermes' });` |
 | `canRead` | gate.check | `lib/context.js:111` | `const verdict = gate.checkCapability('canRead', { scope: 'context' });` |
-| `canWrite` | gate.check | `lib/forum.js:1179` | `? gate.checkCapability('canWrite', { scope: 'forum' })` |
+| `canWrite` | gate.check | `lib/forum.js:1190` | `? gate.checkCapability('canWrite', { scope: 'forum' })` |
 | `canRead` | gate.check | `lib/health.js:57` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'health' });` |
 | `canRead` | gate.check | `lib/islands.js:71` | `if (!gate.checkCapability('canRead', { scope: 'islands' }).allowed) {` |
 | `canWrite` | gate.check | `lib/lineage.js:34` | `if (!gate.checkCapability('canWrite', { scope: 'lineage' }).allowed) {` |
 | `canRead` | gate.check | `lib/lineage.js:72` | `if (!gate.checkCapability('canRead', { scope: 'lineage' }).allowed) {` |
-| `canTrade` | module.gate | `lib/market.js:901` | `const capability = _checkCapability('canTrade');` |
+| `canTrade` | module.gate | `lib/market.js:908` | `const capability = _checkCapability('canTrade');` |
 | `canWrite (write tools)` | mcp.classifier | `lib/mcp.js:7198` | `const isWrite = _isMcpWriteMethod(name);` |
 | `canWrite` | gate.check | `lib/memory.js:184` | `gate.requireCapability('canWrite', { scope: 'memory', operation: 'write' });` |
 | `canRead` | gate.check | `lib/memory.js:188` | `gate.requireCapability('canRead', { scope: 'memory', operation: 'read' });` |
@@ -176,11 +176,11 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canRead` | gate.check | `lib/sync.js:59` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'sync' });` |
 | `canWrite` | gate.check | `lib/sync.js:66` | `const verdict = require('./gate').checkCapability('canWrite', { scope: 'sync' });` |
 | `canNetwork` | gate.check | `lib/sync.js:137` | `const verdict = require('./gate').checkCapability('canNetwork', { scope: 'sync' });` |
-| `canWrite` | module.gate | `lib/teams.js:652` | `if (!_checkCapability('canWrite')) {` |
-| `canWrite` | module.gate | `lib/teams.js:867` | `if (!_checkCapability('canWrite')) {` |
-| `canWrite` | module.gate | `lib/teams.js:1049` | `if (!_checkCapability('canWrite')) {` |
-| `canWrite` | module.gate | `lib/teams.js:1192` | `if (!_checkCapability('canWrite')) {` |
-| `canWrite` | module.gate | `lib/teams.js:1317` | `if (!_checkCapability('canWrite')) {` |
+| `canWrite` | module.gate | `lib/teams.js:656` | `if (!_checkCapability('canWrite')) {` |
+| `canWrite` | module.gate | `lib/teams.js:871` | `if (!_checkCapability('canWrite')) {` |
+| `canWrite` | module.gate | `lib/teams.js:1053` | `if (!_checkCapability('canWrite')) {` |
+| `canWrite` | module.gate | `lib/teams.js:1196` | `if (!_checkCapability('canWrite')) {` |
+| `canWrite` | module.gate | `lib/teams.js:1321` | `if (!_checkCapability('canWrite')) {` |
 | `canRead` | gate.check | `lib/transform.js:221` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'transform' });` |
 | `canWrite` | traveler._can | `lib/traveler.js:1184` | `if (!_can('write')) {` |
 | `canWrite` | traveler._can | `lib/traveler.js:1302` | `if (!_can('write')) throw coded(CODES.STEP, 'sandbox write capability required to resolve a fork.');` |
