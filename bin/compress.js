@@ -44,7 +44,7 @@ function _checkWrite() {
 
 const args = process.argv.slice(2);
 
-if (!args[0] || args[0] === '--help' || args[0] === '-h' || args[0] === 'help') {
+if (!args[0] || args.includes('--help') || args.includes('-h') || args[0] === 'help') {
     console.log(`
 ╔═══════════════════════════════════════╗
 ║    vant compress - Entropy Encoder     ║
@@ -90,15 +90,36 @@ let statsOnly = false;
 let adaptiveMode = false;
 let sensitivity = 1.5;
 
+function failOption(msg) {
+    console.error('compress: ' + msg + ' (see `vant compress --help`)');
+    process.exit(2);
+}
+
 for (let i = 1; i < args.length; i++) {
     const arg = args[i];
+    const takeValue = (allowNegative) => {
+        const value = args[++i];
+        if (value === undefined || value === '' || (!allowNegative && String(value).startsWith('-'))) {
+            failOption(`${arg} requires a value`);
+        }
+        return value;
+    };
     
     if (arg === '-o' || arg === '--output') {
-        outputDir = args[++i];
+        outputDir = takeValue();
     } else if (arg === '-w' || arg === '--window') {
-        windowSize = parseInt(args[++i], 10);
+        const value = takeValue();
+        if (!/^[0-9]+$/.test(String(value)) || !Number.isSafeInteger(Number(value)) || Number(value) <= 0) {
+            failOption(`--window must be a positive whole number (got ${JSON.stringify(value)})`);
+        }
+        windowSize = Number(value);
     } else if (arg === '-t' || arg === '--threshold') {
-        threshold = parseFloat(args[++i]);
+        const value = takeValue(true);
+        const n = Number(String(value).trim() || NaN);
+        if (!Number.isFinite(n) || n < 0 || n > 1) {
+            failOption(`--threshold must be a number between 0 and 1 (got ${JSON.stringify(value)})`);
+        }
+        threshold = n;
     } else if (arg === '-d' || arg === '--decompress') {
         decompress = true;
     } else if (arg === '-s' || arg === '--stats') {
@@ -106,7 +127,16 @@ for (let i = 1; i < args.length; i++) {
     } else if (arg === '-a' || arg === '--adaptive') {
         adaptiveMode = true;
     } else if (arg === '-k' || arg === '--sensitivity') {
-        sensitivity = parseFloat(args[++i]);
+        const value = takeValue(true);
+        const n = Number(String(value).trim() || NaN);
+        if (!Number.isFinite(n) || n <= 0) {
+            failOption(`--sensitivity must be a positive number (got ${JSON.stringify(value)})`);
+        }
+        sensitivity = n;
+    } else if (arg.startsWith('-')) {
+        failOption(`unknown option "${arg}"`);
+    } else {
+        failOption(`unexpected argument "${arg}"`);
     }
 }
 

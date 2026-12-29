@@ -487,7 +487,7 @@ function _learnPreflight() {
 // Handle learn/remember commands directly
 if (cmd === 'learn' || cmd === 'remember') {
     if (args[1] === '-h' || args[1] === '--help') {
-        console.log(`Usage: vant ${cmd} <key> [content] [--ttl milliseconds]`);
+        console.log(`Usage: vant ${cmd} <key> ${cmd === 'learn' ? '<content>' : '[content]'} [--ttl milliseconds]`);
         console.log(cmd === 'learn'
             ? 'Store a durable document in the learned memory store.'
             : 'Store a TTL state value, or recall it when content is omitted.');
@@ -527,11 +527,21 @@ if (cmd === 'learn' || cmd === 'remember') {
         process.exit(2);
     }
     
+    // A token starting with `-` is an option, never a key or document text.
+    // `vant learn k --bogus` stored `--bogus` as the document and
+    // `vant learn --bogus k v` created a key named `--bogus`.
+    const badFlag = finalArgs.find((a) => String(a).startsWith('-'));
+    if (badFlag) {
+        console.error(`Unknown option: ${badFlag}`);
+        console.error(`Usage: vant ${cmd} <key> ${cmd === 'learn' ? '<content>' : '[content]'} [--ttl milliseconds]`);
+        process.exit(2);
+    }
+
     key = finalArgs[0] || null;
     content = finalArgs.slice(1).join(' ');
     
     if (!key) {
-        console.error(`Usage: vant ${cmd} <key> [content] [--ttl milliseconds]`);
+        console.error(`Usage: vant ${cmd} <key> ${cmd === 'learn' ? '<content>' : '[content]'} [--ttl milliseconds]`);
         console.error(`Example: vant learn mykey "some content" --ttl 3600000`);
         process.exit(2);
     }
@@ -542,7 +552,7 @@ if (cmd === 'learn' || cmd === 'remember') {
     // before init or any write. `vant remember <key>` without content still
     // recalls the stored value by design.
     if (cmd === 'learn' && !content.trim()) {
-        console.error('Missing content: vant learn needs a document to store.');
+        console.error('Missing content: vant learn needs document content to store.');
         console.error('Usage: vant learn <key> <content> [--ttl milliseconds]');
         console.error(`Example: vant learn mykey "some content" --ttl 3600000`);
         process.exit(2);
@@ -618,7 +628,17 @@ if (cmd === 'address' || cmd === 'locate') {
     }
     const vant = require('../lib/vant');
     
-    let data = args.slice(1).join(' ');
+    // A leading dash in the data or barcode is an unknown option. The old
+    // command joined it into the value, so `vant address --bogus` stored the
+    // literal flag and `vant locate <barcode> --ttl` corrupted the barcode.
+    const dataArgs = args.slice(1);
+    const badFlag = dataArgs.find((a) => String(a).startsWith('-'));
+    if (badFlag) {
+        console.error(`Unknown option: ${badFlag}`);
+        console.error(`Usage: vant ${cmd} <${cmd === 'address' ? 'data' : 'barcode'}>`);
+        process.exit(2);
+    }
+    let data = dataArgs.join(' ');
     
     if (!data) {
         console.error(`Usage: vant ${cmd} <data|barcode>`);
@@ -711,7 +731,7 @@ System:
 Memory (Unified API - sandbox + RLS secured):
   vant learn <key> <content> [--ttl ms]  Store document (markdown)
   vant remember <key> [content] [--ttl ms]  Store/recall state
-  vant address <data> [--ttl ms]          Store at NSC9 geometric address
+  vant address <data>                    Store at NSC9 geometric address
   vant locate <barcode>                  Retrieve from NSC9 address
   vant memory <cmd>                       Full memory CLI (state|learn|query|...)
 

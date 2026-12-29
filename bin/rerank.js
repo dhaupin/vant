@@ -57,7 +57,7 @@ const hasVerbose = args.includes('-v') || args.includes('--verbose');
 const getOption = (short, long, defaultVal) => {
     for (const key of [short, long]) {
         const idx = args.indexOf(key);
-        if (idx >= 0 && args[idx + 1]) return args[idx + 1];
+        if (idx >= 0) return args[idx + 1];
     }
     const lidx = args.findIndex(a => a.startsWith(long + '='));
     if (lidx >= 0) return args[lidx].split('=')[1];
@@ -66,6 +66,11 @@ const getOption = (short, long, defaultVal) => {
 
 function positiveIntOption(short, long, defaultVal, label) {
     const raw = getOption(short, long, String(defaultVal));
+    if (raw === undefined || raw === '') {
+        console.error(`${label} requires a value`);
+        console.error('Usage: vant rerank [-h|--help] <query> [options]');
+        process.exit(2);
+    }
     if (!/^[0-9]+$/.test(String(raw)) || !Number.isSafeInteger(Number(raw)) || Number(raw) <= 0) {
         console.error(`${label} must be a positive whole number (got ${JSON.stringify(raw)})`);
         console.error('Usage: vant rerank [-h|--help] <query> [options]');
@@ -76,6 +81,32 @@ function positiveIntOption(short, long, defaultVal, label) {
 
 const topK = positiveIntOption('-k', '--top-k', 5, '--top-k');
 const maxTokens = positiveIntOption('-t', '--max-tokens', 2000, '--max-tokens');
+
+// Unknown options and missing option values are usage errors. `rerank hello
+// --bogus` used to run and ignore the typo, and `rerank hello -k` silently
+// fell back to the default 5.
+const RERANK_VALUE_FLAGS = new Set(['-k', '--top-k', '-t', '--max-tokens']);
+const RERANK_BOOL_FLAGS = new Set(['-s', '--stats', '-v', '--verbose']);
+for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (RERANK_VALUE_FLAGS.has(a)) {
+        const value = args[i + 1];
+        if (value === undefined || value === '' || (String(value).startsWith('-') && !/^-\d+$/.test(String(value)))) {
+            console.error(`${a} requires a value`);
+            console.error('Usage: vant rerank [-h|--help] <query> [options]');
+            process.exit(2);
+        }
+        i++;
+        continue;
+    }
+    if (a.startsWith('--top-k=') || a.startsWith('--max-tokens=')) continue;
+    if (RERANK_BOOL_FLAGS.has(a)) continue;
+    if (String(a).startsWith('-')) {
+        console.error('Unknown option: ' + a);
+        console.error('Usage: vant rerank [-h|--help] <query> [options]');
+        process.exit(2);
+    }
+}
 
 // Load modules
 const rerank = require(path.join(DIR, 'lib', 'search'));
@@ -210,16 +241,23 @@ async function runCompress() {
     return result;
 }
 
+function firstPositional(start) {
+    for (let i = start; i < args.length; i++) {
+        const a = args[i];
+        if (RERANK_VALUE_FLAGS.has(a)) { i++; continue; }
+        if (a.startsWith('--top-k=') || a.startsWith('--max-tokens=')) continue;
+        if (RERANK_BOOL_FLAGS.has(a)) continue;
+        if (String(a).startsWith('-')) continue;
+        return a;
+    }
+    return null;
+}
+
 // Main
 async function main() {
     if (hasStats) {
         showStats();
         return;
-    }
-    
-    if (!command || command.startsWith('-')) {
-        console.error('[Rerank] Missing query. Use -h for help.');   // (T1031) refusal -> stderr
-        process.exit(1);
     }
     
     if (command === 'compress') {
@@ -230,15 +268,7 @@ async function main() {
     if (command === 'refine') {
         // Query is the first positional after `refine`; a flag there used to
         // become the query and a missing query printed blank results exit 0.
-        const rest = args.slice(1);
-        let query = null;
-        for (let i = 0; i < rest.length; i++) {
-            const a = rest[i];
-            if (a === '-k' || a === '--top-k' || a === '-t' || a === '--max-tokens') { i++; continue; }
-            if (a.startsWith('-')) continue;
-            query = a;
-            break;
-        }
+        const query = firstPositional(1);
         if (!query) {
             console.error('[Rerank] Missing query. Use -h for help.');
             process.exit(2);
@@ -247,8 +277,13 @@ async function main() {
         return;
     }
     
-    // Default: rerank
-    await runRerank(command);
+    // Default: rerank. Options may come before the query too.
+    const query = firstPositional(0);
+    if (!query) {
+        console.error('[Rerank] Missing query. Use -h for help.');   // (T1031) refusal -> stderr
+        process.exit(1);
+    }
+    await runRerank(query);
 }
 
 main().catch(e => {

@@ -118,10 +118,29 @@ Options:
     // so a leading boolean flag still counts (`-r` in position 0 is rerank, not
     // part of the query). A value flag without a value is a usage error: it used
     // to be skipped silently, leaving the default in place.
+    function positiveIntValue(value, flag) {
+        if (!/^[0-9]+$/.test(String(value)) || !Number.isSafeInteger(Number(value)) || Number(value) <= 0) {
+            usage(`${flag} must be a positive whole number (got ${JSON.stringify(value)})`);
+        }
+        return Number(value);
+    }
+
     for (let i = flagsFirst || action === '--' ? 0 : 1; i < args.length; i++) {
         const arg = args[i];
         if (arg === '--') break; // literal query follows (handled by queryWords)
-        if (VALUE_FLAGS.has(arg)) {
+        // Round 45 checked only the action slot. An unknown flag after the
+        // query or a leading boolean flag (`hello --bogus`, `-r --bogus hello`)
+        // was still ignored and the search ran as if the typo was not there.
+        if (arg.startsWith('-') && !KNOWN_FLAGS.has(arg)) {
+            usage(`Unknown flag "${arg}" (expected one of: --mode, --hybrid/-H, --hyde, --stats, --compact, -r/--rerank, -l/--limit, -t/--max-tokens)`);
+        }
+        if (ACTION_FLAGS.has(arg)) {
+            if (arg === '--hybrid' || arg === '-H') {
+                mode = 'hybrid';
+            } else {
+                usage(`\`${arg}\` must be the first argument: vant search ${arg} ...`);
+            }
+        } else if (VALUE_FLAGS.has(arg)) {
             const value = args[i + 1];
             if (value === undefined || value === '' || (value.startsWith('-') && !/^-\d+$/.test(value))) {
                 usage(`${arg} requires a value (e.g. ${arg} ${arg === '--mode' ? 'rag' : '3'})`);
@@ -129,9 +148,10 @@ Options:
             if (arg === '--mode') {
                 mode = value;
             } else if (arg === '-l' || arg === '--limit') {
-                limit = Math.max(1, Math.min(ragSettings.ragLimitMax, parseInt(value) || ragSettings.ragLimitMax));
+                const n = positiveIntValue(value, arg === '-l' ? '--limit' : arg);
+                limit = Math.max(1, Math.min(ragSettings.ragLimitMax, n));
             } else {
-                maxTokens = parseInt(value) || null; // explicit 0/nonsense → unset (config default)
+                maxTokens = positiveIntValue(value, '--max-tokens');
             }
             i++;
         } else if (arg === '--compact') {
