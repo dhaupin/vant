@@ -16,6 +16,7 @@
 // A token that starts with `-` is a FLAG, never a value (T1050):
 // `vant <verb> --typo` used to write garbage into a durable record.
 const _pos = require('../lib/cli-args').positionals;
+const _isFlag = require('../lib/cli-args').isFlag;
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'help';
 
@@ -43,6 +44,16 @@ Examples:
   vant geometry locate 1-12345-67890-5
 `);
     process.exit(0);
+}
+
+// Geometry takes no options. A leading-dash token after the verb used to be
+// joined into a stored value (`geometry address --bogus`, `geometry store k
+// --bogus`, `geometry barcode --bogus`) or silently ignored.
+const badFlag = args.slice(1).find((a) => _isFlag(a));
+if (badFlag) {
+    console.error('Unknown option: ' + badFlag);
+    console.error('Usage: vant geometry store|retrieve|barcode|generate|stats|address|locate ...');
+    process.exit(2);
 }
 
 async function run() {

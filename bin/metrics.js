@@ -22,6 +22,7 @@ const metrics = require('../lib/metrics');
 // A token that starts with `-` is a FLAG, never a value (T1050):
 // `vant <verb> --typo` used to write garbage into a durable record.
 const _pos = require('../lib/cli-args').positionals;
+const _isFlag = require('../lib/cli-args').isFlag;
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'summary';
 
@@ -41,6 +42,20 @@ Usage:
 }
 
 /** Parse "k=v,k2=v2" into a labels object (empty labels allowed). */
+// Metrics takes no options after the subcommand. A typo used to be silently
+// dropped (`metrics get x --bogus`, `metrics reset --bogus`).
+const badFlag = args.slice(1).find((a) => _isFlag(a));
+if (badFlag) {
+    console.error('Unknown option: ' + badFlag);
+    console.error('Usage: vant metrics [summary|--prom|get|inc|gauge|observe|storage|reset]');
+    process.exit(2);
+}
+
+function numericValue(raw) {
+    if (raw === undefined || String(raw).trim() === '') return NaN;
+    return Number(raw);
+}
+
 function parseLabels(s) {
     if (!s) return {};
     const out = {};
@@ -110,17 +125,34 @@ function run() {
     if (subcmd === 'inc' || subcmd === 'increment') {
         const name = _pos(args)[1];
         if (!name) { console.error('Usage: vant metrics inc <name> [by] [labels]'); process.exit(2); }
-        const by = _pos(args)[2] !== undefined && _pos(args)[2] !== undefined && !/^[a-zA-Z]+=/.test(_pos(args)[2]) ? Number(_pos(args)[2]) : undefined;
-        const labels = by !== undefined ? parseLabels(_pos(args)[3]) : parseLabels(_pos(args)[2]);
-        metrics.inc(name, labels, by === undefined || isNaN(by) ? 1 : by);
+        const arg = _pos(args)[2];
+        let by = 1;
+        let labels = {};
+        if (arg !== undefined) {
+            if (/^[a-zA-Z][a-zA-Z0-9_.-]*=/.test(arg)) {
+                labels = parseLabels(arg);
+            } else {
+                by = numericValue(arg);
+                if (!Number.isFinite(by)) {
+                    console.error(`metrics inc: --by must be a finite number (got ${JSON.stringify(arg)})`);
+                    console.error('Usage: vant metrics inc <name> [by] [labels]');
+                    process.exit(2);
+                }
+                labels = parseLabels(_pos(args)[3]);
+            }
+        }
+        metrics.inc(name, labels, by);
         console.log('Incremented:', name);
         return;
     }
 
     if (subcmd === 'gauge') {
         const name = _pos(args)[1];
-        const val = parseFloat(_pos(args)[2]);
-        if (!name || isNaN(val)) { console.error('Usage: vant metrics gauge <name> <value> [labels]'); process.exit(2); }
+        const val = numericValue(_pos(args)[2]);
+        if (!name || !Number.isFinite(val)) {
+            console.error('Usage: vant metrics gauge <name> <value> [labels]');
+            process.exit(2);
+        }
         metrics.setGauge(name, val, parseLabels(_pos(args)[3]));
         console.log('Set gauge:', name, '=', val);
         return;
@@ -128,8 +160,11 @@ function run() {
 
     if (subcmd === 'observe' || subcmd === 'timing') {
         const name = _pos(args)[1];
-        const val = parseFloat(_pos(args)[2]);
-        if (!name || isNaN(val)) { console.error('Usage: vant metrics observe <name> <value> [labels]'); process.exit(2); }
+        const val = numericValue(_pos(args)[2]);
+        if (!name || !Number.isFinite(val)) {
+            console.error('Usage: vant metrics observe <name> <value> [labels]');
+            process.exit(2);
+        }
         metrics.observe(name, val, parseLabels(_pos(args)[3]));
         console.log('Observed:', name, '=', val);
         return;

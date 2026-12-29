@@ -312,9 +312,20 @@ async function main() {
             break;
 
         // Learn document
-        case 'learn':
-            const learnKey = _pos(args)[1];
-            const content = args.slice(2).join(' ');
+        case 'learn': {
+            // Same rule as state: a token starting with `-` is a flag, never
+            // the key or document text. `learn k --bogus` stored the flag as
+            // the document; `learn --bogus k v` stored key `k` with `k v`.
+            const rest = args.slice(1);
+            const badFlag = rest.find((a) => _isFlag(a));
+            if (badFlag) {
+                console.error('Unknown option: ' + badFlag);
+                console.error('Usage: vant memory learn <key> <content>');
+                process.exit(2);
+            }
+            const pos = _pos(args);
+            const learnKey = pos[1];
+            const content = pos.slice(2).join(' ');
             if (!learnKey || !content.trim()) {
                 console.error('Usage: vant memory learn <key> <content>');
                 process.exit(2);
@@ -322,6 +333,7 @@ async function main() {
             await mem.learn(learnKey, content);
             console.log('Learned:', learnKey);
             break;
+        }
 
         // Query document
         case 'query':
@@ -335,8 +347,15 @@ async function main() {
             break;
 
         // Store at geometric address
-        case 'address':
-            const addrData = args.slice(1).join(' ');
+        case 'address': {
+            const addrArgs = args.slice(1);
+            const badFlag = addrArgs.find((a) => _isFlag(a));
+            if (badFlag) {
+                console.error('Unknown option: ' + badFlag);
+                console.error('Usage: vant memory address <data>');
+                process.exit(2);
+            }
+            const addrData = addrArgs.join(' ');
             if (!addrData) {
                 console.error('Usage: vant memory address <data>');
                 process.exit(2);
@@ -346,6 +365,7 @@ async function main() {
             const barcode = await mem.address(parsed);
             console.log('Addressed:', barcode);
             break;
+        }
 
         // Locate by barcode
         case 'locate':
@@ -405,6 +425,11 @@ async function main() {
 
         case 'list':
         case 'stats':
+            if (args.length > 1) {
+                console.error('Unknown option: ' + args.slice(1).join(' '));
+                console.error('Usage: vant memory list');
+                process.exit(2);
+            }
             console.log(JSON.stringify(mem.getStats(), null, 2));
             break;
 

@@ -61,6 +61,37 @@ const config = require('../lib/config');
 
 const command = args[0];
 
+// Refuse unknown options and bad numeric values before any scan or delete.
+// `--stale-days=-5` was accepted and made every file stale; `--stale-days=abc`
+// and `--interval=abc` silently fell back to the default. `0` stays a real
+// value for --stale-days (everything older than today).
+const PRUNE_KNOWN_FLAGS = new Set([
+    '-h', '--help', '-d', '--dry-run', '-f', '--force', '-D', '--daemon',
+    '-s', '--stats', '-l', '--list', '--no-fluff', '--all-brains', '--verbose',
+    '--stale-days', '--interval'
+]);
+for (const a of args) {
+    if (a.startsWith('--stale-days=')) {
+        const raw = a.slice('--stale-days='.length);
+        const n = Number(raw);
+        if (raw.trim() === '' || !Number.isFinite(n) || n < 0) {
+            console.error(`[Prune] --stale-days must be a number of days, 0 or more (got ${JSON.stringify(raw)})`);
+            process.exit(2);
+        }
+    } else if (a.startsWith('--interval=')) {
+        const raw = a.slice('--interval='.length);
+        const n = Number(raw);
+        if (raw.trim() === '' || !Number.isSafeInteger(n) || n <= 0) {
+            console.error(`[Prune] --interval must be a positive whole number of milliseconds (got ${JSON.stringify(raw)})`);
+            process.exit(2);
+        }
+    } else if (a.startsWith('-') && !PRUNE_KNOWN_FLAGS.has(a)) {
+        console.error(`[Prune] Unknown option: ${a}`);
+        console.error('Usage: vant prune [--dry-run] [--force] [--stale-days=<n>] [--list] [--stats]');
+        process.exit(2);
+    }
+}
+
 function _has(argv, ...names) { return names.some((n) => argv.includes(n)); }
 
 // '--stale-days=30' -> 30; a bare '--stale-days' -> true; absent -> null.

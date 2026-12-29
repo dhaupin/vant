@@ -4623,3 +4623,17 @@ Laws:
 - **A subcommand locates its query after its options.** A flag in the query position is a missing query.
 
 Still open: `vant memory clear` prints `Cleared` but only clears the semantic store and cache; persisted state rows and learned documents remain readable, while the CLI help and docs say "Clear all". Also `vant memory clear` does not await `memory.clear()`. Needs a decision: wipe state rows and documents, or state what clear actually does.
+
+
+## Discovery: 2026-12-28 - red-team CLI stack: flags are never data and numeric options state their grammar (T1221-VANT-X01W2)
+
+A stacked red-team pass over seven CLI doors found the same input-handling hole in several shapes. The memory document and geometry doors (`vant memory learn/address/list`, top-level `vant learn/remember/address/locate`) joined raw argv into keys, content, data or ignored flags, so `--bogus` was stored as a document or value and top-level `vant learn k` stored an empty document with a success line; the main help also advertised a `--ttl` option for `vant address` that the command never read. `vant search` validated flags only in the action slot, so trailing or post-boolean unknown flags were ignored, `--limit`/`--max-tokens` silently defaulted on `abc` or `0`, and trailing `--hyde`/`--stats` vanished. `vant compress` used `parseInt`/`parseFloat` and accepted NaN, zero and missing values, ignored unknown flags after the input, and printed `Threshold: NaN` in adaptive mode. `vant rerank` ignored unknown flags, defaulted on a valueless `-k`/`-t`, and rejected options placed before the query. `vant prune` silently defaulted on bad `--stale-days`/`--interval` text and accepted `--stale-days=-5` (every file stale). `vant geometry` joined flags into stored data or barcode content, and `vant metrics inc counter abc` silently added 1 while `gauge temp 5abc` / `observe hist 10ms` took numeric prefixes and unknown flags were ignored. All of them now refuse unknown flags and bad numeric grammar with exit 2 before work starts; valid controls still pass.
+
+Laws:
+- **A flag is never data, including in a subcommand without options.** Refuse unknown options before a read, write, search, scan or delete; do not join raw argv into a stored key, value or barcode.
+- **A usage line is a promise.** Update the help when it advertises a flag the code does not read, and require the values the help names (top-level `vant learn <key> <content>` must refuse empty content).
+- **Parsing options is not just the first token.** Validate the whole argv; an unknown flag after the query, input file or leading boolean flag is still an error. A command-specific action flag (`--hyde`, `--stats`) states when it must come first instead of being ignored.
+- **Every numeric option states its grammar.** Positive whole number, range 0 to 1, positive number, or zero-or-more days: refuse `abc`, empty, negative and zero where the help requires more, before work starts, and never print NaN or silently use a default.
+- **A safety threshold never accepts a negative age or interval.** `--stale-days=-5` would mark everything stale and `--interval=0` would spin; refuse both before any scan.
+
+Still open: `vant memory clear` prints `Cleared` but only clears the semantic store and cache; persisted state rows and learned documents remain readable, while the CLI help and docs say "Clear all". Also `vant memory clear` does not await `memory.clear()`. Needs a decision: wipe state rows and documents, or state what clear actually does.
