@@ -135,6 +135,11 @@ const BASELINE_UNREACHED = [
     // tests/status-result.test.js (16 pins) grades it. A named gap, not a
     // silent omission.
     'lib/status-result.js',
+    // (wave v15, 2026-12-28) collision-free storage key mapping. No pack row
+    // names the helper yet; tests/wave-v15-key-collision.test.js grades the
+    // collision-free paths, legacy fallback and raw-category refusal. A named
+    // gap, not a silent omission.
+    'lib/storage/keymap.js',
 ];
 
 const BASELINE_TRANSITIVE = [
