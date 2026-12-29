@@ -143,7 +143,7 @@ async function main() {
         const d = door(r.error);
         assert(d.status === 404, 'status ' + d.status + ' for an unknown traveler (code ' + (r.error && r.error.code) + ')');
         assert(d.body.message !== 'Internal error', 'the caller still gets the generic fault body');
-        assert(d.body.message === 'The requested record was not found.', 'body: ' + d.body.message);
+        assert(d.body.message === 'The requested record was not found. Check the name and try again.', 'body: ' + d.body.message);
     });
 
     await test('S4: a secret key set through the config door answers 400, not 500', async () => {

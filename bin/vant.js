@@ -535,6 +535,18 @@ if (cmd === 'learn' || cmd === 'remember') {
         console.error(`Example: vant learn mykey "some content" --ttl 3600000`);
         process.exit(2);
     }
+
+    // `vant learn` stores a document and has no recall form: an omitted or
+    // empty body used to print `✅ Learned: <key>` and write an empty document
+    // (while `vant memory learn` already refused missing content). Refuse
+    // before init or any write. `vant remember <key>` without content still
+    // recalls the stored value by design.
+    if (cmd === 'learn' && !content.trim()) {
+        console.error('Missing content: vant learn needs a document to store.');
+        console.error('Usage: vant learn <key> <content> [--ttl milliseconds]');
+        console.error(`Example: vant learn mykey "some content" --ttl 3600000`);
+        process.exit(2);
+    }
     
     (async () => {
         try {

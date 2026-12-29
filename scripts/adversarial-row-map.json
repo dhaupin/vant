@@ -1852,6 +1852,14 @@
         "why": "Storage split factory; island RLS boundaries and manifest gate refusals are covered by the island suite Pinned by tests/island-boundaries.test.js, tests/audit-round27-islandgate.test.js"
       }
     },
+    "lib/storage/keymap.js": {
+      "class": "storage",
+      "noRow": {
+        "reviewedBy": "agent-buffy",
+        "at": "2026-12-28",
+        "why": "Wave v15 collision-free key mapping: plain names inside the category/key caps stay verbatim, lossy or over-cap names get a sanitized prefix plus a ~<sha256 of the raw input> suffix before the extension, and `~` never appears in a plain name so distinct keys cannot share a file. Pinned by tests/wave-v15-key-collision.test.js; no shipped pack attacks this helper yet"
+      }
+    },
     "lib/storage/remote.js": {
       "class": "storage",
       "noRow": {
