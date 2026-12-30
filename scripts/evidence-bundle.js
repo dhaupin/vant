@@ -105,14 +105,38 @@ function walk(dir, prefix, out) {
     return out;
 }
 
+/**
+ * Resolve a tree-relative path WITHOUT following a symlink in any component.
+ * Returns { full, stat }; stat is null when a component is missing or not a
+ * directory. A symlink refuses: an evidence bundle must not read bytes outside
+ * its tree through a link planted inside it.
+ */
+function _treeEntry(root, rel) {
+    let cur = root;
+    const parts = String(rel).split('/').filter(Boolean);
+    for (let i = 0; i < parts.length; i++) {
+        cur = path.join(cur, parts[i]);
+        let st;
+        try { st = fs.lstatSync(cur); } catch (e) {
+            if (e && e.code === 'ENOENT') return { full: cur, stat: null };
+            throw e;
+        }
+        if (st.isSymbolicLink()) {
+            throw new Error('`' + rel + '` is a symbolic link - evidence bundle paths must stay inside the tree');
+        }
+        if (i < parts.length - 1 && !st.isDirectory()) return { full: cur, stat: null };
+        if (i === parts.length - 1) return { full: cur, stat: st };
+    }
+    return { full: cur, stat: null };
+}
+
 /** Expand one CLI argument into relative file paths under `tree`. */
 function expand(tree, arg) {
     const rel = safeRel(arg, 'argument');
-    const full = path.join(tree, rel);
-    if (!fs.existsSync(full)) throw new Error('`' + rel + '` is not in the tree');
-    const stat = fs.statSync(full);
-    if (stat.isDirectory()) return walk(full, rel, []);
-    if (!stat.isFile()) throw new Error('`' + rel + '` is not a regular file');
+    const target = _treeEntry(tree, rel);
+    if (!target.stat) throw new Error('`' + rel + '` is not in the tree');
+    if (target.stat.isDirectory()) return walk(target.full, rel, []);
+    if (!target.stat.isFile()) throw new Error('`' + rel + '` is not a regular file');
     return [rel];
 }
 
@@ -132,18 +156,19 @@ function parseArgs(argv) {
     };
     for (let i = 0; i < argv.length; i += 1) {
         const a = argv[i];
-        if (a === '--name') {
-            const v = argv[++i];
-            if (!v) usage('--name needs an id');
-            args.name = v;
-        } else if (a === '--tree') {
-            const v = argv[++i];
-            if (!v) usage('--tree needs a directory');
-            args.tree = v;
-        } else if (a === '--nc-store') {
-            const v = argv[++i];
-            if (!v) usage('--nc-store needs a path');
-            args.ncStore = v;
+        const valueFor = (flag, label) => {
+            const raw = a.includes('=') ? a.slice(a.indexOf('=') + 1) : argv[++i];
+            if (raw === undefined || raw === '' || (!a.includes('=') && String(raw).startsWith('-'))) {
+                usage(flag + ' needs ' + label);
+            }
+            return raw;
+        };
+        if (a === '--name' || a.startsWith('--name=')) {
+            args.name = valueFor('--name', 'an id');
+        } else if (a === '--tree' || a.startsWith('--tree=')) {
+            args.tree = valueFor('--tree', 'a directory');
+        } else if (a === '--nc-store' || a.startsWith('--nc-store=')) {
+            args.ncStore = valueFor('--nc-store', 'a path');
         } else if (a === '--anchor') {
             args.anchor = true;
         } else if (a === '--strict') {
@@ -229,10 +254,13 @@ function cmdBuild(args) {
 
     let bytes = 0;
     const rows = files.map((rel) => {
-        const full = path.join(tree, rel);
-        const size = fs.statSync(full).size;
+        const target = _treeEntry(tree, rel);
+        if (!target.stat || !target.stat.isFile()) {
+            throw new Error('`' + rel + '` is no longer a regular file in the tree');
+        }
+        const size = target.stat.size;
         bytes += size;
-        return { path: rel, bytes: size, sha256: sha256File(full) };
+        return { path: rel, bytes: size, sha256: sha256File(target.full) };
     });
     const digest = manifestDigest(rows);
     const meta = {
@@ -253,10 +281,13 @@ function cmdBuild(args) {
     // machine is enough to verify. The manifest still names the tree-relative
     // path; the copy is an implementation detail of the bundle.
     for (const rel of files) {
-        const src = path.join(tree, rel);
+        const target = _treeEntry(tree, rel);
+        if (!target.stat || !target.stat.isFile()) {
+            throw new Error('`' + rel + '` is no longer a regular file in the tree');
+        }
         const dest = path.join(outDir, ARTEFACTS_DIR, rel);
         fs.mkdirSync(path.dirname(dest), { recursive: true });
-        fs.copyFileSync(src, dest);
+        fs.copyFileSync(target.full, dest);
     }
 
     // The reviewer's copy of the register travels with the evidence.
@@ -280,6 +311,7 @@ function cmdBuild(args) {
 function cmdVerify(args) {
     const outDir = args._[1];
     if (!outDir) usage('verify needs a bundle directory');
+    if (args._.length > 2) usage('verify takes one bundle directory (unexpected ' + args._[2] + ')');
     const textPath = path.join(outDir, MANIFEST_TEXT);
     const metaPath = path.join(outDir, MANIFEST_META);
 
@@ -321,7 +353,21 @@ function cmdVerify(args) {
     // A bundle that shipped copies must keep them: a deleted copy is a missing
     // artefact, not a reason to reach back to the tree. A bundle built before
     // copies existed has no `artefacts/` at all and reads its tree.
-    const hasCopies = fs.existsSync(path.join(outDir, ARTEFACTS_DIR));
+    const artefactsDir = path.join(outDir, ARTEFACTS_DIR);
+    let hasCopies = false;
+    try {
+        const ast = fs.lstatSync(artefactsDir);
+        if (ast.isSymbolicLink()) {
+            findings.push(ARTEFACTS_DIR + ' is a symbolic link - bundle artefacts must stay inside the bundle');
+        } else if (ast.isDirectory()) {
+            hasCopies = true;
+        } else {
+            findings.push(ARTEFACTS_DIR + ' is not a directory');
+        }
+    } catch (e) {
+        if (!e || e.code !== 'ENOENT') findings.push('cannot read ' + ARTEFACTS_DIR + ': ' + e.message);
+    }
+    const copyRoot = hasCopies ? artefactsDir : tree;
     const seen = new Set();
     let bytes = 0;
     for (const row of rows) {
@@ -339,14 +385,19 @@ function cmdVerify(args) {
         seen.add(rel);
         // Prefer the in-bundle copy (vant#568). A bundle built before copies
         // existed has no `artefacts/` directory, so it reads the tree it names.
-        const copy = path.join(outDir, ARTEFACTS_DIR, rel);
-        const full = hasCopies ? copy : path.join(tree, rel);
-        if (!fs.existsSync(full) || !fs.statSync(full).isFile()) {
+        let target;
+        try {
+            target = _treeEntry(copyRoot, rel);
+        } catch (e) {
+            findings.push(e.message);
+            continue;
+        }
+        if (!target.stat || !target.stat.isFile()) {
             findings.push(rel + ' is missing' + (hasCopies ? ' from the bundle' : ''));
             continue;
         }
-        const got = sha256File(full);
-        bytes += fs.statSync(full).size;
+        const got = sha256File(target.full);
+        bytes += target.stat.size;
         if (got !== row.sha256) {
             findings.push(rel + ' changed: manifest ' + String(row.sha256).slice(0, 12) + '..., disk ' + got.slice(0, 12) + '...');
         }

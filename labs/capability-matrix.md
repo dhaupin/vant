@@ -164,9 +164,9 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canExec` | sandbox.can | `lib/shell.js:420` | `if (sb && typeof sb.can === 'function' && !sb.can('canExec')) {` |
 | `canRead` | gate.check | `lib/stego.js:38` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'stego' });` |
 | `canWrite` | gate.check | `lib/stego.js:51` | `const verdict = require('./gate').checkCapability('canWrite', { scope: 'stego' });` |
-| `canRead` | gate.check | `lib/storage/brain.js:135` | `const _verdict = _gate.checkCapability('canRead', { sandbox: sb });` |
-| `canWrite` | gate.check | `lib/storage/brain.js:197` | `const _verdict = _gate.checkCapability('canWrite', { sandbox: sb });` |
-| `canWrite` | gate.check | `lib/storage/brain.js:368` | `const _verdict = _gate.checkCapability('canWrite', { sandbox: sb });` |
+| `canRead` | gate.check | `lib/storage/brain.js:171` | `const _verdict = _gate.checkCapability('canRead', { sandbox: sb });` |
+| `canWrite` | gate.check | `lib/storage/brain.js:233` | `const _verdict = _gate.checkCapability('canWrite', { sandbox: sb });` |
+| `canWrite` | gate.check | `lib/storage/brain.js:426` | `const _verdict = _gate.checkCapability('canWrite', { sandbox: sb });` |
 | `canRead` | gate.check | `lib/storage/shared.js:252` | `const verdict = require('../gate').checkCapability('canRead', { scope: 'storage' });` |
 | `canWrite` | gate.check | `lib/storage/shared.js:279` | `const verdict = require('../gate').checkCapability('canWrite', { scope: 'storage' });` |
 | `canRead` | gate.check | `lib/storage/shared.js:302` | `const check = gate.checkCapability('canRead', { scope: 'storage' });` |
