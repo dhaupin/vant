@@ -149,7 +149,7 @@ check('D7 the documented code anchors exist in the source', () => {
     assert.match(brainSrc, /async function writeTo\(/);
     assert.match(brainSrc, /format\.saveFile\(path\.join\(root, brain\.name, keyWithExt\)/);
     assert.match(memorySrc, /async learn\(key, content, opts = \{\}\)/);
-    assert.match(onboardSrc, /const item = await _loadOnboardItem\(info\.filename\)/);
+    assert.match(onboardSrc, /const item = await _loadOnboardItem\(filename\);\n\s*if \(!item\) return null;\n\s*const info = _fileInfoFromItem\(filename, item\);/);
     assert.match(onboardBin, /cmd === 'read'/);
 });
 

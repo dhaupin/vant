@@ -1,0 +1,3 @@
+=== VANT TRANSPORT SCHEMA v0.4 (v0.8.4 fixture) ===
+
+UPGRADE-FIXTURE v0.8.4 SHAPE. Scrubbed.

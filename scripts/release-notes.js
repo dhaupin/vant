@@ -70,11 +70,23 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
     if (a === '--full') opts.full = true
-    else if (a === '--full-out') opts.fullOut = argv[++i] || null
-    else if (a.startsWith('--full-out=')) opts.fullOut = a.slice('--full-out='.length)
-    else if (a === '--changelog') opts.changelog = argv[++i] || opts.changelog
-    else if (a.startsWith('--changelog=')) opts.changelog = a.slice('--changelog='.length)
-    else if (/^v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(a)) opts.version = a.replace(/^v/, '')
+    else if (a === '--full-out') {
+      const value = argv[++i]
+      if (!value || String(value).startsWith('-')) opts.error = '--full-out needs a file path'
+      else opts.fullOut = value
+    } else if (a.startsWith('--full-out=')) {
+      const value = a.slice('--full-out='.length)
+      if (!value) opts.error = '--full-out needs a file path'
+      else opts.fullOut = value
+    } else if (a === '--changelog') {
+      const value = argv[++i]
+      if (!value || String(value).startsWith('-')) opts.error = '--changelog needs a file path'
+      else opts.changelog = value
+    } else if (a.startsWith('--changelog=')) {
+      const value = a.slice('--changelog='.length)
+      if (!value) opts.error = '--changelog needs a file path'
+      else opts.changelog = value
+    } else if (/^v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(a)) opts.version = a.replace(/^v/, '')
     else if (a === '-h' || a === '--help') opts.help = true
     else {
       // (round 354, T1076) Every unrecognized token used to be dropped in
@@ -221,6 +233,10 @@ function main() {
   if (opts.help) {
     process.stdout.write('usage: node scripts/release-notes.js [version] [--full] [--full-out=<file>] [--changelog=<file>]\n')
     return
+  }
+  if (opts.error) {
+    process.stderr.write('release-notes: ' + opts.error + ' - refusing rather than ignoring the option\n')
+    process.exit(2)
   }
   if (opts.unknown) {
     process.stderr.write('release-notes: unknown argument `' + opts.unknown + '` - this script honours [version], --full, --full-out=<file> and --changelog=<file>; refusing rather than printing a body that ignores it\n')

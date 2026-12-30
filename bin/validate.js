@@ -6,8 +6,9 @@
 
 // -h/--help: show help and exit
 const args = process.argv.slice(2);
-if (args[0] === '-h' || args[0] === '--help' || args[0] === 'help') {
-    console.log('Usage: vant validate [--check|--schema|--ledger|--circuits]');
+const USAGE = 'Usage: vant validate [--check|--schema|--ledger|--circuits]';
+if (args.includes('-h') || args.includes('--help') || args[0] === 'help') {
+    console.log(USAGE);
     console.log('');
     console.log('  --check     Run the full validation (schema + audit + circuits)');
     console.log('  --schema    Print valid/invalid for the brain schemas');
@@ -16,6 +17,20 @@ if (args[0] === '-h' || args[0] === '--help' || args[0] === 'help') {
     console.log('');
     console.log('Exit: 0 passed/printed, 1 refused, 2 usage error.');
     process.exit(0);
+}
+
+// Whole-argv validation: one action flag only, no stray or unknown tokens.
+const ALLOWED = new Set(['--check', '--schema', '--ledger', '--circuits']);
+const bad = args.find((a) => !ALLOWED.has(a));
+if (bad) {
+    console.error('validate: unknown argument "' + bad + '"');
+    console.error(USAGE);
+    process.exit(2);
+}
+if (args.length > 1) {
+    console.error('validate: unexpected argument "' + args[1] + '" (choose one action)');
+    console.error(USAGE);
+    process.exit(2);
 }
 
 const path = require('path');

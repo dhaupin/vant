@@ -9,9 +9,10 @@
  */
 
 // -h/--help: show help and exit
-const args = process.argv.slice(2);
-if (args[0] === '-h' || args[0] === '--help' || args[0] === 'help') {
-    console.log('Usage: vant hybrid [-h|--help] [-p|--public] [-r|--private] [--set <repo> <public|private>]');
+const rawArgs = process.argv.slice(2);
+const USAGE = 'Usage: vant hybrid [-h|--help] [-p|--public] [-r|--private] [--set <repo> <public|private>]';
+if (rawArgs.includes('-h') || rawArgs.includes('--help') || rawArgs[0] === 'help') {
+    console.log(USAGE);
     console.log('');
     console.log('  -h, --help    Show this help');
     console.log('  -p, --public  Push public repos only');
@@ -20,23 +21,42 @@ if (args[0] === '-h' || args[0] === '--help' || args[0] === 'help') {
     process.exit(0);
 }
 
-// (round 16) The parser produced 'public'/'private' while the branches compared
-// '--public'/'--private', so both verbs printed usage and exited 2; --set was
-// never in the parser, and the functions all three named had been dropped from
-// lib/sync.js's exports (a TypeError once reachable).
-const argsSet = new Set(args);
-// (round 18) A mistyped verb printed the summary banner and exited 0, which
-// reads as "sync is fine".
-const anyKnown = ['-p', '--public', '-r', '--private', '--set'].some(f => argsSet.has(f));
-if (!anyKnown && args.length > 0) {
-    console.error('Unknown argument(s): ' + args.join(' '));
-    console.error('Usage: vant hybrid [--public|--private|--set <repo> <public|private>]');
+function usageRefusal(message) {
+    console.error(message);
+    console.error(USAGE);
     process.exit(2);
 }
-const action = argsSet.has('-p') || argsSet.has('--public') ? 'public'
-    : argsSet.has('-r') || argsSet.has('--private') ? 'private'
-        : argsSet.has('--set') ? 'set'
-            : null;
+
+let action = null;
+let setRepo = null;
+let setPrivacy = null;
+for (let i = 0; i < rawArgs.length; i++) {
+    const a = rawArgs[i];
+    if (a === '-p' || a === '--public') {
+        if (action) usageRefusal('Choose one action: --public, --private or --set <repo> <public|private>');
+        action = 'public';
+    } else if (a === '-r' || a === '--private') {
+        if (action) usageRefusal('Choose one action: --public, --private or --set <repo> <public|private>');
+        action = 'private';
+    } else if (a === '--set') {
+        if (action) usageRefusal('Choose one action: --public, --private or --set <repo> <public|private>');
+        const repo = rawArgs[++i];
+        const privacy = rawArgs[++i];
+        if (!repo || String(repo).startsWith('-') || !privacy || String(privacy).startsWith('-')) {
+            usageRefusal('--set needs <repo> <public|private>');
+        }
+        if (!['public', 'private'].includes(privacy)) {
+            usageRefusal('--set privacy must be public or private (got: ' + privacy + ')');
+        }
+        action = 'set';
+        setRepo = repo;
+        setPrivacy = privacy;
+    } else if (String(a).startsWith('-')) {
+        usageRefusal('Unknown option: ' + a);
+    } else {
+        usageRefusal('Unexpected argument: ' + a);
+    }
+}
 
 const hybrid = require('../lib/sync');
 
@@ -71,24 +91,13 @@ Private Repos: ${summary.privateRepos.join(', ') || 'none'}
     }
 
     if (action === 'set') {
-        const idx = args.findIndex(a => a === '--set');
-        const repo = idx >= 0 ? args[idx + 1] : null;
-        const privacy = idx >= 0 ? args[idx + 2] : null;
-        if (!repo || !privacy) {
-            console.error('Usage: vant hybrid --set <repo> <public|private>');
-            process.exit(2);
-        }
-        if (!['public', 'private'].includes(privacy)) {
-            console.error('✗ Privacy must be public or private (got: ' + privacy + ')');
-            process.exit(2);
-        }
         // Throws on a refused classification; the catch below answers rc=1.
-        hybrid.setPrivacy(repo, privacy);
-        console.log('✓ Set ' + repo + ' to ' + privacy);
+        hybrid.setPrivacy(setRepo, setPrivacy);
+        console.log('✓ Set ' + setRepo + ' to ' + setPrivacy);
         process.exit(0);
     }
 
-    console.log('Usage: vant hybrid [--public|--private|--set <repo> <public|private>]');
+    console.log(USAGE);
     process.exit(2);
 }
 

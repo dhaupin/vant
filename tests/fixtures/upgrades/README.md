@@ -8,6 +8,7 @@ that records where the shape came from and a sha256 per file.
 |---|---|---|
 | `v0.8.2-n2` | flat single brain: `models/public/*.md`, `models/private/planning.txt`, `models/.ledger.json`, `models/public/schema/` | tag `v0.8.2`, commit `056e631b`, `git ls-tree -r --name-only v0.8.2 -- models/` |
 | `v0.8.4-n1` | as above with no `models/private` at all, plus `models/latent/.resolution.vpatch` and `models/public/.resolution.json` | tag `v0.8.4`, commit `5a19b2ad`, `git ls-tree -r --name-only v0.8.4 -- models/` |
+| `v0.8.4-ship` | `v0.8.4-n1` copy plus flat legacy durable data: semantic memory (clean + tainted), state value, learned doc, distrust rule, stream task and sudo escalation record | fixture v0.8.4 shape for wave v21 upgrade pin (`T1242-VANT-P07G2`) |
 | `axolotl-v2-audit` | a layout v2 multibrain tree with a marker at v2 and an audit ledger of three pre-chain rows | `lib/migrations.js` STEPS ids and `lib/audit.js` ledger path |
 
 ## Content is scrubbed
