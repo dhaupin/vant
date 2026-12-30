@@ -157,7 +157,11 @@ const ALLOW = [
 // provenance signing helpers (lib/model-provenance.js), and init/model CLI
 // key-file reads (bin/init.js, bin/model.js). Every new catch explains why it
 // is safe or returns a typed verdict, C1 passes, and UNDOCUMENTED_MAX stays 0.
-const CENSUS_TOTAL = 726;          // swallow-shaped catches measured 2026-12-28 (wave v10)
+// 2026-12-30 re-baseline, to the measurement: 782, not to the 5% slack. Wave
+// v23 adds documented catches around per-key memory locks, audit verify's
+// locked snapshot/fallback, WAL-scrub fast path, backup temp sweep, atomic
+// temp cleanup and corrupt-memory quarantine; UNDOCUMENTED_MAX stays 0.
+const CENSUS_TOTAL = 782;          // swallow-shaped catches measured 2026-12-30 (wave v23)
 // Wave 3 documented the last 32 in place (each catch body now says why the
 // swallow is safe), so the budget is ZERO: a new bare `catch {}` fails C2 and
 // has to either explain itself or be added here with a reason.

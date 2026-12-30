@@ -202,6 +202,7 @@ const FAULT_ALLOWLIST = {
     CLOCK_SKEW_EXCEEDED: 'a security event row recording a wall-clock skew beyond the budget',
     CLOCK_SAMPLE_FAILED: 'a security event row recording a failed or malformed clock-guard sample',
     E_DECRYPT_FAILED: 'Encrypt.decrypt could not open the ciphertext: wrong key or corrupted data',
+    MEMORY_STORE_CORRUPT: 'the on-disk semantic memory store cannot be parsed; its bytes are preserved and quarantined by health --sweep',
     E_ESCROW_USAGE_VARIANCE: 'an event row recording a usage variance over the threshold',
     E_GATE_LOAD_UNREADABLE: 'the security-gates state file cannot be read',
     E_GATE_SAVE_FAILED: 'writing the security-gates state file failed',

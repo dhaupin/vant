@@ -214,13 +214,33 @@ function main(argv) {
         const a = args[i];
         if (a === '--check') continue;                    // the only mode; kept for CI spelling
         else if (a === '--json') json = true;
-        else if (a === '--repo') opts.repo = args[++i];
-        else if (a === '--from') opts.from = args[++i];
-        else if (a === '--allow') {
-            const file = args[++i];
+        else if (a === '--repo' || a.startsWith('--repo=')) {
+            const v = a.includes('=') ? a.slice(a.indexOf('=') + 1) : args[++i];
+            if (v === undefined || v === '' || (!a.includes('=') && String(v).startsWith('-'))) {
+                console.error('E_USAGE: --repo needs a directory');
+                return 2;
+            }
+            opts.repo = v;
+        }
+        else if (a === '--from' || a.startsWith('--from=')) {
+            const v = a.includes('=') ? a.slice(a.indexOf('=') + 1) : args[++i];
+            if (v === undefined || v === '' || (!a.includes('=') && String(v).startsWith('-'))) {
+                console.error('E_USAGE: --from needs a file');
+                return 2;
+            }
+            opts.from = v;
+        }
+        else if (a === '--allow' || a.startsWith('--allow=')) {
+            const file = a.includes('=') ? a.slice(a.indexOf('=') + 1) : args[++i];
+            if (file === undefined || file === '' || (!a.includes('=') && String(file).startsWith('-'))) {
+                console.error('E_USAGE: --allow needs a JSON file');
+                return 2;
+            }
             try {
                 const parsed = JSON.parse(fs.readFileSync(path.resolve(file), 'utf8'));
-                if (!Array.isArray(parsed)) throw new Error('not a JSON array');
+                if (!Array.isArray(parsed) || parsed.some((p) => typeof p !== 'string')) {
+                    throw new Error('not a JSON array of path strings');
+                }
                 opts.allow = parsed;
             } catch (e) {
                 console.error(`E_ALLOW: ${e.message}`);

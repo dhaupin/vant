@@ -305,7 +305,10 @@ test('T14 this tree: the measured counts, and the one real gap by name', () => {
     // 119 (T1198): `lib/brain-history.js` passes `timeout: GIT_TIMEOUT_MS` to
     // its bounded git subprocess, so a hung git cannot stall the signed-history
     // gate. It does not nest under an envelope, so the one named gap is unchanged.
-    assert.strictEqual(seen, 119, 'numeric timeout sites in lib/ (a new one changes this number)');
+    // 120 (T1250-VANT-0Z51Z): lib/lock.js's new async exclusive-wait poll uses
+    // `setTimeout(attempt, Math.min(ASYNC_POLL_MS, Math.max(1, deadline - now)))`,
+    // a bounded retry timer with no outer envelope. The one named gap is unchanged.
+    assert.strictEqual(seen, 120, 'numeric timeout sites in lib/ (a new one changes this number)');
     assert.strictEqual(rows.length, 1, 'sites nested under an envelope (was 1: lib/remote.js:183)');
     assert.strictEqual(byVerdict('bounded').length, 0, JSON.stringify(byVerdict('bounded')));
     assert.strictEqual(byVerdict('violation').length, 0, 'every violation must carry a decision row');

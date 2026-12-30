@@ -666,6 +666,18 @@ if (cmd === 'learn' || cmd === 'remember') {
                         () => memory.state(key, content, options),
                         { type: 'write', key, args: { key, content } }
                     );
+                    if (result && result.persisted === false) {
+                        // (T1249-VANT-BY8Y4) A state row that did not reach disk
+                        // must not exit 0 with ok:true. Name what failed and what
+                        // to do (the state error already carries the fs hint).
+                        const msg = result.error || 'memory state write failed';
+                        if (jsonMode) {
+                            console.log(JSON.stringify({ ok: false, command: 'remember', action: 'store', key, persisted: false, error: msg, code: result.code || null }));
+                        } else {
+                            console.error(`Error: memory state was not persisted: ${msg}`);
+                        }
+                        process.exit(1);
+                    }
                     if (jsonMode) {
                         const ttlMs = result && result.ttl !== undefined ? result.ttl : (ttl || null);
                         console.log(JSON.stringify({ ok: true, command: 'remember', action: 'store', key, ttl: ttlMs }));

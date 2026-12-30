@@ -49,8 +49,8 @@ function newestArtifact(dir) {
         .map((n) => {
             const p = path.join(abs, n);
             try {
-                const st = fs.statSync(p);
-                return st.isFile() ? { path: p, mtime: st.mtimeMs } : null;
+                const st = fs.lstatSync(p);
+                return st.isFile() && !st.isSymbolicLink() ? { path: p, mtime: st.mtimeMs } : null;
             } catch (e) {
                 return null;
             }
@@ -327,12 +327,32 @@ async function main(argv) {
     let password = process.env.VANT_BRAIN_PASSWORD;
     let json = false;
 
+    const valueFor = (a, nextIndex) => {
+        const eq = a.indexOf('=');
+        if (eq !== -1) return a.slice(eq + 1);
+        const v = args[nextIndex];
+        return v;
+    };
     for (let i = 0; i < args.length; i++) {
         const a = args[i];
         if (a === '--latest') latest = true;
         else if (a === '--json') json = true;
-        else if (a === '--password') { password = args[++i]; }
-        else if (a === '--dir') { dir = args[++i]; }
+        else if (a === '--password' || a.startsWith('--password=')) {
+            const v = valueFor(a, i + 1);
+            if (v === undefined || v === '' || (a === '--password' && String(v).startsWith('-'))) {
+                console.error('--password needs a value\n' + USAGE); return 2;
+            }
+            password = v;
+            if (!a.includes('=')) i++;
+        }
+        else if (a === '--dir' || a.startsWith('--dir=')) {
+            const v = valueFor(a, i + 1);
+            if (v === undefined || v === '' || (a === '--dir' && String(v).startsWith('-'))) {
+                console.error('--dir needs a value\n' + USAGE); return 2;
+            }
+            dir = v;
+            if (!a.includes('=')) i++;
+        }
         else if (a === '-h' || a === '--help') { console.log(USAGE); return 0; }
         else if (a.startsWith('-')) { console.error('unknown flag: ' + a + '\n' + USAGE); return 2; }
         else if (!target) target = a;
