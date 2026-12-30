@@ -13,7 +13,7 @@
  *   vant memory resolve <key>         # List a conflict, or keep one side
  *   vant memory recover [--all] [--json]  # Recover interrupted checked learn writes
  *   vant memory list                  # Show stats
- *   vant memory clear                 # Clear all
+ *   vant memory clear                 # Clear semantic rows, state rows, learned documents and caches
  */
 
 // A token that starts with `-` is a FLAG, never a value (T1050):
@@ -45,7 +45,8 @@ USAGE:
   vant memory provenance <id|key>   Show where a row came from (source, trust, session)
   vant memory distrust <pattern> [--by <who>]  Quarantine rows by source (glob, * allowed)
   vant memory list                  Show stats
-  vant memory clear                 Clear all
+  vant memory clear                 Clear semantic rows, state rows, learned documents and caches
+                                    (system brain folders and geometric addresses stay untouched)
 
 RESOLVE OPTIONS:
   --expect-rev <n>   The revision you read (the one your refused write named)
@@ -441,8 +442,20 @@ async function main() {
                 console.error('Usage: vant memory clear');
                 process.exit(2);
             }
-            mem.clear();
-            console.log('Cleared');
+            {
+                const cleared = await mem.clear();
+                const summary = `${cleared.semantic || 0} semantic row(s), ${cleared.state || 0} state row(s), ${cleared.documents || 0} learned document(s)`;
+                if (!cleared || cleared.persisted === false) {
+                    console.error('Error: memory clear did not persist all stores (' + summary + ')');
+                    if (cleared && cleared.errors && cleared.errors.length) {
+                        for (const err of cleared.errors) {
+                            console.error('  ' + (err.store || 'store') + ': ' + (err.code || (err.message || 'failed')));
+                        }
+                    }
+                    process.exit(1);
+                }
+                console.log('Cleared: ' + summary);
+            }
             break;
 
         default:

@@ -43,11 +43,19 @@ Show memory statistics:
 vant memory list
 ```
 
-Clear it:
+Clear the local memory stores:
 
 ```bash
 vant memory clear
 ```
+
+`vant memory clear` removes the semantic experiences, the persisted state
+rows (including workspace-scoped rows and checked-learn revision rows), the
+learned documents and the in-process semantic/state/learn caches. It reports
+the counts it cleared and exits 1 if any store could not be persisted. System
+brain folders such as `boot/`, `skills/` and `geometry/` stay untouched.
+`clearType('state')` in code is narrower: it drops the state cache only and
+keeps the persisted state row; `clearType('semantic')` drops the semantic rows.
 
 ## Code
 

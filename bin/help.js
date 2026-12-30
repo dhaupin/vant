@@ -765,6 +765,7 @@ See: vant context --help`
   address <data>      Store at geometric address
   locate <barcode>   Retrieve by barcode
   resolve <key>      List both sides, or keep one (--keep current|attempted|merged)
+  clear              Clear semantic rows, state rows, learned documents and caches
 See: vant memory --help`
     },
     registry: {

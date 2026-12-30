@@ -19,6 +19,14 @@
 const args = process.argv.slice(2);
 const audit = require('../lib/audit');
 
+const USAGE = 'Usage: vant audit-ledger [--all|<audit-N.json>] [--action <substr>] [--limit <n>] [--json]';
+
+function usageError(msg) {
+    console.error('audit-ledger: ' + msg);
+    console.error(USAGE);
+    process.exit(2);
+}
+
 if (args.includes('-h') || args.includes('--help') || args[0] === 'help') {
     console.log(`
 Vant Audit Ledger Inspector - models/audit-rotate/ archive
@@ -36,24 +44,63 @@ Read-only. Every field comes from audit.listArchives()/readArchive().
     process.exit(0);
 }
 
-try {
-    const fileArg = args.find(a => /^audit-\d+\.json$/.test(a));
-    // (pass 118) An explicit non-flag arg that is NOT a valid archive name
-    // is a caller error, not a request to list — fail loudly (E_INVALID_ARCHIVE)
-    // instead of silently listing (a bare arg must never be ignored).
-    const stray = args.find(a => !a.startsWith('-') && a !== fileArg
-        && !/^\d+$/.test(a) // --limit value
-        && !(args[args.indexOf(a) - 1] === '--action'));
-    if (stray) {
-        throw Object.assign(new Error('invalid archive name: ' + stray), { code: 'E_INVALID_ARCHIVE' });
-    }
-    const actionIdx = args.indexOf('--action');
-    const action = actionIdx !== -1 && args[actionIdx + 1] ? args[actionIdx + 1] : null;
-    const limitIdx = args.indexOf('--limit');
-    const limit = limitIdx !== -1 && Number(args[limitIdx + 1]) > 0 ? Number(args[limitIdx + 1]) : null;
-    const wantAll = args.includes('--all');
-    const jsonOut = args.includes('--json');
+// Parse the WHOLE argv before reading or listing: a flag is never ignored and
+// an invalid value is a usage error (exit 2), not a silent default.
+let fileArg = null;
+let action = null;
+let limit = null;
+let wantAll = false;
+let jsonOut = false;
 
+for (let i = 0; i < args.length; i++) {
+    const arg = String(args[i]);
+    if (arg === '--all') { wantAll = true; continue; }
+    if (arg === '--json') { jsonOut = true; continue; }
+
+    if (arg === '--action' || arg.startsWith('--action=')) {
+        let val;
+        if (arg === '--action') {
+            if (i + 1 >= args.length || String(args[i + 1]).startsWith('-')) {
+                usageError('--action needs a non-empty substring value');
+            }
+            val = String(args[++i]);
+        } else {
+            val = arg.slice('--action='.length);
+        }
+        if (val === '') usageError('--action needs a non-empty substring value');
+        action = val;
+        continue;
+    }
+
+    if (arg === '--limit' || arg.startsWith('--limit=')) {
+        let raw;
+        if (arg === '--limit') {
+            if (i + 1 >= args.length) usageError('--limit needs a positive whole number');
+            raw = String(args[++i]);
+        } else {
+            raw = arg.slice('--limit='.length);
+        }
+        if (!/^[0-9]+$/.test(raw) || Number(raw) < 1 || !Number.isSafeInteger(Number(raw))) {
+            usageError('--limit needs a positive whole number (got ' + JSON.stringify(raw) + ')');
+        }
+        limit = Number(raw);
+        continue;
+    }
+
+    if (arg.startsWith('-')) usageError('unknown option: ' + arg);
+
+    // One positional archive name (audit-<digits>.json), never anything else.
+    if (fileArg !== null) usageError('only one archive name is allowed');
+    if (!/^audit-[0-9]+\.json$/.test(arg)) usageError('invalid archive name: ' + arg);
+    fileArg = arg;
+}
+
+if (fileArg && wantAll) usageError('choose either --all or one archive name, not both');
+if ((action !== null || limit !== null) && !fileArg && !wantAll) {
+    usageError('--action and --limit need --all or one archive name');
+}
+
+try {
     if (fileArg || wantAll) {
         const { entries, total, skipped, complete } = audit.readArchive(fileArg, { action, limit });
         const skippedRows = Array.isArray(skipped) ? skipped : [];

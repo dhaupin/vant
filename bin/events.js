@@ -40,34 +40,47 @@ Notes:
   - Recording is per-process: run 'enable' then re-run the emitting workflow
     in-process (MCP/tools), then 'tail' reads the session file.
   - '--follow' polls for new lines until interrupted (Ctrl-C).
+  - '--clear' starts a fresh sink and exits; it cannot be combined with tail options.
   - JSONL sink format: {"t":ms,"type":"x:y","data":{...}}
 Docs: labs/prd-canonicalization.md section 2
 `);
     process.exit(0);
 }
 
-const getArg = (flag) => {
-    const i = args.indexOf(flag);
-    return i !== -1 && args[i + 1] ? args[i + 1] : null;
-};
-const has = (f) => args.includes(f);
+function usageError(msg) {
+    if (msg) console.error(msg);
+    process.exit(2);
+}
+
+/** enable/disable/stats take no arguments: refuse a flag before doing anything. */
+function refuseExtraArgs(usage) {
+    const extra = args.slice(1);
+    if (extra.length === 0) return;
+    const badFlag = extra.find((a) => String(a).startsWith('-'));
+    console.error(badFlag !== undefined ? 'Unknown option: ' + badFlag : 'Unexpected argument: ' + extra[0]);
+    console.error(usage);
+    process.exit(2);
+}
 
 const sub = args[0] || 'tail';
 
 // ── enable / disable / stats ─────────────────────────────────────────────
 if (sub === 'enable') {
+    refuseExtraArgs('Usage: vant events enable');
     const file = events.sinkEnable();
     console.log('Recording events to: ' + file);
     console.log('  (recording stops when this process exits; re-enable per session)');
     process.exit(0);
 }
 if (sub === 'disable') {
+    refuseExtraArgs('Usage: vant events disable');
     const was = events.sinkPath();
     events.sinkDisable();
     console.log(was ? 'Stopped recording (was ' + was + ')' : 'Not recording (sink was off)');
     process.exit(0);
 }
 if (sub === 'stats') {
+    refuseExtraArgs('Usage: vant events stats');
     const s = events.sinkStats();
     if (!s.enabled) { console.log('Sink: OFF (run `vant events enable` to start recording)'); process.exit(0); }
     console.log('Sink: ON');
@@ -83,19 +96,76 @@ if (sub !== 'tail') {
     process.exit(2);
 }
 
-if (has('--clear')) {
+// Parse the WHOLE tail argv before reading or clearing: unknown flags and bad
+// values are usage errors (exit 2), never defaults or filter values.
+const tailArgs = args[0] === 'tail' ? args.slice(1) : [];
+let nameFilter = null;
+let modFilter = null;
+let max = 50;
+let asJson = false;
+let follow = false;
+let clear = false;
+let sawOtherTailOption = false;
+
+for (let i = 0; i < tailArgs.length; i++) {
+    const rawArg = String(tailArgs[i]);
+    let flag = rawArg;
+    let val = null;
+    let hasEq = false;
+    const eq = rawArg.indexOf('=');
+    if (rawArg.startsWith('--') && eq !== -1) {
+        flag = rawArg.slice(0, eq);
+        val = rawArg.slice(eq + 1);
+        hasEq = true;
+    }
+
+    if (flag === '--json' || flag === '--follow' || flag === '--clear') {
+        if (hasEq) usageError(flag + ' takes no value');
+        if (flag === '--json') asJson = true;
+        else if (flag === '--follow') follow = true;
+        else clear = true;
+        if (flag !== '--clear') sawOtherTailOption = true;
+        continue;
+    }
+
+    if (flag === '--name' || flag === '--module' || flag === '--max') {
+        if (!hasEq) {
+            if (i + 1 >= tailArgs.length) usageError(flag + ' needs a value');
+            const next = String(tailArgs[i + 1]);
+            if (flag !== '--max' && next.startsWith('-')) usageError(flag + ' needs a value');
+            if (flag === '--max' && next.startsWith('--')) usageError(flag + ' needs a value');
+            val = next;
+            i++;
+        }
+        if (flag === '--name' || flag === '--module') {
+            if (val === null || val === '' || String(val).startsWith('-')) usageError(flag + ' needs a value');
+            if (flag === '--name') nameFilter = String(val);
+            else modFilter = String(val);
+        } else {
+            if (!/^[0-9]+$/.test(String(val)) || Number(val) < 1 || !Number.isSafeInteger(Number(val))) {
+                usageError('--max needs a positive whole number (got ' + JSON.stringify(val) + ')');
+            }
+            max = Number(val);
+        }
+        sawOtherTailOption = true;
+        continue;
+    }
+
+    if (rawArg.startsWith('-')) usageError('Unknown option: ' + rawArg);
+    usageError('Unexpected argument: ' + rawArg);
+}
+
+if (clear && sawOtherTailOption) {
+    usageError('--clear runs alone: it starts a fresh sink and exits');
+}
+
+if (clear) {
     // Start a fresh session file
     events.sinkDisable();
     events.sinkEnable();
     console.log('Fresh session sink started.');
     process.exit(0);
 }
-
-const nameFilter = getArg('--name');
-const modFilter = getArg('--module');
-const max = (() => { const n = parseInt(getArg('--max') || '', 10); return Number.isFinite(n) && n > 0 ? n : 50; })();
-const asJson = has('--json');
-const follow = has('--follow');
 
 // ── resolve the file we read ─────────────────────────────────────────────
 // The live sink when THIS process enabled one; otherwise the newest session

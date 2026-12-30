@@ -16,10 +16,15 @@ const path = require('path');
 const fs = require('fs');
 
 const args = process.argv.slice(2);
-const has = (f) => args.includes(f);
-const argAfter = (f) => { const i = args.indexOf(f); return i >= 0 ? args[i + 1] : null; };
+const USAGE = 'Usage: vant wal --status <basePath> | --drill <basePath> | --reset <basePath> --yes';
 
-if (has('-h') || has('--help') || has('help') || args.length === 0) {
+function usageError(message) {
+    if (message) console.error(message);
+    console.error(USAGE);
+    process.exit(2);
+}
+
+if (args.includes('-h') || args.includes('--help') || args.includes('help') || args.length === 0) {
     console.log(`Vant WAL - storage crash-recovery journal
 
 Usage:
@@ -28,15 +33,58 @@ Usage:
   vant wal --reset <basePath> --yes        Drop the journal after confirmation
 
 The store basePath is the root the FileStorage was constructed with
-(defaults to the repo root; brain stores live under models/private/<brain>).
+(brain stores live under models/private/<brain>).
 --reset abandons pending intents. Inspect --status first; without --yes the
 command refuses and exits 1.`);
     process.exit(0);
 }
 
+// Validate the whole argv before touching the filesystem: unknown flags,
+// missing/extra paths and conflicting modes are usage refusals (exit 2).
+let mode = null;
+let baseRaw = null;
+let yes = false;
+for (let i = 0; i < args.length; i++) {
+    const arg = String(args[i]);
+    if (arg === '--yes') {
+        if (yes) usageError('Duplicate option: --yes');
+        yes = true;
+        continue;
+    }
+    const m = /^--(status|drill|reset)(?:=(.*))?$/.exec(arg);
+    if (m) {
+        const nextMode = m[1];
+        if (mode && mode !== nextMode) usageError('Conflicting options: --' + mode + ' and --' + nextMode + ' cannot be combined');
+        if (mode === nextMode) usageError('Duplicate option: --' + nextMode);
+        mode = nextMode;
+        let value;
+        if (m[2] !== undefined) {
+            value = m[2];
+        } else {
+            value = args[i + 1];
+            if (value !== undefined && String(value).startsWith('-')) {
+                // Do not swallow a following flag as a path. Name an unknown
+                // flag explicitly; a known flag means the path is missing.
+                if (!/^--(?:status|drill|reset)(?:=|$)|^--yes$|^-h$|^--help$/.test(String(value))) {
+                    usageError('Unknown option: ' + value);
+                }
+                value = undefined;
+            } else if (value !== undefined) {
+                i++;
+            }
+        }
+        if (value === undefined || value === '') usageError('--' + nextMode + ' needs a basePath');
+        baseRaw = String(value);
+        continue;
+    }
+    if (arg.startsWith('-')) usageError('Unknown option: ' + arg);
+    usageError('Unexpected argument: ' + arg);
+}
+if (!mode) usageError('Choose one: --status <basePath>, --drill <basePath>, or --reset <basePath> --yes');
+if (yes && mode !== 'reset') usageError('--yes is valid only with --reset');
+
 function resolveBase() {
-    const raw = argAfter('--status') || argAfter('--drill') || argAfter('--reset') || process.cwd();
-    return path.resolve(raw);
+    return path.resolve(baseRaw);
 }
 
 /** --drill only: opening the store IS the recovery (constructor replays). */
@@ -59,7 +107,7 @@ function main() {
     // --drill is the explicit recovery trigger.
     const mod = require('../lib/storage');
 
-    if (has('--status')) {
+    if (mode === 'status') {
         const st = mod.getWalStatus(base);
         // (round 58) A denial is not absence and garbage is not an empty
         // journal: this printed "No WAL journal" for a chmod-000 journal and
@@ -93,7 +141,7 @@ function main() {
         process.exit(0);
     }
 
-    if (has('--drill')) {
+    if (mode === 'drill') {
         const before = mod.getWalStatus(base);
         // (round 58) `pendingCount()` is 0 for an unreadable journal, so the
         // drill read a denied (or garbage) journal as "nothing to recover" and
@@ -138,8 +186,8 @@ function main() {
         process.exit(hadPending > 0 && applied !== hadPending ? 1 : 0);
     }
 
-    if (has('--reset')) {
-        if (!has('--yes')) {
+    if (mode === 'reset') {
+        if (!yes) {
             console.error('⚠ --reset abandons pending intents (lost writes are gone forever).');
             console.error('  Re-run with --yes to confirm, after inspecting --status.');
             process.exit(1);
@@ -152,8 +200,7 @@ function main() {
         process.exit(ok ? 0 : 1);
     }
 
-    console.log('Usage: vant wal --status|--drill|--reset <basePath> [--yes]');
-    process.exit(2);
+    usageError();
 }
 
 main();

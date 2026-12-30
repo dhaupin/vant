@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-const vaf = require("../lib/vaf");
 /**
  * Vant Changelog
  * Generate session changelog from git history
@@ -19,10 +18,9 @@ const DEFAULT_LIMIT = 20;
  * Get git log since tag
  */
 function getLog(since = null, limit = DEFAULT_LIMIT) {
-    const args = ['log', '--pretty=format:%H---%s---%an---%aI', '-n', Math.min(Math.max(parseInt(limit) || DEFAULT_LIMIT, 1), 100)];
+    const args = ['log', '--pretty=format:%H---%s---%an---%aI', '-n', limit];
     if (since) {
-        vaf.check(since, {type: 'string', name: 'since', maxLength: 20});
-        if (/[^a-zA-Z0-9._-]/.test(since)) throw new Error('Invalid since'); args.push(since + '..HEAD');
+        args.push(since + '..HEAD');
     }
     
     try {
@@ -89,6 +87,12 @@ function getTags() {
 /**
  * Main
  */
+function usageError(message) {
+    if (message) console.error(message);
+    console.error('Usage: vant changelog [--since <ref>] [--format markdown|short] [--limit <n>]');
+    process.exit(2);
+}
+
 function main() {
     // slice(2), not slice(3): the dispatcher spawns [script, ...argv.slice(3)],
     // so a child's FIRST user argument is argv[2]. slice(3) dropped it —
@@ -114,22 +118,50 @@ Options:
     let format = 'markdown';
     let limit = DEFAULT_LIMIT;
     
-    // Parse args
-    for (let i = 0; i < args.length; i++) {
-        if (args[i] === '--since' && args[i + 1]) {
-            since = args[i + 1];
-            i++;
-        } else if (args[i] === '--format' && args[i + 1]) {
-            format = args[i + 1];
-            i++;
-        } else if (args[i] === '--limit' && args[i + 1]) {
-            limit = parseInt(args[i + 1]);
-            i++;
-        } else if (args[i].startsWith('--since=')) {
-            since = args[i].split('=')[1];
-        } else if (args[i].startsWith('--format=')) {
-            format = args[i].split('=')[1];
+    // Parse the WHOLE argv before running git. Missing values, unknown flags
+    // and invalid option values are usage refusals (exit 2), never defaults.
+    const takeValue = (name, arg, i) => {
+        if (arg === name) {
+            const next = args[i + 1];
+            if (next === undefined || next === '' || String(next).startsWith('--')) {
+                usageError(name + ' needs a value');
+            }
+            return { value: String(next), nextIndex: i + 1 };
         }
+        return { value: arg.slice(name.length + 1), nextIndex: i };
+    };
+    for (let i = 0; i < args.length; i++) {
+        const arg = String(args[i]);
+        if (arg === '--since' || arg.startsWith('--since=')) {
+            const { value, nextIndex } = takeValue('--since', arg, i);
+            i = nextIndex;
+            if (value.length === 0 || value.length > 20 || !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(value)) {
+                usageError('Invalid --since value: ' + JSON.stringify(value) + ' (a ref of 1-20 letters, digits, ., _ or -)');
+            }
+            since = value;
+        } else if (arg === '--format' || arg.startsWith('--format=')) {
+            const { value, nextIndex } = takeValue('--format', arg, i);
+            i = nextIndex;
+            if (value !== 'markdown' && value !== 'short') {
+                usageError('Invalid --format value: ' + JSON.stringify(value) + ' (use markdown or short)');
+            }
+            format = value;
+        } else if (arg === '--limit' || arg.startsWith('--limit=')) {
+            const { value, nextIndex } = takeValue('--limit', arg, i);
+            i = nextIndex;
+            if (!/^[0-9]+$/.test(String(value))) {
+                usageError('Invalid --limit value: ' + JSON.stringify(value) + ' (a whole number from 1 to 100)');
+            }
+            const n = Number(value);
+            if (!Number.isSafeInteger(n) || n < 1 || n > 100) {
+                usageError('Invalid --limit value: ' + JSON.stringify(value) + ' (a whole number from 1 to 100)');
+            }
+            limit = n;
+        } else if (arg.startsWith('-')) {
+            usageError('Unknown option: ' + arg);
+        }
+        // Plain extra words are ignored: changelog has no verb table (the
+        // refusal census pins this positional-first contract).
     }
     
     const entries = getLog(since, limit).map(parseEntry);
