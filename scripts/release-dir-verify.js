@@ -127,9 +127,33 @@ function verifyDir(dir, opts = {}) {
     const facts = { signature: 'absent', provenance: 'absent' };
     const add = (code, message) => findings.push({ code, message });
 
-    const files = listDir(dir);
-    if (files === null) {
+    const entries = listDir(dir);
+    if (entries === null) {
         return { ok: false, exit: 2, findings: [{ code: 'E_DIR', message: 'cannot read the release directory: ' + dir }], facts };
+    }
+
+    // A release directory is a flat set of regular files. A symlink entry is
+    // refused by name before any byte is read: following one would let a
+    // release verify bytes outside the directory (or a moved target after the
+    // manifest was written). This is a finding, not a pass.
+    const files = [];
+    for (const name of entries) {
+        let st;
+        try {
+            st = fs.lstatSync(path.join(dir, name));
+        } catch (e) {
+            add('F_ENTRY_UNREADABLE', 'cannot stat release entry ' + name + ': ' + e.message);
+            continue;
+        }
+        if (st.isSymbolicLink()) {
+            add('F_SYMLINK', 'release entry ' + name + ' is a symbolic link; a release directory must contain regular files, not links');
+            continue;
+        }
+        if (!st.isFile()) {
+            add('F_NON_FILE', 'release entry ' + name + ' is not a regular file');
+            continue;
+        }
+        files.push(name);
     }
 
     const tarballs = bySuffix(files, ['.tgz']);
@@ -212,14 +236,61 @@ function verifyDir(dir, opts = {}) {
                     add('F_SUMS_BAD_LINE', sumsName + ' line ' + (i + 1) + ' is not "<sha256>  <file>": ' + t.slice(0, 80));
                     return;
                 }
-                sums.set(m[2].trim(), m[1].toLowerCase());
+                const fileName = m[2].trim();
+                if (sums.has(fileName)) {
+                    add('F_SUMS_DUPLICATE', sumsName + ' lists ' + fileName + ' more than once; the manifest is ambiguous');
+                    return;
+                }
+                sums.set(fileName, m[1].toLowerCase());
             });
             if (sums.size === 0) add('F_SUMS_EMPTY', sumsName + ' lists no files');
 
+            const dirResolved = path.resolve(dir);
             for (const [name, want] of sums.entries()) {
-                const p = path.join(dir, name);
-                if (!fs.existsSync(p)) {
-                    add('F_SUMS_MISSING_FILE', sumsName + ' lists ' + name + ', which is not in the directory');
+                const p = path.resolve(dirResolved, name);
+                const rel = path.relative(dirResolved, p);
+                if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) {
+                    add('F_SUMS_PATH_ESCAPE', sumsName + ' lists ' + name + ', which escapes the release directory');
+                    continue;
+                }
+                // Check every parent component too: lstat on the final path
+                // alone would follow a symlinked subdirectory out of the
+                // release directory and read bytes behind it.
+                const segments = rel.split(path.sep).filter(Boolean);
+                let parent = dirResolved;
+                let parentProblem = null;
+                for (let si = 0; si < segments.length - 1; si++) {
+                    parent = path.join(parent, segments[si]);
+                    try {
+                        const stParent = fs.lstatSync(parent);
+                        if (stParent.isSymbolicLink()) { parentProblem = 'F_SUMS_SYMLINK'; break; }
+                        if (!stParent.isDirectory()) { parentProblem = 'F_SUMS_NOT_FILE'; break; }
+                    } catch (e) {
+                        parentProblem = e && e.code === 'ENOENT' ? 'F_SUMS_MISSING_FILE' : 'F_SUMS_UNREADABLE';
+                        break;
+                    }
+                }
+                if (parentProblem) {
+                    add(parentProblem, sumsName + ' lists ' + name + ', which traverses a symlink, non-directory or missing parent');
+                    continue;
+                }
+                let st;
+                try {
+                    st = fs.lstatSync(p);
+                } catch (e) {
+                    if (e && e.code === 'ENOENT') {
+                        add('F_SUMS_MISSING_FILE', sumsName + ' lists ' + name + ', which is not in the directory');
+                    } else {
+                        add('F_SUMS_UNREADABLE', 'cannot stat ' + name + ': ' + e.message);
+                    }
+                    continue;
+                }
+                if (st.isSymbolicLink()) {
+                    add('F_SUMS_SYMLINK', sumsName + ' lists ' + name + ', which is a symbolic link');
+                    continue;
+                }
+                if (!st.isFile()) {
+                    add('F_SUMS_NOT_FILE', sumsName + ' lists ' + name + ', which is not a regular file');
                     continue;
                 }
                 let got;
