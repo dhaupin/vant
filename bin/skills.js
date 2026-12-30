@@ -62,7 +62,11 @@ function requireExactArgs(expected, usage) {
     const skills = require('../lib/skills');
 
     if (subcmd === 'list' || subcmd === 'ls') {
-        requireExactArgs(1, USAGE);
+        // Bare `vant skills` (args empty) defaults to list and is a valid control.
+        if (args.length > 1) {
+            const extra = args[1];
+            usageError((String(extra).startsWith('-') ? 'Unknown option: ' : 'Unexpected argument: ') + extra);
+        }
         const list = await skills.list();
         const rows = Array.isArray(list) ? list : [];
         console.log('Installed skills: ' + rows.length);

@@ -142,6 +142,9 @@ check('M1 msg leave refuses honestly and unknown flags fail before sending', () 
 
 check('S1 skills unknown flags and extra args refuse before remove/list', () => {
     const dir = fresh();
+    const bare = run('skills.js', [], dir);
+    assert.strictEqual(bare.status, 0, 'bare skills exit ' + bare.status + ': ' + output(bare));
+    assert(/Installed skills/.test(output(bare)), 'bare skills lost list output: ' + output(bare));
     const l = run('skills.js', ['list', '--bogus'], dir);
     assert.strictEqual(l.status, 2, 'skills list --bogus exit ' + l.status);
     assert(/unknown option/i.test(output(l)), 'skills refusal: ' + output(l));
