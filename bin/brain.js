@@ -19,6 +19,9 @@ const term = require('../lib/term');
 // A token that starts with `-` is a FLAG, never a value (T1050).
 const _pos = require('../lib/cli-args').positionals;
 const _isFlag = require('../lib/cli-args').isFlag;
+// T1239-VANT-ASRSW: normal CLI output is quiet by default; pipeline INFO
+// diagnostics stay hidden unless a log level is set explicitly.
+require('../lib/audit').quietUnlessDetailed(false);
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'mode';
 const _VALID_MODES = ['dual', 'public', 'private', 'remote'];
@@ -71,14 +74,21 @@ function _mib(bytes) {
  * subject erasure keep their receipts (lib/erasure.js, bin/subject.js).
  */
 function _brainDelete() {
-    const name = _pos(args)[1];
-    const yes = args.includes('--yes') || args.includes('-y');
-    if (!name) {
-        console.error('usage: vant brain delete <name> [--yes]');
-        process.exit(2);
+    const usage = 'vant brain delete <name> [--yes]';
+    const rest = args.slice(1);
+    let yes = false;
+    const pos = [];
+    for (const a of rest) {
+        if (a === '--yes' || a === '-y') { yes = true; continue; }
+        if (_isFlag(a)) _failUsage('Unknown option: ' + a, usage);
+        pos.push(a);
     }
+    if (!pos[0]) _failUsage('Missing brain name.', usage);
+    if (pos.length > 1) _failUsage('Unexpected argument: ' + pos[1], usage);
+    const name = pos[0];
     if (!brain.isValidBrainSegment(name)) {
-        console.error('brain delete: refused (E_BRAIN_NAME): not one safe path segment');
+        console.error('brain delete: refused (E_BRAIN_NAME): "' + name + '" is not one safe path segment.');
+        console.error('Run `vant brain list` to see valid brain names.');
         process.exit(1);
     }
     if (name === brain.currentBrain()) {
@@ -99,6 +109,7 @@ function _brainDelete() {
     }
     if (!targets.length) {
         console.error('brain delete: refused (BRAIN_NOT_FOUND): no models/private/' + name + ' or models/public/' + name);
+        console.error('Run `vant brain list` to see available brains.');
         process.exit(1);
     }
 
@@ -250,22 +261,77 @@ async function runMultiBrain() {
         for (const b of stack) {
             console.log('  -', b);
         }
-    } else if (subcmd === 'push' && _pos(args)[1]) {
-        const result = brain.pushBrain(_pos(args)[1], _pos(args)[2] || 'private');
+    } else if (subcmd === 'push') {
+        const usage = 'vant brain push <name> [private|public]';
+        const rest = args.slice(1);
+        const badFlag = rest.find((a) => _isFlag(a));
+        if (badFlag) _failUsage('Unknown option: ' + badFlag, usage);
+        const pos = _pos(args).slice(1);
+        if (!pos[0]) _failUsage('Missing brain name.', usage);
+        if (pos.length > 2) _failUsage('Unexpected argument: ' + pos[2], usage);
+        const type = pos[1] || 'private';
+        if (type !== 'private' && type !== 'public') _failUsage('Invalid scope "' + type + '" (use private or public).', usage);
+        const result = brain.pushBrain(pos[0], type);
         console.log('\nPushed to stack:', result);
-    } else if (subcmd === 'pop' && _pos(args)[1]) {
-        const result = brain.removeBrain(_pos(args)[1]);
+    } else if (subcmd === 'pop') {
+        const usage = 'vant brain pop <name>';
+        const rest = args.slice(1);
+        const badFlag = rest.find((a) => _isFlag(a));
+        if (badFlag) _failUsage('Unknown option: ' + badFlag, usage);
+        const pos = _pos(args).slice(1);
+        if (!pos[0]) _failUsage('Missing brain name.', usage);
+        if (pos.length > 1) _failUsage('Unexpected argument: ' + pos[1], usage);
+        if (!brain.getStack().includes(pos[0])) {
+            console.error('Brain "' + pos[0] + '" is not on the stack. Run `vant brain stack` to see the current stack.');
+            process.exit(1);
+        }
+        const result = brain.removeBrain(pos[0]);
         console.log('\nPopped from stack:', result);
     } else if (subcmd === 'delete' || subcmd === 'rm') {
         _brainDelete();
-    } else if (subcmd === 'switch' && _pos(args)[1]) {
-        const result = brain.switchBrain(_pos(args)[1], _pos(args)[2] || 'private');
+    } else if (subcmd === 'switch') {
+        const usage = 'vant brain switch <name> [private|public]';
+        const rest = args.slice(1);
+        const badFlag = rest.find((a) => _isFlag(a));
+        if (badFlag) _failUsage('Unknown option: ' + badFlag, usage);
+        const pos = _pos(args).slice(1);
+        if (!pos[0]) _failUsage('Missing brain name.', usage);
+        if (pos.length > 2) _failUsage('Unexpected argument: ' + pos[2], usage);
+        const type = pos[1] || 'private';
+        if (type !== 'private' && type !== 'public') _failUsage('Invalid scope "' + type + '" (use private or public).', usage);
+        const result = brain.switchBrain(pos[0], type);
         console.log('\nSwitched to:', result);
-    } else if (subcmd === 'load' && _pos(args)[1]) {
-        const result = await brain.load(_pos(args)[1], { type: _pos(args)[2] || 'private' });
+    } else if (subcmd === 'load') {
+        const usage = 'vant brain load <name> [private|public]';
+        const rest = args.slice(1);
+        const badFlag = rest.find((a) => _isFlag(a));
+        if (badFlag) _failUsage('Unknown option: ' + badFlag, usage);
+        const pos = _pos(args).slice(1);
+        if (!pos[0]) _failUsage('Missing brain name or key.', usage);
+        if (pos.length > 2) _failUsage('Unexpected argument: ' + pos[2], usage);
+        const type = pos[1] || 'private';
+        if (type !== 'private' && type !== 'public') _failUsage('Invalid scope "' + type + '" (use private or public).', usage);
+        const result = await brain.load(pos[0], { type });
+        if (!result || result.error) {
+            console.error('Brain load failed for "' + pos[0] + '": ' + ((result && result.error) || 'not found'));
+            console.error('Run `vant brain list` to see available brains, or `vant onboard files` to see brain files.');
+            process.exit(1);
+        }
         console.log('\nLoaded:', result);
-    } else if (subcmd === 'merge' && _pos(args)[1]) {
-        const result = await brain.merge([_pos(args)[1]]);
+    } else if (subcmd === 'merge') {
+        const usage = 'vant brain merge <key>';
+        const rest = args.slice(1);
+        const badFlag = rest.find((a) => _isFlag(a));
+        if (badFlag) _failUsage('Unknown option: ' + badFlag, usage);
+        const pos = _pos(args).slice(1);
+        if (!pos[0]) _failUsage('Missing key.', usage);
+        if (pos.length > 1) _failUsage('Unexpected argument: ' + pos[1], usage);
+        const result = await brain.merge([pos[0]]);
+        if ((result.errors && result.errors.length) || Object.keys(result.results || {}).length === 0) {
+            console.error('Not found in any brain: ' + pos[0]);
+            console.error('Run `vant brain list` to see available brains, then check the key name.');
+            process.exit(1);
+        }
         console.log('\nMerged:');
         for (const [key, values] of Object.entries(result.results)) {
             console.log('  ', key + ':');
@@ -274,41 +340,55 @@ async function runMultiBrain() {
             }
         }
     } else if (subcmd === 'geo' || subcmd === 'geometry') {
-        const geoCmd = _pos(args)[1] || 'list';
-        
+        const usage = 'vant brain geo [list|load <barcode>|store <key> <json>|search <key>]';
+        const rest = args.slice(1);
+        const badFlag = rest.find((a) => _isFlag(a));
+        if (badFlag) _failUsage('Unknown option: ' + badFlag, usage);
+        const geoPos = _pos(args).slice(1);
+        const geoCmd = geoPos[0] || 'list';
+        const geoArgs = geoPos.slice(1);
         if (geoCmd === 'list') {
+            if (geoArgs.length) _failUsage('Unexpected argument: ' + geoArgs[0], 'vant brain geo list');
             const dirs = brain.geoList();
             console.log('\nGeometry storage:');
             for (const d of dirs) {
                 console.log('  ', d);
             }
-        } else if (geoCmd === 'load' && _pos(args)[2]) {
-            const result = await brain.geoLoad(_pos(args)[2]);
+        } else if (geoCmd === 'load') {
+            if (!geoArgs[0]) _failUsage('Missing barcode.', 'vant brain geo load <barcode>');
+            if (geoArgs.length > 1) _failUsage('Unexpected argument: ' + geoArgs[1], usage);
+            const result = await brain.geoLoad(geoArgs[0]);
             console.log('\nLoaded:', JSON.stringify(result, null, 2));
-        } else if (geoCmd === 'store' && _pos(args)[2] && _pos(args)[3]) {
-            const result = await brain.geoStore(_pos(args)[2], JSON.parse(_pos(args)[3]));
+        } else if (geoCmd === 'store') {
+            if (!geoArgs[0] || geoArgs[1] === undefined) _failUsage('Missing key or JSON value.', 'vant brain geo store <key> <json>');
+            if (geoArgs.length > 2) _failUsage('Unexpected argument: ' + geoArgs[2], usage);
+            let parsed;
+            try { parsed = JSON.parse(geoArgs[1]); }
+            catch (e) { _failUsage('Invalid JSON value: ' + e.message, 'vant brain geo store <key> <json>'); }
+            const result = await brain.geoStore(geoArgs[0], parsed);
             console.log('\nStored:', result);
-        } else if (geoCmd === 'search' && _pos(args)[2]) {
+        } else if (geoCmd === 'search') {
             // (pass 189) Was a literal '(search not implemented)' stub while
             // geoList() already returned the barcodes. A geo "key" is a
             // directory name derived from content hash — search = substring
             // filter over that list (client-side, honest).
+            if (!geoArgs[0]) _failUsage('Missing search key.', 'vant brain geo search <key>');
+            if (geoArgs.length > 1) _failUsage('Unexpected argument: ' + geoArgs[1], usage);
             const dirs = brain.geoList();
-            const needle = _pos(args)[2].toLowerCase();
+            const needle = geoArgs[0].toLowerCase();
             const hits = dirs.filter(d => d.toLowerCase().includes(needle));
-            console.log('\nSearching for:', _pos(args)[2]);
+            console.log('\nSearching for:', geoArgs[0]);
             console.log(`  ${hits.length} / ${dirs.length} barcode(s) match`);
             for (const d of hits) console.log('  ', d);
             if (hits.length === 0) {
-                console.error('✗ No geometry keys match: ' + _pos(args)[2]);
+                console.error('✗ No geometry keys match: ' + geoArgs[0]);
                 process.exit(1);
             }
         } else {
-            console.log('Geo commands: list, load <barcode>, store <key> <json>, search <key>');
+            _failUsage('Unknown geo command: ' + geoCmd, usage);
         }
     } else {
-        console.log('Unknown subcommand or missing args');
-        console.log('Multi-brain commands: list, stack, push, pop, switch, load, merge, geo');
+        _failUsage('Unknown subcommand or missing args. Multi-brain commands: list, stack, push, pop, switch, load, merge, geo', 'vant brain <command>');
     }
 }
 
@@ -317,7 +397,15 @@ async function run() {
 const multiBrainCmds = ['list', 'ls', 'stack', 'push', 'pop', 'delete', 'rm', 'switch', 'load', 'merge', 'geo', 'geometry'];
 if (multiBrainCmds.includes(subcmd)) {
     runMultiBrain().catch(e => {
-        console.error('Error:', e.message);
+        const message = e && e.message ? e.message : String(e);
+        console.error('Error:', message);
+        if (e && (e.code === 'BRAIN_NOT_FOUND' || e.code === 'BRAIN_LOAD_FAIL' || /Brain not found/i.test(message))) {
+            console.error('Next: run `vant brain list` to see available brains, then use an existing name.');
+        } else if (/Invalid brain name/i.test(message)) {
+            console.error('Next: use letters, numbers, "_" or "-"; run `vant brain list` to see available brains.');
+        } else if (/no archive|E_BRAIN_ARCHIVE_NONE/i.test(message)) {
+            console.error('Next: check `vant brain archives` for an available restore batch.');
+        }
         process.exit(1);
     });
 } else if (subcmd === 'current') {
@@ -422,14 +510,34 @@ if (multiBrainCmds.includes(subcmd)) {
     } else if (subcmd === 'compact') {
         // (vant#626) Reversible: the original bytes are archived, the brain
         // file becomes a dated digest that names its sha256.
+        const usage = 'vant brain compact [--dry-run] [--min-bytes <n>] [--json]';
+        const rest = args.slice(1);
+        let dryRun = false;
+        let json = false;
+        let minBytes = null;
+        for (let i = 0; i < rest.length; i++) {
+            const a = rest[i];
+            if (a === '--dry-run') dryRun = true;
+            else if (a === '--json') json = true;
+            else if (a === '--min-bytes' || a.startsWith('--min-bytes=')) {
+                const raw = a === '--min-bytes' ? rest[++i] : a.slice('--min-bytes='.length);
+                if (raw === undefined || String(raw) === '' || _isFlag(String(raw))) {
+                    _failUsage('--min-bytes needs a positive whole number.', usage);
+                }
+                if (!/^[0-9]+$/.test(String(raw)) || !Number.isSafeInteger(Number(raw)) || Number(raw) < 1) {
+                    _failUsage('Invalid --min-bytes value: ' + JSON.stringify(String(raw)) + ' (a positive whole number).', usage);
+                }
+                minBytes = Number(raw);
+            } else if (_isFlag(a)) _failUsage('Unknown option: ' + a, usage);
+            else _failUsage('Unexpected argument: ' + a, usage);
+        }
         const quota = require('../lib/brain-quota');
-        const dryRun = args.includes('--dry-run');
         _checkWrite(dryRun ? 'brain compact --dry-run' : 'brain compact');
         const res = quota.compact(brain.getBrainPath(), {
             dryRun,
-            minBytes: _numFlag('--min-bytes') || undefined
+            minBytes: minBytes || undefined
         });
-        if (args.includes('--json')) {
+        if (json) {
             console.log(JSON.stringify(res, null, 2));
         } else {
             console.log('\n' + (dryRun ? 'Brain compact (dry run)' : 'Brain compact') + '\n');
@@ -451,15 +559,35 @@ if (multiBrainCmds.includes(subcmd)) {
     } else if (subcmd === 'restore') {
         // (vant#626) The reverse step: verify the archive sha256, then put the
         // exact bytes back. A file edited after the compaction is left alone.
+        const usage = 'vant brain restore [batch] [--file <rel>] [--drop-archive] [--json]';
+        const rest = args.slice(1);
+        const pos = [];
+        let file = null;
+        let dropArchive = false;
+        let json = false;
+        for (let i = 0; i < rest.length; i++) {
+            const a = rest[i];
+            if (a === '--drop-archive') dropArchive = true;
+            else if (a === '--json') json = true;
+            else if (a === '--file' || a.startsWith('--file=')) {
+                const raw = a === '--file' ? rest[++i] : a.slice('--file='.length);
+                if (raw === undefined || String(raw).trim() === '' || _isFlag(String(raw))) {
+                    _failUsage('--file needs a relative file path.', usage);
+                }
+                file = String(raw);
+            } else if (_isFlag(a)) _failUsage('Unknown option: ' + a, usage);
+            else pos.push(a);
+        }
+        if (pos.length > 1) _failUsage('Unexpected argument: ' + pos[1], usage);
+        const batch = pos[0] ? String(pos[0]) : undefined;
         const quota = require('../lib/brain-quota');
-        const batch = _pos(args)[1] && !String(_pos(args)[1]).startsWith('-') ? String(_pos(args)[1]) : undefined;
         _checkWrite('brain restore');
         const res = quota.restore(brain.getBrainPath(), {
             batch,
-            file: _flagValue('--file') || undefined,
-            dropArchive: args.includes('--drop-archive')
+            file: file || undefined,
+            dropArchive
         });
-        if (args.includes('--json')) {
+        if (json) {
             console.log(JSON.stringify(res, null, 2));
         } else {
             console.log('\nBrain restore\n');
@@ -510,19 +638,47 @@ if (multiBrainCmds.includes(subcmd)) {
     } else if (subcmd === 'import') {
         // (vant#622) A foreign brain is untrusted input: it lands in a
         // quarantine brain and is never written into the active one.
-        const importer = require('../lib/brain-import');
-        const source = _pos(args)[1] && !String(_pos(args)[1]).startsWith('-') ? String(_pos(args)[1]) : null;
-        const name = _flagValue('--name');
-        if (!source || !name) {
-            console.error('Usage: vant brain import <store.json|directory> --name <name> [--from <label>] [--by <who>] [--json]');
-            process.exit(2);
+        const usage = 'vant brain import <store.json|directory> --name <name> [--from <label>] [--by <who>] [--json]';
+        const rest = args.slice(1);
+        const pos = [];
+        let name = null;
+        let from = null;
+        let by = null;
+        let json = false;
+        for (let i = 0; i < rest.length; i++) {
+            const a = rest[i];
+            if (a === '--json') { json = true; continue; }
+            if (a === '--name' || a === '--from' || a === '--by') {
+                const v = rest[i + 1];
+                if (v === undefined || String(v).trim() === '' || _isFlag(String(v))) _failUsage(a + ' needs a value.', usage);
+                if (a === '--name') name = String(v);
+                else if (a === '--from') from = String(v);
+                else by = String(v);
+                i++;
+                continue;
+            }
+            if (a.startsWith('--name=') || a.startsWith('--from=') || a.startsWith('--by=')) {
+                const k = a.slice(0, a.indexOf('='));
+                const v = a.slice(a.indexOf('=') + 1);
+                if (!v.trim()) _failUsage(k + ' needs a value.', usage);
+                if (k === '--name') name = v;
+                else if (k === '--from') from = v;
+                else by = v;
+                continue;
+            }
+            if (_isFlag(a)) _failUsage('Unknown option: ' + a, usage);
+            pos.push(a);
         }
+        if (pos.length > 1) _failUsage('Unexpected argument: ' + pos[1], usage);
+        const source = pos[0] ? String(pos[0]) : null;
+        if (!source || !name) _failUsage('Missing source path or --name.', usage);
+        const importer = require('../lib/brain-import');
         _checkWrite('brain import');
         let res;
         let stat = null;
         try { stat = fs.statSync(source); } catch (e) { stat = null; }
         if (stat && stat.isDirectory()) {
-            res = importer.stageTree(source, { name, source: _flagValue('--from') || source, importer: _flagValue('--by') || undefined });
+            res = importer.stageTree(source, { name, source: from || source, importer: by || undefined });
         } else if (stat && stat.isFile()) {
             let store;
             try { store = JSON.parse(fs.readFileSync(source, 'utf8')); }
@@ -530,13 +686,13 @@ if (multiBrainCmds.includes(subcmd)) {
                 console.error('Refused: ' + source + ' is not readable JSON (' + e.message + ')');
                 process.exit(1);
             }
-            res = importer.stageStore(store, { name, source: _flagValue('--from') || source, importer: _flagValue('--by') || undefined });
+            res = importer.stageStore(store, { name, source: from || source, importer: by || undefined });
         } else {
             console.error('Refused: no such file or directory: ' + source);
             process.exit(1);
         }
         const rep = res.ok ? importer.report(name) : null;
-        if (args.includes('--json')) {
+        if (json) {
             console.log(JSON.stringify(rep ? Object.assign({}, res, { report: rep }) : res, null, 2));
         } else {
             console.log('\nBrain import (quarantine)\n');
@@ -586,20 +742,51 @@ if (multiBrainCmds.includes(subcmd)) {
     } else if (subcmd === 'adopt') {
         // (vant#622) Explicit promotion, audited. The quarantine is inert
         // until this runs; a target that already exists is never overwritten.
-        const importer = require('../lib/brain-import');
-        const name = _pos(args)[1] && !String(_pos(args)[1]).startsWith('-') ? String(_pos(args)[1]) : null;
-        if (!name) {
-            console.error('Usage: vant brain adopt <name> [--to <brain>] [--yes] [--by <who>] [--json]');
-            process.exit(2);
+        const usage = 'vant brain adopt <name> [--to <brain>] [--yes] [--by <who>] [--from <source>] [--json]';
+        const rest = args.slice(1);
+        const pos = [];
+        let to = null;
+        let by = null;
+        let from = null;
+        let confirm = false;
+        let json = false;
+        for (let i = 0; i < rest.length; i++) {
+            const a = rest[i];
+            if (a === '--yes') { confirm = true; continue; }
+            if (a === '--json') { json = true; continue; }
+            if (a === '--to' || a === '--by' || a === '--from') {
+                const v = rest[i + 1];
+                if (v === undefined || String(v).trim() === '' || _isFlag(String(v))) _failUsage(a + ' needs a value.', usage);
+                if (a === '--to') to = String(v);
+                else if (a === '--by') by = String(v);
+                else from = String(v);
+                i++;
+                continue;
+            }
+            if (a.startsWith('--to=') || a.startsWith('--by=') || a.startsWith('--from=')) {
+                const k = a.slice(0, a.indexOf('='));
+                const v = a.slice(a.indexOf('=') + 1);
+                if (!v.trim()) _failUsage(k + ' needs a value.', usage);
+                if (k === '--to') to = v;
+                else if (k === '--by') by = v;
+                else from = v;
+                continue;
+            }
+            if (_isFlag(a)) _failUsage('Unknown option: ' + a, usage);
+            pos.push(a);
         }
+        if (!pos[0]) _failUsage('Missing staged import name.', usage);
+        if (pos.length > 1) _failUsage('Unexpected argument: ' + pos[1], usage);
+        const name = pos[0];
+        const importer = require('../lib/brain-import');
         _checkWrite('brain adopt');
         const res = importer.adopt(name, {
-            to: _flagValue('--to') || undefined,
-            by: _flagValue('--by') || undefined,
-            source: _flagValue('--from') || undefined,
-            confirm: args.includes('--yes')
+            to: to || undefined,
+            by: by || undefined,
+            source: from || undefined,
+            confirm
         });
-        if (args.includes('--json')) {
+        if (json) {
             console.log(JSON.stringify(res, null, 2));
         } else {
             console.log('\nBrain adopt\n');
@@ -657,12 +844,15 @@ if (multiBrainCmds.includes(subcmd)) {
         console.log('Mode:', mode);
         console.log('Pipeline: (see lib/brain.js _pipelines)');
     } else if (subcmd === 'set') {
-        const key = _pos(args)[1];
-        const val = _pos(args)[2];
-        if (!key || val === undefined) {
-            console.error('Usage: vant brain set <key> <value>');
-            process.exit(2);
-        }
+        const rest = args.slice(1);
+        const usage = 'vant brain set <key> <value>';
+        const badFlag = rest.find((a) => _isFlag(a));
+        if (badFlag) _failUsage('Unknown option: ' + badFlag, usage);
+        const pos = _pos(args).slice(1);
+        if (!pos[0] || pos[1] === undefined) _failUsage('Missing key or value.', usage);
+        if (pos.length > 2) _failUsage('Unexpected argument: ' + pos[2], usage);
+        const key = pos[0];
+        const val = pos[1];
         // (issues #227/#228) REAL setter — the old code stopped at
         // console.log and wrote nothing (a fabricated success). Only the
         // keys with an honest write path are accepted; anything else is an
@@ -709,7 +899,7 @@ if (multiBrainCmds.includes(subcmd)) {
         const badFlag = rest.find((a) => _isFlag(a));
         if (badFlag) _failUsage('Unknown option: ' + badFlag, getUsage);
         const pos = _pos(args).slice(1);
-        if (!pos[0]) _failUsage(null, getUsage);
+        if (!pos[0]) _failUsage('Missing key.', getUsage);
         if (pos.length > 1) _failUsage('Unexpected argument: ' + pos[1], getUsage);
         const key = pos[0];
         // (issue #227) REAL getter — reads live state, never fabricates
@@ -733,6 +923,8 @@ if (multiBrainCmds.includes(subcmd)) {
             _failUsage('Refused: "' + key + '" has no read path through vant brain get.\n  Supported keys: currentBrain, mode, stack.', getUsage);
         }
     } else {
+        console.error('Unknown brain command: ' + subcmd);
+        console.error('Run: vant brain --help');
         console.log('Usage: vant brain mode [dual|public|private|remote]');
         process.exit(2);
     }

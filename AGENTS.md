@@ -4692,3 +4692,15 @@ Laws:
 - **A flag is never a value.** Guard the whole argv before a read or write, and keep the real extension when listing or reading non-Markdown brain files.
 
 Still open: `distrust()` and `importRows()` still call `_save()` outside the new brain-wide memory lock (distrust calls `state()` which takes the lock, so wrapping both needs a reentrant or split lock design); the `lib/brain.js` pipeline `OK` line remains info and is shown only behind the new detail flags. The three `docs/security/known-gaps.md` rows remain design limits; release tag and publish remain owner steps. All four wave v19 task keys are landed.
+
+## Discovery: 2026-12-30 - wave v20 lock gap, clean-install smoke, error paths and hunt fixes (T1237-VANT-TQSRE, T1238-VANT-XZ9ET, T1239-VANT-ASRSW, T1240-VANT-XZK74)
+
+This wave closed the v19 lock gap and walked a real clean install through encryption, memory, onboarding, doctor, health, restart and backup restore. `distrust()` and `importRows()` now take the brain-wide `memory-write` lock, refresh semantic rows and distrust rules from disk inside it, and `distrust()` uses an internal reentrant marker so its nested `state()` rule write cannot deadlock; explicit-brain distrust now locks and writes the same brain's rule row. The clean-install smoke fixed backup/transform double-sealing, empty escrow restoration, restore re-anchoring, encrypted escrow reads in health/doctor, and default INFO noise; doctor's orphan scan also unseals sealed escrow bytes read-only. Bad-input coverage now gives usage exit 2 for unknown flags/missing values/extra args/bad types across lock, brain, secret, error, encrypt, memory, onboard and script doors, exit 1 with next steps for missing brains/keys, lock contention/absent release and bad passwords/ciphertexts, and top-level unknown flags refuse with exit 2 without hydrating the brain/config. The hunt fixed `format`, `traveler`, `geometry`, `qos` and `rate` argument and error-truth gaps.
+
+Laws:
+- **Every semantic memory mutation takes the brain-wide lock.** `remember`, `distrust`, `importRows`, clear and checked writes serialize per brain; nested `state()` uses an internal marker, never an unlocked public path.
+- **A smoke path proves the real user path, not just unit pieces.** Fresh encryption, backup restore, integrity re-anchor and sealed escrow reads must work together with one clear receipt and no raw parse noise.
+- **Usage errors exit 2 before hydration; operation refusals exit 1 with a next step.** A refusal names what failed and the command that gets the user unstuck.
+- **Read-only probes unseal sealed files in memory.** Health and doctor never write, migrate or repair an encrypted ledger just to measure it.
+
+Still open: `lib/orphan-reaper.js` now reads sealed escrow bytes read-only, but a wrong or missing `VANT_STORAGE_KEY` reports an orphan-lane problem rather than a graded doctor failure; the three `docs/security/known-gaps.md` rows remain design limits; release tag and publish remain owner steps. All four wave v20 task keys are landed.

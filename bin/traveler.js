@@ -46,7 +46,7 @@ function readJson(file, label) {
     }
 }
 
-const T = require(path.join(__dirname, '..', 'lib', 'traveler'));
+let T = null;
 
 // Reads and help must not create the pin-ledger directory. Building the
 // ledger path at module load made even `traveler --help` write to the brain.
@@ -325,8 +325,70 @@ function main() {
     if (args[0] && !/^(-h|--help|help)$/.test(args[0])) process.exitCode = 2;
 }
 
+const TRAVELER_USAGE = 'Usage: vant traveler open|hop|attach|carry|replay|status|ledger|audit|verify|finger  (the auditable pin + certified letter, ISO 8.5.2)';
+const TRAVELER_SPECS = {
+    open: { values: ['--from', '--title'], kv: ['--data'], bools: [], maxPos: 0 },
+    hop: { values: ['--op', '--by', '--file'], kv: ['--detail'], bools: [], maxPos: 1 },
+    status: { values: [], kv: [], bools: [], maxPos: 1 },
+    ledger: { values: [], kv: [], bools: ['--json'], maxPos: 1 },
+    audit: { values: [], kv: [], bools: [], maxPos: 1 },
+    verify: { values: ['--file'], kv: [], bools: [], maxPos: 0 },
+    finger: { values: ['--file'], kv: [], bools: [], maxPos: 0 },
+    attach: { values: ['--file', '--part', '--op', '--by'], kv: ['--partdata', '--data'], bools: [], maxPos: 0 },
+    carry: { values: ['--file', '--stations', '--template', '--stage'], kv: [], bools: [], maxPos: 0 },
+    replay: { values: ['--file', '--landing'], kv: [], bools: [], maxPos: 0 }
+};
+
+function usageError(message) {
+    console.error('traveler: ' + message);
+    console.error(TRAVELER_USAGE);
+    process.exit(2);
+}
+
+function validateTravelerArgs(name, argv) {
+    const spec = TRAVELER_SPECS[name];
+    let pos = 0;
+    for (let i = 0; i < argv.length; i++) {
+        const tok = String(argv[i]);
+        if (tok === '--') {
+            for (let j = i + 1; j < argv.length; j++) {
+                pos++;
+                if (pos > spec.maxPos) usageError('unexpected argument ' + JSON.stringify(String(argv[j])));
+            }
+            break;
+        }
+        if (!tok.startsWith('-')) {
+            pos++;
+            if (pos > spec.maxPos) usageError('unexpected argument ' + JSON.stringify(tok));
+            continue;
+        }
+        if (spec.bools.includes(tok)) continue;
+        if (!spec.values.includes(tok) && !spec.kv.includes(tok)) {
+            usageError('unknown option ' + JSON.stringify(tok));
+        }
+        const next = argv[i + 1];
+        if (next === undefined || String(next).trim() === '' || String(next).startsWith('-')) {
+            usageError('option ' + tok + ' needs a value');
+        }
+        if (spec.kv.includes(tok) && !/^[^=\s]+=.*$/.test(String(next))) {
+            usageError('option ' + tok + ' wants key=value (got ' + JSON.stringify(String(next)) + ')');
+        }
+        i++;
+    }
+}
+
 function this_station() {
     try { return require('../lib/brain').getCurrentBrain() || 'unknown-station'; } catch (e) { return 'unknown-station'; }
 }
 
-main();
+const travelerHelp = sub === 'help' || args.includes('-h') || args.includes('--help');
+if (travelerHelp) {
+    console.log(TRAVELER_USAGE);
+} else if (!TRAVELER_SPECS[sub]) {
+    console.log(TRAVELER_USAGE);
+    process.exitCode = 2;
+} else {
+    validateTravelerArgs(sub, args.slice(1));
+    T = require(path.join(__dirname, '..', 'lib', 'traveler'));
+    main();
+}

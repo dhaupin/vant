@@ -327,7 +327,7 @@ function checkLocal(state, options = {}) {
     const nonceRequiredFrom = options.nonceRequiredFrom || NONCE_REQUIRED_FROM;
     const errors = [];
     for (const bad of state.malformed || []) {
-        errors.push(`line ${bad.line} declares a malformed task key: ${bad.raw}`);
+        errors.push(`line ${bad.line} declares a malformed task key: ${bad.raw} (expected T<number>-<LANE>-<nonce>, e.g. T1000-VANT-W4ERA; allocate one with \`node scripts/task-ids.js next --lane VANT --offline\`)`);
     }
     const seen = new Map();
     const bases = new Map();
@@ -335,12 +335,12 @@ function checkLocal(state, options = {}) {
         const key = rowKey(row);
         if (!key) {
             if (row.number >= laneRequiredFrom) {
-                errors.push(`T${String(row.number).padStart(3, '0')} at line ${row.line} lacks a lane suffix`);
+                errors.push(`T${String(row.number).padStart(3, '0')} at line ${row.line} lacks a lane suffix (expected T<number>-<LANE>-<nonce>)`);
             }
             continue;
         }
         if (row.number >= nonceRequiredFrom && !row.nonce) {
-            errors.push(`${key} at line ${row.line} lacks a nonce suffix`);
+            errors.push(`${key} at line ${row.line} lacks a nonce suffix (allocate one with \`node scripts/task-ids.js next --lane <LANE> --offline\`)`);
         }
         if (seen.has(key)) {
             errors.push(`duplicate task key ${key} at lines ${seen.get(key)} and ${row.line}`);
@@ -416,17 +416,25 @@ function parseArgs(argv) {
         const token = argv[i];
         if (takes.has(token)) {
             const value = argv[++i];
-            if (value === undefined) throw new Error(`${token} needs a value`);
+            if (value === undefined || String(value).trim() === '' || String(value).startsWith('--')) {
+                throw new Error(`${token} needs a value (run: node scripts/task-ids.js next --lane VANT --offline)`);
+            }
             if (token === '--artifact-dir') args.artifactDirs.push(value);
             else if (token === '--root') args.root = value;
             else if (token === '--tasks') args.tasks = value;
             else if (token === '--lane') args.lane = value;
-            else if (token === '--lane-required-from') args.laneRequiredFrom = Number(value);
-            else args.nonceRequiredFrom = Number(value);
+            else if (token === '--lane-required-from' || token === '--nonce-required-from') {
+                const n = Number(value);
+                if (!Number.isInteger(n) || n < 0) {
+                    throw new Error(`${token} needs a non-negative whole number (got ${JSON.stringify(String(value))})`);
+                }
+                if (token === '--lane-required-from') args.laneRequiredFrom = n;
+                else args.nonceRequiredFrom = n;
+            }
         } else if (token === '--offline' || token === '--github' || token === '--json') {
             args[token.slice(2)] = true;
         } else if (token.startsWith('--')) {
-            throw new Error(`unknown argument ${token}`);
+            throw new Error(`unknown argument ${token} (usage: node scripts/task-ids.js <next|check|used> [--offline] [--json])`);
         } else {
             args._.push(token);
         }
@@ -451,7 +459,7 @@ async function main(argv) {
 
     if (command === 'next') {
         if (!args.lane) {
-            console.error('next needs --lane <LANE>');
+            console.error('next needs --lane <LANE>, for example: node scripts/task-ids.js next --lane VANT --offline');
             return 2;
         }
         if (!args.offline) {
@@ -485,7 +493,9 @@ async function main(argv) {
     }
 
     if (command !== 'check') {
-        console.error('usage: task-ids.js <next|check|used> [options]');
+        console.error('Unknown or missing command' + (command ? `: ${command}` : '') + '.');
+        console.error('Usage: node scripts/task-ids.js <next|check|used> [options]');
+        console.error('Run: node scripts/task-ids.js check --offline');
         return 2;
     }
 
@@ -503,6 +513,7 @@ async function main(argv) {
     }
     console.error(`TASK IDS: FAIL (${errors.length} finding(s))`);
     for (const error of errors) console.error(`  ${error}`);
+    console.error('Fix the rows above, then rerun: node scripts/task-ids.js check --offline');
     return 1;
 }
 

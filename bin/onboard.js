@@ -32,7 +32,7 @@ const onboard = require("../lib/onboard");
 const term = require("../lib/term");
 const STATE_ICONS = { fresh: '🌱', legacy: '⏳', current: '🧠' };
 
-if (args[0] === '-h' || args[0] === '--help' || args[0] === 'help') {
+if (args.includes('-h') || args.includes('--help') || args[0] === 'help') {
     console.log(`
 Vant Onboard - Knowledge base / onboarding
 
@@ -53,6 +53,15 @@ Options:
   --json     print one JSON object and keep pipeline detail
 `);
     process.exit(0);
+}
+
+// (T1239-VANT-ASRSW) Reject unknown options before treating them as filenames
+// or search terms; a flag in the wrong place is a usage error, exit 2.
+const badOpt = args.find((a) => String(a).startsWith('-'));
+if (badOpt) {
+    console.error('Unknown option: ' + badOpt);
+    console.error('Usage: vant onboard [--verbose] [--json] [command]');
+    process.exit(2);
 }
 
 const cmd = args[0];
@@ -152,8 +161,15 @@ async function main() {
     } else if (cmd === 'read') {
         const filename = args[1]
         if (!filename) {
-            console.log('Usage: vant onboard read <filename>')
-            process.exitCode = 1
+            console.error('Missing filename.')
+            console.error('Usage: vant onboard read <filename>')
+            process.exitCode = 2
+            return
+        }
+        if (args.length > 2) {
+            console.error('Unexpected argument: ' + args[2])
+            console.error('Usage: vant onboard read <filename>')
+            process.exitCode = 2
             return
         }
         // getFile is async in lib (pipeline-wrapped)
@@ -175,9 +191,10 @@ async function main() {
         }
     } else if (cmd === 'search') {
         const query = args.slice(1).join(' ')
-        if (!query) {
-            console.log('Usage: vant onboard search <keyword>')
-            process.exitCode = 1
+        if (!query.trim()) {
+            console.error('Missing search term.')
+            console.error('Usage: vant onboard search <keyword>')
+            process.exitCode = 2
             return
         }
         // search is async in lib (loadCorpus is a promise)
@@ -201,7 +218,7 @@ async function main() {
             systems.forEach(f => console.log(`  ${f}`))
         }
     } else {
-        console.error('Unknown command. Use: vant onboard help')   // (T1031)
+        console.error('Unknown command: ' + cmd + '. Use: vant onboard help')   // (T1031)
         process.exitCode = 1
         return
     }

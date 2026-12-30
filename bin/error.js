@@ -2,7 +2,7 @@
 /**
  * Vant Error CLI
  * Error handling utilities
- * 
+ *
  * Usage:
  *   vant error list                 # List error types
  *   vant error code <code>         # Get error info
@@ -14,72 +14,37 @@
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'list';
 
-if (subcmd === '-h' || subcmd === '--help') {
-    console.log(`
+const HELP = `
 Vant Error CLI - Error handling
 
 Usage:
   vant error list                   List error types
   vant error code <code>           Get error info
   vant error explain <code>        Explain an error code
-  vant error stats                  Show error stats
-  vant error recent                 Show recent errors
-`);
-    process.exit(0);
-}
+  vant error stats                 Show error stats
+  vant error recent                Show recent errors
+`;
 
-function run() {
-    const error = require('../lib/error');
-    
-    if (subcmd === 'list' || subcmd === 'ls' || subcmd === 'all') {
-        console.log('Error Codes:');
-        const codes = error.CODES;
-        Object.entries(codes).forEach(([name, code]) => {
-            console.log(`  ${name}: ${code}`);
-        });
-    } else if (subcmd === 'code' || subcmd === 'info') {
-        const code = args[1];
-        if (!code) {
-            console.error('Usage: vant error code <code>');
-            process.exit(2);
-        }
-        const knownCode = Object.prototype.hasOwnProperty.call(error.CODES, code) ? error.CODES[code] : undefined;
-        console.log('Error info:', knownCode || 'Unknown code');
-    } else if (subcmd === 'stats') {
-        const stats = error.getStats();
-        console.log(JSON.stringify(stats, null, 2));
-    } else if (subcmd === 'recent') {
-        const recent = error.getRecent(10);
-        console.log('Recent errors:', recent);
-    } else if (subcmd === 'explain' || subcmd === 'describe') {
-        const code = args[1];
-        if (!code) {
-            console.error('Usage: vant error explain <code>');
-            process.exit(2);
-        }
-        const codeVal = resolveCode(code, error);
-        if (!codeVal) {
-            // Preserve the prototype-key answer the harden-cli-bins pin checks:
-            // these are property names, not error codes, and never leak values.
-            if (PROTOTYPE_KEYS.has(code)) {
-                console.log(`Error ${code}: Unknown - No description available`);
-                return;
-            }
-            console.error(`Unknown error code: ${code}`);
-            console.error('Run "vant error list" to see known codes.');
-            process.exit(2);
-        }
-        console.log(`Error ${code}: ${codeVal} - ${getErrorDescription(code, error, codeVal)}`);
-    } else {
-        console.log('Usage: vant error <list|code|explain|stats|recent>');
-        process.exit(2);
-    }
+if (subcmd === '-h' || subcmd === '--help' || args.includes('--help') || args.includes('-h')) {
+    console.log(HELP);
+    process.exit(0);
 }
 
 const PROTOTYPE_KEYS = new Set([
     'constructor', 'toString', 'valueOf', 'hasOwnProperty', 'isPrototypeOf',
     'propertyIsEnumerable', 'toLocaleString', '__proto__'
 ]);
+
+function _isFlag(token) {
+    return typeof token === 'string' && token.length > 1 && token.startsWith('-');
+}
+
+function _failUsage(message, usage) {
+    if (message) console.error(message);
+    if (usage) console.error('Usage: ' + usage);
+    console.error('Run: vant error --help');
+    process.exit(2);
+}
 
 /** Resolve either a CODES key (MEMORY_CONFLICT) or its value (E_MEMORY_CONFLICT). */
 function resolveCode(code, error) {
@@ -114,6 +79,82 @@ function getErrorDescription(code, error, codeVal) {
         }
     }
     return 'No description available';
+}
+
+function _noArgs(rest, usage) {
+    const badFlag = rest.find(_isFlag);
+    if (badFlag) _failUsage('Unknown option: ' + badFlag, usage);
+    if (rest.length) _failUsage('Unexpected argument: ' + rest[0], usage);
+}
+
+function run() {
+    const error = require('../lib/error');
+
+    if (subcmd === 'list' || subcmd === 'ls' || subcmd === 'all') {
+        _noArgs(args.slice(1), 'vant error list');
+        console.log('Error Codes:');
+        const codes = error.CODES;
+        Object.entries(codes).forEach(([name, code]) => {
+            console.log(`  ${name}: ${code}`);
+        });
+    } else if (subcmd === 'code' || subcmd === 'info') {
+        const rest = args.slice(1);
+        const badFlag = rest.find(_isFlag);
+        if (badFlag) _failUsage('Unknown option: ' + badFlag, 'vant error code <code>');
+        if (rest.length > 1) _failUsage('Unexpected argument: ' + rest[1], 'vant error code <code>');
+        const code = rest[0];
+        if (!code) _failUsage('Missing error code.', 'vant error code <code>');
+        const knownCode = Object.prototype.hasOwnProperty.call(error.CODES, code) ? error.CODES[code] : undefined;
+        if (knownCode) {
+            console.log('Error info:', knownCode);
+            return;
+        }
+        // Preserve the prototype-key answer the harden-cli-bins pin checks:
+        // these are property names, not error codes, and never leak values.
+        if (PROTOTYPE_KEYS.has(code)) {
+            console.log('Error info: Unknown code');
+            return;
+        }
+        console.error(`Unknown error code: ${code}`);
+        console.error('Run "vant error list" to see known codes.');
+        process.exit(2);
+    } else if (subcmd === 'stats') {
+        _noArgs(args.slice(1), 'vant error stats');
+        const stats = error.getStats();
+        console.log(JSON.stringify(stats, null, 2));
+    } else if (subcmd === 'recent') {
+        _noArgs(args.slice(1), 'vant error recent');
+        const recent = error.getRecent(10);
+        console.log('Recent errors:', recent);
+    } else if (subcmd === 'explain' || subcmd === 'describe') {
+        const rest = args.slice(1);
+        const badFlag = rest.find(_isFlag);
+        if (badFlag) _failUsage('Unknown option: ' + badFlag, 'vant error explain <code>');
+        if (rest.length > 1) _failUsage('Unexpected argument: ' + rest[1], 'vant error explain <code>');
+        const code = rest[0];
+        if (!code) _failUsage('Missing error code.', 'vant error explain <code>');
+        const codeVal = resolveCode(code, error);
+        if (!codeVal) {
+            // Preserve the prototype-key answer the harden-cli-bins pin checks:
+            // these are property names, not error codes, and never leak values.
+            if (PROTOTYPE_KEYS.has(code)) {
+                console.log(`Error ${code}: Unknown - No description available`);
+                return;
+            }
+            console.error(`Unknown error code: ${code}`);
+            console.error('Run "vant error list" to see known codes.');
+            process.exit(2);
+        }
+        console.log(`Error ${code}: ${codeVal} - ${getErrorDescription(code, error, codeVal)}`);
+    } else {
+        if (_isFlag(subcmd)) {
+            _failUsage('Unknown option: ' + subcmd + '.');
+        }
+        console.error('Unknown error command:', subcmd);
+        console.error('Run: vant error --help');
+        console.log('Usage: vant error <list|code|explain|stats|recent>');
+        process.exit(2);
+    }
 }
 
 run();

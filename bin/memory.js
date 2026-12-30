@@ -20,6 +20,9 @@
 // `vant <verb> --typo` used to write garbage into a durable record.
 const _pos = require('../lib/cli-args').positionals;
 const _isFlag = require('../lib/cli-args').isFlag;
+// T1239-VANT-ASRSW: normal memory output is quiet by default; pipeline INFO
+// diagnostics stay hidden behind an explicit VANT_LOG_LEVEL or config level.
+require('../lib/audit').quietUnlessDetailed(false);
 const args = process.argv.slice(2);
 const action = args[0];
 
@@ -106,7 +109,7 @@ const EXIT_CONFLICT = 3;
  * write. Unknown flags, missing/empty flag values and extra positionals exit 2
  * with the command's usage instead of being ignored or coerced to a default.
  */
-function parseCommandArgs(argv, { flags = [], minPos = 1, maxPos = 1, usage }) {
+function parseCommandArgs(argv, { flags = [], minPos = 1, maxPos = 1, usage, missing = 'argument' }) {
     const allowed = new Set(flags);
     const values = {};
     const pos = [];
@@ -143,6 +146,7 @@ function parseCommandArgs(argv, { flags = [], minPos = 1, maxPos = 1, usage }) {
         pos.push(token);
     }
     if (pos.length < minPos) {
+        console.error('Missing argument: ' + missing + '.');
         console.error(usage);
         process.exit(2);
     }
@@ -176,6 +180,7 @@ async function recoverCmd(mem) {
     const extra = args.slice(1).filter((a) => !allowed.has(a));
     const badFlag = extra.find((a) => String(a).startsWith('-'));
     if (badFlag || extra.length > 0) {
+        console.error(badFlag ? 'Unknown option: ' + badFlag : 'Unexpected argument: ' + extra[0]);
         console.error('Usage: vant memory recover [--all] [--json]');
         process.exit(2);
     }
@@ -215,7 +220,8 @@ async function resolveCmd(mem) {
         + '       vant memory resolve <key> --expect-rev <n> [--attempted <json>]   # show both sides';
     const parsed = parseCommandArgs(args.slice(1), {
         flags: ['--keep', '--attempted', '--value', '--expect-rev', '--reason', '--by'],
-        usage
+        usage,
+        missing: 'key'
     });
     const key = parsed.pos[0];
     const keep = parsed.values['--keep'] ?? null;
@@ -241,10 +247,12 @@ async function resolveCmd(mem) {
     const current = await mem.stateRevision(key);
     if (!current) {
         console.error(`MEMORY_INPUT_INVALID: no live row at ${JSON.stringify(key)} - nothing to resolve`);
+        console.error('Next: check the key with `vant memory recall <key>`, or run `vant memory list`.');
         process.exit(1);
     }
     if (current.deleted) {
         console.error(`MEMORY_INPUT_INVALID: ${JSON.stringify(key)} is a tombstone - nothing to resolve`);
+        console.error('Next: use a different key, or write a new value with `vant memory state <key> <value>`.');
         process.exit(1);
     }
 
@@ -332,6 +340,7 @@ async function main() {
             const key = pos[1];
             const value = pos.slice(2).join(' ');
             if (!key || !value.trim()) {
+                console.error('Missing key or value.');
                 console.error('Usage: vant memory state <key> <value>');
                 process.exit(2);
             }
@@ -344,7 +353,8 @@ async function main() {
         case 'recall':
         case 'get': {
             const parsed = parseCommandArgs(args.slice(1), {
-                usage: 'Usage: vant memory ' + action + ' <key>'
+                usage: 'Usage: vant memory ' + action + ' <key>',
+                missing: 'key'
             });
             const val = await mem.recall(parsed.pos[0]);
             console.log(val || '(not found)');
@@ -367,6 +377,7 @@ async function main() {
             const learnKey = pos[1];
             const content = pos.slice(2).join(' ');
             if (!learnKey || !content.trim()) {
+                console.error('Missing key or content.');
                 console.error('Usage: vant memory learn <key> <content>');
                 process.exit(2);
             }
@@ -378,7 +389,8 @@ async function main() {
         // Query document
         case 'query': {
             const parsed = parseCommandArgs(args.slice(1), {
-                usage: 'Usage: vant memory query <key>'
+                usage: 'Usage: vant memory query <key>',
+                missing: 'key'
             });
             const doc = await mem.query(parsed.pos[0]);
             console.log(doc || '(not found)');
@@ -396,6 +408,7 @@ async function main() {
             }
             const addrData = addrArgs.join(' ');
             if (!addrData) {
+                console.error('Missing data.');
                 console.error('Usage: vant memory address <data>');
                 process.exit(2);
             }
@@ -409,7 +422,8 @@ async function main() {
         // Locate by barcode
         case 'locate': {
             const parsed = parseCommandArgs(args.slice(1), {
-                usage: 'Usage: vant memory locate <barcode>'
+                usage: 'Usage: vant memory locate <barcode>',
+                missing: 'barcode'
             });
             const result = await mem.locate(parsed.pos[0]);
             console.log(result || '(not found)');
@@ -429,7 +443,8 @@ async function main() {
         // (vant#582) Where a row came from.
         case 'provenance': {
             const parsed = parseCommandArgs(args.slice(1), {
-                usage: 'Usage: vant memory provenance <id|state-key>'
+                usage: 'Usage: vant memory provenance <id|state-key>',
+                missing: 'id or key'
             });
             const id = parsed.pos[0];
             const found = await mem.provenance(id);
@@ -452,7 +467,8 @@ async function main() {
         case 'distrust': {
             const parsed = parseCommandArgs(args.slice(1), {
                 flags: ['--by'],
-                usage: 'Usage: vant memory distrust <source-glob> [--by <who>]'
+                usage: 'Usage: vant memory distrust <source-glob> [--by <who>]',
+                missing: 'source pattern'
             });
             const result = await mem.distrust(parsed.pos[0], { by: parsed.values['--by'] || undefined });
             console.log(`Distrusted: ${result.pattern} (${result.quarantined} stored row(s) quarantined)`);
@@ -505,6 +521,13 @@ main().catch(err => {
     console.error((code ? code + ': ' : 'Error: ') + (err && err.message ? err.message : String(err)));
     if (code === 'E_MEMORY_CONFLICT' && err.details) {
         console.error(`  revisions: expected ${err.details.expectedRev}, stored ${err.details.actualRev}`);
+        console.error('Next: read the row again, then retry with the current revision, or run `vant memory resolve <key>`.');
+    } else if (code === 'LOCK_TIMEOUT' || code === 'LOCK_FAILED') {
+        console.error('Next: retry when the other writer finishes, or run `vant memory recover` if a writer crashed while holding the lock.');
+    } else if (code === 'BRAIN_NOT_FOUND' || code === 'BRAIN_LOAD_FAIL') {
+        console.error('Next: run `vant brain list` to see available brains, or check the VANT_BRAIN value.');
+    } else if (code === 'MEMORY_INPUT_INVALID') {
+        console.error('Next: check the key and arguments, then run `vant memory --help` for usage.');
     }
     process.exit(code === 'E_MEMORY_CONFLICT' ? EXIT_CONFLICT : 1);
 });

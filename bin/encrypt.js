@@ -109,6 +109,7 @@ function run() {
     } else if (subcmd === 'hash' || subcmd === 'sha256') {
         const data = positionalTokens(args.slice(1)).join(' ');
         if (!data) {
+            console.error('Missing data.');
             console.error('Usage: vant encrypt hash <data>');
             process.exit(2);
         }
@@ -117,6 +118,7 @@ function run() {
     } else if (subcmd === 'encrypt' || subcmd === 'enc') {
         const data = positionalTokens(args.slice(1), { verbose: true }).join(' ');
         if (!data) {
+            console.error('Missing data.');
             console.error('Usage: vant encrypt encrypt <data>');
             process.exit(2);
         }
@@ -125,6 +127,7 @@ function run() {
     } else if (subcmd === 'decrypt' || subcmd === 'dec') {
         const data = positionalTokens(args.slice(1), { verbose: true }).join(' ');
         if (!data) {
+            console.error('Missing data.');
             console.error('Usage: vant encrypt decrypt <data>');
             process.exit(2);
         }
@@ -132,7 +135,10 @@ function run() {
             const decrypted = Encrypt.decrypt(data, _resolveKeyOrFail());
             console.log(decrypted);
         } catch (e) {
-            console.error('Decryption failed:', e.message);
+            let detail = String((e && e.message) || e || '');
+            detail = detail.replace(/^(?:Decryption failed\s*[-:]?\s*)+/i, '');
+            console.error('Decryption failed: ' + (detail || 'wrong key or corrupted data'));
+            console.error('Check the key from VANT_AUTH_KEY (or config mcp.apiKey) and that the ciphertext is complete, then retry.');
             process.exit(1);
         }
     } else if (subcmd === 'key' || subcmd === 'genkey') {
@@ -150,6 +156,7 @@ function run() {
         const hash = tokens[0];
         const data = tokens.slice(1).join(' ');
         if (!hash || !data) {
+            console.error('Missing hash or data.');
             console.error('Usage: vant encrypt verify <hash> <data>');
             process.exit(2);
         }
@@ -162,6 +169,13 @@ function run() {
         console.log(valid ? 'Valid ✓' : 'Invalid ✗');
         process.exit(valid ? 0 : 1);
     } else {
+        if (String(subcmd).startsWith('-')) {
+            console.error('Unknown option: ' + subcmd);
+            console.error('Run: vant encrypt --help');
+        } else {
+            console.error('Unknown encrypt command: ' + subcmd);
+            console.error('Run: vant encrypt --help');
+        }
         console.log('Usage: vant encrypt <command>');
         process.exit(2);
     }

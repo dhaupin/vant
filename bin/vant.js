@@ -393,22 +393,28 @@ let cmd = (!args[0] || args[0] === '-h' || args[0] === '--help') ? 'help' : args
 // relabeled `Unknown command: init`. Every other verb is checked as before.
 const _staticBuiltin = cmd === 'help' || cmd === 'init' || cmd === 'version' ||
     cmd === '--version' || cmd === '-v' || cmd === 'vant';
+// (T1239-VANT-ASRSW) A top-level unknown flag is a usage error (2), not an
+// unknown verb (1), and must refuse before vaf/config/brain hydration prints
+// fresh-install noise over the error.
+if (cmd && String(cmd).startsWith('-') && !_staticBuiltin) {
+    console.error('Unknown option: ' + (cmd.length > 60 ? cmd.slice(0, 60) + '…' : cmd));
+    console.error('Usage: vant <command> [options]');
+    console.error('Run `vant help` to see all commands.');
+    process.exit(2);
+}
+// Unknown verbs also refuse before lib/vaf hydration so the suggestion is not
+// prefixed by [brain]/[config] notices on a fresh tree. Inline handlers are
+// routed below without a COMMANDS entry.
+const _inlineCommands = new Set(['learn', 'remember', 'address', 'locate', 'headless']);
+if (cmd && !_staticBuiltin && !_inlineCommands.has(cmd) &&
+    !Object.prototype.hasOwnProperty.call(COMMANDS, cmd)) {
+    _unknownCommandExit(cmd, 1);
+}
 if (cmd && !_staticBuiltin) {
     try {
         require('../lib/vaf').check(cmd, {type: "string", name: "cmd", maxLength: 20});
     } catch (e) {
-        console.error('Unknown command:', cmd.length > 60 ? cmd.slice(0, 60) + '…' : cmd);
-        const candidates = Object.keys(COMMANDS)
-            .filter(k => k !== cmd)
-            .map(k => ({ k, d: _editDistance(cmd, k) }))
-            .filter(x => x.d <= Math.max(2, Math.floor(cmd.length / 3)))
-            .sort((a, b) => a.d - b.d)
-            .slice(0, 3);
-        if (candidates.length) {
-            console.error('Did you mean: ' + candidates.map(x => x.k).join(', ') + '?');
-        }
-        console.error('Run `vant help` to see all commands.');
-        process.exit(1);
+        _unknownCommandExit(cmd, 1);
     }
 }
 
@@ -952,6 +958,23 @@ Security posture (EW8, #190):
     process.exit(0);
 }
 
+// Unknown command refusal, shared by the early pre-hydration check and the
+// routed fallback so the message, suggestions and exit code stay one shape.
+function _unknownCommandExit(name, code) {
+    console.error('Unknown command:', name.length > 60 ? name.slice(0, 60) + '…' : name);
+    const candidates = Object.keys(COMMANDS)
+        .filter(k => k !== name)
+        .map(k => ({ k, d: _editDistance(name, k) }))
+        .filter(x => x.d <= Math.max(2, Math.floor(name.length / 3)))
+        .sort((a, b) => a.d - b.d)
+        .slice(0, 3);
+    if (candidates.length) {
+        console.error('Did you mean: ' + candidates.map(x => x.k).join(', ') + '?');
+    }
+    console.error('Run `vant help` to see all commands.');
+    process.exit(code);
+}
+
 // Levenshtein distance for the unknown-command suggestion (small n, plain DP
 // is fine; no dep needed).
 function _editDistance(a, b) {
@@ -1137,20 +1160,7 @@ if (!script) {
             process.exit(1);
         });
     } else {
-        console.error('Unknown command:', cmd);
-        // Suggest the closest real command (edit distance over routed names
-        // + built-ins). Catches typos like `vant helth` → health.
-        const candidates = Object.keys(COMMANDS)
-            .filter(k => k !== cmd)
-            .map(k => ({ k, d: _editDistance(cmd, k) }))
-            .filter(x => x.d <= Math.max(2, Math.floor(cmd.length / 3)))
-            .sort((a, b) => a.d - b.d)
-            .slice(0, 3);
-        if (candidates.length) {
-            console.error('Did you mean: ' + candidates.map(x => x.k).join(', ') + '?');
-        }
-        console.error('Run `vant help` to see all commands.');
-        process.exit(1);
+        _unknownCommandExit(cmd, 1);
     }
     return;
 }

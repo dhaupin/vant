@@ -138,7 +138,7 @@ function main(argv) {
         return exitCode;
     }
 
-    console.log('\nvant doctor --security  (' + SCHEMA + ')');
+    console.log('\nvant doctor  (' + SCHEMA + ')');
     console.log('checks=' + report.total + '  status=' + report.status.toUpperCase() +
         '  ok=' + report.counts.ok + ' warn=' + report.counts.warn +
         ' fail=' + report.counts.fail + ' unknown=' + report.counts.unknown);

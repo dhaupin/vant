@@ -30,6 +30,10 @@
 
 const fs = require('fs');
 const path = require('path');
+const _isFlag = require('../lib/cli-args').isFlag;
+// T1239-VANT-ASRSW: normal CLI output is quiet by default; repeated lock
+// diagnostic INFO lines stay hidden unless a log level is set explicitly.
+require('../lib/audit').quietUnlessDetailed(false);
 const theme = require('../lib/theme');
 const lock = require('../lib/brain-lock');
 
@@ -146,16 +150,39 @@ function _clearTokenRecord() {
 // the second is an explicit release token.
 const argv = process.argv.slice(2);
 let _agentFlag = null;
+let _agentSeen = false;
+let _agentError = null;
+let _literal = false;
 const positional = [];
 for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '--agent') { _agentFlag = argv[++i] || null; continue; }
-    if (a.startsWith('--agent=')) { _agentFlag = a.slice('--agent='.length) || null; continue; }
+    if (!_literal && a === '--') { _literal = true; continue; }
+    if (!_literal && a === '--agent') {
+        const val = argv[i + 1];
+        if (_agentSeen) { _agentError = 'Option --agent was given more than once.'; continue; }
+        if (val === undefined || String(val).trim() === '' || _isFlag(String(val))) {
+            _agentError = 'Option --agent needs a value.';
+            continue;
+        }
+        _agentFlag = String(val);
+        _agentSeen = true;
+        i++;
+        continue;
+    }
+    if (!_literal && a.startsWith('--agent=')) {
+        const val = a.slice('--agent='.length);
+        if (_agentSeen) { _agentError = 'Option --agent was given more than once.'; continue; }
+        if (!val.trim()) { _agentError = 'Option --agent needs a value.'; continue; }
+        _agentFlag = val;
+        _agentSeen = true;
+        continue;
+    }
     positional.push(a);
 }
 const action = positional[0];
 const tokenArg = positional[1];
 const agentId = _agentFlag || lock.getAgentId();
+const LOCK_HELP = new Set(['-h', '--help', 'help']);
 
 function _usage() {
     console.log(`
@@ -183,7 +210,55 @@ Examples:
 `);
 }
 
+function _failUsage(message, usage) {
+    console.error(message);
+    console.error('Run: vant lock --help');
+    if (usage) console.error('Usage: ' + usage);
+    _usage();
+    process.exit(2);
+}
+
 async function main() {
+    if (positional.some((a) => LOCK_HELP.has(a))) {
+        _usage();
+        return 0;
+    }
+    if (_agentError) _failUsage(_agentError, 'vant lock <command> [--agent <id>]');
+    if (!action) {
+        console.error('Missing command.');
+        console.error('Run: vant lock --help');
+        _usage();
+        return 2;
+    }
+    const known = ['acquire', 'acq', 'release', 'rel', 'status', 'stat', 'force', 'install'];
+    if (!known.includes(action)) {
+        console.error('Unknown command: ' + action);
+        console.error('Run: vant lock --help');
+        _usage();
+        return 2;
+    }
+    const rest = positional.slice(1);
+    const verbUsage = 'vant lock ' + action + ' [--agent <id>]';
+    if (['acquire', 'acq', 'status', 'stat', 'force'].includes(action)) {
+        if (rest.length) {
+            const badFlag = rest.find((a) => _isFlag(a));
+            _failUsage(badFlag ? 'Unknown option: ' + badFlag : 'Unexpected argument: ' + rest[0], verbUsage);
+        }
+    } else if (action === 'release' || action === 'rel') {
+        const badFlag = rest.find((a) => _isFlag(a));
+        if (badFlag) _failUsage('Unknown option: ' + badFlag, verbUsage);
+        if (rest.length > 1) _failUsage('Unexpected argument: ' + rest[1], verbUsage);
+    } else if (action === 'install') {
+        let force = false;
+        let release = false;
+        for (const a of rest) {
+            if (a === '--force') force = true;
+            else if (a === '--release') release = true;
+            else if (_isFlag(a)) _failUsage('Unknown option: ' + a, verbUsage);
+            else _failUsage('Unexpected argument: ' + a, verbUsage);
+        }
+        if (force && release) _failUsage('lock install: use --force or --release, not both.', verbUsage);
+    }
     switch (action) {
         case 'acquire':
         case 'acq': {
@@ -206,6 +281,7 @@ async function main() {
                 try { holder = (lock.brainLockStatus() || {}).agentId; } catch (e) { holder = null; }
             }
             if (holder) console.log('Held by:', holder);
+            console.log('Next: wait for the lease to expire, or run `vant lock status` to inspect it; an operator can run `vant lock force`.');
             // (round 30) A refusal is rc 1. It used to be rc 0, so
             // `vant lock acquire && write` wrote with no lease at all.
             return 1;
@@ -231,6 +307,7 @@ async function main() {
                 return 0;
             }
             console.log(theme.status.fail((result && result.message) || 'Release failed'));
+            console.log('Next: run `vant lock status` to see the current holder, or `vant lock force` if the lease is stale.');
             // (round 30) "No lock to release" / "owned by <peer>" are refusals.
             return 1;
         }
@@ -335,11 +412,7 @@ async function main() {
 
         default:
             _usage();
-            // (round 18) Unknown command: usage is rc 2, not a successful run.
-            // (round 20) ...but a HELP request is not an unknown command: it
-            // prints this same block and exits 0 (cli-smoke's standing
-            // contract). Round 18's blanket rc 2 broke that here.
-            return /^(-h|--help|help)$/.test(String(action || '')) ? 0 : 2;
+            return 2;
     }
 }
 
