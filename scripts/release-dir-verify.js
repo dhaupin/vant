@@ -151,7 +151,9 @@ function verifyDir(dir, opts = {}) {
         }
         if (!st.isFile()) {
             add('F_NON_FILE', 'release entry ' + name + ' is not a regular file');
-            continue;
+            // Keep the name in files so a directory named SHA256SUMS or
+            // notes.md still reaches the named readers below and reports its
+            // unreadable finding instead of a bare nothing-to-measure exit.
         }
         files.push(name);
     }
