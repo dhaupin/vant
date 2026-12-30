@@ -12,17 +12,31 @@
  * single "where am I" surface — fresh vs legacy (needs `vant migrate --apply`) vs
  * current — instead of each bin/ ad-hoc guessing at tree state.
  */
+// Parse --verbose / --json before the subcommand and its operands. Normal
+// output is quiet by default; these flags keep the pipeline detail visible.
+const rawArgs = process.argv.slice(2);
+let verbose = false;
+let jsonMode = false;
+const args = [];
+for (const token of rawArgs) {
+    if (token === '--verbose') { verbose = true; continue; }
+    if (token === '--json') { jsonMode = true; continue; }
+    args.push(token);
+}
+
+const audit = require("../lib/audit");
+audit.quietUnlessDetailed(verbose || jsonMode);
 const vaf = require("../lib/vaf");
 const onboard = require("../lib/onboard");
 // (#604) brain content is agent-authored: sanitise at print, never the pipe.
 const term = require("../lib/term");
-
-const args = process.argv.slice(2);
 const STATE_ICONS = { fresh: '🌱', legacy: '⏳', current: '🧠' };
 
 if (args[0] === '-h' || args[0] === '--help' || args[0] === 'help') {
     console.log(`
 Vant Onboard - Knowledge base / onboarding
+
+Usage: vant onboard [--verbose] [--json] [command]
 
 Commands:
   vant onboard status       Install state (fresh | legacy | current) + next steps
@@ -33,6 +47,10 @@ Commands:
   vant onboard search <term>  Search brain files
   vant onboard system       Show system files
   vant onboard help         Show this help
+
+Options:
+  --verbose  show pipeline detail
+  --json     print one JSON object and keep pipeline detail
 `);
     process.exit(0);
 }
@@ -109,18 +127,27 @@ async function main() {
             onboard.getOnboardSummary(),
             onboard.getInstallStatus()
         ])
-        printSummary(summary, install)
+        if (jsonMode) console.log(JSON.stringify({ command: 'summary', install, summary }))
+        else printSummary(summary, install)
     } else if (cmd === 'status') {
-        printStatus(await onboard.getInstallStatus())
+        const install = await onboard.getInstallStatus()
+        if (jsonMode) console.log(JSON.stringify({ command: 'status', install }))
+        else printStatus(install)
     } else if (cmd === 'wake') {
-        printWakeBriefing(await onboard.getWakeBriefing())
+        const briefing = await onboard.getWakeBriefing()
+        if (jsonMode) console.log(JSON.stringify({ command: 'wake', install: briefing.install, summary: briefing.summary }))
+        else printWakeBriefing(briefing)
     } else if (cmd === 'files') {
         const files = await onboard.getBrainFiles()
-        console.log('Brain files:')
-        if (files.length === 0) {
-            console.log('  (none yet — run `vant start` to seed a starter brain)')
+        if (jsonMode) {
+            console.log(JSON.stringify({ command: 'files', files }))
         } else {
-            files.forEach(f => console.log(`  ${f}`))
+            console.log('Brain files:')
+            if (files.length === 0) {
+                console.log('  (none yet — run `vant start` to seed a starter brain)')
+            } else {
+                files.forEach(f => console.log(`  ${f}`))
+            }
         }
     } else if (cmd === 'read') {
         const filename = args[1]
@@ -136,10 +163,16 @@ async function main() {
             process.exitCode = 1
             return
         }
-        // Brain files normally start with their own heading; only add one when
-        // the content has none, so `vant onboard read` does not duplicate it.
-        if (/^\s*#\s/.test(file.content || '')) console.log(term.output(file.content || ''))
-        else console.log(`# ${file.title}\n\n${term.output(file.content || '')}`)
+        if (jsonMode) {
+            console.log(JSON.stringify({ command: 'read', file }))
+        } else if (/^\s*#\s/.test(file.content || '')) {
+            // Brain files normally start with their own heading; only add one
+            // when the content has none, so `vant onboard read` does not
+            // duplicate it.
+            console.log(term.output(file.content || ''))
+        } else {
+            console.log(`# ${file.title}\n\n${term.output(file.content || '')}`)
+        }
     } else if (cmd === 'search') {
         const query = args.slice(1).join(' ')
         if (!query) {
@@ -149,16 +182,24 @@ async function main() {
         }
         // search is async in lib (loadCorpus is a promise)
         const results = await onboard.search(query)
-        console.log(`Found ${results.length} files matching "${query}":\n`)
-        results.forEach(r => {
-            console.log(`  ${r.filename}: ${r.title}`)
-            console.log(`    ${r.preview}\n`)
-        })
+        if (jsonMode) {
+            console.log(JSON.stringify({ command: 'search', query, results }))
+        } else {
+            console.log(`Found ${results.length} files matching "${query}":\n`)
+            results.forEach(r => {
+                console.log(`  ${r.filename}: ${r.title}`)
+                console.log(`    ${r.preview}\n`)
+            })
+        }
     } else if (cmd === 'system') {
-        console.log('System files (internal):')
         // async in lib
         const systems = await onboard.getSystemFiles()
-        systems.forEach(f => console.log(`  ${f}`))
+        if (jsonMode) {
+            console.log(JSON.stringify({ command: 'system', files: systems }))
+        } else {
+            console.log('System files (internal):')
+            systems.forEach(f => console.log(`  ${f}`))
+        }
     } else {
         console.error('Unknown command. Use: vant onboard help')   // (T1031)
         process.exitCode = 1

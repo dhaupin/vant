@@ -146,7 +146,7 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canRead` | gate.check | `lib/memory.js:188` | `gate.requireCapability('canRead', { scope: 'memory', operation: 'read' });` |
 | `canNetwork` | sandbox.can | `lib/network.js:1006` | `if (!system && sb && typeof sb.can === 'function' && !sb.can('canNetwork')) {` |
 | `canWrite` | gate.check | `lib/node-registry.js:137` | `const verdict = gate.checkCapability('canWrite', { scope: 'node-registry' });` |
-| `canRead` | gate.check | `lib/onboard.js:102` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'onboard' });` |
+| `canRead` | gate.check | `lib/onboard.js:118` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'onboard' });` |
 | `canWrite` | gate.check | `lib/prune.js:36` | `gate.requireCapability('canWrite', { scope: 'prune', operation: 'write' });` |
 | `canRead` | gate.check | `lib/prune.js:40` | `gate.requireCapability('canRead', { scope: 'prune', operation: 'read' });` |
 | `canRecurse` | gate.check | `lib/recursion.js:98` | `const capability = require('./gate').checkCapability('canRecurse', { scope: 'recursion' });` |

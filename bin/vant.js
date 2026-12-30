@@ -486,19 +486,23 @@ function _learnPreflight() {
 
 // Handle learn/remember commands directly
 if (cmd === 'learn' || cmd === 'remember') {
-    if (args[1] === '-h' || args[1] === '--help') {
-        console.log(`Usage: vant ${cmd} <key> ${cmd === 'learn' ? '<content>' : '[content]'} [--ttl milliseconds]`);
+    if (args.slice(1).includes('-h') || args.slice(1).includes('--help')) {
+        console.log(`Usage: vant ${cmd} <key> ${cmd === 'learn' ? '<content>' : '[content]'} [--ttl milliseconds] [--verbose] [--json]`);
         console.log(cmd === 'learn'
             ? 'Store a durable document in the learned memory store.'
             : 'Store a TTL state value, or recall it when content is omitted.');
+        console.log('Options: --verbose  show pipeline detail; --json  print one JSON result and pipeline detail');
         process.exit(0);
     }
-    const vant = require('../lib/vant');
     
-    // Parse args: extract --ttl first, rest is key + content
+    // Parse args: extract options first, rest is key + content. `--verbose`
+    // and `--json` are removed before positionals are joined so they can never
+    // corrupt the key or stored value.
     let key = null;
     let content = '';
     let ttl = null;
+    let verbose = false;
+    let jsonMode = false;
     
     const rawArgs = args.slice(1);
     const finalArgs = [];
@@ -509,7 +513,11 @@ if (cmd === 'learn' || cmd === 'remember') {
     // as TTL -5ms while the entry stayed readable. Refuse a bad value typed.
     let ttlError = null;
     for (let i = 0; i < rawArgs.length; i++) {
-        if (rawArgs[i] === '--ttl') {
+        if (rawArgs[i] === '--verbose') {
+            verbose = true;
+        } else if (rawArgs[i] === '--json') {
+            jsonMode = true;
+        } else if (rawArgs[i] === '--ttl') {
             const raw = rawArgs[i + 1];
             if (raw === undefined || !/^[0-9]+$/.test(raw) || !Number.isSafeInteger(Number(raw)) || Number(raw) <= 0) {
                 ttlError = raw === undefined ? '(missing value)' : raw;
@@ -558,6 +566,11 @@ if (cmd === 'learn' || cmd === 'remember') {
         process.exit(2);
     }
     
+    // Normal output is quiet by default; --verbose/--json keep the pipeline
+    // detail, and an explicit log-level knob still wins.
+    require('../lib/audit').quietUnlessDetailed(verbose || jsonMode);
+    const vant = require('../lib/vant');
+
     (async () => {
         try {
             await vant.init({ debug: false });
@@ -587,7 +600,12 @@ if (cmd === 'learn' || cmd === 'remember') {
                         console.error(`⚠ Wrote the document, but the brain anchor was not recorded: ${reanchor.reason || 'unknown'}`);
                     }
                 }
-                console.log(`✅ Learned: ${key}`, result.ttl ? `(TTL: ${result.ttl}ms)` : '');
+                if (jsonMode) {
+                    const ttlMs = result && result.ttl !== undefined ? result.ttl : (ttl || null);
+                    console.log(JSON.stringify({ ok: true, command: 'learn', action: 'store', key, ttl: ttlMs }));
+                } else {
+                    console.log(`✅ Learned: ${key}`, result.ttl ? `(TTL: ${result.ttl}ms)` : '');
+                }
             } else {
                 // remember
                 if (content) {
@@ -597,14 +615,24 @@ if (cmd === 'learn' || cmd === 'remember') {
                         () => memory.state(key, content, options),
                         { type: 'write', key, args: { key, content } }
                     );
-                    console.log(`✅ Remembered: ${key}`, result.ttl ? `(TTL: ${result.ttl}ms)` : '');
+                    if (jsonMode) {
+                        const ttlMs = result && result.ttl !== undefined ? result.ttl : (ttl || null);
+                        console.log(JSON.stringify({ ok: true, command: 'remember', action: 'store', key, ttl: ttlMs }));
+                    } else {
+                        console.log(`✅ Remembered: ${key}`, result.ttl ? `(TTL: ${result.ttl}ms)` : '');
+                    }
                 } else {
                     // Recall
                     const result = await vant.withSecurity(
                         () => memory.recall(key),
                         { type: 'read', key, args: { key } }
                     );
-                    console.log(result || '(not found)');
+                    if (jsonMode) {
+                        const found = result !== null && result !== undefined;
+                        console.log(JSON.stringify({ ok: true, command: 'remember', action: 'recall', key, found, value: found ? result : null }));
+                    } else {
+                        console.log(result || '(not found)');
+                    }
                 }
             }
             process.exit(0);

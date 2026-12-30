@@ -92,8 +92,6 @@ When multiple agents can write the same brain, isolate their work on branches an
 ```javascript
 const branch = require('./lib/branch');
 const brain = require('./lib/brain');
-const fs = require('fs');
-const path = require('path');
 
 const AGENT_ID = 'agent-1';
 const token = await require('./lib/brain-lock').acquireBrainLock(AGENT_ID, 10000);
@@ -103,13 +101,17 @@ if (!token) {
 }
 try {
     await branch.checkout(AGENT_ID);
-    const lessonsPath = path.join(brain.getBrainPath(), 'lessons.md');
-    fs.appendFileSync(lessonsPath, `\n- Agent ${AGENT_ID}: learned something`);
+    const brainName = brain.currentBrain();
+    const current = await brain.read('lessons', { type: 'private', brain: brainName });
+    const body = (current?.content || '') + `\n- Agent ${AGENT_ID}: learned something`;
+    await brain.writeTo({ name: brainName, type: 'private' }, 'lessons.md', body);
     await branch.commit(AGENT_ID, 'Updated lessons');
 } finally {
     await require('./lib/brain-lock').releaseBrainLock(AGENT_ID, token);
 }
 ```
+
+Use `vant onboard read lessons.md` (or `brain.read('lessons')`) to read it back. `brain.writeTo` is the supported write path for core root files: it keeps sealed-at-rest brain files encrypted and works the same on unencrypted brains. Do not append to `lessons.md` with `fs` directly; on an encrypted install the stored bytes are ciphertext. For category documents under `<category>/`, use `memory.learn` instead.
 
 `lib/lock.js` is the lower-level path-lockfile primitive (`acquire(lockPath, { staleMs, waitMs })` returns `{ ok, reason }`); `lib/brain-lock.js` is a separate lease with its own create-or-fail CAS, tokens, staleness sweeps, and the capability gates most brain writes require. The two modules never require each other, which `npm run lint:locks` enforces.
 

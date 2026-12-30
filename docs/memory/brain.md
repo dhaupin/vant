@@ -100,7 +100,7 @@ const { memory } = require('./lib/memory');
 await memory.learn('lessons/sync-race', 'Use exit codes, not tail text, to judge test suites.');
 ```
 
-Core root files (`identity.md`, `goals.md`, `lessons.md`) are read with `brain.read('lessons')` and are not category documents. Edit them directly or write them with `brain.writeTo({ name, type }, 'lessons.md', content)` from code.
+Core root files (`identity.md`, `goals.md`, `lessons.md`) are read with `brain.read('lessons')` or `vant onboard read lessons.md`, and are not category documents. Write them with `brain.writeTo({ name: brain.currentBrain(), type: 'private' }, 'lessons.md', content)` from code. Do not edit the stored file directly: on fresh installs private files are sealed at rest, so a raw edit would overwrite ciphertext or corrupt the file. `brain.writeTo` writes through the format/storage path, keeps sealed files sealed, and works the same on unencrypted brains.
 
 ## Growth, size and compaction
 

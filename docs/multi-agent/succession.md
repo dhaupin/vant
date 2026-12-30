@@ -104,7 +104,7 @@ Humans set trust after successful runs:
 vant succession trust high
 ```
 
-Editing the public template by hand does not change an install that has a private config: the private file wins.
+The public template is a read-only fallback; an install with a private config uses its private value. Set the level with `vant succession trust <level>` instead of editing either file by hand.
 
 ---
 
