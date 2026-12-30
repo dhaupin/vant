@@ -144,7 +144,13 @@ function parseRequest(text) {
 }
 
 if (mode === 'stdio') {
-    // STDIO mode - read JSON/YAML from stdin, write to stdout
+    // STDIO mode - read JSON/YAML from stdin, write to stdout.
+    // Stdout is the JSON-RPC wire: keep the one raw writer for responses and
+    // route every other stdout write (handler console.log, library banners)
+    // to stderr so a chatty tool cannot corrupt the client's framing.
+    const rawStdoutWrite = process.stdout.write.bind(process.stdout);
+    process.stdout.write = function (...args) { return process.stderr.write(...args); };
+    const reply = (obj) => rawStdoutWrite(JSON.stringify(obj) + '\n');
     let buffer = '';
     process.stdin.setEncoding('utf8');
     process.stdin.on('data', chunk => buffer += chunk);
@@ -157,8 +163,25 @@ if (mode === 'stdio') {
             // Use format.js for flexible parsing (yaml/json); a JSON body is
             // graded by the tool-payload text gate first (#633).
             const request = parseRequest(buffer);
+            if (!request || typeof request !== 'object' || Array.isArray(request)) {
+                reply({
+                    jsonrpc: '2.0',
+                    error: { code: -32600, message: 'Invalid Request: body must be a JSON object', isError: true },
+                    id: null
+                });
+                return;
+            }
             const { method, params = {} } = request;
             id = request.id;
+            const idOut = id === undefined ? null : id;
+            if (typeof method !== 'string' || !method.trim()) {
+                reply({
+                    jsonrpc: '2.0',
+                    error: { code: -32600, message: 'Invalid Request: method must be a non-empty string', isError: true },
+                    id: idOut
+                });
+                return;
+            }
 
             const tools = mcp.methods;
             // Method names in tools map have prefixes (brain_, context_, etc.)
@@ -167,7 +190,7 @@ if (mode === 'stdio') {
                 // (round 116) the unknown-method refusal carries isError: true like every
                 // other returned refusal (round 115). The JSON-RPC error shape stays:
                 // -32601, the same message and the same id.
-                console.log(JSON.stringify({ jsonrpc: '2.0', error: { code: -32601, message: 'Method not found: ' + method, isError: true }, id }));
+                reply({ jsonrpc: '2.0', error: { code: -32601, message: 'Method not found: ' + method, isError: true }, id });
                 return;
             }
 
@@ -178,7 +201,7 @@ if (mode === 'stdio') {
                 // (round 116) the hidden-tool answer is a returned refusal, so it carries
                 // isError: true. The body is still EXACTLY the unknown answer (vant#684):
                 // error: 'not found' and the tool name, no forbidden/unknown split.
-                console.log(JSON.stringify({ jsonrpc: '2.0', result: { error: 'not found', tool: method, isError: true }, id }));
+                reply({ jsonrpc: '2.0', result: { error: 'not found', tool: method, isError: true }, id });
                 return;
             }
 
@@ -188,14 +211,14 @@ if (mode === 'stdio') {
             // here skipped all three: a rules-denied tool (cron_run) ran,
             // and a brain_read with no name reached the handler.
             const result = await mcp.execute(method, params);
-            console.log(JSON.stringify({ jsonrpc: '2.0', result, id }));
+            reply({ jsonrpc: '2.0', result, id });
         } catch (e) {
             // (round 116) A refused payload is a JSON-RPC parse error (-32700),
             // the same answer the HTTP door gives; the typed code rides `reason`.
             const idOut = id === undefined ? null : id;
             const refusal = e && typeof e.code === 'string' && e.code.indexOf('E_TOOL_PAYLOAD_') === 0;
             if (refusal) {
-                console.log(JSON.stringify({ jsonrpc: '2.0', error: { code: -32700, message: e.message, reason: e.code, isError: true }, id: idOut }));
+                reply({ jsonrpc: '2.0', error: { code: -32700, message: e.message, reason: e.code, isError: true }, id: idOut });
                 return;
             }
             // (round 119) Any OTHER thrown error is classified by the ONE status
@@ -215,10 +238,10 @@ if (mode === 'stdio') {
                     isError: true
                 };
                 if (code) error.reason = code;
-                console.log(JSON.stringify({ jsonrpc: '2.0', error, id: idOut }));
+                reply({ jsonrpc: '2.0', error, id: idOut });
                 return;
             }
-            console.log(JSON.stringify({ jsonrpc: '2.0', error: { code: -32603, message: 'Internal error' }, id: idOut }));
+            reply({ jsonrpc: '2.0', error: { code: -32603, message: 'Internal error' }, id: idOut });
         }
     });
 } else {

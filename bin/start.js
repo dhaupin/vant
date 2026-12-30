@@ -185,7 +185,8 @@ Full guide: https://docs.creadev.org/vant/getting-started/agent-onboarding
 - (empty) Lessons land here via "vant learn <key> <content>".
 `);
         console.log(`[Start] Seeded starter brain: models/private/${brainName}/ (start, identity, goals, lessons).`);
-        console.log('        Edit them freely — they are yours.');
+        if (enc.enabled) console.log('        Files are sealed at rest — read them with `vant onboard read identity.md`; write through the brain API.');
+        else console.log('        Edit them freely — they are yours.');
         return true;
     } catch (e) {
         // Seeding is a convenience, never a hard failure.
@@ -340,7 +341,7 @@ function main() {
                 console.log(cfg.ready
                     ? '[Start] Run "vant sync pull" manually when ready'
                     : '[Start] Remote sync is not configured (' + cfg.missing.join(' and ') +
-                      '). Run "vant init" and add the token to .env when you want an offsite brain.');
+                      '). Run "vant setup" to set GITHUB_REPO, add the token to .env, then run "vant sync".');
             }
             console.log('');
             process.exitCode = 0;

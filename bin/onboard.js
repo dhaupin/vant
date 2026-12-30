@@ -18,6 +18,7 @@ const onboard = require("../lib/onboard");
 const term = require("../lib/term");
 
 const args = process.argv.slice(2);
+const STATE_ICONS = { fresh: '🌱', legacy: '⏳', current: '🧠' };
 
 if (args[0] === '-h' || args[0] === '--help' || args[0] === 'help') {
     console.log(`
@@ -39,11 +40,17 @@ Commands:
 const cmd = args[0];
 if (cmd) vaf.check(cmd, { type: "string", name: "cmd", maxLength: 20 });
 
-function printSummary(summary) {
+function printSummary(summary, install) {
     console.log('=== Vant Onboarding ===\n')
-    console.log(`Version: ${summary.version}`)
-    console.log(`Status: ${summary.status}`)
-    console.log(`Description: ${summary.description}\n`)
+    if (install) {
+        console.log(`${STATE_ICONS[install.state] || '❓'} Install state: ${String(install.state || 'unknown').toUpperCase()}`)
+        console.log(`   Layout: ${install.layout && install.layout.upToDate ? 'v' + install.layout.targetVersion + ' (multi-brain)' : 'pending migrations (' + ((install.layout && install.layout.pending) || []).length + ')'}`)
+    }
+    // A fresh tree has no meta.json yet; do not print "unknown" metadata over it.
+    if (summary.version && summary.version !== 'unknown') console.log(`Version: ${summary.version}`)
+    if (summary.status && summary.status !== 'unknown') console.log(`Status: ${summary.status}`)
+    if (summary.description) console.log(`Description: ${summary.description}`)
+    if (install || summary.version !== 'unknown' || summary.status !== 'unknown' || summary.description) console.log('')
 
     console.log(`Brain Files (${summary.brainFiles}):`)
     summary.files.forEach(f => {
@@ -61,12 +68,16 @@ function printSummary(summary) {
         console.log(`  Trust: ${summary.succession.succession?.trust?.default}`)
     }
 
+    if (install && install.state !== 'current' && Array.isArray(install.next) && install.next.length) {
+        console.log('\nNext steps:')
+        install.next.forEach((s, i) => console.log(`  ${i + 1}. ${s}`))
+    }
+
     console.log(`\nGenerated: ${summary.generated}`)
 }
 
 function printStatus(install) {
-    const icons = { fresh: '🌱', legacy: '⏳', current: '🧠' };
-    console.log(`\n${icons[install.state] || '❓'} Install state: ${install.state.toUpperCase()}`);
+    console.log(`\n${STATE_ICONS[install.state] || '❓'} Install state: ${install.state.toUpperCase()}`);
     console.log(`   Layout: ${install.layout.upToDate ? 'v' + install.layout.targetVersion + ' (multi-brain)' : 'pending migrations (' + (install.layout.pending || []).length + ')'}`);
     console.log(`   Brain:  ${install.brain.files} files, ${install.brain.systemFiles} system files`);
     console.log('\nNext steps:');
@@ -94,8 +105,11 @@ function printWakeBriefing(briefing) {
 
 async function main() {
     if (!cmd || cmd === 'summary' || cmd === 'list') {
-        const summary = await onboard.getOnboardSummary()
-        printSummary(summary)
+        const [summary, install] = await Promise.all([
+            onboard.getOnboardSummary(),
+            onboard.getInstallStatus()
+        ])
+        printSummary(summary, install)
     } else if (cmd === 'status') {
         printStatus(await onboard.getInstallStatus())
     } else if (cmd === 'wake') {
@@ -103,7 +117,11 @@ async function main() {
     } else if (cmd === 'files') {
         const files = await onboard.getBrainFiles()
         console.log('Brain files:')
-        files.forEach(f => console.log(`  ${f}`))
+        if (files.length === 0) {
+            console.log('  (none yet — run `vant start` to seed a starter brain)')
+        } else {
+            files.forEach(f => console.log(`  ${f}`))
+        }
     } else if (cmd === 'read') {
         const filename = args[1]
         if (!filename) {
@@ -118,8 +136,10 @@ async function main() {
             process.exitCode = 1
             return
         }
-        console.log(`# ${file.title}\n`)
-        console.log(term.output(file.content))
+        // Brain files normally start with their own heading; only add one when
+        // the content has none, so `vant onboard read` does not duplicate it.
+        if (/^\s*#\s/.test(file.content || '')) console.log(term.output(file.content || ''))
+        else console.log(`# ${file.title}\n\n${term.output(file.content || '')}`)
     } else if (cmd === 'search') {
         const query = args.slice(1).join(' ')
         if (!query) {
