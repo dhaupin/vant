@@ -23,7 +23,7 @@
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'status';
 
-if (subcmd === '-h' || subcmd === '--help') {
+if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help' || args.includes('-h') || args.includes('--help')) {
     console.log(`
 Vant Runop CLI (v0.8.6) - Pipeline Runtime
 Runop absorbed into pipeline.js
@@ -38,6 +38,13 @@ Exit: 0 started/running/stopped clean, 1 degraded or a refused start/stop,
       2 usage.
 `);
     process.exit(0);
+}
+// Whole-argv validation runs BEFORE the pipeline is loaded: an extra token
+// or flag must not start, stop, or report the runtime.
+if (args.length > 1) {
+    console.error('Usage: vant runop <init|start|status|stop>');
+    console.error('Unexpected argument(s): ' + args.slice(1).join(' '));
+    process.exit(2);
 }
 
 /** "mcp (EADDRINUSE: listen EADDRINUSE)" — one shape for every failure row. */

@@ -97,6 +97,19 @@ Layout target: v${migrations.LAYOUT_VERSION}
     if (args.includes('--brain-name') && (!args[_valueIdx] || /^-/.test(args[_valueIdx]))) {
         usageRefusal('--brain-name needs a value');
     }
+    // Stray positional tokens used to be ignored: `vant migrate --apply stray`
+    // still migrated the tree, and `--status stray` still claimed status. Only
+    // --brain-name's and --rollback's values are positionals.
+    const stray = [];
+    for (let i = 0; i < args.length; i++) {
+        const a = args[i];
+        if (a === '--brain-name' || a === '--rollback') {
+            if (args[i + 1] !== undefined && !/^-/.test(args[i + 1])) i++;
+            continue;
+        }
+        if (!/^-/.test(a)) stray.push(a);
+    }
+    if (stray.length > 0) usageRefusal('Unexpected argument: ' + stray[0]);
 
     // One command per run. Mixing a read command with a write flag (or two
     // commands) is ambiguous, and an ambiguous migration is not a migration.

@@ -33,6 +33,21 @@ NOTES:
     process.exit(0);
 }
 
+// This verb is read-only and takes no options. Refuse the whole argv before
+// touching the brain so `list --bogus` or `status extra` cannot look accepted.
+const _rest = args.slice(1);
+const _badFlag = _rest.find((a) => String(a).startsWith('-'));
+if (_badFlag) {
+    console.error('Unknown option: ' + _badFlag);
+    console.error('Run: vant brain-registry --help');
+    process.exit(2);
+}
+if (_rest.length > 0) {
+    console.error('Unexpected argument: ' + _rest[0]);
+    console.error('Run: vant brain-registry --help');
+    process.exit(2);
+}
+
 function main() {
     const brain = require('../lib/brain');
 

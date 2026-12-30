@@ -4651,3 +4651,17 @@ Laws:
 - **A dependency bump updates the generated attribution ledger.** When the lockfile moves a package version, regenerate `NOTICE.md` (`npm run gen:attributions`) and `.github/sbom/vant-os.cdx.json` (`node scripts/sbom.js`), then re-run `npm run audit:dev:strict` and `node scripts/sbom.js --check`.
 
 Still open: the three `docs/security/known-gaps.md` rows remain design limits (repository push permissions, legacy/no-`.env` key custody, publisher intent behind a signed version); release tag and publish remain owner steps. All three wave v16 task keys are landed.
+
+
+## Discovery: 2026-12-30 - wave v17 CLI argument guards across storage, ops, social and data commands (T1226-VANT-16BAD, T1227-VANT-XTEW6, T1228-VANT-QRMDR, T1229-VANT-KRDTE)
+
+The 12 docs-lane candidates were checked first on latest `axolotl`: all 12 are already fixed and pinned by the wave v14/v15 suites (`qc` cwd, migrate caller root, snapshot scratch brain, init after encryption, horcrux defaults, consensus ID, config boolean validation, memory learn missing content, search no query, resolution missing file, relay status mount probe and sealed verify-backup). This wave therefore went after fresh CLI hunts. Storage/setup commands (`clean`, `prune`, `backup`, `migrate`, `storage`, `encrypt`, `key`, `keys`) now validate flags, values, conflicts and extra positionals before side effects, with `backup create --type <type>` kept as a compatibility alias. Operations commands (`repos`, `tmp`, `trace`, `auth`, `watch`, `runop`, `cron`, `run`, `setup`) do the same and let help win before destructive subcommands. Social commands (`org`, `guest`, `escrow`, `msg`, `skills`, `forum`, `governance`, `leisure`, `teams`, `market skill-gate`, `play`) refuse bad argv before writes and fixed wrong exit codes for missing release/get targets, honest `msg leave` refusal and a true no-op for `escrow daily 0`; leisure now resolves its ledger through the active brain resolver so `VANT_BRAIN` pins the file. Data commands (`brain-registry`, `lineage`, `stream`, `genesis`, `export`, `carrier`, `transform`, `stego`, `snapshot`) validate before reading or writing, and `traveler` no longer creates its pin-ledger directory for help, unknown commands or read-only `finger`.
+
+Laws:
+- **Value flags need real values.** A following flag is never a value; a missing or empty value exits 2 before reading, writing or scheduling.
+- **Help wins before work.** `--help` on a subcommand prints usage and exits 0 without mutating state, even when mixed with other args.
+- **Read-only paths create nothing.** Help, refusals and read-only verbs must not create ledger or snapshot directories.
+- **Per-brain files resolve the active brain per call.** A load-time pointer or hardcoded default must not write the `vant` brain when `VANT_BRAIN` pins another brain.
+- **A compatibility option must be parsed, not ignored.** `backup create --type <type>` is accepted and used; unknown options are refused instead of falling through to defaults.
+
+Still open: remaining subcommand flag gaps noted during the hunt in `geometry`, `horcrux` and non-help `traveler` verbs; they were not changed in this round. The three `docs/security/known-gaps.md` rows remain design limits; release tag and publish remain owner steps. All four wave v17 task keys are landed.

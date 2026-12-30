@@ -47,6 +47,106 @@ partial/failed/empty restore exits 1 and names what did not land.
     process.exit(0);
 }
 
+function usageRefusal(message) {
+    console.error(message);
+    console.error('Run: vant backup --help');
+    process.exit(2);
+}
+
+// Validate the WHOLE argv before the backup module runs. A stray flag used
+// to be ignored: `backup create bogus` silently made a default JSON backup,
+// `backup restore <file> --dry-run` performed the restore, and `--at <ts>
+// <file>` silently chose --at and dropped the file.
+let createTypeArg = null;
+function validateArgv() {
+    const rest = args.slice(1);
+    const isFlag = (a) => typeof a === 'string' && a.startsWith('-');
+    switch (action) {
+        case 'create': {
+            const pos = [];
+            for (let i = 0; i < rest.length; i++) {
+                const a = rest[i];
+                if (a === '--type') {
+                    if (createTypeArg !== null) usageRefusal('backup create: --type was given more than once');
+                    const value = rest[i + 1];
+                    if (!value || isFlag(value)) usageRefusal('backup create: --type needs a value');
+                    createTypeArg = value;
+                    i++;
+                    continue;
+                }
+                if (a.startsWith('--type=')) {
+                    if (createTypeArg !== null) usageRefusal('backup create: --type was given more than once');
+                    if (!a.slice('--type='.length).trim()) usageRefusal('backup create: --type needs a value');
+                    createTypeArg = a.slice('--type='.length);
+                    continue;
+                }
+                if (isFlag(a)) usageRefusal('backup create: unknown option ' + a);
+                pos.push(a);
+            }
+            if (pos.length > 1) usageRefusal('backup create takes at most one type');
+            if (createTypeArg !== null && pos.length > 0) usageRefusal('backup create: use either <type> or --type <type>, not both');
+            const chosen = createTypeArg !== null ? createTypeArg : pos[0];
+            if (chosen !== undefined && !['horcrux', 'json', 'incremental'].includes(chosen.toLowerCase())) {
+                usageRefusal('backup create: unknown type "' + chosen + '" (expected horcrux, json or incremental)');
+            }
+            break;
+        }
+        case 'restore': {
+            let atSet = false;
+            let dryRun = false;
+            const pos = [];
+            for (let i = 0; i < rest.length; i++) {
+                const a = rest[i];
+                if (a === '--dry-run') { dryRun = true; continue; }
+                if (a === '--at') {
+                    if (atSet) usageRefusal('backup restore: --at was given more than once');
+                    const value = rest[i + 1];
+                    if (!value || isFlag(value)) usageRefusal('backup restore: --at needs a timestamp');
+                    atSet = true;
+                    i++;
+                    continue;
+                }
+                if (a.startsWith('--at=')) {
+                    if (atSet) usageRefusal('backup restore: --at was given more than once');
+                    if (!a.slice('--at='.length).trim()) usageRefusal('backup restore: --at needs a timestamp');
+                    atSet = true;
+                    continue;
+                }
+                if (isFlag(a)) usageRefusal('backup restore: unknown option ' + a);
+                pos.push(a);
+            }
+            if (dryRun && !atSet) usageRefusal('backup restore: --dry-run is only supported with --at <ts>');
+            if (atSet && pos.length > 0) usageRefusal('backup restore: use either <file> or --at <ts>, not both');
+            if (!atSet && pos.length !== 1) usageRefusal('Usage: vant backup restore <file> | vant backup restore --at <ts>');
+            break;
+        }
+        case 'validate':
+        case 'info': {
+            const bad = rest.find(isFlag);
+            if (bad) usageRefusal('backup ' + action + ': unknown option ' + bad);
+            if (rest.length !== 1) usageRefusal('Usage: vant backup ' + action + ' <file>');
+            break;
+        }
+        case 'list': {
+            const bad = rest.find(isFlag);
+            if (bad) usageRefusal('backup list: unknown option ' + bad);
+            if (rest.length > 0) usageRefusal('backup list takes no arguments');
+            break;
+        }
+        case 'schedule': {
+            const bad = rest.find(isFlag);
+            if (bad) usageRefusal('backup schedule: unknown option ' + bad);
+            if (rest.length > 1) usageRefusal('backup schedule takes at most one action');
+            if (rest.length === 1 && !['start', 'stop', 'status'].includes(rest[0].toLowerCase())) {
+                usageRefusal('Usage: vant backup schedule [start|stop|status]');
+            }
+            break;
+        }
+        default:
+            break;
+    }
+}
+
 // Lazy-load backup module
 let backup = null;
 function getBackup() {
@@ -57,6 +157,7 @@ function getBackup() {
 }
 
 async function main() {
+    validateArgv();
     const mod = getBackup();
     
     if (!mod) {
@@ -76,7 +177,7 @@ async function main() {
             // scheduler's own watchdog already carries the law — horcrux when
             // VANT_BRAIN_PASSWORD is set, plain json otherwise ("an unencrypted
             // json beats a loss"). Same rule at the door.
-            const wanted = String(args[1] || '').toLowerCase();
+            const wanted = String(createTypeArg !== null ? createTypeArg : (args[1] || '')).toLowerCase();
             const type = ['horcrux', 'json', 'incremental'].includes(wanted)
                 ? wanted
                 : (process.env.VANT_BRAIN_PASSWORD ? 'horcrux' : 'json');

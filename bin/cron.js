@@ -15,7 +15,7 @@
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'list';
 
-if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
+if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help' || args.includes('-h') || args.includes('--help')) {
     console.log(`
 Vant Cron CLI - Cron job management
 
@@ -47,6 +47,12 @@ schedule use lib/cron.js schedule() in a long-lived process, or a crontab entry.
     process.exit(0);
 }
 
+function cronUsage(message) {
+    if (message) console.error(message);
+    console.error('Usage: vant cron <list|add|remove|run|grant|status> [args]');
+    process.exit(2);
+}
+
 /** One job's authority, as an operator reads it. */
 function authorityLine(a) {
     if (!a) return 'authority: unknown';
@@ -65,6 +71,7 @@ async function run() {
         const cron = require('../lib/cron');
         
         if (subcmd === 'list' || subcmd === 'ls') {
+            if (args.length !== 1) cronUsage('vant cron ' + subcmd + ' takes no arguments');
             // (R4-F1, #194) The CLI never persisted jobs, so `add` reported
             // success and a later `list` in a FRESH process answered 0.
             // Honest add: this is a scheduler slot in THIS process (and the
@@ -92,6 +99,7 @@ async function run() {
             // pointer at docs/operations/cron.md.
             const spec = args[1];
             const cmd = args.slice(2).join(' ');
+            if (spec && spec.startsWith('-')) cronUsage('Unknown option: ' + spec);
             if (!spec || !cmd) {
                 console.error('Usage: vant cron add <spec> <command>');
                 process.exit(2);
@@ -122,9 +130,8 @@ async function run() {
             }
         } else if (subcmd === 'remove' || subcmd === 'rm' || subcmd === 'delete') {
             const id = args[1];
-            if (!id) {
-                console.error('Usage: vant cron remove <id>');
-                process.exit(2);
+            if (!id || args.length !== 2 || id.startsWith('-')) {
+                cronUsage('Usage: vant cron remove <id>');
             }
             const existed = await cron.remove(id);
             if (existed) {
@@ -136,9 +143,8 @@ async function run() {
             }
         } else if (subcmd === 'run' || subcmd === 'execute' || subcmd === 'now') {
             const id = args[1];
-            if (!id) {
-                console.error('Usage: vant cron run <id>');
-                process.exit(2);
+            if (!id || args.length !== 2 || id.startsWith('-')) {
+                cronUsage('Usage: vant cron run <id>');
             }
             // (round 46) `cron.run()` returns a PROMISE for an async handler.
             // Not awaiting it meant the process exited on the old 150ms timer
@@ -160,24 +166,29 @@ async function run() {
             // (vant#638) An expiry with no way back is a dead end: this is the
             // renewal the fire-time refusal names.
             const id = args[1];
-            if (!id) {
-                console.error('Usage: vant cron grant <id> [--for 30d] [--by <who>] [--capability <cap>]');
-                process.exit(2);
+            if (!id || id.startsWith('-')) {
+                cronUsage('Usage: vant cron grant <id> [--for 30d] [--by <who>] [--capability <cap>]');
             }
             const opts = {};
             for (let i = 2; i < args.length; i++) {
                 const a = args[i];
                 const eq = a.indexOf('=');
                 const name = eq === -1 ? a : a.slice(0, eq);
-                const value = eq === -1 ? args[++i] : a.slice(eq + 1);
+                if (name !== '--for' && name !== '--by' && name !== '--capability') {
+                    cronUsage('Unknown option: ' + a);
+                }
+                let value;
+                if (eq === -1) {
+                    const next = args[i + 1];
+                    if (next === undefined || next.startsWith('-')) cronUsage(name + ' needs a value');
+                    value = args[++i];
+                } else {
+                    value = a.slice(eq + 1);
+                    if (!value) cronUsage(name + ' needs a value');
+                }
                 if (name === '--for') opts.for = value;
                 else if (name === '--by') opts.by = value;
-                else if (name === '--capability') opts.capability = value;
-                else {
-                    console.error('Unknown option:', a);
-                    console.error('Usage: vant cron grant <id> [--for 30d] [--by <who>] [--capability <cap>]');
-                    process.exit(2);
-                }
+                else opts.capability = value;
             }
             // The renewal is an attended decision: name the operator, so the
             // audit row is not another anonymous timer.
@@ -194,6 +205,7 @@ async function run() {
                 ? 'cron:grant written by ' + opts.by
                 : 'NOT written (' + ((r.audit && r.audit.code) || 'unknown') + ')');
         } else if (subcmd === 'status' || subcmd === 'info') {
+            if (args.length !== 1) cronUsage('vant cron ' + subcmd + ' takes no arguments');
             // (bin-truthfulness) lib/cron.getStatus() returns
             // { enabled, tasks } — the arrow-property shape the gate's fn/class
             // scanner can't see from OTHER lib files' getStatus bodies. The

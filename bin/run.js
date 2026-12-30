@@ -16,12 +16,19 @@ const vaf = require("../lib/vaf");
 
 // -h/--help / help: show help and exit
 const args = process.argv.slice(2);
-if (args[0] === '-h' || args[0] === '--help' || args[0] === 'help') {
+if (args.includes('-h') || args.includes('--help') || args[0] === 'help') {
     console.log('Usage: vant run [-h|--help]');
     console.log('');
     console.log('Quickstart stub: prints the runtime banner and exits 0.');
     console.log('Use `vant start` for full startup or `vant node` for a persistent node.');
     process.exit(0);
+}
+// The stub has no flags; an unknown flag is usage 2, not a silent banner.
+const badFlags = args.filter((a) => typeof a === 'string' && a.startsWith('-'));
+if (badFlags.length) {
+    console.error('Usage: vant run [-h|--help]');
+    console.error('Unknown option(s): ' + badFlags.join(' '));
+    process.exit(2);
 }
 
 console.log(`

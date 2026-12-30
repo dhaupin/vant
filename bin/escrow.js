@@ -19,11 +19,11 @@
 
 // A token that starts with `-` is a FLAG, never a value (T1050):
 // `vant <verb> --typo` used to write garbage into a durable record.
-const _pos = require('../lib/cli-args').positionals;
+const _isFlag = require('../lib/cli-args').isFlag;
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'status';
 
-if (subcmd === '-h' || subcmd === '--help') {
+if (subcmd === '-h' || subcmd === '--help' || args.includes('-h') || args.includes('--help')) {
     console.log(`
 Vant Escrow CLI - Escrow operations
 
@@ -44,6 +44,24 @@ Usage:
     process.exit(0);
 }
 
+function failUsage(msg) {
+    console.error(msg);
+    process.exit(2);
+}
+
+function plainArgs(rest) {
+    const bad = rest.find((a) => typeof a === 'string' && _isFlag(a));
+    if (bad) failUsage('Unknown option: ' + bad);
+    return rest;
+}
+
+function finiteNumber(raw, label) {
+    if (typeof raw !== 'string' || raw.trim() === '') failUsage(label + ' must be a number');
+    const n = Number(raw.trim());
+    if (!Number.isFinite(n)) failUsage(label + ' must be a number');
+    return n;
+}
+
 async function run() {
     const escrow = require('../lib/escrow');
 
@@ -51,6 +69,7 @@ async function run() {
     // getStatus() fields that never existed - held/budget used to print as
     // hardcoded zeros.
     if (subcmd === 'status' || subcmd === 'stat' || subcmd === 'info') {
+        if (plainArgs(args.slice(1)).length) failUsage('Usage: vant escrow status');
         const state = escrow.gatherState();
         console.log('Escrow Status:');
         console.log('  Held items:', Object.keys(state.holds || {}).length);
@@ -78,8 +97,9 @@ async function run() {
                 + '; set one: vant escrow daily <n>)');
         }
     } else if (subcmd === 'hold' || subcmd === 'lock' || subcmd === 'create') {
-        const id = _pos(args)[1];
-        if (!id) {
+        const rest = plainArgs(args.slice(1));
+        const id = rest[0];
+        if (!id || rest.length !== 1) {
             console.error('Usage: vant escrow hold <id>');
             process.exit(2);
         }
@@ -89,9 +109,11 @@ async function run() {
         console.log('Held:', id);
         console.log('  Result:', result.held ? 'SUCCESS' : 'FAILED (' + (result.reason || 'unknown') + ')');
         console.log('  Note: a hold is a reservation with a timeout - it does not debit budget.');
+        if (!result.held) process.exit(1);
     } else if (subcmd === 'release' || subcmd === 'unlock' || subcmd === 'unhold') {
-        const id = _pos(args)[1];
-        if (!id) {
+        const rest = plainArgs(args.slice(1));
+        const id = rest[0];
+        if (!id || rest.length !== 1) {
             console.error('Usage: vant escrow release <id>');
             process.exit(2);
         }
@@ -99,8 +121,10 @@ async function run() {
         const result = await e.release(id);
         e.save();   // persist
         console.log('Released:', id);
-        console.log('  Result:', result.released ? 'SUCCESS' : 'FAILED (not found)');
+        console.log('  Result:', result.released ? 'SUCCESS' : 'FAILED (' + (result.reason === 'not_found' ? 'not found' : (result.reason || 'unknown')) + ')');
+        if (!result.released) process.exit(1);
     } else if (subcmd === 'list' || subcmd === 'ls' || subcmd === 'all') {
+        if (plainArgs(args.slice(1)).length) failUsage('Usage: vant escrow list');
         const state = escrow.gatherState();
         const holds = Object.keys(state.holds || {});
         console.log('Escrow items:', holds.length ? holds.join(', ') : '(none)');
@@ -115,19 +139,17 @@ async function run() {
         // (pass 83) Workspace org-pool budget. Setting REQUIRES the caller
         // to hold admin in that workspace (registry-verified, not
         // self-declared) - same gate as the MCP tool.
-        const ws = _pos(args)[1];
-        if (!ws) { console.error('Usage: vant escrow pool <ws> [amount]'); process.exit(2); }
-        const amount = _pos(args)[2];
+        const rest = plainArgs(args.slice(1));
+        const ws = rest[0];
+        if (!ws || rest.length > 2) { console.error('Usage: vant escrow pool <ws> [amount]'); process.exit(2); }
+        const amount = rest[1];
         if (amount === undefined) {
             const pool = escrow.getWorkspacePool(ws);
             console.log('Workspace pool ' + ws + ':');
             console.log('  spent ' + (pool.spent || 0) + ' / ' + (pool.limit || 0) + ' (available ' + (pool.available || 0) + ')');
             return;
         }
-        if (!Number.isFinite(parseFloat(amount))) {
-            console.error('Amount must be a number');
-            process.exit(1);
-        }
+        const amountNum = finiteNumber(amount, 'Amount');
         const adminId = process.env.VANT_ADMIN_ID || 'cli-admin';
         const habitat = require('../lib/habitat');
         const h = await habitat.getSharedReady();
@@ -137,14 +159,14 @@ async function run() {
             console.error('  (grant one: vant habitat grant ' + ws + ' admin <your-user-id>, or set VANT_ADMIN_ID)');
             process.exit(1);
         }
-        const pool = escrow.setWorkspaceBudget(ws, parseFloat(amount));
+        const pool = escrow.setWorkspaceBudget(ws, amountNum);
         console.log('✓ Workspace pool ' + ws + ': limit ' + pool.limit + ' (admin: ' + adminId + ')');
     } else if (subcmd === 'cap' || subcmd === 'member') {
         // (pass 83) Member cap on a workspace pool draw (admin-gated).
-        const [ws, agentId, limitArg] = [args[1], args[2], args[3]];
-        if (!ws || !agentId || !limitArg) { console.error('Usage: vant escrow cap <ws> <agentId> <limit>'); process.exit(2); }
-        const limit = parseFloat(limitArg);
-        if (!Number.isFinite(limit)) { console.error('Limit must be a number'); process.exit(2); }
+        const rest = plainArgs(args.slice(1));
+        const [ws, agentId, limitArg] = rest;
+        if (!ws || !agentId || !limitArg || rest.length !== 3) { console.error('Usage: vant escrow cap <ws> <agentId> <limit>'); process.exit(2); }
+        const limit = finiteNumber(limitArg, 'Limit');
         const adminId = process.env.VANT_ADMIN_ID || 'cli-admin';
         const habitat = require('../lib/habitat');
         const h = await habitat.getSharedReady();
@@ -156,6 +178,7 @@ async function run() {
         const member = escrow.setWorkspaceMemberLimit(ws, agentId, limit);
         console.log('✓ Member cap ' + agentId + ' @ ' + ws + ': limit ' + member.limit);
     } else if (subcmd === 'pools') {
+        if (plainArgs(args.slice(1)).length) failUsage('Usage: vant escrow pools');
         // (pass 83) All workspace pools.
         const pools = escrow.listWorkspacePools();
         console.log('Workspace pools:', pools.length ? '' : '(none)');
@@ -164,7 +187,9 @@ async function run() {
         }
     } else if (subcmd === 'daily' || subcmd === 'daily-cap' || subcmd === 'cap-daily') {
         // (vant#635) Read with no argument; setting is the audited action.
-        const capArg = args[1];
+        const rest = plainArgs(args.slice(1));
+        if (rest.length > 1) failUsage('Usage: vant escrow daily [<n>]');
+        const capArg = rest[0];
         if (capArg === undefined) {
             const w = escrow.getDailyCap();
             if (w.refused) { console.log('Daily cap: unavailable (' + (w.code || 'E_CLOCK_UNTRUSTED') + ')'); return; }
@@ -178,28 +203,42 @@ async function run() {
             }
             return;
         }
-        const n = Number(capArg);
-        if (!Number.isFinite(n) || n < 0) {
-            console.error('Cap must be a number >= 0 (0 disables it)');
-            process.exit(2);
-        }
+        const n = finiteNumber(capArg, 'Cap');
+        if (n < 0) failUsage('Cap must be a number >= 0 (0 disables it)');
         const by = process.env.VANT_ADMIN_ID || 'cli-admin';
         const r = escrow.setDailyCap(n, { by });
         if (r.changed === false) {
-            console.error('✗ Daily cap unchanged: ' + (r.error || r.reason || 'not changed'));
-            process.exit(1);
+            if (r.error || r.reason || r.code) {
+                console.error('✗ Daily cap unchanged: ' + (r.error || r.reason || r.code || 'not changed'));
+                process.exit(1);
+            }
+            console.log('✓ Daily cap already ' + r.cap + ' (by ' + r.by + ', no change)');
+            return;
         }
         console.log('✓ Daily cap: ' + r.cap + ' (was ' + r.previous + ', by ' + r.by
             + ', audited: ' + (r.audited ? 'yes' : 'unchanged') + ')');
     } else if (subcmd === 'reconcile') {
         // (vant#634) The variance report. Reads the audit ledger, the same
         // source posture metrics counts, so there is no second store.
-        const sinceIdx = args.indexOf('--since');
-        const since = sinceIdx >= 0 ? args[sinceIdx + 1] : '1d';
-        const json = args.includes('--json');
-        if (!since) {
-            console.error('Usage: vant escrow reconcile [--since 1d] [--json]');
-            process.exit(2);
+        let since = '1d';
+        let json = false;
+        const rest = args.slice(1);
+        for (let i = 0; i < rest.length; i++) {
+            const a = rest[i];
+            if (a === '--json') {
+                json = true;
+            } else if (a === '--since') {
+                const v = rest[i + 1];
+                if (v === undefined || v === '' || _isFlag(v)) {
+                    failUsage('Usage: vant escrow reconcile [--since 1d] [--json]');
+                }
+                since = v;
+                i++;
+            } else if (_isFlag(a)) {
+                failUsage('Unknown option: ' + a);
+            } else {
+                failUsage('Unexpected argument: ' + a);
+            }
         }
         let report;
         try {

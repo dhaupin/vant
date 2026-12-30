@@ -48,20 +48,20 @@ function readJson(file, label) {
 
 const T = require(path.join(__dirname, '..', 'lib', 'traveler'));
 
-const LEDGER = (() => {
-    const p = T._ledgerPath();
-    const dir = path.dirname(p);
-    fs.mkdirSync(dir, { recursive: true });
-    const idx = path.join(dir, 'traveler-current.json');   // the latest traveler of the session
-    return { dir, idx, ledger: p };
-})();
+// Reads and help must not create the pin-ledger directory. Building the
+// ledger path at module load made even `traveler --help` write to the brain.
+function currentPath() {
+    return path.join(path.dirname(T._ledgerPath()), 'traveler-current.json');
+}
 
 function loadCurrent() {
-    try { return JSON.parse(fs.readFileSync(LEDGER.idx, 'utf8')); } catch (e) { return null; }
+    try { return JSON.parse(fs.readFileSync(currentPath(), 'utf8')); } catch (e) { return null; }
 }
 function saveCurrent(t) {
-    fs.writeFileSync(LEDGER.idx, JSON.stringify(t, null, 2));
-    console.log('   (pin: ' + t.id.slice(0, 16) + '…  current-file: ' + path.relative(process.cwd(), LEDGER.idx) + ')');
+    const idx = currentPath();
+    fs.mkdirSync(path.dirname(idx), { recursive: true });
+    fs.writeFileSync(idx, JSON.stringify(t, null, 2));
+    console.log('   (pin: ' + t.id.slice(0, 16) + '…  current-file: ' + path.relative(process.cwd(), idx) + ')');
 }
 
 function main() {

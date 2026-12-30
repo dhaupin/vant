@@ -17,9 +17,8 @@
  * durable") · 2 usage error.
  */
 
-// A token that starts with `-` is a FLAG, never a value (T1050):
-// `vant <verb> --typo` used to write garbage into a durable record.
-const _pos = require('../lib/cli-args').positionals;
+// A token that starts with `-` is a FLAG, never a value (T1050).
+const { positionals, isFlag } = require('../lib/cli-args');
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'list';
 
@@ -34,9 +33,19 @@ Usage:
 
 Exit codes: 0 ok · 1 refused/failed (incl. enqueued-but-not-durable) · 2 usage error`;
 
-if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
+if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help' || args.includes('-h') || args.includes('--help')) {
     console.log(USAGE);
     process.exit(0);
+}
+
+// Stream takes no options. Refuse unknown flags and extra positionals before
+// any list/create/push/pull/delete action (a `delete --bogus` must not delete).
+const rest = args.slice(1);
+const badFlag = rest.find((a) => isFlag(a));
+if (badFlag) {
+    console.error('Unknown option: ' + badFlag);
+    console.error(USAGE);
+    process.exit(2);
 }
 
 function fail(msg) {
@@ -48,6 +57,11 @@ function fail(msg) {
     const stream = require('../lib/stream');
 
     if (subcmd === 'list' || subcmd === 'ls' || subcmd === 'all') {
+        if (rest.length > 0) {
+            console.error('Unexpected argument: ' + rest[0]);
+            console.error(USAGE);
+            process.exit(2);
+        }
         const r = stream.list();
         if (r && r.error) fail('list: ' + r.error + (r.code ? ' (' + r.code + ')' : ''));
         const list = Array.isArray(r) ? r : (r && Array.isArray(r.streams) ? r.streams : []);
@@ -60,8 +74,9 @@ function fail(msg) {
     }
 
     if (subcmd === 'create' || subcmd === 'new' || subcmd === 'init') {
-        const name = _pos(args)[1];
-        if (!name) {
+        const name = positionals(args)[1];
+        if (rest.length !== 1 || !name) {
+            if (rest.length > 1) console.error('Unexpected argument: ' + rest[1]);
             console.error('Usage: vant stream create <name>');
             process.exit(2);
         }
@@ -73,9 +88,10 @@ function fail(msg) {
     }
 
     if (subcmd === 'push' || subcmd === 'send' || subcmd === 'write') {
-        const name = _pos(args)[1];
-        const data = args.slice(2).join(' ');
-        if (!name || !data) {
+        const pos = positionals(args);
+        const name = pos[1];
+        const data = pos.slice(2).join(' ');
+        if (!name || !data.trim()) {
             console.error('Usage: vant stream push <name> <data>');
             process.exit(2);
         }
@@ -93,8 +109,9 @@ function fail(msg) {
     }
 
     if (subcmd === 'pull' || subcmd === 'read' || subcmd === 'recv') {
-        const name = _pos(args)[1];
-        if (!name) {
+        const name = positionals(args)[1];
+        if (rest.length !== 1 || !name) {
+            if (rest.length > 1) console.error('Unexpected argument: ' + rest[1]);
             console.error('Usage: vant stream pull <name>');
             process.exit(2);
         }
@@ -110,8 +127,9 @@ function fail(msg) {
     }
 
     if (subcmd === 'delete' || subcmd === 'remove' || subcmd === 'destroy') {
-        const name = _pos(args)[1];
-        if (!name) {
+        const name = positionals(args)[1];
+        if (rest.length !== 1 || !name) {
+            if (rest.length > 1) console.error('Unexpected argument: ' + rest[1]);
             console.error('Usage: vant stream delete <name>');
             process.exit(2);
         }

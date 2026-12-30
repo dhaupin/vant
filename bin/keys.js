@@ -39,6 +39,18 @@ if (rawArgs.includes('-h') || rawArgs.includes('--help') || subcmd === 'help') {
     process.exit(0);
 }
 
+const unknownFlag = rawArgs.find((a) => typeof a === 'string' && a.startsWith('-') && a !== '-');
+if (unknownFlag) {
+    console.error('Unknown option: ' + unknownFlag);
+    usage();
+    process.exit(2);
+}
+function argumentRefusal(message) {
+    console.error(message);
+    usage();
+    process.exit(2);
+}
+
 function fp(pem) {
     if (typeof pem !== 'string') return 'none';
     return require('crypto').createHash('sha256').update(pem).digest('hex').slice(0, 12);
@@ -46,6 +58,7 @@ function fp(pem) {
 
 switch (subcmd) {
     case 'list': {
+        if (args.length > 1) argumentRefusal('vant keys list takes no arguments');
         const state = agentKeys.list();
         const principals = new Set([...Object.keys(state.keys), ...Object.keys(state.enrolled)]);
         if (principals.size === 0) {
@@ -61,6 +74,7 @@ switch (subcmd) {
         break;
     }
     case 'show': {
+        if (args.length > 2) argumentRefusal('vant keys show takes one principal');
         const p = args[1];
         if (!p) { usage(); process.exit(2); }
         const own = agentKeys.getKeyPair(p);
@@ -75,6 +89,7 @@ switch (subcmd) {
         break;
     }
     case 'rotate': {
+        if (args.length > 2) argumentRefusal('vant keys rotate takes one principal');
         const p = args[1];
         if (!p) { usage(); process.exit(2); }
         const before = agentKeys.getKeyPair(p);

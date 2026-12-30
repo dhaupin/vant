@@ -67,7 +67,8 @@ const POSITIONAL_FIRST = {
     'init.js': 'the first-run wizard; a stray word is ignored by the prompt flow',
     'islands-boot.js': 'boots the islands; the documented flags are the surface',
     'mesh-status.js': 'prints mesh status; the argument is a peer filter',
-    'migrate.js': 'migration runner; `--brain-name` is the documented input',
+    // (T1226-VANT-16BAD) migrate.js now refuses stray words and unknown flags
+    // with exit 2 before status/preview/apply, so it left this list.
     'rerank.js': 'takes a QUERY as the first positional',
     'resume.js': 'prints the resume contract; the argument is a stone name',
     'run.js': 'boots the runtime; no verb table',

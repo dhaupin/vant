@@ -22,7 +22,7 @@ const subcmd = args[0] || 'help';
 const guests = require('../lib/guests');
 const operatorSeats = require('../lib/operator-seat');
 
-if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
+if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help' || args.includes('-h') || args.includes('--help')) {
     console.log(`
 Guests — per-identity multi-guest auth for the MCP door (#185 H1).
 
@@ -47,22 +47,43 @@ manage guests (guest_issue/list/revoke are admin-only).
     process.exit(0);
 }
 
-const flag = (name) => {
-    const i = args.indexOf(name);
-    return i >= 0 && args[i + 1] && !args[i + 1].startsWith('-') ? args[i + 1] : undefined;
-};
-const brain = flag('--brain') !== undefined ? flag('--brain') : undefined;
+function failUsage(msg) {
+    console.error('vant guest: ' + msg);
+    console.error('Usage: vant guest <issue|list|revoke|pair|seat> — run `vant guest --help` for the full surface.');
+    process.exit(2);
+}
+
+function parseOptions(valueFlags) {
+    const out = { options: {}, positionals: [] };
+    for (let i = 1; i < args.length; i++) {
+        const a = args[i];
+        if (valueFlags.has(a)) {
+            const v = args[i + 1];
+            if (v === undefined || v.startsWith('-')) failUsage(a + ' needs a value');
+            if (Object.prototype.hasOwnProperty.call(out.options, a)) failUsage(a + ' given more than once');
+            out.options[a] = v;
+            i++;
+        } else if (a.startsWith('-')) {
+            failUsage('unknown option ' + a);
+        } else {
+            out.positionals.push(a);
+        }
+    }
+    return out;
+}
 
 if (subcmd === 'seat' || subcmd === 'operator-seat') {
-    const name = flag('--name');
+    const parsed = parseOptions(new Set(['--name', '--expires', '--brain']));
+    if (parsed.positionals.length) failUsage('unexpected argument ' + parsed.positionals[0]);
+    const name = parsed.options['--name'];
     if (!name) {
         console.error('Usage: vant guest seat --name <name> [--expires 1h] [--brain <name>]');
         process.exit(2);
     }
     try {
         const issued = operatorSeats.issue(name, {
-            expires: flag('--expires') === undefined ? undefined : flag('--expires'),
-            brain
+            expires: parsed.options['--expires'],
+            brain: parsed.options['--brain']
         });
         console.log('🪑 Operator seat issued: ' + issued.seat.id + ' (' + issued.seat.name + ', expires ' + new Date(issued.seat.expiresAt).toISOString() + ')');
         console.log('   TOKEN (shown ONCE — the ledger stores only its SHA-256 hash):');
@@ -76,7 +97,9 @@ if (subcmd === 'seat' || subcmd === 'operator-seat') {
 }
 
 if (subcmd === 'issue' || subcmd === 'i') {
-    const name = flag('--name');
+    const parsed = parseOptions(new Set(['--name', '--role', '--scope', '--trust', '--expires', '--tools', '--brain']));
+    if (parsed.positionals.length) failUsage('unexpected argument ' + parsed.positionals[0]);
+    const name = parsed.options['--name'];
     if (!name) {
         console.error('Usage: vant guest issue --name <name> [--role human|agent|observer] [--scope <ref>] [--trust <level>] [--expires <spec>] [--tools a,b]');
         process.exit(2);
@@ -85,14 +108,14 @@ if (subcmd === 'issue' || subcmd === 'i') {
         // (#600) --tools narrows what the role already permits: a guest that
         // may post messages and nothing else. Omitted = the classifier's
         // verdict (no narrowing), which is the pre-#600 behaviour.
-        const toolsFlag = flag('--tools');
+        const toolsFlag = parsed.options['--tools'];
         const issued = guests.issue(name, {
             tools: toolsFlag === undefined ? undefined : String(toolsFlag).split(',').map(t => t.trim()).filter(Boolean),
-            role: flag('--role') === undefined ? undefined : flag('--role'),
-            scopeOwner: flag('--scope') === undefined ? undefined : flag('--scope'),
-            trustLevel: flag('--trust') === undefined ? undefined : flag('--trust'),
-            expires: flag('--expires') === undefined ? undefined : flag('--expires'),
-            brain
+            role: parsed.options['--role'],
+            scopeOwner: parsed.options['--scope'],
+            trustLevel: parsed.options['--trust'],
+            expires: parsed.options['--expires'],
+            brain: parsed.options['--brain']
         });
         console.log('🎟️  Guest issued: ' + issued.guest.id + ' (' + issued.guest.name + ', ' + issued.guest.role + ', trust ' + issued.guest.trustLevel
             + (issued.guest.tools ? ', tools ' + issued.guest.tools.join(',') : '') + ')');
@@ -107,7 +130,9 @@ if (subcmd === 'issue' || subcmd === 'i') {
 }
 
 if (subcmd === 'list' || subcmd === 'ls') {
-    const roster = guests.list({ brain });
+    const parsed = parseOptions(new Set(['--brain']));
+    if (parsed.positionals.length) failUsage('unexpected argument ' + parsed.positionals[0]);
+    const roster = guests.list({ brain: parsed.options['--brain'] });
     if (roster.length === 0) {
         console.log('No guests on record (issue one with `vant guest issue --name ...`).');
         process.exit(0);
@@ -125,24 +150,27 @@ if (subcmd === 'list' || subcmd === 'ls') {
 }
 
 if (subcmd === 'revoke' || subcmd === 'rm') {
-    const id = args[1];
-    if (!id || id.startsWith('--')) {
+    const parsed = parseOptions(new Set(['--brain']));
+    if (parsed.positionals.length !== 1) {
         console.error('Usage: vant guest revoke <id|name>');
         process.exit(2);
     }
-    const ok = guests.revoke(id, { brain });
+    const id = parsed.positionals[0];
+    const ok = guests.revoke(id, { brain: parsed.options['--brain'] });
     if (ok) console.log('🔒 Revoked: ' + id + ' — any hold of that token is locked out at once (denylist-backed).');
     else { console.error('❌ No such active guest: ' + id); process.exit(1); }
     process.exit(0);
 }
 
 if (subcmd === 'pair') {
-    const code = flag('--code');
+    const parsed = parseOptions(new Set(['--code', '--brain']));
+    if (parsed.positionals.length) failUsage('unexpected argument ' + parsed.positionals[0]);
+    const code = parsed.options['--code'];
     if (!code) {
         console.error('Usage: vant guest pair --code <code from `vant headless` boot>');
         process.exit(2);
     }
-    const out = guests.pair(code, { brain });
+    const out = guests.pair(code, { brain: parsed.options['--brain'] });
     if (out.ok) {
         console.log('🤝 Pairing redeemed → operator guest ' + out.guest.id + ' (' + out.guest.role + ', expires ' + new Date(out.guest.expiresAt).toISOString() + ')');
         console.log('   TOKEN (shown ONCE):');

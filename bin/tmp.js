@@ -12,7 +12,7 @@
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'list';
 
-if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
+if (args.includes('-h') || args.includes('--help') || subcmd === 'help') {
     console.log(`
 Vant Tmp CLI - Temp file management
 
@@ -23,6 +23,32 @@ Usage:
   vant tmp stats                    Show temp stats
 `);
     process.exit(0);
+}
+
+// Validate the whole argv BEFORE boot/space access: `tmp clean --help` and
+// `tmp clean --bogus` used to delete files, and `tmp create` with no body
+// silently stored the word "temp". A refusal must touch no temp file.
+const TMP_COMMANDS = new Set(['list', 'ls', 'all', 'clean', 'clear', 'wipe', 'create', 'new', 'init', 'stats', 'info', 'status']);
+const tmpRest = args.slice(1);
+function tmpUsageError(message) {
+    if (message) console.error(message);
+    console.error('Usage: vant tmp <list|clean|create <content>|stats>');
+    process.exit(2);
+}
+if (!TMP_COMMANDS.has(subcmd)) {
+    tmpUsageError('Unknown tmp command: ' + subcmd);
+}
+const tmpFlag = tmpRest.find((token) => typeof token === 'string' && token.startsWith('-'));
+if (tmpFlag) {
+    tmpUsageError('Unknown option: ' + tmpFlag);
+}
+const createMode = subcmd === 'create' || subcmd === 'new' || subcmd === 'init';
+if (createMode) {
+    if (!tmpRest.join(' ').trim()) {
+        tmpUsageError('Missing content: vant tmp create needs content to store.');
+    }
+} else if (tmpRest.length > 0) {
+    tmpUsageError('vant tmp ' + subcmd + ' takes no arguments');
 }
 
 async function run() {
@@ -65,8 +91,8 @@ async function run() {
             process.exit(1);
         }
         console.log(`Temp files cleaned (${removed} removed)`);
-    } else if (subcmd === 'create' || subcmd === 'new' || subcmd === 'init') {
-        const content = args.slice(1).join(' ') || 'temp';
+    } else if (createMode) {
+        const content = tmpRest.join(' ');
         const key = await tmp.put('workspace', 'tmp-' + Date.now().toString(36), content);
         console.log('Created temp file:', JSON.stringify(key));
     } else if (subcmd === 'stats' || subcmd === 'info' || subcmd === 'status') {
@@ -74,9 +100,6 @@ async function run() {
         console.log('Temp stats:');
         console.log('  Files:', files && files.files ? files.files.length : JSON.stringify(files));
         console.log('  Task:', tmp.getTaskId());
-    } else {
-        console.log('Usage: vant tmp <command>');
-        process.exit(2);
     }
 }
 

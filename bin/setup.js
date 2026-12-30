@@ -71,6 +71,15 @@ Use vant init for the full first-run wizard.`);
     process.exit(0);
 }
 
+// Unknown flags are usage 2 before the wizard opens readline or writes
+// anything. Plain words stay ignored by the prompt flow (cli-refusal census).
+const setupFlags = _args.filter((a) => typeof a === 'string' && a.startsWith('-'));
+if (setupFlags.length) {
+    console.error('Usage: vant setup [-h|--help]');
+    console.error('Unknown option(s): ' + setupFlags.join(' '));
+    process.exit(2);
+}
+
 // Gate BEFORE the interactive wizard: a locked-down sandbox must refuse at
 // once, not after the operator has typed a whole config to be thrown away.
 _checkRead();

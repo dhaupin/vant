@@ -13,8 +13,16 @@
 
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'help';
+const wantsHelp = (() => {
+    let literal = false;
+    for (const a of args) {
+        if (!literal && a === '--') { literal = true; continue; }
+        if (!literal && (a === '-h' || a === '--help')) return true;
+    }
+    return false;
+})();
 
-if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
+if (!args.length || wantsHelp || subcmd === 'help') {
     console.log(`
 Vant Encrypt CLI - Encryption utilities
 
@@ -28,8 +36,38 @@ Usage:
 
 encrypt and decrypt resolve the key from VANT_AUTH_KEY, deprecated aliases,
 or persisted mcp.apiKey. A missing key is refused, never guessed.
+Use -- before data that starts with "-".
 `);
     process.exit(0);
+}
+
+function unknownOption(a) {
+    console.error('Unknown option: ' + a);
+    console.error('Run: vant encrypt --help');
+    process.exit(2);
+}
+
+function noArgs(sub) {
+    if (args.length > 1) {
+        const bad = args.slice(1).find((a) => typeof a === 'string' && a.startsWith('-'));
+        if (bad) unknownOption(bad);
+        console.error('vant encrypt ' + sub + ' takes no arguments');
+        console.error('Usage: vant encrypt ' + sub);
+        process.exit(2);
+    }
+}
+
+/** Positionals after optional -- terminator; flags before it are usage errors. */
+function positionalTokens(argv, opts = {}) {
+    const tokens = [];
+    let literal = false;
+    for (const a of argv) {
+        if (!literal && a === '--') { literal = true; continue; }
+        if (!literal && opts.verbose && a === '--verbose') continue;
+        if (!literal && typeof a === 'string' && a.startsWith('-') && a !== '-') unknownOption(a);
+        tokens.push(a);
+    }
+    return tokens;
 }
 
 // (Wave 2/R5, #189) The encrypt CLI encrypts ONLY with a key the R1 resolver
@@ -65,10 +103,11 @@ function run() {
     const Encrypt = require('../lib/encrypt');
     
     if (subcmd === 'generate-id' || subcmd === 'id' || subcmd === 'uuid') {
+        noArgs(subcmd);
         const id = Encrypt.generateId();
         console.log(id);
     } else if (subcmd === 'hash' || subcmd === 'sha256') {
-        const data = args.slice(1).join(' ');
+        const data = positionalTokens(args.slice(1)).join(' ');
         if (!data) {
             console.error('Usage: vant encrypt hash <data>');
             process.exit(2);
@@ -76,7 +115,7 @@ function run() {
         const hash = Encrypt.hash(data);
         console.log(hash);
     } else if (subcmd === 'encrypt' || subcmd === 'enc') {
-        const data = args.slice(1).join(' ');
+        const data = positionalTokens(args.slice(1), { verbose: true }).join(' ');
         if (!data) {
             console.error('Usage: vant encrypt encrypt <data>');
             process.exit(2);
@@ -84,7 +123,7 @@ function run() {
         const encrypted = Encrypt.encrypt(data, _resolveKeyOrFail());
         console.log(encrypted);
     } else if (subcmd === 'decrypt' || subcmd === 'dec') {
-        const data = args[1];
+        const data = positionalTokens(args.slice(1), { verbose: true }).join(' ');
         if (!data) {
             console.error('Usage: vant encrypt decrypt <data>');
             process.exit(2);
@@ -97,6 +136,7 @@ function run() {
             process.exit(1);
         }
     } else if (subcmd === 'key' || subcmd === 'genkey') {
+        noArgs(subcmd);
         // (pass 206, issue #186 bug 3 / #188-A7) A UUID was printed as
         // "ENCRYPT_KEY": 16 bytes of entropy rendered where the AES-256
         // path expects 32 (padded/truncated keys are weaker). Encrypt.key()
@@ -106,8 +146,9 @@ function run() {
         const key = Encrypt.key(32);
         console.log('ENCRYPT_KEY=' + key);
     } else if (subcmd === 'verify' || subcmd === 'check') {
-        const hash = args[1];
-        const data = args.slice(2).join(' ');
+        const tokens = positionalTokens(args.slice(1));
+        const hash = tokens[0];
+        const data = tokens.slice(1).join(' ');
         if (!hash || !data) {
             console.error('Usage: vant encrypt verify <hash> <data>');
             process.exit(2);

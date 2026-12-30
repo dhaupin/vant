@@ -36,7 +36,7 @@ const subcmd = args[0] || 'status';
 const fs = require('fs');
 const path = require('path');
 
-if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
+if (args.includes('-h') || args.includes('--help') || subcmd === 'help') {
     console.log(`
 Vant Storage CLI - storage status and snapshots
 
@@ -108,6 +108,30 @@ const NOT_A_STORE =
     'to basePath = process.cwd() (writing ./<key> beside your files is not a store)';
 
 async function run() {
+    // Validate the whole argv before any snapshot/restore action. Unknown
+    // flags and extra positionals used to be ignored: `storage snapshots
+    // --bogus` still answered, `storage snapshot --bogus` created a snapshot
+    // labelled "--bogus", and `storage restore <id> stray` still restored.
+    const rest = args.slice(1);
+    const unknown = rest.find((a) => typeof a === 'string' && a.startsWith('-'));
+    if (unknown) {
+        console.error('vant storage ' + subcmd + ': unknown option ' + unknown);
+        console.error('Run: vant storage --help');
+        process.exit(2);
+    }
+    const NO_ARG = new Set(['status', 'info', 'stats', 'list', 'ls', 'backends', 'snapshots', 'snapshot-list']);
+    if (NO_ARG.has(subcmd) && rest.length > 0) {
+        console.error('vant storage ' + subcmd + ' takes no arguments');
+        process.exit(2);
+    }
+    if (subcmd === 'snapshot' && rest.length > 1) {
+        console.error('Usage: vant storage snapshot [label]');
+        process.exit(2);
+    }
+    if ((subcmd === 'restore' || subcmd === 'unsnapshot' || subcmd === 'snapshot-delete') && rest.length > 1) {
+        console.error('Usage: vant storage ' + subcmd + ' <id>');
+        process.exit(2);
+    }
     try {
         if (subcmd === 'status' || subcmd === 'info' || subcmd === 'stats') {
             const resolved = _resolved();

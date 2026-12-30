@@ -13,19 +13,39 @@ const governance = require('../lib/governance');
 
 // A token that starts with `-` is a FLAG, never a value (T1050):
 // `vant <verb> --typo` used to write garbage into a durable record.
-const _pos = require('../lib/cli-args').positionals;
 const args = process.argv.slice(2);
 const cmd = args[0];
 
+function usageError(msg) {
+    console.error(msg);
+    console.error('Usage: vant governance decide <topic> <proposal>');
+    console.error('       vant governance status <topic>');
+    console.error('       vant governance list | stats');
+    process.exit(2);
+}
+
+if (args.includes('-h') || args.includes('--help') || cmd === 'help') {
+    console.log('vant governance - Governance decision making');
+    console.log('');
+    console.log('Usage:');
+    console.log('  vant governance decide <topic> <proposal>');
+    console.log('  vant governance status <topic>');
+    console.log('  vant governance list');
+    console.log('  vant governance stats');
+    process.exit(0);
+}
+
 async function main() {
     switch (cmd) {
-        case 'decide':
+        case 'decide': {
             // vant governance decide <topic> <proposal>
-            const topic = _pos(args)[1];
+            const bad = args.slice(1).find((a) => typeof a === 'string' && a.startsWith('-'));
+            if (bad) usageError('Unknown option: ' + bad);
+            const topic = args[1];
             const proposal = args.slice(2).join(' ');
             
-            if (!topic || !proposal) {
-                console.log('Usage: vant governance decide <topic> <proposal>');
+            if (!topic || !proposal.trim()) {
+                console.error('Usage: vant governance decide <topic> <proposal>');
                 process.exit(2);
             }
             
@@ -35,16 +55,19 @@ async function main() {
             console.log('  Proposal:', proposal);
             if (decision.reason) console.log('  Reason:', decision.reason);
             break;
+        }
             
-        case 'status':
+        case 'status': {
             // vant governance status <topic>
             // (Issue #173 QC) isAllowed is ASYNC — the old code printed off
             // the un-awaited Promise (`.allowed` on a Promise), so this
             // answered "Allowed: NO" for every topic.
-            const statusTopic = _pos(args)[1];
+            const bad = args.slice(1).find((a) => typeof a === 'string' && a.startsWith('-'));
+            if (bad) usageError('Unknown option: ' + bad);
+            const statusTopic = args[1];
             
-            if (!statusTopic) {
-                console.log('Usage: vant governance status <topic>');
+            if (!statusTopic || args.length !== 2) {
+                console.error('Usage: vant governance status <topic>');
                 process.exit(2);
             }
             
@@ -58,8 +81,10 @@ async function main() {
             console.log('Allowed:', status.allowed ? 'YES' : 'NO');
             if (status.reason) console.log('  Reason:', status.reason);
             break;
+        }
             
-        case 'list':
+        case 'list': {
+            if (args.length !== 1) usageError('governance list takes no arguments');
             // vant governance list
             const history = governance.getHistory();
             console.log('Decisions:', history.length);
@@ -70,8 +95,10 @@ async function main() {
                 console.log(' -', d.action, '(' + (d.allowed ? 'APPROVED' : 'DENIED') + ')');
             });
             break;
+        }
             
-        case 'stats':
+        case 'stats': {
+            if (args.length !== 1) usageError('governance stats takes no arguments');
             // vant governance stats
             // (Issue #173 QC) getStats() returns { total, allowed, denied,
             // allowRate, reasons } — there is no `approved` key; the old
@@ -82,19 +109,24 @@ async function main() {
             console.log('  Approved:', stats.allowed || 0);
             console.log('  Denied:', stats.denied || 0);
             break;
+        }
             
         default:
-            console.log('vant governance - Governance decision making');
-            console.log('');
-            console.log('Usage:');
-            console.log('  vant governance decide <topic> <proposal>');
-            console.log('  vant governance status <topic>');
-            console.log('  vant governance list');
-            console.log('  vant governance stats');
             // (round 54) A bogus subcommand printed help and exited 0. Help is
-            // rc 0; an unrecognised word is a usage error (the house law).
-            if (!/^(-h|--help|help)$/.test(String(cmd || ''))) process.exit(2);
+            // answered above; an unrecognised word is a usage error. A bare
+            // invocation prints the surface without inventing a default name.
+            if (cmd) console.error('vant governance - unknown command: ' + cmd);
+            else console.error('vant governance - Governance decision making');
+            console.error('Usage:');
+            console.error('  vant governance decide <topic> <proposal>');
+            console.error('  vant governance status <topic>');
+            console.error('  vant governance list');
+            console.error('  vant governance stats');
+            process.exit(2);
     }
 }
 
-main().catch(console.error);
+main().catch((e) => {
+    console.error('governance: ' + ((e && e.message) || e));
+    process.exit(1);
+});
