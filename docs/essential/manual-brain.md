@@ -8,7 +8,7 @@ nav_order: 43
 ---
 # Brain File Templates
 
-Copy these templates into your brain files. Edit the parts in brackets.
+These templates are for a plain-text, unencrypted brain used without the runtime. Copy them into your brain files and edit the parts in brackets only in that case. For a Vant-managed brain, and always when private files are sealed at rest, do not create or edit the stored files directly: read with `vant onboard read <file>`, write category documents with `vant memory learn` (or `memory.learn` from code), and write core root files such as `identity.md`, `goals.md` and `lessons.md` with `brain.writeTo({ name: brain.currentBrain(), type: 'private' }, '<file>', content)` from code. `brain.writeTo` keeps sealed files encrypted and works the same on unencrypted brains.
 
 ---
 
@@ -115,7 +115,9 @@ PURPOSE: [What you're here to do]
 
 ---
 
-## Quick: Start a New Brain
+## Quick: Start a New Brain (Plain-Text Only)
+
+For a standalone plain-text brain with no runtime, create the files from the templates above. If Vant manages the brain or the files are sealed at rest, use the supported read and write paths described above instead of creating files by hand.
 
 > **IMPORTANT:** You have a choice for where to store your brain files:
 

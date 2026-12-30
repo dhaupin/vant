@@ -77,7 +77,18 @@ await islands.autoHydrate('I need to work with GitHub PRs');
 
 ### Step 2: Add Content
 
-A static island loads `<name>.md` from the active brain root. Write the file there (for example `models/private/vant/herbalism.md`):
+A static island loads `<name>.md` from the active brain root. Create the island with `islands.createIsland(...)` (shown under [Island Manifest](#island-manifest) below) or write its content through the brain API:
+
+```javascript
+const brain = require('./lib/brain');
+await brain.writeTo(
+    { name: brain.currentBrain(), type: 'private' },
+    'herbalism.md',
+    '# Herbalism\n\n## Teas\n- Chamomile: sleep, anxiety\n'
+);
+```
+
+The content can look like:
 
 ```markdown
 # herbalism.md
@@ -91,6 +102,8 @@ A static island loads `<name>.md` from the active brain root. Write the file the
 - Echinacea: immune support
 - Valerian: sleep
 ```
+
+Read it back with `vant onboard read herbalism.md`. `brain.writeTo` keeps sealed-at-rest brain files encrypted and works the same on unencrypted brains; do not create or edit `models/private/<brain>/herbalism.md` directly when Vant manages the brain or the files are sealed.
 
 ### Step 3: Trigger Usage
 

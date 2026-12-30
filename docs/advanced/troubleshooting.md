@@ -68,7 +68,8 @@ vant sync --status
 
 Resolve:
 - Fetch and inspect the branch (`git fetch origin`, `git status`)
-- Merge or rebase the brain files by hand
+- Resolve the divergence with Git (`git merge origin/<branch>` or `git rebase origin/<branch>`)
+- If a sealed brain file conflicts, do not hand-edit the ciphertext: read it with `vant onboard read <file>`, rewrite it through `memory.learn` or `brain.writeTo`, then commit
 - `vant sync --push`
 
 ### Rate limit exceeded

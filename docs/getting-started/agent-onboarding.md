@@ -154,9 +154,9 @@ Before the session ends, write what the next session needs. Write a dated lesson
 vant memory learn lessons/2026-09-23 "Found and fixed a race in the sync pull path."
 ```
 
-This writes `models/private/<brain>/lessons/2026-09-23.md`. To change a core root file such as `lessons.md`, edit it directly or use `brain.writeTo` from code.
+This writes `models/private/<brain>/lessons/2026-09-23.md`. Read a core root file such as `lessons.md` with `vant onboard read lessons.md`. To change one, write it with `brain.writeTo({ name: brain.currentBrain(), type: 'private' }, 'lessons.md', content)` from code. Do not edit the stored file directly: fresh installs seal private brain files at rest, so a raw edit would overwrite ciphertext or corrupt the file; `brain.writeTo` writes through the storage path, keeps sealed files sealed, and works the same on unencrypted brains.
 
-Your next session on this machine reads the private file directly. Private files under `models/private/<brain>/` are gitignored by default, so `git add models/` will not include them. If tracked files changed (for example `models/public/`), commit and push them; use backup or Horcrux for private files. Use your own agent identifier as the commit prefix - it is how lineage work gets attributed across the roster:
+Your next session on this machine reads the private layer (the active brain's own copy) before the public fallback; on a sealed install, reads go through the brain API and `vant onboard read`. Private files under `models/private/<brain>/` are gitignored by default, so `git add models/` will not include them. If tracked files changed (for example `models/public/`), commit and push them; use backup or Horcrux for private files. Use your own agent identifier as the commit prefix - it is how lineage work gets attributed across the roster:
 
 ```bash
 git status --short

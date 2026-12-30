@@ -101,17 +101,57 @@ function getMemory() {
 // command line.
 const EXIT_CONFLICT = 3;
 
-/** The value of `--flag value` or `--flag=value`, or null when absent. */
-function flagValue(argv, name) {
+/**
+ * T1236-VANT-212SN: validate a subcommand's whole argv before any read or
+ * write. Unknown flags, missing/empty flag values and extra positionals exit 2
+ * with the command's usage instead of being ignored or coerced to a default.
+ */
+function parseCommandArgs(argv, { flags = [], minPos = 1, maxPos = 1, usage }) {
+    const allowed = new Set(flags);
+    const values = {};
+    const pos = [];
     for (let i = 0; i < argv.length; i++) {
-        const arg = String(argv[i]);
-        if (arg === name) {
-            const next = argv[i + 1];
-            return next === undefined || String(next).startsWith('--') ? '' : next;
+        const token = String(argv[i]);
+        if (_isFlag(token)) {
+            const eq = token.indexOf('=');
+            const name = eq === -1 ? token : token.slice(0, eq);
+            if (!allowed.has(name)) {
+                console.error('Unknown option: ' + token);
+                console.error(usage);
+                process.exit(2);
+            }
+            if (eq !== -1) {
+                const val = token.slice(eq + 1);
+                if (val.trim() === '') {
+                    console.error('Option ' + name + ' needs a value');
+                    console.error(usage);
+                    process.exit(2);
+                }
+                values[name] = val;
+            } else {
+                const val = argv[i + 1];
+                if (val === undefined || String(val).trim() === '' || _isFlag(String(val))) {
+                    console.error('Option ' + name + ' needs a value');
+                    console.error(usage);
+                    process.exit(2);
+                }
+                values[name] = val;
+                i++;
+            }
+            continue;
         }
-        if (arg.startsWith(name + '=')) return arg.slice(name.length + 1);
+        pos.push(token);
     }
-    return null;
+    if (pos.length < minPos) {
+        console.error(usage);
+        process.exit(2);
+    }
+    if (pos.length > maxPos) {
+        console.error('Unexpected argument: ' + pos[maxPos]);
+        console.error(usage);
+        process.exit(2);
+    }
+    return { pos, values };
 }
 
 /** CLI values are JSON when they parse and text when they do not (state's rule). */
@@ -171,19 +211,19 @@ async function recoverCmd(mem) {
  * decision in the audit chain.
  */
 async function resolveCmd(mem) {
-    const key = _pos(args)[1];
-    if (!key) {
-        console.error('Usage: vant memory resolve <key> [--keep current|attempted|merged] [--value <json>]');
-        console.error('       vant memory resolve <key> --expect-rev <n> [--attempted <json>]   # show both sides');
-        process.exit(2);
-    }
-
-    const keep = flagValue(args, '--keep');
-    const attemptedRaw = flagValue(args, '--attempted');
-    const valueRaw = flagValue(args, '--value');
-    const expectRaw = flagValue(args, '--expect-rev');
-    const reason = flagValue(args, '--reason');
-    const resolvedBy = flagValue(args, '--by') || process.env.VANT_AGENT || 'operator';
+    const usage = 'Usage: vant memory resolve <key> [--keep current|attempted|merged] [--value <json>]\n'
+        + '       vant memory resolve <key> --expect-rev <n> [--attempted <json>]   # show both sides';
+    const parsed = parseCommandArgs(args.slice(1), {
+        flags: ['--keep', '--attempted', '--value', '--expect-rev', '--reason', '--by'],
+        usage
+    });
+    const key = parsed.pos[0];
+    const keep = parsed.values['--keep'] ?? null;
+    const attemptedRaw = parsed.values['--attempted'] ?? null;
+    const valueRaw = parsed.values['--value'] ?? null;
+    const expectRaw = parsed.values['--expect-rev'] ?? null;
+    const reason = parsed.values['--reason'] ?? null;
+    const resolvedBy = parsed.values['--by'] || process.env.VANT_AGENT || 'operator';
 
     if (keep !== null && ['current', 'attempted', 'merged'].indexOf(keep) === -1) {
         console.error(`Usage: --keep must be current, attempted or merged (got ${JSON.stringify(keep)})`);
@@ -302,15 +342,14 @@ async function main() {
 
         // Recall state
         case 'recall':
-        case 'get':
-            const recallKey = _pos(args)[1];
-            if (!recallKey) {
-                console.error('Usage: vant memory recall <key>');
-                process.exit(2);
-            }
-            const val = await mem.recall(recallKey);
+        case 'get': {
+            const parsed = parseCommandArgs(args.slice(1), {
+                usage: 'Usage: vant memory ' + action + ' <key>'
+            });
+            const val = await mem.recall(parsed.pos[0]);
             console.log(val || '(not found)');
             break;
+        }
 
         // Learn document
         case 'learn': {
@@ -337,15 +376,14 @@ async function main() {
         }
 
         // Query document
-        case 'query':
-            const queryKey = _pos(args)[1];
-            if (!queryKey) {
-                console.error('Usage: vant memory query <key>');
-                process.exit(2);
-            }
-            const doc = await mem.query(queryKey);
+        case 'query': {
+            const parsed = parseCommandArgs(args.slice(1), {
+                usage: 'Usage: vant memory query <key>'
+            });
+            const doc = await mem.query(parsed.pos[0]);
             console.log(doc || '(not found)');
             break;
+        }
 
         // Store at geometric address
         case 'address': {
@@ -369,15 +407,14 @@ async function main() {
         }
 
         // Locate by barcode
-        case 'locate':
-            const locBarcode = _pos(args)[1];
-            if (!locBarcode) {
-                console.error('Usage: vant memory locate <barcode>');
-                process.exit(2);
-            }
-            const result = await mem.locate(locBarcode);
+        case 'locate': {
+            const parsed = parseCommandArgs(args.slice(1), {
+                usage: 'Usage: vant memory locate <barcode>'
+            });
+            const result = await mem.locate(parsed.pos[0]);
             console.log(result || '(not found)');
             break;
+        }
 
         // (vant#627) List a conflict's two sides, or keep one (audited)
         case 'resolve':
@@ -391,11 +428,10 @@ async function main() {
 
         // (vant#582) Where a row came from.
         case 'provenance': {
-            const id = _pos(args)[1];
-            if (!id || String(id).startsWith('--')) {
-                console.error('Usage: vant memory provenance <id|state-key>');
-                process.exit(2);
-            }
+            const parsed = parseCommandArgs(args.slice(1), {
+                usage: 'Usage: vant memory provenance <id|state-key>'
+            });
+            const id = parsed.pos[0];
             const found = await mem.provenance(id);
             if (!found) {
                 console.error('No row matches:', id);
@@ -414,12 +450,11 @@ async function main() {
 
         // (vant#582) Invalidate rows by source.
         case 'distrust': {
-            const pattern = _pos(args)[1];
-            if (!pattern || String(pattern).startsWith('--')) {
-                console.error('Usage: vant memory distrust <source-glob> [--by <who>]');
-                process.exit(2);
-            }
-            const result = await mem.distrust(pattern, { by: flagValue(args, '--by') || undefined });
+            const parsed = parseCommandArgs(args.slice(1), {
+                flags: ['--by'],
+                usage: 'Usage: vant memory distrust <source-glob> [--by <who>]'
+            });
+            const result = await mem.distrust(parsed.pos[0], { by: parsed.values['--by'] || undefined });
             console.log(`Distrusted: ${result.pattern} (${result.quarantined} stored row(s) quarantined)`);
             break;
         }
