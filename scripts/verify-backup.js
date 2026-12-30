@@ -359,6 +359,13 @@ async function main(argv) {
         else { console.error('one artifact at a time\n' + USAGE); return 2; }
     }
 
+    if (latest && target) {
+        // Two targets in one call is ambiguous: silently preferring --latest
+        // verifies a different artifact than the one the caller named.
+        console.error('verify-backup: give one artifact or --latest, not both\n' + USAGE);
+        return 2;
+    }
+
     if (latest) {
         const found = newestArtifact(dir);
         if (!found) {

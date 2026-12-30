@@ -97,6 +97,7 @@ const ALLOW = [
     { file: 'lib/adapters/memstruct.js', mods: 'child_process', decision: 'ok', why: 'execFileSync(\'git\', args) to read file mtimes for the freshness cache' },
     { file: 'lib/brain-history.js', mods: 'child_process', decision: 'ok', why: 'spawnSync git with explicit argv (no shell), fixed SSH verification config, a 10s timeout and a bounded maxBuffer for signed brain-history verification' },
     { file: 'lib/cron.js', mods: 'child_process', decision: 'ok', why: 'execFile with an argv array, a timeout, SIGKILL and a 1MB maxBuffer' },
+    { file: 'lib/backup.js', mods: 'child_process', decision: 'ok', why: 'T1253-VANT-A37G3: detached fixed-argv piggyback backup for large file-count brains (`process.execPath scripts/piggyback-backup.js --brains <validated names>`), no shell, stdio ignored, unref so the save is never blocked' },
 
     // ---- closed gap: the former shell-string git read now uses fixed argv
     { file: 'lib/context.js', mods: 'child_process', decision: 'ok', why: 'execFileSync(\'git\', [\'diff\', \'--stat\', \'HEAD\']) with a fixed argv array, no shell, stderr ignored and a 5000ms timeout; a git failure is silently skipped' },
