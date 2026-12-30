@@ -113,7 +113,7 @@ async function main() {
     if (cmd === 'vote') {
         if (!node || !topic || !outcome) refuseUsage('Missing node, topic or outcome.', 'Usage: vant agora vote <node> <topic> <outcome> [--agent <id>] [--timeout <ms>]', HINT);
         if (pos.length > 4) refuseUsage('Unexpected argument: ' + pos[4], 'Usage: vant agora vote <node> <topic> <outcome>', HINT);
-        const opts = { timeoutMs: timeoutFlag || 8000 };
+        const opts = { timeoutMs: timeoutFlag !== null ? timeoutFlag : 8000 };
         if (agentFlag) opts.agentId = agentFlag;
         const r = await agoraSync.vote(crewBus.default, node, topic, outcome, opts);
         console.log(JSON.stringify(r, null, 2));
@@ -123,7 +123,7 @@ async function main() {
     if (cmd === 'pull') {
         if (!node || !topic) refuseUsage('Missing node or topic.', 'Usage: vant agora pull <node> <topic>', HINT);
         if (pos.length > 3) refuseUsage('Unexpected argument: ' + pos[3], 'Usage: vant agora pull <node> <topic>', HINT);
-        const r = await agoraSync.pull(crewBus.default, node, topic, { timeoutMs: timeoutFlag || 8000 });
+        const r = await agoraSync.pull(crewBus.default, node, topic, { timeoutMs: timeoutFlag !== null ? timeoutFlag : 8000 });
         console.log(JSON.stringify(r, null, 2));
         process.exit(r.pulled ? 0 : 1);
     }

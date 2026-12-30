@@ -198,11 +198,12 @@ function run() {
             const [agentId, ttlArg] = [_pos(args)[2], _pos(args)[3]];
             if (!agentId) refuseUsage('Missing agentId.', 'Usage: vant habitat token mint <agentId> [ttlMs]', HINT);
             if (_pos(args).length > 4) refuseUsage('Unexpected argument: ' + _pos(args)[4], 'Usage: vant habitat token mint <agentId> [ttlMs]', HINT);
-            if (ttlArg !== undefined && (!/^[0-9]+$/.test(String(ttlArg)) || Number(ttlArg) <= 0 || !Number.isSafeInteger(Number(ttlArg)))) {
+            const ttlNum = ttlArg === undefined ? null : Number(ttlArg);
+            if (ttlArg !== undefined && !(/^[0-9]+$/.test(String(ttlArg)) && ttlNum > 0 && Number.isSafeInteger(ttlNum))) {
                 refuseUsage('Invalid ttlMs: ' + ttlArg + ' (expected a positive whole number)', 'Usage: vant habitat token mint <agentId> [ttlMs]', HINT);
             }
             try {
-                const t = h.mintToken(agentId, ttlArg ? { ttlMs: Number(ttlArg) } : {});
+                const t = h.mintToken(agentId, ttlNum !== null ? { ttlMs: ttlNum } : {});
                 console.log('✓ Token minted for', agentId, '(workspace: ' + t.workspace + ')');
                 console.log('  token:', t.token);
                 console.log('  expires:', new Date(t.expiresAt).toISOString());
