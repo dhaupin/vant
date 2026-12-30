@@ -609,6 +609,9 @@
     "E_MESH_REGION": {
       "status": 400
     },
+    "E_METHOD_NOT_ALLOWED": {
+      "status": 405
+    },
     "E_MODEL_PROVENANCE_INVALID": {
       "status": 400
     },
