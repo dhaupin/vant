@@ -11,7 +11,8 @@
  *   R38-S3  CONTROL: the same router POST under a normal budget succeeds.
  *   R38-S4  CONTROL: 4xx bodies keep their precise messages (400 bent body,
  *           404 unknown tool, 404 unknown path).
- *   R38-S5  a GET is not budget-charged (only mutating verbs spend), and an
+ *   R38-S5  a GET is not budget-charged (only mutating verbs spend): a GET on
+ *           a POST-only route answers 405 + Allow (not a spend), and an
  *           unknown POST path stays a 404 rather than a spend.
  */
 
@@ -149,8 +150,15 @@ function post(base, p, body) {
 
         await check('R38-S5 only mutating dispatches spend: GET and unknown POST paths do not', async () => {
             const get = await fetch(tight.base + '/charge', { signal: AbortSignal.timeout(TIMEOUT) });
-            assert.strictEqual(get.status, 404,
-                'a GET was budget-charged (or matched a POST route): ' + get.status);
+            assert.strictEqual(get.status, 405,
+                'a wrong-method GET on a POST route should answer 405, not a spend: ' + get.status);
+            assert.strictEqual(get.headers.get('allow'), 'POST',
+                'a 405 GET carries no Allow: POST: ' + get.headers.get('allow'));
+            const getBody = await get.json();
+            assert.strictEqual(getBody.code, 'E_METHOD_NOT_ALLOWED',
+                'a 405 GET body lost its code: ' + JSON.stringify(getBody));
+            assert.strictEqual(get.headers.get('retry-after'), null,
+                'a wrong-method GET was budget-charged (Retry-After present)');
             const unknown = await post(tight.base, '/not-a-route');
             assert.strictEqual(unknown.status, 404,
                 'an unknown POST path was charged instead of 404: ' + unknown.status);

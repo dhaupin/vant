@@ -103,17 +103,18 @@ async function main() {
     const srv = await mcp.start({ port: 0 });
     const mcpPort = (srv && srv.port) || (srv && srv.address && srv.address().port)
         || (srv && srv.server && srv.server.address().port);
-    // `{ task: '' }` passes the schema gate and reaches the handler, which
-    // returns its own refusal. `{}` stops at the gate with a DIFFERENT shape
+    // A missing explicit agent reaches the handler and returns its own
+    // refusal. `{}` stops at the schema gate with a DIFFERENT shape
     // (`{ error: 'MCP_INPUT_INVALID' }`, where `error` IS the code) - D1b.
-    const mcpRefusal = await post(mcpPort, '/mcp/exec', { tool: 'work_assign', args: { task: '' } });
+    const refusalArgs = { task: 'returned refusal probe', agentId: 'agent_absent_r114' };
+    const mcpRefusal = await post(mcpPort, '/mcp/exec', { tool: 'work_assign', args: refusalArgs });
     const mcpGate = await post(mcpPort, '/mcp/exec', { tool: 'work_assign', args: {} });
 
     await test('D1: the MCP door answers 200 for a RETURNED refusal, code in the body', () => {
         assert.strictEqual(mcpRefusal.status, 200, 'a returned refusal answered ' + mcpRefusal.status + ': ' + mcpRefusal.body.slice(0, 200));
         const result = mcpRefusal.json && mcpRefusal.json.result;
         assert.ok(result && result.ok === false, 'the refusal is not in result: ' + mcpRefusal.body.slice(0, 200));
-        assert.strictEqual(result.code, 'E_TASK_ABSENT', 'the refusal code is ' + (result && result.code));
+        assert.strictEqual(result.code, 'E_AGENT_ABSENT', 'the refusal code is ' + (result && result.code));
         // (round 115) the protocol-level signal: isError on the result, 200 kept.
         assert.strictEqual(result.isError, true, 'the returned refusal carries no isError flag');
     });
@@ -136,10 +137,10 @@ async function main() {
     const restPort = server.address().port;
 
     try {
-        const restRefusal = await post(restPort, '/call', { tool: 'work_assign', args: { task: '' } });
+        const restRefusal = await post(restPort, '/call', { tool: 'work_assign', args: refusalArgs });
         await test('D2: the REST /call door answers 200 for the same refusal, same code', () => {
             assert.strictEqual(restRefusal.status, 200, 'a returned refusal answered ' + restRefusal.status + ': ' + restRefusal.body.slice(0, 200));
-            assert.strictEqual(restRefusal.json && restRefusal.json.code, 'E_TASK_ABSENT',
+            assert.strictEqual(restRefusal.json && restRefusal.json.code, 'E_AGENT_ABSENT',
                 'the refusal code is ' + (restRefusal.json && restRefusal.json.code));
             assert.strictEqual(restRefusal.json && restRefusal.json.isError, true,
                 'the REST returned refusal carries no isError flag');

@@ -97,7 +97,10 @@ async function main() {
         const unsafe = ['', '../rb-brain-notes-escape', 'a/b', '.hidden'];
         for (const name of unsafe) {
             const out = await mcp.execute('brain_save', { name, content: '# nope\n' });
-            assert(out && out.code === 'MCP_INPUT_INVALID',
+            // An empty required string is refused by the schema gate ({error:
+            // 'MCP_INPUT_INVALID', problems}), not the handler's own {error,
+            // code}; both carry the typed refusal.
+            assert(out && (out.code === 'MCP_INPUT_INVALID' || out.error === 'MCP_INPUT_INVALID'),
                 `unsafe name ${JSON.stringify(name)} did not return MCP_INPUT_INVALID: ` + JSON.stringify(out));
             assert(typeof out.error === 'string' && out.error.length > 0,
                 'unsafe save refusal missing error text: ' + JSON.stringify(out));

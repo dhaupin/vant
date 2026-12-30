@@ -202,6 +202,7 @@ export const STATUS_BY_CODE: Readonly<Record<string, number>> = {
   "E_MAX_LEDGER": 429,
   "E_MEMORY_CONFLICT": 409,
   "E_MESH_REGION": 400,
+  "E_METHOD_NOT_ALLOWED": 405,
   "E_MODEL_PROVENANCE_INVALID": 400,
   "E_NOT_FOUND": 404,
   "E_NOT_FOUND_OR_SCOPE": 404,

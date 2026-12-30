@@ -409,7 +409,7 @@ async function main() {
     console.log('└─────────────────────────────────────────┘\n');
     if (NO_TTY) {
         console.log('  No terminal detected (stdin is not a TTY) — running the --yes defaults.');
-        console.log('  Rerun `vant init` in a terminal to answer the optional GitHub/transport questions.\n');
+        console.log('  Run `vant setup` in a terminal later to set the optional GitHub/transport values.\n');
     }
 
     // (T1190-VANT-7QBTD) Refuse an explicit disabling posture before any write.
