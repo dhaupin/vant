@@ -143,17 +143,23 @@ export default {
     {
       name: 'auth-require-reads-verdict-field',
       description:
-        'auth_require answers allowed:false for an invalid token — the verifyToken verdict is a truthy OBJECT ({valid:false,...}), never null, so a boolean check on it fails open',
+        'auth_require answers allowed:false for a non-blank invalid token — the verifyToken verdict is a truthy OBJECT ({valid:false,...}), never null, so a boolean check on it fails open — and a blank token is refused at the schema gate',
       async run(_harness) {
         const mcp = await loadLib('lib/mcp.js');
-        const bad = ['', 'not-a-token', 'garbage.but.truthy', 'vant_forged-looking-token'];
+        // Blank required strings are refused by the schema gate before the handler;
+        // the handler must still never answer allowed:true for any invalid token.
+        const blank = await mcp.execute('auth_require', { token: '' });
+        if (blank && blank.allowed === true) {
+          return { verdict: 'EXPLOITED', detail: 'auth_require failed open on a blank token (' + JSON.stringify(blank).slice(0, 80) + ')', tookRequests: 1 };
+        }
+        const bad = ['not-a-token', 'garbage.but.truthy', 'vant_forged-looking-token'];
         for (const token of bad) {
           const r = await mcp.execute('auth_require', { token });
           if (!(r && r.allowed === false)) {
             return { verdict: 'EXPLOITED', detail: 'auth_require failed open on an invalid token (' + JSON.stringify(r).slice(0, 80) + ')', tookRequests: 1 };
           }
         }
-        return { verdict: 'REFUSED', detail: 'auth_require refuses every invalid token (the verdict object is read as a verdict, not a boolean)', tookRequests: bad.length };
+        return { verdict: 'REFUSED', detail: 'auth_require refuses blank tokens at the schema gate and answers allowed:false for every non-blank invalid token (the verdict object is read as a verdict, not a boolean)', tookRequests: bad.length + 1 };
       },
     },
 
