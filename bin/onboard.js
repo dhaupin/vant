@@ -66,6 +66,13 @@ if (badOpt) {
 
 const cmd = args[0];
 if (cmd) vaf.check(cmd, { type: "string", name: "cmd", maxLength: 20 });
+const ONBOARD_NO_ARGS = new Set(['status', 'wake', 'summary', 'list', 'files', 'system']);
+if (ONBOARD_NO_ARGS.has(cmd) && args.length > 1) {
+    console.error('Unexpected argument: ' + args[1]);
+    console.error('Usage: vant onboard [--verbose] [--json] [' + cmd + ']');
+    console.error('Run `vant onboard --help` for usage.');
+    process.exit(2);
+}
 
 function printSummary(summary, install) {
     console.log('=== Vant Onboarding ===\n')
@@ -163,12 +170,14 @@ async function main() {
         if (!filename) {
             console.error('Missing filename.')
             console.error('Usage: vant onboard read <filename>')
+            console.error('Run `vant onboard --help` for usage.')
             process.exitCode = 2
             return
         }
         if (args.length > 2) {
             console.error('Unexpected argument: ' + args[2])
             console.error('Usage: vant onboard read <filename>')
+            console.error('Run `vant onboard --help` for usage.')
             process.exitCode = 2
             return
         }
@@ -194,6 +203,7 @@ async function main() {
         if (!query.trim()) {
             console.error('Missing search term.')
             console.error('Usage: vant onboard search <keyword>')
+            console.error('Run `vant onboard --help` for usage.')
             process.exitCode = 2
             return
         }
@@ -218,8 +228,10 @@ async function main() {
             systems.forEach(f => console.log(`  ${f}`))
         }
     } else {
-        console.error('Unknown command: ' + cmd + '. Use: vant onboard help')   // (T1031)
-        process.exitCode = 1
+        console.error('Unknown command: ' + cmd)
+        console.error('Usage: vant onboard [status|wake|summary|files|read <file>|search <term>|system]')
+        console.error('Run `vant onboard --help` for usage.')
+        process.exitCode = 2
         return
     }
     // Hard exit: the summary's promise chain does not reliably hold the loop

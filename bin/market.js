@@ -31,6 +31,42 @@ function flagVal(flag) {
     return i !== -1 && args[i + 1] !== undefined && !args[i + 1].startsWith('--') ? args[i + 1] : undefined;
 }
 
+const MARKET_USAGE = 'Usage: vant market <list|bid|search|trade|stats|get|bids|skill-list|skill-buy|skill-deliver|skill-settle|skill-status|skill-sweep|skill-gate> [options]';
+const MARKET_HINT = 'Run `vant market --help` for usage.';
+const MARKET_ACTIONS = new Set(['list', 'bid', 'search', 'trade', 'stats', 'get', 'bids', 'skill-list', 'skill-buy', 'skill-deliver', 'skill-settle', 'skill-status', 'skill-sweep', 'skill-gate']);
+const MARKET_VALUE_FLAGS = new Set(['--agent', '--buyer', '--seller', '--workspace', '--price', '--kind', '--desc', '--supply']);
+const MARKET_BOOL_FLAGS = new Set(['--help', '-h']);
+const _marketHelp = args.some((a) => a === '-h' || a === '--help' || a === 'help');
+if (!_marketHelp) {
+    if (!MARKET_ACTIONS.has(action)) {
+        console.error((String(action || '').startsWith('-') ? 'Unknown option: ' : 'Unknown subcommand: ') + (action || '(none)'));
+        console.error(MARKET_USAGE);
+        console.error(MARKET_HINT);
+        process.exit(2);
+    }
+    for (let i = 1; i < args.length; i++) {
+        const a = String(args[i]);
+        if (!a.startsWith('-')) continue;
+        const name = a.includes('=') ? a.slice(0, a.indexOf('=')) : a;
+        if (MARKET_BOOL_FLAGS.has(name)) continue;
+        if (MARKET_VALUE_FLAGS.has(name)) {
+            const v = a.includes('=') ? a.slice(a.indexOf('=') + 1) : args[i + 1];
+            if (v === undefined || v === '' || String(v).startsWith('-')) {
+                console.error('Option ' + name + ' needs a value');
+                console.error(MARKET_USAGE);
+                console.error(MARKET_HINT);
+                process.exit(2);
+            }
+            if (!a.includes('=')) i++;
+            continue;
+        }
+        console.error('Unknown option: ' + a);
+        console.error(MARKET_USAGE);
+        console.error(MARKET_HINT);
+        process.exit(2);
+    }
+}
+
 const market = require('../lib/market');
 const config = require('../lib/config');
 const errors = require('../lib/error');

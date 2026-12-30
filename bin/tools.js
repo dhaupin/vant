@@ -22,17 +22,18 @@
 
 'use strict';
 
-const mcp = require('../lib/mcp');
+const { rejectUnknownFlags, refuseUsage } = require('../lib/cli-args');
+const USAGE = 'Usage: vant tools [list [--tier] [--json] | status | enable [--grant] <name> | disable <name>]';
+const HINT = 'Run `vant tools --help` for usage.';
 
 function usage(code = 2) {
-    const line = 'Usage: vant tools [list [--tier] [--json] | status | enable [--grant] <name> | disable <name>]';
-    if (code === 0) console.log(line);
-    else console.error(line);
+    if (code === 0) { console.log(USAGE); console.log(HINT); }
+    else { console.error(USAGE); console.error(HINT); }
     process.exit(code);
 }
 
 function printList(asJson, byTier) {
-    const surface = mcp.toolSurface();
+    const surface = require('../lib/mcp').toolSurface();
     if (asJson) {
         process.stdout.write(JSON.stringify(surface, null, 2) + '\n');
         return;
@@ -60,23 +61,30 @@ function printList(asJson, byTier) {
 function main(argv) {
     // (vant#684) --help is a success (cli-smoke and every other routed CLI).
     if (argv.includes('--help') || argv.includes('-h') || argv[0] === 'help') usage(0);
+    rejectUnknownFlags(argv, ['--tier', '--json', '--grant'], USAGE, HINT);
     const [sub, ...rest] = argv;
     const asJson = rest.includes('--json') || argv.includes('--json');
     const grant = rest.includes('--grant') || argv.includes('--grant');
-    const name = rest.find((a) => !a.startsWith('--'));
+    const names = rest.filter((a) => !a.startsWith('-'));
+    const name = names[0];
 
     if (!sub || sub === 'list') {
+        if (grant) refuseUsage('--grant is only valid with enable.', 'Usage: vant tools list [--tier] [--json]', HINT);
+        if (names.length > 0) refuseUsage('Unexpected argument: ' + names[0], 'Usage: vant tools list [--tier] [--json]', HINT);
         printList(asJson, rest.includes('--tier'));
         return;
     }
     if (sub === 'status') {
-        const s = mcp.toolSurface();
+        if (rest.length > 0) refuseUsage('Unexpected argument: ' + rest[0], 'Usage: vant tools status', HINT);
+        const s = require('../lib/mcp').toolSurface();
         console.log('tier=' + s.tier + ' exposed=' + s.exposed + '/' + s.total);
         return;
     }
     if (sub === 'enable') {
+        if (asJson || rest.includes('--tier')) refuseUsage('Unexpected option for enable (only --grant is valid).', 'Usage: vant tools enable [--grant] <name>', HINT);
         if (!name) usage();
-        const out = mcp.enableTool(name, { grant, actor: 'cli' });
+        if (names.length > 1) refuseUsage('Unexpected argument: ' + names[1], 'Usage: vant tools enable [--grant] <name>', HINT);
+        const out = require('../lib/mcp').enableTool(name, { grant, actor: 'cli' });
         console.log('tool ' + out.tool + ': tier=' + out.tier
             + ' enabled=' + out.enabled + ' granted=' + out.granted
             + ' exposed=' + out.exposed + ' audited=' + out.audited
@@ -87,8 +95,10 @@ function main(argv) {
         return;
     }
     if (sub === 'disable') {
+        if (grant || asJson || rest.includes('--tier')) refuseUsage('Unexpected option for disable.', 'Usage: vant tools disable <name>', HINT);
         if (!name) usage();
-        const out = mcp.disableTool(name, { actor: 'cli' });
+        if (names.length > 1) refuseUsage('Unexpected argument: ' + names[1], 'Usage: vant tools disable <name>', HINT);
+        const out = require('../lib/mcp').disableTool(name, { actor: 'cli' });
         const line = 'tool ' + out.tool + ': tier=' + out.tier
             + ' enabled=' + out.enabled + ' exposed=' + out.exposed
             + ' audited=' + out.audited;

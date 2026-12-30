@@ -16,8 +16,11 @@
  *   vant network domains            # Allowed domains list
  */
 
+const { rejectUnknownFlags, refuseUsage } = require('../lib/cli-args');
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'status';
+const USAGE = 'Usage: vant network <status|probe|latency|ping <url>|domains>';
+const HINT = 'Run `vant network --help` for usage.';
 
 if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
     console.log(`
@@ -37,9 +40,11 @@ transport lives elsewhere: vant nodes, vant node-registry, crew-bus.
 }
 
 async function run() {
+    rejectUnknownFlags(args, [], USAGE, HINT);
     const network = require('../lib/network');
 
     if (subcmd === 'status' || subcmd === 'info' || subcmd === 'stat') {
+        if (args.length > 1) refuseUsage('Unexpected argument: ' + args[1], 'Usage: vant network status', HINT);
         // FLAG-ONLY by default: checkOnline() does a real outbound HTTP probe
         // (5s timeout) which raced the CI 5s smoke watchdog. The live probe
         // is its own verb (probe) — status stays instant.
@@ -50,6 +55,7 @@ async function run() {
         console.log('  Last latency: ' + (network.getLatency() !== null ? network.getLatency() + 'ms' : 'not measured'));
         if (lat && lat.samples) console.log('  Samples: ' + lat.samples + (lat.avg ? ', avg ' + lat.avg.toFixed(1) + 'ms' : ''));
     } else if (subcmd === 'probe') {
+        if (args.length > 1) refuseUsage('Unexpected argument: ' + args[1], 'Usage: vant network probe', HINT);
         // The live checkOnline() probe (outbound HTTP, 5s cap).
         try {
             const online = await network.checkOnline();
@@ -60,15 +66,14 @@ async function run() {
             process.exit(1);
         }
     } else if (subcmd === 'latency') {
+        if (args.length > 1) refuseUsage('Unexpected argument: ' + args[1], 'Usage: vant network latency', HINT);
         const stats = network.getLatencyStats();
         console.log('Latency stats:');
         console.log(JSON.stringify(stats, null, 2));
     } else if (subcmd === 'ping' || subcmd === 'check') {
         const url = args[1];
-        if (!url) {
-            console.error('Usage: vant network ping <url>');
-            process.exit(2);
-        }
+        if (!url) refuseUsage('Missing url.', 'Usage: vant network ping <url>', HINT);
+        if (args.length > 2) refuseUsage('Unexpected argument: ' + args[2], 'Usage: vant network ping <url>', HINT);
         const target = /^https?:\/\//.test(url) ? url : 'https://' + url;
         try {
             const ms = await network.measureLatency(target);
@@ -78,16 +83,16 @@ async function run() {
             process.exit(1);
         }
     } else if (subcmd === 'domains') {
+        if (args.length > 1) refuseUsage('Unexpected argument: ' + args[1], 'Usage: vant network domains', HINT);
         console.log('Allowed domains (' + network.getAllowedDomains().length + '):');
         for (const d of network.getAllowedDomains()) console.log('  ' + d);
     } else if (subcmd === 'connect' || subcmd === 'join' || subcmd === 'disconnect' || subcmd === 'leave' || subcmd === 'peers') {
+        if (args.length > 1) refuseUsage('Unexpected argument: ' + args[1], USAGE, HINT);
         console.log('Peer connect/disconnect is not part of this module (it is a fetch/whitelist/latency layer).');
         console.log('Peer transport lives in: vant nodes, vant node-registry, crew-bus.');
         process.exit(1);
     } else {
-        console.log('Usage: vant network <command>');
-        console.log('Commands: status | probe | latency | ping <url> | domains');
-        process.exit(2);
+        refuseUsage('Unknown network command: ' + subcmd + ' (commands: status | probe | latency | ping <url> | domains)', USAGE, HINT);
     }
 }
 

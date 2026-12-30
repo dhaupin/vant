@@ -24,9 +24,11 @@
 
 // A token that starts with `-` is a FLAG, never a value (T1050):
 // `vant <verb> --typo` used to write garbage into a durable record.
-const _pos = require('../lib/cli-args').positionals;
+const { positionals: _pos, rejectUnknownFlags, refuseUsage } = require('../lib/cli-args');
 const args = process.argv.slice(2);
 const sub = args[0] || 'help';
+const USAGE = 'Usage: vant notices <post "<title>" [--body "..."] [--ttl-ms N]|list [--json]|pull [--all|<peer>]|broadcast|bridge <topic>>';
+const HINT = 'Run `vant notices --help` for usage.';
 
 if (sub === '-h' || sub === '--help' || sub === 'help') {
     console.log(`
@@ -55,6 +57,7 @@ function flag(name, fallback) {
 }
 
 async function main() {
+    rejectUnknownFlags(args, ['-h', '--help', '--body', '--ttl-ms', '--json', '--all'], USAGE, HINT);
     const notices = require('../lib/notices');
     const { createBus } = require('../lib/crew-bus');
 
@@ -67,16 +70,18 @@ async function main() {
             // contract). A malformed flag is USAGE, a lib refusal is a
             // REFUSAL; the old code answered 2 for both and `&&` callers
             // could not tell them from a successful run.
-            if (!title) { console.error('Usage: vant notices post "<title>" [--body "..."] [--ttl-ms N]'); process.exit(2); }
+            if (!title) refuseUsage('Missing title.', 'Usage: vant notices post "<title>" [--body "..."] [--ttl-ms N]', HINT);
+            if (args.includes('--body') && flag('--body', undefined) === undefined) refuseUsage('--body needs a value.', 'Usage: vant notices post "<title>" [--body "..."] [--ttl-ms N]', HINT);
+            if (_pos(args).length > 2) refuseUsage('Unexpected argument: ' + _pos(args)[2], 'Usage: vant notices post "<title>"', HINT);
             // (round 35) `parseInt(x) || 0` turned a TYPO into a sticky note.
             // A ttl the caller wrote must be a number or it is usage.
             const ttlRaw = args.includes('--ttl-ms') ? flag('--ttl-ms', null) : null;
             let ttlMs = 0;
+            if (args.includes('--ttl-ms') && ttlRaw === null) refuseUsage('--ttl-ms needs a value.', 'Usage: vant notices post "<title>" [--ttl-ms N]', HINT);
             if (ttlRaw !== null) {
                 ttlMs = Number(ttlRaw);
                 if (!Number.isInteger(ttlMs) || ttlMs < 0) {
-                    console.error('Usage: --ttl-ms must be a non-negative integer of milliseconds');
-                    process.exit(2);
+                    refuseUsage('--ttl-ms must be a non-negative integer of milliseconds', 'Usage: vant notices post "<title>" [--ttl-ms N]', HINT);
                 }
             }
             const r = notices.post({ title, body: flag('--body', ''), ttlMs });
@@ -85,6 +90,7 @@ async function main() {
             process.exit(0);
         }
         if (sub === 'list') {
+            if (_pos(args).length > 1) refuseUsage('Unexpected argument: ' + _pos(args)[1], 'Usage: vant notices list [--json]', HINT);
             const board = notices.list({});
             if (args.includes('--json')) { console.log(JSON.stringify(board, null, 2)); process.exit(0); }
             if (!board.length) { console.log('(board empty)'); process.exit(0); }
@@ -97,7 +103,8 @@ async function main() {
         }
         if (sub === 'bridge') {
             const topic = _pos(args)[1];
-            if (!topic) { console.error('Usage: vant notices bridge <topic>'); process.exit(2); }
+            if (!topic) refuseUsage('Missing topic.', 'Usage: vant notices bridge <topic>', HINT);
+            if (_pos(args).length > 2) refuseUsage('Unexpected argument: ' + _pos(args)[2], 'Usage: vant notices bridge <topic>', HINT);
             const r = notices.bridgeDecision(topic);
             if (!r.bridged) { console.error('bridge refused (' + r.reason + ')' + (r.reason === 'scoped_topic' ? ' — scoped topics are not nameable on the commons board' : '')); process.exit(1); }
             console.log('✓ bridged: ' + r.note.title);
@@ -115,6 +122,7 @@ async function main() {
     notices.install(bus);
 
     if (sub === 'pull') {
+        if (_pos(args).length > 2) refuseUsage('Unexpected argument: ' + _pos(args)[2], 'Usage: vant notices pull [--all|<peer>]', HINT);
         // Ring roster from the node-registry (vetted principals carry the
         // NODE NAME — pass-59). Signed with the shared ring secret.
         let peers = [];
@@ -156,6 +164,7 @@ async function main() {
     }
 
     if (sub === 'broadcast') {
+        if (_pos(args).length > 1) refuseUsage('Unexpected argument: ' + _pos(args)[1], 'Usage: vant notices broadcast', HINT);
         let peers = [];
         try {
             peers = require('../lib/node-registry').list()
@@ -178,8 +187,7 @@ async function main() {
         process.exit(0);
     }
 
-    console.error('Unknown subcommand: ' + sub + ' - try: post | list | pull | broadcast | bridge');   // (T1031)
-    process.exit(2);
+    refuseUsage('Unknown subcommand: ' + sub + ' - try: post | list | pull | broadcast | bridge', USAGE, HINT);
 }
 
 main().catch((e) => {

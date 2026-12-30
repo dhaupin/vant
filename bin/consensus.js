@@ -51,6 +51,66 @@ Usage:
     process.exit(0);
 }
 
+const CONSENSUS_USAGE = 'Usage: vant consensus <status|propose <data>|vote <id> <yay|nay>|leaders|history|legacy [--json]|recast <topic> <agentId>|--all> [--json]';
+const CONSENSUS_HINT = 'Run `vant consensus --help` for usage.';
+const CONSENSUS_CMDS = new Set(['status', 'stat', 'info', 'propose', 'proposal', 'vote', 'leaders', 'delegate', 'history', 'log', 'legacy', 'legacy-ballots', 'recast']);
+const _consensusWantsHelp = args.includes('-h') || args.includes('--help');
+if (_consensusWantsHelp) {
+    console.log('Usage: vant consensus <status|propose <data>|vote <id> <yay|nay>|leaders|history|legacy [--json]|recast <topic> <agentId>|--all> [--json]');
+    process.exit(0);
+}
+if (!CONSENSUS_CMDS.has(subcmd)) {
+    console.error((String(subcmd).startsWith('-') ? 'Unknown option: ' : 'Unknown subcommand: ') + subcmd);
+    console.error(CONSENSUS_USAGE);
+    console.error(CONSENSUS_HINT);
+    process.exit(2);
+}
+for (const token of args.slice(1)) {
+    if (!String(token).startsWith('-')) continue;
+    const name = token.includes('=') ? token.slice(0, token.indexOf('=')) : token;
+    const allowed = (subcmd === 'recast' && (name === '--json' || name === '--all'))
+        || ((subcmd === 'legacy' || subcmd === 'legacy-ballots') && name === '--json');
+    if (!allowed) {
+        console.error('Unknown option: ' + token);
+        console.error(CONSENSUS_USAGE);
+        console.error(CONSENSUS_HINT);
+        process.exit(2);
+    }
+}
+if (['status', 'stat', 'info', 'leaders', 'delegate', 'history', 'log'].includes(subcmd) && args.length > 1) {
+    console.error('Unexpected argument: ' + args[1]);
+    console.error(CONSENSUS_USAGE);
+    console.error(CONSENSUS_HINT);
+    process.exit(2);
+}
+if (subcmd === 'vote') {
+    const pos = _pos(args);
+    if (!pos[1] || !pos[2]) {
+        console.error('Missing id or vote.');
+        console.error('Usage: vant consensus vote <id> <yay|nay>');
+        console.error(CONSENSUS_HINT);
+        process.exit(2);
+    }
+    if (pos.length > 3) {
+        console.error('Unexpected argument: ' + pos[3]);
+        console.error('Usage: vant consensus vote <id> <yay|nay>');
+        console.error(CONSENSUS_HINT);
+        process.exit(2);
+    }
+    if (!['yay', 'nay'].includes(pos[2])) {
+        console.error('Invalid vote: ' + pos[2] + ' (use yay or nay)');
+        console.error('Usage: vant consensus vote <id> <yay|nay>');
+        console.error(CONSENSUS_HINT);
+        process.exit(2);
+    }
+}
+if ((subcmd === 'propose' || subcmd === 'proposal') && !_pos(args).slice(1).join(' ').trim()) {
+    console.error('Missing data.');
+    console.error('Usage: vant consensus propose <data>');
+    console.error(CONSENSUS_HINT);
+    process.exit(2);
+}
+
 async function run() {
     const consensus = require('../lib/consensus');
     

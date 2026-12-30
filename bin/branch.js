@@ -11,8 +11,11 @@
  * `vant branch` is the brain branch manager (bin/branch-manager.js).
  */
 
+const { rejectUnknownFlags, refuseUsage } = require('../lib/cli-args');
 const args = process.argv.slice(2);
 const action = args[0];
+const USAGE = 'Usage: vant git-branch <list|create <name>|switch <name>|delete <name>>';
+const HINT = 'Run `vant git-branch --help` for usage.';
 
 // Show help
 if (args.includes('--help') || args.includes('-h') || !action) {
@@ -45,9 +48,11 @@ function isValidRefName(name) {
 
 function main() {
     try {
+        rejectUnknownFlags(args, [], USAGE, HINT, 'Unknown action');
         switch (action) {
             case 'list':
             case 'ls':
+                if (args.length > 1) refuseUsage('Unexpected argument: ' + args[1], 'Usage: vant git-branch list', HINT);
                 console.log('Branches:');
                 try {
                     const branches = execFileSync('git', ['branch', '--list'], { encoding: 'utf8' });
@@ -59,14 +64,9 @@ function main() {
                 
             case 'create':
                 const createName = args[1];
-                if (!createName) {
-                    console.error('Usage: vant git-branch create <name>');
-                    process.exit(2);
-                }
-                if (!isValidRefName(createName)) {
-                    console.error('Invalid branch name: ' + createName);
-                    process.exit(2);
-                }
+                if (!createName) refuseUsage('Missing branch name.', 'Usage: vant git-branch create <name>', HINT);
+                if (args.length > 2) refuseUsage('Unexpected argument: ' + args[2], 'Usage: vant git-branch create <name>', HINT);
+                if (!isValidRefName(createName)) refuseUsage('Invalid branch name: ' + createName, 'Usage: vant git-branch create <name>', HINT);
                 console.log('Creating branch:', createName);
                 try {
                     // (pass 246, issue #200) argv-routed even though the
@@ -82,14 +82,9 @@ function main() {
             case 'switch':
             case 'checkout':
                 const switchName = args[1];
-                if (!switchName) {
-                    console.error('Usage: vant git-branch switch <name>');
-                    process.exit(2);
-                }
-                if (!isValidRefName(switchName)) {
-                    console.error('Invalid branch name: ' + switchName);
-                    process.exit(2);
-                }
+                if (!switchName) refuseUsage('Missing branch name.', 'Usage: vant git-branch switch <name>', HINT);
+                if (args.length > 2) refuseUsage('Unexpected argument: ' + args[2], 'Usage: vant git-branch switch <name>', HINT);
+                if (!isValidRefName(switchName)) refuseUsage('Invalid branch name: ' + switchName, 'Usage: vant git-branch switch <name>', HINT);
                 console.log('Switching to branch:', switchName);
                 try {
                     execFileSync('git', ['checkout', switchName], { encoding: 'utf8' });
@@ -102,14 +97,9 @@ function main() {
             case 'delete':
             case 'del':
                 const deleteName = args[1];
-                if (!deleteName) {
-                    console.error('Usage: vant git-branch delete <name>');
-                    process.exit(2);
-                }
-                if (!isValidRefName(deleteName)) {
-                    console.error('Invalid branch name: ' + deleteName);
-                    process.exit(2);
-                }
+                if (!deleteName) refuseUsage('Missing branch name.', 'Usage: vant git-branch delete <name>', HINT);
+                if (args.length > 2) refuseUsage('Unexpected argument: ' + args[2], 'Usage: vant git-branch delete <name>', HINT);
+                if (!isValidRefName(deleteName)) refuseUsage('Invalid branch name: ' + deleteName, 'Usage: vant git-branch delete <name>', HINT);
                 console.log('Deleting branch:', deleteName);
                 try {
                     execFileSync('git', ['branch', '-D', deleteName], { encoding: 'utf8' });
@@ -120,9 +110,7 @@ function main() {
                 break;
                 
             default:
-                console.error('Unknown action:', action);   // (T1031) a refusal belongs on stderr, not in the caller's pipe
-                console.error('Run: vant git-branch --help');
-                process.exit(2);
+                refuseUsage('Unknown action: ' + action, USAGE, HINT);
         }
     } catch(e) {
         console.error('Error:', e.message);

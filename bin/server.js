@@ -27,6 +27,7 @@ for (let i = 0; i < args.length; i++) {
         const n = Number(next);
         if (!Number.isInteger(n) || n < 1 || n > 65535) {
             console.error(`vant server: --port needs a port number 1-65535 (got ${next === undefined ? 'no value' : JSON.stringify(next)})`);
+            console.error('Run `vant server --help` for usage.');
             process.exit(2);
         }
         options.port = n;
@@ -36,15 +37,15 @@ for (let i = 0; i < args.length; i++) {
         // (bin/mcp.js, bin/health.js, bin/vant.js), so `vant server -h` read
         // like help and silently swallowed the next argument as an address.
         // The house pattern wins: -h is help, host takes --host or -H.
-        if (!next) { console.error('vant server: --host needs an address (e.g. --host 0.0.0.0)'); process.exit(2); }
+        if (!next) { console.error('vant server: --host needs an address (e.g. --host 0.0.0.0)'); console.error('Run `vant server --help` for usage.'); process.exit(2); }
         options.host = next;
         i++;
     } else if (arg === '--cert' || arg === '-c') {
-        if (!next) { console.error('vant server: --cert needs a certificate path'); process.exit(2); }
+        if (!next) { console.error('vant server: --cert needs a certificate path'); console.error('Run `vant server --help` for usage.'); process.exit(2); }
         options.cert = next;
         i++;
     } else if (arg === '--key' || arg === '-k') {
-        if (!next) { console.error('vant server: --key needs a key path'); process.exit(2); }
+        if (!next) { console.error('vant server: --key needs a key path'); console.error('Run `vant server --help` for usage.'); process.exit(2); }
         options.key = next;
         i++;
     } else if (arg === '--insecure' || arg === '-i') {
@@ -54,6 +55,16 @@ for (let i = 0; i < args.length; i++) {
     } else if (arg === '-h' || arg === '--help' || arg === 'help') {
         showHelp();
         process.exit(0);
+    } else if (String(arg).startsWith('-')) {
+        console.error('Unknown option: ' + arg);
+        console.error('Usage: vant server [--port <port>] [--host <host>] [--cert <path>] [--key <path>]');
+        console.error('Run `vant server --help` for usage.');
+        process.exit(2);
+    } else {
+        console.error('Unexpected argument: ' + arg);
+        console.error('Usage: vant server [options]');
+        console.error('Run `vant server --help` for usage.');
+        process.exit(2);
     }
 }
 

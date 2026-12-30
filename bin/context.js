@@ -13,13 +13,18 @@
  */
 
 const context = require('../lib/context');
+const { rejectUnknownFlags, refuseUsage } = require('../lib/cli-args');
 
 async function main() {
     const args = process.argv.slice(2);
     const cmd = args[0] || 'inspect';
+    const USAGE = 'Usage: vant context <build|refresh|inspect|layers|heartbeat [start|stop]|cache <model>>';
+    const HINT = 'Run `vant context --help` for usage.';
+    rejectUnknownFlags(args, ['-h', '--help'], USAGE, HINT);
     
     switch (cmd) {
         case 'build':
+            if (args.length > 1) refuseUsage('Unexpected argument: ' + args[1], 'Usage: vant context build', HINT);
             console.log('Building context...');
             const ctx = await context.build({
                 includeTools: true,
@@ -32,12 +37,14 @@ async function main() {
             break;
             
         case 'refresh':
+            if (args.length > 1) refuseUsage('Unexpected argument: ' + args[1], 'Usage: vant context refresh', HINT);
             console.log('Refreshing context...');
             await context.refresh();
             console.log('✓ Context refreshed');
             break;
             
         case 'inspect':
+            if (args.length > 1) refuseUsage('Unexpected argument: ' + args[1], 'Usage: vant context inspect', HINT);
             const inspect = context.inspect();
             console.log('=== Context Inspector ===\n');
             
@@ -60,6 +67,7 @@ async function main() {
             break;
             
         case 'layers':
+            if (args.length > 1) refuseUsage('Unexpected argument: ' + args[1], 'Usage: vant context layers', HINT);
             const layers = context.getLayers();
             console.log('=== Context Layers ===\n');
             
@@ -82,6 +90,7 @@ async function main() {
             break;
             
         case 'heartbeat':
+            if (args.length > 2) refuseUsage('Unexpected argument: ' + args[2], 'Usage: vant context heartbeat [start|stop]', HINT);
             const heartbeatCmd = args[1];
             if (heartbeatCmd === 'start') {
                 context.startHeartbeat();
@@ -99,6 +108,7 @@ async function main() {
             break;
             
         case 'cache':
+            if (args.length > 2) refuseUsage('Unexpected argument: ' + args[2], 'Usage: vant context cache <model>', HINT);
             const model = args[1] || 'claude';
             const cacheControl = context.getCacheControl(model);
             console.log(`Cache Control for "${model}":`);
@@ -117,10 +127,10 @@ async function main() {
             console.log('  layers             List context layers');
             console.log('  heartbeat [start|stop]  Manage heartbeat');
             console.log('  cache <model>      Get cache control for model');
-            // An UNKNOWN subcommand is a refusal, not a success: printing the
-            // usage text used to leave exit 0, so a typo looked like a pass.
-            // Help (`-h`/`--help`/`help`) still answers 0.
-            process.exit(/^(-h|--help|help)$/.test(cmd) ? 0 : 1);
+            // Help still answers 0; any other subcommand is a usage refusal (2)
+            // with a next step.
+            if (/^(-h|--help|help)$/.test(cmd)) process.exit(0);
+            refuseUsage('Unknown context command: ' + cmd, USAGE, HINT);
     }
 }
 

@@ -13,9 +13,11 @@
 
 // A token that starts with `-` is a FLAG, never a value (T1050):
 // `vant <verb> --typo` used to write garbage into a durable record.
-const _pos = require('../lib/cli-args').positionals;
+const { positionals: _pos, rejectUnknownFlags, refuseUsage } = require('../lib/cli-args');
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'list';
+const USAGE = 'Usage: vant event <emit <event> [data]|listen <event>|list|history|clear>';
+const HINT = 'Run `vant event --help` for usage.';
 
 if (subcmd === '-h' || subcmd === '--help') {
     console.log(`
@@ -33,6 +35,7 @@ Usage:
 
 async function run() {
     try {
+        rejectUnknownFlags(args, ['-h', '--help'], USAGE, HINT);
         const event = require('../lib/event');
         
         if (subcmd === 'emit' || subcmd === 'send' || subcmd === 'post') {
@@ -46,12 +49,11 @@ async function run() {
             if (data) console.log('Data:', data);
         } else if (subcmd === 'listen' || subcmd === 'watch' || subcmd === 'subscribe') {
             const eventName = _pos(args)[1];
-            if (!eventName) {
-                console.error('Usage: vant event listen <event>');
-                process.exit(2);
-            }
+            if (!eventName) refuseUsage('Missing event name.', 'Usage: vant event listen <event>', HINT);
+            if (args.length > 2) refuseUsage('Unexpected argument: ' + args[2], 'Usage: vant event listen <event>', HINT);
             console.log('Listening for:', eventName);
         } else if (subcmd === 'list' || subcmd === 'ls' || subcmd === 'types') {
+            if (args.length > 1) refuseUsage('Unexpected argument: ' + args[1], 'Usage: vant event list', HINT);
             console.log('Event types:');
             console.log('  - brain:load');
             console.log('  - brain:save');
@@ -60,17 +62,18 @@ async function run() {
             console.log('  - sync:start');
             console.log('  - sync:complete');
         } else if (subcmd === 'history' || subcmd === 'log' || subcmd === 'events') {
+            if (args.length > 1) refuseUsage('Unexpected argument: ' + args[1], 'Usage: vant event history', HINT);
             const evt = require('../lib/event').defaultEvent;
             const list = evt.list();
             console.log('Event history:', list.length);
             list.forEach(e => console.log(' -', e.type, ':', e.data?.substring(0, 50)));
         } else if (subcmd === 'clear' || subcmd === 'reset') {
+            if (args.length > 1) refuseUsage('Unexpected argument: ' + args[1], 'Usage: vant event clear', HINT);
             const evt = require('../lib/event').defaultEvent;
             evt.clear();
             console.log('Event history cleared');
         } else {
-            console.log('Usage: vant event <emit|listen|list|history|clear>');
-            process.exit(2);
+            refuseUsage('Unknown event command: ' + subcmd, USAGE, HINT);
         }
     } catch (e) {
         console.error('Error:', e.message);

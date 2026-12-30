@@ -97,8 +97,10 @@ async function runTests(mode = 'smoke') {
     const tests = Object.prototype.hasOwnProperty.call(TEST_MODES, mode) ? TEST_MODES[mode] : undefined;
     if (!tests) {
         console.error(`Unknown mode: ${mode}`);
+        console.error('Usage: vant test [smoke|core|full]');
         console.error(`Available modes: ${Object.keys(TEST_MODES).join(', ')}`);
-        process.exit(1);
+        console.error('Run `vant test --help` for usage.');
+        process.exit(2);
     }
     
     printBanner(`Vant Test Suite: ${mode.toUpperCase()}`);
@@ -148,7 +150,7 @@ async function runTests(mode = 'smoke') {
 // CLI args
 const args = process.argv.slice(2);
 // (pass 92) -h/--help documents the modes instead of 'Unknown mode' + exit 1.
-if (args[0] === '-h' || args[0] === '--help') {
+if (args.includes('-h') || args.includes('--help') || args[0] === 'help') {
     console.log('Usage: vant test [smoke|core|full]');
     console.log('');
     console.log('Modes:');
@@ -156,6 +158,19 @@ if (args[0] === '-h' || args[0] === '--help') {
         console.log('  ' + m.padEnd(8) + TEST_MODES[m].length + ' test file(s)');
     }
     process.exit(0);
+}
+const _testFlag = args.find((a) => String(a).startsWith('-'));
+if (_testFlag) {
+    console.error('Unknown option: ' + _testFlag);
+    console.error('Usage: vant test [smoke|core|full]');
+    console.error('Run `vant test --help` for usage.');
+    process.exit(2);
+}
+if (args.length > 1) {
+    console.error('Unexpected argument: ' + args[1]);
+    console.error('Usage: vant test [smoke|core|full]');
+    console.error('Run `vant test --help` for usage.');
+    process.exit(2);
 }
 const mode = args[0] || 'smoke';
 runTests(mode);

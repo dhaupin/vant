@@ -49,10 +49,17 @@ async function main() {
     // (T1027) `--help` is a SUCCESSFUL request: a bare invocation is a
     // misconfiguration (exit 1), but asking how to use the verb is not, and a
     // script that probes `vant bot --help` must not read a failure.
-    const asked = (process.argv[2] || '').toLowerCase();
-    if (['-h', '--help', 'help'].includes(asked)) {
+    const botArgs = process.argv.slice(2);
+    if (botArgs.some((a) => ['-h', '--help', 'help'].includes(String(a).toLowerCase()))) {
         console.log(USAGE);
         return;
+    }
+    if (botArgs.length > 0) {
+        const bad = botArgs[0];
+        console.error((String(bad).startsWith('-') ? 'Unknown option: ' : 'Unexpected argument: ') + bad);
+        console.error('Usage: vant bot [--help]');
+        console.error('Run `vant bot --help` for usage.');
+        process.exit(2);
     }
     if (!process.env.TELEGRAM_BOT_TOKEN) {
         console.log(USAGE);

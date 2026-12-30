@@ -49,6 +49,8 @@ Docs: labs/prd-canonicalization.md section 2
 
 function usageError(msg) {
     if (msg) console.error(msg);
+    console.error('Usage: vant events tail [--name <type>] [--module <prefix>] [--max N] [--json] [--follow] [--clear]');
+    console.error('Run `vant events --help` for usage.');
     process.exit(2);
 }
 

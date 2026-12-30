@@ -367,6 +367,8 @@ const args = process.argv.slice(2);
     try { brain = require('../lib/brain'); } catch (e) { brain = null; }
     if (!raw || !brain || !brain.isValidBrainName(raw)) {
         console.error('vant: --brain needs a plain brain name (letters, digits, . _ -; no slashes or ..)');
+        console.error('Usage: vant --brain <name> <command> [options]');
+        console.error('Run `vant help` to see all commands.');
         process.exit(2);
     }
     process.env.VANT_BRAIN = raw;
@@ -410,6 +412,35 @@ if (cmd && !_staticBuiltin && !_inlineCommands.has(cmd) &&
     !Object.prototype.hasOwnProperty.call(COMMANDS, cmd)) {
     _unknownCommandExit(cmd, 1);
 }
+// (T1246-VANT-9Y099) Refuse unknown options before the child runs. The child's
+// own source declares the flags it parses; this gate is the common floor for
+// every routed command, including read-only ones and future commands that have
+// not grown a parser guard yet. `--help` keeps precedence so the child can
+// render its full help screen.
+if (cmd && !_staticBuiltin && !_inlineCommands.has(cmd) &&
+    Object.prototype.hasOwnProperty.call(COMMANDS, cmd) && typeof COMMANDS[cmd] === 'string') {
+    const childArgs = args.slice(1);
+    const wantsHelp = childArgs.some((a) => a === '-h' || a === '--help');
+    if (!wantsHelp) {
+        try {
+            const cliArgs = require('../lib/cli-args');
+            const source = require('fs').readFileSync(path.join(BIN_DIR, COMMANDS[cmd]), 'utf8');
+            // Commands that already own a flag guard keep their specific
+            // messages and usage lines (and their value-aware parsing of
+            // tokens like `--limit -1`). The dispatcher gate covers the rest.
+            const ownsFlagGuard = /(?:unknown|unexpected)\s+(?:option|flag|argument)|unknown brain command|rejectUnknownFlags/i.test(source);
+            const bad = ownsFlagGuard ? null : cliArgs.findUnknownFlag(childArgs, cliArgs.flagsMentionedIn(source));
+            if (bad) {
+                console.error('Unknown option: ' + (String(bad).length > 80 ? String(bad).slice(0, 80) + '…' : bad));
+                console.error('Usage: vant ' + cmd + ' [options]');
+                console.error('Run `vant ' + cmd + ' --help` for usage.');
+                process.exit(2);
+            }
+        } catch (e) {
+            if (!e || e.code !== 'ENOENT') throw e;
+        }
+    }
+}
 if (cmd && !_staticBuiltin) {
     try {
         require('../lib/vaf').check(cmd, {type: "string", name: "cmd", maxLength: 20});
@@ -432,6 +463,19 @@ const CHILD_ENV = { ...process.env, VANT_GATE_QUIET: '1', VANT_FRESH_STATE_QUIET
 
 // Handle: vant help <cmd>
 if (cmd === 'help' && args[1]) {
+    const helpUsage = 'Usage: vant help [<command>]';
+    if (String(args[1]).startsWith('-') && args[1] !== '-h' && args[1] !== '--help') {
+        console.error('Unknown option: ' + args[1]);
+        console.error(helpUsage);
+        console.error('Run `vant help` to see all commands.');
+        process.exit(2);
+    }
+    if (args.length > 2) {
+        console.error('Unexpected argument: ' + args[2]);
+        console.error(helpUsage);
+        console.error('Run `vant help` to see all commands.');
+        process.exit(2);
+    }
     // Validate command name to prevent injection
     const helpCmd = args[1].replace(/[^a-zA-Z0-9_-]/g, '');
     // (pass 20) Path must be __dirname-anchored: a cwd-relative 'bin/help.js'
@@ -538,6 +582,7 @@ if (cmd === 'learn' || cmd === 'remember') {
     if (ttlError !== null) {
         console.error(`Invalid --ttl value: ${ttlError}. Use a positive whole number of milliseconds.`);
         console.error(`Example: vant ${cmd} mykey 'some content' --ttl 3600000`);
+        console.error(`Run \`vant ${cmd} --help\` for usage.`);
         process.exit(2);
     }
     
@@ -660,16 +705,16 @@ if (cmd === 'address' || cmd === 'locate') {
             : 'Retrieve the data stored at a geometric barcode.');
         process.exit(0);
     }
-    const vant = require('../lib/vant');
-    
     // A leading dash in the data or barcode is an unknown option. The old
     // command joined it into the value, so `vant address --bogus` stored the
     // literal flag and `vant locate <barcode> --ttl` corrupted the barcode.
+    // Validate BEFORE requiring/hydrating lib/vant so a refusal changes nothing.
     const dataArgs = args.slice(1);
     const badFlag = dataArgs.find((a) => String(a).startsWith('-'));
     if (badFlag) {
         console.error(`Unknown option: ${badFlag}`);
         console.error(`Usage: vant ${cmd} <${cmd === 'address' ? 'data' : 'barcode'}>`);
+        console.error(`Run \`vant ${cmd} --help\` for usage.`);
         process.exit(2);
     }
     let data = dataArgs.join(' ');
@@ -678,11 +723,13 @@ if (cmd === 'address' || cmd === 'locate') {
         console.error(`Usage: vant ${cmd} <data|barcode>`);
         console.error(`Example: vant address '{"note": "test"}'`);
         console.error(`       vant locate 1-12345-67890-5`);
+        console.error(`Run \`vant ${cmd} --help\` for usage.`);
         process.exit(2);
     }
     
     (async () => {
         try {
+            const vant = require('../lib/vant');
             await vant.init({ debug: false });
             const memory = require('../lib/memory');
             
@@ -1012,6 +1059,13 @@ if (!script) {
             console.log('Usage: vant version\n\nShow the Vant version. -v and --version are aliases.');
             process.exit(0);
         }
+        if (args.length > 1) {
+            const extra = args[1];
+            console.error((String(extra).startsWith('-') ? 'Unknown option: ' : 'Unexpected argument: ') + extra);
+            console.error('Usage: vant version');
+            console.error('Run `vant version --help` for usage.');
+            process.exit(2);
+        }
         // Truthful --version contract (the verify-release ladder, vant#275):
         // stdout is EXACTLY the semver - no runtime hydration (the brain
         // load printed its fresh-install notices to stdout before the
@@ -1026,6 +1080,13 @@ if (!script) {
             console.log('Usage: vant distributed\n\nStart as a distributed agent node (registry and consensus layers).');
             process.exit(0);
         }
+        if (args.length > 1) {
+            const extra = args[1];
+            console.error((String(extra).startsWith('-') ? 'Unknown option: ' : 'Unexpected argument: ') + extra);
+            console.error('Usage: vant distributed');
+            console.error('Run `vant distributed --help` for usage.');
+            process.exit(2);
+        }
         // Special handler
         distributed(process.argv.slice(3)).then(r => {
             console.log(r);
@@ -1038,6 +1099,45 @@ if (!script) {
         if (cmd === 'all' && (args[1] === '-h' || args[1] === '--help')) {
             console.log('Usage: vant all\n\nLegacy combined server (MCP door plus the bare REST server). Prefer `vant headless`.');
             process.exit(0);
+        }
+        if (cmd === 'all' && args.length > 1) {
+            const extra = args[1];
+            console.error((String(extra).startsWith('-') ? 'Unknown option: ' : 'Unexpected argument: ') + extra);
+            console.error('Usage: vant all');
+            console.error('Run `vant all --help` for usage.');
+            process.exit(2);
+        }
+        // Validate the headless argv BEFORE assertServiceBrain/require(lib/vant)
+        // or any storage hydration: a refused flag must not touch the WAL.
+        if (cmd === 'headless' && !args.slice(1).some((a) => a === '-h' || a === '--help')) {
+            const earlyUsage = 'Usage: vant headless [--port <mcp>] [--api-port <rest>] [--bind <addr>]';
+            const earlyHint = 'Run `vant headless --help` for usage.';
+            for (let i = 1; i < args.length; i++) {
+                const a = String(args[i]);
+                const eq = a.indexOf('=');
+                const name = eq !== -1 ? a.slice(0, eq) : a;
+                if (['--port', '--api-port', '--bind'].includes(name)) {
+                    const v = eq !== -1 ? a.slice(eq + 1) : args[++i];
+                    if (v === undefined || v === '' || String(v).startsWith('-')) {
+                        console.error('vant headless: ' + name + ' needs a value');
+                        console.error(earlyUsage);
+                        console.error(earlyHint);
+                        process.exit(2);
+                    }
+                    if ((name === '--port' || name === '--api-port') &&
+                        (!/^[0-9]+$/.test(String(v)) || Number(v) < 1 || Number(v) > 65535)) {
+                        console.error(`vant headless: ${name} needs a port number 1-65535 (got ${JSON.stringify(v)})`);
+                        console.error(earlyUsage);
+                        console.error(earlyHint);
+                        process.exit(2);
+                    }
+                    continue;
+                }
+                console.error((a.startsWith('-') ? 'Unknown option: ' : 'Unexpected argument: ') + a);
+                console.error(earlyUsage);
+                console.error(earlyHint);
+                process.exit(2);
+            }
         }
         // A service on a throwaway brain has a throwaway identity. Guarded
         // BEFORE any child spawn; bin/mcp.js and bin/node.js guard themselves
@@ -1058,6 +1158,12 @@ if (!script) {
         // mode. Previously the utility CLI was unreachable — the inline
         // handler swallowed its subcommands too.
         if (cmd === 'api' && args[1]) {
+            if (String(args[1]).startsWith('-') && args[1] !== '-h' && args[1] !== '--help') {
+                console.error('Unknown option: ' + args[1]);
+                console.error('Usage: vant api <status|routes|tools|call <tool>|docs>');
+                console.error('Run `vant api --help` for usage.');
+                process.exit(2);
+            }
             const sub = args[1].replace(/[^a-zA-Z0-9_-]/g, '');
             const child = spawn(process.execPath, [path.join(BIN_DIR, 'api.js'), sub, ...args.slice(2)], { stdio: 'inherit', env: CHILD_ENV });
             child.on('exit', (code, signal) => process.exit(_childExitCode(code, signal)));
@@ -1068,6 +1174,23 @@ if (!script) {
         // started the HTTP server. bin/mcp.js owns those paths (stdio mode,
         // -h/--help, -p/--port) — delegate to it instead.
         if (cmd === 'mcp' && args.length > 1) {
+            const mcpArgs = args.slice(1);
+            const mcpHelp = mcpArgs.some((a) => a === '-h' || a === '--help');
+            if (!mcpHelp) {
+                try {
+                    const cliArgs = require('../lib/cli-args');
+                    const source = require('fs').readFileSync(path.join(BIN_DIR, 'mcp.js'), 'utf8');
+                    const bad = cliArgs.findUnknownFlag(mcpArgs, cliArgs.flagsMentionedIn(source));
+                    if (bad) {
+                        console.error('Unknown option: ' + bad);
+                        console.error('Usage: vant mcp [options]');
+                        console.error('Run `vant mcp --help` for usage.');
+                        process.exit(2);
+                    }
+                } catch (e) {
+                    if (!e || e.code !== 'ENOENT') throw e;
+                }
+            }
             const mcpChild = spawn(process.execPath, [path.join(BIN_DIR, 'mcp.js'), ...args.slice(1)], { stdio: 'inherit', env: CHILD_ENV });
             mcpChild.on('exit', (code, signal) => process.exit(_childExitCode(code, signal)));
             return;
@@ -1109,11 +1232,13 @@ if (!script) {
         // auth posture. Runs STARTUP ONLY here - the long-lived pod keeps
         // the event loop alive through the same leash below.
         if (cmd === 'headless') {
-            if (args[1] === '-h' || args[1] === '--help') {
+            if (args.slice(1).some((a) => a === '-h' || a === '--help')) {
                 console.log(`\nHeadless serving pod (issue #187): the pod, not "REST without MCP".\n\n  vant headless [--port <mcp>] [--api-port <rest>] [--bind <addr>]\n\nBoots the combined pod:\n\n  - the MCP door IS the headless API (the same 300+ tools any client gets -\n    no privileged dashboard surface exists)\n  - the REST listener drops to health-only (/tools and /brain retired)\n  - the node registers for discovery\n  - the ONE auth posture prints, and a pairing code is handed out\n\nPer-identity multi-guest auth (H1) is LIVE: guest tokens gate the door by\nrole (observer/human/agent), revoke is denylist-backed, and the pairing\ncode redeems single-use via 'vant guest pair --code ...'.\n\nPorts: VANT_MCP_PORT (default 3457), VANT_SERVER_PORT (default 3456),\nbind: VANT_SERVER_BIND (default 127.0.0.1).\n`);
                 process.exit(0);
             }
             const opts = { debug: true };
+            const headlessUsage = 'Usage: vant headless [--port <mcp>] [--api-port <rest>] [--bind <addr>]';
+            const headlessHint = 'Run `vant headless --help` for usage.';
             // (usability pass) A typo in a port value used to be swallowed by
             // parseInt and the pod bound the DEFAULT port - the operator
             // believed they had moved it, and the two-port collision the flag
@@ -1123,6 +1248,8 @@ if (!script) {
                 const n = Number(raw);
                 if (!Number.isInteger(n) || n < 1 || n > 65535) {
                     console.error(`vant headless: ${flag} needs a port number 1-65535 (got ${raw === undefined ? 'no value' : JSON.stringify(raw)})`);
+                    console.error(headlessUsage);
+                    console.error(headlessHint);
                     process.exit(2);
                 }
                 return n;
@@ -1130,11 +1257,28 @@ if (!script) {
             for (let i = 1; i < args.length; i++) {
                 const a = args[i];
                 if (a === '--port') opts.mcpPort = _port('--port', args[++i]);
+                else if (String(a).startsWith('--port=')) opts.mcpPort = _port('--port', String(a).slice('--port='.length));
                 else if (a === '--api-port') opts.apiPort = _port('--api-port', args[++i]);
-                else if (a === '--bind') {
-                    const bind = args[++i];
-                    if (!bind) { console.error('vant headless: --bind needs an address (e.g. --bind 0.0.0.0)'); process.exit(2); }
+                else if (String(a).startsWith('--api-port=')) opts.apiPort = _port('--api-port', String(a).slice('--api-port='.length));
+                else if (a === '--bind' || String(a).startsWith('--bind=')) {
+                    const bind = a === '--bind' ? args[++i] : String(a).slice('--bind='.length);
+                    if (!bind || String(bind).startsWith('-')) {
+                        console.error('vant headless: --bind needs an address (e.g. --bind 0.0.0.0)');
+                        console.error(headlessUsage);
+                        console.error(headlessHint);
+                        process.exit(2);
+                    }
                     opts.bind = bind;
+                } else if (String(a).startsWith('-')) {
+                    console.error('Unknown option: ' + a);
+                    console.error(headlessUsage);
+                    console.error(headlessHint);
+                    process.exit(2);
+                } else {
+                    console.error('Unexpected argument: ' + a);
+                    console.error(headlessUsage);
+                    console.error(headlessHint);
+                    process.exit(2);
                 }
             }
             vant.startHeadless(opts).then(r => {

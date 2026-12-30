@@ -1,5 +1,8 @@
 const _args = process.argv.slice(2);
-if (_args.includes('-h') || _args.includes('--help')) {
+const { rejectUnknownFlags, refuseUsage } = require('../lib/cli-args');
+const _usage = 'Usage: vant build-test';
+const _hint = 'Run `vant build-test --help` for usage.';
+if (_args.includes('-h') || _args.includes('--help') || _args[0] === 'help') {
     console.log(`
 Vant Build Test - build verification
 
@@ -14,6 +17,8 @@ Options:
 `);
     process.exit(0);
 }
+rejectUnknownFlags(_args, [], _usage, _hint);
+if (_args.length > 0) refuseUsage('Unexpected argument: ' + _args[0], _usage, _hint);
 
 const version = require('../lib/version');
 /**

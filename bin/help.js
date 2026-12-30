@@ -975,12 +975,23 @@ const args = process.argv.slice(2);
 // than an option this door does not take. Help takes a NAME; a leading dash is
 // a usage refusal on stderr with exit 2 (the round-25 rule: a refusal must not
 // answer 0). `-h`/`--help`/`help` stay the successful requests.
-if (args[0] && String(args[0]).startsWith('-') && !['-h', '--help'].includes(args[0])) {
-    console.error('help: unknown option "' + args[0] + '" (usage: vant help [<command>])');
+// (T1246-VANT-9Y099) Validate the whole argv: a flag anywhere and extra
+// arguments refuse with exit 2 and a next step before any help output.
+for (const a of args) {
+    if (String(a).startsWith('-') && !['-h', '--help'].includes(a)) {
+        console.error('help: unknown option "' + a + '" (usage: vant help [<command>])');
+        console.error('Run `vant help` to see all commands.');
+        process.exit(2);
+    }
+}
+if (args.length > 1) {
+    console.error('help: unexpected argument "' + args[1] + '" (usage: vant help [<command>])');
+    console.error('Run `vant help` to see all commands.');
     process.exit(2);
 }
 
-const cmd = args[0] || '';
+const rawCmd = args[0] || '';
+const cmd = (rawCmd === '-h' || rawCmd === '--help') ? '' : rawCmd;
 if (cmd.length > 20) {
     console.error('help: command name too long (max 20)');
     process.exit(2);

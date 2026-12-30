@@ -38,8 +38,13 @@ for (const arg of argv) {
     if (String(arg).startsWith('-')) {
         console.error('Unknown option: ' + arg);
         console.error(USAGE);
+        console.error('Run `vant summary --help` for usage.');
         process.exit(2);
     }
+    console.error('Unexpected argument: ' + arg);
+    console.error(USAGE);
+    console.error('Run `vant summary --help` for usage.');
+    process.exit(2);
 }
 
 /**

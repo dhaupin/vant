@@ -26,7 +26,7 @@ function parseArgs(argv) {
         if (a === '--json') { out.json = true; continue; }
         if (valueFlags.has(a)) {
             const v = argv[i + 1];
-            if (v === undefined || v.startsWith('--')) {
+            if (v === undefined || String(v).startsWith('-')) {
                 out.missing = out.missing || a;
                 continue;
             }
@@ -64,10 +64,14 @@ async function main() {
     }
     if (args.missing) {
         console.error('play: ' + args.missing + ' needs a value');
+        console.error('Usage: vant play --door <url> [--token T] [--steps N] [--want "..." | --verb V] [--json]');
+        console.error('Run `vant play --help` for usage.');
         process.exit(2);
     }
     if (args.unknown && args.unknown.length) {
         console.error('play: unknown option(s): ' + args.unknown.join(', '));
+        console.error('Usage: vant play --door <url> [--token T] [--steps N] [--want "..." | --verb V] [--json]');
+        console.error('Run `vant play --help` for usage.');
         process.exit(2);
     }
     if (!args.door) {

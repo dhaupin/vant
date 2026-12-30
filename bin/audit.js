@@ -46,8 +46,26 @@ const _stray = [];
 for (let i = 0; i < args.length; i++) {
     const a = args[i];
     if (a === '-h' || a === '--help' || a === '--json') continue;
-    if (a === '--out') { i++; continue; }
-    if (a.startsWith('--out=')) continue;
+    if (a === '--out') {
+        const v = args[i + 1];
+        if (v === undefined || v === '' || String(v).startsWith('-')) {
+            console.error('--out needs a file path');
+            console.error('Usage: vant audit [--out FILE|--out=FILE|--json]');
+            console.error('Run `vant audit --help` for usage.');
+            process.exit(2);
+        }
+        i++;
+        continue;
+    }
+    if (a.startsWith('--out=')) {
+        if (!a.slice('--out='.length)) {
+            console.error('--out needs a file path');
+            console.error('Usage: vant audit [--out FILE|--out=FILE|--json]');
+            console.error('Run `vant audit --help` for usage.');
+            process.exit(2);
+        }
+        continue;
+    }
     _stray.push(a);
 }
 if (_stray.length) {

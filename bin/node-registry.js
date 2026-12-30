@@ -16,11 +16,14 @@
  *   vant node-registry status       # Registry stats (total/alive/joining/dead)
  */
 
+const { rejectUnknownFlags, refuseUsage } = require('../lib/cli-args');
 const args = process.argv.slice(2);
 const action = args[0];
+const USAGE = 'Usage: vant node-registry <list|register [--id/--name/--host/--port]|unregister --id <id>|status>';
+const HINT = 'Run `vant node-registry --help` for usage.';
 
 // Show help
-if (args.includes('--help') || args.includes('-h') || action === 'help' || !action || action.startsWith('-')) {
+if (args.includes('--help') || args.includes('-h') || action === 'help' || !action) {
     console.log(`
 Vant Node Registry - Node registration (backed by lib/node-registry.js)
 
@@ -50,11 +53,28 @@ function opt(flag) {
 }
 
 function main() {
+    rejectUnknownFlags(args, ['-h', '--help', '--id', '--name', '--host', '--port'], USAGE, HINT);
+    const pos = [];
+    for (let i = 0; i < args.length; i++) {
+        const a = args[i];
+        if (['--id', '--name', '--host', '--port'].includes(a)) {
+            const v = args[++i];
+            if (v === undefined || String(v).startsWith('-')) refuseUsage(a + ' needs a value.', USAGE, HINT);
+            if (a === '--port' && (!/^[0-9]+$/.test(String(v)) || Number(v) < 1 || Number(v) > 65535)) {
+                refuseUsage('Invalid --port: ' + v + ' (expected 1-65535)', USAGE, HINT);
+            }
+        } else if (String(a).startsWith('--')) {
+            refuseUsage('Unknown option: ' + a, USAGE, HINT);
+        } else {
+            pos.push(a);
+        }
+    }
     const registry = require('../lib/node-registry');
 
     switch (action) {
         case 'list':
         case 'ls': {
+            if (pos.length > 1) refuseUsage('Unexpected argument: ' + pos[1], 'Usage: vant node-registry list', HINT);
             // Adopt peers registered by other processes first (throttled).
             registry.refresh();
             const nodes = registry.listNodes();
@@ -69,6 +89,7 @@ function main() {
         }
 
         case 'register': {
+            if (pos.length > 1) refuseUsage('Unexpected argument: ' + pos[1], 'Usage: vant node-registry register [--id/--name/--host/--port]', HINT);
             const entry = registry.register({
                 id: opt('--id'),
                 name: opt('--name'),
@@ -84,11 +105,9 @@ function main() {
         }
 
         case 'unregister': {
-            const id = opt('--id') || args[1];
-            if (!id) {
-                console.error('Usage: vant node-registry unregister --id <nodeId>');
-                process.exit(2);
-            }
+            const id = opt('--id') || pos[1];
+            if (!id) refuseUsage('Missing node id.', 'Usage: vant node-registry unregister --id <nodeId>', HINT);
+            if (pos.length > 2) refuseUsage('Unexpected argument: ' + pos[2], 'Usage: vant node-registry unregister --id <nodeId>', HINT);
             const removed = registry.unregister(id);
             if (removed) {
                 console.log('✅ Node unregistered: ' + id + '  (tombstoned — will not re-hydrate)');
@@ -100,6 +119,7 @@ function main() {
         }
 
         case 'status': {
+            if (pos.length > 1) refuseUsage('Unexpected argument: ' + pos[1], 'Usage: vant node-registry status', HINT);
             registry.refresh();
             const stats = registry.getStats();
             console.log('Node Registry Status:');
@@ -113,9 +133,7 @@ function main() {
         }
 
         default:
-            console.error('Unknown action:', action);   // (T1031) a refusal belongs on stderr, not in the caller's pipe
-            console.error('Run: vant node-registry --help');
-            process.exit(2);
+            refuseUsage('Unknown action: ' + action, USAGE, HINT);
     }
 }
 

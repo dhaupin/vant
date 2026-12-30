@@ -32,8 +32,16 @@ Usage:
 
 async function run() {
     const api = require('../lib/api');
-    
+    const { rejectUnknownFlags, refuseUsage } = require('../lib/cli-args');
+    const usage = 'Usage: vant api <status|routes|tools|call <tool>|docs>';
+    const hint = 'Run `vant api --help` for usage.';
+    rejectUnknownFlags(args.slice(1), [], usage, hint);
+    const noExtras = () => {
+        if (args.length > 1) refuseUsage('Unexpected argument: ' + args[1], usage, hint);
+    };
+
     if (subcmd === 'status' || subcmd === 'stat' || subcmd === 'info') {
+        noExtras();
         const status = await api.getStatus();
         // pass 80: status.running/.port never existed on API.getStatus()
         // ({mode, requests, errors, uptime}) — the hardcoded-zeros genre the
@@ -44,6 +52,7 @@ async function run() {
         console.log('  Errors:', status.errors ?? 'N/A');
         console.log('  Uptime (s):', Math.round((status.uptime || 0) / 1000));
     } else if (subcmd === 'routes' || subcmd === 'list' || subcmd === 'ls') {
+        noExtras();
         // (#601) `vant api routes` listed MCP TOOL NAMES - a different surface
         // than the one it named, and only the first ten of them. The REST
         // door's own table is data now (lib/api.js REST_ROUTES), so print it:
@@ -64,6 +73,7 @@ async function run() {
         const writes = table.rows.filter(r => r.capability === 'write').length;
         console.log('  ' + writes + ' write, ' + (table.rows.length - writes) + ' read');
     } else if (subcmd === 'tools' || subcmd === 'mcp-tools') {
+        noExtras();
         // The MCP tool census (what `routes` used to print).
         const mcp = require('../lib/mcp');
         const tools = mcp.listTools();
@@ -71,10 +81,8 @@ async function run() {
         tools.forEach(t => console.log('  ' + t.name));
     } else if (subcmd === 'call' || subcmd === 'request' || subcmd === 'get') {
         const endpoint = args[1];
-        if (!endpoint) {
-            console.error('Usage: vant api call <tool>');
-            process.exit(2);
-        }
+        if (!endpoint) refuseUsage('Missing tool name.', 'Usage: vant api call <tool>', hint);
+        if (args.length > 2) refuseUsage('Unexpected argument: ' + args[2], 'Usage: vant api call <tool>', hint);
         const mcp = require('../lib/mcp');
         const { statusForResult, formatRefusal } = require('../lib/status-result');
         const result = await mcp.call(endpoint, {});
@@ -95,13 +103,13 @@ async function run() {
             process.exit(1);
         }
     } else if (subcmd === 'docs' || subcmd === 'documentation') {
+        noExtras();
         const mcp = require('../lib/mcp');
         const tools = mcp.listTools();
         console.log('API Docs:');
         console.log('  Total MCP tools:', tools.length);
     } else {
-        console.log('Usage: vant api <command>');
-        process.exit(2);
+        refuseUsage('Unknown api command: ' + subcmd, usage, hint);
     }
 }
 

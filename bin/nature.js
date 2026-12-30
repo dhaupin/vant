@@ -9,9 +9,12 @@
  *   vant nature info               # What the engine is and where it lives
  */
 
+const { rejectUnknownFlags, refuseUsage } = require('../lib/cli-args');
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'status';
 const asJson = args.includes('--json');
+const USAGE = 'Usage: vant nature <status [--json]|config [--json]|info>';
+const HINT = 'Run `vant nature --help` for usage.';
 
 if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
     console.log(`
@@ -35,6 +38,9 @@ function currentFlywheel() {
 }
 
 async function run() {
+    rejectUnknownFlags(args, ['-h', '--help', '--json'], USAGE, HINT);
+    const pos = args.filter((a) => !String(a).startsWith('-'));
+    if (pos.length > 1) refuseUsage('Unexpected argument: ' + pos[1], USAGE, HINT);
     const config = require('../lib/config');
 
     if (subcmd === 'status' || subcmd === 'stat') {
@@ -81,8 +87,7 @@ async function run() {
         console.log('  lib/vant.js boot              restores momentum, starts the clock, spark -> dream');
         console.log('  memory row `_flywheel`        momentum persisted between sessions');
     } else {
-        console.log('Usage: vant nature <status|config|info>');
-        process.exit(2);
+        refuseUsage('Unknown nature command: ' + subcmd + ' (try status, config, info)', USAGE, HINT);
     }
 }
 

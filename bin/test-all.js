@@ -45,7 +45,8 @@ function test(name, cmd, check, allowNonZero) {
 }
 
 async function main() {
-    if (process.argv.slice(2).some(a => a === '-h' || a === '--help' || a === 'help')) {
+    const args = process.argv.slice(2);
+    if (args.some(a => a === '-h' || a === '--help' || a === 'help')) {
         console.log(`
 Vant Comprehensive Test - 17-check CLI self-test
 
@@ -59,6 +60,11 @@ Runs from any directory; exits 1 on any failure.
 `);
         process.exit(0);
     }
+    const { rejectUnknownFlags, refuseUsage } = require('../lib/cli-args');
+    const usage = 'Usage: vant test-all';
+    const hint = 'Run `vant test-all --help` for usage.';
+    rejectUnknownFlags(args, [], usage, hint);
+    if (args.length > 0) refuseUsage('Unexpected argument: ' + args[0], usage, hint);
     console.log('=== Vant Comprehensive Test ===\n');
     // (pass 131c) load now says "Brain loaded" (pass 131 wording fix) —
     // pin the success marker it actually prints.

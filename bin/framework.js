@@ -4,8 +4,11 @@
  * Now uses vant.js (framework absorbed)
  */
 
+const { rejectUnknownFlags, rejectExtraArgs, refuseUsage } = require('../lib/cli-args');
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'info';
+const USAGE = 'Usage: vant framework <info|version>';
+const HINT = 'Run `vant framework --help` for usage.';
 
 if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
     console.log('Vant Framework CLI - Framework absorbed into vant.js');
@@ -16,6 +19,8 @@ if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
 }
 
 async function run() {
+    rejectUnknownFlags(args, [], USAGE, HINT);
+    rejectExtraArgs(args, 1, USAGE, HINT);
     const vant = require('../lib/vant');
     
     if (subcmd === 'info' || subcmd === 'status') {
@@ -27,9 +32,7 @@ async function run() {
     } else {
         // Unknown subcommand = refusal. The usage text alone used to exit 0,
         // so `vant framework zzz` looked like a successful run.
-        console.error('Unknown subcommand: ' + subcmd + ' (try: info, version)');
-        console.error('Usage: vant framework <info|version>');
-        process.exit(2);
+        refuseUsage('Unknown subcommand: ' + subcmd + ' (try: info, version)', USAGE, HINT);
     }
 }
 

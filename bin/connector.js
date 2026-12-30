@@ -18,8 +18,11 @@
  *   vant connector configs             # Per-brain connector configs on the stack
  */
 
+const { rejectUnknownFlags, refuseUsage } = require('../lib/cli-args');
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'list';
+const USAGE = 'Usage: vant connector <list|status <name>|connect <name>|disconnect <name>|configs>';
+const HINT = 'Run `vant connector --help` for usage.';
 
 if (subcmd === '-h' || subcmd === '--help') {
     console.log(`
@@ -47,6 +50,7 @@ function describe(c) {
 }
 
 async function run() {
+    rejectUnknownFlags(args, ['-h', '--help'], USAGE, HINT);
     let lib;
     try {
         lib = require('../lib/connector');
@@ -56,11 +60,13 @@ async function run() {
     }
 
     if (subcmd === 'list' || subcmd === 'ls') {
+        if (args.length > 1) refuseUsage('Unexpected argument: ' + args[1], 'Usage: vant connector list', HINT);
         console.log('Supported connector types:');
         TYPES.forEach(c => console.log('  -', c));
     } else if (subcmd === 'status' || subcmd === 'info') {
         const name = args[1];
-        if (!name) { console.error('Usage: vant connector status <name>'); process.exit(2); }
+        if (!name) refuseUsage('Missing connector name.', 'Usage: vant connector status <name>', HINT);
+        if (args.length > 2) refuseUsage('Unexpected argument: ' + args[2], 'Usage: vant connector status <name>', HINT);
         try {
             const c = lib.getConnector(name, { apiKey: process.env[('PINECONE_API_KEY').toUpperCase()] });
             console.log('Connector (not connected):');
@@ -71,7 +77,8 @@ async function run() {
         }
     } else if (subcmd === 'connect') {
         const name = args[1];
-        if (!name) { console.error('Usage: vant connector connect <name>'); process.exit(2); }
+        if (!name) refuseUsage('Missing connector name.', 'Usage: vant connector connect <name>', HINT);
+        if (args.length > 2) refuseUsage('Unexpected argument: ' + args[2], 'Usage: vant connector connect <name>', HINT);
         try {
             const c = lib.getConnector(name, {});
             await c.connect();
@@ -83,7 +90,8 @@ async function run() {
         }
     } else if (subcmd === 'disconnect') {
         const name = args[1];
-        if (!name) { console.error('Usage: vant connector disconnect <name>'); process.exit(2); }
+        if (!name) refuseUsage('Missing connector name.', 'Usage: vant connector disconnect <name>', HINT);
+        if (args.length > 2) refuseUsage('Unexpected argument: ' + args[2], 'Usage: vant connector disconnect <name>', HINT);
         try {
             const c = lib.getConnector(name, {});
             if (typeof c.close !== 'function') {
@@ -97,15 +105,14 @@ async function run() {
             process.exit(1);
         }
     } else if (subcmd === 'configs') {
+        if (args.length > 1) refuseUsage('Unexpected argument: ' + args[1], 'Usage: vant connector configs', HINT);
         const configs = lib.getStackConnectorConfigs();
         console.log('Connector configs (source: ' + configs.source + ', ' + configs.brains.length + ' brains):');
         for (const [brainName, cfg] of Object.entries(configs.byBrain)) {
             console.log('  ' + brainName + ': ' + (cfg.error ? 'error: ' + cfg.error : JSON.stringify(cfg)));
         }
     } else {
-        console.log('Usage: vant connector <command>');
-        console.log('Commands: list | status <name> | connect <name> | disconnect <name> | configs');
-        process.exit(2);
+        refuseUsage('Unknown connector command: ' + subcmd + ' (commands: list | status <name> | connect <name> | disconnect <name> | configs)', USAGE, HINT);
     }
 }
 

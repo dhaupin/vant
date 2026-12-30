@@ -273,6 +273,34 @@ function main() {
         return;
     }
 
+    // (T1246-VANT-9Y099) Validate the whole argv before any migration, seed,
+    // state write or health child runs.
+    {
+        const { rejectUnknownFlags, refuseUsage } = require('../lib/cli-args');
+        const usage = 'Usage: vant start [--sync] [--no-migrate] [--no-seed] [--seed-starter] [--brain-name <name>]';
+        const hint = 'Run `vant start --help` for usage.';
+        rejectUnknownFlags(args, ['--sync', '--no-migrate', '--no-seed', '--seed-starter', '--brain-name'], usage, hint);
+        for (let i = 0; i < args.length; i++) {
+            const a = args[i];
+            if (a === '--brain-name') {
+                const v = args[++i];
+                if (!v || String(v).startsWith('-')) refuseUsage('--brain-name needs a brain name.', usage, hint);
+                if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(String(v))) {
+                    refuseUsage('Invalid brain name: ' + v + ' (letters, digits, . _ -).', usage, hint);
+                }
+            } else if (String(a).startsWith('--brain-name=')) {
+                const v = String(a).slice('--brain-name='.length);
+                if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(v)) {
+                    refuseUsage('Invalid brain name: ' + (v || '(empty)') + ' (letters, digits, . _ -).', usage, hint);
+                }
+            } else if (String(a).includes('=')) {
+                refuseUsage('Unknown option: ' + a, usage, hint);
+            } else if (!String(a).startsWith('-')) {
+                refuseUsage('Unexpected argument: ' + a, usage, hint);
+            }
+        }
+    }
+
     // (known-gaps encryption-required) A strict encryption posture refuses a
     // missing key before any banner, migration, seed or state write.
     try {

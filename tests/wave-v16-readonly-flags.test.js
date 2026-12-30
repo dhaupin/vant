@@ -206,7 +206,9 @@ try {
     r = run(['summary', '--help'], { cwd: brainRoot });
     check('summary --help exits 0', r.status === 0 && /Usage: vant summary/.test(r.stdout), r.stderr);
     r = run(['summary', 'frobnicate-xyz'], { cwd: brainRoot });
-    check('summary keeps the positional-first control', r.status === 0, 'exit=' + r.status + ' ' + r.stderr.slice(0, 120));
+    check('summary refuses extra positionals with exit 2 and usage',
+        r.status === 2 && /Unexpected argument: frobnicate-xyz/.test(r.stderr) && /Usage: vant summary/.test(r.stderr),
+        'exit=' + r.status + ' ' + r.stderr.slice(0, 160));
 
     // ---- changelog --------------------------------------------------------
     assertRefusal('changelog --bogus exits 2 before git',
@@ -227,7 +229,9 @@ try {
     check('changelog --limit=2 --format=markdown is a valid control',
         r.status === 0 && /# Vant Changelog/.test(r.stdout), 'exit=' + r.status + ' stdout=' + r.stdout.slice(0, 160));
     r = run(['changelog', 'frobnicate-xyz', '--limit', '1'], { cwd: ROOT });
-    check('changelog keeps extra plain words ignored', r.status === 0, 'exit=' + r.status + ' ' + r.stderr.slice(0, 160));
+    check('changelog refuses extra plain words with exit 2 and usage',
+        r.status === 2 && /Unexpected argument: frobnicate-xyz/.test(r.stderr) && /Usage: vant changelog/.test(r.stderr),
+        'exit=' + r.status + ' ' + r.stderr.slice(0, 160));
 
     // ---- resume -----------------------------------------------------------
     assertRefusal('resume --bogus exits 2 before reading the contract',

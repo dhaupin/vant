@@ -27,8 +27,6 @@
  * brain secret instead. Horcrux can be omitted entirely with --no-horcrux
  * (the bundle still verifies — it just carries no brain snapshot).
  */
-const vaf = require('../lib/vaf');
-
 const args = process.argv.slice(2);
 const jsonOut = args.includes('--json');
 
@@ -48,6 +46,7 @@ if (!_wantsHelp) {
             if (v === undefined || v === '' || String(v).startsWith('-')) {
                 console.error('Option ' + a + ' needs a value');
                 console.error('Usage: vant export bundle --out <dir> [--label <text>] [--no-horcrux] [--password <pw>] [--json]');
+                console.error('Run `vant export --help` for usage.');
                 process.exit(2);
             }
             flagsUsed.push(a);
@@ -58,6 +57,7 @@ if (!_wantsHelp) {
         if (String(a).startsWith('-') && a !== '-') {
             console.error('Unknown option: ' + a);
             console.error('Usage: vant export bundle --out <dir> [--label <text>] [--no-horcrux] [--password <pw>] [--json]\n       vant export verify <dir> [--json]');
+            console.error('Run `vant export --help` for usage.');
             process.exit(2);
         }
         positionals.push(a);
@@ -100,7 +100,13 @@ Exit codes: 0 ok | 1 typed lib error (code on stderr) | 2 usage error
 }
 
 const cmd = positionals[0];
-vaf.check(cmd, { type: 'string', name: 'cmd', maxLength: 8 });
+const EXPORT_USAGE = 'Usage: vant export bundle --out <dir> [--label <text>] [--no-horcrux] [--password <pw>] [--json]\n       vant export verify <dir> [--json]';
+if (cmd !== 'bundle' && cmd !== 'verify') {
+    console.error('Unknown subcommand: ' + cmd);
+    console.error(EXPORT_USAGE);
+    console.error('Run `vant export --help` for usage.');
+    process.exit(2);
+}
 const _allowedFlags = {
     bundle: new Set(['--out', '--label', '--password', '--no-horcrux', '--json']),
     verify: new Set(['--json'])
@@ -109,16 +115,21 @@ if (_allowedFlags[cmd]) {
     const badFlag = flagsUsed.find((f) => !_allowedFlags[cmd].has(f));
     if (badFlag) {
         console.error('Unknown option: ' + badFlag);
-        console.error('Usage: vant export bundle --out <dir> [--label <text>] [--no-horcrux] [--password <pw>] [--json]\n       vant export verify <dir> [--json]');
+        console.error(EXPORT_USAGE);
+        console.error('Run `vant export --help` for usage.');
         process.exit(2);
     }
 }
 if (cmd === 'bundle' && positionals.length > 1) {
     console.error('Unexpected argument: ' + positionals[1]);
+    console.error(EXPORT_USAGE);
+    console.error('Run `vant export --help` for usage.');
     process.exit(2);
 }
 if (cmd === 'verify' && positionals.length > 2) {
     console.error('Unexpected argument: ' + positionals[2]);
+    console.error(EXPORT_USAGE);
+    console.error('Run `vant export --help` for usage.');
     process.exit(2);
 }
 
@@ -127,8 +138,8 @@ if (cmd === 'verify' && positionals.length > 2) {
         const eb = require('../lib/export-bundle');
         if (cmd === 'bundle') {
             const out = flagValue('--out');
-            if (!out) { console.error('Usage: vant export bundle --out <dir> [--label <text>] [--no-horcrux] [--password <pw>]'); process.exit(2); }
-            vaf.check(out, { type: 'string', name: 'out dir', maxLength: 200 });
+            if (!out) { console.error('Missing --out <dir>.'); console.error(EXPORT_USAGE); console.error('Run `vant export --help` for usage.'); process.exit(2); }
+            if (out.length > 200) { console.error('Invalid --out: too long (max 200)'); console.error(EXPORT_USAGE); console.error('Run `vant export --help` for usage.'); process.exit(2); }
             const label = flagValue('--label');
             const password = flagValue('--password');
             const r = await eb.exportBundle({
@@ -157,8 +168,8 @@ if (cmd === 'verify' && positionals.length > 2) {
 
         if (cmd === 'verify') {
             const dir = positionals[1];
-            if (!dir) { console.error('Usage: vant export verify <bundle-dir>'); process.exit(2); }
-            vaf.check(dir, { type: 'string', name: 'bundle dir', maxLength: 200 });
+            if (!dir) { console.error('Missing <bundle-dir>.'); console.error(EXPORT_USAGE); console.error('Run `vant export --help` for usage.'); process.exit(2); }
+            if (dir.length > 200) { console.error('Invalid bundle dir: too long (max 200)'); console.error(EXPORT_USAGE); console.error('Run `vant export --help` for usage.'); process.exit(2); }
             const r = eb.verifyBundle({ dir });
             if (jsonOut) { console.log(JSON.stringify(r, null, 2)); process.exit(r.ok ? 0 : 1); }
             if (!r.ok) {

@@ -16,9 +16,8 @@
  *
  * Pins:
  *   1. an unknown WORD on each door exits 2 and still prints the refusal;
- *   2. an unknown FLAG exits 2 on the doors that parse flags (node-registry's
- *      documented posture is "any leading dash = help", so it is exempt and
- *      the exemption is asserted rather than assumed);
+ *   2. an unknown FLAG exits 2 on every operator door, including node-registry
+ *      (T1246-VANT-9Y099: leading-dash flags now refuse with usage/next step);
  *   3. a bare `vant bump` refuses with exit 2;
  *   4. controls - the documented verbs still exit 0.
  *
@@ -78,20 +77,21 @@ for (const door of DOORS) {
 // ------------------------------------------- 2. an unknown flag exits 2 too
 
 for (const door of DOORS) {
-    if (door === 'node-registry') continue;
     test(`vant ${door} <unknown flag> refuses with exit 2`, () => {
         const r = run(door + '.js', ['--definitely-not-a-flag']);
         if (r.code !== 2) return { success: false, error: `exit ${r.code} for an unknown flag` };
-        return /Unknown action: --definitely-not-a-flag/.test(r.out)
+        return /(?:Unknown action|Unknown option): --definitely-not-a-flag/.test(r.out)
             ? true
             : { success: false, error: `unexpected output: ${r.out.trim().slice(0, 80)}` };
     });
 }
 
-test('node-registry: a leading dash is its documented help door (exit 0), not a silent pass', () => {
+test('node-registry: a leading-dash unknown flag refuses with exit 2, usage and a next step', () => {
     const r = run('node-registry.js', ['--definitely-not-a-flag']);
-    if (r.code !== 0) return { success: false, error: `exit ${r.code}; the help door is documented as exit 0` };
-    return /USAGE:/.test(r.out) ? true : { success: false, error: 'no usage block printed' };
+    if (r.code !== 2) return { success: false, error: `exit ${r.code}; unknown flags must exit 2` };
+    return /Unknown option: --definitely-not-a-flag/.test(r.out) && /Usage:/.test(r.out) && /--help/.test(r.out)
+        ? true
+        : { success: false, error: 'no option/usage/next-step output: ' + r.out.trim().slice(0, 120) };
 });
 
 // --------------------------------------------------- 3. the bare bump refusal

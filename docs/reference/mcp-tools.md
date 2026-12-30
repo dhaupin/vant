@@ -9,7 +9,7 @@ nav_order: 113
 
 # MCP Tools Reference
 
-Reference for the registered MCP tools. The live registry can grow as core libraries are auto-wired; the tables below track the registry as of 0.8.6 (354 tools). A running server exposes the current list via `GET /mcp/tools` or the legacy `GET /tools`; the one-shot stdio lane takes a tool name directly and does not implement `tools/list`. Since 0.8.6 the door list is the **exposed tier**, not the whole registry (see [Tool tiers](#tool-tiers) below).
+Reference for the registered MCP tools. The live registry can grow as core libraries are auto-wired; the tables below track the registry as of 0.8.6 (354 tools). A running server exposes the current list via `GET /mcp/tools` or the legacy `GET /tools`; the MCP stdio server supports `initialize` and `tools/list`, and its legacy one-shot form also takes a tool name directly. Since 0.8.6 the exposed list is the **exposed tier**, not the whole registry (see [Tool tiers](#tool-tiers) below).
 
 Cross-org surfaces have their own sections below: [Agora and Mesh Tools](#agora-and-mesh-tools-13) (remote votes, ledger sync, consensus), [Market and Msg Tools](#market-and-msg-tools-8), and [Escrow Tools](#escrow-tools-5) (budgets, holds, ledger status). Escrow semantics in depth: [Escrow API](/vant/reference/escrow). Task-first usage: [Federation Playbooks](/vant/operations/federation-playbooks).
 
@@ -37,7 +37,7 @@ Enabling or disabling a non-core tool writes `tool:tier:enable` / `tool:tier:dis
 
 **No oracle.** On the HTTP door and REST face, a tool outside the exposed set answers EXACTLY as an unknown tool: `{ "error": "not found", "tool": "<name>" }`, with the same status. A client cannot use the door to learn whether a hidden tool exists.
 
-**Boundary.** The MCP HTTP door (`/mcp/exec`, `/mcp/tools`, `/tools`), the one-shot stdio lane (`bin/mcp.js`), and the REST-face `/mcp/exec` route (`lib/api.js` `startMCP`) all apply the tier gate. The stdio lane returns the `not found` result for a hidden tool and JSON-RPC `-32601` for an unknown method. In-process `mcp.execute()` stays whole for the CLI, the agent crew and the test suites.
+**Boundary.** The MCP HTTP door (`/mcp/exec`, `/mcp/tools`, `/tools`), the MCP stdio lane (`bin/mcp.js --stdio`), and the REST-face `/mcp/exec` route (`lib/api.js` `startMCP`) all apply the tier gate. The stdio lane returns the `not found` result for a hidden tool and JSON-RPC `-32601` for an unknown method. In-process `mcp.execute()` stays whole for the CLI, the agent crew and the test suites.
 
 The REST-face `/mcp/exec` route (`api.startMCP`) also enforces `mcp.requireKey` with the shared API key only (`x-api-key` or `Authorization: Bearer`); identity tokens (`vguest_...`, `vopcap_...`, `vant_...`) are refused there with `401` because that face has no guest role, seat allowlist, or RLS subject binding. The MCP door accepts valid identity tokens with their limits. On every face `vant_call` is one hop only: a nested `vant_call` is refused with `MCP_INPUT_INVALID`, and the handoff re-runs the guest gate.
 

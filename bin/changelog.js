@@ -159,9 +159,9 @@ Options:
             limit = n;
         } else if (arg.startsWith('-')) {
             usageError('Unknown option: ' + arg);
+        } else {
+            usageError('Unexpected argument: ' + arg);
         }
-        // Plain extra words are ignored: changelog has no verb table (the
-        // refusal census pins this positional-first contract).
     }
     
     const entries = getLog(since, limit).map(parseEntry);

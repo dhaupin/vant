@@ -109,21 +109,25 @@ const cronActions = [
 ].filter(Boolean);
 if (cronActions.length > 1) {
     console.error('[clean] choose one cron action: ' + cronActions.join(' / ') + ' (nothing was cleaned)');
+    console.error('  Run `vant clean --help` for usage.');
     process.exit(2);
 }
 if (cronActions.length === 1 && targets.length > 0) {
     console.error('[clean] cron flags take no target: ' + targets[0] + ' (nothing was cleaned)');
+    console.error('  Run `vant clean --help` for usage.');
     process.exit(2);
 }
 if (cronActions.length === 1) {
     const conflicts = args.filter((a) => ['--dry-run', '-d', '--force', '-f', '--auto', '-a'].includes(a));
     if (conflicts.length > 0) {
         console.error('[clean] ' + cronActions[0] + ' cannot be combined with ' + conflicts.join(' / ') + ' (nothing was cleaned)');
+        console.error('  Run `vant clean --help` for usage.');
         process.exit(2);
     }
 }
 if (targets.length > 1) {
     console.error('[clean] choose one target: ' + targets.join(' ') + ' (nothing was cleaned)');
+    console.error('  Run `vant clean --help` for usage.');
     process.exit(2);
 }
 
@@ -558,6 +562,7 @@ async function run() {
     if (CLEAN_TARGETS.indexOf(target) === -1) {
         console.error(`[clean] unknown target: ${target}`);
         console.error(`  valid targets: ${CLEAN_TARGETS.join(', ')}`);
+        console.error('  Run `vant clean --help` for usage.');
         process.exit(2);
     }
     

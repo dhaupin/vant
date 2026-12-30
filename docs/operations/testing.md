@@ -32,11 +32,11 @@ For a standalone MCP server process:
 # HTTP server mode on a chosen port
 node bin/mcp.js --server --port 3457
 
-# Or one-shot stdin mode: read one JSON or YAML request, write one response, exit
+# Or stdio mode: legacy one-shot request, or a long-lived MCP stdio session
 node bin/mcp.js --stdio
 ```
 
-`--stdio` is one-shot. It reads one JSON or YAML request from stdin, writes one response, and exits. It is not a long-lived client server.
+`--stdio` accepts a legacy one-shot JSON or YAML request (one response, then exit) or a long-lived MCP stdio session over newline-delimited JSON-RPC (`initialize`, `tools/list`, `tools/call`). See [MCP Server](/vant/runtime/mcp) for a client config example.
 
 ### Debug Commands
 

@@ -30,6 +30,7 @@ const leisure = require('../lib/leisure');
 
 function failUsage(msg) {
     console.error(msg);
+    console.error('Run `vant leisure --help` for usage.');
     process.exit(2);
 }
 
@@ -229,5 +230,6 @@ if (subcmd === 'status') {
     process.exit(0);
 }
 
-console.log('Unknown leisure verb: ' + subcmd + ' — try: vant leisure --help');
-process.exit(1);
+console.error('Unknown leisure verb: ' + subcmd);
+console.error('Run `vant leisure --help` for usage.');
+process.exit(2);

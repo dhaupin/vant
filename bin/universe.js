@@ -26,17 +26,38 @@
  * Universe resolution order (per seeds.js): --universe flag > VANT_UNIVERSE_SEED env > default.
  * Exit codes: 0 ok; 1 typed lib error (code on stderr); 2 usage error.
  */
-const vaf = require('../lib/vaf');
 const gs = require('../lib/state/genesis-snapshot');
 
 const args = process.argv.slice(2);
 const jsonOut = args.includes('--json');
+const _wantsHelp = args.includes('-h') || args.includes('--help') || args[0] === 'help';
+const UNIVERSE_USAGE = 'Usage: vant universe <snapshot|fork|status|record|diff|resume> [options]';
+const UNIVERSE_HINT = 'Run `vant universe --help` for usage.';
+function universeUsageError(msg) {
+    console.error(msg);
+    console.error(UNIVERSE_USAGE);
+    console.error(UNIVERSE_HINT);
+    process.exit(2);
+}
+if (!_wantsHelp) {
+    const valueFlags = new Set(['--universe', '--state-root', '--values', '--actor']);
+    const boolFlags = new Set(['--json', '--fork', '--materialize']);
+    for (let i = 0; i < args.length; i++) {
+        const a = String(args[i]);
+        if (boolFlags.has(a)) continue;
+        if (valueFlags.has(a)) {
+            const v = args[i + 1];
+            if (v === undefined || v === '' || String(v).startsWith('-')) universeUsageError('Option ' + a + ' needs a value');
+            i++;
+            continue;
+        }
+        if (a.startsWith('-')) universeUsageError('Unknown option: ' + a);
+    }
+}
 const uiIdx = args.indexOf('--universe');
 const universeFlag = uiIdx !== -1 ? args[uiIdx + 1] : undefined;
 const positionals = args.filter((a, i) =>
     !a.startsWith('-') && (i === 0 || args[i - 1] !== '--universe'));
-
-const _wantsHelp = args.includes('-h') || args.includes('--help') || args[0] === 'help';
 if (_wantsHelp || positionals.length === 0) {
     const usage = `Vant Universe - genesis snapshots + stored scenario manifests (U1/U2, prd-universe.md)
 
@@ -73,12 +94,15 @@ Exit codes: 0 ok · 1 typed lib error (code on stderr) · 2 usage error
 }
 
 const cmd = positionals[0];
-vaf.check(cmd, { type: 'string', name: 'cmd', maxLength: 16 });
+const VALID_CMDS = new Set(['snapshot', 'fork', 'status', 'record', 'diff', 'resume']);
+if (!VALID_CMDS.has(cmd)) universeUsageError('Unknown subcommand: ' + cmd);
+const MAX_POSITIONALS = { snapshot: 2, fork: 3, status: 1, record: 2, diff: 3, resume: 2 };
+if (positionals.length > MAX_POSITIONALS[cmd]) universeUsageError('Unexpected argument: ' + positionals[MAX_POSITIONALS[cmd]]);
 
 function _opts() {
     const o = {};
     if (universeFlag !== undefined) {
-        vaf.check(universeFlag, { type: 'string', name: 'universe', maxLength: 256 });
+        if (String(universeFlag).length > 256) universeUsageError('Invalid --universe value: too long (max 256)');
         o.universe = universeFlag;
     }
     return o;
@@ -88,8 +112,8 @@ try {
     let result;
     if (cmd === 'snapshot') {
         const name = positionals[1];
-        if (!name) { console.error('Usage: vant universe snapshot <name>'); process.exit(2); }
-        vaf.check(name, { type: 'string', name: 'world name', maxLength: 128 });
+        if (!name) universeUsageError('Missing world name.');
+        if (name.length > 128) universeUsageError('Invalid world name: too long (max 128)');
         result = gs.genesisSnapshot({ name, ..._opts() });
         if (jsonOut) console.log(JSON.stringify(result, null, 2));
         else {
@@ -102,9 +126,8 @@ try {
         }
     } else if (cmd === 'fork') {
         const parent = positionals[1], child = positionals[2];
-        if (!parent || !child) { console.error('Usage: vant universe fork <parent> <child>'); process.exit(2); }
-        vaf.check(parent, { type: 'string', name: 'parent', maxLength: 128 });
-        vaf.check(child, { type: 'string', name: 'child', maxLength: 128 });
+        if (!parent || !child) universeUsageError('Missing parent or child name.');
+        if (parent.length > 128 || child.length > 128) universeUsageError('Invalid world name: too long (max 128)');
         result = gs.forkSnapshot({ parent, child, ..._opts() });
         if (jsonOut) console.log(JSON.stringify(result, null, 2));
         else {
@@ -128,13 +151,13 @@ try {
         }
     } else if (cmd === 'record') {
         const name = positionals[1];
-        if (!name) { console.error('Usage: vant universe record <name> [--fork] [--state-root <hash>]'); process.exit(2); }
-        vaf.check(name, { type: 'string', name: 'world name', maxLength: 128 });
+        if (!name) universeUsageError('Missing world name.');
+        if (name.length > 128) universeUsageError('Invalid world name: too long (max 128)');
         const o = _opts();
         const fork = args.includes('--fork');
         const srIdx = args.indexOf('--state-root');
         const stateRoot = srIdx !== -1 ? args[srIdx + 1] : undefined;
-        if (stateRoot !== undefined) vaf.check(stateRoot, { type: 'string', name: 'state-root', maxLength: 128 });
+        if (stateRoot !== undefined && String(stateRoot).length > 128) universeUsageError('Invalid --state-root: too long (max 128)');
         // (U3) --values '<json>': freeze cell VALUES for byte-restoring
         // materialization. Parsed with JSON.parse (vaf-gated length); the lib
         // gates the addresses against the snapshot's own cells (typed).
@@ -142,7 +165,7 @@ try {
         const vIdx = args.indexOf('--values');
         if (vIdx !== -1) {
             const raw = args[vIdx + 1] || '';
-            vaf.check(raw, { type: 'string', name: 'values json', maxLength: 8192 });
+            if (String(raw).length > 8192) universeUsageError('Invalid --values: too long (max 8192)');
             try { values = JSON.parse(raw); } catch (e) {
                 console.error('universe record: --values must be JSON: ' + e.message);
                 process.exit(2);
@@ -162,9 +185,8 @@ try {
         }
     } else if (cmd === 'diff') {
         const idA = positionals[1], idB = positionals[2];
-        if (!idA || !idB) { console.error('Usage: vant universe diff <idA> <idB>'); process.exit(2); }
-        vaf.check(idA, { type: 'string', name: 'manifest id A', maxLength: 64 });
-        vaf.check(idB, { type: 'string', name: 'manifest id B', maxLength: 64 });
+        if (!idA || !idB) universeUsageError('Missing manifest id A or B.');
+        if (idA.length > 64 || idB.length > 64) universeUsageError('Invalid manifest id: too long (max 64)');
         const la = gs.loadSnapshot({ id: idA });
         if (!la.ok) { console.error('universe diff (a): ' + la.error + ' [' + la.code + ']'); process.exit(1); }
         const lb = gs.loadSnapshot({ id: idB });
@@ -179,11 +201,11 @@ try {
         }
     } else if (cmd === 'resume') {
         const id = positionals[1];
-        if (!id) { console.error('Usage: vant universe resume <manifestId> [--actor <name>]'); process.exit(2); }
-        vaf.check(id, { type: 'string', name: 'manifest id', maxLength: 64 });
+        if (!id) universeUsageError('Missing manifest id.');
+        if (id.length > 64) universeUsageError('Invalid manifest id: too long (max 64)');
         const actorIdx = args.indexOf('--actor');
         const actor = actorIdx !== -1 ? args[actorIdx + 1] : undefined;
-        if (actor !== undefined) vaf.check(actor, { type: 'string', name: 'actor', maxLength: 64 });
+        if (actor !== undefined && String(actor).length > 64) universeUsageError('Invalid --actor: too long (max 64)');
         const run = async () => {
             const materialize = args.includes('--materialize');
             const r = await gs.resumeSnapshot({ id, actor, materialize });

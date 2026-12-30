@@ -30,8 +30,11 @@ function parseArgs(argv) {
     for (let i = 0; i < rest.length; i++) {
         const a = rest[i];
         if (a === '--json') args.json = true;
-        else if (a === '--manifest') args.manifest = rest[++i];
-        else if (a.startsWith('--')) throw new Error('unknown flag: ' + a);
+        else if (a === '--manifest') {
+            const value = rest[++i];
+            if (!value || String(value).startsWith('-')) throw new Error('--manifest needs a file path');
+            args.manifest = value;
+        } else if (a.startsWith('--')) throw new Error('unknown flag: ' + a);
         else if (!args.tree) args.tree = a;
         else throw new Error('unexpected argument: ' + a);
     }
@@ -68,6 +71,10 @@ function main(argv) {
     if (!args.cmd || args.cmd === 'help' || args.cmd === '--help' || args.cmd === '-h') return usage();
 
     if (args.cmd === 'skip') {
+        if (args.tree || args.manifest) {
+            console.error('brain-checksums: skip takes no tree or --manifest');
+            return usage();
+        }
         const list = bc.skipList();
         if (args.json) { console.log(JSON.stringify(list, null, 2)); return 0; }
         console.log('Skipped directories:');

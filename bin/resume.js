@@ -22,6 +22,7 @@ const USAGE = 'Usage: vant resume [--check] [--json] [--brain <name>]';
 function usageError(message) {
     if (message) console.error(message);
     console.error(USAGE);
+    console.error('Run `vant resume --help` for usage.');
     process.exit(2);
 }
 
@@ -63,8 +64,9 @@ for (let i = 0; i < args.length; i++) {
         brainName = String(value);
     } else if (arg.startsWith('-')) {
         usageError('Unknown option: ' + arg);
+    } else {
+        usageError('Unexpected argument: ' + arg);
     }
-    // Plain extra words stay ignored for the positional-first refusal census.
 }
 
 if (brainName !== null) {

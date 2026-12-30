@@ -400,7 +400,8 @@ test('vant node: --mcp-port/-i values are range-checked, not a crash', () => {
     assert(ok.status === 1 && /nothing to serve/.test(okOut), 'node claimed to run with nothing to serve: rc=' + ok.status + ' ' + okOut.slice(-300));
     const bad = runBin('node.js', ['--mcp-port=abc']);
     const badOut = String(bad.stdout) + String(bad.stderr);
-    assert(bad.status === 1 && /Invalid mcpPort/.test(badOut), 'bad port not refused cleanly: ' + badOut.slice(-200));
+    assert(bad.status === 2 && /Invalid mcpPort: expected an integer 1-65535/.test(badOut) && /Usage: vant node/.test(badOut),
+        'bad port not refused cleanly with usage/exit 2: ' + badOut.slice(-240));
 });
 
 // ---- lib/resolution.js entry lookup --------------------------------------

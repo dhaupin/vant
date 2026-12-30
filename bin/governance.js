@@ -9,8 +9,6 @@
  *   vant governance stats
  */
 
-const governance = require('../lib/governance');
-
 // A token that starts with `-` is a FLAG, never a value (T1050):
 // `vant <verb> --typo` used to write garbage into a durable record.
 const args = process.argv.slice(2);
@@ -21,6 +19,7 @@ function usageError(msg) {
     console.error('Usage: vant governance decide <topic> <proposal>');
     console.error('       vant governance status <topic>');
     console.error('       vant governance list | stats');
+    console.error('Run `vant governance --help` for usage.');
     process.exit(2);
 }
 
@@ -34,6 +33,24 @@ if (args.includes('-h') || args.includes('--help') || cmd === 'help') {
     console.log('  vant governance stats');
     process.exit(0);
 }
+
+// Validate the whole argv BEFORE loading lib/governance (which hydrates
+// storage and can touch the WAL).
+if (!cmd) {
+    console.error('Usage: vant governance decide <topic> <proposal>');
+    console.error('       vant governance status <topic>');
+    console.error('       vant governance list | stats');
+    process.exit(2);
+}
+const GOV_CMDS = new Set(['decide', 'status', 'list', 'stats']);
+if (!GOV_CMDS.has(cmd)) usageError((String(cmd).startsWith('-') ? 'Unknown option: ' : 'Unknown subcommand: ') + cmd);
+const _govBadFlag = args.find((a) => String(a).startsWith('-'));
+if (_govBadFlag) usageError('Unknown option: ' + _govBadFlag);
+if (cmd === 'decide' && (!args[1] || !args.slice(2).join(' ').trim())) usageError('Missing topic or proposal.');
+if (cmd === 'status' && (!args[1] || args.length !== 2)) usageError('Usage: vant governance status <topic>');
+if ((cmd === 'list' || cmd === 'stats') && args.length !== 1) usageError('governance ' + cmd + ' takes no arguments');
+
+const governance = require('../lib/governance');
 
 async function main() {
     switch (cmd) {

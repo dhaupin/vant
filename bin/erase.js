@@ -47,10 +47,26 @@ function parseArgs(argv) {
         if (a === '-h' || a === '--help') { out.help = true; continue; }
         if (a === '--apply') { out.apply = true; continue; }
         if (a === '--json') { out.json = true; continue; }
-        if (a === '--file') { out.files.push(argv[++i]); continue; }
-        if (a === '--brain-root') { out.brainRoot = argv[++i]; continue; }
-        if (a.startsWith('--file=')) { out.files.push(a.slice(7)); continue; }
-        if (a.startsWith('--brain-root=')) { out.brainRoot = a.slice(13); continue; }
+        if (a === '--file' || a === '--brain-root') {
+            const v = argv[++i];
+            if (v === undefined || v === '' || String(v).startsWith('-')) {
+                throw Object.assign(new Error(a + ' needs a value'), { code: 'E_ERASE_USAGE' });
+            }
+            if (a === '--file') out.files.push(v); else out.brainRoot = v;
+            continue;
+        }
+        if (a.startsWith('--file=')) {
+            const v = a.slice(7);
+            if (!v) throw Object.assign(new Error('--file needs a value'), { code: 'E_ERASE_USAGE' });
+            out.files.push(v);
+            continue;
+        }
+        if (a.startsWith('--brain-root=')) {
+            const v = a.slice(13);
+            if (!v) throw Object.assign(new Error('--brain-root needs a value'), { code: 'E_ERASE_USAGE' });
+            out.brainRoot = v;
+            continue;
+        }
         if (a.startsWith('-')) throw Object.assign(new Error('unknown flag: ' + a), { code: 'E_ERASE_FLAG' });
         if (out.subject === null) { out.subject = a; continue; }
         throw Object.assign(new Error('unexpected argument: ' + a + ' (name one subject)'), { code: 'E_ERASE_ARG' });
@@ -133,8 +149,13 @@ if (require.main === module) {
     try {
         code = main(process.argv.slice(2));
     } catch (e) {
+        const usageErr = e && ['E_ERASE_FLAG', 'E_ERASE_ARG', 'E_ERASE_USAGE'].includes(e.code);
         process.stderr.write('erase: ' + (e.code ? '[' + e.code + '] ' : '') + e.message + '\n');
-        code = 1;
+        if (usageErr) {
+            process.stderr.write('Usage: vant erase <subject> --file <rel> [--file <rel>] [--apply] [--json] [--brain-root <dir>]\n');
+            process.stderr.write('Run `vant erase --help` for usage.\n');
+        }
+        code = usageErr ? 2 : 1;
     }
     process.exit(code);
 }

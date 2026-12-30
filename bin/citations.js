@@ -13,9 +13,11 @@
 
 // A token that starts with `-` is a FLAG, never a value (T1050):
 // `vant <verb> --typo` used to write garbage into a durable record.
-const _pos = require('../lib/cli-args').positionals;
+const { positionals: _pos, rejectUnknownFlags, refuseUsage } = require('../lib/cli-args');
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'list';
+const USAGE = 'Usage: vant citations <list|add <ref>|verify <ref>|search <query>|export>';
+const HINT = 'Run `vant citations --help` for usage.';
 
 if (subcmd === '-h' || subcmd === '--help') {
     console.log(`
@@ -33,9 +35,11 @@ Usage:
 
 async function run() {
     try {
+        rejectUnknownFlags(args, [], USAGE, HINT);
         const citations = require('../lib/citations');
         
         if (subcmd === 'list' || subcmd === 'ls' || subcmd === 'all') {
+            if (args.length > 1) refuseUsage('Unexpected argument: ' + args[1], 'Usage: vant citations list', HINT);
             const all = citations.getAll();
             console.log('Citations:');
             if (all.length === 0) {
@@ -45,10 +49,8 @@ async function run() {
             }
         } else if (subcmd === 'add' || subcmd === 'create' || subcmd === 'new') {
             const ref = _pos(args)[1];
-            if (!ref) {
-                console.error('Usage: vant citations add <ref>');
-                process.exit(2);
-            }
+            if (!ref) refuseUsage('Missing ref.', 'Usage: vant citations add <ref>', HINT);
+            if (args.length > 2) refuseUsage('Unexpected argument: ' + args[2], 'Usage: vant citations add <ref>', HINT);
             const src = citations.addSource(ref, '');
             if (!src) {
                 console.error('Could not record citation (lock busy or write denied).');
@@ -57,10 +59,8 @@ async function run() {
             console.log(`Added citation #${src.id} [Source: ${ref.substring(0, 7)}]`);
         } else if (subcmd === 'verify' || subcmd === 'check' || subcmd === 'validate') {
             const ref = _pos(args)[1];
-            if (!ref) {
-                console.error('Usage: vant citations verify <ref>');
-                process.exit(2);
-            }
+            if (!ref) refuseUsage('Missing ref.', 'Usage: vant citations verify <ref>', HINT);
+            if (args.length > 2) refuseUsage('Unexpected argument: ' + args[2], 'Usage: vant citations verify <ref>', HINT);
             const cited = citations.verify(ref);
             if (cited) {
                 console.log(`✓ Cited: [Source: ${ref.substring(0, 7)}]`);
@@ -91,13 +91,13 @@ async function run() {
                 console.log(`  #${s.id}  ${citations.formatCitation(s)}  (${s.timestamp || 'no timestamp'})`);
             }
         } else if (subcmd === 'export' || subcmd === 'dump') {
+            if (args.length > 1) refuseUsage('Unexpected argument: ' + args[1], 'Usage: vant citations export', HINT);
             // (pass 188) Wired to lib/citations.js: prints the citation file
             // (version + sources) as JSON. getAll() is already the gated read.
             const sources = citations.getAll();
             console.log(JSON.stringify({ version: '1.0', exported: new Date().toISOString(), count: sources.length, sources }, null, 2));
         } else {
-            console.log('Usage: vant citations <command>');
-            process.exit(2);
+            refuseUsage('Unknown citations command: ' + subcmd, USAGE, HINT);
         }
     } catch (e) {
         console.error('Error:', e.message);
