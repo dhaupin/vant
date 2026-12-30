@@ -61,7 +61,7 @@ the test wall, and their obligations apply to this repository, not to the consum
 | @humanfs/types | 0.15.0 | Apache-2.0 |
 | @humanwhocodes/module-importer | 1.0.1 | Apache-2.0 |
 | @humanwhocodes/retry | 0.4.3 | Apache-2.0 |
-| @isaacs/nonrecursive-glob-match | 1.1.0 | BlueOak-1.0.0 |
+| @isaacs/nonrecursive-glob-match | 1.1.14 | BlueOak-1.0.0 |
 | @jridgewell/gen-mapping | 0.3.13 | MIT |
 | @jridgewell/remapping | 2.3.5 | MIT |
 | @jridgewell/resolve-uri | 3.1.3 | MIT |
@@ -102,7 +102,7 @@ the test wall, and their obligations apply to this repository, not to the consum
 | ansi-styles | 6.2.3 | MIT |
 | balanced-match | 4.0.4 | MIT |
 | baseline-browser-mapping | 2.11.41 | Apache-2.0 |
-| brace-expansion | 5.1.2 | MIT |
+| brace-expansion | 5.1.6 | MIT |
 | browserslist | 4.29.6 | MIT |
 | cacheable | 2.5.0 | MIT |
 | caniuse-lite | 1.0.30001829 | CC-BY-4.0 |
@@ -162,7 +162,7 @@ the test wall, and their obligations apply to this repository, not to the consum
 | locate-path | 6.0.0 | MIT |
 | lru-cache | 5.1.1 | ISC |
 | memstruct | 1.0.0 | MIT |
-| minimatch | 11.0.10 | BlueOak-1.0.0 |
+| minimatch | 11.0.31 | BlueOak-1.0.0 |
 | mitt | 3.0.1 | MIT |
 | modern-tar | 0.8.7 | MIT |
 | monoforge | 1.2.1 | SEE LICENSE IN LICENSE (see the LICENSE file in the package) |
