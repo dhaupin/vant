@@ -254,10 +254,12 @@ Examples:
 
 // Main
 async function main() {
+    // The read gate stays ahead of the bare-help branch: a locked sandbox
+    // must refuse even when no subcommand was typed (the pinned posture).
+    _checkRead();
     if (!command) { help(); return; }
     if (!COMMAND_SPECS[command]) { help(); process.exit(2); }
     const opts = parseCommandArgs(command, args.slice(1));
-    _checkRead();
     switch (command) {
         case 'snapshot':
             await snapshot(opts);

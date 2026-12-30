@@ -105,10 +105,10 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canRead` | gate.check | `bin/load.js:45` | `function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'load-cli' }); }` |
 | `canRead` | gate.check | `bin/lock.js:47` | `function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'lock-cli' }); }` |
 | `canWrite` | gate.check | `bin/lock.js:48` | `function _checkWrite() { require('../lib/gate').requireCapability('canWrite', { scope: 'lock-cli' }); }` |
-| `canWrite` | gate.check | `bin/msg.js:55` | `require('../lib/gate').requireCapability('canWrite', { scope: 'msg-cli', operation: 'msg send' });` |
+| `canWrite` | gate.check | `bin/msg.js:64` | `require('../lib/gate').requireCapability('canWrite', { scope: 'msg-cli', operation: 'msg send' });` |
 | `canRead` | gate.check | `bin/node.js:52` | `function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'node-cli' }); }` |
 | `canWrite` | gate.check | `bin/node.js:53` | `function _checkWrite() { require('../lib/gate').requireCapability('canWrite', { scope: 'node-cli' }); }` |
-| `canWrite` | sandbox.method | `bin/org.js:110` | `console.log('  canWrite:', sandbox.canWrite(), ' canSpawn:', sandbox.canSpawn());` |
+| `canWrite` | sandbox.method | `bin/org.js:117` | `console.log('  canWrite:', sandbox.canWrite(), ' canSpawn:', sandbox.canSpawn());` |
 | `canWrite` | gate.check | `bin/s3.js:111` | `require('../lib/gate').requireCapability('canWrite', { scope: 's3-' + dir });` |
 | `canRead` | gate.check | `bin/setup.js:27` | `function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'setup-cli' }); }` |
 | `canWrite` | gate.check | `bin/setup.js:28` | `function _checkWrite() { require('../lib/gate').requireCapability('canWrite', { scope: 'setup-cli' }); }` |
