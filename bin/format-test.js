@@ -6,7 +6,10 @@
  */
 
 const _args = process.argv.slice(2);
-if (_args.includes('-h') || _args.includes('--help')) {
+const { rejectUnknownFlags, refuseUsage } = require('../lib/cli-args');
+const _usage = 'Usage: vant format-test';
+const _hint = 'Run `vant format-test --help` for usage.';
+if (_args.includes('-h') || _args.includes('--help') || _args[0] === 'help') {
     console.log(`
 Vant Format Test Suite - format.js checks
 
@@ -21,6 +24,8 @@ Options:
 `);
     process.exit(0);
 }
+rejectUnknownFlags(_args, [], _usage, _hint);
+if (_args.length > 0) refuseUsage('Unexpected argument: ' + _args[0], _usage, _hint);
 
 const fs = require('fs');
 const path = require('path');

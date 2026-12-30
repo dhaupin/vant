@@ -25,6 +25,54 @@ const promptArg = getArg('prompt');
 const islandArg = getArg('island');
 const listArg = args.includes('--list');
 const helpArg = args.includes('--help') || args.includes('-h');
+const ISLANDS_USAGE = 'Usage: vant islands-boot [--prompt <text>] [--island <name>] [--list] | --create <name> | --delete <name> | --enable <name> | --disable <name>';
+const ISLANDS_HINT = 'Run `vant islands-boot --help` for usage.';
+if (!helpArg) {
+    const valueFlags = new Set(['--prompt', '--island', '--create', '--delete', '--enable', '--disable']);
+    const boolFlags = new Set(['--list']);
+    let actions = 0;
+    for (let i = 0; i < args.length; i++) {
+        const a = String(args[i]);
+        if (boolFlags.has(a)) { actions++; continue; }
+        if (valueFlags.has(a)) {
+            const v = args[i + 1];
+            if (v === undefined || v === '' || String(v).startsWith('-')) {
+                console.error(a + ' needs a value');
+                console.error(ISLANDS_USAGE);
+                console.error(ISLANDS_HINT);
+                process.exit(2);
+            }
+            if (a !== '--prompt' && a !== '--island') actions++;
+            i++;
+            continue;
+        }
+        if (/^--(prompt|island)=/.test(a)) {
+            if (a.split('=').slice(1).join('=') === '') {
+                console.error(a.slice(0, a.indexOf('=')) + ' needs a value');
+                console.error(ISLANDS_USAGE);
+                console.error(ISLANDS_HINT);
+                process.exit(2);
+            }
+            continue;
+        }
+        if (a.startsWith('-')) {
+            console.error('Unknown option: ' + a);
+            console.error(ISLANDS_USAGE);
+            console.error(ISLANDS_HINT);
+            process.exit(2);
+        }
+        console.error('Unexpected argument: ' + a);
+        console.error(ISLANDS_USAGE);
+        console.error(ISLANDS_HINT);
+        process.exit(2);
+    }
+    if (actions > 1) {
+        console.error('Choose one islands-boot action (--list, --island, --create, --delete, --enable or --disable)');
+        console.error(ISLANDS_USAGE);
+        console.error(ISLANDS_HINT);
+        process.exit(2);
+    }
+}
 
 const islands = require('../lib/islands');
 const state = require("../lib/storage").get("state");
@@ -146,7 +194,7 @@ async function main() {
     if (process.argv.includes('--create')) {
         const idx = process.argv.indexOf('--create') + 1;
         const name = process.argv[idx];
-        if (!name) { console.error('[Islands] --create needs an island name'); process.exitCode = 1; return; }
+        if (!name) { console.error('[Islands] --create needs an island name'); console.error(ISLANDS_USAGE); console.error(ISLANDS_HINT); process.exitCode = 2; return; }
         const result = islands.createIsland(name, { type: 'static', triggers: [] });
         if (result.error) { console.error('[Islands] Not created:', result.error); process.exitCode = 1; return; }
         console.log('[Islands] Created:', result.name || name);
@@ -157,7 +205,7 @@ async function main() {
     if (process.argv.includes('--delete')) {
         const idx = process.argv.indexOf('--delete') + 1;
         const name = process.argv[idx];
-        if (!name) { console.error('[Islands] --delete needs an island name'); process.exitCode = 1; return; }
+        if (!name) { console.error('[Islands] --delete needs an island name'); console.error(ISLANDS_USAGE); console.error(ISLANDS_HINT); process.exitCode = 2; return; }
         const result = islands.deleteIsland(name);
         if (result.error) { console.error('[Islands] Not deleted:', result.error); process.exitCode = 1; return; }
         console.log('[Islands] Deleted:', result.name || name);
@@ -168,7 +216,7 @@ async function main() {
     if (process.argv.includes('--enable')) {
         const idx = process.argv.indexOf('--enable') + 1;
         const name = process.argv[idx];
-        if (!name) { console.error('[Islands] --enable needs an island name'); process.exitCode = 1; return; }
+        if (!name) { console.error('[Islands] --enable needs an island name'); console.error(ISLANDS_USAGE); console.error(ISLANDS_HINT); process.exitCode = 2; return; }
         const result = islands.enableIsland(name);
         if (result.error) { console.error('[Islands] Not enabled:', result.error); process.exitCode = 1; return; }
         console.log('[Islands] Enabled:', result.name || name);
@@ -179,7 +227,7 @@ async function main() {
     if (process.argv.includes('--disable')) {
         const idx = process.argv.indexOf('--disable') + 1;
         const name = process.argv[idx];
-        if (!name) { console.error('[Islands] --disable needs an island name'); process.exitCode = 1; return; }
+        if (!name) { console.error('[Islands] --disable needs an island name'); console.error(ISLANDS_USAGE); console.error(ISLANDS_HINT); process.exitCode = 2; return; }
         const result = islands.disableIsland(name);
         if (result.error) { console.error('[Islands] Not disabled:', result.error); process.exitCode = 1; return; }
         console.log('[Islands] Disabled:', result.name || name);

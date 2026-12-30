@@ -179,14 +179,16 @@ check('W1 watch rejects invalid intervals before starting the poll loop', () => 
     assert.strictEqual(help.code, 0, 'watch --help exited ' + help.code);
 });
 
-check('N1 run refuses unknown flags while keeping its no-verb positional behavior', () => {
+check('N1 run refuses unknown flags and extra positionals before booting', () => {
     const bad = runBin('run.js', ['--bogus']);
     assert.strictEqual(bad.code, 2, 'run --bogus exited ' + bad.code + ': ' + bad.out.slice(-160));
     const help = runBin('run.js', ['--bogus', '--help']);
     assert.strictEqual(help.code, 0, 'run --bogus --help exited ' + help.code);
     assert.ok(/Usage: vant run/.test(help.stdout), 'run --bogus --help printed no help');
     const word = runBin('run.js', ['frobnicate-xyz']);
-    assert.strictEqual(word.code, 0, 'run positional behavior changed (cli-refusal census exemption): exit ' + word.code);
+    assert.strictEqual(word.code, 2, 'run extra positional exited ' + word.code + ': ' + word.out.slice(-160));
+    assert.ok(/Unexpected argument: frobnicate-xyz/.test(word.out), 'run extra positional was not named');
+    assert.ok(/Usage: vant run/.test(word.out), 'run extra positional printed no usage next step');
 });
 
 check('S1 setup refuses unknown flags before opening the wizard', () => {

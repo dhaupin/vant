@@ -18,6 +18,9 @@ const currentBrain = () => {
 };
 
 const args = process.argv.slice(2);
+const { rejectUnknownFlags, refuseUsage } = require('../lib/cli-args');
+const CONFIG_USAGE = 'Usage: vant config <get <key> [--reveal]|set <key> <value>|list [env]|egress <allow|redact|block> [provider]>';
+const CONFIG_HINT = 'Run `vant config --help` for usage.';
 // (vant#599) `--reveal` is a FLAG, not a positional: the old parser read it as
 // a key/value and ignored it, so `vant config get mcp.apiKey --reveal` printed
 // exactly what the masked path prints and looked like a working reveal.
@@ -26,6 +29,8 @@ const rest = args.filter((a) => a !== '--reveal');
 const action = rest[0];
 const key = rest[1];
 const value = rest[2];
+rejectUnknownFlags(args, ['-h', '--help', '--reveal'], CONFIG_USAGE, CONFIG_HINT);
+if (REVEAL && action !== 'get') refuseUsage('--reveal is only valid with get.', 'Usage: vant config get <key> [--reveal]', CONFIG_HINT);
 
 /**
  * (vant#599) The ONLY path that prints a secret in plain text. It needs an
@@ -52,10 +57,8 @@ async function confirmReveal(k) {
 async function main() {
     switch (action) {
         case 'get':
-            if (!key) {
-                console.log('Usage: vant config get <key>');
-                process.exit(2);
-            }
+            if (!key) refuseUsage('Missing key.', 'Usage: vant config get <key> [--reveal]', CONFIG_HINT);
+            if (rest.length > 2) refuseUsage('Unexpected argument: ' + rest[2], 'Usage: vant config get <key> [--reveal]', CONFIG_HINT);
             // (pass 95) Consult the current brain's persisted config too —
             // `vant config set` writes there (setConfig); a fresh CLI process
             // has no runtime flags, so get() without the brain option always
@@ -98,10 +101,8 @@ async function main() {
             break;
 
         case 'set':
-            if (!key || !value) {
-                console.log('Usage: vant config set <key> <value>');
-                process.exit(2);
-            }
+            if (!key || !value) refuseUsage('Missing key or value.', 'Usage: vant config set <key> <value>', CONFIG_HINT);
+            if (rest.length > 3) refuseUsage('Unexpected argument: ' + rest[3], 'Usage: vant config set <key> <value>', CONFIG_HINT);
             // (pass 95) config.set was setFlag — an in-process Map that died
             // with this very process while the CLI printed success. setConfig
             // persists into the current brain's config.json.
@@ -119,6 +120,9 @@ async function main() {
 
         case 'list':
         case 'ls':
+            if (rest.length > 2 || (rest.length === 2 && rest[1] !== 'env')) {
+                refuseUsage(rest.length > 2 ? 'Unexpected argument: ' + rest[2] : 'Unknown list argument: ' + rest[1], 'Usage: vant config list [env]', CONFIG_HINT);
+            }
             const all = config.getAll();
             // (round-2 audit) Mask secret-valued keys (github.token,
             // mcp.apiKey, server.key …) before printing. `config list` used
@@ -179,9 +183,9 @@ async function main() {
                     if (!choice) process.exit(2);
                     break;
                 }
+                if (rest.length > 3) refuseUsage('Unexpected argument: ' + rest[3], 'Usage: vant config egress <allow|redact|block> [provider]', CONFIG_HINT);
                 if (!egress.MODES.includes(choice)) {
-                    console.error('vant config egress: unknown mode ' + choice + ' (expected one of ' + egress.MODES.join(', ') + ')');
-                    process.exit(2);
+                    refuseUsage('vant config egress: unknown mode ' + choice + ' (expected one of ' + egress.MODES.join(', ') + ')', 'Usage: vant config egress <allow|redact|block> [provider]', CONFIG_HINT);
                 }
                 const egressKey = provider ? 'egress.' + provider : 'egress.mode';
                 const egressRes = config.setConfig(egressKey, choice);
@@ -205,7 +209,10 @@ async function main() {
             console.log('  --reveal prints a secret key in plain text; it needs an interactive terminal.');
             // An unknown subcommand is a USAGE error, not a successful help
             // print: `vant config typo && next-step` must not proceed.
-            if (args[0] && !/^(-h|--help|help)$/.test(args[0])) process.exit(2);
+            if (args[0] && !/^(-h|--help|help)$/.test(args[0])) {
+                console.error(CONFIG_HINT);
+                process.exit(2);
+            }
     }
 }
 

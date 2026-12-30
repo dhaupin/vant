@@ -69,6 +69,25 @@ function positionalArgs(rest, allowedFlags = []) {
     return out;
 }
 
+// Validate the whole argv BEFORE loading lib/term or the forum singleton:
+// a refused invocation must not hydrate the brain/storage or touch the WAL.
+const FORUM_ACTIONS = new Set(['list', 'ls', 'post', 'view', 'message', 'decisions', 'links']);
+if (!FORUM_ACTIONS.has(action)) {
+    usageError((String(action).startsWith('-') ? 'Unknown option: ' : 'Unknown subcommand: ') + action);
+}
+const forumRest = args.slice(1);
+const forumAllowed = (action === 'decisions' || action === 'links') ? new Set(['--json']) : new Set();
+for (const token of forumRest) {
+    const name = String(token).includes('=') ? String(token).slice(0, String(token).indexOf('=')) : String(token);
+    if (name.startsWith('-') && !forumAllowed.has(name)) usageError('Unknown option: ' + token);
+}
+const forumPos = forumRest.filter((a) => !String(a).startsWith('-'));
+if ((action === 'list' || action === 'ls' || action === 'links') && forumPos.length > 0) usageError('forum ' + action + ' takes no arguments');
+if (action === 'view' && forumPos.length !== 1) usageError('Usage: vant forum view <barcode>');
+if (action === 'decisions' && forumPos.length !== 1) usageError('Usage: vant forum decisions <barcode>');
+if (action === 'post' && !forumPos[0]) usageError('Usage: vant forum post <title> [body]');
+if (action === 'message' && (!forumPos[0] || forumPos.length < 2)) usageError('Usage: vant forum message <agent> <text>');
+
 // (#604) publication titles and authors are agent-authored.
 const term = require('../lib/term');
 

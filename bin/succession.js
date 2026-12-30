@@ -33,6 +33,9 @@ function _checkWrite() {
 
 // -h/--help and `help` route to the full help screen below.
 const args = process.argv.slice(2);
+const { rejectUnknownFlags, refuseUsage } = require('../lib/cli-args');
+const SUCC_USAGE = 'Usage: vant succession [status|trust <high|medium|low|none>|log [to] [label]|help]';
+const SUCC_HINT = 'Run `vant succession --help` for usage.';
 // bin/succession.js - CLI for brain succession
 
 const path = require('path')
@@ -42,7 +45,28 @@ const { execSync } = require('child_process')
 const succession = require('../lib/succession')
 
 const cmd = args[0];
+if (cmd && String(cmd).startsWith('-') && cmd !== '-h' && cmd !== '--help') {
+  refuseUsage('Unknown option: ' + cmd, SUCC_USAGE, SUCC_HINT);
+}
+if (cmd && cmd.length > 20) {
+  refuseUsage('Unknown command: ' + cmd, SUCC_USAGE, SUCC_HINT);
+}
 if (cmd) vaf.check(cmd, {type: "string", name: "cmd", maxLength: 20});
+const _wantsHelp = cmd === 'help' || cmd === '-h' || cmd === '--help' || args.includes('-h') || args.includes('--help');
+if (!_wantsHelp) {
+  rejectUnknownFlags(args, [], SUCC_USAGE, SUCC_HINT);
+  if (cmd === 'trust') {
+    const pos = _pos(args);
+    if (!pos[1]) refuseUsage('Missing trust level.', 'Usage: vant succession trust <level>', SUCC_HINT);
+    if (pos.length > 2) refuseUsage('Unexpected argument: ' + pos[2], 'Usage: vant succession trust <level>', SUCC_HINT);
+    if (!['high', 'medium', 'low', 'none'].includes(pos[1])) {
+      refuseUsage('Invalid trust level: ' + pos[1] + ' (use high, medium, low or none)', 'Usage: vant succession trust <level>', SUCC_HINT);
+    }
+  }
+  if ((cmd === 'status' || !cmd) && args.length > 0) {
+    refuseUsage('Unexpected argument: ' + args[0], 'Usage: vant succession status', SUCC_HINT);
+  }
+}
 
 function getGitCommit() {
   try {
@@ -89,15 +113,26 @@ function printStatus() {
   console.log(`Active: ${ledger?.active || 'unknown'}`)
 }
 
-if (cmd === 'status' || !cmd) {
+if (_wantsHelp) {
+  console.log(`
+Vant Succession - Brain version and trust management
+
+Commands:
+  vant succession status           Show current succession state
+  vant succession trust <level>    Set trust level (high|medium|low|none)
+  vant succession log [to] [label] Log a succession event
+  vant succession help             Show this help
+
+Trust Levels:
+  high   - Trust previous brain fully, inherit all memories
+  medium - Trust but verify, cherry-pick key learnings (default)
+  low    - Treat previous brain as reference only
+  none   - Ignore previous brain completely
+`)
+} else if (cmd === 'status' || !cmd) {
   printStatus()
 } else if (cmd === 'trust') {
   const level = _pos(args)[1]
-  if (!level) {
-    console.log('Usage: vant succession trust <level>')
-    console.log('Levels: high, medium, low, none')
-    process.exit(2)
-  }
   try {
     const result = succession.setTrustLevel(level)
     console.log(`Trust level set to: ${result.level}`)
@@ -152,23 +187,7 @@ if (cmd === 'status' || !cmd) {
   const ledger = succession.logSuccession(to, label)
   console.log(`Logged succession: ${label}`)
   console.log(`Active: ${ledger.active}`)
-} else if (cmd === 'help' || cmd === '-h' || cmd === '--help') {
-  console.log(`
-Vant Succession - Brain version and trust management
-
-Commands:
-  vant succession status           Show current succession state
-  vant succession trust <level>    Set trust level (high|medium|low|none)
-  vant succession log [to] [label] Log a succession event
-  vant succession help             Show this help
-
-Trust Levels:
-  high   - Trust previous brain fully, inherit all memories
-  medium - Trust but verify, cherry-pick key learnings (default)
-  low    - Treat previous brain as reference only
-  none   - Ignore previous brain completely
-`)
 } else {
   console.error('Unknown command. Use: vant succession help')   // (T1031)
-  process.exit(1)
+  process.exit(2)
 }

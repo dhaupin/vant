@@ -67,15 +67,28 @@ function signals(rest) {
     for (let i = 0; i < rest.length; i++) {
         const a = rest[i];
         if (a === '--json') { json = true; continue; }
-        if (a === '--limit') { limit = parseInt(rest[++i], 10); continue; }
+        if (a === '--limit' || a === '--code') {
+            const v = rest[++i];
+            if (v === undefined || v === '' || String(v).startsWith('-')) {
+                console.error('vant security signals: ' + a + ' needs a value');
+                console.error('Usage: vant security signals [--json] [--limit N] [--code CODE]');
+                console.error('Run `vant security --help` for usage.');
+                process.exit(2);
+            }
+            if (a === '--limit') limit = parseInt(v, 10); else code = v;
+            continue;
+        }
         if (a.startsWith('--limit=')) { limit = parseInt(a.slice('--limit='.length), 10); continue; }
-        if (a === '--code') { code = rest[++i]; continue; }
-        if (a.startsWith('--code=')) { code = a.slice('--code='.length); continue; }
+        if (a.startsWith('--code=')) { code = a.slice('--code='.length); if (!code) { console.error('vant security signals: --code needs a value'); console.error('Usage: vant security signals [--json] [--limit N] [--code CODE]'); console.error('Run `vant security --help` for usage.'); process.exit(2); } continue; }
         console.error('vant security signals: unknown argument "' + a + '" (use [--json] [--limit N] [--code CODE])');
+        console.error('Usage: vant security signals [--json] [--limit N] [--code CODE]');
+        console.error('Run `vant security --help` for usage.');
         process.exit(2);
     }
     if (!Number.isInteger(limit) || limit < 1) {
         console.error('vant security signals: --limit needs a positive integer');
+        console.error('Usage: vant security signals [--json] [--limit N] [--code CODE]');
+        console.error('Run `vant security --help` for usage.');
         process.exit(2);
     }
 

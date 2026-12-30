@@ -11,48 +11,50 @@
  *   vant mcp -S|--server [-p|--port <port>]
  */
 
-// lib/mcp and lib/format are required after the --help exit below: loading
-// lib/mcp builds the whole tool registry (99 modules), which -h never uses.
-const { spawn } = require('child_process');
-const fs = require('fs');
-const path = require('path');
-
 // Parse args
 const args = process.argv.slice(2);
 let mode = 'server';
-let port = parseInt(process.env.VANT_MCP_PORT || '3457');
-let help = false;
+let port = parseInt(process.env.VANT_MCP_PORT || '3457', 10);
+let portFromArg = false;
+
+const USAGE = 'Usage: vant mcp [-h|--help] [-s|--stdio] [-S|--server] [-p|--port <port>]';
+
+function usageRefusal(message) {
+    console.error('vant mcp: ' + message);
+    console.error(USAGE);
+    process.exit(2);
+}
 
 // (usability pass) parseInt swallows a typo: `--port banana` used to bind the
 // DEFAULT port with no error, so the operator thought the door had moved and
 // then debugged a client pointed at a port nothing was listening on. A bad
 // value is a usage error (exit 2) that names the flag and the value.
 function _parsePort(flag, raw, envName) {
-    const n = Number(raw);
+    if (raw === undefined || raw === null || String(raw).trim() === '') {
+        const how = envName
+            ? `vant mcp: ${envName}=${JSON.stringify(raw)} is not a port (0-65535)`
+            : `vant mcp: ${flag} needs a port number 0-65535 (got no value)`;
+        console.error(how);
+        console.error(USAGE);
+        process.exit(2);
+    }
+    const text = String(raw).trim();
+    const n = Number(text);
     // (leftovers) 0 is legal: it means "bind an ephemeral port", which the smoke
     // batch and the habitat-token e2e both use. Rejecting it was a usage error
     // where the caller asked for the standard test idiom.
-    if (!Number.isInteger(n) || n < 0 || n > 65535) {
+    if (!/^[0-9]+$/.test(text) || !Number.isInteger(n) || n < 0 || n > 65535) {
         const how = envName
             ? `vant mcp: ${envName}=${JSON.stringify(raw)} is not a port (0-65535)`
-            : `vant mcp: ${flag} needs a port number 0-65535 (got ${raw === undefined ? 'no value' : JSON.stringify(raw)})`;
+            : `vant mcp: ${flag} needs a port number 0-65535 (got ${JSON.stringify(raw)})`;
         console.error(how);
+        console.error(USAGE);
         process.exit(2);
     }
     return n;
 }
-if (process.env.VANT_MCP_PORT !== undefined && process.env.VANT_MCP_PORT !== '') {
-    port = _parsePort('-p/--port', process.env.VANT_MCP_PORT, 'VANT_MCP_PORT');
-}
 
-for (let i = 0; i < args.length; i++) {
-    if (args[i] === '-h' || args[i] === '--help') help = true;
-    else if (args[i] === '-s' || args[i] === '--stdio') mode = 'stdio';
-    else if (args[i] === '-S' || args[i] === '--server') mode = 'server';
-    else if (args[i] === '-p' || args[i] === '--port') port = _parsePort('-p/--port', args[++i]);
-}
-
-if (help) {
+function printHelp() {
     console.log(`
 Vant MCP Server
 
@@ -61,9 +63,17 @@ Usage:
 
 Options:
   -h, --help     Show this help
-  -s, --stdio    Read one JSON or YAML request from stdin, write one response, exit
+  -s, --stdio    Read one JSON or YAML request from stdin (one-shot) or speak MCP stdio (initialize, tools/list, tools/call)
   -S, --server   Run as HTTP server (default)
   -p, --port     Port for server mode (default: 3457)
+
+Stdio protocol:
+  -s/--stdio accepts either:
+    1. the legacy one-shot JSON or YAML request (method = exposed tool name), or
+    2. a standard MCP stdio client: newline-delimited JSON-RPC 2.0 with
+       initialize, notifications/initialized, tools/list and tools/call.
+  A Claude Code-style .mcp.json entry looks like:
+    {"mcpServers":{"vant":{"command":"node","args":["bin/mcp.js","--stdio"],"env":{"VANT_TOOL_TIER":"extended"}}}}
 
 Environment:
   VANT_MCP_PORT            Port (default: 3457)
@@ -106,25 +116,49 @@ Related:
   vant headless   Boot the combined pod (MCP door plus health-only REST)
   Docs:           docs/runtime/mcp.md
 `);
+}
+
+// Help wins over every other argument, including a bad env port.
+if (args.includes('-h') || args.includes('--help') || args[0] === 'help') {
+    printHelp();
     process.exit(0);
+}
+
+for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === '-s' || a === '--stdio') mode = 'stdio';
+    else if (a === '-S' || a === '--server') mode = 'server';
+    else if (a === '-p' || a === '--port') {
+        const raw = args[++i];
+        port = _parsePort('-p/--port', raw);
+        portFromArg = true;
+    } else if (String(a).startsWith('--port=')) {
+        port = _parsePort('--port', String(a).slice('--port='.length));
+        portFromArg = true;
+    } else if (String(a).startsWith('-')) {
+        usageRefusal('Unknown option: ' + a);
+    } else {
+        usageRefusal('Unexpected argument: ' + a);
+    }
+}
+
+if (!portFromArg && process.env.VANT_MCP_PORT !== undefined && process.env.VANT_MCP_PORT !== '') {
+    port = _parsePort('-p/--port', process.env.VANT_MCP_PORT, 'VANT_MCP_PORT');
 }
 
 // A door on a throwaway brain has a throwaway identity: refuse unless the
 // caller is a test harness (VANT_ALLOW_SCRATCH_BRAIN) or opts out explicitly.
-try {
-    require('../lib/brain').assertServiceBrain('the MCP door');
-} catch (e) {
-    if (e && e.code === 'E_BRAIN_SCRATCH') {
-        console.error(e.message);
-        process.exit(3);
+function assertDoorBrain() {
+    try {
+        require('../lib/brain').assertServiceBrain('the MCP door');
+    } catch (e) {
+        if (e && e.code === 'E_BRAIN_SCRATCH') {
+            console.error(e.message);
+            process.exit(3);
+        }
+        throw e;
     }
-    throw e;
 }
-
-const mcp = require('../lib/mcp');
-const errors = require('../lib/error');
-const format = require('../lib/format');
-const toolPayload = require('../lib/tool-payload');
 
 /**
  * (vant#633) The stdio lane read its request with `JSON.parse`, so it inherited
@@ -134,35 +168,131 @@ const toolPayload = require('../lib/tool-payload');
  * duplicate keys, depth, per-string caps). A YAML body goes through
  * format.parse instead; the duplicate-key text gate is JSON-only.
  */
-function parseRequest(text) {
-    const first = String(text || '').trimStart()[0];
-    if (first === '{' || first === '[') {
-        return toolPayload.parse(text, { where: 'the MCP stdio request' });
-    }
-    const parsed = format.parse(text, { validate: false });
-    return parsed.data || JSON.parse(text);
+function makeRequestParser(toolPayload, format) {
+    return function parseRequest(text) {
+        const first = String(text || '').trimStart()[0];
+        if (first === '{' || first === '[') {
+            return toolPayload.parse(text, { where: 'the MCP stdio request' });
+        }
+        const parsed = format.parse(text, { validate: false });
+        return parsed.data || JSON.parse(text);
+    };
 }
 
 if (mode === 'stdio') {
-    // STDIO mode - read JSON/YAML from stdin, write to stdout.
-    // Stdout is the JSON-RPC wire: keep the one raw writer for responses and
-    // route every other stdout write (handler console.log, library banners)
-    // to stderr so a chatty tool cannot corrupt the client's framing.
+    // STDIO mode. Stdout is the JSON-RPC wire: keep the one raw writer for
+    // responses and route every other stdout write (handler console.log,
+    // library banners from the tool registry load) to stderr so a chatty tool
+    // or module cannot corrupt the client's framing. The hijack is installed
+    // BEFORE lib/mcp is required for that reason.
     const rawStdoutWrite = process.stdout.write.bind(process.stdout);
-    process.stdout.write = function (...args) { return process.stderr.write(...args); };
+    process.stdout.write = function (...writeArgs) { return process.stderr.write(...writeArgs); };
     const reply = (obj) => rawStdoutWrite(JSON.stringify(obj) + '\n');
-    let buffer = '';
-    process.stdin.setEncoding('utf8');
-    process.stdin.on('data', chunk => buffer += chunk);
-    process.stdin.on('end', async () => {
-        // Hoisted so the error reply below can echo it: JSON-RPC 2.0 says
-        // the error response carries the request's id whenever it could be
-        // read (null only for parse errors / invalid requests).
+
+    assertDoorBrain();
+    const mcp = require('../lib/mcp');
+    const errors = require('../lib/error');
+    const format = require('../lib/format');
+    const toolPayload = require('../lib/tool-payload');
+    const parseRequest = makeRequestParser(toolPayload, format);
+    const VERSION = String(require('../package.json').version);
+    const SUPPORTED_PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05', '2024-10-07'];
+    const DEFAULT_PROTOCOL = SUPPORTED_PROTOCOLS[0];
+    const SERVER_INSTRUCTIONS = [
+        'Vant is a memory-first agent OS exposed through MCP tools.',
+        'Call tools/list to see the tools exposed by this server.',
+        'The default core tier exposes read/list/status tools such as brain_list and brain_read.',
+        'Write/search tools (brain_write, vant_search) need the extended tier; shell exec (vant_shell_exec) needs admin tier, an operator rule allowing shell execution, and a sudo exec grant.',
+        'Use tools/call with {name, arguments}; returned refusals set isError=true and carry a JSON body with error, code/reason, and the tool name.'
+    ].join(' ');
+
+    // Wrap an execute() result in the MCP tools/call result shape. The text
+    // block is pretty JSON so a model can read or parse the same payload.
+    function mcpToolResult(result) {
+        const isObject = result !== null && typeof result === 'object';
+        const text = typeof result === 'string'
+            ? result
+            : JSON.stringify(result === undefined ? null : result, null, 2);
+        const out = { content: [{ type: 'text', text }] };
+        if (isObject && result.isError === true) out.isError = true;
+        return out;
+    }
+
+    function rpcError(id, code, message, extra) {
+        const error = { code, message, isError: true };
+        if (extra && typeof extra === 'object') Object.assign(error, extra);
+        reply({ jsonrpc: '2.0', error, id: id === undefined ? null : id });
+    }
+
+    async function handleInitialize(params, id) {
+        const requested = params && typeof params.protocolVersion === 'string' ? params.protocolVersion : '';
+        const protocolVersion = SUPPORTED_PROTOCOLS.includes(requested) ? requested : DEFAULT_PROTOCOL;
+        reply({
+            jsonrpc: '2.0',
+            result: {
+                protocolVersion,
+                capabilities: { tools: { listChanged: false } },
+                serverInfo: { name: 'vant', version: VERSION },
+                instructions: SERVER_INSTRUCTIONS
+            },
+            id: id === undefined ? null : id
+        });
+    }
+
+    async function handleToolsList(id) {
+        reply({ jsonrpc: '2.0', result: { tools: mcp.listTools({ door: true }) }, id: id === undefined ? null : id });
+    }
+
+    async function handleToolsCall(params, id) {
+        if (!params || typeof params !== 'object' || Array.isArray(params)) {
+            rpcError(id, -32602, 'Invalid params: tools/call params must be an object with a string name and an object arguments field');
+            return;
+        }
+        if (typeof params.name !== 'string' || !params.name.trim()) {
+            rpcError(id, -32602, 'Invalid params: tools/call requires a non-empty string name');
+            return;
+        }
+        if (params.arguments !== undefined && (params.arguments === null || typeof params.arguments !== 'object' || Array.isArray(params.arguments))) {
+            rpcError(id, -32602, 'Invalid params: tools/call arguments must be a JSON object when present');
+            return;
+        }
+        const toolName = params.name;
+        const toolArgs = params.arguments === undefined ? {} : params.arguments;
+        if (typeof mcp.isToolExposed === 'function' && !mcp.isToolExposed(toolName)) {
+            reply({
+                jsonrpc: '2.0',
+                result: mcpToolResult({ error: 'not found', tool: toolName, isError: true }),
+                id: id === undefined ? null : id
+            });
+            return;
+        }
+        let result;
+        try {
+            result = await mcp.execute(toolName, toolArgs);
+        } catch (e) {
+            const status = errors.httpStatusFor(e);
+            const code = e && typeof e.code === 'string' ? e.code : null;
+            const message = status >= 400 && status < 500
+                ? errors.doorMessageFor(code, status)
+                : 'Internal error';
+            result = {
+                error: message,
+                ...(code ? { code } : {}),
+                ...(status >= 400 && status < 500 ? { status } : {}),
+                isError: true
+            };
+        }
+        reply({ jsonrpc: '2.0', result: mcpToolResult(result), id: id === undefined ? null : id });
+    }
+
+    // Shared by the legacy direct-tool dispatch and the one-shot path. Every
+    // request is handled sequentially so a client's initialize -> list -> call
+    // ordering is preserved and two writes never race in one stdio session.
+    async function handleRequest(text) {
+        let request;
         let id;
         try {
-            // Use format.js for flexible parsing (yaml/json); a JSON body is
-            // graded by the tool-payload text gate first (#633).
-            const request = parseRequest(buffer);
+            request = parseRequest(text);
             if (!request || typeof request !== 'object' || Array.isArray(request)) {
                 reply({
                     jsonrpc: '2.0',
@@ -171,7 +301,7 @@ if (mode === 'stdio') {
                 });
                 return;
             }
-            const { method, params = {} } = request;
+            const method = request.method;
             id = request.id;
             const idOut = id === undefined ? null : id;
             if (typeof method !== 'string' || !method.trim()) {
@@ -183,9 +313,35 @@ if (mode === 'stdio') {
                 return;
             }
 
+            const params = request.params === undefined ? {} : request.params;
+
+            // Standard MCP stdio methods. Notifications get no response per
+            // JSON-RPC 2.0 / MCP; incoming requests without an id on legacy
+            // direct tool calls still answer with id=null to keep the old
+            // one-shot contract.
+            if (String(method).startsWith('notifications/')) {
+                return;
+            }
+            if (method === 'initialize') {
+                await handleInitialize(params, id);
+                return;
+            }
+            if (method === 'ping') {
+                reply({ jsonrpc: '2.0', result: {}, id: idOut });
+                return;
+            }
+            if (method === 'tools/list') {
+                await handleToolsList(id);
+                return;
+            }
+            if (method === 'tools/call') {
+                await handleToolsCall(params, id);
+                return;
+            }
+
+            // Legacy direct tool-name dispatch: `method` is an exposed tool
+            // name. Preserve the existing shapes the HTTP/stdio pins check.
             const tools = mcp.methods;
-            // Method names in tools map have prefixes (brain_, context_, etc.)
-            // Don't strip prefixes - use method name as-is
             if (!tools.has(method)) {
                 // (round 116) the unknown-method refusal carries isError: true like every
                 // other returned refusal (round 115). The JSON-RPC error shape stays:
@@ -215,7 +371,7 @@ if (mode === 'stdio') {
         } catch (e) {
             // (round 116) A refused payload is a JSON-RPC parse error (-32700),
             // the same answer the HTTP door gives; the typed code rides `reason`.
-            const idOut = id === undefined ? null : id;
+            const idOut = (request && request.id !== undefined) ? request.id : null;
             const refusal = e && typeof e.code === 'string' && e.code.indexOf('E_TOOL_PAYLOAD_') === 0;
             if (refusal) {
                 reply({ jsonrpc: '2.0', error: { code: -32700, message: e.message, reason: e.code, isError: true }, id: idOut });
@@ -243,9 +399,54 @@ if (mode === 'stdio') {
             }
             reply({ jsonrpc: '2.0', error: { code: -32603, message: 'Internal error' }, id: idOut });
         }
+    }
+
+    // Stream newline-delimited JSON-RPC requests (the real MCP stdio framing)
+    // while keeping the legacy one-shot YAML/JSON path: when the first
+    // non-whitespace byte is not `{` or `[`, accumulate until stdin ends and
+    // parse once (YAML or a JSON scalar), exactly as the one-shot lane did.
+    let buffer = '';
+    let jsonLines = null;
+    let queue = Promise.resolve();
+    function enqueue(text) {
+        queue = queue.then(() => handleRequest(text)).catch(() => { /* handleRequest owns replies */ });
+    }
+    function drainJsonLines() {
+        let idx;
+        while ((idx = buffer.indexOf('\n')) !== -1) {
+            const line = buffer.slice(0, idx).replace(/\r$/, '');
+            buffer = buffer.slice(idx + 1);
+            if (line.trim()) enqueue(line);
+        }
+    }
+    process.stdin.setEncoding('utf8');
+    process.stdin.on('data', (chunk) => {
+        buffer += chunk;
+        if (jsonLines === null) {
+            const trimmed = buffer.trimStart();
+            if (!trimmed) return;
+            jsonLines = trimmed[0] === '{' || trimmed[0] === '[';
+        }
+        if (jsonLines) drainJsonLines();
+    });
+    process.stdin.on('end', () => {
+        if (jsonLines === null) {
+            const trimmed = buffer.trimStart();
+            jsonLines = trimmed[0] === '{' || trimmed[0] === '[';
+        }
+        if (jsonLines) {
+            for (const line of buffer.replace(/\r/g, '').split('\n')) {
+                if (line.trim()) enqueue(line);
+            }
+        } else if (buffer.trim()) {
+            enqueue(buffer);
+        }
+        buffer = '';
     });
 } else {
     // Server mode - pass port to mcp.start()
+    assertDoorBrain();
+    const mcp = require('../lib/mcp');
     // (leftovers) `-p 0` is the ephemeral-port idiom (the smoke batch and the
     // habitat-token e2e both bind one), so 0 must reach mcp.start() rather
     // than being read as "no port".

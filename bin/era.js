@@ -14,8 +14,11 @@
  * Exit codes: 0 ok · 1 typed lib error · 2 usage.
  */
 
+const { rejectUnknownFlags, refuseUsage } = require('../lib/cli-args');
 const args = process.argv.slice(2);
 const cmd = args[0];
+const USAGE = 'Usage: vant era <start <intent>|current [--json]|close [--next "<sentence>"] [--json]|list [--json]|verify <id-prefix>>';
+const HINT = 'Run `vant era --help` for usage.';
 
 if (cmd === '-h' || cmd === '--help') {
     console.log(`
@@ -34,6 +37,33 @@ era automatically — no era open means everything stays a no-op.
 `);
     process.exit(0);
 }
+
+rejectUnknownFlags(args, ['-h', '--help', '--json', '--next'], USAGE, HINT);
+for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--next') {
+        const v = args[++i];
+        if (v === undefined || String(v).startsWith('-')) refuseUsage('--next needs a sentence.', USAGE, HINT);
+    } else if (String(args[i]).startsWith('--next=')) {
+        refuseUsage('Use --next "<sentence>" (space form).', USAGE, HINT);
+    }
+}
+const ERA_CMDS = new Set(['start', 'current', 'close', 'list', 'verify']);
+const _eraCmd = cmd || 'current';
+if (!ERA_CMDS.has(_eraCmd)) refuseUsage('Unknown era verb: ' + cmd, USAGE, HINT);
+const _eraRaw = args.slice(1);
+const _eraPos = [];
+for (let i = 0; i < _eraRaw.length; i++) {
+    const a = String(_eraRaw[i]);
+    if (a === '--next') { i++; continue; }
+    if (a === '--json') continue;
+    if (a.startsWith('-')) refuseUsage('Unknown option: ' + a, USAGE, HINT);
+    _eraPos.push(a);
+}
+if (_eraCmd === 'current' && _eraPos.length > 0) refuseUsage('Unexpected argument: ' + _eraPos[0], 'Usage: vant era current [--json]', HINT);
+if (_eraCmd === 'list' && _eraPos.length > 0) refuseUsage('Unexpected argument: ' + _eraPos[0], 'Usage: vant era list [--json]', HINT);
+if (_eraCmd === 'close' && _eraPos.length > 0) refuseUsage('Unexpected argument: ' + _eraPos[0], 'Usage: vant era close [--next "<sentence>"] [--json]', HINT);
+if (_eraCmd === 'start' && _eraPos.length === 0) refuseUsage('Missing intent.', 'Usage: vant era start <intent>', HINT);
+if (_eraCmd === 'verify' && _eraPos.length === 0) refuseUsage('Missing id prefix.', 'Usage: vant era verify <id-prefix>', HINT);
 
 const era = require('../lib/era');
 
@@ -83,8 +113,9 @@ async function run() {
             break;
         }
         case 'start': {
+            if (args.includes('--next')) refuseUsage('--next is only valid with close.', 'Usage: vant era start <intent>', HINT);
             const intent = args.slice(1).filter(a => !a.startsWith('-')).join(' ');
-            if (!intent) { console.error('Usage: vant era start <intent>'); process.exit(2); }
+            if (!intent) refuseUsage('Missing intent.', 'Usage: vant era start <intent>', HINT);
             const r = await era.start(intent);
             if (!r.ok) {
                 console.error('era: ' + (r.error || 'failed'));
@@ -103,6 +134,8 @@ async function run() {
         case 'close': {
             const nextIdx = args.indexOf('--next');
             const next = nextIdx !== -1 && args[nextIdx + 1] ? args[nextIdx + 1] : undefined;
+            const extras = args.slice(1).filter((a, i, arr) => a !== '--next' && a !== '--json' && !(i > 0 && arr[i - 1] === '--next'));
+            if (extras.length > 0) refuseUsage('Unexpected argument: ' + extras[0], 'Usage: vant era close [--next "<sentence>"] [--json]', HINT);
             const r = await era.close({ next });
             if (!r.ok) { console.error('era: ' + (r.error || 'failed')); process.exit(1); }
             if (wantJson) console.log(JSON.stringify(r, null, 2));
@@ -118,6 +151,7 @@ async function run() {
             break;
         }
         case 'list': {
+            if (args.slice(1).some((a) => a !== '--json')) refuseUsage('Unexpected option for list (only --json is valid).', 'Usage: vant era list [--json]', HINT);
             const rows = era.list();
             if (wantJson) console.log(JSON.stringify(rows, null, 2));
             else if (rows.length === 0) console.log('No archived eras yet.');
@@ -131,8 +165,9 @@ async function run() {
             break;
         }
         case 'verify': {
+            if (args.includes('--next')) refuseUsage('--next is only valid with close.', 'Usage: vant era verify <id-prefix>', HINT);
             const id = args.slice(1).filter(a => !a.startsWith('-')).join(' ').trim();
-            if (!id) { console.error('Usage: vant era verify <id-prefix>'); process.exit(2); }
+            if (!id) refuseUsage('Missing id prefix.', 'Usage: vant era verify <id-prefix>', HINT);
             const r = era.verify(id);
             if (!r.ok) { console.error('era: ' + (r.error || 'failed')); process.exit(2); }
             if (wantJson) console.log(JSON.stringify(r, null, 2));
@@ -141,8 +176,7 @@ async function run() {
             break;
         }
         default:
-            console.error('Unknown era verb: ' + cmd + ' (try: start | current | close | list | verify)');
-            process.exit(2);
+            refuseUsage('Unknown era verb: ' + cmd + ' (try: start | current | close | list | verify)', USAGE, HINT);
     }
 }
 

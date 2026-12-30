@@ -16,6 +16,16 @@ const path = require('path');
 const resolution = require('../lib/resolution');
 
 const cmd = args[0];
+if (cmd && String(cmd).startsWith('-') && cmd !== '-h' && cmd !== '--help') {
+    console.error('Unknown option: ' + cmd);
+    console.error('Usage: vant resolution help');
+    console.error('Run `vant resolution --help` for usage.');
+    process.exit(2);
+}
+if (cmd && cmd.length > 20) {
+    console.error('Unknown command: ' + cmd + '. Use: vant resolution help');
+    process.exit(2);
+}
 if (cmd) vaf.check(cmd, {type: "string", name: "cmd", maxLength: 20});
 
 function usageError(message, usage) {
@@ -224,5 +234,5 @@ Examples:
 } else {
     if (cmd && String(cmd).startsWith('-')) usageError('Unknown option: ' + cmd, 'Usage: vant resolution help');
     console.error('Unknown command. Use: vant resolution help');   // (T1031)
-    process.exit(1);
+    process.exit(2);
 }

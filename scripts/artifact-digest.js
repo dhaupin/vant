@@ -92,11 +92,11 @@ function parseArgs(argv) {
         const a = argv[i];
         if (a === '--only') {
             const v = argv[++i];
-            if (!v) usage('--only needs a relative path');
+            if (!v || String(v).startsWith('-')) usage('--only needs a relative path');
             args.only.push(v);
         } else if (a === '--out') {
             const v = argv[++i];
-            if (!v) usage('--out needs a file path');
+            if (!v || String(v).startsWith('-')) usage('--out needs a file path');
             args.out = v;
         } else if (a === '--json') {
             args.json = true;
@@ -114,8 +114,10 @@ function parseArgs(argv) {
 // ---------------------------------------------------------------- manifest ---
 
 function cmdManifest(args) {
+    if (args.strict) usage('--strict is only valid for verify');
+    if (args._.length === 1) usage('manifest needs a directory');
+    if (args._.length > 2) usage('manifest takes exactly one directory');
     const dir = args._[1];
-    if (!dir) usage('manifest needs a directory');
     if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) {
         process.stderr.write('artifact-digest: ' + dir + ' is not a directory\n');
         process.exit(2);
@@ -123,7 +125,12 @@ function cmdManifest(args) {
 
     let files = walk(dir, '');
     if (args.only.length) {
-        const wanted = args.only.map(safeRel);
+        let wanted;
+        try {
+            wanted = args.only.map(safeRel);
+        } catch (e) {
+            usage(e.message);
+        }
         const absent = wanted.filter((rel) => !files.includes(rel));
         if (absent.length) {
             process.stderr.write('artifact-digest: --only names a file that is not there: ' + absent.join(', ') + '\n');
@@ -156,9 +163,12 @@ function cmdManifest(args) {
 // ------------------------------------------------------------------ verify ---
 
 function cmdVerify(args) {
+    if (args.only.length) usage('--only is only valid for manifest');
+    if (args.out) usage('--out is only valid for manifest');
+    if (args._.length < 3) usage('verify needs a directory and a manifest');
+    if (args._.length > 3) usage('verify takes exactly a directory and a manifest');
     const dir = args._[1];
     const manifest = args._[2];
-    if (!dir || !manifest) usage('verify needs a directory and a manifest');
 
     let text;
     try {

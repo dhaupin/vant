@@ -57,14 +57,28 @@ function parseArgs(argv) {
         if (a === '-h' || a === '--help') { out.help = true; continue; }
         if (a === '--apply') { out.apply = true; continue; }
         if (a === '--json') { out.json = true; continue; }
-        if (a === '--id') { out.id = argv[++i]; continue; }
-        if (a === '--out') { out.out = argv[++i]; continue; }
-        if (a === '--receipt') { out.receipt = argv[++i]; continue; }
-        if (a === '--brain-root') { out.brainRoot = argv[++i]; continue; }
-        if (a.startsWith('--id=')) { out.id = a.slice(5); continue; }
-        if (a.startsWith('--out=')) { out.out = a.slice(6); continue; }
-        if (a.startsWith('--receipt=')) { out.receipt = a.slice(10); continue; }
-        if (a.startsWith('--brain-root=')) { out.brainRoot = a.slice(13); continue; }
+        if (a === '--id' || a === '--out' || a === '--receipt' || a === '--brain-root') {
+            const v = argv[++i];
+            if (v === undefined || v === '' || String(v).startsWith('-')) {
+                throw Object.assign(new Error(a + ' needs a value'), { code: 'E_SUBJECT_USAGE' });
+            }
+            if (a === '--id') out.id = v;
+            else if (a === '--out') out.out = v;
+            else if (a === '--receipt') out.receipt = v;
+            else out.brainRoot = v;
+            continue;
+        }
+        if (a.startsWith('--id=') || a.startsWith('--out=') || a.startsWith('--receipt=') || a.startsWith('--brain-root=')) {
+            const eq = a.indexOf('=');
+            const name = a.slice(0, eq);
+            const v = a.slice(eq + 1);
+            if (!v) throw Object.assign(new Error(name + ' needs a value'), { code: 'E_SUBJECT_USAGE' });
+            if (name === '--id') out.id = v;
+            else if (name === '--out') out.out = v;
+            else if (name === '--receipt') out.receipt = v;
+            else out.brainRoot = v;
+            continue;
+        }
         if (a.startsWith('-')) throw Object.assign(new Error('unknown flag: ' + a), { code: 'E_SUBJECT_FLAG' });
         if (out.verb === null) { out.verb = a; continue; }
         throw Object.assign(new Error('unexpected argument: ' + a + ' (one verb, then flags)'), { code: 'E_SUBJECT_ARG' });
@@ -77,9 +91,19 @@ function _refuse(code, message) {
     return 1;
 }
 
+/** Bad argv (unknown flag, missing value, extra arg, bad verb) is a usage
+ *  refusal (2) with usage + next step, before anything is read or written. */
+function _usageRefuse(code, message) {
+    process.stderr.write('subject: ' + message + ' (' + code + ')\n');
+    process.stderr.write('Usage: vant subject <export|delete|verify> [options]\n');
+    process.stderr.write('Run `vant subject --help` for usage.\n');
+    return 2;
+}
+
 /** A missing required input is CANNOT MEASURE (2), not a refusal (1). */
 function _cannotMeasure(code, message) {
     process.stderr.write('subject: ' + message + ' (' + code + ')\n');
+    process.stderr.write('Run `vant subject --help` for usage.\n');
     return 2;
 }
 
@@ -88,11 +112,11 @@ function main(argv) {
     if (argv.length === 0 || (argv.length === 1 && argv[0] === 'help')) { process.stdout.write(USAGE); return 0; }
     let args;
     try { args = parseArgs(argv); } catch (e) {
-        return _refuse(e.code || 'E_SUBJECT_ARG', e.message);
+        return _usageRefuse(e.code || 'E_SUBJECT_ARG', e.message);
     }
     if (args.help) { process.stdout.write(USAGE); return 0; }
     if (args.verb !== 'export' && args.verb !== 'delete' && args.verb !== 'verify') {
-        return _refuse('E_SUBJECT_VERB', 'name one verb: export, delete or verify');
+        return _usageRefuse('E_SUBJECT_VERB', 'name one verb: export, delete or verify');
     }
 
     const subject = require('../lib/subject');

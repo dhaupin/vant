@@ -19,8 +19,11 @@
  *   vant agora push <node> <topic>            # push a local ledger to a peer
  */
 
+const { rejectUnknownFlags, refuseUsage } = require('../lib/cli-args');
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'help';
+const USAGE = 'Usage: vant agora <nodes|status|vote <node> <topic> <outcome> [--agent <id>] [--timeout <ms>]|pull <node> <topic>|push <node> <topic>>';
+const HINT = 'Run `vant agora --help` for usage.';
 
 if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
     console.log(`
@@ -52,15 +55,52 @@ function argFlag(flag) {
 }
 
 async function main() {
+    rejectUnknownFlags(args, ['-h', '--help', '--agent', '--timeout'], USAGE, HINT);
+    // Value flags must carry a value; --timeout must be a positive whole number.
+    let timeoutFlag = null;
+    let agentFlag = null;
+    const pos = [];
+    for (let i = 0; i < args.length; i++) {
+        const a = args[i];
+        if (a === '--agent' || a === '--timeout') {
+            const v = args[++i];
+            if (v === undefined || String(v).startsWith('-')) refuseUsage(a + ' needs a value.', USAGE, HINT);
+            if (a === '--agent') agentFlag = v;
+            else {
+                if (!/^[0-9]+$/.test(String(v)) || Number(v) <= 0 || !Number.isSafeInteger(Number(v))) {
+                    refuseUsage('Invalid --timeout: ' + v + ' (expected a positive whole number of ms)', USAGE, HINT);
+                }
+                timeoutFlag = Number(v);
+            }
+        } else if (String(a).startsWith('--agent=') || String(a).startsWith('--timeout=')) {
+            const eq = a.indexOf('=');
+            const name = a.slice(0, eq);
+            const v = a.slice(eq + 1);
+            if (!v) refuseUsage(name + ' needs a value.', USAGE, HINT);
+            if (name === '--agent') agentFlag = v;
+            else {
+                if (!/^[0-9]+$/.test(String(v)) || Number(v) <= 0 || !Number.isSafeInteger(Number(v))) {
+                    refuseUsage('Invalid --timeout: ' + v + ' (expected a positive whole number of ms)', USAGE, HINT);
+                }
+                timeoutFlag = Number(v);
+            }
+        } else if (String(a).startsWith('-')) {
+            refuseUsage('Unknown option: ' + a, USAGE, HINT);
+        } else {
+            pos.push(a);
+        }
+    }
     const agoraSync = require('../lib/agora-sync');
     const crewBus = require('../lib/crew-bus');
 
     if (subcmd === 'status') {
+        if (pos.length > 1) refuseUsage('Unexpected argument: ' + pos[1], 'Usage: vant agora status', HINT);
         console.log(JSON.stringify(agoraSync.status(), null, 2));
         return;
     }
 
     if (subcmd === 'nodes') {
+        if (pos.length > 1) refuseUsage('Unexpected argument: ' + pos[1], 'Usage: vant agora nodes', HINT);
         const st = crewBus.status();
         console.log(JSON.stringify({
             self: { name: st.name, agentId: st.agentId, configured: st.configured, listening: st.listening },
@@ -69,42 +109,34 @@ async function main() {
         return;
     }
 
-    const [cmd, node, topic, outcome] = args;
+    const [cmd, node, topic, outcome] = pos;
     if (cmd === 'vote') {
-        if (!node || !topic || !outcome) {
-            console.error('Usage: vant agora vote <node> <topic> <outcome> [--agent <id>] [--timeout <ms>]');
-            process.exit(2);
-        }
-        const opts = { timeoutMs: parseInt(argFlag('--timeout'), 10) || 8000 };
-        const agent = argFlag('--agent');
-        if (agent) opts.agentId = agent;
+        if (!node || !topic || !outcome) refuseUsage('Missing node, topic or outcome.', 'Usage: vant agora vote <node> <topic> <outcome> [--agent <id>] [--timeout <ms>]', HINT);
+        if (pos.length > 4) refuseUsage('Unexpected argument: ' + pos[4], 'Usage: vant agora vote <node> <topic> <outcome>', HINT);
+        const opts = { timeoutMs: timeoutFlag !== null ? timeoutFlag : 8000 };
+        if (agentFlag) opts.agentId = agentFlag;
         const r = await agoraSync.vote(crewBus.default, node, topic, outcome, opts);
         console.log(JSON.stringify(r, null, 2));
         process.exit(r.voted ? 0 : 1);
     }
 
     if (cmd === 'pull') {
-        if (!node || !topic) {
-            console.error('Usage: vant agora pull <node> <topic>');
-            process.exit(2);
-        }
-        const r = await agoraSync.pull(crewBus.default, node, topic, { timeoutMs: parseInt(argFlag('--timeout'), 10) || 8000 });
+        if (!node || !topic) refuseUsage('Missing node or topic.', 'Usage: vant agora pull <node> <topic>', HINT);
+        if (pos.length > 3) refuseUsage('Unexpected argument: ' + pos[3], 'Usage: vant agora pull <node> <topic>', HINT);
+        const r = await agoraSync.pull(crewBus.default, node, topic, { timeoutMs: timeoutFlag !== null ? timeoutFlag : 8000 });
         console.log(JSON.stringify(r, null, 2));
         process.exit(r.pulled ? 0 : 1);
     }
 
     if (cmd === 'push') {
-        if (!node || !topic) {
-            console.error('Usage: vant agora push <node> <topic>');
-            process.exit(2);
-        }
+        if (!node || !topic) refuseUsage('Missing node or topic.', 'Usage: vant agora push <node> <topic>', HINT);
+        if (pos.length > 3) refuseUsage('Unexpected argument: ' + pos[3], 'Usage: vant agora push <node> <topic>', HINT);
         const r = await agoraSync.push(crewBus.default, node, topic);
         console.log(JSON.stringify(r, null, 2));
         process.exit(r.pushed ? 0 : 1);
     }
 
-    console.error('Unknown subcommand: ' + subcmd + ' (try: vant agora help)');
-    process.exit(2);
+    refuseUsage('Unknown subcommand: ' + subcmd + ' (try: vant agora help)', USAGE, HINT);
 }
 
 main().catch((e) => {

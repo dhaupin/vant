@@ -12,9 +12,12 @@
  */
 
 const rls = require('../lib/rls');
+const { rejectUnknownFlags, refuseUsage } = require('../lib/cli-args');
 
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'context';
+const USAGE = 'Usage: vant rls <init|workspace <name>|get-workspace|context|allow <op> <resource>|habitats>';
+const HINT = 'Run `vant rls --help` for usage.';
 
 if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
     console.log(`
@@ -32,15 +35,15 @@ Usage:
 }
 
 function run() {
+    rejectUnknownFlags(args, [], USAGE, HINT);
     if (subcmd === 'init') {
+        if (args.length > 1) refuseUsage('Unexpected argument: ' + args[1], 'Usage: vant rls init', HINT);
         rls.init();
         console.log('RLS initialized');
     } else if (subcmd === 'workspace') {
         const name = args[1];
-        if (!name) {
-            console.error('Usage: vant rls workspace <name>');
-            process.exit(2);
-        }
+        if (!name) refuseUsage('Missing workspace name.', 'Usage: vant rls workspace <name>', HINT);
+        if (args.length > 2) refuseUsage('Unexpected argument: ' + args[2], 'Usage: vant rls workspace <name>', HINT);
         // (round 68) Read the verdict. lib/rls.js answers `false` for an
         // unknown or forbidden workspace (round 67); this bin printed
         // "Workspace set: <name>" and exited 0 for every answer, so a typo
@@ -53,9 +56,11 @@ function run() {
         }
         console.log('Workspace set:', rls.getWorkspace());
     } else if (subcmd === 'get-workspace') {
+        if (args.length > 1) refuseUsage('Unexpected argument: ' + args[1], 'Usage: vant rls get-workspace', HINT);
         const ws = rls.getWorkspace();
         console.log('Current workspace:', ws);
     } else if (subcmd === 'context') {
+        if (args.length > 1) refuseUsage('Unexpected argument: ' + args[1], 'Usage: vant rls context', HINT);
         // (pass 82) context() is async (token verify path) — print the
         // resolved context, not a Promise object.
         rls.context(null).then(ctx => {
@@ -65,10 +70,8 @@ function run() {
     } else if (subcmd === 'allow') {
         const op = args[1];
         const resource = args[2];
-        if (!op || !resource) {
-            console.error('Usage: vant rls allow <op> <resource>');
-            process.exit(2);
-        }
+        if (!op || !resource) refuseUsage('Missing op or resource.', 'Usage: vant rls allow <op> <resource>', HINT);
+        if (args.length > 3) refuseUsage('Unexpected argument: ' + args[3], 'Usage: vant rls allow <op> <resource>', HINT);
         // (pass 82) isOperationAllowed is async now (real habitat check) —
         // awaiting it instead of truthy-printing a Promise object.
         rls.isOperationAllowed(op, resource, {}).then(allowed => {
@@ -77,11 +80,11 @@ function run() {
         }).catch(e => { console.error('Error:', e.message); process.exit(1); });
         return;
     } else if (subcmd === 'habitats' || subcmd === 'habitat') {
+        if (args.length > 1) refuseUsage('Unexpected argument: ' + args[1], 'Usage: vant rls habitats', HINT);
         const habitat = rls.getHabitat();
         console.log(JSON.stringify(habitat, null, 2));
     } else {
-        console.log('Available: init, workspace, get-workspace, context, allow, habitats');
-        process.exit(1);
+        refuseUsage('Unknown rls command: ' + subcmd + ' (available: init, workspace, get-workspace, context, allow, habitats)', USAGE, HINT);
     }
 }
 

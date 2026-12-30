@@ -26,8 +26,16 @@ if (args.includes('-h') || args.includes('--help') || args[0] === 'help') {
 // The stub has no flags; an unknown flag is usage 2, not a silent banner.
 const badFlags = args.filter((a) => typeof a === 'string' && a.startsWith('-'));
 if (badFlags.length) {
-    console.error('Usage: vant run [-h|--help]');
     console.error('Unknown option(s): ' + badFlags.join(' '));
+    console.error('Usage: vant run [-h|--help]');
+    console.error('Run `vant run --help` for usage.');
+    process.exit(2);
+}
+const extraArg = args.find((a) => !String(a).startsWith('-'));
+if (extraArg !== undefined) {
+    console.error('Unexpected argument: ' + extraArg);
+    console.error('Usage: vant run [-h|--help]');
+    console.error('Run `vant run --help` for usage.');
     process.exit(2);
 }
 

@@ -44,8 +44,10 @@ migrations.setProjectRoot(process.cwd());
 // and `--rollback` take the next token as a value, so that token is exempt
 // from the scan.
 const USAGE_RE = /^(--status|--dry-run|-d|--force|-h|--help|--brain-name|--apply|--rollback|--snapshots)$/;
-const _valueIdx = args.indexOf('--brain-name') + 1;
-const _rollbackIdx = args.indexOf('--rollback') + 1;
+const _brainIdx = args.indexOf('--brain-name');
+const _valueIdx = _brainIdx === -1 ? -1 : _brainIdx + 1;
+const _rollbackRawIdx = args.indexOf('--rollback');
+const _rollbackIdx = _rollbackRawIdx === -1 ? -1 : _rollbackRawIdx + 1;
 const unknownFlag = args.find((a, i) => i !== _valueIdx && i !== _rollbackIdx && /^-/.test(a) && !USAGE_RE.test(a));
 const has = (flag) => args.includes(flag);
 
@@ -60,6 +62,7 @@ function usageRefusal(message) {
     console.error('Usage:\n  vant migrate [--status|--snapshots] [--dry-run|-d] [--apply] [--rollback [id]]\n' +
         '               [--force] [--brain-name <name>]\n' +
         '  Exit: 0 ok · 1 runtime failure (including a corrupt layout marker on --status) · 2 usage');
+    console.error('Run `vant migrate --help` for usage.');
     process.exit(2);
 }
 

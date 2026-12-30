@@ -14,7 +14,7 @@ description: The Vant runtime - programmatic API, MCP door, and headless REST mo
 | Page | Job |
 |------|-----|
 | [Runtime API](/vant/runtime/runtime) | Programmatic API: init, think, learn, remember, act, memory, events, and discovery |
-| [MCP](/vant/runtime/mcp) | HTTP JSON tool door, tool tiers, auth, and the one-shot stdio dispatch |
+| [MCP](/vant/runtime/mcp) | HTTP JSON tool door, MCP stdio transport, tool tiers, and auth |
 | [REST API](/vant/reference/rest-api) | Headless server: booting, security chain, and every route |
 
 ## Picking a channel

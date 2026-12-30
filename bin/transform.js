@@ -238,17 +238,10 @@ async function main() {
         }
 
         default:
-            console.log('Vant Transform CLI');
-            console.log('');
-            console.log('Usage:');
-            console.log('  vant transform gather                       # Gather basic data');
-            console.log('  vant transform full                         # Gather EVERYTHING');
-            console.log('  vant transform horcrux <svg> <pass> [--brains <a,b>] [--allow-secrets]  # Create horcrux (SVG embed)');
-            console.log('  vant transform backup                       # Full backup to JSON');
-            console.log('  vant transform extract <horcrux.svg|horcrux.json> [pass]  # Decode horcrux, print data');
-            console.log('  vant transform restore <horcrux.svg|horcrux.json> [pass]  # Decode + full restore');
-            console.log('  vant transform status                       # Show security status');
-            process.exit(1);
+            console.error('Unknown transform command: ' + command);
+            console.error('Usage: vant transform <gather|full|horcrux|backup|extract|restore|status>');
+            console.error('Run `vant transform --help` for usage.');
+            process.exit(2);
     }
 }
 

@@ -33,6 +33,44 @@ Usage:
     process.exit(0);
 }
 
+// Validate the whole argv BEFORE loading lib/term or lib/msg (which can
+// hydrate storage and touch the WAL).
+const MSG_USAGE = 'Usage: vant msg <send <to> <message>|list|read <id>|channels|join <channel>|unread>';
+const MSG_HINT = 'Run `vant msg --help` for usage.';
+const MSG_CMDS = new Set(['send', 'post', 'write', 'list', 'ls', 'inbox', 'read', 'show', 'view', 'channels', 'chans', 'join', 'subscribe', 'leave', 'unsubscribe', 'unread', 'count']);
+if (!MSG_CMDS.has(subcmd)) {
+    console.error((String(subcmd).startsWith('-') ? 'Unknown option: ' : 'Unknown subcommand: ') + subcmd);
+    console.error(MSG_USAGE);
+    console.error(MSG_HINT);
+    process.exit(2);
+}
+const _msgBadFlag = args.find((a) => typeof a === 'string' && a.startsWith('-'));
+if (_msgBadFlag) {
+    console.error('Unknown option: ' + _msgBadFlag);
+    console.error(MSG_USAGE);
+    console.error(MSG_HINT);
+    process.exit(2);
+}
+const _msgPos = _pos(args);
+if (['list', 'ls', 'inbox', 'channels', 'chans', 'unread', 'count'].includes(subcmd) && _msgPos.length > 1) {
+    console.error('Unexpected argument: ' + _msgPos[1]);
+    console.error('Usage: vant msg ' + subcmd + ' [--help]');
+    console.error(MSG_HINT);
+    process.exit(2);
+}
+if (['send', 'post', 'write'].includes(subcmd) && _msgPos.length < 3) {
+    console.error('Missing recipient or message.');
+    console.error('Usage: vant msg send <to> <message>');
+    console.error(MSG_HINT);
+    process.exit(2);
+}
+if (['read', 'show', 'view', 'join', 'subscribe', 'leave', 'unsubscribe'].includes(subcmd) && _msgPos.length !== 2) {
+    console.error('Missing or unexpected argument.');
+    console.error('Usage: vant msg ' + _msgPos[0] + ' <' + (['read', 'show', 'view'].includes(subcmd) ? 'id' : 'channel') + '>');
+    console.error(MSG_HINT);
+    process.exit(2);
+}
+
 async function run() {
     try {
         // A token that starts with `-` is a flag, never a value (T1050).

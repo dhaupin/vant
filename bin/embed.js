@@ -11,6 +11,7 @@
  */
 
 const embed = require('../lib/embed');
+const { rejectUnknownFlags, refuseUsage } = require('../lib/cli-args');
 
 const args = process.argv.slice(2);
 const subcmd = args[0] || '';
@@ -41,18 +42,24 @@ if (!subcmd || subcmd === 'help' || subcmd === '-h' || subcmd === '--help') {
 }
 
 async function run() {
+    const USAGE = 'Usage: vant embed <list|generate <text>|set <provider>|info|batch <text1> <text2>...>';
+    const HINT = 'Run `vant embed --help` for usage.';
+    rejectUnknownFlags(args, [], USAGE, HINT);
     if (subcmd === 'list' || subcmd === 'ls') {
+        if (args.length > 1) refuseUsage('Unexpected argument: ' + args[1], 'Usage: vant embed list', HINT);
         const list = embed.listProviders();
         console.log('Available providers:', list.join(', '));
     } else if (subcmd === 'set') {
         const name = args[1];
-        if (!name) {
-            console.error('Usage: vant embed set <provider>');
-            process.exit(2);
+        if (!name) refuseUsage('Missing provider.', 'Usage: vant embed set <provider>', HINT);
+        if (args.length > 2) refuseUsage('Unexpected argument: ' + args[2], 'Usage: vant embed set <provider>', HINT);
+        if (!['openai', 'local', 'hash'].includes(name)) {
+            refuseUsage('Invalid provider: ' + name + ' (expected openai, local or hash)', 'Usage: vant embed set <provider>', HINT);
         }
         embed.setProvider(name);
         console.log('Set provider:', name);
     } else if (subcmd === 'info') {
+        if (args.length > 1) refuseUsage('Unexpected argument: ' + args[1], 'Usage: vant embed info', HINT);
         const info = embed.getProviderInfo();
         console.log(JSON.stringify(info, null, 2));
     } else if (subcmd === 'generate') {
@@ -66,8 +73,7 @@ async function run() {
     } else if (subcmd === 'batch') {
         const texts = args.slice(1);
         if (texts.length === 0) {
-            console.error('Usage: vant embed batch <text1> <text2> ...');
-            process.exit(2);
+            refuseUsage('Missing texts.', 'Usage: vant embed batch <text1> <text2> ...', HINT);
         }
         const embeddings = await embed.generateBatch(texts);
         console.log(JSON.stringify(embeddings, null, 2));
@@ -75,10 +81,7 @@ async function run() {
         // (round-21 audit) an unknown verb is a USAGE error (rc 2), not a
         // failed operation (rc 1) - the contract rounds 16-20 settled for
         // every other bin (bin/tempo.js is the shape).
-        console.error('Unknown embed verb: ' + subcmd);
-        console.error('Available: list, generate, set, info, batch');
-        console.error('Run with --help for usage');
-        process.exit(2);
+        refuseUsage('Unknown embed verb: ' + subcmd + ' (available: list, generate, set, info, batch)', USAGE, HINT);
     }
 }
 

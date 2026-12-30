@@ -73,12 +73,14 @@ const PRUNE_KNOWN_FLAGS = new Set([
 for (const a of args) {
     if (a === '--stale-days' || a === '--interval') {
         console.error(`[Prune] ${a} needs a value (example: ${a}=${a === '--interval' ? '86400000' : '30'})`);
+        console.error('Run `vant prune --help` for usage.');
         process.exit(2);
     } else if (a.startsWith('--stale-days=')) {
         const raw = a.slice('--stale-days='.length);
         const n = Number(raw);
         if (raw.trim() === '' || !Number.isFinite(n) || n < 0) {
             console.error(`[Prune] --stale-days must be a number of days, 0 or more (got ${JSON.stringify(raw)})`);
+            console.error('Run `vant prune --help` for usage.');
             process.exit(2);
         }
     } else if (a.startsWith('--interval=')) {
@@ -86,6 +88,7 @@ for (const a of args) {
         const n = Number(raw);
         if (raw.trim() === '' || !Number.isSafeInteger(n) || n <= 0) {
             console.error(`[Prune] --interval must be a positive whole number of milliseconds (got ${JSON.stringify(raw)})`);
+            console.error('Run `vant prune --help` for usage.');
             process.exit(2);
         }
     } else if (a.startsWith('-') && !PRUNE_KNOWN_FLAGS.has(a)) {

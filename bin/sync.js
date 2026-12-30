@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 const vaf = require("../lib/vaf");
+const { rejectUnknownFlags, refuseUsage } = require('../lib/cli-args');
 
 /**
  * Vant Sync
@@ -18,7 +19,7 @@ const vaf = require("../lib/vaf");
 
 // Universal -h/--help
 const args = process.argv.slice(2);
-if (args[0] === '-h' || args[0] === '--help') {
+if (args.some((a) => a === '-h' || a === '--help') || args[0] === 'help') {
     console.log('Usage: vant sync [-h|--help] [-p|-r|-s] [message]');
     console.log('');
     console.log('  -h, --help    Show this help');
@@ -34,18 +35,36 @@ if (args[0] === '-h' || args[0] === '--help') {
     process.exit(0);
 }
 
+// (T1246-VANT-9Y099) Validate flags and values before reading git/config.
+const _usage = 'Usage: vant sync [-p|--push [message] | -r|--pull | -s|--status] [--branch <name>] [--reset]';
+const _hint = 'Run `vant sync --help` for usage.';
+rejectUnknownFlags(args, ['-h', '--help', '-p', '--push', '-r', '--pull', '-s', '--status', '--branch', '--reset', '--force'], _usage, _hint);
+let branchFlag = undefined;
+for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === '--branch') {
+        const v = args[++i];
+        if (!v || String(v).startsWith('-')) refuseUsage('--branch needs a branch name.', _usage, _hint);
+        if (branchFlag !== undefined) refuseUsage('--branch was given more than once.', _usage, _hint);
+        branchFlag = v;
+    } else if (String(a).startsWith('--branch=')) {
+        refuseUsage('Use --branch <name> (space form).', _usage, _hint);
+    }
+}
 // Parse args: support both -p/--push, -r/--pull, -s/--status, --branch <name>
 const argsSet = new Set(args);
-const branchFlagIdx = args.indexOf('--branch');
-const branchFlag = branchFlagIdx !== -1 ? args[branchFlagIdx + 1] : undefined;
 // Only `--reset` (alias `--force`) may throw work away, and only when the
 // caller spelled it out. Everything else is fast-forward only.
 const destructive = argsSet.has('--reset') || argsSet.has('--force');
 const positional = args.filter(a => !a.startsWith('-') && a !== branchFlag);
-const action = (argsSet.has('-p') || argsSet.has('--push')) ? 'push' :
-              (argsSet.has('-r') || argsSet.has('--pull')) ? 'pull' :
-              (argsSet.has('-s') || argsSet.has('--status')) ? 'status' :
-              positional[0] || 'pull';
+const _actions = [];
+if (argsSet.has('-p') || argsSet.has('--push')) _actions.push('push');
+if (argsSet.has('-r') || argsSet.has('--pull')) _actions.push('pull');
+if (argsSet.has('-s') || argsSet.has('--status')) _actions.push('status');
+if (_actions.length > 1) refuseUsage('Choose one action: --push, --pull or --status (got ' + _actions.join(', ') + ').', _usage, _hint);
+const action = _actions[0] || positional[0] || 'pull';
+if (action !== 'push' && positional.length > 1) refuseUsage('Unexpected argument: ' + positional[1], _usage, _hint);
+if (!['push', 'pull', 'status'].includes(action)) refuseUsage('Unknown sync action: ' + action, _usage, _hint);
 
 const { execSync, execFileSync } = require('child_process');
 const fs = require('fs');

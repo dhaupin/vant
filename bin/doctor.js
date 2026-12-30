@@ -47,8 +47,7 @@ const USAGE = `Usage: vant doctor [--security] [--json]
 
 Grades the hardening posture of THIS install with ${CHECKS.length} checks.
 --security is accepted and optional; a bare \`vant doctor\` runs the same checks.
-Exit 0 = ok/warn, 1 = fail, 2 = unknown (a check could not read its input),
-3 = usage error.`;
+Exit 0 = ok/warn, 1 = fail, 2 = unknown (a check could not read its input) or usage error.`;
 
 const SYMBOL = { ok: '\u2713', warn: '!', fail: '\u2717', unknown: '?' };
 
@@ -69,7 +68,8 @@ function main(argv) {
     if (unknownArg) {
         console.error('vant doctor: unknown argument "' + unknownArg + '" (known: --security, --json, -h/--help)');
         console.error(USAGE);
-        return 3;
+        console.error('Run `vant doctor --help` for usage.');
+        return 2;
     }
 
     const asJson = args.includes('--json');

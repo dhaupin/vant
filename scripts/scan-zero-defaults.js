@@ -76,7 +76,8 @@ const FALLBACK = /\|\|\s*(?:(\d+(?:\.\d+)?)|(true|false)|([A-Za-z_$][\w$]*(?:\.[
  */
 const ALLOW = [
     // ---- parse fallbacks: a malformed override takes the documented default
-    { file: 'bin/agora.js', key: 'timeout', decision: 'ok', why: 'parseInt flag fallback; 0 would mean "no deadline", which the CLI does not offer' },
+    // (T1246-VANT-9Y099) bin/agora.js now validates --timeout as a positive
+    // whole number and uses an explicit ternary, so its old allow entry is gone.
     { file: 'bin/mesh-status.js', key: 'VANT_MESH_TIMEOUT', decision: 'ok', why: 'parseInt env fallback; a deadline of 0 is not a supported posture' },
     { file: 'bin/notices.js', key: 'VANT_MESH_TIMEOUT', decision: 'ok', why: 'parseInt env fallback; a deadline of 0 is not a supported posture' },
     { file: 'lib/auth.js', key: 'VANT_AUTH_LOCKOUT_CAP', decision: 'ok', why: 'parseInt env fallback inside Math.max(100, ...); the floor is the posture' },

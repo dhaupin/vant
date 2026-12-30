@@ -50,6 +50,15 @@ POSTURE:
     process.exit(0);
 }
 
+const { rejectUnknownFlags, refuseUsage } = require('../lib/cli-args');
+const MESH_USAGE = 'Usage: vant mesh status [--json] [--peers]';
+const MESH_HINT = 'Run `vant mesh --help` for usage.';
+rejectUnknownFlags(args, ['-h', '--help', '--json', '--peers'], MESH_USAGE, MESH_HINT);
+const _meshWords = args.filter((a) => !String(a).startsWith('-'));
+if (_meshWords.length > 1 || (_meshWords.length === 1 && _meshWords[0] !== 'status')) {
+    refuseUsage('Unexpected argument: ' + (_meshWords.find((w) => w !== 'status') || _meshWords[0]), MESH_USAGE, MESH_HINT);
+}
+
 const meshStatus = require('../lib/mesh-status');
 
 // (pass 68 / Wave G) --peers: the federated view. Asks every registered

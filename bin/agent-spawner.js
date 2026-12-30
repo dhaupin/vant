@@ -186,15 +186,36 @@ Notes:
 `);
 }
 
-if (!cmd || cmd === '-h' || cmd === '--help' || cmd === 'help') {
+if (!cmd || cmd === '-h' || cmd === '--help' || cmd === 'help' || opts.includes('--help') || opts.includes('-h')) {
     usage();
     process.exit(0);
 }
+const { rejectUnknownFlags, refuseUsage } = require('../lib/cli-args');
+const AP_USAGE = 'Usage: vant spawn <spawn [--name N] [--role R]|list|delegate <id> <task>|fork|kill <id>|get <id>|emit <event> [data]|mcp [port]|tools>';
+const AP_HINT = 'Run `vant spawn --help` for usage.';
+rejectUnknownFlags(opts, ['-h', '--help', '--name', '--role'], AP_USAGE, AP_HINT);
+const _posOpts = [];
+for (let i = 0; i < opts.length; i++) {
+    const a = opts[i];
+    if (a === '--name' || a === '--role') {
+        const v = opts[++i];
+        if (v === undefined || String(v).startsWith('-')) refuseUsage(a + ' needs a value.', AP_USAGE, AP_HINT);
+    } else if (String(a).startsWith('-')) {
+        refuseUsage('Unknown option: ' + a, AP_USAGE, AP_HINT);
+    } else {
+        _posOpts.push(a);
+    }
+}
 const KNOWN_COMMANDS = new Set(['spawn', 'list', 'delegate', 'fork', 'kill', 'get', 'mcp', 'tools', 'emit']);
 if (!KNOWN_COMMANDS.has(cmd)) {
-    console.error('Unknown subcommand: ' + cmd);
-    usage();
-    process.exit(2);
+    refuseUsage('Unknown subcommand: ' + cmd, AP_USAGE, AP_HINT);
+}
+if (['list', 'fork', 'tools'].includes(cmd) && _posOpts.length > 0) {
+    refuseUsage('Unexpected argument: ' + _posOpts[0], AP_USAGE, AP_HINT);
+}
+if (cmd === 'mcp' && _posOpts.length > 1) refuseUsage('Unexpected argument: ' + _posOpts[1], AP_USAGE, AP_HINT);
+if (cmd === 'mcp' && _posOpts[0] !== undefined && (!/^[0-9]+$/.test(String(_posOpts[0])) || Number(_posOpts[0]) < 1 || Number(_posOpts[0]) > 65535)) {
+    refuseUsage('Invalid port: ' + _posOpts[0] + ' (expected 1-65535)', AP_USAGE, AP_HINT);
 }
 
 (async () => {
@@ -224,10 +245,7 @@ if (!KNOWN_COMMANDS.has(cmd)) {
             case 'delegate': {
                 const agentId = opts[0];
                 const task = opts.slice(1).join(' ');
-                if (!agentId || !task) {
-                    console.error('Usage: delegate <agentId> <task>');
-                    process.exit(2);
-                }
+                if (!agentId || !task) refuseUsage('Missing agentId or task.', 'Usage: vant spawn delegate <agentId> <task>', AP_HINT);
                 await delegateTask(agentId, task);
                 break;
             }
@@ -237,19 +255,15 @@ if (!KNOWN_COMMANDS.has(cmd)) {
             }
             case 'kill': {
                 const agentId = opts[0];
-                if (!agentId) {
-                    console.error('Usage: kill <agentId>');
-                    process.exit(2);
-                }
+                if (!agentId) refuseUsage('Missing agentId.', 'Usage: vant spawn kill <agentId>', AP_HINT);
+                if (_posOpts.length > 1) refuseUsage('Unexpected argument: ' + _posOpts[1], 'Usage: vant spawn kill <agentId>', AP_HINT);
                 await killAgent(agentId);
                 break;
             }
             case 'get': {
                 const agentId = opts[0];
-                if (!agentId) {
-                    console.error('Usage: get <agentId>');
-                    process.exit(2);
-                }
+                if (!agentId) refuseUsage('Missing agentId.', 'Usage: vant spawn get <agentId>', AP_HINT);
+                if (_posOpts.length > 1) refuseUsage('Unexpected argument: ' + _posOpts[1], 'Usage: vant spawn get <agentId>', AP_HINT);
                 await getAgent(agentId);
                 break;
             }
@@ -265,10 +279,7 @@ if (!KNOWN_COMMANDS.has(cmd)) {
             case 'emit': {
                 const event = opts[0];
                 const data = opts.slice(1).join(' ');
-                if (!event) {
-                    console.error('Usage: emit <event> [data]');
-                    process.exit(2);
-                }
+                if (!event) refuseUsage('Missing event.', 'Usage: vant spawn emit <event> [data]', AP_HINT);
                 await emitEvent(event, { message: data });
                 break;
             }

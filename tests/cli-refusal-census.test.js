@@ -59,25 +59,15 @@ const FLAG = '--definitely-not-a-flag-xyz';
 // (T1062) clean.js LEFT this list: it now refuses an unknown word AND an unknown
 // flag by name (exit 2), so it is no longer a positional-first bin - the census
 // said so the moment the refusal landed.
+// (T1246-VANT-9Y099) wave v22 required every command to refuse unknown
+// flags and extra positionals with exit 2; the 13 wizard/tool bins that used
+// to ignore stray words moved out of this exemption list.
 const POSITIONAL_FIRST = {
-    'changelog.js': 'renders the changelog; extra args are ignored, there is no verb table',
     'cli-standard.js': 'a standards linter over a directory argument',
-    'docs-build.js': 'builds the docs; no verb table',
-    'format-test.js': 'runs the format suite; no verb table',
-    'init.js': 'the first-run wizard; a stray word is ignored by the prompt flow',
-    'islands-boot.js': 'boots the islands; the documented flags are the surface',
-    'mesh-status.js': 'prints mesh status; the argument is a peer filter',
     // (T1226-VANT-16BAD) migrate.js now refuses stray words and unknown flags
     // with exit 2 before status/preview/apply, so it left this list.
     'rerank.js': 'takes a QUERY as the first positional',
-    'resume.js': 'prints the resume contract; the argument is a stone name',
-    'run.js': 'boots the runtime; no verb table',
     'search.js': 'takes a QUERY as the first positional',
-    'setup.js': 'the setup wizard; a stray word is ignored by the prompt flow',
-    'start.js': 'the full startup; a stray word is ignored',
-    'summary.js': 'prints the session summary; no verb table',
-    'trace.js': 'prints the trace; the argument is a span filter',
-    'test-all.js': 'runs the suite; arguments are test filters',
     // Not a refusal at all: "No help entry for: vant <word>" IS the answer to
     // "tell me about this word", so exit 0 is honest.
     'help.js': 'answering "no help entry for X" is the documented answer, not a refusal',

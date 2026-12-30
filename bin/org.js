@@ -60,6 +60,7 @@ function parseList(v) {
 function failUsage(msg) {
     console.error('vant org: ' + msg);
     console.error(USAGE.trimEnd());
+    console.error('Run `vant org --help` for usage.');
     process.exit(2);
 }
 
@@ -354,11 +355,12 @@ async function main() {
         return;
     }
 
-    console.log(USAGE);
-    // The trailing usage is the UNKNOWN-subcommand path (bare `org` defaults to
-    // status and returns above). It used to exit 0, so a typo reported success;
-    // help is answered above with exit 0, anything else is a refusal.
-    process.exit(1);
+    // The trailing path is the UNKNOWN-subcommand/option path (bare `org`
+    // defaults to status and returns above). Unknown flags and unknown verbs
+    // are usage refusals (exit 2 with usage + next step), never a silent
+    // status or a usage screen that looks like success.
+    if (String(cmd).startsWith('-')) failUsage('unknown option ' + cmd);
+    failUsage('unknown command ' + cmd);
 }
 
 main().catch(e => { console.error('org:', e.message); process.exit(1); });

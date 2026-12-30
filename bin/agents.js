@@ -59,6 +59,38 @@ if (args[0] === '-h' || args[0] === '--help' || args[0] === 'help' || process.ar
     process.exit(0);
 }
 
+const { refuseUsage } = require('../lib/cli-args');
+const AGENTS_USAGE = 'Usage: vant agents <list|spawn <name> [--role r] [--brain b] [--parent id]|kill <id>|info <id>|status|prune>';
+const AGENTS_HINT = 'Run `vant agents --help` for usage.';
+const KNOWN_AGENT_COMMANDS = new Set(['list', 'ls', 'all', 'status', 'info', 'get', 'show', 'spawn', 'create', 'new', 'kill', 'stop', 'terminate', 'prune']);
+if (!KNOWN_AGENT_COMMANDS.has(subcmd)) refuseUsage('Unknown subcommand: ' + subcmd, AGENTS_USAGE, AGENTS_HINT);
+const agentRest = args.slice(1);
+if (['spawn', 'create', 'new'].includes(subcmd)) {
+    const pos = [];
+    for (let i = 0; i < agentRest.length; i++) {
+        const a = String(agentRest[i]);
+        if (a === '--role' || a === '--brain' || a === '--parent') {
+            const v = agentRest[i + 1];
+            if (v === undefined || v === '' || String(v).startsWith('-')) refuseUsage(a + ' needs a value', AGENTS_USAGE, AGENTS_HINT);
+            i++;
+        } else if (a.startsWith('-')) {
+            refuseUsage('Unknown option: ' + a, AGENTS_USAGE, AGENTS_HINT);
+        } else {
+            pos.push(a);
+        }
+    }
+    if (pos.length > 1) refuseUsage('Unexpected argument: ' + pos[1], AGENTS_USAGE, AGENTS_HINT);
+} else if (['list', 'ls', 'all', 'status', 'prune'].includes(subcmd)) {
+    if (agentRest.length) {
+        const bad = String(agentRest.find((a) => String(a).startsWith('-')) || agentRest[0]);
+        refuseUsage((bad.startsWith('-') ? 'Unknown option: ' : 'Unexpected argument: ') + bad, AGENTS_USAGE, AGENTS_HINT);
+    }
+} else {
+    const badFlag = agentRest.find((a) => String(a).startsWith('-'));
+    if (badFlag) refuseUsage('Unknown option: ' + badFlag, AGENTS_USAGE, AGENTS_HINT);
+    if (agentRest.length > 1) refuseUsage('Unexpected argument: ' + agentRest[1], AGENTS_USAGE, AGENTS_HINT);
+}
+
 function flagValue(name) {
     const i = args.indexOf(name);
     return (i !== -1 && args[i + 1] && !args[i + 1].startsWith('--')) ? args[i + 1] : undefined;

@@ -92,6 +92,10 @@ AUTO-POLLING OPT-IN:
 
 const vaf = require("../lib/vaf");
 const { env: vantEnv } = require("../lib/config");
+const { rejectUnknownFlags, refuseUsage } = require('../lib/cli-args');
+const NODE_USAGE = 'Usage: vant node [-h|--help] [-m|--mcp] [-p|--mcp-port <port>] [-P|--enable-polling] [-i|--poll-interval <sec>] [-v|--verbose]';
+const NODE_HINT = 'Run `vant node --help` for usage.';
+rejectUnknownFlags(args, ['-h', '--help', '-m', '--mcp', '-p', '--mcp-port', '-P', '--enable-polling', '-i', '--poll-interval', '-v', '--verbose'], NODE_USAGE, NODE_HINT);
 // A node on a throwaway brain is a node with a throwaway identity.
 try {
     require('../lib/brain').assertServiceBrain('the node runner');
@@ -107,37 +111,45 @@ try {
 // "VantError: Unknown type: number" for EVERY -p/--mcp-port/-i value, so the
 // documented port and poll-interval flags crashed the node at startup.
 // Range-check the parsed integers directly.
-function _checkIntArg(value, name, min, max) {
-    if (!Number.isInteger(value) || value < min || value > max) {
-        console.error(`Invalid ${name}: expected an integer ${min}-${max}`);
-        process.exit(1);
-    }
-}
-for (const arg of args) {
-    if (arg.startsWith("--mcp-port=") || arg.startsWith("-p=") || arg.startsWith("-p")) {
-        const port = parseInt(arg.split("=")[1] || arg.slice(2));
-        _checkIntArg(port, "mcpPort", 1, 65535);
-    }
-    if (arg.startsWith("--poll-interval=") || arg.startsWith("-i=") || arg.startsWith("-i")) {
-        const interval = parseInt(arg.split("=")[1] || arg.slice(2));
-        _checkIntArg(interval, "pollInterval", 5, 3600);
+// Parse + validate numeric options before any server or polling starts.
+let mcpPort = 3457;
+let pollInterval = 60;
+for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    const eq = arg.indexOf('=');
+    const name = eq !== -1 ? arg.slice(0, eq) : arg;
+    if (name === '-p' || name === '--mcp-port') {
+        const raw = eq !== -1 ? arg.slice(eq + 1) : args[++i];
+        if (raw === undefined || String(raw).startsWith('-')) refuseUsage('--mcp-port needs a port number 1-65535.', NODE_USAGE, NODE_HINT);
+        if (!/^[0-9]+$/.test(String(raw)) || Number(raw) < 1 || Number(raw) > 65535) {
+            refuseUsage('Invalid mcpPort: expected an integer 1-65535, got ' + raw, NODE_USAGE, NODE_HINT);
+        }
+        mcpPort = Number(raw);
+    } else if (name === '-i' || name === '--poll-interval') {
+        const raw = eq !== -1 ? arg.slice(eq + 1) : args[++i];
+        if (raw === undefined || String(raw).startsWith('-')) refuseUsage('--poll-interval needs a number 5-3600.', NODE_USAGE, NODE_HINT);
+        if (!/^[0-9]+$/.test(String(raw)) || Number(raw) < 5 || Number(raw) > 3600) {
+            refuseUsage('Invalid pollInterval: expected an integer 5-3600, got ' + raw, NODE_USAGE, NODE_HINT);
+        }
+        pollInterval = Number(raw);
+    } else if (['-m', '--mcp', '-P', '--enable-polling', '-v', '--verbose'].includes(arg)) {
+        // boolean option
+    } else if (String(arg).startsWith('-')) {
+        refuseUsage('Unknown option: ' + arg, NODE_USAGE, NODE_HINT);
+    } else {
+        refuseUsage('Unexpected argument: ' + arg, NODE_USAGE, NODE_HINT);
     }
 }
 
 // Parse polling flag
 const enablePollingArg = args.includes('--enable-polling') || args.includes('-P');
-const pollInterval = parseInt(args.find(a => a.startsWith('--poll-interval='))?.split('=')[1] || 
-                    args.find(a => a.startsWith('-i='))?.split('=')[1] ||
-                    args.find(a => a.startsWith('-i'))?.slice(2) || '60');
 
 // Check for opt-in confirmation (MUST have BOTH)
 const agreedAutoSync = env.agreeAutoSync() === 'true';
 
 const config = {
     mcp: args.includes('--mcp') || args.includes('-m'),
-    mcpPort: parseInt(args.find(a => a.startsWith('--mcp-port='))?.split('=')[1] || 
-            args.find(a => a.startsWith('-p='))?.split('=')[1] ||
-            args.find(a => a.startsWith('-p'))?.slice(2) || '3457'),
+    mcpPort,
     pollInterval,
     enablePollingRequested: enablePollingArg,
     enablePolling: enablePollingArg && agreedAutoSync,

@@ -11,7 +11,7 @@
 
 // -h/--help: show help and exit
 const args = process.argv.slice(2);
-if (args[0] === '-h' || args[0] === '--help' || args[0] === 'help') {
+if (args.includes('-h') || args.includes('--help') || args[0] === 'help') {
     console.log('Usage: vant load [name] [-h|--help]');
     console.log('');
     console.log('  Loads brain files (.md, .json, .yaml, .yml, .txt) from the active brain.');
@@ -21,9 +21,17 @@ if (args[0] === '-h' || args[0] === '--help' || args[0] === 'help') {
     console.log('  -h, --help     Show this help');
     process.exit(0);
 }
-if (args.length > 0 && String(args[0]).startsWith('-')) {
-    console.error('Unknown option: ' + args[0]);
+const badLoadFlag = args.find((a) => String(a).startsWith('-'));
+if (badLoadFlag) {
+    console.error('Unknown option: ' + badLoadFlag);
     console.error('Usage: vant load [name] [-h|--help]');
+    console.error('Run `vant load --help` for usage.');
+    process.exit(2);
+}
+if (args.length > 1) {
+    console.error('Unexpected argument: ' + args[1]);
+    console.error('Usage: vant load [name] [-h|--help]');
+    console.error('Run `vant load --help` for usage.');
     process.exit(2);
 }
 

@@ -83,6 +83,24 @@ Secrets are never collected: set GITHUB_TOKEN and other secrets in the
 environment. config.ini records only a placeholder.`);
     process.exit(0);
 }
+// (T1246-VANT-9Y099) Validate the whole argv before any write. init flags are
+// booleans; unknown options, flag-like values and extra positionals refuse 2.
+const _initUsage = 'Usage: vant init [--yes] [--encrypt-existing] | vant init --reanchor-audit-head [--json]';
+const _initAllowed = new Set(['--yes', '--encrypt-existing', '--reanchor-audit-head', '--json']);
+const _badInitFlag = _args.find((a) => String(a).startsWith('-') && !_initAllowed.has(a));
+if (_badInitFlag) {
+    console.error('Unknown option: ' + _badInitFlag);
+    console.error(_initUsage);
+    console.error('Run `vant init --help` for usage.');
+    process.exit(2);
+}
+const _extraInitArg = _args.find((a) => !String(a).startsWith('-'));
+if (_extraInitArg) {
+    console.error('Unexpected argument: ' + _extraInitArg);
+    console.error(_initUsage);
+    console.error('Run `vant init --help` for usage.');
+    process.exit(2);
+}
 const YES = process.argv.includes('--yes');
 const ENCRYPT_EXISTING = process.argv.includes('--encrypt-existing');
 const REANCHOR_AUDIT_HEAD = process.argv.includes('--reanchor-audit-head');

@@ -1,5 +1,8 @@
 #!/usr/bin/env node
+const { rejectUnknownFlags, refuseUsage } = require('../lib/cli-args');
 const args = process.argv.slice(2);
+const USAGE = 'Usage: vant docs-build [--commit]';
+const HINT = 'Run `vant docs-build --help` for usage.';
 
 // Show help
 if (args.includes('--help') || args.includes('-h') || args[0] === 'help') {
@@ -20,6 +23,9 @@ NOTES:
 `);
     process.exit(0);
 }
+
+rejectUnknownFlags(args, ['--commit'], USAGE, HINT);
+if (args.some((a) => !String(a).startsWith('-'))) refuseUsage('Unexpected argument: ' + args.find((a) => !String(a).startsWith('-')), USAGE, HINT);
 
 /**
  * docs-build.js - Stamp package version into docs frontmatter

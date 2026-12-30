@@ -42,6 +42,45 @@ const path = require('path');
 const { URL } = require('url');
 
 const args = process.argv.slice(2);
+const BOOT_USAGE = 'Usage: vant boot [--image <url|path>] [--decrypt <password>] [--force]';
+const BOOT_HINT = 'Run `vant boot --help` for usage.';
+if (!args.includes('-h') && !args.includes('--help')) {
+    for (let i = 0; i < args.length; i++) {
+        const a = String(args[i]);
+        if (a === '--force') continue;
+        if (a === '--image' || a === '--decrypt') {
+            const v = args[i + 1];
+            if (v === undefined || v === '' || String(v).startsWith('-')) {
+                console.error('[Boot] ' + a + ' requires a value: ' + a + '=<url|path>');
+                console.error(BOOT_USAGE);
+                console.error(BOOT_HINT);
+                process.exit(2);
+            }
+            i++;
+            continue;
+        }
+        if (/^--(image|decrypt)=/.test(a)) {
+            const name = a.slice(0, a.indexOf('='));
+            if (a.slice(name.length + 1) === '') {
+                console.error('[Boot] ' + name + ' requires a value: ' + name + '=<url|path>');
+                console.error(BOOT_USAGE);
+                console.error(BOOT_HINT);
+                process.exit(2);
+            }
+            continue;
+        }
+        if (a.startsWith('-')) {
+            console.error('[Boot] Unknown option: ' + a);
+            console.error(BOOT_USAGE);
+            console.error(BOOT_HINT);
+            process.exit(2);
+        }
+        console.error('[Boot] Unexpected argument: ' + a);
+        console.error(BOOT_USAGE);
+        console.error(BOOT_HINT);
+        process.exit(2);
+    }
+}
 
 // (Issue #175 QC) Both flag spellings work: --image=<value> AND
 // --image <value> (space-separated). The old parser only matched the =
@@ -61,6 +100,8 @@ function _flagValue(name) {
         if (next !== undefined && !next.startsWith('--')) return next;
         // Bare flag without a value: loud failure, not a silent auto-boot.
         console.error('[Boot] --' + name + ' requires a value: --' + name + '=<url|path>');
+        console.error(BOOT_USAGE);
+        console.error(BOOT_HINT);
         process.exit(2);
     }
     return undefined;

@@ -16,7 +16,10 @@
 
 const crypto = require('crypto');
 const vaf = require('../lib/vaf');
+const { rejectUnknownFlags, refuseUsage } = require('../lib/cli-args');
 const args = process.argv.slice(2);
+const USAGE = 'Usage: vant relay <status|gate|channel>';
+const HINT = 'Run `vant relay --help` for usage.';
 
 // Help anywhere wins before any subcommand runs: `relay gate --help` used to
 // fall through and mint + persist a live gate key while the caller only asked
@@ -66,6 +69,8 @@ Posture:
     process.exit(0);
 }
 
+rejectUnknownFlags(args, ['-h', '--help'], USAGE, HINT);
+if (args.length > 1) refuseUsage('Unexpected argument: ' + args[1], USAGE, HINT);
 const cmd = args[0] || 'status';
 vaf.check(cmd, { type: 'string', name: 'cmd', maxLength: 20 });
 
@@ -202,6 +207,5 @@ if (cmd === 'channel') {
     console.log('  never rides inside a hop/ride payload. Rotate by re-running.');
     process.exit(0);
 } else {
-    console.log('Usage: vant relay [status|gate|channel]  (-h for the posture walkthrough)');
-    process.exit(2);
+    refuseUsage('Unknown relay command: ' + cmd + ' (usage: status | gate | channel)', USAGE, HINT);
 }

@@ -21,8 +21,11 @@
  *   vant nodes metrics           # Same stats, metric labels
  */
 
+const { rejectUnknownFlags, refuseUsage } = require('../lib/cli-args');
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'list';
+const USAGE = 'Usage: vant nodes <list|discover|ping <id>|info <id>|register [--id/--name/--host/--port]|revoke <id> --by <principal>|status|metrics>';
+const HINT = 'Run `vant nodes --help` for usage.';
 
 if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
     console.log(`
@@ -49,9 +52,26 @@ function opt(flag) {
 }
 
 async function run() {
+    rejectUnknownFlags(args, ['-h', '--help', '--id', '--name', '--host', '--port', '--by'], USAGE, HINT);
+    const pos = [];
+    for (let i = 0; i < args.length; i++) {
+        const a = args[i];
+        if (['--id', '--name', '--host', '--port', '--by'].includes(a)) {
+            const v = args[++i];
+            if (v === undefined || String(v).startsWith('-')) refuseUsage(a + ' needs a value.', USAGE, HINT);
+            if (a === '--port' && (!/^[0-9]+$/.test(String(v)) || Number(v) < 1 || Number(v) > 65535)) {
+                refuseUsage('Invalid --port: ' + v + ' (expected 1-65535)', USAGE, HINT);
+            }
+        } else if (String(a).startsWith('--')) {
+            refuseUsage('Unknown option: ' + a, USAGE, HINT);
+        } else {
+            pos.push(a);
+        }
+    }
     const registry = require('../lib/node-registry');
 
     if (subcmd === 'list' || subcmd === 'ls' || subcmd === 'peers' || subcmd === 'discover' || subcmd === 'scan') {
+        if (pos.length > 1) refuseUsage('Unexpected argument: ' + pos[1], 'Usage: vant nodes ' + subcmd, HINT);
         // Admin other processes' registrations into this view first.
         registry.refresh();
         const peers = registry.discover();
@@ -64,11 +84,9 @@ async function run() {
             console.log(`  ${p.id}  ${p.name}  ${p.host}:${p.port}  ${p.status}  (lastSeen ${age}s ago)`);
         }
     } else if (subcmd === 'ping' || subcmd === 'check') {
-        const node = args[1];
-        if (!node) {
-            console.error('Usage: vant nodes ping <node>');
-            process.exit(2);
-        }
+        const node = pos[1];
+        if (!node) refuseUsage('Missing node.', 'Usage: vant nodes ping <node>', HINT);
+        if (pos.length > 2) refuseUsage('Unexpected argument: ' + pos[2], 'Usage: vant nodes ping <node>', HINT);
         registry.refresh();
         const entry = registry.get(node);
         if (!entry) {
@@ -81,11 +99,9 @@ async function run() {
         const age = Math.round((Date.now() - updated.lastSeen) / 1000);
         console.log(`✓ ${node} alive (${updated.status}, lastSeen ${age}s ago)`);
     } else if (subcmd === 'info') {
-        const node = args[1];
-        if (!node) {
-            console.error('Usage: vant nodes info <node>');
-            process.exit(2);
-        }
+        const node = pos[1];
+        if (!node) refuseUsage('Missing node.', 'Usage: vant nodes info <node>', HINT);
+        if (pos.length > 2) refuseUsage('Unexpected argument: ' + pos[2], 'Usage: vant nodes info <node>', HINT);
         registry.refresh();
         const entry = registry.get(node);
         if (!entry) {
@@ -94,6 +110,7 @@ async function run() {
         }
         console.log(JSON.stringify(entry, null, 2));
     } else if (subcmd === 'register' || subcmd === 'add') {
+        if (pos.length > 1) refuseUsage('Unexpected argument: ' + pos[1], 'Usage: vant nodes register [--id/--name/--host/--port]', HINT);
         const entry = registry.register({
             id: opt('--id'),
             name: opt('--name'),
@@ -109,16 +126,11 @@ async function run() {
         // (vant#532) A revocation is a signed record with a monotonic epoch,
         // applied by every peer that pinned the revoked key. The issuer must
         // hold a local key; the revoked principal must already be pinned.
-        const node = args[1];
-        if (!node || node.startsWith('-')) {
-            console.error('Usage: vant nodes revoke <id> --by <principal>');
-            process.exit(2);
-        }
+        const node = pos[1];
+        if (!node) refuseUsage('Missing node id.', 'Usage: vant nodes revoke <id> --by <principal>', HINT);
+        if (pos.length > 2) refuseUsage('Unexpected argument: ' + pos[2], 'Usage: vant nodes revoke <id> --by <principal>', HINT);
         const by = opt('--by') || process.env.VANT_NODE_NAME;
-        if (!by) {
-            console.error('Usage: vant nodes revoke <id> --by <principal>  (the issuing principal)');
-            process.exit(2);
-        }
+        if (!by) refuseUsage('Missing --by principal.', 'Usage: vant nodes revoke <id> --by <principal>', HINT);
         const keys = require('../lib/agent-keys');
         if (!keys.ensure(by)) {
             console.error('✗ Cannot use a signing key for: ' + by);
@@ -132,15 +144,15 @@ async function run() {
         console.log('✅ Revoked ' + node + ' at epoch ' + record.epoch + ' (by ' + record.by + ')');
         console.log(JSON.stringify(record, null, 2));
     } else if (subcmd === 'status' || subcmd === 'stats') {
+        if (pos.length > 1) refuseUsage('Unexpected argument: ' + pos[1], 'Usage: vant nodes status', HINT);
         registry.refresh();
         printStats('Node status:');
     } else if (subcmd === 'metrics') {
+        if (pos.length > 1) refuseUsage('Unexpected argument: ' + pos[1], 'Usage: vant nodes metrics', HINT);
         registry.refresh();
         printStats('Node metrics:');
     } else {
-        console.log('Usage: vant nodes <command>');
-        console.log('Commands: list | discover | ping <id> | info <id> | register | revoke <id> --by <p> | status | metrics');
-        process.exit(2);
+        refuseUsage('Unknown nodes command: ' + subcmd + ' (commands: list | discover | ping <id> | info <id> | register | revoke <id> --by <p> | status | metrics)', USAGE, HINT);
     }
 }
 

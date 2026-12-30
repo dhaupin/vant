@@ -243,7 +243,7 @@ vant islands-boot           # Boot islands (auto; --prompt <p>, --island <n>, --
 vant islands load <name> [--as <agentId>]   # Load an island; unknown name exits 1, a known-but-empty one exits 0
 vant islands boundaries     # List RLS-gated islands + rules
 
-vant mcp --stdio            # STDIO mode
+vant mcp --stdio            # STDIO mode (legacy one-shot request or MCP stdio session)
 vant mcp --server --port 3457
 
 vant org grant                                  # Grant operator scopes+caps (persists by default; pass 123: bare `vant org` is status-only)

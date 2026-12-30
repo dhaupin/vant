@@ -21,9 +21,11 @@
 
 // A token that starts with `-` is a FLAG, never a value (T1050):
 // `vant <verb> --typo` used to write garbage into a durable record.
-const _pos = require('../lib/cli-args').positionals;
+const { positionals: _pos, rejectUnknownFlags, refuseUsage } = require('../lib/cli-args');
 const args = process.argv.slice(2);
 const action = args[0];
+const USAGE = 'Usage: vant registry <list|get <name>|register <name> [type]|remove <name>|count|summary>';
+const HINT = 'Run `vant registry --help` for usage.';
 
 // Show help
 if (args.includes('--help') || args.includes('-h') || action === 'help' || !action) {
@@ -45,6 +47,7 @@ store. For per-brain key-value settings use: vant config set/get.
 }
 
 async function main() {
+    rejectUnknownFlags(args, ['-h', '--help'], USAGE, HINT, 'Unknown action');
     let mod;
     try {
         mod = require('../lib/registry');
@@ -56,6 +59,7 @@ async function main() {
     switch (action) {
         case 'list':
         case 'ls': {
+            if (args.length > 1) refuseUsage('Unexpected argument: ' + args[1], 'Usage: vant registry list', HINT);
             const agents = mod.list();
             console.log('Registered agents (' + agents.length + '):');
             if (agents.length === 0) console.log('  (none)');
@@ -67,7 +71,8 @@ async function main() {
 
         case 'get': {
             const name = _pos(args)[1];
-            if (!name) { console.error('Usage: vant registry get <name>'); process.exit(2); }
+            if (!name) refuseUsage('Missing name.', 'Usage: vant registry get <name>', HINT);
+            if (args.length > 2) refuseUsage('Unexpected argument: ' + args[2], 'Usage: vant registry get <name>', HINT);
             const agent = mod.get(name);
             if (!agent) {
                 console.error('✗ Not registered: ' + name);
@@ -80,7 +85,8 @@ async function main() {
         case 'register':
         case 'add': {
             const name = _pos(args)[1];
-            if (!name) { console.error('Usage: vant registry register <name> [type]'); process.exit(2); }
+            if (!name) refuseUsage('Missing name.', 'Usage: vant registry register <name> [type]', HINT);
+            if (args.length > 3) refuseUsage('Unexpected argument: ' + args[3], 'Usage: vant registry register <name> [type]', HINT);
             const type = _pos(args)[2] || 'Assistant';
             const result = await mod.register({ name, type });
             if (result && result.registered === false) {
@@ -95,7 +101,8 @@ async function main() {
         case 'delete':
         case 'del': {
             const name = _pos(args)[1];
-            if (!name) { console.error('Usage: vant registry remove <name>'); process.exit(2); }
+            if (!name) refuseUsage('Missing name.', 'Usage: vant registry remove <name>', HINT);
+            if (args.length > 2) refuseUsage('Unexpected argument: ' + args[2], 'Usage: vant registry remove <name>', HINT);
             const removed = mod.remove(name);
             if (!removed) {
                 console.error('✗ Not found: ' + name);
@@ -106,17 +113,17 @@ async function main() {
         }
 
         case 'count':
+            if (args.length > 1) refuseUsage('Unexpected argument: ' + args[1], 'Usage: vant registry count', HINT);
             console.log('Total agents: ' + mod.count());
             break;
 
         case 'summary':
+            if (args.length > 1) refuseUsage('Unexpected argument: ' + args[1], 'Usage: vant registry summary', HINT);
             console.log(JSON.stringify(mod.summary(), null, 2));
             break;
 
         default:
-            console.error('Unknown action:', action);   // (T1031) a refusal belongs on stderr, not in the caller's pipe
-            console.error('Run: vant registry --help');
-            process.exit(2);
+            refuseUsage('Unknown action: ' + action, USAGE, HINT);
     }
 }
 

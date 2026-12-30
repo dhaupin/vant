@@ -3,12 +3,12 @@ version: 0.8.6
 permalink: /runtime/mcp
 layout: default
 title: MCP Server
-description: The Vant MCP door - HTTP JSON endpoints, tool tiers, authentication, the one-shot stdio dispatch, and the security chain.
+description: The Vant MCP door - HTTP JSON endpoints, MCP stdio transport, tool tiers, authentication, and the security chain.
 nav_order: 33
 ---
 # MCP Server
 
-Vant exposes its tool registry through an HTTP JSON door on port 3457. The door lists the exposed tools, runs one tool per request, and applies authentication, tool tiers, and the shared security pipeline. A one-shot stdio mode reads one JSON or YAML request from stdin.
+Vant exposes its tool registry through an HTTP JSON door on port 3457 and an MCP stdio transport. The door lists the exposed tools, runs one tool per request, and applies authentication, tool tiers, and the shared security pipeline. `vant mcp --stdio` speaks MCP over newline-delimited JSON-RPC (`initialize`, `tools/list`, `tools/call`) for Claude Code, Codex, and other MCP clients, and still accepts a legacy one-shot JSON or YAML request.
 
 ## Quick Start
 
@@ -85,7 +85,7 @@ The MCP door has no built-in TLS listener. For remote access, bind it to loopbac
 
 ## Tool Tiers
 
-A fresh install exposes only the `core` tier. The HTTP door, one-shot stdio lane, and REST-face `/mcp/exec` route apply this gate. On the HTTP door and REST face, a hidden tool answers the same `{ "error": "not found", "tool": "..." }` result as an unknown tool, so the door does not reveal whether a hidden tool exists. The stdio lane returns that `not found` result for a hidden tool and JSON-RPC `-32601` for an unknown method.
+A fresh install exposes only the `core` tier. The HTTP door, MCP stdio lane, and REST-face `/mcp/exec` route apply this gate. On the HTTP door and REST face, a hidden tool answers the same `{ "error": "not found", "tool": "..." }` result as an unknown tool, so the door does not reveal whether a hidden tool exists. The stdio lane returns that `not found` result for a hidden tool and JSON-RPC `-32601` for an unknown method.
 
 | Tier | How it is exposed |
 |------|-------------------|
@@ -259,17 +259,27 @@ vant mcp --server --port 8080
 node bin/mcp.js --server
 ```
 
-### One-shot STDIO Dispatch
+### STDIO Transport
 
-`vant mcp --stdio` reads ONE JSON or YAML request from stdin, writes ONE JSON-RPC-style response to stdout, and exits. It is not a full MCP stdio transport: it does not implement the MCP initialize handshake or a long-lived request loop.
+`vant mcp --stdio` serves the Model Context Protocol over newline-delimited JSON-RPC on stdin/stdout. It implements `initialize`, `notifications/initialized`, `ping`, `tools/list`, and `tools/call` over one long-lived session and exposes the same tier-gated tool surface as the HTTP door. Diagnostics and tool handler output go to stderr so stdout carries only JSON-RPC lines. Use `VANT_TOOL_TIER=all` (or enable individual tools) when a fresh user needs write, search or admin tools.
 
-```bash
-echo '{"method":"brain_list","params":{},"id":1}' | vant mcp --stdio
+Claude Code style `.mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "vant": {
+      "command": "node",
+      "args": ["/path/to/vant/bin/mcp.js", "--stdio"],
+      "env": { "VANT_BRAIN": "vant" }
+    }
+  }
+}
 ```
 
-The `method` value is an exposed tool name. A hidden tool returns the `not found` result; an unknown method returns a JSON-RPC error with code `-32601` and message `Method not found: <name>`. Payload text checks apply before dispatch; malformed JSON or an oversized request returns a JSON-RPC parse error (`-32700`).
+Codex uses the same command and args under `[mcp_servers.vant]` in `config.toml`. `bin/mcp.js --stdio` also accepts a legacy one-shot JSON or YAML request when the first byte is not `{` or `[`: it reads one request, writes one JSON-RPC-style response, and exits. With newline-delimited JSON-RPC, the process stays alive until stdin closes.
 
-Do not configure a standard MCP stdio client to launch `vant mcp --stdio`. Use the HTTP endpoints, or bridge them through a client that supports custom JSON tools.
+The `method` value in the legacy one-shot form is an exposed tool name. A hidden tool returns the `not found` result; an unknown method returns a JSON-RPC error with code `-32601` and message `Method not found: <name>`. Payload text checks apply before dispatch; malformed JSON or an oversized request returns a JSON-RPC parse error (`-32700`). `tools/call` returns MCP content blocks with pretty-printed JSON text and sets `isError: true` on returned refusals.
 
 ## Error Handling
 

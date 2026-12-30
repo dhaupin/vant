@@ -541,7 +541,9 @@ pin('M6 CLI init --reanchor-audit-head migrates, reruns idempotently, refuses cl
         // Unknown flag is a usage refusal (exit 2).
         const unknown = runInit(dir, ['--reanchor-audit-head', '--bogus'], cliEnv);
         assert.strictEqual(unknown.status, 2, 'unknown flag exit: ' + unknown.status);
-        assert.ok(/unknown argument --bogus/.test(unknown.stderr || ''), 'unknown flag did not name the flag: ' + unknown.stderr);
+        assert.ok(/Unknown option: --bogus/.test(unknown.stderr || ''), 'unknown flag did not name the flag: ' + unknown.stderr);
+        assert.ok(/Usage: vant init/.test(unknown.stderr || '') && /--help/.test(unknown.stderr || ''),
+            'unknown flag did not print usage/next step: ' + unknown.stderr);
 
         // Refusal in a project with no anchor: exit 1, stderr names the refusal, no files created.
         const empty = tmpDir('empty');

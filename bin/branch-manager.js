@@ -245,7 +245,18 @@ module.exports = {
 };
 
 // CLI
-const cmd = process.argv[2];
+const { rejectUnknownFlags, refuseUsage } = require('../lib/cli-args');
+const branchArgs = process.argv.slice(2);
+if (branchArgs.includes('-h') || branchArgs.includes('--help') || branchArgs[0] === 'help' || branchArgs.length === 0) {
+    console.log(`\nBrain Branch Manager\n\nUsage:\n  vant branch status    # Show branch status\n  vant branch auto     # Auto-branch on changes\n  vant branch commit   # Auto-commit with smart msg\n  vant branch push     # Push to remote\n  vant branch pr      # Show PR command\n  vant branch diff     # Show remote diff\n`);
+    process.exit(0);
+}
+const BR_USAGE = 'Usage: vant branch <status|auto|commit|push|pr|diff>';
+const BR_HINT = 'Run `vant branch --help` for usage.';
+rejectUnknownFlags(branchArgs, ['-h', '--help'], BR_USAGE, BR_HINT);
+if (branchArgs.length > 1) refuseUsage('Unexpected argument: ' + branchArgs[1], BR_USAGE, BR_HINT);
+if (!['status', 'auto', 'commit', 'push', 'pr', 'diff'].includes(branchArgs[0])) refuseUsage('Unknown branch command: ' + branchArgs[0], BR_USAGE, BR_HINT);
+const cmd = branchArgs[0];
 
 (async () => {
     try {

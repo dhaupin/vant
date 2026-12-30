@@ -16,8 +16,10 @@
  * Exit codes: 0 valid · 1 invalid or refusal · 2 usage error.
  */
 
+const { rejectUnknownFlags, refuseUsage } = require('../lib/cli-args');
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'help';
+const HINT = 'Run `vant schema --help` for usage.';
 
 const USAGE = `Vant Schema CLI - schema validation
 
@@ -39,14 +41,13 @@ function refuse(verb, why) {
     process.exit(1);
 }
 
+rejectUnknownFlags(args, [], USAGE, HINT);
 const schema = require('../lib/schema');
 
 if (subcmd === 'validate' || subcmd === 'valid' || subcmd === 'lint') {
     const file = args[1];
-    if (!file) {
-        console.error('Usage: vant schema ' + subcmd + ' <file>');
-        process.exit(2);
-    }
+    if (!file) refuseUsage('Missing file.', 'Usage: vant schema ' + subcmd + ' <file>', HINT);
+    if (args.length > 2) refuseUsage('Unexpected argument: ' + args[2], 'Usage: vant schema ' + subcmd + ' <file>', HINT);
     const r = schema.validateFile(file);
     console.log(JSON.stringify(r, null, 2));
     if (r && r.valid === true) process.exit(0);
@@ -56,24 +57,20 @@ if (subcmd === 'validate' || subcmd === 'valid' || subcmd === 'lint') {
 
 if (subcmd === 'check' || subcmd === 'test') {
     if (!args[1] || args.slice(2).join(' ').trim() === '') {
-        console.error('Usage: vant schema check <schema> <data>');
-        process.exit(2);
+        refuseUsage('Missing schema or data.', 'Usage: vant schema check <schema> <data>', HINT);
     }
+    if (args.length > 3) refuseUsage('Unexpected argument: ' + args[3], 'Usage: vant schema check <schema> <data>', HINT);
     return refuse('schema check',
         'lib/schema.js exports validateFile()/validateState()/isValid(); there is no ' +
         'arbitrary schema-vs-data evaluator to call.');
 }
 
 if (subcmd === 'generate' || subcmd === 'gen') {
-    if (!args[1]) {
-        console.error('Usage: vant schema generate <type>');
-        process.exit(2);
-    }
+    if (!args[1]) refuseUsage('Missing type.', 'Usage: vant schema generate <type>', HINT);
+    if (args.length > 2) refuseUsage('Unexpected argument: ' + args[2], 'Usage: vant schema generate <type>', HINT);
     return refuse('schema generate',
         'lib/schema.js ships fixed BRAIN_SCHEMA/LTC_SCHEMA constants; it cannot ' +
         'generate a new schema.');
 }
 
-console.error('Unknown schema command: ' + subcmd);
-console.error(USAGE);
-process.exit(2);
+refuseUsage('Unknown schema command: ' + subcmd, USAGE, HINT);

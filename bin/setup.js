@@ -75,8 +75,16 @@ Use vant init for the full first-run wizard.`);
 // anything. Plain words stay ignored by the prompt flow (cli-refusal census).
 const setupFlags = _args.filter((a) => typeof a === 'string' && a.startsWith('-'));
 if (setupFlags.length) {
-    console.error('Usage: vant setup [-h|--help]');
     console.error('Unknown option(s): ' + setupFlags.join(' '));
+    console.error('Usage: vant setup [-h|--help]');
+    console.error('Run `vant setup --help` for usage.');
+    process.exit(2);
+}
+const setupExtra = _args.find((a) => !String(a).startsWith('-'));
+if (setupExtra !== undefined) {
+    console.error('Unexpected argument: ' + setupExtra);
+    console.error('Usage: vant setup [-h|--help]');
+    console.error('Run `vant setup --help` for usage.');
     process.exit(2);
 }
 

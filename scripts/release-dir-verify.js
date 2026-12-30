@@ -195,39 +195,47 @@ function verifyDir(dir, opts = {}) {
     let sums = null;
     if (!sumsName) add('F_SUMS_MISSING', 'no SHA256SUMS file (nothing binds a file name to its bytes)');
     else {
-        sums = new Map();
-        const rows = fs.readFileSync(path.join(dir, sumsName), 'utf8').split('\n');
-        rows.forEach((line, i) => {
-            const t = line.trim();
-            if (!t || t.startsWith('#')) return;
-            const m = /^([0-9a-fA-F]{64})\s+\*?(.+)$/.exec(t);
-            if (!m) {
-                add('F_SUMS_BAD_LINE', sumsName + ' line ' + (i + 1) + ' is not "<sha256>  <file>": ' + t.slice(0, 80));
-                return;
-            }
-            sums.set(m[2].trim(), m[1].toLowerCase());
-        });
-        if (sums.size === 0) add('F_SUMS_EMPTY', sumsName + ' lists no files');
-
-        for (const [name, want] of sums.entries()) {
-            const p = path.join(dir, name);
-            if (!fs.existsSync(p)) {
-                add('F_SUMS_MISSING_FILE', sumsName + ' lists ' + name + ', which is not in the directory');
-                continue;
-            }
-            let got;
-            try {
-                got = hashlib.sha256(fs.readFileSync(p));
-            } catch (e) {
-                add('F_SUMS_UNREADABLE', 'cannot read ' + name + ': ' + e.message);
-                continue;
-            }
-            if (got !== want) {
-                add('F_SUMS_MISMATCH', name + ' hashes to ' + got.slice(0, 16) + '..., ' + sumsName + ' says ' + want.slice(0, 16) + '... (the file changed after the manifest was written)');
-            }
+        let sumsText = null;
+        try {
+            sumsText = fs.readFileSync(path.join(dir, sumsName), 'utf8');
+        } catch (e) {
+            add('F_SUMS_UNREADABLE', 'cannot read ' + sumsName + ': ' + e.message);
         }
-        if (tarball && !sums.has(tarball)) add('F_TARBALL_NOT_LISTED', sumsName + ' does not list the tarball ' + tarball);
-        if (sboms.length === 1 && !sums.has(sboms[0])) add('F_SBOM_NOT_LISTED', sumsName + ' does not list the SBOM ' + sboms[0]);
+        if (sumsText !== null) {
+            sums = new Map();
+            const rows = sumsText.split('\n');
+            rows.forEach((line, i) => {
+                const t = line.trim();
+                if (!t || t.startsWith('#')) return;
+                const m = /^([0-9a-fA-F]{64})\s+\*?(.+)$/.exec(t);
+                if (!m) {
+                    add('F_SUMS_BAD_LINE', sumsName + ' line ' + (i + 1) + ' is not "<sha256>  <file>": ' + t.slice(0, 80));
+                    return;
+                }
+                sums.set(m[2].trim(), m[1].toLowerCase());
+            });
+            if (sums.size === 0) add('F_SUMS_EMPTY', sumsName + ' lists no files');
+
+            for (const [name, want] of sums.entries()) {
+                const p = path.join(dir, name);
+                if (!fs.existsSync(p)) {
+                    add('F_SUMS_MISSING_FILE', sumsName + ' lists ' + name + ', which is not in the directory');
+                    continue;
+                }
+                let got;
+                try {
+                    got = hashlib.sha256(fs.readFileSync(p));
+                } catch (e) {
+                    add('F_SUMS_UNREADABLE', 'cannot read ' + name + ': ' + e.message);
+                    continue;
+                }
+                if (got !== want) {
+                    add('F_SUMS_MISMATCH', name + ' hashes to ' + got.slice(0, 16) + '..., ' + sumsName + ' says ' + want.slice(0, 16) + '... (the file changed after the manifest was written)');
+                }
+            }
+            if (tarball && !sums.has(tarball)) add('F_TARBALL_NOT_LISTED', sumsName + ' does not list the tarball ' + tarball);
+            if (sboms.length === 1 && !sums.has(sboms[0])) add('F_SBOM_NOT_LISTED', sumsName + ' does not list the SBOM ' + sboms[0]);
+        }
     }
 
     // ---- provenance -------------------------------------------------------
@@ -261,9 +269,16 @@ function verifyDir(dir, opts = {}) {
     // ---- notes ------------------------------------------------------------
     if (!notesName) add('F_NOTES_MISSING', 'no release notes (notes.md)');
     else {
-        const notes = fs.readFileSync(path.join(dir, notesName), 'utf8');
-        if (notes.trim().length === 0) add('F_NOTES_EMPTY', notesName + ' is empty');
-        else if (version && !notes.includes(version)) add('F_NOTES_VERSION', notesName + ' never names ' + version);
+        let notes = null;
+        try {
+            notes = fs.readFileSync(path.join(dir, notesName), 'utf8');
+        } catch (e) {
+            add('F_NOTES_UNREADABLE', 'cannot read ' + notesName + ': ' + e.message);
+        }
+        if (notes !== null) {
+            if (notes.trim().length === 0) add('F_NOTES_EMPTY', notesName + ' is empty');
+            else if (version && !notes.includes(version)) add('F_NOTES_VERSION', notesName + ' never names ' + version);
+        }
     }
 
     // ---- signatures (optional until #539 lands) ---------------------------

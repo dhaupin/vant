@@ -19,9 +19,11 @@
 
 // A token that starts with `-` is a FLAG, never a value (T1050):
 // `vant <verb> --typo` used to write garbage into a durable record.
-const _pos = require('../lib/cli-args').positionals;
+const { positionals: _pos, rejectUnknownFlags, refuseUsage } = require('../lib/cli-args');
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'help';
+const USAGE = 'Usage: vant tempo <begin <duration> [--slice <dur>] [--label <text>] [--note <text>]|status|stop <budgetId>|end <budgetId> [reason]|receipts [n]|pace <want>>';
+const HINT = 'Run `vant tempo --help` for usage.';
 const tempo = require('../lib/tempo');
 
 function budgetIdArg() {
@@ -53,12 +55,18 @@ Slice default: one per 2 wall-minutes (the fixed-slice floor).
     process.exit(0);
 }
 
+rejectUnknownFlags(args, ['-h', '--help', '--slice', '--label', '--note'], USAGE, HINT);
+for (let i = 1; i < args.length; i++) {
+    if (['--slice', '--label', '--note'].includes(args[i])) {
+        const v = args[++i];
+        if (v === undefined || String(v).startsWith('-')) refuseUsage(args[i - 1] + ' needs a value.', USAGE, HINT);
+    } else if (String(args[i]).startsWith('-')) {
+        refuseUsage('Unknown option: ' + args[i], USAGE, HINT);
+    }
+}
 if (subcmd === 'begin') {
     const duration = _pos(args)[1];
-    if (!duration || duration.startsWith('--')) {
-        console.error('Usage: vant tempo begin <duration> [--slice <dur>] [--label <text>]');
-        process.exit(2);
-    }
+    if (!duration || duration.startsWith('--')) refuseUsage('Missing duration.', 'Usage: vant tempo begin <duration> [--slice <dur>] [--label <text>]', HINT);
     const flag = (name) => {
         const i = args.indexOf(name);
         return i >= 0 && args[i + 1] && !args[i + 1].startsWith('-') ? args[i + 1] : undefined;
@@ -92,6 +100,7 @@ if (subcmd === 'begin') {
 }
 
 if (subcmd === 'status') {
+    if (_pos(args).length > 1) refuseUsage('Unexpected argument: ' + _pos(args)[1], 'Usage: vant tempo status', HINT);
     const s = tempo.status();
     console.log('⏳ Tempo status (' + new Date(s.now).toISOString() + ')');
     if (s.active) {
@@ -110,6 +119,7 @@ if (subcmd === 'status') {
 
 if (subcmd === 'stop') {
     const id = budgetIdArg();
+    if (_pos(args).length > 2) refuseUsage('Unexpected argument: ' + _pos(args)[2], 'Usage: vant tempo stop <budgetId>', HINT);
     console.log('⏸  Note: schedulers are per-process. Cross-process stop is the ledger: this ends nothing.');
     const s = tempo.status();
     const b = s.budgets.find(x => x.id === id);

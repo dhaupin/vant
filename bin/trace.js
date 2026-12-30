@@ -53,6 +53,13 @@ if (clearIdx !== -1) {
     process.exit(0);
 }
 
+const extraTrace = args.find((a) => !String(a).startsWith('-'));
+if (extraTrace !== undefined) {
+    console.error('vant trace: unexpected argument ' + JSON.stringify(extraTrace));
+    console.error('Usage: vant trace [--json] | vant trace clear');
+    console.error('Run `vant trace --help` for usage.');
+    process.exit(2);
+}
 if (args.includes('--json')) {
     const tail = trace.tail();
     console.log(JSON.stringify({

@@ -355,6 +355,9 @@
     "E_ERASE_FLAG": {
       "status": 400
     },
+    "E_ERASE_USAGE": {
+      "status": 400
+    },
     "E_ERA_ABSENT": {
       "status": 404
     },
@@ -909,6 +912,9 @@
       "status": 400
     },
     "E_SUBJECT_RECEIPT_UNSIGNED": {
+      "status": 400
+    },
+    "E_SUBJECT_USAGE": {
       "status": 400
     },
     "E_TAINT_AUTHORITY": {

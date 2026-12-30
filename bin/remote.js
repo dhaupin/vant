@@ -18,8 +18,10 @@
  * Exit codes: 0 ok · 1 refusal or read failure · 2 usage error.
  */
 
+const { rejectUnknownFlags, refuseUsage } = require('../lib/cli-args');
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'list';
+const HINT = 'Run `vant remote --help` for usage.';
 
 const USAGE = `Vant Remote CLI - git provider posture
 
@@ -42,6 +44,7 @@ if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
     console.log(USAGE);
     process.exit(0);
 }
+rejectUnknownFlags(args, ['-h', '--help'], 'Usage: vant remote <list|status|add|remove|exec|ssh|copy>', HINT);
 
 function refuse(verb, why) {
     console.error('Refused: ' + verb + ' is not implemented. ' + why);
@@ -49,6 +52,8 @@ function refuse(verb, why) {
 }
 
 if (subcmd === 'list' || subcmd === 'ls' || subcmd === 'status') {
+    rejectUnknownFlags(args, [], USAGE, HINT);
+    if (args.length > 1) refuseUsage('Unexpected argument: ' + args[1], 'Usage: vant remote ' + subcmd, HINT);
     const remote = require('../lib/remote');
     const report = { providers: [], brainRemote: null };
     try {
@@ -77,45 +82,37 @@ const TRANSPORT = 'lib/remote.js is the git provider module (GitProvider/GitHub/
     'remote-copy transport.';
 
 if (subcmd === 'add') {
-    if (!args[1] || !args[2]) {
-        console.error('Usage: vant remote add <name> <host>');
-        process.exit(2);
-    }
+    rejectUnknownFlags(args, [], USAGE, HINT);
+    if (!args[1] || !args[2]) refuseUsage('Missing name or host.', 'Usage: vant remote add <name> <host>', HINT);
+    if (args.length > 3) refuseUsage('Unexpected argument: ' + args[3], 'Usage: vant remote add <name> <host>', HINT);
     return refuse('remote add', TRANSPORT);
 }
 
 if (subcmd === 'remove' || subcmd === 'rm') {
-    if (!args[1]) {
-        console.error('Usage: vant remote remove <name>');
-        process.exit(2);
-    }
+    rejectUnknownFlags(args, [], USAGE, HINT);
+    if (!args[1]) refuseUsage('Missing name.', 'Usage: vant remote remove <name>', HINT);
+    if (args.length > 2) refuseUsage('Unexpected argument: ' + args[2], 'Usage: vant remote remove <name>', HINT);
     return refuse('remote remove', TRANSPORT);
 }
 
 if (subcmd === 'exec' || subcmd === 'run') {
-    if (!args[1] || !args.slice(2).join(' ').trim()) {
-        console.error('Usage: vant remote exec <host> <command>');
-        process.exit(2);
-    }
+    rejectUnknownFlags(args, [], USAGE, HINT);
+    if (!args[1] || !args.slice(2).join(' ').trim()) refuseUsage('Missing host or command.', 'Usage: vant remote exec <host> <command>', HINT);
     return refuse('remote exec', TRANSPORT);
 }
 
 if (subcmd === 'ssh') {
-    if (!args[1]) {
-        console.error('Usage: vant remote ssh <host>');
-        process.exit(2);
-    }
+    rejectUnknownFlags(args, [], USAGE, HINT);
+    if (!args[1]) refuseUsage('Missing host.', 'Usage: vant remote ssh <host>', HINT);
+    if (args.length > 2) refuseUsage('Unexpected argument: ' + args[2], 'Usage: vant remote ssh <host>', HINT);
     return refuse('remote ssh', TRANSPORT);
 }
 
 if (subcmd === 'copy' || subcmd === 'scp') {
-    if (!args[1] || !args[2]) {
-        console.error('Usage: vant remote copy <source> <dest>');
-        process.exit(2);
-    }
+    rejectUnknownFlags(args, [], USAGE, HINT);
+    if (!args[1] || !args[2]) refuseUsage('Missing source or dest.', 'Usage: vant remote copy <source> <dest>', HINT);
+    if (args.length > 3) refuseUsage('Unexpected argument: ' + args[3], 'Usage: vant remote copy <source> <dest>', HINT);
     return refuse('remote copy', TRANSPORT);
 }
 
-console.error('Unknown remote command: ' + subcmd);
-console.error(USAGE);
-process.exit(2);
+refuseUsage('Unknown remote command: ' + subcmd, USAGE, HINT);

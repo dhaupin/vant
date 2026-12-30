@@ -19,11 +19,23 @@ const islands = require(path.join(REPO_ROOT, 'lib', 'islands'));
 const brain = require(path.join(REPO_ROOT, 'lib', 'brain'));
 
 // CLI commands using runtime
+const { rejectUnknownFlags, refuseUsage } = require('../lib/cli-args');
 const cmd = process.argv[2];
 const opts = process.argv.slice(3);
+const ISL_USAGE = 'Usage: vant islands <status|list|create <name> [--triggers x,y]|trigger <query>|load <name> [--as <agentId>]|boundaries|mcp>';
+const ISL_HINT = 'Run `vant islands --help` for usage.';
 
 (async () => {
     try {
+        rejectUnknownFlags(opts, ['-h', '--help', '--triggers', '--as', '--status'], ISL_USAGE, ISL_HINT);
+        for (let i = 0; i < opts.length; i++) {
+            if (opts[i] === '--triggers' || opts[i] === '--as') {
+                const v = opts[++i];
+                if (v === undefined || String(v).startsWith('-')) refuseUsage(opts[i - 1] + ' needs a value.', ISL_USAGE, ISL_HINT);
+            } else if (String(opts[i]).startsWith('-')) {
+                refuseUsage('Unknown option: ' + opts[i], ISL_USAGE, ISL_HINT);
+            }
+        }
         switch (cmd) {
             case 'status':
             case '--status': {
