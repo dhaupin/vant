@@ -9,9 +9,10 @@
  *                    [-p|--pull] [-r|--register <name> <url>]
  */
 
-// -h/--help: show help and exit
+// -h/--help: show help and exit (help wins anywhere in argv)
 const args = process.argv.slice(2);
-if (args[0] === '-h' || args[0] === '--help' || args[0] === 'help') {
+const USAGE = 'Usage: vant repos [--list|--mount <name>|--unmount <name>|--pull|--register <name> <url>]';
+function showHelp() {
     console.log('Usage: vant repos [-h|--help] [-l|--list] [-m|--mount <name>] [-u|--unmount <name>] [-p|--pull] [-r|--register <name> <url>]');
     console.log('');
     console.log('  -h, --help          Show this help');
@@ -20,37 +21,57 @@ if (args[0] === '-h' || args[0] === '--help' || args[0] === 'help') {
     console.log('  -u, --unmount <name>  Unmount AND remove the registered repo');
     console.log('  -p, --pull       Pull mounted repos');
     console.log('  -r, --register   Register new repo <name> <url>');
+}
+if (args.includes('-h') || args.includes('--help') || args[0] === 'help') {
+    showHelp();
     process.exit(0);
+}
+function usageError(msg) {
+    if (msg) console.error(msg);
+    console.error(USAGE);
+    process.exit(2);
 }
 
 // (round 16) The parser answers NOUNS ('mount'/'pull'/'register'), but every
 // branch compared the FLAG spelling ('--mount'/'--pull'/'--register'), so all
 // of them were unreachable: `vant repos --mount x` printed usage and exited 2,
 // and the three ✓ lines below never ran at all.
-const argsSet = new Set(args);
-// (round 18) An unmatched positional used to fall through to `list`, so a
-// mistyped verb printed the registry and exited 0.
-const anyKnown = ['-l', '--list', '-m', '--mount', '-u', '--unmount', '-p', '--pull', '-r', '--register'].some(f => argsSet.has(f));
-if (!anyKnown && args.length > 0) {
-    console.error('Unknown argument(s): ' + args.join(' '));
-    console.error('Usage: vant repos [--list|--mount <name>|--unmount <name>|--pull|--register <name> <url>]');
-    process.exit(2);
-}
-const action = argsSet.has('-l') || argsSet.has('--list') ? 'list'
-    : argsSet.has('-m') || argsSet.has('--mount') ? 'mount'
-        : argsSet.has('-u') || argsSet.has('--unmount') ? 'unmount'
-            : argsSet.has('-p') || argsSet.has('--pull') ? 'pull'
-                : argsSet.has('-r') || argsSet.has('--register') ? 'register'
-                    : 'list';
-
-/** First positional value following any of `flags` (null when absent). */
-function flagValue(flags) {
-    for (let i = 0; i < args.length; i++) {
-        if (!flags.includes(args[i])) continue;
-        const v = args[i + 1];
-        return v && !v.startsWith('-') ? v : null;
+// The whole argv is validated BEFORE a storage handle or action is touched:
+// an extra/conflicting token or a flag swallowed as a name/url is usage 2.
+let action = 'list';
+let actionFlag = null;
+let mountName = null;
+let unmountName = null;
+let registerName = null;
+let registerUrl = null;
+const ACTIONS = {
+    '-l': 'list', '--list': 'list',
+    '-p': 'pull', '--pull': 'pull',
+    '-m': 'mount', '--mount': 'mount',
+    '-u': 'unmount', '--unmount': 'unmount',
+    '-r': 'register', '--register': 'register'
+};
+for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    const kind = ACTIONS[a];
+    if (!kind) {
+        usageError(a.startsWith('-') ? 'Unknown option: ' + a : 'Unknown argument(s): ' + args.slice(i).join(' '));
     }
-    return null;
+    if (actionFlag) usageError('Choose one action (got ' + actionFlag + ' and ' + a + ')');
+    actionFlag = a;
+    action = kind;
+    if (kind === 'mount' || kind === 'unmount') {
+        const value = args[++i];
+        if (!value || value.startsWith('-')) usageError(a + ' needs a name');
+        if (kind === 'mount') mountName = value; else unmountName = value;
+    } else if (kind === 'register') {
+        const name = args[++i];
+        const url = args[++i];
+        if (!name || name.startsWith('-')) usageError(a + ' needs a name');
+        if (!url || url.startsWith('-')) usageError(a + ' needs a <name> <url>');
+        registerName = name;
+        registerUrl = url;
+    }
 }
 
 const path = require('path');
@@ -71,7 +92,7 @@ Mounted: ${repos.getMounted().join(', ') || 'none'}
     }
 
     if (action === 'mount') {
-        const name = flagValue(['-m', '--mount']);
+        const name = mountName;
         if (!name) {
             console.error('Usage: vant repos --mount <name>');
             process.exit(2);
@@ -92,7 +113,7 @@ Mounted: ${repos.getMounted().join(', ') || 'none'}
         // existed in the lib but nothing called it, so a registered URL lived
         // in models/repos/config.json until someone hand-edited it. This verb
         // unmounts AND forgets; verdicts are honest (removed / unknown / arg).
-        const name = flagValue(['-u', '--unmount']);
+        const name = unmountName;
         if (!name) {
             console.error('Usage: vant repos --unmount <name>');
             process.exit(2);
@@ -130,10 +151,8 @@ Mounted: ${repos.getMounted().join(', ') || 'none'}
     }
 
     if (action === 'register') {
-        const name = flagValue(['-r', '--register']);
-        // name is the flag's value; the url is the next positional after it
-        const idx = args.findIndex(a => a === '-r' || a === '--register');
-        const url = idx >= 0 ? args[idx + 2] : null;
+        const name = registerName;
+        const url = registerUrl;
         if (!name || !url) {
             console.error('Usage: vant repos --register <name> <url>');
             process.exit(2);

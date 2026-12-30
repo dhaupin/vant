@@ -56,6 +56,77 @@ const CLEAN_CRON_JOBS = [
     { spec: '24h', cmd: 'vant clean tmp', name: 'daily-tmp-clean' }
 ];
 
+// (T1062 + wave v17) The flag surface is checked BEFORE the early cron doors:
+// those doors used to bypass the unknown-flag scan, so `clean --setup-cron
+// --bogus` scheduled jobs and `--setup-cron --remove-cron` silently chose the
+// first action. One target, one cron action, no stray tokens.
+const KNOWN_FLAGS = new Set([
+    '--auto', '--dry-run', '--force', '--help', '--install', '--list', '--list-cron',
+    '--remove-cron', '--setup-cron', '--uninstall', '--verbose',
+    '-a', '-d', '-f', '-h', '-v'
+]);
+const unknownFlags = args.filter((a) => a.startsWith('-') && !KNOWN_FLAGS.has(a));
+if (unknownFlags.length > 0) {
+    console.error('[clean] unknown flag: ' + unknownFlags.join(', '));
+    console.error('  run `vant clean --help` for the accepted flags (nothing was cleaned)');
+    process.exit(2);
+}
+const targets = args.filter(a => !a.startsWith('-'));
+
+if (args.includes('-h') || args.includes('--help')) {
+    console.log(`
+Vant Clean CLI - Unified cleanup
+
+Usage:
+  vant clean                       Clean logs, tmp, cache, prune, and marked scratch brains using config settings
+  vant clean --dry-run            Preview without making changes (alias: -d)
+  vant clean --verbose            Show extra detail (alias: -v)
+  vant clean logs                 Clean log files only
+  vant clean tmp                  Clean temp files only
+  vant clean cache                Clean cache only
+  vant clean prune                Run prune only
+  vant clean brains               Reap MARKED scratch brains (tests/demos)
+  vant clean all                  Clean everything
+  vant clean --setup-cron         Schedule clean jobs in this process (alias: --install)
+  vant clean --remove-cron        Remove clean jobs from this process (alias: --uninstall)
+  vant clean --list-cron          List clean jobs in this process (alias: --list)
+
+Config (env):
+  VANT_CLEAN_LOGS=true           Enable log cleaning (default: true)
+  VANT_CLEAN_TMP=true            Enable tmp cleaning (default: true)
+  VANT_CLEAN_CACHE=true          Enable cache cleaning (default: true)
+  VANT_CLEAN_MAX_LOG_MB=10       Max log file size MB
+  VANT_CLEAN_MAX_LOG_AGE_DAYS=7  Max log age in days
+  VANT_CLEAN_TMP_AGE_HOURS=24    Max temp file age in hours
+`);
+    process.exit(0);
+}
+
+const cronActions = [
+    args.includes('--setup-cron') || args.includes('--install') ? 'setup' : null,
+    args.includes('--remove-cron') || args.includes('--uninstall') ? 'remove' : null,
+    args.includes('--list-cron') || args.includes('--list') ? 'list' : null
+].filter(Boolean);
+if (cronActions.length > 1) {
+    console.error('[clean] choose one cron action: ' + cronActions.join(' / ') + ' (nothing was cleaned)');
+    process.exit(2);
+}
+if (cronActions.length === 1 && targets.length > 0) {
+    console.error('[clean] cron flags take no target: ' + targets[0] + ' (nothing was cleaned)');
+    process.exit(2);
+}
+if (cronActions.length === 1) {
+    const conflicts = args.filter((a) => ['--dry-run', '-d', '--force', '-f', '--auto', '-a'].includes(a));
+    if (conflicts.length > 0) {
+        console.error('[clean] ' + cronActions[0] + ' cannot be combined with ' + conflicts.join(' / ') + ' (nothing was cleaned)');
+        process.exit(2);
+    }
+}
+if (targets.length > 1) {
+    console.error('[clean] choose one target: ' + targets.join(' ') + ' (nothing was cleaned)');
+    process.exit(2);
+}
+
 if (args.includes('--setup-cron') || args.includes('--install')) {
     const cron = require('../lib/cron');
     console.log('Setting up auto-clean jobs (this process, interval schedulers)...\n');
@@ -129,23 +200,6 @@ if (args.includes('--list-cron') || args.includes('--list')) {
     process.exit(0);
 }
 
-// (T1062) An UNRECOGNISED flag used to be ignored, so `vant clean --ls` (a typo
-// of --list, or a habit from other tools) fell through to the DEFAULT target and
-// deleted caches/logs/tmp. A destructive CLI refuses a token it does not know,
-// by name, before anything is planned - the same rule round 25 applied to
-// unknown VERBS. `-h`/`--help` is a successful request and stays exit 0.
-const KNOWN_FLAGS = new Set([
-    '--auto', '--dry-run', '--force', '--help', '--install', '--list', '--list-cron',
-    '--remove-cron', '--setup-cron', '--uninstall', '--verbose',
-    '-a', '-d', '-f', '-h', '-v'
-]);
-const unknownFlags = args.filter((a) => a.startsWith('-') && !KNOWN_FLAGS.has(a));
-if (unknownFlags.length > 0) {
-    console.error('[clean] unknown flag: ' + unknownFlags.join(', '));
-    console.error('  run `vant clean --help` for the accepted flags (nothing was cleaned)');
-    process.exit(2);
-}
-
 // Parse flags
 const flags = {
     dryRun: args.includes('--dry-run') || args.includes('-d'),
@@ -153,38 +207,6 @@ const flags = {
     auto: args.includes('--auto') || args.includes('-a'),
     verbose: args.includes('--verbose') || args.includes('-v')
 };
-
-// Get targets
-const targets = args.filter(a => !a.startsWith('-'));
-
-if (args.includes('-h') || args.includes('--help')) {
-    console.log(`
-Vant Clean CLI - Unified cleanup
-
-Usage:
-  vant clean                       Clean logs, tmp, cache, prune, and marked scratch brains using config settings
-  vant clean --dry-run            Preview without making changes (alias: -d)
-  vant clean --verbose            Show extra detail (alias: -v)
-  vant clean logs                 Clean log files only
-  vant clean tmp                  Clean temp files only
-  vant clean cache                Clean cache only
-  vant clean prune                Run prune only
-  vant clean brains               Reap MARKED scratch brains (tests/demos)
-  vant clean all                  Clean everything
-  vant clean --setup-cron         Schedule clean jobs in this process (alias: --install)
-  vant clean --remove-cron        Remove clean jobs from this process (alias: --uninstall)
-  vant clean --list-cron          List clean jobs in this process (alias: --list)
-
-Config (env):
-  VANT_CLEAN_LOGS=true           Enable log cleaning (default: true)
-  VANT_CLEAN_TMP=true            Enable tmp cleaning (default: true)
-  VANT_CLEAN_CACHE=true          Enable cache cleaning (default: true)
-  VANT_CLEAN_MAX_LOG_MB=10       Max log file size MB
-  VANT_CLEAN_MAX_LOG_AGE_DAYS=7  Max log age in days
-  VANT_CLEAN_TMP_AGE_HOURS=24    Max temp file age in hours
-`);
-    process.exit(0);
-}
 
 function log(msg) {
     if (flags.verbose || !flags.dryRun) {

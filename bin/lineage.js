@@ -35,9 +35,24 @@ no lineage to read - that is reported as absent, not as a successful null.
 
 Exit codes: 0 found · 1 absent or refusal · 2 usage error`;
 
-if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
+if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help' || args.includes('-h') || args.includes('--help')) {
     console.log(USAGE);
     process.exit(0);
+}
+
+// Every lineage verb takes one id and no options. A stray flag or extra
+// positional is a usage error, never silently dropped while the verb runs.
+const rest = args.slice(1);
+const badFlag = rest.find((a) => String(a).startsWith('-'));
+if (badFlag) {
+    console.error('Unknown option: ' + badFlag);
+    console.error(USAGE);
+    process.exit(2);
+}
+if (rest.length > 1) {
+    console.error('Unexpected argument: ' + rest[1]);
+    console.error(USAGE);
+    process.exit(2);
 }
 
 function refuse(verb, why) {

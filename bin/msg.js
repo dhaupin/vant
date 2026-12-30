@@ -17,7 +17,7 @@ const _pos = require('../lib/cli-args').positionals;
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'help';
 
-if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
+if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help' || args.includes('-h') || args.includes('--help')) {
     console.log(`
 Vant Msg CLI - Messaging system
 
@@ -27,7 +27,7 @@ Usage:
   vant msg read <id>             Read message by ID (aliases: show, view)
   vant msg channels              List available channels
   vant msg join <channel>        Join a channel
-  vant msg leave <channel>       Leave a channel
+  vant msg leave <channel>       Refused: no channel leave operation exists
   vant msg unread                Show unread count
 `);
     process.exit(0);
@@ -35,6 +35,15 @@ Usage:
 
 async function run() {
     try {
+        // A token that starts with `-` is a flag, never a value (T1050).
+        // None of `msg`'s verbs define a flag, so reject one before loading
+        // or writing anything instead of silently dropping it.
+        const badFlag = args.slice(1).find((a) => typeof a === 'string' && a.startsWith('-'));
+        if (badFlag) {
+            console.error('Unknown option: ' + badFlag);
+            console.error('Usage: vant msg <command>');
+            process.exit(2);
+        }
         // (Issue #170 QC, round 63) This CLI used to WRITE canWrite into the
         // sandbox at start-up, which overrode an explicitly locked-down host
         // and flipped the process into enforcement mode for every capability
@@ -71,6 +80,10 @@ async function run() {
             }
             console.log('Sent to ' + to + ' (' + convId + '): message ' + (r && r.id ? r.id : 'ok'));
         } else if (subcmd === 'list' || subcmd === 'ls' || subcmd === 'inbox') {
+            if (_pos(args).length !== 1) {
+                console.error('Usage: vant msg list');
+                process.exit(2);
+            }
             const conversations = msg.list();
             console.log('Messages:', conversations.reduce((n, c) => n + c.messageCount, 0));
             // (Issue #170 QC) Show the RECENT tail — slice(0,10) on the
@@ -83,8 +96,9 @@ async function run() {
                 console.log('  ' + c.id + '  ' + c.messageCount + ' message(s), last activity ' + (c.lastActivity ? new Date(c.lastActivity).toISOString() : '?'));
             });
         } else if (subcmd === 'read' || subcmd === 'show' || subcmd === 'view') {
-            const id = _pos(args)[1];
-            if (!id) {
+            const pos = _pos(args);
+            const id = pos[1];
+            if (!id || pos.length !== 2) {
                 console.error('Usage: vant msg read <id>');
                 process.exit(2);
             }
@@ -103,27 +117,45 @@ async function run() {
             console.error('✗ No message with id: ' + id + ' (searched ' + conversations.length + ' conversation(s))');
             process.exit(1);
         } else if (subcmd === 'channels' || subcmd === 'chans') {
+            if (_pos(args).length !== 1) {
+                console.error('Usage: vant msg channels');
+                process.exit(2);
+            }
             // (Issue #170 QC) The old code dereferenced a null info() — the
             // module returns null when no platform is booted. Read the REAL
             // channel surface (IPC-style send() stores into _channels).
             const n = msg.stats ? (msg.stats().channels || 0) : 0;
             console.log('Channels:', n);
         } else if (subcmd === 'join' || subcmd === 'subscribe') {
-            const channel = _pos(args)[1];
-            if (!channel) {
+            const pos = _pos(args);
+            const channel = pos[1];
+            if (!channel || pos.length !== 2) {
                 console.error('Usage: vant msg join <channel>');
                 process.exit(2);
             }
             const result = await msg.join(channel);
+            if (result && result.error) {
+                console.error('Join refused: ' + result.error);
+                process.exit(1);
+            }
             console.log('Joined channel:', channel);
         } else if (subcmd === 'leave' || subcmd === 'unsubscribe') {
-            const channel = _pos(args)[1];
-            if (!channel) {
+            const pos = _pos(args);
+            const channel = pos[1];
+            if (!channel || pos.length !== 2) {
                 console.error('Usage: vant msg leave <channel>');
                 process.exit(2);
             }
-            console.log('Leaving channel:', channel);
+            // lib/msg joins channels as conversations; it has no leave()
+            // operation. The old CLI printed `Leaving channel: <x>` and did
+            // nothing - a fake success. Say that plainly instead.
+            console.error('Leave refused: vant msg has no channel leave operation (joined channels are conversations; nothing was changed).');
+            process.exit(1);
         } else if (subcmd === 'unread' || subcmd === 'count') {
+            if (_pos(args).length !== 1) {
+                console.error('Usage: vant msg unread');
+                process.exit(2);
+            }
             // (Issue #170 QC) info() returns null (or per-conversation stats,
             // never a global unread count). Compute unread from the stats
             // surface instead of dereferencing null.

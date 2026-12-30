@@ -46,7 +46,51 @@ Security:
     process.exit(0);
 }
 
+const VALID_FLAGS = {
+    status: new Set(),
+    create: new Set(['--name', '--agent', '--port', '--joiner', '--joiner-agent', '--joiner-port', '--jv']),
+    join: new Set(['--name', '--agent', '--port', '--host', '--host-url', '--host-port', '--host-agent', '--secret', '--timeout'])
+};
+
+// Genesis has no bare positionals: every argument is a known flag with a
+// value. Refuse the whole argv before loading the lib so a typo cannot re-key
+// or create topology. `--flag=value` is refused too (the parser takes pairs).
+function parseFlags(sub) {
+    const allowed = VALID_FLAGS[sub];
+    const rest = args.slice(1);
+    for (let i = 0; i < rest.length; i++) {
+        const a = rest[i];
+        if (!String(a).startsWith('-')) {
+            console.error('Unexpected argument: ' + a);
+            console.error('Run: vant genesis help');
+            process.exit(2);
+        }
+        if (!allowed.has(a)) {
+            console.error('Unknown option: ' + a);
+            console.error('Run: vant genesis help');
+            process.exit(2);
+        }
+        const value = rest[++i];
+        if (value === undefined || value === '' || String(value).startsWith('-')) {
+            console.error('Option ' + a + ' needs a value');
+            console.error('Run: vant genesis help');
+            process.exit(2);
+        }
+    }
+}
+
+function checkPort(flag) {
+    const raw = argFlag(flag);
+    if (raw === null) return;
+    if (!/^\d+$/.test(raw) || Number(raw) < 1 || Number(raw) > 65535) {
+        console.error(flag + ' must be a whole number between 1 and 65535 (got ' + JSON.stringify(raw) + ')');
+        console.error('Run: vant genesis help');
+        process.exit(2);
+    }
+}
+
 async function main() {
+    if (VALID_FLAGS[subcmd]) parseFlags(subcmd);
     const genesis = require('../lib/genesis');
 
     if (subcmd === 'status') {
@@ -55,6 +99,8 @@ async function main() {
     }
 
     if (subcmd === 'create') {
+        checkPort('--port');
+        checkPort('--joiner-port');
         const r = await genesis.create({
             name: argFlag('--name'),
             agentId: argFlag('--agent') || undefined,
@@ -83,6 +129,17 @@ async function main() {
     }
 
     if (subcmd === 'join') {
+        checkPort('--port');
+        checkPort('--host-port');
+        const rawTimeout = argFlag('--timeout');
+        if (rawTimeout !== null) {
+            const timeoutValid = /^\d+$/.test(rawTimeout) && Number(rawTimeout) >= 1;
+            if (!timeoutValid) {
+                console.error('--timeout must be a positive whole number of milliseconds (got ' + JSON.stringify(rawTimeout) + ')');
+                console.error('Run: vant genesis help');
+                process.exit(2);
+            }
+        }
         const r = await genesis.join({
             name: argFlag('--name'),
             agentId: argFlag('--agent') || undefined,

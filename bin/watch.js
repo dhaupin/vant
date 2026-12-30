@@ -138,13 +138,23 @@ function main() { _checkRead();
     for (let i = 0; i < args.length; i++) {
         if (args[i] === '--interval') {
             const intervalArg = args[i + 1];
-            if (intervalArg === undefined || intervalArg.startsWith('--')) {
+            if (intervalArg === undefined || intervalArg.startsWith('-')) {
                 console.error('Usage: vant watch [--interval <seconds>] [--daemon]');
-                console.error('--interval needs a value');
+                console.error('--interval needs a positive whole number of seconds');
                 process.exit(2);
             }
             vaf.check(intervalArg, {type: "string", name: "interval", maxLength: 10});
-            interval = parseInt(intervalArg);
+            if (!/^[0-9]+$/.test(intervalArg)) {
+                console.error('Usage: vant watch [--interval <seconds>] [--daemon]');
+                console.error('--interval must be a positive whole number of seconds (1-86400), got ' + JSON.stringify(intervalArg));
+                process.exit(2);
+            }
+            interval = Number(intervalArg);
+            if (!Number.isSafeInteger(interval) || interval < 1 || interval > 86400) {
+                console.error('Usage: vant watch [--interval <seconds>] [--daemon]');
+                console.error('--interval must be a positive whole number of seconds (1-86400), got ' + JSON.stringify(intervalArg));
+                process.exit(2);
+            }
             i++;
         } else if (args[i] === '--daemon') {
             daemon = true;

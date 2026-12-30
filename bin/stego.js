@@ -40,22 +40,68 @@ const stego = require('../lib/stego');
 const stegoArgs = process.argv.slice(2);
 const command = stegoArgs[0];
 
-function argValue(args, longName, shortName) {
-    const long = `--${longName}=`;
-    const short = `-${shortName}`;
-    const withValue = args.find(a => a.startsWith(long) || a.startsWith(short + '='));
-    if (withValue) return withValue.slice(withValue.indexOf('=') + 1);
-    const shortAttached = args.find(a => a.startsWith(short) && a.length > short.length && !a.startsWith('--'));
-    if (shortAttached) return shortAttached.slice(short.length);
-    const index = args.findIndex(a => a === long.slice(0, -1) || a === short);
-    if (index >= 0 && index + 1 < args.length) return args[index + 1];
-    return undefined;
+const COMMAND_SPECS = {
+    snapshot: { input: 'i', output: 'o', encrypt: 'e' },
+    recover: { input: 'i', output: 'o', decrypt: 'd' },
+    capacity: { image: 'i', input: 'i' },
+    upload: { input: 'i', provider: 'p' }
+};
+
+/** Parse one command's options strictly. Unknown flags, missing values and
+ *  stray positionals are usage errors before any read/write. */
+function parseCommandArgs(command, argv) {
+    const spec = COMMAND_SPECS[command];
+    const opts = {};
+    const positionals = [];
+    const fail = (msg) => {
+        console.error(msg);
+        console.error('Usage: vant stego ' + command + ' [options]');
+        process.exit(2);
+    };
+    for (let i = 0; i < argv.length; i++) {
+        const a = String(argv[i]);
+        if (a.startsWith('--')) {
+            const eq = a.indexOf('=');
+            const name = eq >= 0 ? a.slice(2, eq) : a.slice(2);
+            if (!Object.prototype.hasOwnProperty.call(spec, name)) {
+                fail('Unknown option: ' + (eq >= 0 ? a.slice(0, eq) : a));
+            }
+            let value;
+            if (eq >= 0) {
+                value = a.slice(eq + 1);
+            } else {
+                value = argv[++i];
+            }
+            if (value === undefined || value === '' || String(value).startsWith('-')) {
+                fail('Option --' + name + ' needs a value');
+            }
+            opts[name] = String(value);
+        } else if (a.startsWith('-') && a !== '-') {
+            const short = a.slice(1, 2);
+            const name = Object.keys(spec).find((k) => spec[k] === short && !Object.prototype.hasOwnProperty.call(opts, k));
+            if (!name) fail('Unknown option: ' + a);
+            let value;
+            if (a.length > 2) {
+                value = a[2] === '=' ? a.slice(3) : a.slice(2);
+            } else {
+                value = argv[++i];
+            }
+            if (value === undefined || value === '' || String(value).startsWith('-')) {
+                fail('Option -' + short + ' needs a value');
+            }
+            opts[name] = String(value);
+        } else {
+            positionals.push(a);
+        }
+    }
+    if (positionals.length > 0) fail('Unexpected argument: ' + positionals[0]);
+    return opts;
 }
 
-async function snapshot(args) {
-    const output = argValue(args, 'output', 'o') || 'brain.png';
-    const encrypt = argValue(args, 'encrypt', 'e');
-    const input = argValue(args, 'input', 'i') || 'avatar.png';
+async function snapshot(opts) {
+    const output = opts.output || 'brain.png';
+    const encrypt = opts.encrypt;
+    const input = opts.input || 'avatar.png';
     
     if (!fs.existsSync(input)) {
         console.error(`Input image not found: ${input}`);
@@ -81,10 +127,10 @@ async function snapshot(args) {
     }
 }
 
-async function recover(args) {
-    const input = argValue(args, 'input', 'i');
-    const decrypt = argValue(args, 'decrypt', 'd');
-    const output = argValue(args, 'output', 'o');
+async function recover(opts) {
+    const input = opts.input;
+    const decrypt = opts.decrypt;
+    const output = opts.output;
     
     if (!input) {
         console.error('Usage: vant stego recover --input=brain.png [--decrypt=password] [--output=brain.json]');
@@ -115,8 +161,8 @@ async function recover(args) {
     }
 }
 
-function capacity(args) {
-    const input = argValue(args, 'image', 'i') || argValue(args, 'input', 'i');
+function capacity(opts) {
+    const input = opts.image || opts.input;
     
     if (!input) {
         console.error('Usage: vant stego capacity --image=avatar.png');
@@ -133,9 +179,9 @@ function capacity(args) {
     console.log(`[Stego] Max brain size (compressed): ${Math.round(cap / 1024)} KB`);
 }
 
-async function upload(args) {
-    const input = args.find(a => a.startsWith('--input='))?.slice(8);
-    const provider = args.find(a => a.startsWith('--provider='))?.slice(11);
+async function upload(opts) {
+    const input = opts.input;
+    const provider = opts.provider;
     
     if (!input) {
         console.error('Usage: vant stego upload --input=avatar.png [--provider=github]');
@@ -208,28 +254,26 @@ Examples:
 
 // Main
 async function main() {
+    if (!command) { help(); return; }
+    if (!COMMAND_SPECS[command]) { help(); process.exit(2); }
+    const opts = parseCommandArgs(command, args.slice(1));
     _checkRead();
     switch (command) {
         case 'snapshot':
-            await snapshot(args.slice(1));
+            await snapshot(opts);
             break;
         case 'recover':
-            await recover(args.slice(1));
+            await recover(opts);
             break;
         case 'capacity':
-            capacity(args.slice(1));
+            capacity(opts);
             break;
         case 'upload':
-            await upload(args.slice(1));
-            break;
-        case 'help':
-        case '--help':
-        case '-h':
-            help();
+            await upload(opts);
             break;
         default:
             help();
-            if (args[0]) process.exit(2);
+            process.exit(2);
     }
 }
 

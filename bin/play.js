@@ -20,17 +20,21 @@ const world = require('../lib/world');
 
 function parseArgs(argv) {
     const out = { steps: 5 };
+    const valueFlags = new Set(['--door', '--token', '--steps', '--want', '--verb', '--role', '--principal', '--log']);
     for (let i = 0; i < argv.length; i += 1) {
         const a = argv[i];
         if (a === '--json') { out.json = true; continue; }
-        if (a === '--door') { out.door = argv[++i]; continue; }
-        if (a === '--token') { out.token = argv[++i]; continue; }
-        if (a === '--steps') { out.steps = Number(argv[++i]); continue; }
-        if (a === '--want') { out.want = argv[++i]; continue; }
-        if (a === '--verb') { out.verb = argv[++i]; continue; }
-        if (a === '--role') { out.role = argv[++i]; continue; }
-        if (a === '--principal') { out.principal = argv[++i]; continue; }
-        if (a === '--log') { out.log = argv[++i]; continue; }
+        if (valueFlags.has(a)) {
+            const v = argv[i + 1];
+            if (v === undefined || v.startsWith('--')) {
+                out.missing = out.missing || a;
+                continue;
+            }
+            if (a === '--steps') out.steps = Number(v);
+            else out[a.slice(2)] = v;
+            i += 1;
+            continue;
+        }
         if (a === '--help' || a === '-h' || a === 'help') { out.help = true; continue; }
         out.unknown = (out.unknown || []).concat(a);
     }
@@ -54,12 +58,24 @@ function usage() {
 
 async function main() {
     const args = parseArgs(process.argv.slice(2));
-    if (args.help || !args.door) {
+    if (args.help) {
         usage();
-        process.exit(args.help ? 0 : 2);
+        process.exit(0);
+    }
+    if (args.missing) {
+        console.error('play: ' + args.missing + ' needs a value');
+        process.exit(2);
     }
     if (args.unknown && args.unknown.length) {
         console.error('play: unknown option(s): ' + args.unknown.join(', '));
+        process.exit(2);
+    }
+    if (!args.door) {
+        usage();
+        process.exit(2);
+    }
+    if (!Number.isInteger(args.steps) || args.steps <= 0) {
+        console.error('play: --steps must be a positive whole number');
         process.exit(2);
     }
 

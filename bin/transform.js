@@ -24,7 +24,7 @@ const transform = require('../lib/transform');
 const args = process.argv.slice(2);
 // (pass 92) -h/--help prints the subcommands instead of falling into the
 // dispatch switch as an unknown command and exiting 1.
-if (args[0] === '-h' || args[0] === '--help' || args[0] === 'help') {
+if (args[0] === '-h' || args[0] === '--help' || args[0] === 'help' || args.includes('-h') || args.includes('--help')) {
     console.log('Usage: vant transform <command>');
     console.log('');
     console.log('  gather [--brains <a,b>]            Gather basic data');
@@ -44,6 +44,11 @@ if (args[0] === '-h' || args[0] === '--help' || args[0] === 'help') {
     process.exit(0);
 }
 const command = args[0];
+if (command && String(command).startsWith('-')) {
+    console.error('Unknown option: ' + command);
+    console.error('Usage: vant transform <command>');
+    process.exit(2);
+}
 
 // (issue #219 CLI closure — the Cairn gap from prestruct) THE PAYLOAD
 // FILTER on the transform face: --brains <a,b> scopes WHICH brains the
@@ -68,9 +73,45 @@ function parseBrainsFilter(argv) {
     return names;
 }
 
+/** Strict whole-argv validation: unknown flags, missing option values and
+ *  unexpected positionals are usage errors before any gather/write/restore. */
+function parseTransformArgs({ values = [], bools = [], maxPositionals = 0 } = {}) {
+    const valueSet = new Set(values);
+    const boolSet = new Set(bools);
+    const positionals = [];
+    const options = {};
+    for (let i = 1; i < args.length; i++) {
+        const a = args[i];
+        if (valueSet.has(a)) {
+            const v = args[++i];
+            if (v === undefined || String(v).startsWith('-')) {
+                console.error('Option ' + a + ' needs a value');
+                console.error('Run: vant transform --help');
+                process.exit(2);
+            }
+            options[a] = v;
+        } else if (boolSet.has(a)) {
+            options[a] = true;
+        } else if (String(a).startsWith('-')) {
+            console.error('Unknown option: ' + a);
+            console.error('Run: vant transform --help');
+            process.exit(2);
+        } else {
+            positionals.push(a);
+        }
+    }
+    if (positionals.length > maxPositionals) {
+        console.error('Unexpected argument: ' + positionals[maxPositionals]);
+        console.error('Run: vant transform --help');
+        process.exit(2);
+    }
+    return { positionals, options };
+}
+
 async function main() {
     switch (command) {
         case 'gather': {
+            parseTransformArgs({ values: ['--brains'], maxPositionals: 0 });
             console.log('=== GATHERING DATA ===');
             const brains = parseBrainsFilter(args);
             const data = await transform.gather(brains ? { brains } : {});
@@ -79,6 +120,7 @@ async function main() {
         }
 
         case 'full': {
+            parseTransformArgs({ values: ['--brains'], maxPositionals: 0 });
             console.log('=== GATHERING FULL STATE ===');
             const brains = parseBrainsFilter(args);
             const data = await transform.gather(brains ? { full: true, brains } : { full: true });
@@ -90,8 +132,9 @@ async function main() {
 
         case 'horcrux':
         case 'full-horcrux': {
-            const svgPath = args[1] || './vant-brain-horcrux.svg';
-            const password = args[2];
+            const parsed = parseTransformArgs({ values: ['--brains'], bools: ['--allow-secrets'], maxPositionals: 2 });
+            const svgPath = parsed.positionals[0] || './vant-brain-horcrux.svg';
+            const password = parsed.positionals[1];
             if (!password) {
                 console.log('❌ Password required');
                 console.log('Usage: vant transform horcrux <path> <password> [--brains <a,b>] [--allow-secrets]');
@@ -103,9 +146,9 @@ async function main() {
             // (#792) A stone needs an explicit payload scope: this face mints
             // stones, so the multi-brain tree refusal applies here too (the
             // dump verbs below keep their documented full sweep).
-            const _brainsIdx = args.indexOf('--brains');
-            const scopeArg = _brainsIdx >= 0 ? args[_brainsIdx + 1] : null;
-            if (_brainsIdx >= 0 && (!scopeArg || scopeArg.startsWith('-'))) {
+            const scopeGiven = Object.prototype.hasOwnProperty.call(parsed.options, '--brains');
+            const scopeArg = scopeGiven ? parsed.options['--brains'] : null;
+            if (scopeGiven && !scopeArg) {
                 console.error('❌ --brains needs a value: <names> or all');
                 process.exit(1);
             }
@@ -127,7 +170,7 @@ async function main() {
             // CLI parity with `vant horcrux create --allow-secrets`: the seal
             // scan refuses a live credential by default, and this is the
             // operator's deliberate override for a private stone.
-            const allowSecrets = args.includes('--allow-secrets');
+            const allowSecrets = parsed.options['--allow-secrets'] === true;
             if (allowSecrets) console.log('Credential scan: OVERRIDDEN by --allow-secrets');
             const result = await transform.toHorcrux(svgPath, scope.brains
                 ? { password, brains: scope.brains, allowSecrets }
@@ -137,6 +180,7 @@ async function main() {
         }
 
         case 'backup': {
+            parseTransformArgs({ values: ['--brains'], maxPositionals: 0 });
             console.log('=== FULL BACKUP ===');
             const brains = parseBrainsFilter(args);
             const backup = await transform.toBackup(brains ? { brains } : {});
@@ -145,6 +189,7 @@ async function main() {
         }
 
         case 'status': {
+            parseTransformArgs({ maxPositionals: 0 });
             console.log('=== SECURITY STATUS ===');
             const status = transform.getLayerStatus();
             console.log(JSON.stringify(status, null, 2));
@@ -152,7 +197,8 @@ async function main() {
         }
 
         case 'extract': {
-            const extractPath = args[1];
+            const parsed = parseTransformArgs({ maxPositionals: 2 });
+            const extractPath = parsed.positionals[0];
             if (!extractPath) {
                 console.log('❌ Path required');
                 console.log('Usage: vant transform extract <horcrux.svg|horcrux.json> [password]');
@@ -160,7 +206,7 @@ async function main() {
             }
             console.log('=== EXTRACT FROM HORCRUX ===');
             console.log('Path:', extractPath);
-            const opts = args[2] ? { password: args[2] } : {};
+            const opts = parsed.positionals[1] ? { password: parsed.positionals[1] } : {};
             const extracted = await transform.fromHorcrux(extractPath, opts);
             console.log('Keys:', Object.keys(extracted));
             console.log(JSON.stringify({ ...extracted, raw: undefined }, null, 2));
@@ -168,7 +214,8 @@ async function main() {
         }
 
         case 'restore': {
-            const restorePath = args[1];
+            const parsed = parseTransformArgs({ maxPositionals: 2 });
+            const restorePath = parsed.positionals[0];
             if (!restorePath) {
                 console.log('❌ Path required');
                 console.log('Usage: vant transform restore <horcrux.svg|horcrux.json> [password]');
@@ -176,7 +223,7 @@ async function main() {
             }
             console.log('=== RESTORE FROM HORCRUX ===');
             console.log('Path:', restorePath);
-            const opts = args[2] ? { password: args[2] } : {};
+            const opts = parsed.positionals[1] ? { password: parsed.positionals[1] } : {};
             // (pass 30) restore() is the full restore: decode → validate →
             // restore every section. Legacy brain data is rejected with
             // E_LEGACY_FORMAT and a migrateLegacyBrainStorage hint.

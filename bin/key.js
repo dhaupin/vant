@@ -40,18 +40,25 @@ Key source for split, in order: --key-file, then VANT_STORAGE_KEY.
 
 function parseFlags(argv) {
     const out = { _: [], share: [] };
+    const wholeNumber = (flag, raw) => {
+        const text = String(raw).trim();
+        if (!/^\d+$/.test(text)) throw new Error(flag + ' must be a whole number between 2 and 255');
+        const n = Number(text);
+        if (!Number.isSafeInteger(n) || n < 2 || n > 255) throw new Error(flag + ' must be a whole number between 2 and 255');
+        return n;
+    };
     for (let i = 0; i < argv.length; i++) {
         const a = argv[i];
         const value = () => {
             const v = argv[++i];
-            if (v === undefined) throw new Error(a + ' needs a value');
+            if (v === undefined || (typeof v === 'string' && v.startsWith('-'))) throw new Error(a + ' needs a value');
             return v;
         };
         if (a === '-h' || a === '--help') out.help = true;
         else if (a === '--share') out.share.push(value());
         else if (a === '--out') out.out = value();
-        else if (a === '--shares') out.shares = Number(value());
-        else if (a === '--threshold') out.threshold = Number(value());
+        else if (a === '--shares') out.shares = wholeNumber(a, value());
+        else if (a === '--threshold') out.threshold = wholeNumber(a, value());
         else if (a === '--key-file') out.keyFile = value();
         else if (a === '--generate') out.generate = true;
         else if (a.startsWith('-')) throw new Error('unknown flag ' + a);
@@ -86,11 +93,23 @@ if (flags.help) { usage(); process.exit(0); }
 
 const subcmd = flags._[0];
 
+function usageRefusal(message) {
+    console.error(message);
+    usage();
+    process.exit(2);
+}
+
 if (subcmd === 'split') {
     if (!flags.out) {
         console.error('Refused: --out <dir> is required. Shares must go to separate operator-chosen places.');
         process.exit(2);
     }
+    if (flags._.length > 1) usageRefusal('vant key split takes no extra arguments (got ' + flags._[1] + ')');
+    if (flags.share.length > 0) usageRefusal('--share is only valid for vant key recover');
+    if (flags.generate && flags.keyFile) usageRefusal('choose either --generate or --key-file, not both');
+    const total = flags.shares === undefined ? 5 : flags.shares;
+    const threshold = flags.threshold === undefined ? 3 : flags.threshold;
+    if (threshold > total) usageRefusal('--threshold cannot exceed --shares');
     try {
         let material;
         if (flags.generate) {
@@ -128,7 +147,10 @@ if (subcmd === 'split') {
         fail(e);
     }
 } else if (subcmd === 'recover') {
-    const files = flags.share.length ? flags.share : flags._.slice(1);
+    if (flags.generate || flags.keyFile || flags.shares !== undefined || flags.threshold !== undefined) {
+        usageRefusal('vant key recover only accepts --share, --out and share paths');
+    }
+    const files = flags.share.concat(flags._.slice(1));
     if (files.length === 0) {
         console.error('Refused: give at least one --share <path>.');
         process.exit(2);

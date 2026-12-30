@@ -13,11 +13,10 @@
 
 // A token that starts with `-` is a FLAG, never a value (T1050):
 // `vant <verb> --typo` used to write garbage into a durable record.
-const _pos = require('../lib/cli-args').positionals;
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'session';
 
-if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
+if (args.includes('-h') || args.includes('--help') || subcmd === 'help') {
     console.log(`
 Vant Auth CLI - session status and placeholder account actions
 
@@ -36,21 +35,36 @@ or issue tokens.
     process.exit(0);
 }
 
+function usageError(message) {
+    if (message) console.error(message);
+    console.error('Usage: vant auth <session|login <user>|logout|token <user>|verify <token>|refresh>');
+    process.exit(2);
+}
+
 function run() {
     const auth = require('../lib/auth');
     const config = require('../lib/config');
-    
+    const rest = args.slice(1);
+    const badFlag = rest.find((a) => typeof a === 'string' && a.startsWith('-'));
+    if (badFlag) usageError('Unknown option: ' + badFlag);
+
+    const oneArg = (label) => {
+        if (rest.length !== 1) usageError('Usage: vant auth ' + label);
+        return rest[0];
+    };
+    const noArgs = () => {
+        if (rest.length !== 0) usageError('vant auth ' + subcmd + ' takes no arguments');
+    };
+
     if (subcmd === 'login' || subcmd === 'signin') {
-        const user = _pos(args)[1];
-        if (!user) {
-            console.error('Usage: vant auth login <user>');
-            process.exit(2);
-        }
+        const user = oneArg('login <user>');
         console.log('Logging in:', user);
         console.log('(Auth requires GitHub token in config)');
     } else if (subcmd === 'logout' || subcmd === 'signout') {
+        noArgs();
         console.log('Logging out...');
     } else if (subcmd === 'session' || subcmd === 'whoami') {
+        noArgs();
         const github = config.getGithub();
         if (github && github.user) {
             console.log('Session:');
@@ -60,16 +74,13 @@ function run() {
             console.log('Session: not logged in');
         }
     } else if (subcmd === 'token' || subcmd === 'apikey') {
-        const user = _pos(args)[1] || 'default';
+        const user = oneArg('token <user>');
         console.log('Generating token for:', user);
     } else if (subcmd === 'verify' || subcmd === 'check') {
-        const token = _pos(args)[1];
-        if (!token) {
-            console.error('Usage: vant auth verify <token>');
-            process.exit(2);
-        }
+        oneArg('verify <token>');
         console.log('Verifying token...');
     } else if (subcmd === 'refresh' || subcmd === 'renew') {
+        noArgs();
         console.log('Refreshing session...');
     } else {
         console.log('Usage: vant auth <command>');

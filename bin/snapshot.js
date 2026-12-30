@@ -122,18 +122,31 @@ function parseArgs(argv) {
         agent: DEFAULT_AGENT,
         verify: true
     };
+    const needValue = (i, flag) => {
+        const value = argv[i + 1];
+        if (value === undefined || value === '' || String(value).startsWith('-')) {
+            console.error(`Option ${flag} needs a value`);
+            console.error('Usage: vant snapshot [--output <file>] [--agent <name>] [--brain <name>] [--brains a,b] [--password <pw>] [--no-verify] [--force]');
+            process.exit(2);
+        }
+        return value;
+    };
     for (let i = 2; i < argv.length; i++) {
-        if (argv[i] === '--output' || argv[i] === '-o') args.output = argv[++i];
-        else if (argv[i] === '--password' || argv[i] === '-p') args.password = argv[++i];
-        else if (argv[i] === '--agent' || argv[i] === '-a') args.agent = argv[++i];
+        if (argv[i] === '--output' || argv[i] === '-o') { args.output = needValue(i, argv[i]); i++; }
+        else if (argv[i] === '--password' || argv[i] === '-p') { args.password = needValue(i, argv[i]); i++; }
+        else if (argv[i] === '--agent' || argv[i] === '-a') { args.agent = needValue(i, argv[i]); i++; }
         else if (argv[i] === '--no-verify') args.verify = false;
-        else if (argv[i] === '--brain') args.brain = argv[++i];
+        else if (argv[i] === '--brain') { args.brain = needValue(i, argv[i]); i++; }
         // (vant#765) the deliberate escape for a guessed brain (see deriveOutput)
         else if (argv[i] === '--force') args.force = true;
         // (issue #219) THE PAYLOAD FILTER: --brains <a,b> scopes the stone to
         // those brains (the output --brain only moves the file). No filter =
         // full-install capture today's behavior; a multi-brain capture warns.
-        else if (argv[i] === '--brains') args.brains = String(argv[++i] || '').split(',').map((s) => s.trim()).filter(Boolean);
+        else if (argv[i] === '--brains') {
+            const raw = needValue(i, argv[i]);
+            args.brains = String(raw).split(',').map((s) => s.trim()).filter(Boolean);
+            i++;
+        }
         else if (argv[i] === '-h' || argv[i] === '--help' || argv[i] === 'help') {
             help();
             process.exit(0);

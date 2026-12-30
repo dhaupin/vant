@@ -28,7 +28,7 @@ Usage:
 Skills are stored in .agents/skills/
 Exit codes: 0 ok · 1 not found or refusal · 2 usage error`;
 
-if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
+if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help' || args.includes('-h') || args.includes('--help')) {
     console.log(USAGE);
     process.exit(0);
 }
@@ -43,10 +43,26 @@ function fail(msg) {
     process.exit(1);
 }
 
+function usageError(msg) {
+    console.error('\u2717 ' + msg);
+    console.error(USAGE);
+    process.exit(2);
+}
+
+function requireExactArgs(expected, usage) {
+    if (args.length > expected) {
+        const extra = args[expected];
+        usageError((String(extra).startsWith('-') ? 'Unknown option: ' : 'Unexpected argument: ') + extra);
+    }
+    if (args.length < expected) usageError(usage);
+    if (String(args[expected - 1]).startsWith('-')) usageError('Unknown option: ' + args[expected - 1]);
+}
+
 (async () => {
     const skills = require('../lib/skills');
 
     if (subcmd === 'list' || subcmd === 'ls') {
+        requireExactArgs(1, USAGE);
         const list = await skills.list();
         const rows = Array.isArray(list) ? list : [];
         console.log('Installed skills: ' + rows.length);
@@ -58,11 +74,8 @@ function fail(msg) {
     }
 
     if (subcmd === 'info') {
+        requireExactArgs(2, 'Usage: vant skills info <name>');
         const name = args[1];
-        if (!name) {
-            console.error('Usage: vant skills info <name>');
-            process.exit(2);
-        }
         const record = await skills.get(name);
         if (!record) fail('skill not installed: ' + name);
         console.log(JSON.stringify(record, null, 2));
@@ -70,11 +83,8 @@ function fail(msg) {
     }
 
     if (subcmd === 'remove' || subcmd === 'rm' || subcmd === 'uninstall') {
+        requireExactArgs(2, 'Usage: vant skills remove <name>');
         const name = args[1];
-        if (!name) {
-            console.error('Usage: vant skills remove <name>');
-            process.exit(2);
-        }
         const r = await skills.unregister(name);
         if (r && r.error) fail('remove: ' + r.error);
         console.log(JSON.stringify(r, null, 2));
@@ -82,20 +92,14 @@ function fail(msg) {
     }
 
     if (subcmd === 'search') {
-        if (!args[1]) {
-            console.error('Usage: vant skills search <query>');
-            process.exit(2);
-        }
+        requireExactArgs(2, 'Usage: vant skills search <query>');
         return refuse('skills search',
             'lib/skills.js findTriggers() matches a PROMPT against installed triggers; ' +
             'there is no registry/query search.');
     }
 
     if (subcmd === 'add' || subcmd === 'install') {
-        if (!args[1]) {
-            console.error('Usage: vant skills add <url>');
-            process.exit(2);
-        }
+        requireExactArgs(2, 'Usage: vant skills add <url>');
         return refuse('skills add',
             'lib/skills.js register(def) takes a skill DEFINITION object; there is no ' +
             'fetch-and-install path for a URL.');

@@ -25,7 +25,7 @@
 const args = process.argv.slice(2);
 const action = args[0] || 'list';
 
-if (action === '-h' || action === '--help' || action === 'help') {
+if (action === '-h' || action === '--help' || action === 'help' || args.includes('-h') || args.includes('--help')) {
     console.log(`
 Vant Forum CLI — agora over lib/forum.js (real, tenancy-aware)
 
@@ -50,6 +50,25 @@ tagged posts are visible to their tenant (+ registry admins).
 
 const jsonOut = args.includes('--json');
 
+function usageError(msg) {
+    console.error(msg);
+    console.error('Usage: vant forum <list|post|view|message|decisions|links> (try -h)');
+    process.exit(2);
+}
+
+function positionalArgs(rest, allowedFlags = []) {
+    const allowed = new Set(allowedFlags);
+    const out = [];
+    for (const a of rest) {
+        if (typeof a === 'string' && a.startsWith('-')) {
+            if (!allowed.has(a)) usageError('Unknown option: ' + a);
+        } else {
+            out.push(a);
+        }
+    }
+    return out;
+}
+
 // (#604) publication titles and authors are agent-authored.
 const term = require('../lib/term');
 
@@ -61,6 +80,8 @@ async function main() {
     switch (action) {
         case 'list':
         case 'ls': {
+            const pos = positionalArgs(args.slice(1));
+            if (pos.length) usageError('forum list takes no arguments');
             const r = await f.list({});
             if (!r.publications.length) {
                 console.log('Forum Publications: (none visible)');
@@ -78,8 +99,9 @@ async function main() {
         }
 
         case 'post': {
-            const title = args[1];
-            const body = args.slice(2).join(' ');
+            const pos = positionalArgs(args.slice(1));
+            const title = pos[0];
+            const body = pos.slice(1).join(' ');
             if (!title) { console.error('Usage: vant forum post <title> [body]'); process.exit(2); }
             const r = await f.publish(title, body || '');
             if (!r.published) {
@@ -92,8 +114,9 @@ async function main() {
         }
 
         case 'view': {
-            const id = args[1];
-            if (!id) { console.error('Usage: vant forum view <barcode>'); process.exit(2); }
+            const pos = positionalArgs(args.slice(1));
+            const id = pos[0];
+            if (!id || pos.length !== 1) { console.error('Usage: vant forum view <barcode>'); process.exit(2); }
             const r = await f.get(id, {});
             if (!r.found) {
                 console.error('✗ Not found' + (r.reason === 'tenancy' ? ' (tenancy: not visible to you)' : ''));
@@ -106,7 +129,8 @@ async function main() {
         }
 
         case 'message': {
-            const [agent, ...rest] = args.slice(1);
+            const pos = positionalArgs(args.slice(1));
+            const [agent, ...rest] = pos;
             const text = rest.join(' ');
             if (!agent || !text) { console.error('Usage: vant forum message <agent> <text>'); process.exit(2); }
             const r = await f.message(agent, text);
@@ -117,8 +141,9 @@ async function main() {
         case 'decisions': {
             // (Wave U4 / U4.2) Inspect the decision trail of a thread:
             // votes, escrow holds touched, outcome. Read-only.
-            const barcode = args[1];
-            if (!barcode) { console.error('Usage: vant forum decisions <barcode>'); process.exit(2); }
+            const pos = positionalArgs(args.slice(1), ['--json']);
+            const barcode = pos[0];
+            if (!barcode || pos.length !== 1) { console.error('Usage: vant forum decisions <barcode>'); process.exit(2); }
             const trail = f.threadDecisionTrail(barcode);
             if (!trail.ok) {
                 console.error('✗ ' + (trail.code === 'E_FORUM_ABSENT' ? 'no vote linked to thread ' + barcode : (trail.error || 'unknown')));
@@ -148,6 +173,8 @@ async function main() {
         }
 
         case 'links': {
+            const pos = positionalArgs(args.slice(1), ['--json']);
+            if (pos.length) usageError('forum links takes no arguments');
             const links = f.listThreadLinks();
             if (jsonOut) { console.log(JSON.stringify(links, null, 2)); break; }
             if (!links.length) { console.log('No thread→vote links (create a vote with a thread: the forum layer links it automatically).'); break; }

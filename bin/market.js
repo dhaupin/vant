@@ -252,7 +252,19 @@ require('../lib/sandbox').defaultSandbox.setCapabilities({
         case 'skill-gate': {
             // Honest knob: turn the surface on/off for this brain. Reads the
             // LIVE value when queried (env alias > brain config > default off).
+            if (args.slice(1).some((a) => a === '-h' || a === '--help')) {
+                console.log('Usage: vant market skill-gate [on|off]');
+                process.exit(0);
+            }
+            if (args.length > 2) {
+                console.error('Usage: vant market skill-gate [on|off]');
+                process.exit(2);
+            }
             const want = args[1];
+            if (want !== undefined && want.startsWith('-')) {
+                console.error('Unknown option: ' + want);
+                process.exit(2);
+            }
             if (want === 'on' || want === 'true' || want === '1') {
                 // (U6.5) config.set is setFlag (session-only); the persisted
                 // write is setConfig (pass-95 precedent from vant config set).

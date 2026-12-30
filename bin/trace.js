@@ -15,7 +15,7 @@ const trace = require('../lib/trace');
 
 const args = process.argv.slice(2);
 
-if (args[0] === '-h' || args[0] === '--help' || args[0] === 'help') {
+if (args.includes('-h') || args.includes('--help') || args[0] === 'help') {
     console.log(`Vant Trace - per-wake execution spans (issue #183)
 
 Usage:
@@ -26,7 +26,22 @@ Usage:
     process.exit(0);
 }
 
-if (args[0] === 'clear') {
+// Unknown flags refuse before any read or drop. `trace clear --help` and
+// `trace clear --bogus` used to DROP the ledger and answer success/usage
+// instead of refusing; help is handled above, and clear takes no other tokens.
+const traceFlag = args.find((a) => typeof a === 'string' && a.startsWith('-') && a !== '--json');
+if (traceFlag) {
+    console.error('vant trace: unknown flag ' + JSON.stringify(traceFlag));
+    console.error('Usage: vant trace [--json] | vant trace clear');
+    process.exit(2);
+}
+const clearIdx = args.indexOf('clear');
+if (clearIdx !== -1) {
+    if (clearIdx !== 0 || args.length !== 1) {
+        console.error('vant trace: clear takes no other arguments');
+        console.error('Usage: vant trace [--json] | vant trace clear');
+        process.exit(2);
+    }
     // (round 15) lib/trace.clear() swallowed the durable verdict, so a refused
     // drop still printed past tense and exited 0.
     const cleared = trace.clear();

@@ -57,6 +57,12 @@ function parseList(v) {
     return String(v || '').split(',').map(s => s.trim()).filter(Boolean);
 }
 
+function failUsage(msg) {
+    console.error('vant org: ' + msg);
+    console.error(USAGE.trimEnd());
+    process.exit(2);
+}
+
 // (round 71) A command that has printed its whole answer must END. Returning
 // from main() leaves termination to the event loop, so ONE live handle held by
 // any subsystem the demo booted (a bus, a beat, a lease, a socket) turns a
@@ -97,6 +103,7 @@ async function main() {
     }
 
     if (cmd === 'status' || cmd === '--status') {
+        if (args.length > 1) failUsage('status takes no arguments');
         // (issue #119) This status MUST reflect what a real writing process
         // would hold: mutate-path CLIs (bin/teams.js) boot the security
         // chain first, which hydrates the persisted operator grant
@@ -116,24 +123,36 @@ async function main() {
     }
 
     if (cmd === 'config') {
-        const si = args.indexOf('--set-operator-scopes');
-        const ci = args.indexOf('--set-operator-caps');
-        if (si === -1 && ci === -1) {
-            console.log('Usage: vant org config --set-operator-scopes read,write,spawn,execute [--set-operator-caps canRead,canWrite,canSpawn]');
-            console.log('Persists the operator grant applied by boot in every fresh process.');
-            return;
+        const parsed = { scopes: undefined, caps: undefined };
+        const rest = args.slice(1);
+        for (let i = 0; i < rest.length; i++) {
+            const a = rest[i];
+            if (a === '--set-operator-scopes' || a === '--set-operator-caps') {
+                const v = rest[i + 1];
+                if (v === undefined || v.startsWith('-')) failUsage(a + ' needs a value');
+                if (a === '--set-operator-scopes') parsed.scopes = v;
+                else parsed.caps = v;
+                i++;
+            } else if (a.startsWith('-')) {
+                failUsage('unknown option ' + a);
+            } else {
+                failUsage('unexpected argument ' + a);
+            }
+        }
+        if (parsed.scopes === undefined && parsed.caps === undefined) {
+            failUsage('config needs --set-operator-scopes or --set-operator-caps');
         }
         const brain = activeBrain();
         const existing = config.loadBrainConfig(brain) || {};
         const orgchart = { ...(existing.orgchart || {}) };
-        if (si !== -1) {
-            const scopes = parseList(args[si + 1]);
-            if (!scopes.length) { console.error('No scopes given'); process.exit(1); }
+        if (parsed.scopes !== undefined) {
+            const scopes = parseList(parsed.scopes);
+            if (!scopes.length) failUsage('No scopes given');
             orgchart.operatorScopes = scopes;
         }
-        if (ci !== -1) {
-            const capNames = parseList(args[ci + 1]);
-            if (!capNames.length) { console.error('No capabilities given'); process.exit(1); }
+        if (parsed.caps !== undefined) {
+            const capNames = parseList(parsed.caps);
+            if (!capNames.length) failUsage('No capabilities given');
             const capObj = {};
             for (const c of capNames) capObj[c] = true;
             orgchart.operatorCapabilities = capObj;
@@ -151,6 +170,7 @@ async function main() {
     }
 
     if (cmd === 'demo') {
+        if (args.length > 1) failUsage('demo takes no arguments');
         require('../lib/boot').init({ taskId: 'org-demo', scopes: OPERATOR_DEFAULT, debug: false });  // boot() = islands auto-hydrate (string prompt), init() = security layers
         // boot() wires scopes but DEFAULT_CAPABILITIES still deny canWrite/canSpawn —
         // grant the operator caps explicitly (the F-1 two-layer grant trap)
@@ -210,15 +230,34 @@ async function main() {
     }
 
     if (cmd === 'grant' || cmd === '--grant') {
-        const si = args.indexOf('--scopes');
-        const ci = args.indexOf('--capabilities');
-        const sessionOnly = args.includes('--session-only');
-        const persist = args.includes('--persist');
-        const scopes = si !== -1 ? parseList(args[si + 1])
+        let scopesRaw = null;
+        let capsRaw = null;
+        let sessionOnly = false;
+        let persist = false;
+        const rest = args.slice(1);
+        for (let i = 0; i < rest.length; i++) {
+            const a = rest[i];
+            if (a === '--scopes' || a === '--capabilities') {
+                const v = rest[i + 1];
+                if (v === undefined || v.startsWith('-')) failUsage(a + ' needs a value');
+                if (a === '--scopes') scopesRaw = v;
+                else capsRaw = v;
+                i++;
+            } else if (a === '--session-only') {
+                sessionOnly = true;
+            } else if (a === '--persist') {
+                persist = true;
+            } else if (a.startsWith('-')) {
+                failUsage('unknown option ' + a);
+            } else {
+                failUsage('unexpected argument ' + a);
+            }
+        }
+        const scopes = scopesRaw !== null ? parseList(scopesRaw)
             : (getOperatorScopes() || OPERATOR_DEFAULT);
         // (vant#448) Copy the default: the scope->capability widening below
         // must never mutate the module-level CAP_DEFAULT array.
-        const caps = ci !== -1 ? parseList(args[ci + 1]) : [...CAP_DEFAULT];
+        const caps = capsRaw !== null ? parseList(capsRaw) : [...CAP_DEFAULT];
         // (vant#448) A granted scope must also grant the CAPABILITY every gate
         // reads: `--scopes read,write,network` used to record a scope no
         // verdict consults, so the network half of sync stayed ungrantable.

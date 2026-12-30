@@ -23,17 +23,23 @@
 
 // A token that starts with `-` is a FLAG, never a value (T1050):
 // `vant <verb> --typo` used to write garbage into a durable record.
-const _pos = require('../lib/cli-args').positionals;
+const _isFlag = require('../lib/cli-args').isFlag;
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'help';
 const leisure = require('../lib/leisure');
 
-function flag(name) {
-    const i = args.indexOf(name);
-    return i >= 0 && args[i + 1] && !args[i + 1].startsWith('-') ? args[i + 1] : undefined;
+function failUsage(msg) {
+    console.error(msg);
+    process.exit(2);
 }
 
-if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
+function takeValue(rest, i, name) {
+    const v = rest[i + 1];
+    if (v === undefined || _isFlag(v)) failUsage(name + ' needs a value');
+    return v;
+}
+
+if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help' || args.includes('-h') || args.includes('--help')) {
     console.log(`
 Leisure — the want-list keeper (#196). Play is held BETWEEN invocations,
 not simulated inside the next user message. A want-list, not a queue.
@@ -58,13 +64,22 @@ blocks a build).
 }
 
 if (subcmd === 'want') {
-    const what = _pos(args).slice(1).join(' ').trim();
+    const rest = args.slice(1);
+    const words = [];
+    let note;
+    for (let i = 0; i < rest.length; i++) {
+        const a = rest[i];
+        if (a === '--note') { note = takeValue(rest, i, '--note'); i++; }
+        else if (_isFlag(a)) failUsage('Unknown option: ' + a);
+        else words.push(a);
+    }
+    const what = words.join(' ').trim();
     if (!what) {
         console.error('Usage: vant leisure want "<what you would do when free>" [--note <why>]');
         process.exit(2);
     }
     try {
-        const entry = leisure.want(what, { note: flag('--note') });
+        const entry = leisure.want(what, { note });
         console.log('🪷 Want held: ' + entry.want);
         console.log('   id: ' + entry.id + ' · ledger: ' + leisure._ledgerPath());
     } catch (e) {
@@ -75,9 +90,20 @@ if (subcmd === 'want') {
 }
 
 if (subcmd === 'list') {
+    const rest = args.slice(1);
+    const bad = rest.find((a) => typeof a === 'string' && _isFlag(a));
+    if (bad) failUsage('Unknown option: ' + bad);
+    if (rest.length > 1) failUsage('Usage: vant leisure list [n]');
+    let limit = 20;
+    if (rest.length === 1) {
+        if (!/^[1-9]\d*$/.test(rest[0])) {
+            failUsage('leisure list limit must be a positive whole number (got ' + JSON.stringify(rest[0]) + ')');
+        }
+        limit = Number(rest[0]);
+    }
     const wants = leisure.wantsToDo();
     console.log('🪷 Free-time wants (' + wants.length + ' open, spirit-first order — not a queue):');
-    const show = wants.slice(0, parseInt(_pos(args)[1], 10) || 20);
+    const show = wants.slice(0, limit);
     if (!show.length) console.log('   (empty — record one: vant leisure want "read the geometry lib for pleasure")');
     for (const w of show) {
         const p = w.pursuedCount || 0;
@@ -88,12 +114,21 @@ if (subcmd === 'list') {
 }
 
 if (subcmd === 'pursued') {
-    const key = _pos(args)[1];
+    const rest = args.slice(1);
+    const words = [];
+    let note;
+    for (let i = 0; i < rest.length; i++) {
+        const a = rest[i];
+        if (a === '--note') { note = takeValue(rest, i, '--note'); i++; }
+        else if (_isFlag(a)) failUsage('Unknown option: ' + a);
+        else words.push(a);
+    }
+    const key = words.join(' ').trim();
     if (!key) {
         console.error('Usage: vant leisure pursued <id|want-text> [--note "<what you actually did>"]');
         process.exit(2);
     }
-    const out = leisure.markPursued(key, { note: flag('--note') });
+    const out = leisure.markPursued(key, { note });
     if (!out.ok) {
         console.error('❌ ' + out.reason + ': ' + key);
         process.exit(1);
@@ -104,7 +139,10 @@ if (subcmd === 'pursued') {
 }
 
 if (subcmd === 'forget') {
-    const key = _pos(args)[1];
+    const rest = args.slice(1);
+    const bad = rest.find((a) => typeof a === 'string' && _isFlag(a));
+    if (bad) failUsage('Unknown option: ' + bad);
+    const key = rest.join(' ').trim();
     if (!key) {
         console.error('Usage: vant leisure forget <id|want-text>');
         process.exit(2);
@@ -119,6 +157,8 @@ if (subcmd === 'forget') {
 }
 
 if (subcmd === 'suggest') {
+    const rest = args.slice(1);
+    if (rest.length) failUsage(_isFlag(rest[0]) ? 'Unknown option: ' + rest[0] : 'leisure suggest takes no arguments');
     const s = leisure.suggest();
     if (!s) {
         console.log('🪷 The want-list is empty — suggesting nothing is the honest answer.');
@@ -132,12 +172,16 @@ if (subcmd === 'suggest') {
 
 if (subcmd === 'pursue') {
     let _dur = undefined, _slice = undefined;
-    const raw = args.slice(1);
-    const durIdx = raw.indexOf('--duration');
-    const sliceIdx = raw.indexOf('--slice');
-    if (durIdx >= 0 && raw[durIdx + 1]) { _dur = raw[durIdx + 1]; raw.splice(durIdx, 2); }
-    if (sliceIdx >= 0 && raw[sliceIdx + 1]) { _slice = raw[sliceIdx + 1]; raw.splice(sliceIdx, 2); }
-    const want = raw.join(' ').trim();
+    const rest = args.slice(1);
+    const words = [];
+    for (let i = 0; i < rest.length; i++) {
+        const a = rest[i];
+        if (a === '--duration') { _dur = takeValue(rest, i, '--duration'); i++; }
+        else if (a === '--slice') { _slice = takeValue(rest, i, '--slice'); i++; }
+        else if (_isFlag(a)) failUsage('Unknown option: ' + a);
+        else words.push(a);
+    }
+    const want = words.join(' ').trim();
     if (!want) {
         console.error('Usage: vant leisure pursue "<want text>" [--duration "30 minutes"] [--slice <dur>]');
         console.error('  Without --duration: one-shot (tempo.pace). With it: the play is STRETCHED');
@@ -169,6 +213,8 @@ function pursueCli(opts) {
 }
 
 if (subcmd === 'status') {
+    const rest = args.slice(1);
+    if (rest.length) failUsage(_isFlag(rest[0]) ? 'Unknown option: ' + rest[0] : 'leisure status takes no arguments');
     const s = leisure.status();
     console.log('🪷 Leisure status (' + new Date(s.now).toISOString() + ')');
     console.log('   brain: ' + s.brain + ' · ledger: ' + leisure._ledgerPath());

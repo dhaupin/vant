@@ -76,7 +76,7 @@ function _checkWrite(operation) {
 const args = process.argv.slice(2);
 const sub = args[0];
 
-if (sub === '-h' || sub === '--help' || sub === 'help' || !sub) {
+if (sub === '-h' || sub === '--help' || sub === 'help' || !sub || args.includes('-h') || args.includes('--help')) {
     console.log(`
 Vant Carrier CLI — the lane surface (roster, plates, encode/decode)
 
@@ -113,6 +113,12 @@ function _readRefused(e, operation) {
 }
 
 if (sub === 'list') {
+    if (args.length > 1) {
+        const bad = args.slice(1).find((a) => String(a).startsWith('-'));
+        console.error(bad ? 'Unknown option: ' + bad : 'Unexpected argument: ' + args[1]);
+        console.error('usage: vant carrier list');
+        process.exit(2);
+    }
     // `list()` is the roster the registry holds: hydration runs at module load
     // and a damaged store must not fail the PROCESS, so it degrades to the
     // built-ins (named on the bus + trail by _hydratePlates). The CLI's own
@@ -132,6 +138,12 @@ if (sub === 'list') {
 }
 
 if (sub === 'plates') {
+    if (args.length > 1) {
+        const bad = args.slice(1).find((a) => String(a).startsWith('-'));
+        console.error(bad ? 'Unknown option: ' + bad : 'Unexpected argument: ' + args[1]);
+        console.error('usage: vant carrier plates');
+        process.exit(2);
+    }
     let plates;
     try {
         plates = carriers.plateList();
@@ -147,10 +159,35 @@ if (sub === 'plates') {
 }
 
 if (sub === 'plate') {
-    const id = args[1];
-    const carries = args[2];
-    if (!id || !carries) { console.error('usage: vant carrier plate <id> <full-object|id-pointer> [--prefix P] [--suffix S] [--note N]'); process.exit(2); }
-    const flag = (name) => { const i = args.indexOf(name); return i !== -1 ? args[i + 1] : undefined; };
+    const usage = 'usage: vant carrier plate <id> <full-object|id-pointer> [--prefix P] [--suffix S] [--note N]';
+    const positionals = [];
+    const opts = {};
+    const valueFlags = new Set(['--prefix', '--suffix', '--note']);
+    for (let i = 1; i < args.length; i++) {
+        const a = args[i];
+        if (valueFlags.has(a)) {
+            const v = args[++i];
+            if (v === undefined || String(v).startsWith('-')) {
+                console.error('Option ' + a + ' needs a value');
+                console.error(usage);
+                process.exit(2);
+            }
+            opts[a.slice(2)] = v;
+        } else if (String(a).startsWith('-')) {
+            console.error('Unknown option: ' + a);
+            console.error(usage);
+            process.exit(2);
+        } else {
+            positionals.push(a);
+        }
+    }
+    const id = positionals[0];
+    const carries = positionals[1];
+    if (positionals.length !== 2 || !id || !carries) {
+        if (positionals.length > 2) console.error('Unexpected argument: ' + positionals[2]);
+        console.error(usage);
+        process.exit(2);
+    }
     // (house law) a CLI write routes the same capability check as every lib
     // write: the untouched default sandbox stub allows (gate.js posture);
     // an explicitly locked-down host refuses here, not midway.
@@ -159,8 +196,8 @@ if (sub === 'plate') {
         const persisted = carriers.plateDefine({
             id,
             carries,
-            frame: { prefix: flag('--prefix') || '', suffix: flag('--suffix') || '' },
-            note: flag('--note')
+            frame: { prefix: opts.prefix || '', suffix: opts.suffix || '' },
+            note: opts.note
         });
         console.log(`✅ plate defined: ${persisted.id} (carries=${persisted.carries}) — the row is in the brain store and the lane is live in this process.`);
     } catch (e) {
@@ -171,10 +208,42 @@ if (sub === 'plate') {
 }
 
 if (sub === 'encode' || sub === 'decode') {
-    const lane = args[1];
-    if (!lane) { console.error('usage: vant carrier ' + sub + ' <lane>   (packet/frame on STDIN as JSON)'); process.exit(2); }
-    const passIdx = args.indexOf('--pass');
-    const extra = passIdx !== -1 ? [args[passIdx + 1]] : [];
+    const usage = sub === 'encode'
+        ? 'usage: vant carrier encode <lane> --out <path>   (packet/frame on STDIN as JSON)'
+        : 'usage: vant carrier decode <lane>   (frame on STDIN as JSON)';
+    const positionals = [];
+    let outPath = null;
+    let pass = undefined;
+    for (let i = 1; i < args.length; i++) {
+        const a = args[i];
+        if (a === '--out' || a === '--pass') {
+            const v = args[++i];
+            if (v === undefined || String(v).startsWith('-')) {
+                console.error('Option ' + a + ' needs a value');
+                console.error(usage);
+                process.exit(2);
+            }
+            if (a === '--out') outPath = v;
+            else pass = v;
+        } else if (String(a).startsWith('-')) {
+            console.error('Unknown option: ' + a);
+            console.error(usage);
+            process.exit(2);
+        } else {
+            positionals.push(a);
+        }
+    }
+    const lane = positionals[0];
+    if (positionals.length !== 1 || !lane) {
+        if (positionals.length > 1) console.error('Unexpected argument: ' + positionals[1]);
+        console.error(usage);
+        process.exit(2);
+    }
+    if (sub === 'decode' && outPath !== null) {
+        console.error('vant carrier decode: --out writes an ENCODE artifact (there is no frame to save on decode).');
+        process.exit(1);
+    }
+    const extra = pass !== undefined ? [pass] : [];
     let stdin = '';
     try { stdin = require('fs').readFileSync(0, 'utf8'); } catch (e) { /* empty */ }
     if (!stdin.trim()) { console.error('vant carrier ' + sub + ': nothing on STDIN (the packet/frame arrives as stdin JSON).'); process.exit(2); }
@@ -188,11 +257,7 @@ if (sub === 'encode' || sub === 'decode') {
         const out = (sub === 'encode')
             ? carriers.encode(input, lane)
             : carriers.decode(lane, input, ...extra);
-        const outIdx = args.indexOf('--out');
-        if (outIdx !== -1) {
-            const dest = args[outIdx + 1];
-            if (sub !== 'encode') { console.error('vant carrier decode: --out writes an ENCODE artifact (there is no frame to save on decode).'); process.exit(1); }
-            if (!dest) { console.error('usage: vant carrier encode <lane> --out <path>'); process.exit(2); }
+        if (outPath !== null) {
             // (house law) a CLI write routes the same capability check as `plate`.
             _checkWrite('carrier encode --out');
             // The artifact key follows the lane (stone/svg/nsc9/text are the
@@ -200,8 +265,8 @@ if (sub === 'encode' || sub === 'decode') {
             // generic name a plate lane may use).
             const payload = ['frame', 'stone', 'svg', 'nsc9', 'text'].map(k => out[k]).find(v => typeof v === 'string')
                 ?? (out.json !== undefined ? JSON.stringify(out.json, null, 2) : JSON.stringify(out, null, 2));
-            require('fs').writeFileSync(dest, payload);
-            console.error(`✅ artifact written: ${dest} (${Buffer.byteLength(payload)} B)`);
+            require('fs').writeFileSync(outPath, payload);
+            console.error(`✅ artifact written: ${outPath} (${Buffer.byteLength(payload)} B)`);
         }
         console.log(JSON.stringify(out, null, 2));
     } catch (e) {

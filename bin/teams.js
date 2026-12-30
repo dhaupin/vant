@@ -25,12 +25,9 @@ const cmd = args[0];
 // config) NEVER hydrated here, so `vant org grant && vant teams create`
 // dead-denied with a misleading "run vant org grant in the SAME process"
 // message — the grant WAS persisted, this process just didn't read it.
-// Mirror bin/agents.js: mutating subcommands boot the security chain FIRST
-// (boot hydrates the persisted grant, widen-only), read-only subcommands
-// stay boot-free. A self-granting absolute fallback would weaken
-// deny-by-default, so none is added — no persisted grant = write denied,
-// and the error now tells the honest story.
-const MUTATIONS = new Set(['create', 'dept', 'team', 'role', 'assign']);
+// Mutating subcommands boot the security chain AFTER validating their args
+// and BEFORE writing. A self-granting absolute fallback would weaken
+// deny-by-default, so none is added — no persisted grant = write denied.
 function bootOperator() {
     // READ-scope boot only: write authority comes from the PERSISTED grant
     // (boot hydrates orgchart.operatorCapabilities widen-only into the
@@ -41,155 +38,207 @@ function bootOperator() {
     require('../lib/boot').init({ taskId: 'teams-cli', scopes: ['read'], debug: false });
 }
 
+function usageError(msg) {
+    if (msg) console.error(msg);
+    console.error(`vant teams - Organization management
+
+Usage:
+  vant teams create <name> [--plan <plan>]
+  vant teams list
+  vant teams get <id>
+  vant teams dept create <org-id> <name>
+  vant teams dept list <org-id>
+  vant teams team create <dept-id> <name>
+  vant teams team list <dept-id>
+  vant teams role create <team-id> <name> [--perms <perms>]
+  vant teams assign <agent-id> <org-id> [--dept <id>] [--team <id>] [--role <id>]
+  vant teams perms <agent-id> <permission>`);
+    process.exit(2);
+}
+
+function parseOptions(argv, valueFlags) {
+    const options = {};
+    const positionals = [];
+    for (let i = 0; i < argv.length; i++) {
+        const a = argv[i];
+        if (valueFlags.has(a)) {
+            const v = argv[i + 1];
+            if (v === undefined || v.startsWith('-')) usageError(a + ' needs a value');
+            if (Object.prototype.hasOwnProperty.call(options, a)) usageError(a + ' given more than once');
+            options[a] = v;
+            i++;
+        } else if (typeof a === 'string' && a.startsWith('-')) {
+            usageError('Unknown option: ' + a);
+        } else {
+            positionals.push(a);
+        }
+    }
+    return { options, positionals };
+}
+
 async function main() {
-    if (MUTATIONS.has(cmd)) bootOperator();
+    if (args.includes('-h') || args.includes('--help') || cmd === 'help') {
+        console.log(`vant teams - Organization management
+
+Usage:
+  vant teams create <name> [--plan <plan>]
+  vant teams list
+  vant teams get <id>
+  vant teams dept create <org-id> <name>
+  vant teams dept list <org-id>
+  vant teams team create <dept-id> <name>
+  vant teams team list <dept-id>
+  vant teams role create <team-id> <name> [--perms <perms>]
+  vant teams assign <agent-id> <org-id> [--dept <id>] [--team <id>] [--role <id>]
+  vant teams perms <agent-id> <permission>`);
+        return;
+    }
     switch (cmd) {
-        case 'create':
+        case 'create': {
             // vant teams create <name> [--plan <plan>]
-            const name = args[1];
-            const planIdx = args.indexOf('--plan');
-            const plan = planIdx > -1 ? args[planIdx + 1] : 'free';
-            
-            if (!name) {
-                console.log('Usage: vant teams create <name> [--plan <plan>]');
+            const parsed = parseOptions(args.slice(1), new Set(['--plan']));
+            const name = parsed.positionals[0];
+            if (!name || parsed.positionals.length !== 1) {
+                console.error('Usage: vant teams create <name> [--plan <plan>]');
                 process.exit(2);
             }
-            
+            bootOperator();
+            const plan = parsed.options['--plan'] || 'free';
             const org = teams.createOrg(name, { plan });
             if (org.error) {
-                console.log('Error:', org.error);
+                console.error('Error:', org.error);
                 process.exit(1);
             }
             console.log('Org created:', org.name, '(' + org.id + ')');
             break;
+        }
             
-        case 'list':
+        case 'list': {
             // vant teams list
+            const parsed = parseOptions(args.slice(1), new Set());
+            if (parsed.positionals.length) usageError('teams list takes no arguments');
             const orgs = teams.listOrgs();
             console.log('Organizations:', orgs.length);
             orgs.forEach(o => console.log('  -', o.name, '(' + o.id + ')'));
             break;
+        }
             
-        case 'get':
+        case 'get': {
             // vant teams get <id>
-            const orgId = args[1];
-            if (!orgId) {
-                console.log('Usage: vant teams get <id>');
+            const parsed = parseOptions(args.slice(1), new Set());
+            const orgId = parsed.positionals[0];
+            if (!orgId || parsed.positionals.length !== 1) {
+                console.error('Usage: vant teams get <id>');
                 process.exit(2);
             }
             const orgData = teams.getOrg(orgId);
+            if (!orgData) {
+                console.error('Error: org not found: ' + orgId);
+                process.exit(1);
+            }
             console.log(JSON.stringify(orgData, null, 2));
             break;
+        }
             
-        case 'dept':
+        case 'dept': {
             // vant teams dept create <org-id> <name>
             // vant teams dept list <org-id>
             const deptCmd = args[1];
-            
             if (deptCmd === 'create') {
-                const deptOrgId = args[2];
-                const deptName = args[3];
-                
-                if (!deptOrgId || !deptName) {
-                    console.log('Usage: vant teams dept create <org-id> <name>');
+                const parsed = parseOptions(args.slice(2), new Set());
+                const [deptOrgId, deptName] = parsed.positionals;
+                if (!deptOrgId || !deptName || parsed.positionals.length !== 2) {
+                    console.error('Usage: vant teams dept create <org-id> <name>');
                     process.exit(2);
                 }
-                
+                bootOperator();
                 const dept = teams.createDept(deptName, { org: deptOrgId });
                 if (dept.error) { console.error('Error:', dept.error); process.exit(1); }
                 console.log('Dept created:', dept.name, '(' + dept.id + ')');
             } else if (deptCmd === 'list') {
-                const listOrgId = args[2];
-                if (!listOrgId) {
-                    console.log('Usage: vant teams dept list <org-id>');
+                const parsed = parseOptions(args.slice(2), new Set());
+                const listOrgId = parsed.positionals[0];
+                if (!listOrgId || parsed.positionals.length !== 1) {
+                    console.error('Usage: vant teams dept list <org-id>');
                     process.exit(2);
                 }
                 const depts = teams.listDepts(listOrgId);
                 console.log('Departments:', depts.length);
                 depts.forEach(d => console.log('  -', d.name, '(' + d.id + ')'));
             } else {
-                console.log('Usage: vant teams dept create|list');
+                usageError('Usage: vant teams dept create|list');
             }
             break;
+        }
             
-        case 'team':
+        case 'team': {
             // vant teams team create <dept-id> <name>
             // vant teams team list <dept-id>
             const teamCmd = args[1];
-            
             if (teamCmd === 'create') {
-                const teamDeptId = args[2];
-                const teamName = args[3];
-                
-                if (!teamDeptId || !teamName) {
-                    console.log('Usage: vant teams team create <dept-id> <name>');
+                const parsed = parseOptions(args.slice(2), new Set());
+                const [teamDeptId, teamName] = parsed.positionals;
+                if (!teamDeptId || !teamName || parsed.positionals.length !== 2) {
+                    console.error('Usage: vant teams team create <dept-id> <name>');
                     process.exit(2);
                 }
-                
+                bootOperator();
                 const team = teams.createTeam(teamName, { dept: teamDeptId });
                 if (team.error) { console.error('Error:', team.error); process.exit(1); }
                 console.log('Team created:', team.name, '(' + team.id + ')');
             } else if (teamCmd === 'list') {
-                const listDeptId = args[2];
-                if (!listDeptId) {
-                    console.log('Usage: vant teams team list <dept-id>');
+                const parsed = parseOptions(args.slice(2), new Set());
+                const listDeptId = parsed.positionals[0];
+                if (!listDeptId || parsed.positionals.length !== 1) {
+                    console.error('Usage: vant teams team list <dept-id>');
                     process.exit(2);
                 }
                 const teamsList = teams.listTeams(listDeptId);
                 console.log('Teams:', teamsList.length);
                 teamsList.forEach(t => console.log('  -', t.name, '(' + t.id + ')'));
             } else {
-                console.log('Usage: vant teams team create|list');
+                usageError('Usage: vant teams team create|list');
             }
             break;
+        }
             
-        case 'role':
+        case 'role': {
             // vant teams role create <team-id> <name> [--perms <perms>]
             const roleCmd = args[1];
-            
             if (roleCmd === 'create') {
-                const roleTeamId = args[2];
-                const roleName = args[3];
-                const permsIdx = args.indexOf('--perms');
-                const perms = permsIdx > -1 ? args[permsIdx + 1].split(',') : [];
-                
-                if (!roleTeamId || !roleName) {
-                    console.log('Usage: vant teams role create <team-id> <name> [--perms <perms>]');
+                const parsed = parseOptions(args.slice(2), new Set(['--perms']));
+                const [roleTeamId, roleName] = parsed.positionals;
+                if (!roleTeamId || !roleName || parsed.positionals.length !== 2) {
+                    console.error('Usage: vant teams role create <team-id> <name> [--perms <perms>]');
                     process.exit(2);
                 }
-                
+                const permsFlag = parsed.options['--perms'];
+                const perms = permsFlag !== undefined ? permsFlag.split(',') : [];
+                bootOperator();
                 const role = await teams.createRole(roleName, { team: roleTeamId, permissions: perms });
                 if (role.error) { console.error('Error:', role.error); process.exit(1); }
                 console.log('Role created:', role.name, '(' + role.id + ')');
                 console.log('  Permissions:', role.permissions);
             } else {
-                console.log('Usage: vant teams role create <team-id> <name> [--perms <perms>]');
+                usageError('Usage: vant teams role create <team-id> <name> [--perms <perms>]');
             }
             break;
+        }
             
-        case 'assign':
+        case 'assign': {
             // vant teams assign <agent-id> <org-id> [--dept <id>] [--team <id>] [--role <id>]
-            const assignAgentId = args[1];
-            const assignOrgId = args[2];
-            
-            if (!assignAgentId || !assignOrgId) {
-                console.log('Usage: vant teams assign <agent-id> <org-id> [--dept <id>] [--team <id>] [--role <id>]');
+            const parsed = parseOptions(args.slice(1), new Set(['--dept', '--team', '--role']));
+            const [assignAgentId, assignOrgId] = parsed.positionals;
+            if (!assignAgentId || !assignOrgId || parsed.positionals.length !== 2) {
+                console.error('Usage: vant teams assign <agent-id> <org-id> [--dept <id>] [--team <id>] [--role <id>]');
                 process.exit(2);
             }
-            
-            const deptIdx = args.indexOf('--dept');
-            const teamIdx = args.indexOf('--team');
-            const roleIdx = args.indexOf('--role');
-            
-            const deptId = deptIdx > -1 ? args[deptIdx + 1] : undefined;
-            const teamId = teamIdx > -1 ? args[teamIdx + 1] : undefined;
-            const roleId = roleIdx > -1 ? args[roleIdx + 1] : undefined;
-            
-            const assignment = teams.assign(assignAgentId, { 
-                org: assignOrgId, 
-                dept: deptId,
-                team: teamId,
-                role: roleId
+            bootOperator();
+            const assignment = teams.assign(assignAgentId, {
+                org: assignOrgId,
+                dept: parsed.options['--dept'],
+                team: parsed.options['--team'],
+                role: parsed.options['--role']
             });
             if (assignment && assignment.error) { console.error('Error:', assignment.error); process.exit(1); }
             console.log('Assigned:', assignAgentId);
@@ -198,37 +247,43 @@ async function main() {
             console.log('  Team:', assignment.team);
             console.log('  Role:', assignment.role);
             break;
+        }
             
-        case 'perms':
+        case 'perms': {
             // vant teams perms <agent-id> <permission>
-            const permAgentId = args[1];
-            const permission = args[2];
-            
-            if (!permAgentId || !permission) {
-                console.log('Usage: vant teams perms <agent-id> <permission>');
+            const parsed = parseOptions(args.slice(1), new Set());
+            const [permAgentId, permission] = parsed.positionals;
+            if (!permAgentId || !permission || parsed.positionals.length !== 2) {
+                console.error('Usage: vant teams perms <agent-id> <permission>');
                 process.exit(2);
             }
-            
             const hasPerm = teams.hasPermission(permAgentId, permission);
             console.log('Has', permission + ':', hasPerm ? 'YES' : 'NO');
             break;
+        }
             
         default:
-            console.log('vant teams - Organization management');
-            console.log('');
-            console.log('Usage:');
-            console.log('  vant teams create <name> [--plan <plan>]');
-            console.log('  vant teams list');
-            console.log('  vant teams get <id>');
-            console.log('  vant teams dept create <org-id> <name>');
-            console.log('  vant teams dept list <org-id>');
-            console.log('  vant teams team create <dept-id> <name>');
-            console.log('  vant teams team list <dept-id>');
-            console.log('  vant teams role create <team-id> <name> [--perms <perms>]');
-            console.log('  vant teams assign <agent-id> <org-id> [--dept <id>] [--team <id>] [--role <id>]');
-            console.log('  vant teams perms <agent-id> <permission>');
-            if (args[0] && !/^(-h|--help|help)$/.test(args[0])) process.exit(2);
+            if (!cmd) {
+                console.log(`vant teams - Organization management
+
+Usage:
+  vant teams create <name> [--plan <plan>]
+  vant teams list
+  vant teams get <id>
+  vant teams dept create <org-id> <name>
+  vant teams dept list <org-id>
+  vant teams team create <dept-id> <name>
+  vant teams team list <dept-id>
+  vant teams role create <team-id> <name> [--perms <perms>]
+  vant teams assign <agent-id> <org-id> [--dept <id>] [--team <id>] [--role <id>]
+  vant teams perms <agent-id> <permission>`);
+                return;
+            }
+            usageError('Unknown teams command: ' + cmd);
     }
 }
 
-main().catch(console.error);
+main().catch((e) => {
+    console.error('teams: ' + ((e && e.message) || e));
+    process.exit(1);
+});

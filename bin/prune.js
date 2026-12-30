@@ -71,7 +71,10 @@ const PRUNE_KNOWN_FLAGS = new Set([
     '--stale-days', '--interval'
 ]);
 for (const a of args) {
-    if (a.startsWith('--stale-days=')) {
+    if (a === '--stale-days' || a === '--interval') {
+        console.error(`[Prune] ${a} needs a value (example: ${a}=${a === '--interval' ? '86400000' : '30'})`);
+        process.exit(2);
+    } else if (a.startsWith('--stale-days=')) {
         const raw = a.slice('--stale-days='.length);
         const n = Number(raw);
         if (raw.trim() === '' || !Number.isFinite(n) || n < 0) {
@@ -90,6 +93,18 @@ for (const a of args) {
         console.error('Usage: vant prune [--dry-run] [--force] [--stale-days=<n>] [--list] [--stats]');
         process.exit(2);
     }
+}
+// Flag-mode runs take no positional tokens; `prune help` is the only bare word
+// accepted (and then it takes nothing else). `prune --force stray` used to run
+// a real prune and silently drop `stray`.
+const _positionals = args.filter((a) => !a.startsWith('-'));
+if (command === 'help' && args.length > 1) {
+    console.error('[Prune] help takes no extra arguments: ' + _positionals.slice(1).join(' '));
+    process.exit(2);
+}
+if ((!command || command.startsWith('-')) && _positionals.length > 0) {
+    console.error('[Prune] Unexpected argument: ' + _positionals[0]);
+    process.exit(2);
 }
 
 function _has(argv, ...names) { return names.some((n) => argv.includes(n)); }

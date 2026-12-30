@@ -37,14 +37,32 @@ function flagValue(flag) {
     return i !== -1 && args[i + 1] !== undefined && !args[i + 1].startsWith('--') ? args[i + 1] : undefined;
 }
 
-const positionals = [];
-for (let i = 0; i < args.length; i++) {
-    if (['--out', '--label', '--password'].includes(args[i])) { i++; continue; }
-    if (args[i] === '--json' || args[i] === '--no-horcrux') continue;
-    positionals.push(args[i]);
-}
-
 const _wantsHelp = args.includes('-h') || args.includes('--help') || args[0] === 'help';
+const positionals = [];
+const flagsUsed = [];
+if (!_wantsHelp) {
+    for (let i = 0; i < args.length; i++) {
+        const a = args[i];
+        if (['--out', '--label', '--password'].includes(a)) {
+            const v = args[i + 1];
+            if (v === undefined || v === '' || String(v).startsWith('-')) {
+                console.error('Option ' + a + ' needs a value');
+                console.error('Usage: vant export bundle --out <dir> [--label <text>] [--no-horcrux] [--password <pw>] [--json]');
+                process.exit(2);
+            }
+            flagsUsed.push(a);
+            i++;
+            continue;
+        }
+        if (a === '--json' || a === '--no-horcrux') { flagsUsed.push(a); continue; }
+        if (String(a).startsWith('-') && a !== '-') {
+            console.error('Unknown option: ' + a);
+            console.error('Usage: vant export bundle --out <dir> [--label <text>] [--no-horcrux] [--password <pw>] [--json]\n       vant export verify <dir> [--json]');
+            process.exit(2);
+        }
+        positionals.push(a);
+    }
+}
 if (_wantsHelp || positionals.length === 0) {
     const usage = `Vant Export CLI - Provenance / Compliance Bundle (Wave U5, prd-universe.md)
 
@@ -83,6 +101,26 @@ Exit codes: 0 ok | 1 typed lib error (code on stderr) | 2 usage error
 
 const cmd = positionals[0];
 vaf.check(cmd, { type: 'string', name: 'cmd', maxLength: 8 });
+const _allowedFlags = {
+    bundle: new Set(['--out', '--label', '--password', '--no-horcrux', '--json']),
+    verify: new Set(['--json'])
+};
+if (_allowedFlags[cmd]) {
+    const badFlag = flagsUsed.find((f) => !_allowedFlags[cmd].has(f));
+    if (badFlag) {
+        console.error('Unknown option: ' + badFlag);
+        console.error('Usage: vant export bundle --out <dir> [--label <text>] [--no-horcrux] [--password <pw>] [--json]\n       vant export verify <dir> [--json]');
+        process.exit(2);
+    }
+}
+if (cmd === 'bundle' && positionals.length > 1) {
+    console.error('Unexpected argument: ' + positionals[1]);
+    process.exit(2);
+}
+if (cmd === 'verify' && positionals.length > 2) {
+    console.error('Unexpected argument: ' + positionals[2]);
+    process.exit(2);
+}
 
 (async () => {
     try {
