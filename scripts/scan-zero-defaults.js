@@ -105,7 +105,6 @@ const ALLOW = [
     { file: 'lib/resolution.js', key: 'limit', decision: 'ok', why: 'page size; the default is the documented page' },
     { file: 'lib/search.js', key: 'limit', decision: 'ok', why: 'result cap held at >= 1 by Math.max(1, ...)' },
     // ---- the identifier shape (`x.ttl || DEFAULT_TTL`), same law
-    { file: 'bin/changelog.js', key: 'limit', decision: 'ok', why: 'parseInt fallback floored by Math.max(1, ...)' },
     { file: 'lib/agora-sync.js', key: 'maxAgeMs', decision: 'ok', why: 'parseInt fallback floored at 60s by Math.max' },
     { file: 'lib/genesis.js', key: 'timeoutMs', decision: 'ok', why: 'parseInt fallback for a hello deadline' },
     { file: 'lib/notices.js', key: 'timeoutMs', decision: 'ok', why: 'parseInt fallback for a pull deadline' },
