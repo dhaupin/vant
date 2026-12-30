@@ -8,7 +8,7 @@
  *   vant mirror --resync [--base <path>] [--mirror <path>...]   Full primary → mirror sync
  *
  * Mirror sources (combined): --mirror flags + VANT_STORAGE_MIRROR env
- * (path.delimiter-separated). The base store defaults to the repo root.
+ * (path.delimiter-separated). The base store defaults to the current working directory.
  */
 
 const path = require('path');
@@ -16,16 +16,15 @@ const fs = require('fs');
 const mod = require('../lib/storage');
 
 const args = process.argv.slice(2);
-const has = (f) => args.includes(f);
-const argAfter = (f) => { const i = args.indexOf(f); return i >= 0 ? args[i + 1] : null; };
-const allAfter = (f) => {
-    const out = [];
-    let i = args.indexOf(f);
-    while (i >= 0) { out.push(args[i + 1]); i = args.indexOf(f, i + 1); }
-    return out.filter(Boolean);
-};
+const USAGE = 'Usage: vant mirror --status | --verify <mirrorPath> | --resync';
 
-if (has('-h') || has('--help') || args.length === 0) {
+function usageError(message) {
+    if (message) console.error(message);
+    console.error(USAGE);
+    process.exit(2);
+}
+
+if (args.includes('-h') || args.includes('--help') || args.length === 0) {
     console.log(`Vant Mirror — storage replication (prd-storage)
 
 Usage:
@@ -34,17 +33,68 @@ Usage:
   vant mirror --resync [--base <path>] [--mirror <path>...]   Full primary → mirror sync
 
 Mirror sources combine: --mirror flags + VANT_STORAGE_MIRROR env
-(${path.delimiter}-separated). Base store defaults to the repo root.`);
+(${path.delimiter}-separated). Base store defaults to the current working directory.`);
     process.exit(0);
 }
 
+// Parse the whole argv before opening the store. Unknown flags, missing values
+// and conflicting modes are usage refusals (exit 2) and run no read or write.
+let mode = null;
+let baseArg = null;
+let verifyTarget = null;
+const mirrorArgs = [];
+function takeValue(name, arg, i) {
+    if (arg === name) {
+        const next = args[i + 1];
+        if (next === undefined || next === '' || String(next).startsWith('-')) {
+            usageError(name + ' needs a path');
+        }
+        return { value: String(next), nextIndex: i + 1 };
+    }
+    const value = arg.slice(name.length + 1);
+    if (value === '' || value.startsWith('-')) usageError(name + ' needs a path');
+    return { value, nextIndex: i };
+}
+function setMode(next) {
+    if (mode && mode !== next) usageError('Conflicting options: --' + mode + ' and --' + next + ' cannot be combined');
+    if (mode === next) usageError('Duplicate option: --' + next);
+    mode = next;
+}
+for (let i = 0; i < args.length; i++) {
+    const arg = String(args[i]);
+    if (arg === '--status') {
+        setMode('status');
+    } else if (arg === '--resync') {
+        setMode('resync');
+    } else if (arg === '--verify' || arg.startsWith('--verify=')) {
+        setMode('verify');
+        const { value, nextIndex } = takeValue('--verify', arg, i);
+        verifyTarget = value;
+        i = nextIndex;
+    } else if (arg === '--base' || arg.startsWith('--base=')) {
+        const { value, nextIndex } = takeValue('--base', arg, i);
+        if (baseArg !== null) usageError('--base may be given only once');
+        baseArg = value;
+        i = nextIndex;
+    } else if (arg === '--mirror' || arg.startsWith('--mirror=')) {
+        const { value, nextIndex } = takeValue('--mirror', arg, i);
+        mirrorArgs.push(value);
+        i = nextIndex;
+    } else if (arg.startsWith('-')) {
+        usageError('Unknown option: ' + arg);
+    } else {
+        usageError('Unexpected argument: ' + arg);
+    }
+}
+if (!mode) usageError('Choose one: --status, --verify <mirrorPath>, or --resync');
+
 function openPrimary() {
-    const base = path.resolve(argAfter('--base') || process.cwd());
+    const base = path.resolve(baseArg || process.cwd());
     if (!fs.existsSync(base)) {
         console.error('❌ base store does not exist: ' + base);
         process.exit(1);
     }
-    const mirrors = [...allAfter('--mirror')];
+    const mirrors = [...mirrorArgs];
     if (process.env.VANT_STORAGE_MIRROR) {
         mirrors.push(...process.env.VANT_STORAGE_MIRROR.split(path.delimiter).filter(Boolean));
     }
@@ -52,7 +102,7 @@ function openPrimary() {
 }
 
 function main() {
-    if (has('--status')) {
+    if (mode === 'status') {
         const { base, store } = openPrimary();
         const st = store.getReplicationStatus();
         console.log('Primary store: ' + base);
@@ -62,11 +112,9 @@ function main() {
         process.exit(0);
     }
 
-    if (has('--verify')) {
-        const target = argAfter('--verify');
-        if (!target) { console.error('Usage: vant mirror --verify <mirrorPath> [--base <path>]'); process.exit(2); }
+    if (mode === 'verify') {
         const { base, store } = openPrimary();
-        const v = store.verifyMirror(target);
+        const v = store.verifyMirror(verifyTarget);
         console.log('Drift report: ' + base + '  ⇄  ' + v.basePath);
         console.log('  matching:  ' + v.match);
         console.log('  missing:   ' + v.missing.length + (v.missing.length ? '\n    - ' + v.missing.slice(0, 20).join('\n    - ') : ''));
@@ -77,9 +125,9 @@ function main() {
         process.exit(clean ? 0 : 1);
     }
 
-    if (has('--resync')) {
+    if (mode === 'resync') {
         const { base, store } = openPrimary();
-        const only = argAfter('--mirror') && path.resolve(argAfter('--mirror'));
+        const only = mirrorArgs.length ? path.resolve(mirrorArgs[0]) : undefined;
         const r = store.replicateAll(only);
         console.log('Resync: ' + base + ' → ' + r.mirrors.length + ' mirror(s), ' + r.files + ' file(s) scanned');
         for (const m of r.mirrors) {
@@ -88,8 +136,7 @@ function main() {
         process.exit(r.mirrors.some(m => m.errors > 0) ? 1 : 0);
     }
 
-    console.log('Usage: vant mirror --status | --verify <mirrorPath> | --resync');
-    process.exit(2);
+    usageError();
 }
 
 main();

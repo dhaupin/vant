@@ -132,7 +132,7 @@ The unified memory surface: key-value state, documents, geometric addressing. Se
 
 | Command | Description |
 |---------|-------------|
-| `vant memory` | Full memory CLI (state, learn, query, address, locate, resolve, recover, provenance, distrust); `recover [--all] [--json]` clears interrupted checked writes, `resolve <key> --keep current|attempted|merged` applies a refused write's resolution, `provenance <id|key>` shows a row's source and trust, and `distrust <pattern>` quarantines rows by source |
+| `vant memory` | Full memory CLI (state, learn, query, address, locate, resolve, recover, provenance, distrust, clear); `clear` removes semantic rows, persisted state rows, learned documents and caches, `recover [--all] [--json]` clears interrupted checked writes, `resolve <key> --keep current|attempted|merged` applies a refused write's resolution, `provenance <id|key>` shows a row's source and trust, and `distrust <pattern>` quarantines rows by source |
 | `vant learn` | Inline shortcut: store a durable document (`<key> [content] [--ttl <ms>]`) |
 | `vant remember` | Inline shortcut: store a TTL state value, or recall it when content is omitted (`<key> [content] [--ttl <ms>]`) |
 | `vant address` | Inline shortcut: store data at a geometric address and print its barcode |
@@ -155,7 +155,7 @@ vant memory recover --all --json                           # Recover interrupted
 vant memory provenance <id|key>                            # Show a row's source and trust
 vant memory distrust 'web:*.example' --by operator        # Quarantine rows by source
 vant memory list                   # Show stats
-vant memory clear                  # Clear all
+vant memory clear                  # Clear semantic rows, state rows, learned documents and caches
 
 vant memory learn goals "Ship the T2 sweep."  # Store a document (persists)
 vant memory recall goals                      # Recall it (learn-layout fallback reads what learn wrote)

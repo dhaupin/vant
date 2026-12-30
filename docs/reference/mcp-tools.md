@@ -458,7 +458,7 @@ vant_memory_state(key="k", value="v", ttl=3600)      # store key-value state wit
 vant_memory_recall(key="k")                          # recall state by key
 vant_memory_learn(key="k", content="doc text")       # learn a document (stored as markdown)
 vant_memory_query(key="k")                           # query a learned document by key
-vant_memory_clear()                                  # clear all memory
+vant_memory_clear()                                  # clear semantic rows, state rows, learned docs and caches
 vant_memory_stats()                                  # get memory statistics
 vant_memory_address(data="...")                      # store at an NSC9 geometric address
 vant_memory_locate(barcode="bc")                     # retrieve from an NSC9 geometric address

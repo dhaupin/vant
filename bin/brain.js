@@ -18,8 +18,16 @@ const term = require('../lib/term');
 
 // A token that starts with `-` is a FLAG, never a value (T1050).
 const _pos = require('../lib/cli-args').positionals;
+const _isFlag = require('../lib/cli-args').isFlag;
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'mode';
+const _VALID_MODES = ['dual', 'public', 'private', 'remote'];
+
+function _failUsage(message, usage) {
+    if (message) console.error(message);
+    if (usage) console.error('Usage: ' + usage);
+    process.exit(2);
+}
 
 /** Read `--name value` or `--name=value`; null when absent or not a number. */
 function _numFlag(name) {
@@ -168,7 +176,7 @@ function _printImportReport(rep) {
     console.log('\n  ' + rep.message);
 }
 
-if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
+if (args.includes('-h') || args.includes('--help') || subcmd === 'help') {
     console.log(`
 Vant Brain Mode CLI - Brain source switching
 
@@ -214,6 +222,10 @@ async function runMultiBrain() {
     const brain = require('../lib/brain');
     
     if (subcmd === 'list' || subcmd === 'ls') {
+        const rest = args.slice(1);
+        const badFlag = rest.find((a) => _isFlag(a));
+        if (badFlag) _failUsage('Unknown option: ' + badFlag, 'vant brain list');
+        if (_pos(args).slice(1).length) _failUsage('Unexpected argument: ' + _pos(args).slice(1)[0], 'vant brain list');
         const dirs = brain.brainDirs();
         console.log('\nBrains:');
         if (dirs.private) {
@@ -229,6 +241,10 @@ async function runMultiBrain() {
             }
         }
     } else if (subcmd === 'stack') {
+        const rest = args.slice(1);
+        const badFlag = rest.find((a) => _isFlag(a));
+        if (badFlag) _failUsage('Unknown option: ' + badFlag, 'vant brain stack');
+        if (_pos(args).slice(1).length) _failUsage('Unexpected argument: ' + _pos(args).slice(1)[0], 'vant brain stack');
         const stack = brain.getStack();
         console.log('\nCurrent stack:');
         for (const b of stack) {
@@ -307,6 +323,13 @@ if (multiBrainCmds.includes(subcmd)) {
 } else if (subcmd === 'current') {
         // Which brain is this process actually on, and WHY? The env pin is
         // ambient; this is the one place an operator can see its verdict.
+        const rest = args.slice(1);
+        let json = false;
+        for (const a of rest) {
+            if (a === '--json') json = true;
+            else if (_isFlag(a)) _failUsage('Unknown option: ' + a, 'vant brain current [--json]');
+            else _failUsage('Unexpected argument: ' + a, 'vant brain current [--json]');
+        }
         const fs = require('fs');
         const path = require('path');
         const envBrain = process.env.VANT_BRAIN;
@@ -322,7 +345,7 @@ if (multiBrainCmds.includes(subcmd)) {
         }
         const exists = fs.existsSync(path.resolve(brainPath));
         const name = envBrain || path.basename(brainPath);
-        if (process.argv.includes('--json')) {
+        if (json) {
             console.log(JSON.stringify({
                 name,
                 path: brainPath,
@@ -342,12 +365,39 @@ if (multiBrainCmds.includes(subcmd)) {
         }
     } else if (subcmd === 'size') {
         // (vant#626) The operator's answer: how big is this brain, against
-        // what ceiling, and which files carry the bytes.
+        // what ceiling, and which files carry the bytes. Parse the whole argv
+        // before measuring anything.
+        const rest = args.slice(1);
+        const sizeUsage = 'vant brain size [--json] [--lines] [--top <n>]';
+        let json = false;
+        let lines = false;
+        let top = 20;
+        for (let i = 0; i < rest.length; i++) {
+            const a = String(rest[i]);
+            if (a === '--json') {
+                json = true;
+            } else if (a === '--lines') {
+                lines = true;
+            } else if (a === '--top' || a.startsWith('--top=')) {
+                const raw = a === '--top' ? rest[++i] : a.slice('--top='.length);
+                if (raw === undefined || String(raw) === '' || String(raw).startsWith('--')) {
+                    _failUsage('--top needs a positive whole number', sizeUsage);
+                }
+                if (!/^[0-9]+$/.test(String(raw)) || !Number.isSafeInteger(Number(raw)) || Number(raw) < 1) {
+                    _failUsage('Invalid --top value: ' + JSON.stringify(String(raw)) + ' (a positive whole number)', sizeUsage);
+                }
+                top = Number(raw);
+            } else if (_isFlag(a)) {
+                _failUsage('Unknown option: ' + a, sizeUsage);
+            } else {
+                _failUsage('Unexpected argument: ' + a, sizeUsage);
+            }
+        }
         const quota = require('../lib/brain-quota');
         const root = brain.getBrainPath();
         const st = quota.status(root, { fresh: true });
-        const m = quota.measure(root, { lines: args.includes('--lines'), top: _numFlag('--top') || 20 });
-        if (args.includes('--json')) {
+        const m = quota.measure(root, { lines, top });
+        if (json) {
             console.log(JSON.stringify(Object.assign({}, st, { lines: m.lines, byFile: m.byFile }), null, 2));
             return;
         }
@@ -426,9 +476,17 @@ if (multiBrainCmds.includes(subcmd)) {
         }
         if (!res.ok) process.exit(1);
     } else if (subcmd === 'archives') {
+        const rest = args.slice(1);
+        const archivesUsage = 'vant brain archives [--json]';
+        let json = false;
+        for (const a of rest) {
+            if (a === '--json') json = true;
+            else if (_isFlag(a)) _failUsage('Unknown option: ' + a, archivesUsage);
+            else _failUsage('Unexpected argument: ' + a, archivesUsage);
+        }
         const quota = require('../lib/brain-quota');
         const res = quota.archives(brain.getBrainPath());
-        if (args.includes('--json')) {
+        if (json) {
             console.log(JSON.stringify(res, null, 2));
             return;
         }
@@ -493,17 +551,26 @@ if (multiBrainCmds.includes(subcmd)) {
         }
         if (!res.ok) process.exit(1);
     } else if (subcmd === 'imports') {
+        const rest = args.slice(1);
+        const importsUsage = 'vant brain imports [name] [--json]';
+        let json = false;
+        for (const a of rest) {
+            if (a === '--json') json = true;
+            else if (_isFlag(a)) _failUsage('Unknown option: ' + a, importsUsage);
+        }
+        const pos = _pos(args).slice(1);
+        if (pos.length > 1) _failUsage('Unexpected argument: ' + pos[1], importsUsage);
         const importer = require('../lib/brain-import');
-        const name = _pos(args)[1] && !String(_pos(args)[1]).startsWith('-') ? String(_pos(args)[1]) : null;
+        const name = pos[0] ? String(pos[0]) : null;
         if (name) {
             const rep = importer.report(name);
-            if (args.includes('--json')) console.log(JSON.stringify(rep, null, 2));
+            if (json) console.log(JSON.stringify(rep, null, 2));
             else if (!rep.ok) { console.log('\n  refused [' + (rep.code || 'E_IMPORT') + '] ' + rep.message + '\n'); }
             else _printImportReport(rep);
             if (!rep.ok) process.exit(1);
         } else {
             const list = importer.listStaged();
-            if (args.includes('--json')) {
+            if (json) {
                 console.log(JSON.stringify(list, null, 2));
             } else {
                 console.log('\nBrain imports (quarantine)\n');
@@ -548,25 +615,44 @@ if (multiBrainCmds.includes(subcmd)) {
             console.log('');
         }
         if (!res.ok) process.exit(1);
-    } else if (subcmd === 'mode' && !_pos(args)[1]) {
-        // Show current mode
-        const mode = brain.getMode();
-        console.log('Current mode:', mode);
-    } else if (subcmd === 'mode' && _pos(args)[1]) {
-        // Set mode
-        const newMode = _pos(args)[1];
-        const valid = ['dual', 'public', 'private', 'remote'];
-        if (!valid.includes(newMode)) {
-            console.error('Invalid mode. Use:', valid.join(', '));
-            process.exit(2);
+    } else if (subcmd === 'mode') {
+        const rest = args.slice(1);
+        const modeUsage = 'vant brain mode [dual|public|private|remote]';
+        const badFlag = rest.find((a) => _isFlag(a));
+        if (badFlag) _failUsage('Unknown option: ' + badFlag, modeUsage);
+        const pos = _pos(args).slice(1);
+        if (pos.length > 1) _failUsage('Unexpected argument: ' + pos[1], modeUsage);
+        if (!pos[0]) {
+            // Show current mode
+            const mode = brain.getMode();
+            console.log('Current mode:', mode);
+        } else {
+            // Set mode
+            const newMode = pos[0];
+            if (!_VALID_MODES.includes(newMode)) {
+                _failUsage('Invalid mode. Use: ' + _VALID_MODES.join(', '), modeUsage);
+            }
+            brain.setMode(newMode);
+            console.log('Mode set to:', newMode);
         }
-        brain.setMode(newMode);
-        console.log('Mode set to:', newMode);
     } else if (subcmd === 'modes' || subcmd === 'list') {
+        const rest = args.slice(1);
+        const badFlag = rest.find((a) => _isFlag(a));
+        if (badFlag) _failUsage('Unknown option: ' + badFlag, 'vant brain modes');
+        if (_pos(args).slice(1).length) _failUsage('Unexpected argument: ' + _pos(args).slice(1)[0], 'vant brain modes');
         console.log('Available modes: dual, public, private, remote');
         console.log('Current mode:', brain.getMode());
     } else if (subcmd === 'pipeline' || subcmd === 'chain') {
-        const mode = _pos(args)[1] || brain.getMode();
+        const rest = args.slice(1);
+        const pipelineUsage = 'vant brain pipeline [mode]';
+        const badFlag = rest.find((a) => _isFlag(a));
+        if (badFlag) _failUsage('Unknown option: ' + badFlag, pipelineUsage);
+        const pos = _pos(args).slice(1);
+        if (pos.length > 1) _failUsage('Unexpected argument: ' + pos[1], pipelineUsage);
+        const mode = pos[0] || brain.getMode();
+        if (pos[0] && !_VALID_MODES.includes(pos[0])) {
+            _failUsage('Invalid mode. Use: ' + _VALID_MODES.join(', '), pipelineUsage);
+        }
         // Try to get pipeline - may need brain to be loaded
         console.log('Mode:', mode);
         console.log('Pipeline: (see lib/brain.js _pipelines)');
@@ -618,11 +704,14 @@ if (multiBrainCmds.includes(subcmd)) {
             process.exit(1);
         }
     } else if (subcmd === 'get') {
-        const key = _pos(args)[1];
-        if (!key) {
-            console.error('Usage: vant brain get <key>');
-            process.exit(2);
-        }
+        const rest = args.slice(1);
+        const getUsage = 'vant brain get <currentBrain|mode|stack>';
+        const badFlag = rest.find((a) => _isFlag(a));
+        if (badFlag) _failUsage('Unknown option: ' + badFlag, getUsage);
+        const pos = _pos(args).slice(1);
+        if (!pos[0]) _failUsage(null, getUsage);
+        if (pos.length > 1) _failUsage('Unexpected argument: ' + pos[1], getUsage);
+        const key = pos[0];
         // (issue #227) REAL getter — reads live state, never fabricates
         // success for arbitrary keys.
         const state = (() => {
@@ -641,9 +730,7 @@ if (multiBrainCmds.includes(subcmd)) {
         } else if (key === 'stack') {
             console.log(JSON.stringify((state && state.stack) || brain.getStack()));
         } else {
-            console.error('Refused: "' + key + '" has no read path through vant brain get.');
-            console.error('  Supported keys: currentBrain, mode, stack.');
-            process.exit(1);
+            _failUsage('Refused: "' + key + '" has no read path through vant brain get.\n  Supported keys: currentBrain, mode, stack.', getUsage);
         }
     } else {
         console.log('Usage: vant brain mode [dual|public|private|remote]');

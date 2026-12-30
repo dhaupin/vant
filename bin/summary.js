@@ -21,12 +21,25 @@ const path = require('path');
 
 // -h/--help
 const argv = process.argv.slice(2);
-if (argv[0] === '-h' || argv[0] === '--help' || argv[0] === 'help') {
-    console.log('Usage: vant summary [-h|--help] [-j|--json]');
+const USAGE = 'Usage: vant summary [-h|--help] [-j|--json]';
+if (argv.includes('-h') || argv.includes('--help') || argv[0] === 'help') {
+    console.log(USAGE);
     console.log('');
     console.log('  -h, --help   Show this help');
     console.log('  -j, --json   Output machine-readable JSON');
     process.exit(0);
+}
+
+// A flag is never data (T1050). Refuse an unknown or mistyped option before
+// reading the brain; plain extra words stay ignored for the existing
+// positional-first CLI contract.
+for (const arg of argv) {
+    if (arg === '-j' || arg === '--json') continue;
+    if (String(arg).startsWith('-')) {
+        console.error('Unknown option: ' + arg);
+        console.error(USAGE);
+        process.exit(2);
+    }
 }
 
 /**

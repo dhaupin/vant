@@ -4637,3 +4637,16 @@ Laws:
 - **A safety threshold never accepts a negative age or interval.** `--stale-days=-5` would mark everything stale and `--interval=0` would spin; refuse both before any scan.
 
 Still open: `vant memory clear` prints `Cleared` but only clears the semantic store and cache; persisted state rows and learned documents remain readable, while the CLI help and docs say "Clear all". Also `vant memory clear` does not await `memory.clear()`. Needs a decision: wipe state rows and documents, or state what clear actually does.
+
+
+## Discovery: 2026-12-28 - wave v16 memory clear truth, read-only CLI guards and CLI hunt (T1222-VANT-DJK0N, T1223-VANT-HT4T4, T1224-VANT-8JPA8)
+
+Wave v16 closes the T1221 memory-clear open item and carries the CLI flag pass into read-only commands. `Memory.clear()` and `vant memory clear` now clear the semantic rows, persisted state rows, learned documents and semantic/state/learn caches; the CLI awaits `clear()`, prints real counts, exits 1 with stderr detail on a failed persist, and never prints a false `Cleared`. Runtime system brain folders (`stream/`, `audit/`, `evolution/`, `forum/`, `orgchart/` and the other `SYSTEM_BRAIN_DIRS` entries) and geometric addresses stay untouched, and `clearType('state')` remains cache-only so tests/memory-provenance.test.js P12 still holds. `vant brain size/archives` and the read-only brain subcommands, `summary`, `changelog`, `resume`, `mirror` and `wal` now validate the whole argv before work: unknown flags, extra positionals, missing values, invalid numeric/format/mode/brain values and conflicting modes exit 2 with usage, and refusal writes no mirror file and resets no WAL. A separate CLI hunt gave `cache`, `audit-ledger` and `events` the same flag/value guards and made malformed cached gzip a clean exit-2 refusal.
+
+Laws:
+- **A destructive verb's message is a receipt.** Report what `clear()` actually removed, with real counts and a persisted verdict; a failed persist exits nonzero and never prints success. Full clear removes the user memory stores it owns; runtime brain folders are not learned documents and must survive.
+- **Read-only is not a reason to ignore argv.** Read-only commands still parse the whole argv before reading, listing, probing or opening a store: unknown flags, missing values, bad numeric/format/enum values and conflicting modes exit 2 with usage, and refusal runs no side effect.
+- **Help states required arguments and real defaults.** `wal` needs `<basePath>`, mirror's base defaults to the current working directory, and a help line must match the code it describes.
+- **A clean refusal is not a stack trace.** Malformed input such as a bad cached gzip exits 2 with a clear error instead of an uncaught library exception.
+
+Still open: the three `docs/security/known-gaps.md` rows remain design limits (repository push permissions, legacy/no-`.env` key custody, publisher intent behind a signed version); release tag and publish remain owner steps. All three wave v16 task keys are landed.

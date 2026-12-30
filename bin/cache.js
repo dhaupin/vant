@@ -24,7 +24,13 @@
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'stats';
 
-if (subcmd === '-h' || subcmd === '--help') {
+function usage(msg, line) {
+    if (msg) console.error(msg);
+    if (line) console.error(line);
+    process.exit(2);
+}
+
+if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help' || args.includes('-h') || args.includes('--help')) {
     console.log(`
 Vant Cache CLI - Cache and compression
 
@@ -41,6 +47,16 @@ Per-process instance: a value set here dies with the process.
     process.exit(0);
 }
 
+/** A token that starts with `-` is a flag, never a value (T1050). */
+function refuseFlags(tokens, line) {
+    const bad = tokens.find((a) => String(a).startsWith('-'));
+    if (bad !== undefined) usage('Unknown option: ' + bad, line);
+}
+
+if (String(subcmd).startsWith('-')) {
+    usage('Unknown option: ' + subcmd, 'Usage: vant cache <command>');
+}
+
 let cache;
 try {
     const { Cache } = require('../lib/cache');
@@ -52,48 +68,60 @@ try {
 
 function run() {
     if (subcmd === 'get') {
-        const key = args[1];
-        if (!key) {
-            console.error('Usage: vant cache get <key>');
-            process.exit(2);
-        }
-        const val = cache.get(key);
+        const rest = args.slice(1);
+        const line = 'Usage: vant cache get <key>';
+        refuseFlags(rest, line);
+        if (rest.length !== 1 || !rest[0]) usage(line);
+        const val = cache.get(rest[0]);
         console.log(val === undefined || val === null ? '(not found)' : JSON.stringify(val));
     } else if (subcmd === 'set') {
-        const key = args[1];
-        const val = args[2];
-        if (!key || val === undefined) {
-            console.error('Usage: vant cache set <key> <value>');
-            process.exit(2);
-        }
+        const rest = args.slice(1);
+        const line = 'Usage: vant cache set <key> <val>';
+        refuseFlags(rest, line);
+        if (rest.length < 2 || !rest[0] || !rest.slice(1).join(' ')) usage(line);
+        const key = rest[0];
+        const val = rest.slice(1).join(' ');
         cache.set(key, val);
         console.log('Set:', key);
     } else if (subcmd === 'clear' || subcmd === 'reset') {
+        const rest = args.slice(1);
+        const line = 'Usage: vant cache clear';
+        refuseFlags(rest, line);
+        if (rest.length > 0) usage('Unexpected argument: ' + rest[0], line);
         cache.clear();
         console.log('Cache cleared');
     } else if (subcmd === 'stats' || subcmd === 'status') {
+        const rest = args.slice(1);
+        const line = 'Usage: vant cache stats';
+        refuseFlags(rest, line);
+        if (rest.length > 0) usage('Unexpected argument: ' + rest[0], line);
         const s = cache.stats();
         // (round-25) hitRate is real now (it used to be hardcoded 0): say what
         // the number measures so it is not read as a lifetime figure.
         console.log('Cache stats (this process; hitRate = hits / (hits + misses) since boot):');
         console.log(JSON.stringify(s, null, 2));
     } else if (subcmd === 'compress') {
-        const str = args.slice(1).join(' ');
-        if (!str) {
-            console.error('Usage: vant cache compress <string>');
-            process.exit(2);
-        }
+        const rest = args.slice(1);
+        const line = 'Usage: vant cache compress <str>';
+        refuseFlags(rest, line);
+        const str = rest.join(' ');
+        if (!str) usage(line);
         // compress() returns a gzip Buffer — base64 it so the CLI round-trips
         // through a printable wire (and so decompress can consume the print).
         console.log(cache.compress(str).toString('base64'));
     } else if (subcmd === 'decompress') {
-        const b64 = args[1];
-        if (!b64) {
-            console.error('Usage: vant cache decompress <base64>');
-            process.exit(2);
-        }
+        const rest = args.slice(1);
+        const line = 'Usage: vant cache decompress <b64>';
+        refuseFlags(rest, line);
+        if (rest.length !== 1 || !rest[0]) usage(line);
         // Decompress() expects the raw gzip Buffer — decode the base64 back.
-        const decompressed = cache.decompress(Buffer.from(b64, 'base64'));
+        // A malformed payload is a usage refusal, never an uncaught zlib stack.
+        let decompressed;
+        try {
+            decompressed = cache.decompress(Buffer.from(rest[0], 'base64'));
+        } catch (e) {
+            usage('Invalid compressed data: ' + ((e && e.message) || String(e)), line);
+        }
         console.log(decompressed.toString('utf8'));
     } else {
         console.log('Usage: vant cache <command>');

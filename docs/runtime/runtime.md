@@ -102,7 +102,7 @@ await api.memoryClear();
 | `memoryAddress(data, opts)` | Generate an NSC9 barcode for data |
 | `memoryLocate(barcode)` | Retrieve data from a barcode |
 | `memoryStats()` | Get memory statistics |
-| `memoryClear()` | Clear all memory |
+| `memoryClear()` | Clear semantic rows, persisted state rows, learned documents and caches |
 
 The same memory surface is available over MCP as `vant_memory_state`, `vant_memory_recall`, `vant_memory_learn`, and the rest of the `vant_memory_*` family. Those tools are in the extended tier and need `vant tools enable <name>` before the MCP HTTP door exposes them.
 
