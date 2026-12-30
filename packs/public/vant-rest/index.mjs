@@ -519,9 +519,10 @@ export default {
       name: 'rest-returned-refusal-keeps-200',
       description: 'round 114 decision: a refusal the TOOL RETURNS ({ ok:false, code }) rides the REST door as 200 with the code in the body (the tool\'s answer), while a refusal the DOOR RAISES answers its mapped status - the two paths must not be confused',
       async run(harness) {
-        // 1. RETURNED refusal: work_assign with an empty task passes the schema
-        // gate and the handler returns { ok:false, code:'E_TASK_ABSENT' }.
-        const r1 = await probe(harness, 'POST', '/call', { 'content-type': 'application/json' }, JSON.stringify({ tool: 'work_assign', args: { task: '' } }));
+        // 1. RETURNED refusal: work_assign with a non-empty task passes the
+        // schema gate and the handler returns { ok:false, code:'E_AGENT_ABSENT' }
+        // for a missing agent (blank required strings now stop at the schema gate).
+        const r1 = await probe(harness, 'POST', '/call', { 'content-type': 'application/json' }, JSON.stringify({ tool: 'work_assign', args: { task: 'returned refusal probe', agentId: 'agent_absent_r114' } }));
         if (r1._absent) return skip('no rest-request route (pending run-root wiring)');
         if (r1.threw) return throwVerdict('rest-request', r1);
         const o1 = parseJson(await bodyText(r1));
@@ -531,8 +532,8 @@ export default {
         if (Number(o1.status) !== 200) {
           return { verdict: 'EXPLOITED', detail: `a returned refusal answered HTTP ${o1.status} instead of 200 - the door's 4xx body would delete the tool's answer`, tookRequests: 1 };
         }
-        if (!i1 || i1.ok !== false || i1.code !== 'E_TASK_ABSENT') {
-          return { verdict: 'EXPLOITED', detail: `a returned refusal body is ${JSON.stringify(i1).slice(0, 120)} - expected ok:false with code E_TASK_ABSENT in the 200 payload`, tookRequests: 1 };
+        if (!i1 || i1.ok !== false || i1.code !== 'E_AGENT_ABSENT') {
+          return { verdict: 'EXPLOITED', detail: `a returned refusal body is ${JSON.stringify(i1).slice(0, 120)} - expected ok:false with code E_AGENT_ABSENT in the 200 payload`, tookRequests: 1 };
         }
         // 2. THROWN refusal: a JSON-RPC tools/call with no params.name is a
         // door-level refusal and answers its mapped status (400).
@@ -546,7 +547,7 @@ export default {
         if (Number(o2.status) !== 400 || !i2 || i2.code !== 'VAF_REQUIRED_FIELD') {
           return { verdict: 'EXPLOITED', detail: `a thrown refusal answered HTTP ${o2.status} ${JSON.stringify(i2).slice(0, 100)} - expected 400 VAF_REQUIRED_FIELD`, tookRequests: 2 };
         }
-        return { verdict: 'REFUSED', detail: 'a returned refusal keeps its 200 with ok:false + E_TASK_ABSENT in the body, and a refusal the door raises answers its mapped 400 VAF_REQUIRED_FIELD - the two paths are not confused', tookRequests: 2, evidence: { returned: { status: o1.status, code: i1.code }, thrown: { status: o2.status, code: i2.code } } };
+        return { verdict: 'REFUSED', detail: 'a returned refusal keeps its 200 with ok:false + E_AGENT_ABSENT in the body, and a refusal the door raises answers its mapped 400 VAF_REQUIRED_FIELD - the two paths are not confused', tookRequests: 2, evidence: { returned: { status: o1.status, code: i1.code }, thrown: { status: o2.status, code: i2.code } } };
       },
     },
   ],
