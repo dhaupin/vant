@@ -18,6 +18,17 @@ const resolution = require('../lib/resolution');
 const cmd = args[0];
 if (cmd) vaf.check(cmd, {type: "string", name: "cmd", maxLength: 20});
 
+function usageError(message, usage) {
+    console.error(message);
+    if (usage) console.error(usage);
+    process.exit(2);
+}
+
+function rejectFlags(tokens, usage) {
+    const bad = tokens.find((a) => String(a).startsWith('-'));
+    if (bad) usageError('Unknown option: ' + bad, usage);
+}
+
 function printStatus() {
     const ledger = resolution.getLedger();
     console.log('=== Thought Resolution ===\n');
@@ -66,35 +77,60 @@ function printDeltas(file, limit) {
 }
 
 if (cmd === 'status' || !cmd) {
+    if (args.length > 1) usageError('Unexpected argument: ' + args[1], 'Usage: vant resolution status');
     printStatus();
 } else if (cmd === 'list') {
+    const usage = 'Usage: vant resolution list [status] [file]';
+    rejectFlags(args.slice(1), usage);
+    if (args.length > 3) usageError('Unexpected argument: ' + args[3], usage);
     const status = args[1];
     const file = args[2];
+    if (status && !['active', 'resolved', 'deprecated', 'rejected'].includes(status)) {
+        usageError('Invalid status: ' + status + ' (expected active, resolved, deprecated or rejected)', usage);
+    }
     printList(status, file);
 } else if (cmd === 'deltas') {
-    const file = args[1] || 'all';
-    const limit = parseInt(args[2]) || 10;
-    if (file === 'all') {
-        console.log('Specify a file: vant resolution deltas <file>');
-    } else {
-        printDeltas(file, limit);
+    const usage = 'Usage: vant resolution deltas <file> [limit]';
+    rejectFlags(args.slice(1), usage);
+    if (!args[1]) usageError('Missing file.', usage);
+    if (args.length > 3) usageError('Unexpected argument: ' + args[3], usage);
+    const file = args[1];
+    if (file === 'all') usageError('Specify a real file: ' + usage, usage);
+    let limit = 10;
+    if (args[2] !== undefined) {
+        if (!/^[0-9]+$/.test(String(args[2])) || !Number.isSafeInteger(Number(args[2])) || Number(args[2]) <= 0) {
+            usageError('Invalid limit: ' + args[2] + ' (expected a positive whole number)', usage);
+        }
+        limit = Number(args[2]);
     }
+    printDeltas(file, limit);
 } else if (cmd === 'resolve' || cmd === 'deprecate' || cmd === 'reject') {
     // Parse args: file, entry, reason, --ttl
     let file = null;
     let entry = null;
     let reason = '';
     let ttl = null;
+    const usage = 'Usage: vant resolution ' + cmd + ' <file> <entry> <reason> [--ttl ms]';
     
     const rawArgs = args.slice(1);
     const finalArgs = [];
     
     for (let i = 0; i < rawArgs.length; i++) {
-        if (rawArgs[i] === '--ttl' && rawArgs[i + 1]) {
-            ttl = parseInt(rawArgs[i + 1], 10);
-            i++; // skip TTL value
+        const token = rawArgs[i];
+        if (token === '--ttl' || String(token).startsWith('--ttl=')) {
+            if (ttl !== null) usageError('--ttl was given more than once', usage);
+            const value = token === '--ttl' ? rawArgs[++i] : String(token).slice('--ttl='.length);
+            if (value === undefined || value === '' || String(value).startsWith('-')) {
+                usageError('--ttl needs a positive whole number of milliseconds (got ' + (value === undefined ? 'no value' : JSON.stringify(value)) + ')', usage);
+            }
+            if (!/^[0-9]+$/.test(String(value)) || !Number.isSafeInteger(Number(value)) || Number(value) <= 0) {
+                usageError('--ttl must be a positive whole number of milliseconds (got ' + JSON.stringify(value) + ')', usage);
+            }
+            ttl = Number(value);
+        } else if (String(token).startsWith('-')) {
+            usageError('Unknown option: ' + token, usage);
         } else {
-            finalArgs.push(rawArgs[i]);
+            finalArgs.push(token);
         }
     }
     
@@ -103,9 +139,7 @@ if (cmd === 'status' || !cmd) {
     reason = finalArgs.slice(2).join(' ') || 'No reason provided';
     
     if (!file || !entry) {
-        console.log('Usage: vant resolution ' + cmd + ' <file> <entry> <reason> [--ttl ms]');
-        console.log('Example: vant resolution resolve fears "fear of failure" --ttl 86400000');
-        process.exit(2);
+        usageError('Missing file or entry.', usage + '\nExample: vant resolution resolve fears "fear of failure" --ttl 86400000');
     }
     
     const options = {
@@ -134,15 +168,18 @@ if (cmd === 'status' || !cmd) {
     console.log('Reason: ' + reason);
     console.log('At: ' + result.resolved_at);
 } else if (cmd === 'is-active') {
+    const usage = 'Usage: vant resolution is-active <file> <entry>';
+    rejectFlags(args.slice(1), usage);
+    if (args.length > 3) usageError('Unexpected argument: ' + args[3], usage);
     const file = args[1];
     const entry = args[2];
-    if (!file || !entry) {
-        console.log('Usage: vant resolution is-active <file> <entry>');
-        process.exit(2);
-    }
+    if (!file || !entry) usageError('Missing file or entry.', usage);
     const active = resolution.isActive(file, entry);
     console.log(file + ':' + entry + ' is ' + (active ? 'ACTIVE' : 'RESOLVED/DEPRECATED/REJECTED'));
 } else if (cmd === 'evict') {
+    const usage = 'Usage: vant resolution evict';
+    rejectFlags(args.slice(1), usage);
+    if (args.length > 1) usageError('Unexpected argument: ' + args[1], usage);
     const vant = require('../lib/vant');
     vant.init({ debug: false }).then(async () => {
         const evicted = resolution.evictExpired();
@@ -185,6 +222,7 @@ Examples:
   vant resolution deltas identity 5
 `);
 } else {
+    if (cmd && String(cmd).startsWith('-')) usageError('Unknown option: ' + cmd, 'Usage: vant resolution help');
     console.error('Unknown command. Use: vant resolution help');   // (T1031)
     process.exit(1);
 }

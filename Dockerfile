@@ -63,6 +63,10 @@ COPY settings.example.ini ./
 COPY mood.example.ini ./
 COPY .env.example ./
 COPY README.md ./
+# (T1241-VANT-GVPX7) `vant doctor` grades this page; the image has no repo tree, so
+# without it the low-severity check answers unknown (exit 2) on a healthy
+# install. Keep this file in sync with package.json's shipped set.
+COPY docs/security/known-gaps.md ./docs/security/known-gaps.md
 
 # Default config
 ENV VANT_VERSION=${VERSION}

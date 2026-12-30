@@ -4,7 +4,8 @@
 # here is bytes (and, for models/private, MEMORY) that must never leave the
 # operator's machine. The Dockerfile only COPYs: package.json,
 # package-lock.json, bin/, lib/, models/public/, index.js, the *.ini examples,
-# .env.example and README.md - keep every one of those out of this file.
+# .env.example, README.md and docs/security/known-gaps.md - keep every one of
+# those out of this file.
 
 # Operator brain and runtime state (the crown jewels; never in an image context)
 models/private
@@ -30,11 +31,16 @@ web/*/node_modules
 .env.*
 !.env.example
 
-# Dev, test, and doc trees (not copied by the Dockerfile)
+# Dev, test, and doc trees (the Dockerfile copies only the one docs page
+# `vant doctor` grades). Keep docs/security unexcluded so the file exception
+# survives Docker's parent-directory rule.
 tests
 labs
 packs
-docs
+docs/*
+!docs/security
+docs/security/*
+!docs/security/known-gaps.md
 web
 bundles
 scripts

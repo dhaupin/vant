@@ -1,0 +1,11 @@
+{
+  "version": "1.0.0",
+  "created": "2026-05-01T05:42:12.853Z",
+  "type": "vant-patch",
+  "latentSeed": "stable:scrubbed",
+  "patches": [
+    {
+      "type": "stable"
+    }
+  ]
+}
