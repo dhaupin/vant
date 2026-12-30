@@ -47,6 +47,10 @@ partial/failed/empty restore exits 1 and names what did not land.
     process.exit(0);
 }
 
+// Normal backup output is quiet by default: the repeated pipeline INFO lines
+// belong behind an explicit VANT_LOG_LEVEL=info, not the normal result.
+require('../lib/audit').quietUnlessDetailed(false);
+
 function usageRefusal(message) {
     console.error(message);
     console.error('Run: vant backup --help');
@@ -185,7 +189,7 @@ async function main() {
                 console.error('Error: backup module does not support create');
                 process.exit(1);
             }
-            const result = await mod.create({ type });
+            const result = await mod.create({ type, quiet: true });
             console.log('Backup created:', result.path);
             console.log('  size:', result.size, 'bytes  format:', result.format || type);
             break;

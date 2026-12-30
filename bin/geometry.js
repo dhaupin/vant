@@ -64,7 +64,7 @@ async function run() {
         if (subcmd === 'store' || subcmd === 'remember') {
             const key = _pos(args)[1];
             const value = args.slice(2).join(' ');
-            if (!key || !value) {
+            if (!key || !value.trim()) {
                 console.error('Usage: vant geometry store <key> <value>');
                 process.exit(2);
             }
@@ -77,6 +77,11 @@ async function run() {
             await memory.learn('geometry/' + safeKey, value);
             console.log('Stored:', key);
         } else if (subcmd === 'retrieve' || subcmd === 'recall' || subcmd === 'get') {
+            if (args.length > 2) {
+                console.error('Unexpected argument: ' + args[2]);
+                console.error('Usage: vant geometry retrieve <key>');
+                process.exit(2);
+            }
             const key = _pos(args)[1];
             if (!key) {
                 console.error('Usage: vant geometry retrieve <key>');
@@ -87,19 +92,28 @@ async function run() {
             console.log(result || '(not found)');
         } else if (subcmd === 'barcode') {
             const content = args.slice(1).join(' ');
-            if (!content) {
+            if (!content.trim()) {
                 console.error('Usage: vant geometry barcode <content>');
                 process.exit(2);
             }
             const barcode = geo.generateBarcodeFromContent(content);
             console.log(barcode);
         } else if (subcmd === 'generate' || subcmd === 'gen') {
+            if (args.length > 3) {
+                console.error('Unexpected argument: ' + args[3]);
+                console.error('Usage: vant geometry generate [name] [spiral|barcode|tiling]');
+                process.exit(2);
+            }
             const name = _pos(args)[1] || 'default';
             const type = _pos(args)[2] || 'spiral';
+            if (!['spiral', 'barcode', 'tiling'].includes(type)) {
+                console.error('Unknown pattern type: ' + type + ' (expected: spiral, barcode, tiling)');
+                process.exit(2);
+            }
             console.log('Generating', type, 'pattern:', name);
         } else if (subcmd === 'address') {
             const data = args.slice(1).join(' ');
-            if (!data) {
+            if (!data.trim()) {
                 console.error('Usage: vant geometry address <data>');
                 process.exit(2);
             }
@@ -108,6 +122,11 @@ async function run() {
             const barcode = await memory.address(parsed);
             console.log('Addressed:', barcode);
         } else if (subcmd === 'locate') {
+            if (args.length > 2) {
+                console.error('Unexpected argument: ' + args[2]);
+                console.error('Usage: vant geometry locate <barcode>');
+                process.exit(2);
+            }
             const barcode = _pos(args)[1];
             if (!barcode) {
                 console.error('Usage: vant geometry locate <barcode>');
@@ -116,6 +135,11 @@ async function run() {
             const result = await memory.locate(barcode);
             console.log(result || '(not found)');
         } else if (subcmd === 'stats') {
+            if (args.length > 1) {
+                console.error('Unexpected argument: ' + args[1]);
+                console.error('Usage: vant geometry stats');
+                process.exit(2);
+            }
             console.log('Geometry modules:');
             console.log('  - quasicrystal (NSC9)');
             console.log('  - memory (unified storage)');

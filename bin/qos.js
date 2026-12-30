@@ -12,7 +12,8 @@
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'status';
 
-if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
+if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help'
+    || args.includes('-h') || args.includes('--help')) {
     console.log(`
 Vant QoS CLI - Quality of Service management
 
@@ -23,6 +24,18 @@ Usage:
   vant qos reset                    Reset counters
 `);
     process.exit(0);
+}
+
+function usageError(message, line) {
+    if (message) console.error(message);
+    console.error(line);
+    process.exit(2);
+}
+
+if (args.length > 1) {
+    const extra = args.slice(1).find((a) => String(a).startsWith('-')) || args[1];
+    usageError(String(extra).startsWith('-') ? 'Unknown option: ' + extra : 'Unexpected argument: ' + extra,
+        'Usage: vant qos <status|limits|stats|reset>');
 }
 
 async function run() {
@@ -55,9 +68,11 @@ async function run() {
         qos.resetCircuit();
         console.log('QoS counters reset');
     } else {
-        console.log('Usage: vant qos <command>');
-        process.exit(2);
+        usageError('Unknown command: ' + subcmd, 'Usage: vant qos <status|limits|stats|reset>');
     }
 }
 
-run().catch(console.error);
+run().catch((e) => {
+    console.error('QoS error: ' + ((e && e.message) || String(e)));
+    process.exit(1);
+});
