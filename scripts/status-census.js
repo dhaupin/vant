@@ -82,6 +82,7 @@ const FAULT_ALLOWLIST = {
     BRAIN_CIRCUIT_OPEN: 'the brain load circuit is open after repeated failures',
     E_AUDIT_LEDGER_CORRUPT: 'the audit ledger is unreadable or has no entries array',
     E_BACKUP_EMPTY: 'a backup landed empty, or the backup artifact is missing',
+    E_BACKUP_FINGERPRINT: 'the backup input fingerprint could not read a brain file; the piggyback preflight failed',
     E_BRAIN_MANIFEST_UNREADABLE: 'the brain manifest cannot be read (IO or permissions)',
     E_BRAIN_SEAL_ROUNDTRIP: 'a sealed brain round trip did not match; the file was left untouched',
     E_BRAIN_TREE_UNREADABLE: 'the brain tree cannot be read (IO or permissions)',

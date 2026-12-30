@@ -37,23 +37,27 @@ const MARKET_ACTIONS = new Set(['list', 'bid', 'search', 'trade', 'stats', 'get'
 const MARKET_VALUE_FLAGS = new Set(['--agent', '--buyer', '--seller', '--workspace', '--price', '--kind', '--desc', '--supply']);
 const MARKET_BOOL_FLAGS = new Set(['--help', '-h']);
 const _marketHelp = args.some((a) => a === '-h' || a === '--help' || a === 'help');
+const _marketUsageFor = (a) => (a === 'skill-gate' ? 'Usage: vant market skill-gate [on|off]' : MARKET_USAGE);
 if (!_marketHelp) {
-    if (!MARKET_ACTIONS.has(action)) {
-        console.error((String(action || '').startsWith('-') ? 'Unknown option: ' : 'Unknown subcommand: ') + (action || '(none)'));
-        console.error(MARKET_USAGE);
+    // A bare `vant market` falls through to the help block below (exit 2);
+    // never report the invented default back as an unknown subcommand.
+    if (action && !MARKET_ACTIONS.has(action)) {
+        console.error((String(action).startsWith('-') ? 'Unknown option: ' : 'Unknown subcommand: ') + action);
+        console.error(_marketUsageFor(action));
         console.error(MARKET_HINT);
         process.exit(2);
     }
-    for (let i = 1; i < args.length; i++) {
+    if (action) for (let i = 1; i < args.length; i++) {
         const a = String(args[i]);
         if (!a.startsWith('-')) continue;
         const name = a.includes('=') ? a.slice(0, a.indexOf('=')) : a;
         if (MARKET_BOOL_FLAGS.has(name)) continue;
+        const usage = _marketUsageFor(action);
         if (MARKET_VALUE_FLAGS.has(name)) {
             const v = a.includes('=') ? a.slice(a.indexOf('=') + 1) : args[i + 1];
             if (v === undefined || v === '' || String(v).startsWith('-')) {
                 console.error('Option ' + name + ' needs a value');
-                console.error(MARKET_USAGE);
+                console.error(usage);
                 console.error(MARKET_HINT);
                 process.exit(2);
             }
@@ -61,7 +65,7 @@ if (!_marketHelp) {
             continue;
         }
         console.error('Unknown option: ' + a);
-        console.error(MARKET_USAGE);
+        console.error(usage);
         console.error(MARKET_HINT);
         process.exit(2);
     }

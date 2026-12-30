@@ -127,9 +127,11 @@ function assertClean(output, label) {
     for (const mode of ['constructor', 'toString', '__proto__']) {
         pin('A2 vant test ' + mode + ' is an unknown mode, not a prototype member', () => {
             const r = run('test-core.js', [mode]);
-            assert.strictEqual(r.status, 1, 'expected exit 1, got ' + r.status + ': ' + r.out.slice(0, 220));
+            assert.strictEqual(r.status, 2, 'expected exit 2, got ' + r.status + ': ' + r.out.slice(0, 220));
             assert.ok(r.out.includes('Unknown mode: ' + mode), 'missing Unknown mode: ' + r.out.slice(0, 220));
             assert.ok(r.out.includes('Available modes: smoke, core, full'), 'missing mode list');
+            assert.ok(r.out.includes('Usage: vant test [smoke|core|full]'), 'missing usage');
+            assert.ok(r.out.includes('--help'), 'missing next step');
             assert.ok(!r.out.includes('No test files found'), 'prototype value was treated as a real mode');
             assertClean(r.out, 'test-core ' + mode);
         });

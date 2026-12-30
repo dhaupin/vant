@@ -24,7 +24,7 @@
 
 // A token that starts with `-` is a FLAG, never a value (T1050):
 // `vant <verb> --typo` used to write garbage into a durable record.
-const { positionals: _pos, rejectUnknownFlags, refuseUsage } = require('../lib/cli-args');
+const { positionals: _pos, isFlag, rejectUnknownFlags, refuseUsage } = require('../lib/cli-args');
 const args = process.argv.slice(2);
 const sub = args[0] || 'help';
 const USAGE = 'Usage: vant notices <post "<title>" [--body "..."] [--ttl-ms N]|list [--json]|pull [--all|<peer>]|broadcast|bridge <topic>>';
@@ -52,8 +52,34 @@ ENV:
 }
 
 function flag(name, fallback) {
-    const i = args.indexOf(name);
-    return i !== -1 && args[i + 1] !== undefined ? args[i + 1] : fallback;
+    for (let i = 0; i < args.length; i++) {
+        const a = String(args[i]);
+        if (a === name) {
+            const v = args[i + 1];
+            if (v === undefined || String(v).startsWith('-')) return fallback;
+            return v;
+        }
+        if (a.startsWith(name + '=')) {
+            const v = a.slice(name.length + 1);
+            return v === '' ? fallback : v;
+        }
+    }
+    return fallback;
+}
+
+/** Positionals for `post` with the value flags' arguments skipped, so
+ *  `post title --body hello --ttl-ms 60000` has no phantom extra word. */
+function _postPositionals(argv) {
+    const pos = [];
+    for (let i = 0; i < argv.length; i++) {
+        const a = String(argv[i]);
+        if (isFlag(a)) {
+            if ((a === '--body' || a === '--ttl-ms') && i + 1 < argv.length) i++;
+            continue;
+        }
+        pos.push(a);
+    }
+    return pos;
 }
 
 async function main() {
@@ -65,19 +91,23 @@ async function main() {
         // Local board ops: no bus needed unless one was handed in (the
         // note's `from` is prettier with the node name).
         if (sub === 'post') {
-            const title = _pos(args)[1];
+            const postPos = _postPositionals(args);
+            const title = postPos[1];
             // (round 35) usage 2, refusal 1 (the bin/events + bin/embed
             // contract). A malformed flag is USAGE, a lib refusal is a
             // REFUSAL; the old code answered 2 for both and `&&` callers
             // could not tell them from a successful run.
             if (!title) refuseUsage('Missing title.', 'Usage: vant notices post "<title>" [--body "..."] [--ttl-ms N]', HINT);
-            if (args.includes('--body') && flag('--body', undefined) === undefined) refuseUsage('--body needs a value.', 'Usage: vant notices post "<title>" [--body "..."] [--ttl-ms N]', HINT);
-            if (_pos(args).length > 2) refuseUsage('Unexpected argument: ' + _pos(args)[2], 'Usage: vant notices post "<title>"', HINT);
+            const bodySeen = args.some((a) => a === '--body' || String(a).startsWith('--body='));
+            const bodyRaw = flag('--body', undefined);
+            if (bodySeen && (bodyRaw === undefined || bodyRaw === '')) refuseUsage('--body needs a value.', 'Usage: vant notices post "<title>" [--body "..."] [--ttl-ms N]', HINT);
+            if (postPos.length > 2) refuseUsage('Unexpected argument: ' + postPos[2], 'Usage: vant notices post "<title>"', HINT);
             // (round 35) `parseInt(x) || 0` turned a TYPO into a sticky note.
             // A ttl the caller wrote must be a number or it is usage.
-            const ttlRaw = args.includes('--ttl-ms') ? flag('--ttl-ms', null) : null;
+            const ttlSeen = args.some((a) => a === '--ttl-ms' || String(a).startsWith('--ttl-ms='));
+            const ttlRaw = ttlSeen ? flag('--ttl-ms', null) : null;
             let ttlMs = 0;
-            if (args.includes('--ttl-ms') && ttlRaw === null) refuseUsage('--ttl-ms needs a value.', 'Usage: vant notices post "<title>" [--ttl-ms N]', HINT);
+            if (ttlSeen && (ttlRaw === null || ttlRaw === '')) refuseUsage('--ttl-ms needs a value.', 'Usage: vant notices post "<title>" [--ttl-ms N]', HINT);
             if (ttlRaw !== null) {
                 ttlMs = Number(ttlRaw);
                 if (!Number.isInteger(ttlMs) || ttlMs < 0) {

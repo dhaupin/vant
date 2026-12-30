@@ -523,7 +523,7 @@ test('L19: the recursive + constant-code census rows answer their class', () => 
 });
 
 test('L20: the bin/ census rows (CLI usage errors) answer 400', () => {
-    for (const code of ['E_ERASE_ARG', 'E_ERASE_FLAG', 'E_SUBJECT_ARG', 'E_SUBJECT_FLAG']) {
+    for (const code of ['E_ERASE_ARG', 'E_ERASE_FLAG', 'E_ERASE_USAGE', 'E_SUBJECT_ARG', 'E_SUBJECT_FLAG', 'E_SUBJECT_USAGE']) {
         assert.strictEqual(errors.httpStatusFor(new errors.VantError('pin', { code })), 400, code + ' should map to 400');
         assert.ok(CENSUS_BY_CODE.has(code), code + ' is not in the census (bin/ not read)');
         const rows = CENSUS_BY_CODE.get(code) || [];
