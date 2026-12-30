@@ -491,7 +491,7 @@ if (cmd === 'learn' || cmd === 'remember') {
         console.log(cmd === 'learn'
             ? 'Store a durable document in the learned memory store.'
             : 'Store a TTL state value, or recall it when content is omitted.');
-        console.log('Options: --verbose  show pipeline detail; --json  print one JSON result and pipeline detail');
+        console.log('Options: --verbose  show diagnostic detail; --json  print one JSON result and diagnostic detail');
         process.exit(0);
     }
     
@@ -566,7 +566,7 @@ if (cmd === 'learn' || cmd === 'remember') {
         process.exit(2);
     }
     
-    // Normal output is quiet by default; --verbose/--json keep the pipeline
+    // Normal output is quiet by default; --verbose/--json keep diagnostic
     // detail, and an explicit log-level knob still wins.
     require('../lib/audit').quietUnlessDetailed(verbose || jsonMode);
     const vant = require('../lib/vant');
