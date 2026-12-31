@@ -182,7 +182,7 @@
           ]
         },
         {
-          "name": "Round 439: a capability the operator declared was a claim, not a gate (vant#902 follow-up) (#938)",
+          "name": "Round 439: a capability the operator declared was a claim, not a gate (vant#902 follow-up, #938, #964)",
           "items": [
             "Measured in an install whose brain config held `orgchart.operatorCapabilities = {canRead:true, canWrite:false}`: `vant sandbox status` printed `canWrite: denied`, `vant org status` printed `canWrite: false`, and `vant succession log me x` exited 0 and wrote `_succession.json` and `.ledger.json`. The posture was reported and the write went through.",
             "Cause: the shape of the grant, not the sandbox. Boot hydrates the persisted capabilities **widen-only** (a grant can never narrow a host's authority), so a declared `false` never reaches the sandbox; the capability gate then saw an untouched stub and took the standalone \"allow with one advisory\" branch that exists so a fresh install works.",
