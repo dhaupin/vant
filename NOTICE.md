@@ -9,7 +9,7 @@ Generated from `package-lock.json` by `node scripts/gen-attributions.js`.
 Do not edit by hand: `node scripts/gen-attributions.js --check` fails when this file
 and the lockfile disagree, and `npm run gen:attributions` rewrites it.
 
-Counts: 4 shipped packages, 178 build-and-test-only packages, 3 licenses recorded as a file pointer.
+Counts: 4 shipped packages, 181 build-and-test-only packages, 3 licenses recorded as a file pointer.
 
 ## Shipped with Vant
 
@@ -48,6 +48,8 @@ the test wall, and their obligations apply to this repository, not to the consum
 | @babel/types | 7.29.15 | MIT |
 | @cacheable/memory | 2.2.0 | MIT |
 | @cacheable/utils | 2.5.0 | MIT |
+| @creadev.org/event | 0.4.1 | MIT |
+| @creadev.org/tasks | 0.5.0 | MIT |
 | @eslint-community/eslint-utils | 4.10.1 | MIT |
 | @eslint-community/regexpp | 4.12.2 | MIT |
 | @eslint/config-array | 0.23.7 | Apache-2.0 |
@@ -189,6 +191,7 @@ the test wall, and their obligations apply to this repository, not to the consum
 | string-width | 7.2.0 | MIT |
 | string-width | 8.3.0 | MIT |
 | strip-ansi | 7.2.0 | MIT |
+| timestruct | 1.0.6 | MIT |
 | tinyglobby | 0.2.17 | MIT |
 | ts-api-utils | 2.5.0 | MIT |
 | type-check | 0.4.0 | MIT |

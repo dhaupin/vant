@@ -225,6 +225,16 @@ const LEDGER = {
         lane: 'ci',
         note: 'the shipped audit: npx poststruct audit web/home/dist in test.yml + poststruct.config.js + the struct-feed poststruct row',
     },
+    '@creadev.org/tasks': {
+        lane: 'ci',
+        license: 'MIT',
+        why: 'the task store: labs/tasks/ (one table per lane) replaced the single labs/TASKS.md table on 2026-12-31 (T1265). The CI lane runs `check labs/tasks --strict` so the rows keep their column order, status vocabulary, dates, links and key uniqueness; the slot id family it mints is what stops two agents in two clones choosing the same key. Invoked by the resolved dist path, never through the npm bin symlink: v0.5.0\'s `invokedDirectly()` matches `cli.js` against argv[1], so a bin symlink is a silent no-op (exit 0, no output) - a green gate that cannot fail',
+        size: '423 KB',
+        alternatives: 'the incumbent (labs/TASKS.md + scripts/task-ids.js) is a single file: every branch that adds a row rewrites the same lines, and its allocator is serial, so two clones compute the same `highest + 1`. Rejected hand-rolling a lane split in scripts/task-ids.js (that is a store, with a grammar and a migration, and this tree already carries one); rejected a JSON ledger (a table diff reads better in review than a 265-row JSON blob)',
+        reviewedAt: '2026-12-31',
+        reviewedBy: 'CreadevOrg',
+        reviewBy: '2027-06-28',
+    },
     'typescript': {
         lane: 'peer',
         note: 'peer support for @typescript-eslint/parser (its peer range wants typescript present); the web flavors carry and run their own TS pictorially pinned in their manifests',

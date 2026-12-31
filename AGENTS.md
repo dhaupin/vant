@@ -260,21 +260,22 @@ Not measured, and named here rather than implied: "one logical round per PR" is 
 
 ---
 
-## Task Keys (vant#790)
+## Task Keys (@creadev.org/tasks, since T1265)
 
-Every new unit of work gets a key before a branch starts:
+The task list is a store, not a file: [`labs/tasks/`](labs/tasks/) holds one markdown table per lane (`VANT.md`, `DOCS.md`), a generated index (`README.md`), dated session notes (`log/<date>.md`) and the profile that says which id family it mints (`tasks.config.json`). `labs/TASKS.md` is a pointer to it; `labs/TASKS-ARCHIVE.md` keeps the pre-pass-170 history verbatim.
 
 ```text
-T<number>-<LANE>-<nonce>          T1000-VANT-2DD6A
+T<slot>-<LANE>-<nonce>            T0FZVZ-VANT-51D67
 ```
 
-- **Allocate, never guess:** `npm run task-ids -- next --lane VANT`. The main thread allocates; the agent doing the work uses the key it was given.
-- **The vant namespace starts at T1000.** Lane and nonce are required from there. The nonce is five Crockford Base32 characters (no `I`, `L`, `O`, `U`).
-- **Put the key everywhere:** branch slug, PR title, commit subject, report filename, and the `labs/TASKS.md` TASK KEYS table. A pass may carry several keys; passes stay the narrative unit.
-- **The gate:** `npm run lint:task-ids` (duplicate key, duplicate base, missing lane or nonce, malformed `Task key:` line, artifact with no ledger mention). `npm run task-ids -- check --github` additionally grades open PR declarations; a batch PR may declare several keys.
-- **Never renumber a merged key.** An unmerged one may be renumbered before merge. A duplicate base is renumber-one-task, never keep-two.
-
-Full grammar and the four vant-specific deviations from the reference: `docs/reference/task-ids.md`.
+- **Mint, never guess:** `npx creadev-tasks mint --lane VANT --owner <you>` (the local alias is `npm run tasks -- mint --lane VANT --owner <you>`). The store mints the **slot** family: the token is a five-character minute slot, so two agents in two clones cannot mint the same key and nothing needs renumbering. The nonce stays for the same reason it always had one.
+- **Put the key everywhere:** the branch name, the PR title, the commit subject and the report filename (`labs/reports/<KEY>-<slug>.md`).
+- **Claim before you start:** `npx creadev-tasks claim <KEY> --owner <you>` refuses a row someone else holds; `release <KEY>` puts it back if the run died, `close <KEY>` marks it done.
+- **The row goes in the lane file:** `npx creadev-tasks add --lane VANT --key <KEY> --title "..." --status "in progress"`. Statuses are `todo`, `in progress`, `blocked`, `cancelled`, `done` and nothing else; a date is `YYYY-MM-DD`.
+- **Never renumber a merged key.** A duplicate base is renumber-one-task, never keep-two.
+- **The gates:** `npm run tasks -- check labs/tasks --strict` (CI, the store's own rules: column order, status vocabulary, dates, links, duplicate keys) and `npm run lint:task-ids` (this repo's grammar gate: the `T<number>-<LANE>-<nonce>` shape, the T1000 namespace, an artifact with no ledger mention).
+- **The history is still readable.** `tasks.config.json` mints `slot` and also declares `"accepts": ["slot", "serial"]` and `"numbers": "lane"`, because every migrated key predates the switch (and T1018/T1019 legitimately exist in two lanes). Remove either knob only when the serial rows are gone.
+- Full grammar and the vant deviations: `docs/reference/task-ids.md`.
 
 ## Trust Levels
 

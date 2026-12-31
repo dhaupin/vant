@@ -1,92 +1,92 @@
 {
   "schema": 1,
   "note": "Machine-visible open-item baseline for labs/TASKS.md + labs/MEM.md (pass-ledger lib/pass-ledger.js). ANY change to the census must update this file in the SAME commit as the ledger edit - a conscious act, never silent drift. Regenerate: npm run ledger:snapshot",
-  "stamped": "2026-12-30",
+  "stamped": "2026-12-31",
   "count": 14,
   "items": [
     {
-      "id": "TASKS.md:414",
+      "id": "2026-12-31.md:406",
       "marker": "**NEXT-UP:**",
       "source": "tasks",
-      "at": 414
+      "at": 406
     },
     {
-      "id": "TASKS.md:475",
+      "id": "2026-12-31.md:467",
       "marker": "**NEXT-UP:**",
       "source": "tasks",
-      "at": 475
+      "at": 467
     },
     {
-      "id": "TASKS.md:491",
+      "id": "2026-12-31.md:483",
       "marker": "**NEXT-UP:**",
       "source": "tasks",
-      "at": 491
+      "at": 483
     },
     {
-      "id": "TASKS.md:509",
+      "id": "2026-12-31.md:501",
       "marker": "**NEXT-UP:**",
       "source": "tasks",
-      "at": 509
+      "at": 501
     },
     {
-      "id": "TASKS.md:524",
+      "id": "2026-12-31.md:516",
       "marker": "**NEXT-UP:**",
       "source": "tasks",
-      "at": 524
+      "at": 516
     },
     {
-      "id": "TASKS.md:539",
+      "id": "2026-12-31.md:531",
       "marker": "**NEXT-UP:**",
       "source": "tasks",
-      "at": 539
+      "at": 531
     },
     {
-      "id": "TASKS.md:553",
+      "id": "2026-12-31.md:545",
       "marker": "**NEXT-UP:**",
       "source": "tasks",
-      "at": 553
+      "at": 545
     },
     {
-      "id": "TASKS.md:670",
+      "id": "2026-12-31.md:662",
       "marker": "**Next:**",
       "source": "tasks",
-      "at": 670
+      "at": 662
     },
     {
-      "id": "TASKS.md:692",
+      "id": "2026-12-31.md:684",
       "marker": "**Next:**",
       "source": "tasks",
-      "at": 692
+      "at": 684
     },
     {
-      "id": "TASKS.md:714",
+      "id": "2026-12-31.md:706",
       "marker": "**Next:**",
       "source": "tasks",
-      "at": 714
+      "at": 706
     },
     {
-      "id": "TASKS.md:730",
+      "id": "2026-12-31.md:722",
       "marker": "**Next:**",
       "source": "tasks",
-      "at": 730
+      "at": 722
     },
     {
-      "id": "TASKS.md:745",
+      "id": "2026-12-31.md:737",
       "marker": "**Next:**",
       "source": "tasks",
-      "at": 745
+      "at": 737
     },
     {
-      "id": "TASKS.md:761",
+      "id": "2026-12-31.md:753",
       "marker": "**Next:**",
       "source": "tasks",
-      "at": 761
+      "at": 753
     },
     {
-      "id": "TASKS.md:780",
+      "id": "2026-12-31.md:772",
       "marker": "**Next:**",
       "source": "tasks",
-      "at": 780
+      "at": 772
     }
   ]
 }

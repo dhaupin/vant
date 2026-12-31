@@ -193,7 +193,7 @@ function runChildKilledAfterMarker(script, markerPath, staggerMs) {
         else report('gate B kill ' + i, false, 'temp+rename torn: ' + (after ? 'gen=' + after.gen : 'UNPARSEABLE') + ' debris=' + debris);
     }
     report('gate B: FileStorage temp+rename survives 5 mid-write SIGKILLs (always valid JSON)', bWins === 5);
-    console.log('    [info] atomicWrite debris left by the kills: ' + debrisTotal + ' file(s) — known gap, see labs/TASKS.md');
+    console.log('    [info] atomicWrite debris left by the kills: ' + debrisTotal + ' file(s) — known gap, see labs/tasks/log/');
 
     // ---------- Gate C: real guarded writer (teams) recovers after SIGKILL ----------
     // Child A takes the REAL teams lock and is killed holding it.
@@ -216,7 +216,7 @@ function runChildKilledAfterMarker(script, markerPath, staggerMs) {
     // the 10s age lands, so the wait is the property here, not a knob.
     // Child B: createOrg must refuse (fail-closed) until 10s staleness, then recover.
     // NOTE: success is judged by PERSISTENCE (teams.json on disk), not by
-    // createOrg's return — known product gap (recorded in labs/TASKS.md):
+    // createOrg's return — known product gap (recorded in labs/tasks/log/):
     // create* report success even when _saveTeams was fail-closed refused.
     const b = await runChild(PRELUDE + `
         const teams = require("./lib/teams");

@@ -49,6 +49,11 @@ const crypto = require('crypto');
 
 const ROOT = path.resolve(__dirname, '..');
 const TASK_LOG = 'labs/TASKS.md';
+// Since 2026-12-31 (T1265) the rows live in the @creadev.org/tasks store: one
+// file per lane. `labs/TASKS.md` is a pointer, so the ledger this gate reads is
+// that file PLUS every lane file. README.md is the generated index (a second
+// copy of every row) and is skipped, or every key would read as a duplicate.
+const TASK_STORE = 'labs/tasks';
 const ARTIFACT_DIRS = ['labs/reports/', 'labs/data/'];
 const NONCE_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const NONCE_LENGTH = 5;
@@ -175,11 +180,29 @@ function rowKey(row) {
 
 function collectLocal(root = ROOT, options = {}) {
     const tasksPath = options.tasksPath || path.join(root, TASK_LOG);
+    const storeDir = options.storeDir || path.join(root, TASK_STORE);
     const artifactDirs = options.artifactDirs || ARTIFACT_DIRS;
-    let text = '';
-    try { text = fs.readFileSync(tasksPath, 'utf8'); } catch (e) { text = ''; }
-    const parsed = parseTaskLog(text);
-    const rows = parsed.rows;
+    // Every file that carries rows: the pointer doc, then each lane file.
+    const sources = [tasksPath];
+    let entries = [];
+    try { entries = fs.readdirSync(storeDir, { withFileTypes: true }); } catch (e) { entries = []; }
+    for (const entry of entries) {
+        if (!entry.isFile() || !entry.name.endsWith('.md') || entry.name === 'README.md') continue;
+        sources.push(path.join(storeDir, entry.name));
+    }
+    const rows = [];
+    const malformed = [];
+    const texts = [];
+    for (const file of sources) {
+        let text = '';
+        try { text = fs.readFileSync(file, 'utf8'); } catch (e) { continue; }
+        const relative = path.relative(root, file).split(path.sep).join('/');
+        texts.push(text);
+        const parsed = parseTaskLog(text);
+        for (const row of parsed.rows) rows.push({ ...row, file: relative });
+        for (const bad of parsed.malformed) malformed.push({ ...bad, file: relative });
+    }
+    const text = texts.join('\n');
     const ids = new Set([...text.matchAll(TASK_NUMBER_RE)].map((m) => Number(m[1])));
     const keys = new Set(rows.map(rowKey).filter(Boolean));
     const artifacts = {};
@@ -196,7 +219,7 @@ function collectLocal(root = ROOT, options = {}) {
             (artifacts[id] = artifacts[id] || []).push(path.posix.join(relative, entry.name));
         }
     }
-    return { tasksPath, text, rows, malformed: parsed.malformed, ids, keys, artifacts };
+    return { tasksPath, storeUsed: sources.length > 1, text, rows, malformed, ids, keys, artifacts };
 }
 
 function _repoFromGit(root) {
@@ -326,8 +349,9 @@ function checkLocal(state, options = {}) {
     const laneRequiredFrom = options.laneRequiredFrom || LANE_REQUIRED_FROM;
     const nonceRequiredFrom = options.nonceRequiredFrom || NONCE_REQUIRED_FROM;
     const errors = [];
+    const where = (row) => `${row.file || path.basename(state.tasksPath || TASK_LOG)}:${row.line}`;
     for (const bad of state.malformed || []) {
-        errors.push(`line ${bad.line} declares a malformed task key: ${bad.raw} (expected T<number>-<LANE>-<nonce>, e.g. T1000-VANT-W4ERA; allocate one with \`node scripts/task-ids.js next --lane VANT --offline\`)`);
+        errors.push(`${bad.file ? bad.file + ':' : ''}line ${bad.line} declares a malformed task key: ${bad.raw} (expected T<number>-<LANE>-<nonce>, e.g. T1000-VANT-W4ERA; allocate one with \`node scripts/task-ids.js next --lane VANT --offline\`)`);
     }
     const seen = new Map();
     const bases = new Map();
@@ -335,32 +359,32 @@ function checkLocal(state, options = {}) {
         const key = rowKey(row);
         if (!key) {
             if (row.number >= laneRequiredFrom) {
-                errors.push(`T${String(row.number).padStart(3, '0')} at line ${row.line} lacks a lane suffix (expected T<number>-<LANE>-<nonce>)`);
+                errors.push(`T${String(row.number).padStart(3, '0')} at ${where(row)} lacks a lane suffix (expected T<number>-<LANE>-<nonce>)`);
             }
             continue;
         }
         if (row.number >= nonceRequiredFrom && !row.nonce) {
-            errors.push(`${key} at line ${row.line} lacks a nonce suffix (allocate one with \`node scripts/task-ids.js next --lane <LANE> --offline\`)`);
+            errors.push(`${key} at ${where(row)} lacks a nonce suffix (allocate one with \`node scripts/task-ids.js next --lane <LANE> --offline\`)`);
         }
         if (seen.has(key)) {
-            errors.push(`duplicate task key ${key} at lines ${seen.get(key)} and ${row.line}`);
+            errors.push(`duplicate task key ${key} at ${seen.get(key)} and ${where(row)}`);
         } else {
-            seen.set(key, row.line);
+            seen.set(key, where(row));
         }
         const base = baseOf(key);
         if (!bases.has(base)) bases.set(base, []);
-        bases.get(base).push({ key, line: row.line });
+        bases.get(base).push({ key, at: where(row) });
     }
     for (const [base, entries] of [...bases].sort()) {
         if (new Set(entries.map((e) => e.key)).size > 1) {
-            errors.push(`duplicate task base ${base} at lines ${entries.map((e) => e.line).join(', ')}; renumber one task`);
+            errors.push(`duplicate task base ${base} at ${entries.map((e) => e.at).join(', ')}; renumber one task`);
         }
     }
     const mentioned = new Set([...state.text.matchAll(TASK_NUMBER_RE)].map((m) => Number(m[1])));
-    const logName = path.basename(state.tasksPath || TASK_LOG);
+    const ledgerName = state.storeUsed ? TASK_STORE : path.basename(state.tasksPath || TASK_LOG);
     for (const [id, paths] of Object.entries(state.artifacts).sort()) {
         if (!mentioned.has(Number(id))) {
-            errors.push(`T${String(id).padStart(3, '0')} has artifacts but no ${logName} mention: ${paths.join(', ')}`);
+            errors.push(`T${String(id).padStart(3, '0')} has artifacts but no ${ledgerName} mention: ${paths.join(', ')}`);
         }
     }
     return errors;
@@ -520,6 +544,7 @@ async function main(argv) {
 module.exports = {
     ROOT,
     TASK_LOG,
+    TASK_STORE,
     ARTIFACT_DIRS,
     NONCE_ALPHABET,
     NONCE_LENGTH,

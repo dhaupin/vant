@@ -241,6 +241,44 @@ console.log('K7: the real tree is the control');
         next + ' vs highest T' + highest);
 }
 
+// ------------------------------------------------------------------ K9 ---
+console.log('K9: the store is the ledger (T1265)');
+{
+    const storeDir = path.join(ROOT, ids.TASK_STORE);
+    ok('K9.1 the store exists beside the pointer', fs.existsSync(storeDir) && fs.statSync(storeDir).isDirectory(), ids.TASK_STORE);
+
+    const laneFiles = fs.existsSync(storeDir) ? fs.readdirSync(storeDir).filter((n) => n.endsWith('.md') && n !== 'README.md') : [];
+    ok('K9.2 the store holds at least one lane file', laneFiles.length >= 1, laneFiles.join(', '));
+
+    const real = ids.collectLocal(ROOT);
+    ok('K9.3 the gate reads rows out of the store', real.rows.length > 0 && real.rows.every((r) => typeof r.file === 'string'),
+        `${real.rows.length} row(s)`);
+    ok('K9.4 a row is attributed to a lane file, not to the pointer',
+        real.rows.some((r) => r.file && r.file.startsWith(ids.TASK_STORE + '/')), [...new Set(real.rows.map((r) => r.file))].join(', '));
+    ok('K9.5 the generated index is not read (no key counted twice)',
+        new Set(real.rows.map(ids.rowKey)).size === real.rows.length,
+        `${real.rows.length} row(s), ${new Set(real.rows.map(ids.rowKey)).size} key(s)`);
+
+    const pointer = fs.readFileSync(path.join(ROOT, ids.TASK_LOG), 'utf8');
+    ok('K9.6 labs/TASKS.md is a pointer, not the table',
+        pointer.split('\n').length < 60 && /labs\/tasks\//.test(pointer) && !/^\|\s*T\d{3,}/m.test(pointer),
+        `${pointer.split('\n').length} line(s)`);
+
+    const cfgPath = path.join(storeDir, 'tasks.config.json');
+    let cfg = null;
+    try { cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8')); } catch (e) { cfg = null; }
+    ok('K9.7 the config mints slot AND still reads the serial history',
+        !!cfg && cfg.id && cfg.id.family === 'slot' && Array.isArray(cfg.id.accepts) && cfg.id.accepts.includes('serial') && cfg.id.numbers === 'lane',
+        JSON.stringify(cfg));
+
+    // Control: a root with no store still reads its pointer doc, so the store
+    // half is additive - a fixture that never had one cannot fail here.
+    const plain = fixture('k9-plain', 'Task key: T1000-VANT-W4ERA\n');
+    const plainRows = ids.collectLocal(plain).rows;
+    ok('K9.8 control: a root with no store reads its ledger doc as before', plainRows.length === 1 && !plainRows[0].file.startsWith(ids.TASK_STORE),
+        JSON.stringify(plainRows));
+}
+
 // ------------------------------------------------------------------ K8 ---
 console.log('K8: the GitHub scan reads changed files, not just prose');
 (async () => {
