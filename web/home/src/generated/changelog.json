@@ -10,6 +10,26 @@
       "title": "product links everywhere and typed relay edge errors",
       "sections": [
         {
+          "name": "Round 444: a declared capability is enforced, not reported (#938)",
+          "items": [
+            "**Measured on an install whose brain config held `orgchart.operatorCapabilities = {canRead:true, canWrite:false}`**: `vant sandbox status` printed `canWrite: denied` and `vant org status` printed `canWrite: false`, yet `vant succession log me x` exited 0 and wrote `_succession.json` and `.ledger.json`. The cause was the shape of the grant, not the sandbox: boot hydrates the persisted capabilities widen-only, so a declared `false` never reached the sandbox and the capability gate took the standalone \"allow with one advisory\" branch.",
+            "**The rule is now: a capability the operator DECLARES is enforced; one they do not mention is not a declaration**, so a fresh install is unchanged. `lib/sandbox.js` `declaredCapability()` reports what the active brain's grant says (`absent`/`unreadable` -> `undefined`), `capabilityPosture()` carries `declared`/`declaredDeny`, and `lib/gate.js` refuses a declared deny with `CAPABILITY_NOT_ALLOWED` naming the capability, the brain, the grant and the command that lifts it.",
+            "`bin/org.js --set-operator-caps canRead,canWrite=false` declares a deny, and the grant-writing commands widen their own process so a deny is never a lockout; `bin/start.js`, `lib/health-report.js` and `lib/doctor-security.js` state a read-only brain where it happens (no `state.json`, no seeding) with the lift command."
+          ]
+        },
+        {
+          "name": "Round 443: the live-fire lane declares its sandbox posture, so the strict gate stops failing it for its own reasons (T1279-VANT-RY3DM)",
+          "items": [
+            "**`slow-timers` was red for three dispatches and the first refusal hid two suites.** `livefire-lease` gate B answered `[INFO] [brain-lock] Force release refused: STORAGE_READ_DENIED` (`forced=false`), and the job runs its four suites under `bash -e`, so `livefire-kill9` and `livefire-lease2` never ran at all.",
+            "**The cause is not the runner and not node 22 versus 24.** `lib/gate.js` `_strictPolicy()` answers `enabled: !_isCliEntry()` when `VANT_GATE_STRICT` is unset, and a strict gate denies an **unconfigured** sandbox - the lease force-release is a `FileStorage.delete` (it asks `canRead`), so a suite, which is a library caller, is refused by the same default-deny an operator gets on a locked install. It reproduced on node 22.20.0 and 24.22.3 in a clean worktree; it looked green in a shell only because that shell had `VANT_GATE_STRICT=0` exported from an earlier probe.",
+            "**Two of the four suites declared their posture and two did not.** `livefire-lease2` did, `livefire-kill9` did for `runChild` children but not for `runChildKilledAfterMarker` children (two spawn helpers, one forgot) nor its own process, and `livefire-lease` declared nothing.",
+            "**`tests/_posture.js` is the one declaration**: `allowStorage()` for the suite's own process and `PRELUDE` for a child, because a child has its own gate. Both suites use it in both places, and the force-release pin reads `forceReleaseBrainLockResult` so a future refusal prints its `state` and `reason` instead of a bare `forced=false`.",
+            "**The lane states the posture instead of relaxing it.** The `slow-timers` job now sets `VANT_GATE_STRICT: '1'`, so the strict path stays visible in the one lane that runs real timers and real kills.",
+            "**`tests/livefire-posture.test.js`** pins the class in five pins: strict plus a declared posture forces the lease; strict with no posture refuses `STORAGE_READ_DENIED` (the CI shape, kept as a receipt); the legacy posture still forces; every storage-touching live-fire suite declares a posture; the job sets `'1'` and never `'0'`. Three of the five flip against the pre-fix tree, and the other two are the controls.",
+            "Measured with `VANT_GATE_STRICT=1 SLOW=1` on node 22.20.0 and 24.22.3: stress 4/0, lease 2/0, kill9 6/0, lease2 10/0, posture 5/0."
+          ]
+        },
+        {
           "name": "Round 442: the loose-config warning was printed twice per command (T1283-VANT-WARN1)",
           "items": [
             "**Measured on a packed install, every command.** A fresh tarball install boots the shipped stone, whose `models/private/vant/config.json` is mode 0644 and hidden from nobody, so `bin/vant.js` loaded the config and warned, then dispatched `bin/<cmd>.js`, which loaded the same config in its own process and warned again: two identical `[config] config.json (vant) carries secrets but is mode 0644` lines before the command's own output.",
