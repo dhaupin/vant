@@ -345,11 +345,16 @@ Usage: vant qc [--json] [-h|--help|help]\n
     // (`VANT_BRAIN` > state.json > default) so the anchor lands on the brain
     // the battery's children actually wrote to.
     const reanchor = require('../lib/state/brain-verify').reanchorCurrent('vant qc complete');
-    if (reanchor.anchored && !asJson) {
-        console.log('\n  ✓ brain re-anchored after the battery (its round-trips are the intentional change)');
+    const steps = [];
+    if (reanchor.anchored) {
+        const detail = 'brain re-anchored after the battery (its round-trips are the intentional change)';
+        steps.push({ name: 'brain re-anchor', detail });
+        if (!asJson) {
+            console.log('\n  → step: ' + detail);
+        }
     }
 
-    const summary = { total: passed + failed, passed, failed, skipped, skips, failures, ok: failed === 0 };
+    const summary = { total: passed + failed, passed, failed, skipped, skips, failures, ok: failed === 0, steps };
     if (asJson) {
         console.log(JSON.stringify(summary, null, 2));
     } else {

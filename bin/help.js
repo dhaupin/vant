@@ -23,7 +23,7 @@ const COMMANDS = {
     doctor: {
         desc: 'Hardening self-check - 17 checks, unknown is not a pass',
         usage: 'vant doctor --security [--json]',
-        detail: 'Exit 0 = ok or warn, 1 = fail, 2 = unknown (a check could not\nread its input), 3 = usage. See: docs/operations/doctor-security'
+        detail: 'Exit 0 = ok or warn, 1 = fail, 2 = unknown (a check could not\nread its input), 3 = usage. See: https://github.com/dhaupin/vant/blob/axolotl/docs/operations/doctor-security.md'
     },
     start: {
         desc: 'Startup - migrate, seed, then health (sync opt-in with --sync)',

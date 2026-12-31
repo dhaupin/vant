@@ -139,5 +139,69 @@ test('R3: the battery restores the brain config it wrote into (fresh-clone dirt)
     assert(firstPinAt === -1 || snapshotAt < firstPinAt, 'qc snapshots the config only after it already wrote into it');
 });
 
+
+// (0.8.6 truth mismatch) The battery printed its post-run re-anchor with the
+// same ✓ mark as the nine checks, so a reader counted 10 green lines while the
+// summary and `--json` said 9. The re-anchor is a STEP, printed with an arrow
+// and carried outside the check total; the check marks, human summary and JSON
+// must all count the same nine results.
+test('R4: qc prints re-anchor as a step, and check marks, summary and JSON all count 9', () => {
+    const bin = path.join(ROOT, 'bin', 'vant.js');
+    function scratchProject() {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-qc-count-'));
+        fs.mkdirSync(path.join(dir, 'models', 'private', 'vant'), { recursive: true });
+        fs.writeFileSync(path.join(dir, 'models', 'private', 'vant', 'identity.md'), '# identity\n\nhello\n');
+        fs.writeFileSync(path.join(dir, 'models', 'state.json'), JSON.stringify({ stack: ['vant'], currentBrain: 'vant' }));
+        const git = spawnSync('git', ['init', '-q'], { cwd: dir, encoding: 'utf8', timeout: 15000 });
+        assert.strictEqual(git.status, 0, 'git init failed: ' + (git.stderr || ''));
+        return dir;
+    }
+    function runQc(dir, args) {
+        const env = Object.assign({}, process.env, { VANT_GATE_QUIET: '1', VANT_GATE_STRICT: '0', HOME: dir });
+        for (const k of ['VANT_BRAIN', 'VANT_BRAIN_PATH', 'MODEL_PATH', 'VANT_STORAGE_PATH',
+            'VANT_REPO_ROOT', 'VANT_BRAIN_PASSWORD', 'VANT_STORAGE_ENCRYPT', 'VANT_STORAGE_KEY',
+            'VANT_TOKEN_SECRET', 'VANT_AUDIT_HEAD_SECRET']) delete env[k];
+        const r = spawnSync(process.execPath, [bin, 'qc', ...args], {
+            cwd: dir, env, encoding: 'utf8', timeout: 150000
+        });
+        return { code: r.status === null ? -1 : r.status, out: (r.stdout || '') + (r.stderr || ''), stdout: r.stdout || '' };
+    }
+
+    let printedChecks = -1;
+    const humanDir = scratchProject();
+    try {
+        const r = runQc(humanDir, []);
+        assert.strictEqual(r.code, 0, 'qc exit ' + r.code + ': ' + r.out.slice(-500));
+        printedChecks = r.out.split(/\r?\n/).filter((l) => /^\s*\u2713\s/.test(l)).length;
+        assert.strictEqual(printedChecks, 9, 'printed ✓ lines: ' + printedChecks + '\n' + r.out.slice(-500));
+        const m = /=== vant qc: (\d+) passed, (\d+) failed/.exec(r.out);
+        assert.ok(m, 'no human summary line: ' + r.out.slice(-300));
+        assert.strictEqual(Number(m[1]), printedChecks, 'summary passed count disagrees with printed ✓ lines');
+        assert.strictEqual(Number(m[2]), 0, 'qc reported failures: ' + r.out.slice(-300));
+        assert.ok(/^\s*\u2192 step: brain re-anchored after the battery/m.test(r.out),
+            'the re-anchor is not printed as a step: ' + r.out.slice(-300));
+        assert.ok(!/^\s*\u2713\s+brain re-anchored/m.test(r.out),
+            'the re-anchor still uses the check mark');
+    } finally {
+        fs.rmSync(humanDir, { recursive: true, force: true });
+    }
+
+    const jsonDir = scratchProject();
+    try {
+        const r = runQc(jsonDir, ['--json']);
+        assert.strictEqual(r.code, 0, 'qc --json exit ' + r.code + ': ' + r.out.slice(-500));
+        const start = r.stdout.indexOf('{');
+        assert.notStrictEqual(start, -1, 'qc --json printed no object: ' + r.out.slice(-300));
+        const summary = JSON.parse(r.stdout.slice(start));
+        assert.strictEqual(summary.total, printedChecks, 'JSON total disagrees with printed ✓ count');
+        assert.strictEqual(summary.passed, printedChecks, 'JSON passed disagrees with printed ✓ count');
+        assert.strictEqual(summary.failed, 0, 'JSON failed: ' + JSON.stringify(summary.failures || summary));
+        assert.ok(Array.isArray(summary.steps) && summary.steps.some((s) => s.name === 'brain re-anchor'),
+            'JSON does not report the re-anchor as a step: ' + JSON.stringify(summary.steps));
+    } finally {
+        fs.rmSync(jsonDir, { recursive: true, force: true });
+    }
+});
+
 console.log(`\n=== qc-reanchor: ${passed} passed, ${failed} failed ===`);
 process.exit(failed === 0 ? 0 : 1);
