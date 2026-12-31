@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.8.6] - product links everywhere and typed relay edge errors
 
+### Round 427: the guests roster obeys the at-rest posture it is graded by (vant#902)
+
+- On a packed 0.8.6 install, following the documented first run (`vant init --yes`, then `vant headless`, then `vant doctor`), doctor FAILed `brain-at-rest`: `models/private/vant/.guests.json` was plaintext at mode 0644 while the install ran `VANT_STORAGE_ENCRYPT=required`. The install was healthy; the ledger was not. `lib/guests.js` wrote it with raw `fs` + `atomicWriteFile`, bypassing the seal its own header promises ("the .audit.json precedent" — and `.audit.json` is sealed).
+- `_writeLedger` now seals through `storage/shared.sealBrainContent` when the posture is on, and writes `0600` (the roster names guests and holds pairing vouchers; 0644 let any local user read it). `_readLedger` opens both at-rest layers through one helper (`_openLedgerText`): the seal, then the gzip the store applies inside it, so a sealed or compressed ledger reads back. A ledger that predates this pass stays readable and is sealed by its next write, so an upgrade does not lose its roster.
+- Both halves of the printed remedy were also wrong, and one was worse than unreachable: `brain.migrateAtRest()` had no CLI verb, and following it sealed the ledger into a shape the raw reader called CORRUPT, so the remedy took every guest operation down with `E_GUESTS_LEDGER_CORRUPT`. Doctor's remedy now names the shipped command (`vant init --encrypt-existing`, which runs the migration), and after this pass that command is safe for the roster: measured plaintext -> `vant init --encrypt-existing` -> `vant guest list` lists the same guest, and `guests.verify` still authenticates the token it issued.
+
+Pins: `tests/guests-at-rest.test.js` (G1-G7). G1/G3/G4/G5 fail against the pre-fix `lib/guests.js` (G3 reproduces the reported `E_GUESTS_LEDGER_CORRUPT`); G2/G6/G7 are the controls, including doctor still failing a plaintext tree.
+
 ### Round 425: both banner boxes derive their frame from one width (T1273-VANT-R7Y22)
 
 - The CLI banner's box was hardcoded and off by one: the top and bottom borders were 41 columns while the title row was 40, so the closing `║` sat one column inside the frame. The `vant distributed` node banner was off the other way (42 inside 41). Round 424 aligned the command rows under the box and left the frame itself alone, which is why the first thing a new install prints still read as a mis-drawn box.

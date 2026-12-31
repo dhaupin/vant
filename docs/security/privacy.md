@@ -27,7 +27,7 @@ This policy matches version 0.8.6. It is a plain description of the software, no
 |------|-------|-------|
 | Brain files | `models/public/<brain>/`, `models/private/<brain>/` | Markdown, JSON, YAML, text, or INI files you write |
 | Brain config | `models/private/<brain>/config.json` | Written mode 0600; secret values are masked on read |
-| Guest and seat ledgers | `models/private/<brain>/.guests.json`, `operator-seats.json` | Token hashes only, never raw tokens |
+| Guest and seat ledgers | `models/private/<brain>/.guests.json`, `operator-seats.json` | Token hashes only, never raw tokens; guests ledger written mode 0600 and sealed when encryption at rest is on |
 | Audit ledger | `models/private/<brain>/.audit.json` and `.audit-head.json` | Hash-chained local record of actions and refusals |
 | Erasure and subject receipts | `models/private/<brain>/legal/` | Signed or hashed records of deletion requests |
 | Environment secrets | `.env` or your process environment | `.env` is gitignored; Vant does not sync it |
