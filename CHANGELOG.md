@@ -17,6 +17,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **A status check must be repeatable, so a repeated tear is not a new tear.** With the door reading on every invocation, the same torn bytes appended a journal row per check (`count` 1 -> 2 on a file nobody touched) and left a second `.corrupt-*` copy. `_tearAlreadyRecorded()` suppresses the record when the journal's latest entry already names this exact (reason, file, bytes) - the idiom `_alarmOffsiteDisagreement` uses - and looks past a trailing `ack` so an acknowledged tear stays acknowledged instead of re-alarming on the next read. A different cut carries a different reason (the JSON position is in it), so a new tear still alarms.
 - **The pin was masking it.** `tests/audit-tamper-status.test.js` S3 called `audit.getLedger()` before the CLI to prove the fixture tore, which is exactly the pre-read the door was missing: it graded the reader and left the door free to answer clean. S3 no longer pre-reads, and asserts no journal exists before the run. Pre-fix bin: S3/S4/S5 fail with `a torn trail must exit 1, got 0 (Audit tamper journal: clean ...)`. Post-fix: 10/10.
 - **Docs now say what to do next.** `docs/reference/cli.md` and `docs/reference/mcp-tools.md` described what happens (exit codes) and not what an operator does with exit 1: keep the `.corrupt-<stamp>` evidence copy, `--ack` once you have seen it, and let the next `vant audit` append rewrite a valid file (`recoverLedger()` refuses a salvageable tear by design; `force: true` is the override).
+- **Housekeeping recorded here because it carried no entry of its own:** #979 renumbered the round headings so each has its own number and reattached four orphan headings (CHANGELOG only, no behaviour change).
+- **Also named here because it merged without an entry:** #976 a restore no longer lands a roster cut at the gather cap (T1285-VANT-GST1).
 
 ### Round 464: a restored roster cut at the gather cap broke the first guest command (T1285-VANT-GST1)
 
@@ -6485,7 +6487,6 @@ The pass-191 coverage crosschecks were one-off node snippets. Now durable gates 
   - All crypto operations now use Encrypt
 
 ### Changed
-- **Search Consolidation** (2026-05-08)
   - lib/search.js: Unified search + rerank + hybrid + hyde
   - lib/rerank.js, lib/search-hybrid.js, lib/search-hyde.js: Deleted
   - Consumers updated: bin/mcp.js, bin/search.js, bin/rerank.js
