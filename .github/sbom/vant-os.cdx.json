@@ -1,7 +1,7 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:7ae0b450-9f78-5875-a2a1-bc21a37fc4b4",
+  "serialNumber": "urn:uuid:096469b5-fc71-54ee-ba78-af66ad34c7fa",
   "version": 1,
   "metadata": {
     "tools": [
@@ -36,15 +36,15 @@
       },
       {
         "name": "vant:components",
-        "value": "182"
+        "value": "185"
       },
       {
         "name": "vant:lockEntries",
-        "value": "186"
+        "value": "189"
       },
       {
         "name": "vant:installed",
-        "value": "172"
+        "value": "175"
       },
       {
         "name": "vant:noassertion",
@@ -502,6 +502,58 @@
       "name": "utils",
       "version": "2.5.0",
       "purl": "pkg:npm/%40cacheable/utils@2.5.0",
+      "scope": "excluded",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "vant:installed",
+          "value": "true"
+        },
+        {
+          "name": "vant:resolved",
+          "value": "package-lock.json"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40creadev.org/event@0.4.1",
+      "group": "@creadev.org",
+      "name": "event",
+      "version": "0.4.1",
+      "purl": "pkg:npm/%40creadev.org/event@0.4.1",
+      "scope": "excluded",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "vant:installed",
+          "value": "true"
+        },
+        {
+          "name": "vant:resolved",
+          "value": "package-lock.json"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40creadev.org/tasks@0.5.0",
+      "group": "@creadev.org",
+      "name": "tasks",
+      "version": "0.5.0",
+      "purl": "pkg:npm/%40creadev.org/tasks@0.5.0",
       "scope": "excluded",
       "licenses": [
         {
@@ -4170,6 +4222,31 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:npm/timestruct@1.0.6",
+      "name": "timestruct",
+      "version": "1.0.6",
+      "purl": "pkg:npm/timestruct@1.0.6",
+      "scope": "excluded",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "properties": [
+        {
+          "name": "vant:installed",
+          "value": "true"
+        },
+        {
+          "name": "vant:resolved",
+          "value": "package-lock.json"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:npm/tinyglobby@0.2.17",
       "name": "tinyglobby",
       "version": "0.2.17",
@@ -4816,6 +4893,17 @@
       "dependsOn": [
         "pkg:npm/hashery@1.5.1",
         "pkg:npm/keyv@5.6.0"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40creadev.org/event@0.4.1",
+      "dependsOn": []
+    },
+    {
+      "ref": "pkg:npm/%40creadev.org/tasks@0.5.0",
+      "dependsOn": [
+        "pkg:npm/%40creadev.org/event@0.4.1",
+        "pkg:npm/timestruct@1.0.6"
       ]
     },
     {
@@ -5613,6 +5701,10 @@
       "dependsOn": [
         "pkg:npm/ansi-regex@6.6.0"
       ]
+    },
+    {
+      "ref": "pkg:npm/timestruct@1.0.6",
+      "dependsOn": []
     },
     {
       "ref": "pkg:npm/tinyglobby@0.2.17",
