@@ -236,6 +236,29 @@ async function main() {
             r.code === 1 && /F_TARBALL_NOT_LISTED/.test(r.out), r.out);
     }
 
+    // ---------------------------------------- R16 release asset names accepted ---
+    {
+        const r = await run([made({
+            sbom: 'vant-os-0.8.6.sbom.json',
+            prov: 'vant-os-0.8.6.provenance.json',
+            extra: { 'vant-os-0.8.6.tgz.sigstore.json': '{}' }
+        }), '--json']);
+        let j = null;
+        try { j = JSON.parse(r.out); } catch (e) { void e; }
+        ok('R16 real release asset names are recognized as SBOM, provenance and signature',
+            r.code === 0 && j && j.facts && j.facts.provenance === 'present' && j.facts.signature === 'present', r.out);
+    }
+
+    // ------------------------------------------ R17 bad CLI arguments are usage ---
+    {
+        const noVal = await run([made({}), '--version']);
+        ok('R17a --version without a value exits 2',
+            noVal.code === 2 && /--version needs a value/.test(noVal.out), noVal.out);
+        const extra = await run([made({}), 'extra']);
+        ok('R17b a second directory argument exits 2',
+            extra.code === 2 && /unexpected argument/.test(extra.out), extra.out);
+    }
+
     for (const d of dirs) { try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) { void e; } }
 
     console.log('\n--- RESULTS ---');

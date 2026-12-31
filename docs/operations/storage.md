@@ -97,6 +97,27 @@ if (content && content.error) {
 }
 ```
 
+A refused write keeps the old bytes. A filesystem failure adds a `What to do:` hint to the error; see "Write failures and file modes" below for the codes and the mode rules.
+
+## Write failures and file modes
+
+Every write is a temp file in the same folder, then fsync, then an atomic rename. A failed write removes its temp and leaves the old file and unrelated files untouched. A crash can leave a write temp behind; `vant health` reports it and `vant health --sweep` removes it.
+
+`primitives.atomicWriteFile`, `FileStorage.write` and `BrainStorage.write` keep the filesystem error code and add a `What to do:` hint:
+
+| Code | What to do |
+|---|---|
+| `ENOSPC`, `EDQUOT` | Free disk space or raise the quota, then retry. |
+| `EROFS` | Mount the filesystem read-write or use a writable folder, then retry. |
+| `EACCES`, `EPERM` | Check permissions (`chmod u+rw <file>`, `chmod u+w <folder>`), then retry. |
+| `ENOENT` | Check that the parent folder exists, then retry. |
+| `EIO` | Check the disk, then retry. |
+| `EMFILE`, `ENFILE` | Close files or raise the open-file limit, then retry. |
+
+The error keeps its `code` and adds `hint`. A write over an existing file refuses when the process cannot read and write that file, so a chmod-000 target is never replaced by rename and loses its bytes. That refusal names `chmod u+rw`. An existing file keeps its mode unless the caller passes `{ mode }`; secret files such as `config.json` are written `0600`.
+
+A failed semantic memory save is reported, not hidden: see [Memory Store](/vant/memory/memory-store). Health's repair path is on [Health](/vant/operations/health).
+
 ## Models Path
 
 The default brain location is the brain path (`models/private/<brain>` under the multibrain layout); FileStorage instances take an explicit `basePath` option.

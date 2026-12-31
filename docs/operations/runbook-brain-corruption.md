@@ -18,6 +18,7 @@ Run this when any of these is true:
 - `vant health` reports the `brain-integrity` check as `fail` or `warn` with `DIVERGED` against `.brain-anchor.jsonl`.
 - A brain file fails to parse, or `vant validate --check` refuses.
 - `node scripts/brain-checksums.js verify` answers `changed`, `missing`, `extra` or `unchecked`.
+- `vant health` reports `memory-integrity` as `fail` (corrupt or unreadable semantic memory store) or `state` as `fail` (a corrupt or unreadable live state row).
 - A crash left `<file>.<uuid>` write temps behind; `vant health` names them under write debris.
 
 `scripts/brain-checksums.js` has five answers: `ok` when everything matches, and these four divergence answers:
@@ -77,6 +78,9 @@ Run this when any of these is true:
    | one file with no git copy | copy it back from the snapshot or `/tmp/brain-before-restore` |
    | a whole brain from a good snapshot | `vant storage restore <id>` (this restores the whole `models` tree - read the label first) |
    | a whole brain from a stone | `vant horcrux restore <path>` or `vant backup restore <file>` |
+   | a corrupt semantic memory store or state row | run `vant health --sweep` (bad bytes move to `.corrupt-<ts>`), then retry the write or restore |
+
+   `vant health --sweep` quarantines a corrupt memory store or state row as `.corrupt-<ts>` evidence. Do not delete a corrupt store by hand; the evidence says what was damaged.
 
    `vant storage restore` is the widest of these. It replaces the tree, including files that were fine, so take the snapshot in step 3 first and say out loud which label you are restoring.
 

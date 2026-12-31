@@ -71,17 +71,11 @@ Examples:
     process.exit(0);
 }
 
-// (T1030) AN UNKNOWN FLAG IS NOT A FILE NAME. `vant compress --verbose x.md`
-// used to try to compress a file called "--verbose" and report
-// "[Entropy] Compressing: --verbose", so a typo'd option looked like a broken
-// input path. A leading dash in the positional slot is a refusal, not a value.
-if (args[0].startsWith('-')) {
-    console.error('compress: unknown option "' + args[0] + '" (see `vant compress --help`)');
-    process.exit(2);
-}
-
-// Parse flags
-let inputPath = args[0];
+// Parse flags anywhere. (T1030) AN UNKNOWN FLAG IS NOT A FILE NAME.
+// `vant compress --verbose x.md` used to try to compress a file called
+// "--verbose". A flag before the input is now parsed as a flag, and an unknown
+// flag or a second positional is a clear refusal.
+let inputPath = null;
 let outputDir = 'models/latent';
 let windowSize = 8;
 let threshold = 0.85;
@@ -95,7 +89,7 @@ function failOption(msg) {
     process.exit(2);
 }
 
-for (let i = 1; i < args.length; i++) {
+for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     const takeValue = (allowNegative) => {
         const value = args[++i];
@@ -135,10 +129,13 @@ for (let i = 1; i < args.length; i++) {
         sensitivity = n;
     } else if (arg.startsWith('-')) {
         failOption(`unknown option "${arg}"`);
+    } else if (inputPath === null) {
+        inputPath = arg;
     } else {
         failOption(`unexpected argument "${arg}"`);
     }
 }
+if (inputPath === null) failOption('missing input file');
 
 // Validate input.
 // (round 63) This module-scope check runs the VAF write gate, so a locked-down

@@ -48,7 +48,7 @@ Meet compliance requirements with audit logs.
 
 | Data | Retention | Location |
 |------|-----------|----------|
-| Audit ledger | trimmed back to the newest 10,000 once it reaches 20,000 - the overflow is archived first, and if the archive cannot be written the rows stay and `audit:ledger-full` names why | `.audit.json` under the models path |
+| Audit ledger | Kept to the newest 10,000 rows on each write. At 20,000 rows and above, the overflow is archived to `models/audit-rotate/` first; if the archive cannot be written, the rows stay and `audit:ledger-full` names why. | `.audit.json` under the models path |
 | Brain history | Indefinite | GitHub |
 | Rate limits | Reset per window | In-memory counters |
 
@@ -85,7 +85,7 @@ vant audit --out AUDIT.md
 vant audit --json
 ```
 
-`--out` resolves under the repository root and refuses paths outside it; run the command from the repo root or pass a repo-relative path.
+`--out` resolves relative paths against the Vant package root, not the current folder, and refuses paths outside that root. Run the command from the repo root or pass a repo-relative path.
 
 ### Report Contents
 
@@ -183,7 +183,13 @@ const r = audit.recoverLedger();
 // { recovered: true, reason: '...', quarantinedBytes: 2080, evidence: '.audit.json.corrupt-…', entries: 1 }
 ```
 
-`recoverLedger()` copies the torn bytes to their `.corrupt-*` evidence file first, then reopens a writable trail whose first entry is `audit:ledger-quarantined` (carrying the evidence name, byte count and reason). It refuses to act on a readable ledger (`reason: 'readable'`) or on one whose tail the next `log()` can still salvage (`reason: 'salvageable'`); pass `{ force: true }` to override. A killed process is also survivable: the ledger write is an atomic replace, so the file is the previous complete ledger or the new one - and the ledger lock's wait now outlives its own stale window, so the next `log()` reclaims a dead holder's lock instead of timing out.
+`recoverLedger()` copies the torn bytes to their `.corrupt-*` evidence file first, then reopens a writable trail whose first entry is `audit:ledger-quarantined` (carrying the evidence name, byte count and reason). It refuses to act on a readable ledger (`reason: 'readable'`) or on one whose tail the next `log()` can still salvage (`reason: 'salvageable'`); pass `{ force: true }` to override. A killed process is also survivable: the ledger write is an atomic replace, so the file is the previous complete ledger or the new one - and the ledger lock's wait (12s) outlives its own stale window (5s plus 2s grace), so the next `log()` reclaims a dead holder's lock instead of timing out.
+
+### Batching and on-disk size (v0.8.6)
+
+Successful `memory_state` and `memory_remember` receipts queue per process and flush through `audit.batch()` every 5 seconds, at 128 rows, or when the process exits. Every row keeps its `seq` and `prev` link. Refused writes (`memory_state_persist_failed`, `memory_persist_failed`, `memory_forget_persist_failed`) are written at once so an operator sees them without waiting for the flush.
+
+The live ledger is written as compact JSON. When storage is encrypted, the ledger and head are gzipped before sealing (`compressAbove: 4096`, `compressWhenEncrypted`): a 10,000-row ledger takes about 100-250 KB on disk instead of about 3 MB. Plaintext stores stay raw JSON. [Log Bounds](/vant/operations/logs) covers the archive ceiling.
 
 ### Hash Chain
 
@@ -207,6 +213,8 @@ A per-row digest alone cannot notice a row that is *gone*, so the head is anchor
 Set `VANT_TOKEN_SECRET` (at least 16 characters) and the anchor is HMAC-signed, so editing it is detectable; without a usable secret the anchor still catches a ledger-only cut, and `verify()` reports `anchor.verified: null` rather than pretending otherwise.
 
 An append after a cut heals the trail forward, and the alarm stays in the tamper journal (`.audit-tamper.json`) until an operator acknowledges it with `audit.acknowledgeTamper()`. A later write must not launder a cut.
+
+`verify()` reads the ledger, head and offsite comparison under the ledger lock as one snapshot, so a concurrent append cannot split them. On a read-only tree it falls back to an unlocked read.
 
 Ledgers written before the chain existed (rows with no `seq`/`prev`, no anchor) still verify: the next append chains onto them and writes the anchor.
 

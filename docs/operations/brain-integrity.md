@@ -63,7 +63,7 @@ A manifest that lists lock files reports churn on every run and trains the reade
 | `extra` | a file on disk the manifest never saw |
 | `unchecked` | a path that could not be read, named with the reason |
 
-An unreadable path is not counted as missing. A path that is no longer a regular file (a directory where a file used to be) is `unchecked` with the reason `not a regular file on disk`.
+An unreadable path is not counted as missing. A path that is no longer a regular file (a directory where a file used to be) is `unchecked` with the reason `not a regular file on disk`. The human summary prints the `unchecked` count as `unread`.
 
 ## Use it
 

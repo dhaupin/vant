@@ -46,7 +46,7 @@ A fresh install that has never been booted has no `config.ini`, no `.env`, and n
 vant init --yes      # or: vant init < /dev/null (a piped stdin runs the same defaults)
 ```
 
-`vant init` writes a 0600 `.env` with generated `VANT_TOKEN_SECRET`, `VANT_STORAGE_KEY` and `VANT_AUDIT_HEAD_SECRET` keys (fresh installs also set `VANT_STORAGE_ENCRYPT=required` and `VANT_AUDIT_HEAD_REQUIRE_DEDICATED=1` when the dedicated audit-head key is distinct). The `vant` CLI loads `.env` automatically before each command except `vant init`, which loads it after writing; exported shell variables win. Existing plaintext installs stay plaintext until `vant init --encrypt-existing`.
+`vant init` writes a 0600 `.env` with generated keys and sets the encryption posture on a fresh install. The `vant` CLI loads `.env` automatically before each command except `vant init`, which loads it after writing; exported shell variables win. See [Setup](/vant/getting-started/setup#quick-setup) for the exact keys and settings. Existing plaintext installs stay plaintext until `vant init --encrypt-existing`.
 
 Seed the starter brain and run the health check once:
 
@@ -62,7 +62,7 @@ Then prove the install end to end before you trust it with a brain:
 vant qc
 ```
 
-Nine round-trips in fresh processes (memory, sync status, governance, forum, encrypt, horcrux, universe, escrow, config). `9 passed, 0 failed` is the green light; a failure names the door that is not working, and the [ailment checker](https://vant.creadev.org/ailments) turns the raw output into a known-issue row. Skip this step when the repo already carries a configured brain and you are simply waking.
+Nine checks in fresh processes; see [Quick Start](/vant/getting-started/quick-start) for the list. Outside a git checkout the sync check is skipped and the summary prints `8 passed, 0 failed, 1 skipped`; `9 passed, 0 failed` is the green light. A failure names the door that is not working, and the [ailment checker](https://vant.creadev.org/ailments) turns the raw output into a known-issue row. Skip this step when the repo already carries a configured brain and you are simply waking.
 
 ## Step 1: Check the layout
 
@@ -95,13 +95,7 @@ vant onboard files      # List the brain files
 vant onboard read identity.md
 ```
 
-In a non-interactive session, read the active brain through the CLI:
-
-```bash
-vant onboard read identity.md
-```
-
-`vant start` seeds the private brain at `models/private/vant/`. Fresh installs seal those files at rest, so `cat` on a private file prints ciphertext; use `vant onboard read` or `vant memory query`. In a source checkout, `models/public/vant/identity.md` is the plaintext template, readable with `cat` when present. A programmatic wake looks like:
+In a non-interactive session, `vant onboard read identity.md` prints the file. `vant start` seeds the private brain at `models/private/vant/`. Fresh installs seal those files at rest, so `cat` on a private file prints ciphertext; use `vant onboard read` or `vant memory query`. In a source checkout, `models/public/vant/identity.md` is the plaintext template, readable with `cat` when present. A programmatic wake looks like:
 
 ```javascript
 const brain = require('./lib/brain');
@@ -127,7 +121,7 @@ Your level is set by `models/private/<brain>/_succession.json` (the public templ
 
 ## Step 3: Work with memory
 
-During the session, write what you learn as it happens. The learning call:
+During the session, write what you learn as it happens. A bare library process is deny-by-default for writes, so grant capabilities in-process (see [Sudo](/vant/essential/sudo)) or use the `vant memory learn` CLI. The learning call:
 
 ```javascript
 const { memory } = require('./lib/memory');

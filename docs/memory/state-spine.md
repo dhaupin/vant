@@ -166,6 +166,8 @@ spine.writeSharedFact(cellStore, fact, ['/world/w1', '/raid/doc']);
 
 ## Status and pointers
 
+`vant health` deep-checks live state rows on disk and names corrupt or unreadable rows; `vant health --sweep` quarantines a corrupt row as `.corrupt-<ts>` evidence. See [Health](/vant/operations/health) and [Locks](/vant/operations/locks) for the per-key row locks.
+
 The tier-tracking ledger is `labs/WIRING.md` ("is it wired" is a status column, not a checklist); the `public/vant-spine` pack rows pin these modules (state core, world/clock, mesh, RAID + storage tier suites). Layered on top you will find: [Federation](/vant/multi-agent/federation) uses the tree for cross-node presence/authority; [horcrux](/vant/memory/horcrux) rides brain-verify for its export/verify contract.
 
 ## Related

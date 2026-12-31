@@ -9,7 +9,7 @@ nav_order: 121
 
 # Log bounds
 
-A log that grows without a limit is a slow outage. The audit ledger was already bounded: `LEDGER_MAX_ENTRIES` keeps the live file at 10,000 rows and archives the overflow into `models/audit-rotate/`. That fixed the live file and moved the problem one directory over. The archive directory had no ceiling at all.
+A log that grows without a limit is a slow outage. The audit ledger was already bounded: `LEDGER_MAX_ENTRIES` keeps the live file at 10,000 rows, and at 20,000 rows the overflow is archived into `models/audit-rotate/`. That fixed the live file and moved the problem one directory over. The archive directory had no ceiling at all.
 
 Measured before this change: 40 rotations of an 8-row ledger left 40 archive files and 66,340 bytes resident. Nothing counted them, nothing removed one, and no surface said the family was growing.
 

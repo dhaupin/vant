@@ -266,6 +266,8 @@ Returns: Storage instance
 | delete(path) | Delete file |
 | list(pattern) | List files by glob |
 
+File writes use a temp file in the same folder, fsync and an atomic rename. A failed write removes its temp and leaves the old file intact. A filesystem error keeps its code (`ENOSPC`, `EROFS`, `EACCES`, `EPERM`, and related codes) and adds a `What to do:` hint. A write over an unreadable or chmod-000 target refuses instead of replacing its bytes, and an existing file keeps its mode unless `{ mode }` is pinned. The failure table is on [Storage](/vant/operations/storage).
+
 ### BrainStorage
 
 | Method | Description |

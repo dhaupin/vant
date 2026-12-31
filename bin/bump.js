@@ -50,6 +50,11 @@ const DEFAULT_BUMP = 'patch';
  * Get current version from package.json
  */
 function getVersion() {
+    if (!fs.existsSync(PACKAGE_JSON)) {
+        console.error('vant bump: package.json not found in ' + process.cwd() + '.');
+        console.error('Run this command from the repository root, then retry.');
+        process.exit(1);
+    }
     const pkg = JSON.parse(fs.readFileSync(PACKAGE_JSON, 'utf8'));
     return pkg.version;
 }

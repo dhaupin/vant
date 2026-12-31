@@ -144,7 +144,7 @@ docker run -d --name vant \
   dhaupin/vant:0.8.6
 ```
 
-The `vant` CLI loads `.env` from the current directory automatically before each command except `vant init`, which loads it after writing. The file must be a regular `0600` file, not a symlink; variables already set in your shell win. Direct `node bin/<cmd>.js` runs and library imports do not load it (except `vant start` and `vant health`). Docker's `--env-file` injects the file into the container.
+The `vant` CLI loads a regular `0600` `.env` from the current directory before each command except `vant init`; shell variables win. Docker's `--env-file` injects the file into the container. See [Setup](/vant/getting-started/setup#environment-variables) for the full loading rules.
 
 ### Docker Compose
 The app service in the repo compose file has this shape; the full file also adds container bind settings, a healthcheck, environment defaults, and an optional Telegram bot:
@@ -221,7 +221,7 @@ Set up Vant (https://github.com/dhaupin/vant) as my persistent brain.
 
 Steps to run:
 - Install: npm install -g vant-os
-- Configure: vant init --yes (fresh install: config.ini, a 0600 .env with generated keys, VANT_STORAGE_ENCRYPT=required and VANT_AUDIT_HEAD_REQUIRE_DEDICATED=1 when the dedicated key is distinct, and the operator grant)
+- Configure: vant init --yes (fresh install: config.ini, a 0600 .env with generated keys and the encryption posture, and the operator grant)
 - Edit config.ini with GITHUB_REPO=your-username/your-repo (this is what
   `vant sync` reads; `vant load` also reads MODEL_PATH; other settings go in .env)
 - Put GITHUB_TOKEN in .env (mode 0600) or export it; the `vant` CLI loads a
@@ -262,7 +262,7 @@ vant load
 vant sync --status
 ```
 
-You should see `vant --version` print `0.8.6` (the exact semver, no prefix), `vant health` print one row per check (brain, config, environment, sandbox, locks, migration, debris, audit, and more), and `vant load` confirm the brain files loaded.
+You should see `vant --version` print `0.8.6` (the exact semver, no prefix), `vant health` print one section per check (brain, config, environment, capabilities, locks, migration, debris, audit, and more), and `vant load` confirm the brain files loaded.
 
 ---
 

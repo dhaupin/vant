@@ -30,7 +30,7 @@ The npm tarball and the GitHub release asset are the same bytes. The tarball car
 | 9 | The Docker Hub image pulls and runs | `docker pull dhaupin/vant:0.8.6`; `docker run --rm dhaupin/vant:0.8.6 node bin/vant.js --version` prints `0.8.6`; `cosign verify dhaupin/vant@<digest>` against the `docker.yml` identity | `docker.yml` verifies the signature; the pull smoke is **manual** |
 | 10 | The docs build | `npm run lint:docs && npm run build:home` | the `ci` job runs the docs gates and home build; `docs.yml` builds the Jekyll/freestruct/Pagefind docs site |
 | 11 | The release directory is complete | `node scripts/release-dir-verify.js release/v0.8.6` | **manual** - no job assembles the directory yet |
-| 12 | Release provenance, SBOM, and signature bundle are attached and checked | `vant verify vant-os-0.8.6.tgz --provenance <file> --sbom <file> --bundle <file>` | `release.yml` verify for every current cut (vant#539 and later); older cuts may lack the files. The release attaches the SLSA provenance, SBOM, and cosign bundle from the digest-checked provenance artifact over the registry-served tarball. The 0.8.6 hand publish has no npm registry attestation and uses the explicit verifier exception. Later cuts carry the npm registry attestation. `verify-only` warns on older cuts that lack the files. Run `cosign verify-blob --bundle ... <tarball>` for the raw signature check |
+| 12 | Release provenance, SBOM, and signature bundle are attached and checked | `vant verify vant-os-0.8.6.tgz --provenance <file> --sbom <file> --bundle <file>` | `release.yml` verify for every current cut (vant#539 and later); older cuts may lack the files. The release attaches the SLSA provenance, SBOM, and cosign bundle from the digest-checked provenance artifact over the registry-served tarball. The 0.8.6 hand publish has no npm registry attestation and uses the explicit verifier exception. Later cuts carry the npm registry attestation. `verify-only` warns on older cuts that lack the files. Run `cosign verify-blob` with the bundle and the `release.yml` identity (see [Release Signing](/vant/operations/release-signing)) for the raw signature check |
 | 13 | Advisories are reconciled | read `docs/security/advisories.md` and the response targets in `.github/SECURITY.md` | **manual** - recorded in the release record |
 
 Rows 1-7, 10, and the provenance gate in row 12 fail the cut itself. A person runs the npm and Docker smoke commands in rows 8 and 9, the release-directory check in row 11, and the advisory review in row 13. They are written down here for that reason.
@@ -42,9 +42,13 @@ Rows 1-7, 10, and the provenance gate in row 12 fail the cut itself. A person ru
 ```bash
 node scripts/release-dir-verify.js release/v0.8.6
 node scripts/release-dir-verify.js release/v0.8.6 --json
+node scripts/release-dir-verify.js release/v0.8.6 --version 0.8.6
+node scripts/release-dir-verify.js --help
 ```
 
-It requires the tarball, a CycloneDX SBOM, `SHA256SUMS`, an in-toto provenance statement and the notes. It recomputes every sums row, checks that the tarball and the SBOM are listed, and checks that the filename and the SBOM agree on the version. It also checks that the provenance subject names the tarball **and** carries its sha256; an attestation about different bytes fails. Exit 2 means it cannot measure the directory, and that is never a pass.
+It requires the tarball, a CycloneDX SBOM (`*.cdx.json` or `*.sbom.json`), `SHA256SUMS`, an in-toto provenance statement (`provenance.json`, `attestation.json`, `*.provenance.json` or `*.intoto.jsonl`) and the release notes (`notes.md`, `RELEASE_NOTES.md` or `release-notes.md`). It recomputes every sums row and checks that the tarball and the SBOM are listed. It checks that the tarball filename, the SBOM component version and `--version` (default: the version in the tarball name) agree. It checks that the provenance subject names the tarball **and** carries its sha256; an attestation about different bytes fails. The notes must not be empty and must name the version.
+
+The directory must be a flat set of regular files. The checker refuses a symlink entry (`F_SYMLINK`) unread. In `SHA256SUMS`, a row that escapes the directory (`F_SUMS_PATH_ESCAPE`), a row through a symlinked parent or entry (`F_SUMS_SYMLINK`) and a duplicate row (`F_SUMS_DUPLICATE`) fail by name. A signature file is optional: the checker does not verify signatures, but any `.sig`, `.sigstore`, `.sigstore.json` or `.bundle` file present must be listed in `SHA256SUMS` (`F_SIGNATURE_UNLISTED`). Exit 0 means verified with 0 findings; exit 1 names the findings; exit 2 means it cannot measure the directory or the arguments are bad, and that is never a pass.
 
 A directory for a cut looks like this:
 
@@ -52,15 +56,15 @@ A directory for a cut looks like this:
 V=0.8.6
 mkdir -p "release/v$V" && cd "release/v$V"
 gh release download "v$V" --pattern '*.tgz'          # the served tarball
-cp ../../.github/sbom/vant-os.cdx.json "vant-os.cdx.json"
+gh release download "v$V" --pattern '*.sbom.json'
+gh release download "v$V" --pattern '*.sigstore.json'
 node ../../scripts/release-notes.js "$V" > notes.md
 gh release download "v$V" --pattern '*.provenance.json'
-cp "vant-os-$V.tgz.provenance.json" provenance.json
-sha256sum *.tgz *.cdx.json notes.md > SHA256SUMS
+sha256sum *.tgz *.sbom.json notes.md *.provenance.json *.sigstore.json > SHA256SUMS
 node ../../scripts/release-dir-verify.js .
 ```
 
-Two honest limits. No job assembles this directory or attaches it to the release, so row 11 runs only when a person runs it. Every current cut (vant#539 and later) carries its provenance, SBOM, and cosign bundle; older cuts may lack them. Use the release's in-toto statement for `provenance.json`; its subject must name the tarball and its sha256.
+Older cuts may lack the SBOM, provenance or signature files. No job assembles this directory or attaches it to the release, so row 11 runs only when a person runs it. Use the release's in-toto statement for `provenance.json`; its subject must name the tarball and its sha256.
 
 ## What the verifier does not claim
 

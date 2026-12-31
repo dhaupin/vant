@@ -65,7 +65,8 @@ The stone carries the brain tree, shared state, and the gathered non-secret conf
 ```bash
 # 1. Seal the current brain into a stego-SVG horcrux
 vant snapshot --password mypass
-#    writes models/public/<brain>/boot/<agent>-p_<pw>.svg
+#    writes models/public/<brain>/boot/<agent>-p_<pw>.svg and a .sha256 beside it
+#    the agent name defaults to axolotl; pass --agent <name> or --output <path> to change it
 
 # 2. Push the SVG somewhere a new machine can reach
 #    (the raw GitHub URL of the boot file is typical)

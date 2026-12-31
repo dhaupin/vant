@@ -25,12 +25,13 @@ Run this when any of these is true:
 | Key | What it protects | Where it lives | If it is lost |
 |---|---|---|---|
 | `VANT_BRAIN_PASSWORD` | the horcrux stone (the encrypted backup image) | your secret store, or the stone filename's `p_<password>` token | the stone cannot be decrypted; the brain is unaffected unless the stone was the only copy |
-| `VANT_STORAGE_KEY` | files written with at-rest encryption on (`VANT_STORAGE_ENCRYPT=1`) | env or secret store | ciphertext cannot be read; there is no re-key command |
-| `VANT_TOKEN_SECRET` | auth tokens, and the audit head's HMAC | env | tokens re-mint; anchor HMAC rows become unverifiable, the ledger rows stay readable |
+| `VANT_STORAGE_KEY` | files written with at-rest encryption on (`VANT_STORAGE_ENCRYPT=1` or `required`; fresh installs write `required`) | env, secret store, or `.env` | ciphertext cannot be read; there is no re-key command, but escrow shares can rebuild the key |
+| `VANT_TOKEN_SECRET` | auth tokens, and the audit head's HMAC | env or `.env` | tokens re-mint; anchor HMAC rows become unverifiable, the ledger rows stay readable |
+| `VANT_AUDIT_HEAD_SECRET` | audit head and offsite anchor HMAC | env or `.env` | the old head MAC cannot be verified; with `VANT_AUDIT_HEAD_REQUIRE_DEDICATED=1`, reads and writes fail closed |
 | `VANT_MESH_SECRET` | the ring/pair envelopes between nodes | env, or process memory between restarts | the node cannot join or verify its peers; rotation is a re-genesis |
 | signing keys (`vant keys`) | agent material and signatures | the state tree, minted on first sign or genesis | a new identity; old signatures still verify against the old public key |
 
-The two rows that are not recoverable in place are the stone password and the at-rest key. Everything else is a rotation with a cost you can state.
+The stone password, the at-rest key and the audit-head key cannot be rebuilt in place. Everything else is a rotation with a cost you can state.
 
 ## Do this, in order
 
@@ -48,13 +49,13 @@ The two rows that are not recoverable in place are the stone password and the at
 2. **For a stone, read the filename before you guess.** Stones follow `<agent>-p_<password>.svg`, and the literal text after `p_` is the password. If the file was renamed, that clue is gone. Test a candidate without restoring anything:
 
    ```bash
-   vant horcrux inspect models/backup/<stone>.svg
+   VANT_BRAIN_PASSWORD="<candidate>" vant horcrux inspect models/backup/<stone>.svg
    node scripts/verify-backup.js models/backup/<stone>.svg --password "<candidate>"
    ```
 
-   `horcrux inspect` previews the contents with the password. `verify-backup.js` exits `0` only for `restorable` and `1` for a refusal; a refusal cannot tell "corrupt" and "wrong password" apart, and it says so.
+   `horcrux inspect` previews the contents with the password. A `p_` filename resolves its password automatically only inside a `boot/` directory; elsewhere set `VANT_BRAIN_PASSWORD` (or `VANT_ALLOW_FILENAME_PW=true` when you trust the name). `verify-backup.js` exits `0` only for `restorable` and `1` for a refusal; a refusal cannot tell "corrupt" and "wrong password" apart, and it says so.
 
-3. **For at-rest encryption, stop writing and find the old key.** There is no re-key command. The store refuses with `STORAGE_DECRYPT_KEY_REQUIRED` rather than guessing. Options, in order: recover `VANT_STORAGE_KEY` from the secret store or the host's env backup; restore a backup taken before encryption was switched on; treat the ciphertext as lost and restore the brain from a stone or a snapshot. Do not set a new key on the same tree and keep writing. If you find the old key, re-enter it and check what is readable before restoring anything:
+3. **For at-rest encryption, stop writing and find the old key.** There is no re-key command. The store refuses with `STORAGE_DECRYPT_KEY_REQUIRED` rather than guessing. Options, in order: recover `VANT_STORAGE_KEY` from the secret store or the host's env backup; if you split an escrow key with `vant key split`, gather the threshold shares and run `vant key recover --share <file> ... --out <key-file>` (see [Encryption](/vant/security/encryption)); restore a backup taken before encryption was switched on; treat the ciphertext as lost and restore the brain from a stone or a snapshot. Do not set a new key on the same tree and keep writing. If you find the old key, re-enter it and check what is readable before restoring anything:
 
    ```bash
    export VANT_STORAGE_KEY=<old-key>
@@ -96,7 +97,7 @@ vant mesh status --peers
 
 ## Do not
 
-- Do not run `vant secret clear --all` or `vant secret clear brain` while you are still diagnosing. Clearing is for a key you have already replaced.
+- `vant secret clear --all` and `vant secret clear brain` clear only this process's in-memory cache; they do not remove a key from `.env`, the environment or your secret store. To retire a key, replace it at the source.
 - Do not regenerate `VANT_STORAGE_KEY` in place on an encrypted tree and keep writing. New writes under a new key leave the old rows unreadable and the damage harder to name.
 - Do not re-key the mesh during an open vote or an in-flight settlement. Finish or abandon the round first, then rotate.
 - Do not delete a stone that failed to unlock. A `brain-unlock` failure may be a missing password, not a bad stone, and the file is the only copy you have.

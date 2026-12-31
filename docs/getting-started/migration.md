@@ -13,7 +13,7 @@ description: Moving an old single-brain install to the multi-brain layout. What 
 > becomes a multi-brain install. The multi-brain layout is the defining
 > data shape of the axolotl line you are now running (v0.8.6).
 
-## What changed (the axolotl line, first shipped in v0.8.6-axolotl)
+## What changed (the axolotl line, first shipped in v0.8.6)
 
 Current Vant stores brains in per-brain directories with a persisted stack, instead of one flat brain:
 

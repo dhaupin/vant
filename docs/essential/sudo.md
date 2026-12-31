@@ -65,7 +65,7 @@ Tombstone coverage is FAIL-CLOSED in both directions (audit round 4, R4-3; pins 
 
 ## CLI write gates
 
-CLIs that perform destructive or write operations check write capability before acting (`vant clean`, `vant snapshot`, `vant compress --adaptive`, `vant succession log`, `vant bump --yes`). Vant's operator entrypoints allow with one advisory while the sandbox is untouched and `VANT_GATE_STRICT` is unset; standalone library callers are denied by default unless `VANT_GATE_STRICT=0`. An explicitly locked-down sandbox refuses with `CAPABILITY_NOT_ALLOWED`. Dry-run modes stay ungated.
+CLIs that perform destructive or write operations check write capability before acting (`vant clean`, `vant snapshot`, `vant compress <file> --adaptive`, `vant succession log`, `vant bump --yes`). Vant's operator entrypoints allow with one advisory while the sandbox is untouched and `VANT_GATE_STRICT` is unset; standalone library callers are denied by default unless `VANT_GATE_STRICT=0`. An explicitly locked-down sandbox refuses with `CAPABILITY_NOT_ALLOWED`. Dry-run modes stay ungated.
 
 ## Audit trail
 

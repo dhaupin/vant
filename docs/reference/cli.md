@@ -37,6 +37,7 @@ vant start              # Migrate check + health; prints ready
 vant start --sync       # Also pull fresh brain from GitHub at the end
 vant start --no-migrate # Skip brain layout migration
 vant health
+vant version            # Print the installed version
 ```
 
 (`--no-sync`/`--local` are not start flags - sync is opt-in via `--sync`.)
@@ -85,6 +86,8 @@ vant lock status
 vant lock install           # The install lock: who holds this models tree
 vant lock install --force   # Take a live lock and record the takeover
 vant lock install --release # Remove this process's own install lock
+
+vant lineage trace doc-1    # rc 1 until this process records a trace
 ```
 
 `vant lock install` reports the lock the write entry points take: an MCP write tool, `vant migrate --apply`, `vant migrate --rollback` and `vant erase --apply` hold it for the length of their write. A second process is refused with the holder's pid and the other install root; a read tool, a migration preview and an erase plan are never refused. A refusal names the holder, and `--force` is the override that records the takeover in the audit ledger.
@@ -191,6 +194,12 @@ vant geometry store <key> <val>    # Store in quasicrystal
 vant geometry retrieve <key>       # Retrieve by key
 vant geometry address <data>       # Store at random barcode
 vant geometry locate <barcode>     # Retrieve by barcode
+
+vant learn deploy-gotcha "Freeze deploys during migrations."  # Durable document shortcut
+vant remember build-count 42          # TTL state value shortcut
+vant remember build-count             # Recall it (omit content)
+vant address "keys without collisions"  # Store at a geometric address; prints a barcode
+vant locate <barcode>                 # Read the stored value back
 ```
 
 State entries are TTL-cached. Set `ttl` or `expiresAt` through the memory lib API (`memory.state(key, value, { ttl })`), or pass `--ttl <ms>` to `vant learn` or `vant remember`. The `vant memory` command itself has no `--ttl` flag.
@@ -313,6 +322,11 @@ vant error code <code>
 vant error explain <code>
 vant error stats
 vant error recent
+
+vant headless --port 3457 --api-port 3456  # Start the serving pod (MCP door + health-only REST)
+vant distributed                  # Start as a distributed agent node
+vant compute list                 # List available compute connectors
+vant compute run node "console.log(1 + 1)"  # Run code in a language (node, python, ...)
 ```
 
 `vant node` does not poll GitHub by default. Background sync is opt-in with `--enable-polling` plus `VANT_AGREE_AUTO_SYNC=true` or typing `AGREE` when prompted. It is intended for self-hosted GitLab/Gitea; on GitHub.com use `vant sync`. `vant node --mcp` takes its port from `--mcp-port` (default 3457) and its bind address from `VANT_MCP_BIND`; `VANT_MCP_PORT` is read by the MCP door, not by `vant node`.
@@ -386,6 +400,10 @@ vant s3 --test              # Connectivity probe
 vant s3 --ls [prefix]       # List remote keys
 vant s3 --push [--dry-run]  # Push local brain to remote
 vant s3 --pull [--dry-run]  # Pull remote brain to local
+
+vant stream list            # List streams
+vant format detect '{"key":"value"}'  # Detect a value's format (json, yaml, markdown, text)
+vant schema validate brain.json       # Validate brain.json (or _core.json) in the active brain
 
 vant backup create [type]    # horcrux|json|incremental; horcrux when
                              # VANT_BRAIN_PASSWORD is set, else json
@@ -517,6 +535,11 @@ vant event emit <name> <data>   # positional verbs (flags would be an unknown co
 vant event listen <name>
 
 TELEGRAM_BOT_TOKEN=xxx vant bot   # polling bot
+
+vant carrier list                 # List the carrier lanes
+vant network status               # Show connectivity posture
+vant remote list                  # Show configured git providers
+vant telegram status              # Placeholder Telegram status (use vant bot for the bot)
 ```
 
 `vant server --auth` or `VANT_SERVER_AUTH_REQUIRED=1` requires the API key in the `x-api-key` header. `VANT_AUTH_KEY` is the canonical key. `VANT_API_KEY` and `VANT_MCP_API_KEY` are deprecated aliases, and a persisted `mcp.apiKey` is consulted last. Loopback binds allow HTTP by default; `--insecure` (or `VANT_SERVER_INSECURE=1`) allows plaintext HTTP off loopback explicitly.
@@ -594,6 +617,11 @@ vant audit-ledger --all --action fatal --limit 20  # filter + newest N
 
 vant conform --profile iso9001 --since 2026-11-01 --out evidence.zip
 vant conform --verify evidence.zip
+
+vant vaf validate '{"key":"value"}'  # Validate a value (file, JSON, or text)
+vant escrow status                   # Escrow budgets and holds
+vant legal status                    # Legal module status
+vant traveler status                 # Traveler status (rc 1 when there is no current packet)
 ```
 
 ## Operations
@@ -611,7 +639,7 @@ vant conform --verify evidence.zip
 | `vant bump` | Bump version, commit the change, and tag a release |
 | `vant rate` | Local QoS rate limiter (status, reset clientId; alias s sees status) |
 | `vant docs` | Stamp the package version into the frontmatter of 8 core docs pages (`build`, default) or serve docs locally with docsify (`serve`) |
-| `vant docs-build` | Stamp the package version into the frontmatter of 8 core docs pages; `--commit` commits the stamp (the site builds in CI) |
+| `vant docs-build` | Run from a Vant checkout: stamp the package version into the frontmatter of 8 core docs pages; `--commit` commits the stamp (the site builds in CI) |
 | `vant summary` | Show session memory, state, and stats |
 | `vant changelog` | View recent changes |
 | `vant system` | System diagnostics and layer status |
@@ -695,7 +723,7 @@ vant rate reset <clientId>
 
 vant docs build                 # Stamp package version into docs frontmatter
 vant docs serve                 # Serve locally (docsify)
-vant docs-build --commit        # Stamp frontmatter and commit the change
+vant docs-build --commit        # From a Vant checkout: stamp frontmatter and commit the change
 
 vant summary
 vant changelog                  # Recent commits (default: 20)
@@ -709,6 +737,14 @@ vant boot --force                # Do not fall back to another source on failure
 
 vant system status
 vant system healthy
+
+vant shell exec "git status"   # Needs exec scope in a booted pod; a one-shot CLI refuses
+vant context inspect           # Context cache state
+vant recursion status          # Recursion engine status
+vant zen quote                 # Print a zen quote
+vant consciousness status      # Consciousness engine status
+vant nature status             # Flywheel momentum and threshold
+vant trace                     # Per-wake execution spans
 ```
 
 ## Federation
@@ -831,6 +867,15 @@ vant canvas spiral [count]
 vant canvas svg [name]
 vant canvas markdown [name]
 vant canvas share [name]
+
+vant brain-registry list   # Brains on disk and the active stack
+vant git-branch list       # Repo branches (plain git)
+vant registry list         # Registered agents
+vant rules list            # Rule names
+vant framework info        # Compute and embed availability
+vant habitat status        # Workspaces and habitat context
+vant webhooks list         # Webhook intake posture
+vant webhook list          # Alias of vant webhooks
 ```
 
 ## Release verification and key custody

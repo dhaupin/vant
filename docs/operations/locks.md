@@ -77,6 +77,7 @@ const res = await lock.withLock(p, () => {
 Key facts:
 
 - `acquire(path, opts)` returns `{ ok, reason }` with `reason` in `acquired | held | unavailable`: **held** means a fresh lockfile is in the way (contention; the mutex cannot know whether that owner is still alive, which is why takeover is age-based), **unavailable** means the filesystem is unusable. Callers can fail closed precisely.
+- `acquire()` looks at an existing lockfile before it writes one: a live holder is answered by sleeping, not by creating and fsyncing a temp lockfile. A stale or symlink shape still falls through to the verified takeover.
 - `withLock(path, fn, opts)` ALWAYS returns a Promise; the body runs synchronously when the lock is available. `failMode: 'closed'` (default) never runs `fn` without the lock and returns `{ ok: false, reason, aborted: true }`. `failMode: 'open'` runs `fn` anyway and passes its return through. When the holder is ANOTHER process it waits the way `acquire` does (synchronously, bounded by `waitMs`); when the holder is THIS process it polls on a 25ms timer so the holder's own async body can finish and release - and it waits for that holder instead of ever taking over a live lock. A busy `withLock` records ONE contention refusal, not one per poll.
 - `withLockSync(path, fn, opts)` (pass 115) is the sync twin for callers that must stay synchronous (teams create*/restoreState): the outcome is a plain value, so a fail-closed refusal is read directly instead of being hidden behind a promise wrapper. Read the honest outcome and surface it: a refused save must roll back and return an error, never a success.
 - Observability (pass 117): `lock.stats()` and `brain-lock.leaseStats()` count acquires, contention (`held`), unusable filesystems (`unavailable`), stale takeovers, fail-closed refusals (`aborted`), body errors and hold times (in-process, delta-read), surfaced in `vant health` and MCP `vant_lock action="stats"`. If refusals climb, something is holding locks too long (check `holdMsMax`) or a lock root is broken.
@@ -92,8 +93,23 @@ Key facts:
 |---|---|---|
 | Inside one brain (`<brain>/state/...`, orgchart, habitat) | `pathFor(kind, id)` | `models/private/<brain>/.locks/` |
 | Repo root, shared across brains (`.circuit-auth.json`, `.circuit-vaf.json`, `models/public/insights.json`) | `pathForGlobal(kind, id)` | `models/.locks-global/` |
+| A caller-owned directory outside any brain (WAL journal, checkpoint log) | `pathBeside(dir, name)` | `<dir>/<name>.lock` |
 
 A per-brain lock on a repo-root file would split-brain two processes pinned to different brains, hence the global root. Both roots are gitignored and scanned for leaked files by `npm run lint:locks`.
+
+### Shared readers and memory write locks (0.8.6)
+
+`acquireShared(path)` / `releaseShared(readerPath)` and `withSharedLock(path, fn, opts)` let several readers hold marker files (`<lockPath>.reader-<pid>-...`) while no exclusive holder exists. An exclusive lock with `sharedAware: true` waits for those markers to drain before its body runs. `withSharedLock` refreshes its marker while the body runs; a marker older than `staleMs + graceMs` (at least 1s) is treated as dead. Shared locks fail closed like the exclusive mutex.
+
+`lib/memory.js` uses this layering so independent state rows do not serialize behind one brain-wide lock:
+
+| Operation | Gate | Per-key lock |
+|---|---|---|
+| State row (`state`, with or without `expectRev`) | shared reader on `memory-write__write.lock` | exclusive `memory-cas__<hash>.lock` |
+| Semantic `remember`, plain `learn` or `forget`, `clear`, `distrust`, `importRows` | exclusive `memory-write__write.lock`, waits for readers | none |
+| Checked `learn` or `forget` (`expectRev`) and `resolveConflict` | exclusive `memory-write__write.lock` | exclusive `memory-cas__<hash>.lock` |
+
+All three fail closed. A refused lock becomes a typed `LOCK_TIMEOUT` or `LOCK_FAILED`, and the write does not run unlocked.
 
 ## The install lock: `lib/install-lock.js`
 

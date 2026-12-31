@@ -121,7 +121,7 @@ git tag -a v0.8.6 -m "vant-os 0.8.6" <promoted-main-sha>
 git push origin v0.8.6
 ```
 
-Gate: `release.yml` refuses a pushed tag that is not `v` plus the packaged version. Tag the promoted commit, never `axolotl`: a release ships from the promoted `main` line. The commit must also pass `git merge-base --is-ancestor v0.8.4 <sha>`, so the new release's history includes the last one. `axolotl` carries the `release/v0.8.4` ancestry merge since Round 395. If a promotion branch fails the check, merge `origin/release/v0.8.4` into that branch first.
+Gate: `release.yml` refuses a pushed tag that is not `v` plus the packaged version. Tag the promoted commit, never `axolotl`: a release ships from the promoted `main` line. Fetch tags first, then check `git merge-base --is-ancestor v0.8.4 <sha>`: the new release's history must include the last one. If the check fails, merge `origin/release/v0.8.4` into the promotion branch and promote again before cutting.
 
 ### 7. Watch the three jobs
 
@@ -156,7 +156,7 @@ node scripts/repro-build.js          # two clean packs of HEAD, digests compared
 node scripts/repro-build.js --json   # one machine row (digest pair, node, npm)
 ```
 
-The script exports the commit into two fresh directories and runs `npm pack` in each, exactly as a release does. The two SHA-256 values must agree; a mismatch exits 1 and prints both. Measured on this tree (2026-12-14, node 22, npm 11): two packs of `7eef2e24` both hashed `328b9227b66b28ebdedf9f4e0902dd456eb9b1f89549b4ce6aa857829c08af9f`.
+The script exports the commit into two fresh directories and runs `npm pack` in each, exactly as a release does. The two SHA-256 values must agree; a mismatch exits 1 and prints both.
 
 The CI `repro` job runs it on every PR. The release job runs it again on the release commit, appends the digest to the release notes, and uploads `vant-os-<version>.tgz.repro.sha256` beside the tarball. A consumer can then run the script on the tag and compare, even after the CI logs are gone.
 
@@ -166,9 +166,14 @@ The **Docker image is not covered**. Its base digest and layer ordering are a se
 
 There is no long-lived signing key. Lane-published cuts trust a per-run OIDC identity and the registry's provenance attestation; the 0.8.6 hand publish trusts the provenance, SBOM and cosign bundle attached to its release. [Release Signing and Key Custody](/vant/operations/release-signing) records who holds each credential, how to rotate it, recovery from a lost or compromised one, and consumer action when it changes.
 
-## Do not dispatch a publish
+## Dispatch modes
 
-Use `verify-only` dispatch freely; it re-runs the trust ladder against what is already published and releases nothing. A `publish` dispatch is refused unless the ref is exactly `refs/tags/v<version>`. The release object is created with `--target "$BLOCK_TARGET"`, set from `github.sha`, so a dispatch can no longer mint the tag at the default branch's HEAD. Tag pushes remain the only cut path.
+Tag pushes are the normal cut path. Two dispatches exist for recovery:
+
+- `mode=verify-only` re-runs the trust ladder against what is already published and releases nothing. It skips `publish` and `release` and runs `verify`.
+- `mode=publish` is a repair path only. It is refused unless the ref is exactly `refs/tags/v<version>`, so it can only re-run an existing tag. Never dispatch it from a branch.
+
+The release object is created with `--target "$BLOCK_TARGET"`, set from `github.sha`, so a dispatch cannot mint the tag at the default branch's HEAD.
 
 ## Recovery, without fighting a claim
 
@@ -188,17 +193,13 @@ Do not delete and re-push a tag to retry: the release object and the asset are k
 | the registry has never served the package | `npm view vant-os version` answers `E404` | owner: first manual publish, then trusted publisher. A tag for any later version refuses by name with that remedy |
 | Docker Hub secrets or environment are not set | the `docker.yml` login step fails or the push waits on approval | owner: add `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`, and create the `docker-release` environment with required reviewers |
 
-## What a checkpoint does not include
-
-No version bump: the version in `package.json` is the owner's ruling, and the manual-first constant matches it. No changelog rewrite beyond the `[Unreleased]` to `[0.8.6]` re-label the owner ruled for on 2026-12-04: `lint:changelog` byte-compares the generated site data, so any further consolidation is its own editorial pass. No `release/*` branch: Docker handles a tag directly, and a branch would only add another hardcoded ref to the workflow.
-
 ## The digest manifest on the release asset
 
 The publish job packs the tarball into the `release-provenance` artifact; the release job copies it out, writes the digest manifest, and uploads both to the GitHub release; the verify job reads them back. A release asset is mutable (`gh release upload --clobber`), so the asset's name is not a claim about the bytes. `scripts/artifact-digest.js` closes that seam. The release job writes `vant-os-<version>.tgz.sha256` (a plain sha256sum file) from those bytes, uploads it beside the tarball, and prints it in the run summary. The verify job downloads both, re-derives the digest, and refuses on a changed, missing or added file before the trust ladder touches the asset.
 
 The verify job requires the manifest on a cut by this lane. A `verify-only` re-run of a release cut before vant#676 warns instead, because that release never carried the file; the ladder's registry sha512 comparison still pins its bytes. To repair such a tag, upload both files once with `gh release upload <tag> vant-os-<version>.tgz vant-os-<version>.tgz.sha256 --clobber`.
 
-This file is a digest manifest, not an attestation. The lane also emits SLSA build provenance with `actions/attest-build-provenance` and keyless cosign bundles, and attaches them as `.provenance.json`, `.sbom.json`, and `.sigstore.json`. For lane-published cuts, the npm side comes from `npm publish --provenance`. The digest manifest pins the served tarball bytes independently. It is recorded on the release and run summary, and a consumer can check it by hand:
+This file is a digest manifest, not an attestation. The lane also emits SLSA build provenance with `actions/attest-build-provenance` and keyless cosign bundles, and attaches them as `.provenance.json`, `.sbom.json`, and `.sigstore.json`. For lane-published cuts, the npm side comes from `npm publish --provenance`. The digest manifest pins the served tarball bytes independently. It is attached to the release and printed in the run summary, and a consumer can check it by hand:
 
 ```bash
 sha256sum -c vant-os-0.8.6.tgz.sha256    # the format is sha256sum's

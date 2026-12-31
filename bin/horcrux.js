@@ -13,6 +13,22 @@
 // A token that starts with `-` is a FLAG, never a value (T1050):
 // `vant <verb> --typo` used to write garbage into a durable record.
 const _pos = require('../lib/cli-args').positionals;
+
+/** Positional arguments after the subcommand, skipping values of value-taking flags. */
+function _positionals(args, valueFlags) {
+    const values = new Set(valueFlags || []);
+    const out = [];
+    for (let i = 1; i < args.length; i++) {
+        const a = args[i];
+        if (typeof a !== 'string' || a === '--') continue;
+        if (a.startsWith('-')) {
+            if (values.has(a)) i++;
+            continue;
+        }
+        out.push(a);
+    }
+    return out;
+}
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'help';
 
@@ -51,12 +67,17 @@ Filename convention (per models/public/vant/boot/README.md):
   axolotl-p_axolotl2026.svg  → password is 'axolotl2026'.
 
 Usage:
-  vant horcrux inspect [path]            Preview horcrux contents
+  vant horcrux inspect [path] [password] Preview horcrux contents
   vant horcrux restore [path] [password] Restore from horcrux
   vant horcrux create [path] [password]  Create horcrux from current state
                                          (path may be absolute - a mounted
                                          drive, $HOME or /tmp - while '..'
                                          and system dirs are refused)
+                                         A .svg path is encrypted; any other
+                                         suffix writes plaintext JSON and
+                                         ignores the password.
+                                         Default path:
+                                         models/public/<brain>/boot/<brain>-horcrux.svg
                                          Payload scope is explicit (#792):
                                          --brains <a,b> seals those brains,
                                          --brains all seals the whole install.
@@ -66,15 +87,17 @@ Usage:
                                          use 'refresh' to re-seal it in place.
                                          A new path is always allowed.
                                          --force overrides on purpose.
-  vant horcrux refresh [password]        Regenerate the boot horcrux in place
-                                         (fresh brain snapshot, same path —
-                                         without this, point-in-time boot
-                                         backups go stale forever)
+  vant horcrux refresh [password]        Regenerate the discovered boot stone
+                                         in place (fresh brain snapshot, same
+                                         path — without this, point-in-time
+                                         boot backups go stale forever).
+                                         Discovers the first <agent>-p_*.svg
+                                         in models/public/<brain>/boot/.
   vant horcrux drift <stone>             Compare the state a stone records
                                          (repo, commit, branch, version) to
                                          this tree. Exit 0 current, 1 drifted,
-                                         2 unclaimed/foreign/unreadable.
-  vant horcrux verify [stone]             Verify a STONE (#792): recompute the
+                                         2 unclaimed/foreign/unreadable/unknown.
+  vant horcrux verify [stone]            Verify a STONE (#792): recompute the
                                          carrier digest, the plaintext brain
                                          digest and the brain count, and compare
                                          them to the claim recorded at create.
@@ -83,7 +106,10 @@ Usage:
   vant horcrux verify                    Verify the CURRENT brain against the
                                          last anchor (#166 tier): recompute the
                                          content root, compare to the anchor
-                                         ledger. Exit 1 on divergence — CI-safe.
+                                         ledger. Exit 0 verified, 1 divergence,
+                                         2 no anchor yet.
+  vant horcrux anchor [cause]            Record a new anchor for the current brain
+                                         after an intentional change.
   vant horcrux drill [stone]             REHEARSE a restore (#792 req 1):
                                          mint (or take) a stone, verify both
                                          digests, compare the payload to the
@@ -92,11 +118,13 @@ Usage:
                                          1 any step broke. --brain <name>,
                                          --allow-secrets, --keep, --json.
 
-Password resolution (in order):
-  1. Positional arg
-  2. VANT_BRAIN_PASSWORD env var
-  3. p_<password> in the filename (the convention)
-  4. lib/secret.js (interactive prompt)
+Password resolution:
+  restore/inspect: positional arg, boot-convention p_<password> filename,
+                   VANT_BRAIN_PASSWORD env var, interactive prompt
+  create:          positional arg, VANT_BRAIN_PASSWORD env var, interactive prompt
+  refresh:         positional arg, VANT_BRAIN_PASSWORD env var, interactive
+                   prompt, then a boot-convention p_<password> filename
+  drift/verify:    boot-convention p_<password> filename, or VANT_BRAIN_PASSWORD
 
 Examples:
   vant horcrux inspect
@@ -199,6 +227,16 @@ async function run() {
     // The defaultPath helper handles multibrain scanning below. Keeping
     // the variable so the inspect/restore branches stay readable.    
     if (subcmd === 'inspect') {
+        if (args[1] === '-h' || args[1] === '--help') {
+            console.log(`vant horcrux inspect [path] [password]
+
+  path      stone to inspect (default: first discovered <agent>-p_*.svg boot stone)
+  password  the decryption key; env VANT_BRAIN_PASSWORD or a boot-convention p_<password> filename
+
+Prints the format, version, timestamp and a contents preview. Reads only; never restores.
+-h/--help prints this text and exits 0.`);
+            process.exit(0);
+        }
         const horcruxPath = _pos(args)[1] || defaultPath;
         const positionalPw = _pos(args)[2];
 
@@ -331,11 +369,23 @@ Restores into the current project's models/ tree. -h/--help prints this text and
         if (args[1] === '-h' || args[1] === '--help') {
             console.log(`vant horcrux create [path] [password]
 
-  path      where to write the stone (default: <brain>/boot/<agent>-p_<password>.svg)
-  password  the decryption key; the text after p_ in the filename is the key
+  path      where to write the stone (default: models/public/<brain>/boot/<brain>-horcrux.svg)
+  password  the decryption key; or set VANT_BRAIN_PASSWORD
 
-Non-interactive: pass the password as the second argument. When stdin is not a
-terminal and no password is given, create refuses instead of waiting.`);
+A .svg path is encrypted. Any other suffix writes plaintext JSON and ignores the
+password, so use .svg for a secret stone. To be discovered by refresh and by
+pathless restore/inspect, name the stone <agent>-p_<password>.svg inside a boot/
+directory and pass that path explicitly on create.
+
+Options:
+  --brains <a,b>|all   payload scope (required when the tree holds more than one brain)
+  --force, --overwrite replace an existing stone on purpose
+  --allow-secrets      permit a stone that carries a credential
+  --art <pack>         carrier art pack
+  --add-to-ignore      add the stone's folder to .ignore for search tools
+
+Non-interactive: pass the password as the second argument or set VANT_BRAIN_PASSWORD.
+When stdin is not a terminal and no password is given, create refuses instead of waiting.`);
             process.exit(0);
         }
         // (pass 21) Default lands in the CURRENT BRAIN's boot dir with the
@@ -362,7 +412,7 @@ terminal and no password is given, create refuses instead of waiting.`);
         // (vant#765) Positionals are the arguments that are NOT flags. Reading
         // them by index made `create --brain=vant <path>` pass <path> as the
         // PASSWORD, and `create --force <path>` ignore the path entirely.
-        const positionals = args.slice(1).filter((a) => typeof a === 'string' && !a.startsWith('-'));
+        const positionals = _positionals(args, ['--brains', '--art']);
         const explicitPath = positionals[0] || null;
         const outputPath = explicitPath || path.join(PROJECT_ROOT, 'models', 'public', currentBrain, 'boot', `${currentBrain}-horcrux.svg`);
         const force = args.includes('--force') || args.includes('--overwrite');
@@ -581,6 +631,21 @@ terminal and no password is given, create refuses instead of waiting.`);
         } catch (e) { /* non-fatal — hint only */ }
 
     } else if (subcmd === 'refresh') {
+        if (args[1] === '-h' || args[1] === '--help') {
+            console.log(`vant horcrux refresh [password]
+
+Regenerates the discovered boot stone in place: same path, fresh brain snapshot,
+round-trip validated before the old stone is replaced. Discovers the first
+<agent>-p_*.svg in models/public/<brain>/boot/ (active brain first).
+
+  --brains <a,b>|all   payload scope (required when the tree holds more than one brain)
+  --allow-secrets      permit a stone that carries a credential
+  --art <pack>         carrier art pack
+
+Password order: positional arg, VANT_BRAIN_PASSWORD, interactive prompt, then a
+boot-convention p_<password> filename. -h/--help prints this text and exits 0.`);
+            process.exit(0);
+        }
         // (pass 21) Boot horcruxes are point-in-time snapshots that ONLY ever
         // get restored, never regenerated — the backup drifts further from the
         // live brain every session. refresh regenerates the discovered boot
@@ -588,7 +653,7 @@ terminal and no password is given, create refuses instead of waiting.`);
         // filename convention / env / arg), written to a temp file first and
         // renamed only after a successful encode, so a failed gather can never
         // destroy the only backup.
-        const positionalPw = _pos(args)[1];
+        const positionalPw = _positionals(args, ['--brains', '--art'])[0];
         const target = defaultPath;
         if (!target) {
             console.error('❌ No boot horcrux to refresh.');
@@ -773,7 +838,7 @@ terminal and no password is given, create refuses instead of waiting.`);
             console.log(`vant horcrux drift <stone> [--max-behind N] [--json]
 
   Compares the state a stone records (repo, commit, branch, version) to this tree.
-  Exit 0 current, 1 drifted, 2 unclaimed/foreign/unreadable.
+  Exit 0 current, 1 drifted, 2 unclaimed/foreign/unreadable/unknown.
 
   --max-behind N   how many commits behind HEAD is tolerated (default 0)
   --json           machine-readable verdict, for a host repo's CI`);
@@ -816,6 +881,20 @@ terminal and no password is given, create refuses instead of waiting.`);
         process.exit(2);
 
     } else if (subcmd === 'verify') {
+        if (args[1] === '-h' || args[1] === '--help') {
+            console.log(`vant horcrux verify [stone]
+
+With <stone>: verify a stone against the claim recorded at create: carrier
+digest, plaintext brain digest, brain count and file count.
+  Exit 0 verified, 1 mismatch or unreadable, 2 no claim recorded.
+  Password: positional arg, boot-convention p_<password> filename,
+  VANT_BRAIN_PASSWORD, or an interactive prompt.
+
+With no stone: verify the current brain against its last anchor.
+  Exit 0 verified, 1 divergence or unreadable, 2 no anchor yet.
+  Run vant horcrux anchor [cause] to record or update the anchor.`);
+            process.exit(0);
+        }
         // (#792) `verify <stone>` grades a STONE: the carrier digest, the
         // plaintext brain digest and the brain count, against the claim the
         // stone recorded at create. A stone that has never been verified is a
@@ -895,6 +974,14 @@ terminal and no password is given, create refuses instead of waiting.`);
         console.log('   If the change was intentional, re-anchor: vant horcrux anchor');
         process.exit(1);
     } else if (subcmd === 'anchor') {
+        if (args[1] === '-h' || args[1] === '--help') {
+            console.log(`vant horcrux anchor [cause]
+
+Record a new anchor for the current brain after an intentional change.
+cause is an optional label stored with the anchor.
+-h/--help prints this text and exits 0.`);
+            process.exit(0);
+        }
         // (pass 176) re-anchor after an intentional change (the escape hatch
         // verify's divergence message points at). Not silent: prints what
         // got anchored so an accidental re-anchor is visible in logs.

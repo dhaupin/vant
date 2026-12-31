@@ -34,7 +34,7 @@ npm link        # puts the `vant` command on your PATH
 vant init
 ```
 
-On a fresh install, the wizard writes `config.ini` (non-secret settings, including `GITHUB_REPO` when you enter a repo), a 0600 `.env` with generated `VANT_TOKEN_SECRET`, `VANT_STORAGE_KEY` and `VANT_AUDIT_HEAD_SECRET`, `VANT_STORAGE_ENCRYPT=required`, and `VANT_AUDIT_HEAD_REQUIRE_DEDICATED=1` when the dedicated audit-head key is distinct (secrets live there, never in `config.ini`), and the persisted operator grant that stops the next process from bouncing on its own writes. It collects no secrets. Existing plaintext installs stay plaintext until `vant init --encrypt-existing`. The `vant` CLI loads `.env` automatically before each command; put `GITHUB_TOKEN` (repo scope) there or export it in your shell when you are ready to sync.
+On a fresh install, the wizard writes `config.ini`, a 0600 `.env` with generated keys and the encryption posture, and the operator grant; it collects no secrets. See [Setup](/vant/getting-started/setup#quick-setup) for the exact keys, `.env` loading rules, and environment variables. Existing plaintext installs stay plaintext until `vant init --encrypt-existing`. Put `GITHUB_TOKEN` (repo scope) in `.env` or export it in your shell when you are ready to sync.
 
 With no terminal attached (an agent, a pipe, CI), `vant init` runs those same defaults instead of waiting on prompts you cannot answer:
 
@@ -44,22 +44,29 @@ vant init --yes        # or simply: vant init < /dev/null
 
 A piped stdin does the same thing. `vant setup` still exists as the smaller interactive wizard for sync and transport values: it writes `config.ini` only and does not create `.env` or the operator grant.
 
-## 3. Prove it works
+## 3. Start
+
+Start Vant to load your brain and begin:
+
+```bash
+vant start             # Layout check, first-run seed, health check
+vant health            # Verify system setup
+vant load              # Load brain from previous session
+```
+
+`vant start` seeds the starter brain on a fresh install: `identity.md`, `start.md`, `goals.md`, and `lessons.md`.
+
+## 4. Prove it works
 
 ```bash
 vant qc
 ```
 
-Nine end-to-end round-trips (memory, sync status, governance, forum, encrypt, horcrux, universe, escrow, config), each in a fresh process. `9 passed, 0 failed` means the install is wired correctly; anything else names the door that is not.
+Nine end-to-end round-trips (memory, sync status, governance, forum, encrypt, horcrux, universe, escrow, config), each in a fresh process. The sync check is skipped outside a git checkout, so that run prints `8 passed, 0 failed, 1 skipped`. Run `vant qc` after `vant start` so the starter brain is seeded first. `9 passed, 0 failed` means the install is wired correctly; anything else names the door that is not.
 
-## 4. Run
-
-Start Vant to load your brain and begin:
+## 5. Sync (optional)
 
 ```bash
-vant start             # Layout migration, first-run seed, and health check
-vant health            # Verify system setup
-vant load              # Load brain from previous session
 vant sync --push "msg" # Commit and push tracked brain changes (after sync setup)
 ```
 
