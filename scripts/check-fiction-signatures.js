@@ -33,9 +33,11 @@
  * SCOPE: every tracked text file EXCEPT the allow-list below. Allowed:
  *   - scripts/check-fiction-signatures.js (this file: the signatures)
  *   - labs/archives/**                    (point-in-time records by design)
- *   - labs/TASKS.md, labs/MEM.md          (the crew ledger QUOTES fiction
- *                                          when it fixes it — quotes are
- *                                          the job, not a regression)
+ *   - labs/TASKS.md, labs/MEM.md,         (the crew ledger QUOTES fiction
+ *     labs/tasks/log/**                    when it fixes it — quotes are
+ *                                          the job, not a regression; the
+ *                                          pass record moved into the task
+ *                                          store's dated log, T1265)
  *   - CHANGELOG.md                        (historical release records)
  *   - package-lock.json / node_modules / .git (not prose)
  *
@@ -90,6 +92,9 @@ function allowListed(rel) {
     // (verbatim sessions) and quotes the fiction it fixed. Splitting
     // TASKS.md must not turn history into a red gate.
     if (rel === 'labs/TASKS.md' || rel === 'labs/MEM.md' || rel === 'labs/TASKS-ARCHIVE.md') return true;
+    // (T1265) The pass record moved into the task store's dated log, which
+    // carries the same quoted history TASKS.md carried.
+    if (rel.startsWith('labs/tasks/log/')) return true;
     if (rel.startsWith('models/private/')) return true; // private brain learnings QUOTE fiction to debunk it
     if (rel.startsWith('.migration-fixture/')) return true; // gitignored pre-multi-brain test fixture, point-in-time by design
     if (rel === 'CHANGELOG.md') return true;

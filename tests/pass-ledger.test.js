@@ -5,7 +5,8 @@
  * row 9: "formal census of open items | queue as census entries").
  *
  * The dos the PRD locks on this row:
- *  - the census is REAL: it reads labs/TASKS.md + labs/MEM.md from disk;
+ *  - the census is REAL: it reads the task store's dated log + labs/MEM.md
+ *    from disk;
  *  - open-item markers are the ledger's OWN dialect (Next/NEXT-UP/
  *    Owner queue), not an invented format;
  *  - succeed = the ceremony formatter (pure, never writes);
@@ -61,6 +62,16 @@ kernel._unwind();
     check('openItems returns real markers with file+line sources',
         items.length > 0 && items.every((i) => typeof i.id === 'string' && i.id.includes(':') && Number.isInteger(i.at) && (i.source === 'tasks' || i.source === 'mem')),
         JSON.stringify(items.slice(0, 2)));
+
+    // T1265: the pass record moved into the task store's dated log, so a
+    // ledger is a directory here and every id names the day file it came from.
+    check('the task ledger is the store log directory, and every id names its file',
+        ledger.LEDGERS.tasks === path.join(ROOT, 'labs', 'tasks', 'log') &&
+        items.filter((i) => i.source === 'tasks').every((i) => /^\d{4}-\d{2}-\d{2}\.md:\d+$/.test(i.id)),
+        ledger.LEDGERS.tasks);
+    check('passes carry the day file they were read from',
+        ledger.passes(5).every((p) => typeof p.file === 'string' && /^\d{4}-\d{2}-\d{2}\.md$/.test(p.file)),
+        JSON.stringify(ledger.passes(2)));
 }
 
 // ---- succeed = ceremony formatter, pure ----
@@ -77,9 +88,15 @@ kernel._unwind();
         caught && !(caught instanceof Error) ? 'not an error' : String((caught && caught.message) || 'no throw'));
 
     const fs = require('fs');
-    const before = fs.readFileSync(ledger.LEDGERS.tasks, 'utf8');
+    // A ledger is a file (labs/MEM.md) or the store's dated log directory.
+    const readDoc = (target) => {
+        if (!fs.statSync(target).isDirectory()) return fs.readFileSync(target, 'utf8');
+        return fs.readdirSync(target).filter((n) => /^\d{4}-\d{2}-\d{2}\.md$/.test(n)).sort()
+            .map((n) => fs.readFileSync(path.join(target, n), 'utf8')).join('\n');
+    };
+    const before = readDoc(ledger.LEDGERS.tasks);
     ledger.formatPassEntry({ pass: 'PIN2', title: 'MUST NOT WRITE' });
-    check('formatter never writes the ledger doc', fs.readFileSync(ledger.LEDGERS.tasks, 'utf8') === before, 'TASKS.md mutated');
+    check('formatter never writes the ledger doc', readDoc(ledger.LEDGERS.tasks) === before, 'the task-store log mutated');
 }
 
 // ---- kernel census: dated, typed, self-healing ----

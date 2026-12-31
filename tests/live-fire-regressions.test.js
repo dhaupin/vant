@@ -5,7 +5,7 @@
  * Every check here is a REAL bug found by exercising vant live (not unit
  * seams): boot, agora loop, crew demo, brain writes, MCP over HTTP. Each
  * failed or was exploitable in the wild before the pass-41 fixes; these
- * pins keep them dead. See labs/TASKS.md pass-41 block for the probe log.
+ * pins keep them dead. See the labs/tasks/log/ pass-41 block for the probe log.
  *
  *   1. consensus: quorum is a HEADCOUNT — under default trust weighting a
  *      unanimous 2-voter ledger must reach 'passed' (was stuck 'quorum'

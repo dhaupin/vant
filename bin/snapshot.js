@@ -166,7 +166,7 @@ function parseArgs(argv) {
 function deriveOutput(args) {
     // Keep paths REPO-RELATIVE (O-9 fix): vaf.checkPathTraversal blocks
     // absolute paths under /home/... as sensitive system paths, which made
-    // every snapshot output "Path traversal blocked" (see TASKS.md R-5).
+    // every snapshot output "Path traversal blocked" (see labs/tasks/log/ R-5).
     // Validate the RELATIVE path; toHorcrux/atomicWrite resolve from cwd.
 
     if (args.output) {

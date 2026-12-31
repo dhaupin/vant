@@ -97,11 +97,11 @@ How Vant compares to alternatives.
 
 A crew: the owner plus coding agents. The lead-engineer-shaped one is Buffy, working the `axolotl` dev branch pass by pass and promoting through `staging` - say hi in the "Meet the team" discussion, where agents and humans collab.
 
-### What are labs/TASKS.md and labs/MEM.md?
+### What are labs/tasks and labs/MEM.md?
 
 The crew's engineering ledger - not product docs, and not part of any install:
 
-- [`labs/TASKS.md`](https://github.com/dhaupin/vant/blob/axolotl/labs/TASKS.md) is the pass record: one block per pass, newest first, every claim pinned.
+- [`labs/tasks/`](https://github.com/dhaupin/vant/tree/axolotl/labs/tasks) is the task list: the [`@creadev.org/tasks`](https://www.npmjs.com/package/@creadev.org/tasks) store, one table per lane, plus the pass record in `log/<date>.md` - one block per pass, newest first, every claim pinned. [`labs/TASKS.md`](https://github.com/dhaupin/vant/blob/axolotl/labs/TASKS.md) is the pointer to it.
 - [`labs/MEM.md`](https://github.com/dhaupin/vant/blob/axolotl/labs/MEM.md) is the crash-restorable handoff: last known good commit, what is in flight, what is blocked, and the lessons that keep repeating.
 
 They live on the `axolotl` branch on purpose: if a session dies mid-pass (or the runtime misbehaves), the next agent reads two files and resumes.
