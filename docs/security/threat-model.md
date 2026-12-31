@@ -66,7 +66,7 @@ One row per surface. The enforcement point is the function that answers the ques
 
 | Surface | Module | Enforcement point | Test | STRIDE | Catalog section | Residual risk |
 |---|---|---|---|---|---|---|
-| CLI | `bin/vant.js` | `bin/vant.js:80` (the command table) | `tests/cli-smoke.test.js` | S T E | none | The operator is the principal, so the CLI cannot be a second wall: a mistyped verb refuses rather than guesses, and every value still passes VAF and the capability gate. |
+| CLI | `bin/vant.js` | `bin/vant.js:82` (the command table) | `tests/cli-smoke.test.js` | S T E | none | The operator is the principal, so the CLI cannot be a second wall: a mistyped verb refuses rather than guesses, and every value still passes VAF and the capability gate. |
 | MCP door | `lib/mcp.js` | `lib/mcp.js:7144` (`_executeTool`), then `lib/guests.js:720`, `lib/tool-payload.js:422` | `tests/guests.test.js` | S T R I D E | [mcp-door](/vant/security/abuse-cases#mcp-door) | The default surface is the core tier (vant#684), which includes four write-class tools; an extended or admin tool needs an explicit, audited opt-in. |
 | REST door | `lib/server.js` | `lib/server.js:1049` (key check) | `tests/auth.test.js` | S T R I D E | [rest-door](/vant/security/abuse-cases#rest-door) | A route the operator never keyed is reachable on loopback; the bind is the exposure control. |
 | Webhook intake | `lib/webhooks.js` | `lib/webhooks.js:633` (HMAC over the raw body) | `tests/webhook-hardening.test.js` | S T R I D E | [webhooks](/vant/security/abuse-cases#webhooks) | Route creation, rotation and filter widening ask `canWrite` (vant#685), so a configured sandbox without it refuses; an untouched stub stays allow-with-advisory, per the house gate posture. |
@@ -97,7 +97,7 @@ Two further headings are limit notes, not catalog surfaces: **Agent isolation** 
 
 | STRIDE | Threat | Answer |
 |---|---|---|
-| S | A script or an alias runs a different verb than the operator reads. | The command table refuses an unknown verb; there is no fuzzy match (`bin/vant.js:80`). |
+| S | A script or an alias runs a different verb than the operator reads. | The command table refuses an unknown verb; there is no fuzzy match (`bin/vant.js:82`). |
 | T | A path or a value from the shell is taken as trusted because it came from the CLI. | Every value still passes VAF and the capability gate (`lib/vaf.js:1198`, `lib/gate.js:227`). |
 | R | A destructive verb leaves no record. | Audit rows carry the action and the caller; `vant audit verify` grades the chain. |
 | I | A command prints a secret it read from config. | Secrets print as `<set>`; the env inventory gate names every variable a module reads. |

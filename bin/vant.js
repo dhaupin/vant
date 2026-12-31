@@ -39,6 +39,8 @@ const _rawVerb = _rawArgs[0] === '--brain' ? _rawArgs[2]
     : (_rawArgs[0] && _rawArgs[0].startsWith('--brain=') ? _rawArgs[1] : _rawArgs[0]);
 if (_rawVerb !== 'init') require('../lib/primitives').loadEnvFile();
 
+const { alignCommandRows } = require('../lib/cli-text');
+
 const BIN_DIR = __dirname;
 
 // DISTRIBUTED: Start as distributed agent node
@@ -782,7 +784,7 @@ Usage: vant <command> [options]
 Start here:
   vant init         First five minutes: config.ini, .env, operator grant, cheatsheet
                     (--yes for agents; a piped stdin runs those defaults too)
-  vant qc           First-user battery: 9 end-to-end round-trips, all green = ready
+  vant qc           First-user battery: 9 end-to-end round-trips, no failures = ready
   vant doctor       Hardening self-check: 17 checks, unknown is not a pass (--security, --json)
   vant start        Startup: migrate, seed, then health (sync opt-in with --sync)
                     first run asks to seed a brain; --brain-name <x> names it,
@@ -904,14 +906,14 @@ System Utilities:
   vant tmp        Temp file management
   vant vaf        Validation framework
 
-Core:
+Core (continued):
   vant agents     Agent management
   vant api        API server (bare) or utility CLI (status/routes/tools/call/docs)
   vant error      Error handling
   vant escrow     Escrow operations
   vant nature     Nature module
 
-Brain:
+Brain (subcommands):
   vant brain mode <mode>  Set brain mode (dual/public/private/remote)
   vant brain size         Bytes, files and line counts against the ceilings
   vant brain compact      Archive a reversible digest of large brain files
@@ -990,7 +992,7 @@ Security posture (EW8, #190):
     stdout   Loopback-bound plaintext by design; TLS + auth required before
              any non-loopback bind (--insecure is the explicit escape).
 `;
-    console.log(_banner);
+    console.log(alignCommandRows(_banner));
     // (usability pass, 2026-12-04) This banner is a CURATED summary - it named
     // most routed verbs and nothing said the rest existed, so a verb someone
     // had read about in the docs answered "Unknown command"-grade silence

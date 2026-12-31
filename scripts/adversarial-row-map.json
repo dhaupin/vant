@@ -382,6 +382,10 @@
       "class": "not-sensitive",
       "why": "Stateless CLI flag/positional token predicates; no authority boundary Pinned by source inspection."
     },
+    "lib/cli-text.js": {
+      "class": "not-sensitive",
+      "why": "Pure string layout for the CLI banner: it pads columns in text the dispatcher already holds and touches no input, path, network or secret. Pinned by tests/first-run-help-text.test.js (F1-F7)."
+    },
     "lib/clock-guard.js": {
       "class": "authz",
       "noRow": {
@@ -1078,7 +1082,7 @@
       "noRow": {
         "reviewedBy": "agent-safety",
         "at": "2026-12-21",
-        "why": "no shipped pack attacks the legal text lookup; the module reads one markdown file and returns coded objects. T1057 pins the input half: a hostile section label answers VALIDATION_FAILED instead of a raw RegExp throw, the label is escaped (data, never a pattern), and the section boundary no longer collides (§1 must not match §10) - tests/validator-input-truth.test.js L1-L5"
+        "why": "no shipped pack attacks the legal text lookup; the module reads one markdown file and returns coded objects. T1057 pins the input half: a hostile section label answers VALIDATION_FAILED instead of a raw RegExp throw, the label is escaped (data, never a pattern), and the section boundary no longer collides (\u00a71 must not match \u00a710) - tests/validator-input-truth.test.js L1-L5"
       }
     },
     "lib/leisure.js": {

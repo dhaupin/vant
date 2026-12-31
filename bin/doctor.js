@@ -197,6 +197,7 @@ function main(argv) {
     console.log('');
     console.log('What this does not check: ' + CHECKS.length + ' checks only.');
     console.log('See https://github.com/dhaupin/vant/blob/axolotl/docs/operations/doctor-security.md for the list and the seams.');
+    console.log('A remedy that names docs/<page>.md means that checkout; the same page is published at https://docs.creadev.org/vant/<page>.');
     return exitCode;
 }
 
