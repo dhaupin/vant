@@ -682,6 +682,15 @@
       "class": "not-sensitive",
       "why": "posture reporter (11 checks) that grades facts it is handed; it enforces nothing. T1045 fixed a false FAIL: a secret-named key with a ${VAR}/<placeholder> value is not a secret, and the old probe made every fresh `vant init` tree fail `vant doctor` with exit 1. Pinned by tests/doctor-security.test.js D9/D9b/D9c/D10 (D9/D10 fail against the old probe)."
     },
+    "lib/door-auth.js": {
+      "class": "authz",
+      "rows": [
+        {
+          "pack": "vant-lib-rows",
+          "attack": "door-auth-posture-shapes"
+        }
+      ]
+    },
     "lib/egress-filter.js": {
       "class": "transport",
       "rows": [

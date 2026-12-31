@@ -924,16 +924,17 @@ NSC9 Geometric:
   vant geometry locate <barcode>    Retrieve by barcode
 
   Auth:
-  MCP requires API key only when mcp.requireKey / VANT_MCP_REQUIRE_KEY=true.
+  The pod has ONE transport posture: mcp.requireKey / VANT_MCP_REQUIRE_KEY=true
+  OR server.authRequired / VANT_SERVER_AUTH_REQUIRED=1 OR vant server --auth.
+  Either knob keys every door's tool surface (POST /call and POST /mcp/exec).
   Set:  vant config set mcp.requireKey true
   Key:  vant config set mcp.apiKey "your-secret-key"
   Or:   export VANT_MCP_REQUIRE_KEY=true
         export VANT_AUTH_KEY=your-secret-key
   VANT_API_KEY and VANT_MCP_API_KEY remain deprecated aliases for VANT_AUTH_KEY.
-  Use:  Header X-API-Key: <key> or Authorization: Bearer <key>
-  REST: server auth is optional by default; set --auth or VANT_SERVER_AUTH_REQUIRED=1
-        with VANT_AUTH_KEY (canonical; VANT_API_KEY is a deprecated alias) to require it
-        (see: vant server --help)
+  Use:  Header X-API-Key: <key> or Authorization: Bearer <key> on EVERY path
+        (a keyed door has no unauthenticated path, /health included).
+  See:  vant server --help
 
 TTL:
   Use --ttl flag with learn/remember to auto-expire entries:
@@ -979,14 +980,13 @@ Setup:
   vant help      Show help (this message)
 
 Security posture (EW8, #190):
-  Network doors authenticate differently; check the door you expose:
-    server   require auth with --auth or VANT_SERVER_AUTH_REQUIRED=1; the key
-             comes from VANT_AUTH_KEY (optional OS keychain), deprecated
-             aliases (VANT_API_KEY, VANT_MCP_API_KEY), or persisted mcp.apiKey.
-    mcp      require mcp.requireKey true or VANT_MCP_REQUIRE_KEY=true; the key
-             comes from VANT_AUTH_KEY (optional OS keychain), deprecated
-             aliases, or persisted mcp.apiKey. Set both BEFORE exposing the
-             MCP port beyond loopback.
+  The pod has ONE transport posture; either knob turns it on:
+    server   --auth, VANT_SERVER_AUTH_REQUIRED=1, or server.authRequired
+    mcp      VANT_MCP_REQUIRE_KEY=true or mcp.requireKey
+  Either one keys BOTH doors' tool surfaces (POST /call and POST /mcp/exec).
+  The key comes from VANT_AUTH_KEY (optional OS keychain), deprecated aliases
+  (VANT_API_KEY, VANT_MCP_API_KEY), or persisted mcp.apiKey. Set it BEFORE
+  exposing a port beyond loopback.
     stdout   Loopback-bound plaintext by design; TLS + auth required before
              any non-loopback bind (--insecure is the explicit escape).
 `;

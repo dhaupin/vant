@@ -160,8 +160,10 @@ See: vant server --help`,
         desc: 'Run MCP server for AI tools (use --help for auth)',
         usage: 'vant mcp [--server] [--stdio] [-p|--port <port>]',
         detail: `Run MCP server for AI tool access.
-Require auth with mcp.requireKey / VANT_MCP_REQUIRE_KEY; set the key with
-mcp.apiKey or VANT_AUTH_KEY (VANT_API_KEY and VANT_MCP_API_KEY are deprecated aliases).
+Require auth with mcp.requireKey / VANT_MCP_REQUIRE_KEY (or server.authRequired /
+VANT_SERVER_AUTH_REQUIRED): the posture is the pod's, so it keys the tool surface
+on both doors, POST /call included. Set the key with mcp.apiKey or VANT_AUTH_KEY
+(VANT_API_KEY and VANT_MCP_API_KEY are deprecated aliases).
 --stdio reads one request and exits. See: docs/runtime/mcp`
     },
     node: {

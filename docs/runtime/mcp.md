@@ -120,7 +120,9 @@ vant config set mcp.apiKey your-secret-key
 vant config set mcp.requireKey true
 ```
 
-When `mcp.requireKey` is on, POST `/mcp/exec` and GET `/mcp/events` require a credential. `GET /mcp/tools`, `GET /tools`, and `GET /health` stay readable. Send the shared key in `x-api-key` or `Authorization: Bearer`. On the MCP door, a valid habitat token (`vant_...`), guest token (`vguest_...`), or operator seat token (`vopcap_...`) also satisfies the boundary and carries its own identity and limits.
+When `mcp.requireKey` is on, POST `/mcp/exec` and GET `/mcp/events` require a credential. On THIS door the status routes (`GET /mcp/tools`, `GET /tools`, `GET /health`) stay readable - they carry no brain data, and `/tools` lists only the exposed tier. Send the shared key in `x-api-key` or `Authorization: Bearer`. On the MCP door, a valid habitat token (`vant_...`), guest token (`vguest_...`), or operator seat token (`vopcap_...`) also satisfies the boundary and carries its own identity and limits.
+
+The posture is the pod's, not this door's: `server.authRequired` keys this door too, and `mcp.requireKey` keys the REST door's `POST /call` tool surface. On the REST door every path requires the credential when the posture is on - see [the request pipeline](/vant/reference/rest-api#request-pipeline).
 
 The REST-face `/mcp/exec` route started by `api.startMCP()` is a separate server. When `mcp.requireKey` is on, it accepts only the shared key (`x-api-key` or `Authorization: Bearer`) and refuses identity tokens with `401`, because that face has no guest role, seat allowlist, or RLS subject binding. The MCP door accepts valid identity tokens.
 
@@ -143,7 +145,7 @@ The MCP door applies a per-client request limiter (default 240 requests per 30-s
 |----------|---------|------------------|
 | `VANT_MCP_PORT` | `3457` | HTTP listen port |
 | `VANT_MCP_BIND` | `127.0.0.1` | Listen address |
-| `VANT_MCP_REQUIRE_KEY` | `false` | Require a credential on `/mcp/exec` and `/mcp/events` |
+| `VANT_MCP_REQUIRE_KEY` | `false` | Require a credential on every transport face: `/mcp/exec`, `/mcp/events`, and the REST door's `POST /call` tool surface (see [the transport posture](/vant/reference/rest-api#request-pipeline)) |
 | `VANT_AUTH_KEY` | unset | Canonical auth key |
 | `VANT_KEYCHAIN` | unset | Set to `1` or `true` to read the auth key from the OS keychain after `VANT_AUTH_KEY` |
 | `VANT_API_KEY`, `VANT_MCP_API_KEY` | unset | Deprecated aliases for `VANT_AUTH_KEY` |
