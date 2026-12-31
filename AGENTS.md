@@ -4770,6 +4770,21 @@ Still open: 103 subcommand `--help` pairs still refuse or ignore `--help` (top-l
 
 
 
+## Discovery: 2026-12-31 - stego snapshot on an encrypted install (T1264-VANT-ST4G7)
+
+`vant stego snapshot` gathers the live brain and embeds it in the carrier image. With no `--encrypt` the payload went in as readable LSB bits, so on an at-rest encrypted install the image held msg, teams and consensus in clear and `vant stego recover` gave them back with no password. The CLI now refuses a plain snapshot when the install encrypts at rest and tells the user to pass `--encrypt=<password>`. The library is untouched: a stock install and every caller that passes a password behave as before.
+
+Laws:
+- **Every artifact that copies the brain follows the at-rest setting.** Backup, delta and stego image are copies of the same state.
+
+## Discovery: 2026-12-31 - backups seal their module state on an encrypted install (T1263-VANT-7QK2M)
+
+The JSON backup and the incremental delta carried live module state in clear on an at-rest encrypted install. `lib/transform.js` gather() returns the modules' live objects (msg conversations, teams org chart, consensus ledgers), and `lib/backup.js` wrapped that object straight into the artifact: `vant backup create json` and `vant backup create incremental` wrote the markers in plaintext while the same records on disk were sealed `vant-enc:v1:`. The payload of a JSON backup and the body of a delta are now sealed under the install storage key (`sealArtifactPayload`), and every decode seam (`fromHorcrux`, `restore`, `validateHorcruxFile`, `inspectHorcrux`) unseals before validation or restore. A wrong or missing key refuses typed; a stock install keeps the plain envelope.
+
+Laws:
+- **What is sealed on disk is sealed in the artifact.** A backup duplicates the store; if the store is sealed at rest, the artifact seals the same sections, or the copy is the leak.
+- **One codec, one key.** Artifact sealing uses the same `vant-enc:v1:` codec and `VANT_STORAGE_KEY` as brain files. Unseal at the decode boundary, never in each caller.
+
 ## Discovery: 2026-12-31 - red-team the bridges door budget (T1260-VANT-9TSZD)
 
 The bridges door had two readings of one URL. `lib/bridges.js` `handle()` decoded every path segment before it read the action, while `isWrite()` (the chain's "is this a spend?" test) compared the raw last segment. `POST /bridges/<lane>/%73end` therefore skipped the escrow charge and still posted the message on a zero budget (raw `send` refused 429, encoded send answered 200). `isWrite()` now decodes the action with the same `decodeURIComponent` call and treats an undecodable segment as a write (fail closed).
