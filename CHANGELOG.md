@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.8.6] - product links everywhere and typed relay edge errors
 
+### Round 418: red-team the bridges door budget - an encoded write verb still spends (T1260-VANT-9TSZD)
+
+- The bridges door charged escrow only when the raw last URL segment was `send` or `start`. The door decoded every segment before reading the action, so `POST /bridges/<lane>/%73end` (or `st%61rt`) read as "not a write" to the security chain and as `send`/`start` to the door: with a zero escrow budget the raw `send` refused 429 `ESCROW_DENIED` while the encoded one answered 200 and posted the message. `lib/bridges.js` `isWrite()` now decodes the action exactly as `handle()` does, and charges (fail closed) when a segment cannot be decoded. A zero-budget encoded `start` is now refused 429 before any capability check or spawn.
+
+Pins: `tests/redteam-bridges-budget.test.js` (B1-B3).
+
 ### Round 417: the bridges door, so a Vant install serves /bridges
 
 - `packs/public/vant-bridges`: five attack rows for the new door (address
