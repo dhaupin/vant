@@ -291,7 +291,7 @@ async function main() {
             ['docs/security/threat-model.md', '`lib/encrypt.js:458`', 'lib/encrypt.js', 458, /static verifyToken\(/],
             ['docs/security/threat-model.md', '`lib/transform.js:2786`', 'lib/transform.js', 2786, /async function restore\(/],
             ['docs/security/threat-model.md', '`lib/search.js:673`', 'lib/search.js', 673, /async function queryBrain\(/],
-            ['docs/security/threat-model.md', '`lib/config.js:1246`', 'lib/config.js', 1246, /function tokenSecret\(/],
+            ['docs/security/threat-model.md', '`lib/config.js:1275`', 'lib/config.js', 1275, /function tokenSecret\(/],
             ['docs/security/threat-model.md', '`lib/vaf.js:1200`', 'lib/vaf.js', 1200, /function check\(/],
             ['docs/security/threat-model.md', '`lib/vaf.js:604`', 'lib/vaf.js', 604, /function checkPathTraversal\(/],
             ['docs/security/threat-model.md', '`lib/api.js:1403`', 'lib/api.js', 1403, /function relayOpenEnvelope\(/],
