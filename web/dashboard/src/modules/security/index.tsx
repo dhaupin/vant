@@ -1485,7 +1485,7 @@ export function AccessPosture({
     <section className="mt-6" data-testid="security-posture">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <Help text="Live reads of the pod's sandbox counters, framework status, sudo layer, and habitat boundaries. These reads need an operator seat.">
+          <Help text="Reads the pod's sandbox counters, framework status, sudo layer, and habitat boundaries from the pod. These reads need an operator seat.">
             <h2 className="text-sm font-semibold">Access posture</h2>
           </Help>
           <p className="mt-1 text-xs text-ink-soft">
@@ -1510,7 +1510,7 @@ export function AccessPosture({
         <CardShell
           testId="security-sandbox"
           title="Sandbox"
-          description="The execution sandbox's live counters and uptime."
+          description="The execution sandbox's counters and uptime as the pod reports them."
           source={POSTURE_TOOLS.sandbox}
         >
           <PostureBody state={sandbox} onRetry={retry}>

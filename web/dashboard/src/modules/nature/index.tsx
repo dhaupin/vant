@@ -982,11 +982,12 @@ export default function Nature() {
 
       <section className="mt-6" data-testid="nature-activity">
         <h2 className="text-sm font-semibold">
-          <Help text="Live events from leisure, tempo, consciousness, dreams, and nature families, newest first. Each row opens the raw event data.">Recent nature activity</Help>
+          <Help text="Events the pod itself emits from leisure, tempo, consciousness, dreams, and nature families, newest first. CLI commands and other processes do not appear here. Each row opens the raw event data.">Recent nature activity</Help>
         </h2>
         <p className="mt-1 text-xs text-ink-soft">
-          Live events from leisure, tempo, consciousness, dreams, and nature.
-          Newest first.
+          Events the pod itself emits from leisure, tempo, consciousness, dreams,
+          and nature. Newest first. CLI commands and other processes do not
+          appear here.
         </p>
 
         {fan.status === "live" && events.length === 0 ? (
@@ -996,7 +997,7 @@ export default function Nature() {
               detail={
                 <p className="mt-1 text-ink-soft">
                   The stream is open. Nature events appear here when the pod
-                  works.
+                  emits them.
                 </p>
               }
             />
@@ -1018,7 +1019,7 @@ export default function Nature() {
                   {fan.status === "down"
                     ? "The event stream stopped. Open Status to check the connection."
                     : fan.status === "connecting"
-                      ? "Connecting to the live stream…"
+                      ? "Connecting to the pod event stream…"
                       : "Sign in or connect a pod seat in Settings to see nature activity."}
                 </p>
               }

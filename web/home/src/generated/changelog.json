@@ -18,6 +18,17 @@
           ]
         },
         {
+          "name": "Round 429: `vant setup` refuses without a terminal instead of succeeding silently (vant#902)",
+          "items": [
+            "`vant setup < /dev/null` printed its first prompt, wrote nothing and exited **0**. readline emits `close` on EOF without ever calling the pending question's callback, so the promise never settled, the event loop drained and the process reported success: a CI step or a pipe read a no-op as a pass. A half-answered run (Ctrl-D, a short pipe) ended the same way, dropping the remaining questions with exit 0.",
+            "Without a TTY the wizard now refuses before it opens readline: exit 2 and one screen naming `vant init --yes` (which writes config.ini, .env, the operator grant and a cheat sheet) plus the one thing it leaves for you (`GITHUB_REPO` in config.ini). It prints no prompt it cannot read. The capability gate still answers first, so a locked sandbox keeps its typed refusal. `--help` still exits 0 and says the same.",
+            "A TTY whose input ends mid-wizard now aborts with exit 1 and names what happened, instead of exiting 0 on a half-written answer set.",
+            "Fixed in the same file: the repo answer landed in `STEGOFRAME_ROOM` - a bare `.replace('REPLACE_ME', repo)` hit the first slot, not the repo one - so a run that typed no room wrote the repo into the transport room field.",
+            "`tests/ci.js` gains a `POSTURE_NONZERO` row for `setup`: the 39-bin smoke batch reads the refusal as a named posture, not a failed door.",
+            "Pins: `tests/setup-nontty.test.js` S1-S7 (S1/S2/S6 plus the help and room-slot halves fail against the pre-fix bin; S4/S7 are the controls)."
+          ]
+        },
+        {
           "name": "Round 428: the docs promised a write would be seen, and the measurement said otherwise (vant#902)",
           "items": [
             "Nothing in the docs, the banner, `vant doctor` or the CLI help stated the actual law, and one public page promised the opposite: a memory write is **durable at once** and **visible to a running reader only after that reader restarts**. Measured on `32a85931`: a process that had read a key served the old value after another process wrote it, and `recall(key, { fresh: true })` served the new one; the disk file held the new one the whole time. The event bus is per process too - a CLI write produced 0 events on the pod's `GET /mcp/events` tap.",

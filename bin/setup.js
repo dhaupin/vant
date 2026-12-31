@@ -67,6 +67,10 @@ Interactive configuration for a new install. Writes config.ini with the
 GitHub repo and optional stegoframe transport. Secrets stay in environment
 variables such as GITHUB_TOKEN; config.ini never stores them.
 
+Needs a terminal: the wizard asks questions. Without one, use
+'vant init --yes' (writes config.ini, .env, the operator grant and a cheat
+sheet with defaults; it leaves GITHUB_REPO empty for you to fill in).
+
 Use vant init for the full first-run wizard.`);
     process.exit(0);
 }
@@ -92,13 +96,48 @@ if (setupExtra !== undefined) {
 // once, not after the operator has typed a whole config to be thrown away.
 _checkRead();
 
+// Then the terminal. The capability verdict answers first (a locked sandbox
+// refuses with its own typed code), and only an allowed caller learns that the
+// wizard needs a TTY. With stdin piped or closed (CI, `< /dev/null`, a spawn)
+// readline never settles on EOF: the wizard printed its first prompt, wrote
+// nothing and exited 0, so a script read success from a no-op.
+if (!process.stdin.isTTY) {
+    console.error('vant setup needs a terminal (stdin is not a TTY) — nothing was written.');
+    console.error('Non-interactive: `vant init --yes` writes config.ini, .env, the operator grant and a cheat sheet.');
+    console.error('It leaves GITHUB_REPO empty — set `GITHUB_REPO=you/your-brain` in config.ini before `vant sync`.');
+    process.exit(2);
+}
+
 const rl = readline.createInterface({
     input: process.stdin,
     output: process.stdout
 });
 
 function question(prompt) {
-    return new Promise(resolve => rl.question(prompt, resolve));
+    // Settle on EOF too: readline emits 'close' without ever calling the
+    // pending question's callback, so the promise used to hang and the process
+    // exited 0 with a half-answered wizard. `null` means "input ended".
+    if (rl.closed) return Promise.resolve(null);
+    return new Promise(resolve => {
+        let settled = false;
+        const done = (value) => {
+            if (settled) return;
+            settled = true;
+            rl.removeListener('close', onClose);
+            resolve(value);
+        };
+        const onClose = () => done(null);
+        rl.once('close', onClose);
+        rl.question(prompt, (answer) => done(answer));
+    });
+}
+
+class EofAbort extends Error {}
+
+async function ask(prompt) {
+    const answer = await question(prompt);
+    if (answer === null) throw new EofAbort();
+    return answer;
 }
 
 /**
@@ -119,7 +158,7 @@ async function setup() {
 
     // Check existing config
     if (fs.existsSync(CONFIG_FILE)) {
-        const overwrite = await question('config.ini exists. Overwrite? (y/N): ');
+        const overwrite = await ask('config.ini exists. Overwrite? (y/N): ');
         if (overwrite.toLowerCase() !== 'y') {
             console.log('Setup cancelled.');
             rl.close();
@@ -131,19 +170,20 @@ async function setup() {
     console.log('   Create token: https://github.com/settings/tokens');
     console.log('   Required: repo scope');
     console.log('   IMPORTANT: Set as GITHUB_TOKEN env var, NOT in config.ini\n');
-    const githubRepo = await question('GitHub repo (username/repo): ');
+    const githubRepo = await ask('GitHub repo (username/repo): ');
     validateInput(githubRepo, "string", "githubRepo", { maxLength: 100 });
     
     console.log('\n2. Stegoframe Setup (optional)');
     console.log('   URL: https://stegoframe.creadev.org\n');
-    const roomId = await question('Room ID (or press Enter to skip): ');
+    const roomId = await ask('Room ID (or press Enter to skip): ');
     validateInput(roomId, "string", "roomId", { maxLength: 50 });
-    const passphrase = await question('Passphrase (or press Enter to skip): ');
+    const passphrase = await ask('Passphrase (or press Enter to skip): ');
     validateInput(passphrase, "string", "passphrase", { maxLength: 100 });
 
-    // Build config
+    // Build config. The room slot is its own placeholder: a bare
+    // `.replace('REPLACE_ME', repo)` hits the FIRST occurrence, which is
+    // STEGOFRAME_ROOM, so the repo used to land in the room field.
     let config = CONFIG_TEMPLATE
-        .replace('REPLACE_ME', githubRepo || 'your-username/vant')
         .replace('GITHUB_REPO=REPLACE_ME', `GITHUB_REPO=${githubRepo || 'your-username/vant'}`);
 
     if (roomId) {
@@ -167,4 +207,12 @@ async function setup() {
     rl.close();
 }
 
-setup().catch(console.error);
+setup().catch((e) => {
+    if (e instanceof EofAbort) {
+        console.error('\nvant setup: input ended before every question was answered — nothing was written.');
+        console.error('Non-interactive: `vant init --yes` writes config.ini, .env, the operator grant and a cheat sheet.');
+        process.exit(1);
+    }
+    console.error(e && e.stack ? e.stack : e);
+    process.exit(1);
+});

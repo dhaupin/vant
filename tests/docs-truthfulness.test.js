@@ -143,7 +143,11 @@ async function main() {
             !/docker pull dhaupin\/vant:0\.8\.6/.test(readme),
             'npm or Docker install wording drifted');
         report('first-run setup, load and sync steps state interactive and git preconditions',
-            /interactive-only wizard/.test(quick) && /writes nothing, and exits 0/.test(quick) &&
+            // setup still states its interactive precondition; the non-TTY half now
+            // grades the REFUSAL (vant#902: it used to print a prompt, write nothing
+            // and exit 0, which this pin had recorded as the documented truth).
+            /interactive-only wizard/.test(quick) && /refuses \(exit 2\)/.test(quick) &&
+            /writes nothing/.test(quick) &&
             /`vant load` with no name loads `models\/private\/<brain>`/.test(cliDoc) &&
             /not a multi-brain name/.test(cliDoc) &&
             /`vant sync` is git-backed/.test(readme) && /`vant sync` is git-backed/.test(quick) &&

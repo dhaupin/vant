@@ -167,8 +167,8 @@ export default function Chat() {
       ) : null}
 
       <p className="mt-6 text-xs text-ink-soft">
-        Related: <AppLink to="/workbench">Workbench</AppLink> keeps the task tree, run logs, and live
-        session events beside this chat. <AppLink to="/work">Work</AppLink> assigns work to agents.
+        Related: <AppLink to="/workbench">Workbench</AppLink> keeps the task tree, run logs, and session
+        events the pod itself emits beside this chat. <AppLink to="/work">Work</AppLink> assigns work to agents.
       </p>
     </div>
   );

@@ -366,7 +366,7 @@ export default function Market() {
       ) : null}
 
       <section className="mt-6" data-testid="market-activity">
-        <Help text="Live market events the pod has sent to this board. An empty list stays empty until the pod sends an event.">
+        <Help text="Market events the pod has sent to this board. An empty list stays empty until the pod sends an event.">
           <h2 className="text-sm font-semibold">Recent market activity</h2>
         </Help>
         {events.length === 0 && fan.status === "live" ? (

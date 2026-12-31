@@ -17,7 +17,7 @@ const INTRO =
   "Quality of service keeps the pod from taking too much work at once. This page shows current activity, the circuit breaker, and the limits.";
 
 const HEADER_HELP =
-  "QoS limits how much work the pod takes at once and pauses failing upstream calls with a circuit breaker. This page reads the live state; limits change on the pod host.";
+  "QoS limits how much work the pod takes at once and pauses failing upstream calls with a circuit breaker. This page reads the pod's state when it loads; limits change on the pod host.";
 
 export interface QosCircuit {
   open: boolean | null;

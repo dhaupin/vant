@@ -42,7 +42,7 @@ With no terminal attached (an agent, a pipe, CI), `vant init` runs those same de
 vant init --yes        # or simply: vant init < /dev/null
 ```
 
-A piped stdin does the same thing. `vant setup` is an interactive-only wizard for sync and transport values: it prompts for the GitHub repo and optional stegoframe values, then writes `config.ini` only and does not create `.env` or the operator grant. With no terminal attached it prints `GitHub repo (username/repo): `, writes nothing, and exits 0; use `vant init --yes` (or `vant init < /dev/null`) for non-interactive setup.
+A piped stdin does the same thing. `vant setup` is an interactive-only wizard for sync and transport values: it prompts for the GitHub repo and optional stegoframe values, then writes `config.ini` only and does not create `.env` or the operator grant. It needs a terminal: with no TTY attached it refuses (exit 2) and names `vant init --yes` instead of printing a prompt it cannot read, and it writes nothing. Use `vant init --yes` (or `vant init < /dev/null`) for non-interactive setup, then set `GITHUB_REPO=owner/repo` in `config.ini` if you want `vant sync`.
 
 ## 3. Start
 

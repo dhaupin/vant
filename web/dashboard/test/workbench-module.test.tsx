@@ -400,7 +400,7 @@ describe("workbench rendering and gates", () => {
     const html = plain(renderToString(<Workbench />));
     expect(html).toContain("Workbench");
     expect(html).toContain("Task tree");
-    expect(html).toContain("Live session stream");
+    expect(html).toContain("Pod session events");
     expect(html).toContain("Delivery loop");
     expect(html).toContain("Pull request");
     expect(html).toContain("Unavailable: this pod does not expose a pull request tool.");
@@ -496,7 +496,7 @@ describe("workbench rendering and gates", () => {
     expect(html).toContain('data-testid="workbench-run-log"');
     expect(html).toContain("agent:delegate");
     expect(html).toContain("No refusal record for this task in the returned ledger window.");
-    expect(html).toContain("Live session events for this task");
+    expect(html).toContain("Pod session events for this task");
     expect(html).toContain("task:assigned");
     expect(html).toContain('data-testid="workbench-diff-card"');
     expect(html).toContain("Working tree: dirty. Changed brain files: learnings/a.");

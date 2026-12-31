@@ -260,7 +260,8 @@ const POSTURE_NONZERO = {
   sync: 'sync needs GITHUB_REPO + GITHUB_TOKEN; unconfigured it explains and exits 1',
   node: 'node with no --mcp and no polling has nothing to serve; it says so and exits 1',
   'brain-unlock': 'brain-unlock needs a password (VANT_BRAIN_PASSWORD or a TTY); CI cannot be prompted',
-  update: 'update needs network access to check for a new release; with network denied it explains and exits 1'
+  update: 'update needs network access to check for a new release; with network denied it explains and exits 1',
+  setup: 'setup is an interactive wizard: it needs a terminal and refuses without one (exit 2) - the refusal is the contract, pinned by tests/setup-nontty.test.js S1'
 };
 
 /**
