@@ -118,7 +118,7 @@ const ownerUnpack = owner.match(/`([\d,]{7,})` bytes unpacked/) || owner.match(/
 const ownerEntries = owner.match(/\*\*(\d[\d,]*) entries\*\*/) || owner.match(/(\d[\d,]*) entries/);
 const rows = new Map();
 for (const line of rc.split('\n')) {
-    const m = line.match(/^\| `([0-9a-f]{7,40})` \| ([\d,]+) \| ([\d,]+) \| ([\d,]+) \| `([0-9a-f]{40,64})` \|/);
+    const m = line.match(/^\| `([0-9a-f]{7,40})`(?: \(current\))? \| ([\d,]+) \| ([\d,]+) \| ([\d,]+) \| `([0-9a-f]{40,64})` \|/);
     if (m) rows.set(m[1], { entries: m[2], packed: m[3], unpacked: m[4], digest: m[5] });
 }
 ok('R4c the owner sheet names the head it measured', Boolean(ownerHead), String(ownerHead));
