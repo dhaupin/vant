@@ -34,6 +34,14 @@
           ]
         },
         {
+          "name": "Round 481: the tarball census learns `web/kit/`, and the merge-minted identities are written down (#961)",
+          "items": [
+            "**`npm-tarball` T5b refused the shipped artifact.** `e137873e7` moved the app-install guard from the pod's `scripts/` into `web/kit/scripts/` and added `web/kit/` to `package.json` `files`, so the packing check met a build script its shipping-row census had never seen. The row is declared now and the check passes against the real `npm pack` list.",
+            "**Two reds appeared only after the merge, and neither was the branch's.** `scripts/release-coverage.js` named the squash identities `#943` and `#948`, which a branch cannot know before it lands, and a slash-named PR head (`agent-docs/tamper-door`) never fired the `agent-*` push lane (`total_count: 0` twice across a reopen). Both are recorded in `labs/reports/first-contact-truth-2026-12-31.md` so the next lane does not pay them again.",
+            "Pins: `tests/npm-tarball.test.js` T5b."
+          ]
+        },
+        {
           "name": "Round 467: the operator grant init persists is read by sandbox health and gate advisory (#977)",
           "items": [
             "**Measured on a fresh `vant init` install.** `vant init` reported `✓ operator grant persisted` in `models/private/vant/config.json` and `vant doctor --security` read it, but `vant start` health and every CLI command still said `ALLOW-BY-DEFAULT — nothing configured, no durable grants` because `capabilityPosture()` and the untouched-sandbox gate advisory read only the in-memory default stub.",
@@ -73,7 +81,7 @@
           ]
         },
         {
-          "name": "Round 462: every round heading carries its own number (vant#979)",
+          "name": "Round 462: every round heading carries its own number (vant#979, #981, #986, #989)",
           "items": [
             "The tip carried duplicate headings (two `### Round 443`, two `### Round 446`) because two lanes renumbered independently as the base moved, and four headings had lost the body they described. Each heading now carries its own number and its own body. No behaviour change: `CHANGELOG.md` is the source of the release body."
           ]
