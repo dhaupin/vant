@@ -34,12 +34,13 @@
  *   T4  CLI: TUF timestamp/snapshot/targets chain verifies, persisted state floor blocks rollback, tamper/expiry/input faults fail
  *   A1  CLI: --require-new --manifest passes a post-baseline row with a current review
  *   A2  CLI: overdue review fails with --now; missing metadata fails
- *   A3  CLI: live --require-new and the default census pass with 0 new deps
+ *   A3  CLI: the live census agrees with package.json and --require-new admits every post-baseline dep
  *   V1  CLI: provenance check passes a fixture registry (packument + fetched attestation bundle)
  *   V2  CLI: provenance check fails missing attestation, missing signature, license mismatch
  *   V2b CLI: bundle digest/signature mismatches fail, and a bundle fetch fault is exit 2
  *   V3  CLI: registry 404 is a tool fault (exit 2), never a clean bill
  *   V4  CLI: zero post-baseline deps exits 0 with NO registry call (dead registry URL)
+ *       (V4/V6/V9/T4 measure a zero-dep fixture tree, not the live checkout)
  *   V5  CLI: --provenance-check refuses a mixed lane (usage, exit 2)
  *   V6  CLI: pinned trust root passes a valid chain and labels the Rekor/TUF residual;
  *       self-signed rejects; missing/malformed root files exit 2 (also with zero deps)
@@ -101,6 +102,26 @@ function tempTree(rowLiteral) {
     assert.ok(SRC.includes(anchor), 'ledger anchor not found in scripts/audit-deps.js');
     const mutated = SRC.replace(anchor, anchor + '    ' + rowLiteral + ',\n');
     fs.writeFileSync(path.join(dir, 'scripts', 'audit-deps.js'), mutated);
+    return dir;
+}
+
+/**
+ * A tree with the real audit-deps.js and NO dependencies: the provenance lane's
+ * "zero post-baseline deps" shape. The live checkout is not that shape (T1265
+ * added a dev dependency), and a pin that means "no registry call" must own the
+ * tree it measures rather than assume the checkout has not grown.
+ */
+let ZERO_DEP_TREE = null;
+function zeroDepTree() {
+    if (ZERO_DEP_TREE) return ZERO_DEP_TREE;
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-dep-zero-'));
+    fs.mkdirSync(path.join(dir, 'scripts'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'scripts', 'audit-deps.js'), SRC);
+    fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'fixture', version: '1.0.0', dependencies: {} }, null, 2) + '\n');
+    fs.writeFileSync(path.join(dir, 'package-lock.json'), JSON.stringify({
+        lockfileVersion: 3, packages: { '': { name: 'fixture', version: '1.0.0' } },
+    }, null, 2) + '\n');
+    ZERO_DEP_TREE = dir;
     return dir;
 }
 
@@ -1088,21 +1109,21 @@ async function main() {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-dep-tuf-cli-'));
         const stateFile = path.join(dir, 'tuf-state.json');
         const env = tufUpdateEnv(UPDATE_TUF_ROOT_PATH, { VANT_DEPSTRUCT_REGISTRY: dead, VANT_DEPSTRUCT_TUF_STATE: stateFile });
-        const pass = await runAsync(ROOT, ['--provenance-check', '--json'], env);
+        const pass = await runAsync(zeroDepTree(), ['--provenance-check', '--json'], env);
         assert.strictEqual(pass.status, 0, pass.text);
         assert.match(pass.json._census.legend, /TUF root metadata threshold verified \+ local TUF timestamp\/snapshot\/targets metadata \+ hash\/length chain verified/);
         assert.match(pass.json._census.legend, /remote TUF network fetch/);
         const state1 = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
         assert.strictEqual(state1.schema, depstruct.TUF_STATE_SCHEMA);
         assert.deepStrictEqual(state1.versions, { root: 1, timestamp: 1, snapshot: 1, targets: 1 });
-        const human = await runAsync(ROOT, ['--provenance-check'], env);
+        const human = await runAsync(zeroDepTree(), ['--provenance-check'], env);
         assert.strictEqual(human.status, 0, human.text);
         assert.match(human.text, /local TUF timestamp\/snapshot\/targets metadata \+ hash\/length chain verified \+ persisted TUF version state floor enforced/);
 
         // Idempotent equal-version rerun leaves the state file unchanged (no rewrite).
         await new Promise((resolve) => setTimeout(resolve, 25));
         const before = fs.readFileSync(stateFile, 'utf8');
-        const rerun = await runAsync(ROOT, ['--provenance-check', '--json'], env);
+        const rerun = await runAsync(zeroDepTree(), ['--provenance-check', '--json'], env);
         assert.strictEqual(rerun.status, 0, rerun.text);
         assert.strictEqual(fs.readFileSync(stateFile, 'utf8'), before);
 
@@ -1110,7 +1131,7 @@ async function main() {
         const floorFile = path.join(dir, 'floor.json');
         fs.writeFileSync(floorFile, JSON.stringify({ schema: depstruct.TUF_STATE_SCHEMA, versions: { root: 1, timestamp: 2, snapshot: 1, targets: 1 } }));
         const floorEnv = { ...env, VANT_DEPSTRUCT_TUF_STATE: floorFile };
-        const rollback = await runAsync(ROOT, ['--provenance-check', '--json'], floorEnv);
+        const rollback = await runAsync(zeroDepTree(), ['--provenance-check', '--json'], floorEnv);
         assert.strictEqual(rollback.status, 1, rollback.text);
         assert.ok(rollback.json.findings.some((f) => f.id === 'provenance:tuf-rollback' && /timestamp v1 is below persisted state floor v2/.test(f.message)), rollback.text);
         assert.deepStrictEqual(JSON.parse(fs.readFileSync(floorFile, 'utf8')).versions, { root: 1, timestamp: 2, snapshot: 1, targets: 1 });
@@ -1118,11 +1139,11 @@ async function main() {
         // Root-only pin still enforces/updates the persisted root floor and keeps other roles.
         const rootFloorFile = path.join(dir, 'root-floor.json');
         fs.writeFileSync(rootFloorFile, JSON.stringify({ schema: depstruct.TUF_STATE_SCHEMA, versions: { root: 1, snapshot: 5 } }));
-        const rootOnly = await runAsync(ROOT, ['--provenance-check', '--json'], { VANT_DEPSTRUCT_REGISTRY: dead, VANT_DEPSTRUCT_TUF_ROOT: UPDATE_TUF_ROOT_PATH, VANT_DEPSTRUCT_TUF_STATE: rootFloorFile });
+        const rootOnly = await runAsync(zeroDepTree(), ['--provenance-check', '--json'], { VANT_DEPSTRUCT_REGISTRY: dead, VANT_DEPSTRUCT_TUF_ROOT: UPDATE_TUF_ROOT_PATH, VANT_DEPSTRUCT_TUF_STATE: rootFloorFile });
         assert.strictEqual(rootOnly.status, 0, rootOnly.text);
         assert.deepStrictEqual(JSON.parse(fs.readFileSync(rootFloorFile, 'utf8')).versions, { root: 1, snapshot: 5 });
         fs.writeFileSync(rootFloorFile, JSON.stringify({ schema: depstruct.TUF_STATE_SCHEMA, versions: { root: 2 } }));
-        const rootRollback = await runAsync(ROOT, ['--provenance-check', '--json'], { VANT_DEPSTRUCT_REGISTRY: dead, VANT_DEPSTRUCT_TUF_ROOT: UPDATE_TUF_ROOT_PATH, VANT_DEPSTRUCT_TUF_STATE: rootFloorFile });
+        const rootRollback = await runAsync(zeroDepTree(), ['--provenance-check', '--json'], { VANT_DEPSTRUCT_REGISTRY: dead, VANT_DEPSTRUCT_TUF_ROOT: UPDATE_TUF_ROOT_PATH, VANT_DEPSTRUCT_TUF_STATE: rootFloorFile });
         assert.strictEqual(rootRollback.status, 1, rootRollback.text);
         assert.ok(rootRollback.json.findings.some((f) => f.id === 'provenance:tuf-rollback' && /root v1 is below persisted state floor v2/.test(f.message)), rootRollback.text);
 
@@ -1136,7 +1157,7 @@ async function main() {
             VANT_DEPSTRUCT_TUF_TIMESTAMP: writeTempTufFile('timestamp.json', badSig),
             VANT_DEPSTRUCT_TUF_STATE: tamperedState,
         });
-        const tampered = await runAsync(ROOT, ['--provenance-check', '--json'], tamperedEnv);
+        const tampered = await runAsync(zeroDepTree(), ['--provenance-check', '--json'], tamperedEnv);
         assert.strictEqual(tampered.status, 1, tampered.text);
         assert.ok(tampered.json.findings.some((f) => f.id === 'provenance:tuf-timestamp' && /signature threshold not met/.test(f.message)), tampered.text);
         assert.strictEqual(fs.existsSync(tamperedState), false);
@@ -1148,7 +1169,7 @@ async function main() {
             VANT_DEPSTRUCT_TUF_SNAPSHOT: writeTempTufFile('snapshot.json', fs.readFileSync(TUF_SNAPSHOT_PATH, 'utf8') + ' '),
             VANT_DEPSTRUCT_TUF_STATE: chainState,
         });
-        const chain = await runAsync(ROOT, ['--provenance-check', '--json'], chainEnv);
+        const chain = await runAsync(zeroDepTree(), ['--provenance-check', '--json'], chainEnv);
         assert.strictEqual(chain.status, 1, chain.text);
         assert.ok(chain.json.findings.some((f) => f.id === 'provenance:tuf-chain' && /length binding refused/.test(f.message)), chain.text);
         assert.ok(chain.json.findings.some((f) => f.id === 'provenance:tuf-chain' && /hash binding refused/.test(f.message)), chain.text);
@@ -1160,12 +1181,12 @@ async function main() {
             VANT_DEPSTRUCT_TUF_SNAPSHOT: writeTempTufFile('snapshot-v2.json', snapVersionObj),
             VANT_DEPSTRUCT_TUF_STATE: path.join(dir, 'no-state-version.json'),
         });
-        const version = await runAsync(ROOT, ['--provenance-check', '--json'], versionEnv);
+        const version = await runAsync(zeroDepTree(), ['--provenance-check', '--json'], versionEnv);
         assert.strictEqual(version.status, 1, version.text);
         assert.ok(version.json.findings.some((f) => f.id === 'provenance:tuf-chain' && /version binding refused/.test(f.message)), version.text);
 
         // Expired metadata fails with per-role findings.
-        const expired = await runAsync(ROOT, ['--provenance-check', '--json', '--now', '2036-01-01'], env);
+        const expired = await runAsync(zeroDepTree(), ['--provenance-check', '--json', '--now', '2036-01-01'], env);
         assert.strictEqual(expired.status, 1, expired.text);
         for (const role of ['root', 'timestamp', 'snapshot', 'targets']) {
             assert.ok(expired.json.findings.some((f) => f.id === `provenance:tuf-${role}` && /expired/.test(f.message)), role + ': ' + expired.text);
@@ -1181,7 +1202,7 @@ async function main() {
             { VANT_DEPSTRUCT_REGISTRY: dead, VANT_DEPSTRUCT_TUF_STATE: path.join(dir, 'alone.json') },
             { ...tufUpdateEnv(UPDATE_TUF_ROOT_PATH), VANT_DEPSTRUCT_REGISTRY: dead, VANT_DEPSTRUCT_TUF_STATE: '' },
         ]) {
-            const bad = await runAsync(ROOT, ['--provenance-check', '--json'], badEnv);
+            const bad = await runAsync(zeroDepTree(), ['--provenance-check', '--json'], badEnv);
             assert.strictEqual(bad.status, 2, bad.text);
             assert.match(bad.text, /tool fault, not a clean bill/);
         }
@@ -1219,14 +1240,20 @@ async function main() {
         assert.ok(parsed.findings.some((f) => f.id === 'admission:review'));
     });
 
-    pin('A3 the live tree passes the census and --require-new with 0 new deps', () => {
+    pin('A3 the live tree passes the census and admits every post-baseline dep', () => {
+        // The declared count is READ, not frozen: a dependency added after this
+        // pin was written must not turn a healthy tree red (T1265 did exactly
+        // that to the old `counts.deps === 17`). What the pin grades is that the
+        // census agrees with package.json and admits what it finds.
+        const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+        const declared = Object.keys({ ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}) }).length;
         const census = runLive(['--json']);
         assert.strictEqual(census.status, 0, census.text);
         assert.strictEqual(census.json.counts.fail, 0);
-        assert.strictEqual(census.json.counts.deps, 17);
+        assert.strictEqual(census.json.counts.deps, declared);
         const admission = runLive(['--require-new', '--manifest', 'package.json']);
         assert.strictEqual(admission.status, 0, admission.text);
-        assert.match(admission.text, /new deps: 0/);
+        assert.match(admission.text, /baseline 17 unchanged/);
         const badNow = runLive(['--now', 'not-a-date']);
         assert.strictEqual(badNow.status, 2);
         assert.match(badNow.text, /--now is not a readable/);
@@ -1366,11 +1393,11 @@ async function main() {
     });
 
     await pinAsync('V4 zero post-baseline deps exits 0 with no registry call', async () => {
-        const r = await runAsync(ROOT, ['--provenance-check', '--json'], { VANT_DEPSTRUCT_REGISTRY: 'http://127.0.0.1:1' });
+        const r = await runAsync(zeroDepTree(), ['--provenance-check', '--json'], { VANT_DEPSTRUCT_REGISTRY: 'http://127.0.0.1:1' });
         assert.strictEqual(r.status, 0, r.text);
         assert.strictEqual(r.json.counts.checked, 0);
         assert.deepStrictEqual(r.json.findings, []);
-        const human = await runAsync(ROOT, ['--provenance-check'], { VANT_DEPSTRUCT_REGISTRY: 'http://127.0.0.1:1' });
+        const human = await runAsync(zeroDepTree(), ['--provenance-check'], { VANT_DEPSTRUCT_REGISTRY: 'http://127.0.0.1:1' });
         assert.strictEqual(human.status, 0, human.text);
         assert.match(human.text, /no registry call was needed/);
     });
@@ -1430,9 +1457,9 @@ async function main() {
         const absent = await runAsync(dir, ['--provenance-check', '--json'], { VANT_DEPSTRUCT_TRUST_ROOT: missing });
         assert.strictEqual(absent.status, 2, absent.text);
         assert.match(absent.text, /not readable/);
-        const zeroDepsBad = await runAsync(ROOT, ['--provenance-check', '--json'], { VANT_DEPSTRUCT_TRUST_ROOT: malformed, VANT_DEPSTRUCT_REGISTRY: 'http://127.0.0.1:1' });
+        const zeroDepsBad = await runAsync(zeroDepTree(), ['--provenance-check', '--json'], { VANT_DEPSTRUCT_TRUST_ROOT: malformed, VANT_DEPSTRUCT_REGISTRY: 'http://127.0.0.1:1' });
         assert.strictEqual(zeroDepsBad.status, 2, zeroDepsBad.text);
-        const zeroDepsGood = await runAsync(ROOT, ['--provenance-check', '--json'], { VANT_DEPSTRUCT_TRUST_ROOT: TRUST_ROOT_FIXTURE_PATH, VANT_DEPSTRUCT_REGISTRY: 'http://127.0.0.1:1' });
+        const zeroDepsGood = await runAsync(zeroDepTree(), ['--provenance-check', '--json'], { VANT_DEPSTRUCT_TRUST_ROOT: TRUST_ROOT_FIXTURE_PATH, VANT_DEPSTRUCT_REGISTRY: 'http://127.0.0.1:1' });
         assert.strictEqual(zeroDepsGood.status, 0, zeroDepsGood.text);
         assert.strictEqual(zeroDepsGood.json.counts.checked, 0);
     });
@@ -1594,31 +1621,31 @@ async function main() {
     await pinAsync('V9 pinned TUF root metadata verifies threshold/rollover, labels residual and fails closed', async () => {
         const dead = 'http://127.0.0.1:1';
         const tufEnv = { VANT_DEPSTRUCT_REGISTRY: dead, VANT_DEPSTRUCT_TUF_ROOT: TUF_ROOT_FIXTURE_PATH };
-        const pass = await runAsync(ROOT, ['--provenance-check', '--json'], tufEnv);
+        const pass = await runAsync(zeroDepTree(), ['--provenance-check', '--json'], tufEnv);
         assert.strictEqual(pass.status, 0, pass.text);
         assert.match(pass.json._census.legend, /TUF root metadata threshold verified/);
         assert.match(pass.json._census.legend, /remote TUF update metadata, persisted rollback state and publisher-signed provenance not verified/);
         assert.doesNotMatch(pass.json._census.legend, /TUF update framework not verified/);
-        const human = await runAsync(ROOT, ['--provenance-check'], tufEnv);
+        const human = await runAsync(zeroDepTree(), ['--provenance-check'], tufEnv);
         assert.strictEqual(human.status, 0, human.text);
         assert.match(human.text, /TUF root metadata threshold verified/);
 
-        const roll = await runAsync(ROOT, ['--provenance-check', '--json'], { VANT_DEPSTRUCT_REGISTRY: dead, VANT_DEPSTRUCT_TUF_ROOT: NEXT_TUF_ROOT_PATH, VANT_DEPSTRUCT_TUF_ROOT_PREVIOUS: TUF_ROOT_FIXTURE_PATH });
+        const roll = await runAsync(zeroDepTree(), ['--provenance-check', '--json'], { VANT_DEPSTRUCT_REGISTRY: dead, VANT_DEPSTRUCT_TUF_ROOT: NEXT_TUF_ROOT_PATH, VANT_DEPSTRUCT_TUF_ROOT_PREVIOUS: TUF_ROOT_FIXTURE_PATH });
         assert.strictEqual(roll.status, 0, roll.text);
         assert.match(roll.json._census.legend, /TUF root metadata threshold \+ explicit current\/previous rollover verified/);
         assert.match(roll.json._census.legend, /remote TUF update metadata/);
 
         // Expiry is a verification failure (exit 1), printed in both modes.
-        const expired = await runAsync(ROOT, ['--provenance-check', '--json', '--now', '2036-01-01'], tufEnv);
+        const expired = await runAsync(zeroDepTree(), ['--provenance-check', '--json', '--now', '2036-01-01'], tufEnv);
         assert.strictEqual(expired.status, 1, expired.text);
         assert.ok(expired.json.findings.some((f) => f.id === 'provenance:tuf-root' && /expired/.test(f.message)), expired.text);
-        const expiredHuman = await runAsync(ROOT, ['--provenance-check', '--now', '2036-01-01'], tufEnv);
+        const expiredHuman = await runAsync(zeroDepTree(), ['--provenance-check', '--now', '2036-01-01'], tufEnv);
         assert.strictEqual(expiredHuman.status, 1, expiredHuman.text);
         assert.match(expiredHuman.text, /provenance:tuf-root: TUF root v1 expired/);
         assert.match(expiredHuman.text, /DEP PROVENANCE FAILED/);
 
         // Rollback (equal version) is a verification failure (exit 1).
-        const rollback = await runAsync(ROOT, ['--provenance-check', '--json'], {
+        const rollback = await runAsync(zeroDepTree(), ['--provenance-check', '--json'], {
             VANT_DEPSTRUCT_REGISTRY: dead, VANT_DEPSTRUCT_TUF_ROOT: NEXT_TUF_ROOT_PATH, VANT_DEPSTRUCT_TUF_ROOT_PREVIOUS: NEXT_TUF_ROOT_PATH,
         });
         assert.strictEqual(rollback.status, 1, rollback.text);
@@ -1632,7 +1659,7 @@ async function main() {
             { VANT_DEPSTRUCT_TUF_ROOT_PREVIOUS: TUF_ROOT_FIXTURE_PATH },
             { VANT_DEPSTRUCT_TUF_ROOT: TUF_ROOT_FIXTURE_PATH, VANT_DEPSTRUCT_TUF_ROOT_PREVIOUS: '' },
         ]) {
-            const r = await runAsync(ROOT, ['--provenance-check', '--json'], { VANT_DEPSTRUCT_REGISTRY: dead, ...badEnv });
+            const r = await runAsync(zeroDepTree(), ['--provenance-check', '--json'], { VANT_DEPSTRUCT_REGISTRY: dead, ...badEnv });
             assert.strictEqual(r.status, 2, r.text);
             assert.match(r.text, /tool fault, not a clean bill/);
         }
