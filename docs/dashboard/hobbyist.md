@@ -83,10 +83,10 @@ An operator seat has a fixed allowlist. It covers dashboard lanes such as guest 
 
 ## Keep health green after guest commands
 
-On a fresh encrypted install, `vant guest issue` and `vant guest seat` write `.guests.json` and `operator-seats.json` inside the active brain. Those files land in plaintext, and the brain-anchor integrity check sees the new files. `vant health`, `vant doctor`, and `vant start` can then report `brain-integrity` or `brain-at-rest` failures until you seal and re-anchor:
+On a fresh encrypted install, `vant guest issue` and `vant guest seat` write `.guests.json` and `operator-seats.json` inside the active brain. The files are sealed at rest, and the brain-anchor integrity check sees the new files. `vant health`, `vant doctor`, and `vant start` can then report `brain-integrity` failures (or `brain-at-rest` on a plaintext install) until you seal and re-anchor:
 
 ```bash
-vant init --encrypt-existing                          # seal new plaintext brain files
+vant init --encrypt-existing                          # seal any plaintext brain files
 vant horcrux anchor "brain changed after guest setup" # refresh the brain anchor
 ```
 
