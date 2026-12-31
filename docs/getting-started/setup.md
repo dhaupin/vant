@@ -34,13 +34,7 @@ Open the dashboard and follow its `/onboarding` page to connect a pod:
 2. Add a guest seat. Create one with `vant guest issue --name dashboard` and paste the `vguest_` token. Admins can bind a short-lived operator seat in `/settings` with `vant guest seat --name dashboard`.
 3. Open the live board.
 
-The onboarding page works signed out too. You can paste a tab-only guest token before you sign in, or sign in from the home page to save the seat on the server.
-
-If another device shows a pairing code, redeem it on `/pairing`; that returns the guest token and links the profile encryption key in one step. `/status` checks the site connection, pod health, and pod actions.
-
-The account menu in the top bar shows your role, your pod seat, and links to Settings and Connect. Use **Sign out** to end the account session, or **Forget tab token** to remove a token that lives in this tab only. On the live board, the first connected visit opens a short tour of the stream status, **Pod today** cards, event filters, and event rows. Use **Tour** in the board header, **Replay the live board tour** in Settings, or open `/?tour=1` to run it again.
-
-**Pod today** appears for every connected seat. A guest seat sees only cards that are read-class for that seat. A card that needs an operator seat says so and does not call the pod. Use **Pause** on the live board to hold the list while you read, then **Resume** to catch up with the count of new events. While paused, the browser tab title shows the unread count. Search by text, pick a status, or choose an event type to narrow the list. Those choices stay in the page link as `?event=<family>`, `?status=<value>`, and `?q=<text>`. **Copy link** copies that view link. **Save view** keeps the filter set for this property and seat in the browser. Open **Details** on a row to read the full event in a side drawer, and **Pin** to keep an event at the top. If the stream stops, use **Reconnect**. The Audit page also lets admins search the app inbox and lets ledgers be searched, filtered, saved, and exported as CSV or JSON. Settings has **Reset remembered view** to clear the remembered category and page for the active pod.
+The onboarding page works signed out too. If another device shows a pairing code, redeem it on `/pairing`. `/status` checks the site connection, pod health, and pod actions. The [Dashboard guide](/vant/dashboard/) covers the account menu, seats, live board filters, tours, saved views, and audit exports; the [connect](/vant/dashboard/runbook-connect) and [auth](/vant/dashboard/runbook-auth) runbooks cover the errors.
 
 ## Upgrading an old (single-brain) install
 

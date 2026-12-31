@@ -37,7 +37,7 @@ A free GitHub account works when you enable sync; non-GitHub remotes and S3-comp
 
 ### Is my brain private?
 
-Only if you keep it private. Files under `models/private/<brain>/` stay local and are gitignored by design; files under `models/public/<brain>/` sync to the repository you choose. If that repository is public, the public brain is public. Vant has no hosted service.
+Only if you keep it private. Files under `models/private/<brain>/` stay local and are gitignored by design; fresh installs seal written files at rest with the key in `.env`. Files under `models/public/<brain>/` sync to the repository you choose. If that repository is public, the public brain is public. Vant has no hosted service.
 
 ### Does Vant cost money?
 
@@ -54,7 +54,7 @@ How memory persists across sessions.
 ```text
 Session 1 ends:
 - Save brain files
-- Commit to GitHub
+- Commit public brain files to GitHub
 - Push to remote
 
 Session 2 starts:
@@ -75,7 +75,7 @@ Yes! Use the [Multi-Agent System](/vant/multi-agent/agents#coordination-in-code)
 
 ### Can I export my brain?
 
-Yes. `git clone` your brain repo for the public layer; copy `models/private/<brain>/` directly for private files (they are gitignored by default), or use a backup or Horcrux image. Brain files can be markdown, JSON, YAML, INI, or text.
+Yes. `git clone` your brain repo for the public layer. For private files, copy `models/private/<brain>/` together with the key from `.env`, or use a backup or Horcrux image. Brain files can be markdown, JSON, YAML, INI, or text.
 
 ---
 

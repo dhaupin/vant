@@ -109,8 +109,15 @@ if (process.argv.includes('--commit')) {
   // (pass 246, issue #200) argv-routed git: the version string rides as
   // data — the interpolated `git commit -m "…v${version}"` shell string
   // was the same pattern the sync.js PoC exploited.
-  execFileSync('git', ['add', '-A'], { stdio: 'pipe', cwd: path.join(__dirname, '..') });
-  execFileSync('git', ['commit', '-m', `docs: build v${version}`], { stdio: 'pipe', cwd: path.join(__dirname, '..') });
+  try {
+    execFileSync('git', ['add', '-A'], { stdio: 'pipe', cwd: path.join(__dirname, '..') });
+    execFileSync('git', ['commit', '-m', `docs: build v${version}`], { stdio: 'pipe', cwd: path.join(__dirname, '..') });
+  } catch (e) {
+    const detail = String((e && (e.stderr || e.message)) || e).trim().split('\n')[0].slice(0, 300);
+    console.error('vant docs-build: git commit failed: ' + detail);
+    console.error('Run this command from a Vant git checkout with a clean, writable index.');
+    process.exit(1);
+  }
   console.log('Committed. Push to publish.');
 }
 

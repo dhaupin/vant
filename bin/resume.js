@@ -27,7 +27,7 @@ function usageError(message) {
 }
 
 if (args.includes('-h') || args.includes('--help') || args[0] === 'help') {
-    console.log(`vant resume [--check] [--json] [--brain <name>]
+    console.log(`${USAGE}
 
   The resume contract: what a resuming agent reads first, in order, and what it
   must re-derive rather than trust.

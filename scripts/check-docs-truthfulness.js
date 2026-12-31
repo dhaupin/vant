@@ -58,13 +58,20 @@ function vantCommands() {
     const names = new Set();
     // COMMANDS maps like: `name: 'bin/foo.js',` - keep loose. Values may be
     // 'foo.js' (relative), 'bin/foo.js', null (inline handler), or comment-suffixed.
-    const re = /([a-z][a-z0-9-]*)\s*:\s*(?:'[^']*'|null)\s*,?/g;
+    const re = /(['"]?)([a-z][a-z0-9-]*)\1\s*:\s*(?:'[^']*'|null)\s*,?/g;
     let m;
     while ((m = re.exec(src)) !== null) {
         // Only take keys that appear inside the COMMANDS object slice (first
         // ~250 lines), otherwise random object keys in handlers drip in.
         if (m.index > 12000) break;
-        names.add(m[1]);
+        names.add(m[2]);
+    }
+    // Inline commands handled by the dispatcher without a COMMANDS entry
+    // (learn, remember, address, locate, headless).
+    const inline = src.match(/const\s+_inlineCommands\s*=\s*new Set\(\[([^\]]*)\]\)/);
+    if (inline) {
+        const inlineRe = /['"]([a-z][a-z0-9-]*)['"]/g;
+        while ((m = inlineRe.exec(inline[1])) !== null) names.add(m[1]);
     }
     // Dispatcher built-ins seen in help/routing code ("case 'xxx'" anywhere)
     const caseRe = /case\s+'([a-z][a-z0-9-]*)'\s*:/g;

@@ -31,7 +31,7 @@ Install once with `npm install -g vant-os`, or see [Install](/vant/getting-start
 vant memory learn todos/login-page "ship the login page, then the settings page"
 ```
 
-That's it. The note is in your project's brain on disk as a markdown document; `vant memory query` reads it back. Fresh installs seal written files at rest with the key in `.env`.
+That's it. The note lands in your project's brain on disk as a markdown document; `vant memory query` reads it back. After `vant init`, written files are sealed at rest with the key in `.env`; without init these commands write plaintext files. `vant memory query` reads either kind.
 
 ## Five minutes: notes that stick
 
@@ -56,10 +56,10 @@ vant memory state session-id abc123
 vant memory recall session-id
 ```
 
-Read everything the brain holds (`vant onboard files` lists the files under `models/private/<brain>/`; fresh installs seal written files at rest and need the key from `.env`, while legacy plaintext files can still be opened with `cat`):
+Read everything the brain holds (`vant onboard files` lists the files under `models/private/<brain>/`; after `vant init` the files are sealed at rest and need the key from `.env`, while plaintext files from a zero-config or legacy install can still be opened with `cat`):
 
 ```bash
-vant memory list            # engine stats (semantic/state/counters)
+vant memory list            # engine stats (semantic, state, and learn counts)
 vant onboard files          # the actual brain files, by category
 ```
 

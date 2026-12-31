@@ -47,19 +47,28 @@ Short-lived advisory lockfile serializing one whole-snapshot write across proces
 | Export | Signature | Returns |
 |--------|-----------|---------|
 | `acquire` | `(lockPath, { staleMs?, waitMs?, graceMs? }?)` | `{ ok, reason }`, reason in `acquired \| held \| unavailable` |
+| `acquireShared` | `(lockPath, { staleMs?, waitMs?, graceMs? }?)` | `{ ok, reason, readerPath? }`, reason in `acquired \| held \| unavailable`; `readerPath` is the marker to release |
 | `release` | `(lockPath)` | void; only unlinks when the file's pid is this process |
-| `withLock` | `(lockPath, fn, { failMode?, staleMs?, waitMs?, graceMs? }?)` | Promise; body result, or `{ ok: false, reason, aborted: true }` in fail-closed mode |
+| `releaseShared` | `(readerPath)` | void; best effort, never throws |
+| `withLock` | `(lockPath, fn, { failMode?, staleMs?, waitMs?, graceMs?, sharedAware? }?)` | Promise; body result, or `{ ok: false, reason, aborted: true }` in fail-closed mode; `sharedAware` waits for reader markers to drain |
+| `withSharedLock` | `(lockPath, fn, { failMode?, staleMs?, waitMs?, graceMs? }?)` | Promise; body result, or `{ ok: false, reason, aborted: true }` in fail-closed mode; refreshes its reader marker while the body runs |
 | `withLockSync` | `(lockPath, fn, { failMode?, staleMs?, waitMs?, graceMs? }?)` | fn's return value, or `{ ok: false, reason, aborted: true }` in fail-closed mode; sync `fn` required (pass 115) |
 | `mutex` | `()` | `{ run(fn): Promise, pending: number }` in-process chain |
 | `stats` | `()` | observability counters for THIS process (pass 117): `acquires, held, unavailable, takeovers, releases, bodiesRun, bodyErrors, aborted, holdMsTotal, holdMsMax, heldNow` |
+| `files` | `()` | `{ dir, entries: [{ name, id, path, st }] }` for this brain's lockfiles (a scanner's seam) |
 | `pathFor` | `(kind, id?, { brain }?)` | `models/private/<brain>/.locks/<kind>[__<id>].lock` |
 | `pathForGlobal` | `(kind, id?)` | `models/.locks-global/<kind>[__<id>].lock` |
+| `pathBeside` | `(dir, name)` | `<dir>/<name>.lock` for a caller-owned directory (WAL journal, checkpoint log) |
+| `LOCK_DIR` | `.locks` | the per-brain mutex directory name |
+| `EMPTY_CORRUPT_MS` | `1000` | a zero-byte lockfile older than this is treated as ownerless and recoverable |
 | `DEFAULT_STALE_MS` | `5000` | the stale window; takeover needs an mtime older than `staleMs + graceMs` |
 | `DEFAULT_GRACE_MS` | `2000` | extra age a stale-looking lockfile must reach before takeover; `graceMs: 0` restores instant takeover |
 | `DEFAULT_WAIT_MS` | `500` | bounded wait before reporting `held` |
 
 Notes:
 
+- Shared locks write a reader marker at `<lockPath>.reader-<pid>-<ts>-<rand>` and succeed only while no exclusive lockfile exists. Several readers can hold it at once. An exclusive `withLock` with `sharedAware: true` waits for reader markers to drain before its body runs. `withSharedLock` heartbeats its marker while the body runs, and a marker older than `staleMs + graceMs` (at least 1s) is treated as stale. Shared acquire and release count in `stats()` (`acquires`, `releases`, `bodiesRun`, `aborted`, hold times); `heldNow` counts exclusive lockfiles this process holds.
+- `acquire()` pre-checks an existing lockfile before creating one: a live holder is answered with a poll sleep, not a temp lockfile create and fsync.
 - `withLock` ALWAYS returns a Promise. A synchronous `fn` runs and is released synchronously; an async `fn` is released on settle (the exit hook also covers process death between them).
 - `withLockSync` (pass 115) is the sync twin: the outcome comes back as a plain value instead of a Promise, so callers that must stay synchronous read the fail-closed refusal directly instead of through a wrapper that can hide it. A thrown `fn` error is re-thrown after release; use `withLock` for async bodies.
 - `failMode: 'closed'` (default) never runs `fn` without the lock. `failMode: 'open'` runs `fn(result)` anyway and passes the return through.
@@ -74,7 +83,7 @@ Drives the **lease** (`lib/brain-lock.js`). The token from `acquire` is saved to
 
 | Command | Description |
 |---------|-------------|
-| `vant lock acquire [agentId]` | Acquire the lease; prints and saves the token (identity: `VANT_AGENT_ID`, `--agent <id>`, or `agent-<pid>`) |
+| `vant lock acquire [--agent <id>]` | Acquire the lease; prints and saves the token (identity: `--agent <id>`, `VANT_AGENT_ID`, or `agent-<pid>`; a positional argument is refused) |
 | `vant lock release [token]` | Token-verified release; exits non-zero and keeps the token file when denied |
 | `vant lock status` | Current brain + whole-stack lease status |
 | `vant lock force` | Force release (admin): deletes the lock file unconditionally |

@@ -97,6 +97,14 @@ The addressing scheme itself is documented in [Geometry](/vant/memory/geometry).
 
 Store operations run through the sandbox capability gate. A denied session gets coded refusals instead of silent failures, and every write is atomic: a crash mid-write never leaves a torn document.
 
+## Write failures and corrupt stores
+
+A failed save does not hide the failure. A semantic remember or state write answers with `persisted: false` and the failure detail, and the old store file stays intact. A retry merges both rows. `vant remember --json` exits 1 on a failed state write and prints the error with its `What to do:` hint.
+
+If `memory/experiences.md` cannot be parsed, `vant health` reports `memory-integrity` as `fail` and names the repair. `vant health --sweep` moves the bad bytes to `experiences.md.corrupt-<ts>`, and the next remember starts a clean store. A direct write also keeps the corrupt bytes as evidence before it rebuilds the file. See [Health](/vant/operations/health).
+
+Successful `memory_state` and `memory_remember` audit receipts are batched per process: `audit.batch()` flushes them every 5 seconds, at 128 rows, or when the process exits. They stay in chain order. A refused write is logged at once. See [Audit](/vant/advanced/audit).
+
 ## Related
 
 - [The Brain](/vant/memory/brain) - the markdown files this store backs

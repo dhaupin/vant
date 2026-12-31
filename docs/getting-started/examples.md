@@ -13,7 +13,7 @@ nav_order: 17
 
 ## Working examples
 
-The snippets below run against the real library APIs. No community showcase is listed yet; share yours in [GitHub Issues](https://github.com/dhaupin/vant/issues).
+The snippets below run against the real library APIs. A bare library process is deny-by-default for writes and does not load `.env`: grant capabilities in-process (see [Sudo](/vant/essential/sudo)) and export or load the `.env` keys on a sealed install before you run write examples. No community showcase is listed yet; share yours in [GitHub Issues](https://github.com/dhaupin/vant/issues).
 
 ## Use Cases
 

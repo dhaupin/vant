@@ -27,8 +27,9 @@ description: What `vant health` checks, the --json contract, strict mode, the ca
 | `install-lock` | Does an install-level lock exist over the models root, and who holds it? A stale or unreadable lock is a WARN. |
 | `debris` | Are there stranded `<file>.<uuid>` temps left by a crash? |
 | `migration` | Is the brain layout current, or is a migration pending? A corrupt marker or a newer layout is a fail. |
-| `state` | Has any module state write been refused in this process, and why (`locked`, `read-denied`, `disk-corrupt`, `merge-failed`, `write-failed`, `unavailable`, `capability-denied`, or a hydrate refusal)? A refusal protects the file, so this is a WARN, not a break, but it means that module's state is not being saved. |
+| `state` | Has any module state write been refused in this process, and why (`locked`, `read-denied`, `disk-corrupt`, `merge-failed`, `write-failed`, `unavailable`, `capability-denied`, or a hydrate refusal)? A refusal protects the file, so this is a WARN, not a break, but it means that module's state is not being saved. Health also deep-checks up to 2000 live state rows: a corrupt row is a fail with `vant health --sweep` as the repair, and an unreadable or encrypted row fails with the key or permission hint. |
 | `audit-ledger` | Is the audit ledger file readable JSON with an entries array, and is there evidence of a prior salvage? Unreadable or torn trails fail, and `.audit.json.corrupt-*` evidence warns. It does not recompute row digests or check truncation; `vant doctor --security` (`audit-chain`) and `audit.verify()` do. |
+| `memory-integrity` | Is the semantic memory store (`memory/experiences.md`) readable and valid JSON? A corrupt or unreadable store fails and names the repair. `vant health --sweep` moves the bad bytes to `experiences.md.corrupt-<ts>`; the next remember starts a clean store. Evidence left by a repair is a WARN. A large sealed store skips the deep parse. |
 | `audit-archives` | Are the archives under `models/audit-rotate/` inside the file and byte ceilings? See [Log Bounds](/vant/operations/logs). |
 | `escrow-budget` | Is the escrow ledger readable, and are its budget rows well-formed and within their limits? |
 | `chain-witness` | Did every settled MCP tool call in this process ride the security chain? |
@@ -39,7 +40,9 @@ description: What `vant health` checks, the --json contract, strict mode, the ca
 
 A refused state write protects the file, so health reports it as a `warn` and names the reason: `2 state write(s) refused - last: state/market.json (disk-corrupt)`. The reasons come from `lib/state-store.js`, which refuses rather than overwrite a file it could not read or parse. `clear()` is the deliberate way out of a torn one.
 
-The list is per process. A refusal is an event, not a fact about the disk, and recording it on disk would mean writing on a path that just refused to write. A fresh `vant health` therefore starts with none. The row becomes meaningful where the writes happen, such as a long-lived server whose `GET /health?deep=1` carries the same rows.
+The refusal list is per process. A refusal is an event, not a fact about the disk, and recording it on disk would mean writing on a path that just refused to write. A fresh `vant health` therefore starts with none. The row becomes meaningful where the writes happen, such as a long-lived server whose `GET /health?deep=1` carries the same rows.
+
+The same check deep-checks up to 2000 live state rows in `state/` on disk. A corrupt row is a `fail` with `vant health --sweep` as the repair. `--sweep` renames the bad row to `<row>.corrupt-<ts>` byte for byte. An unreadable or encrypted row is a `fail` that names the key or permission fix.
 
 ## Flags and exit codes
 
@@ -47,8 +50,8 @@ The list is per process. A refusal is an event, not a fact about the disk, and r
 |------|--------|
 | `--json` | Print one JSON object on stdout and nothing else |
 | `--strict` | Treat `warn` rows as fatal too, so only a fully green tree exits 0 |
-| `--sweep` | Remove age-guarded stranded write temps instead of only reporting them |
-| `-q`, `--quiet` | Accepted for compatibility; the report is already terse |
+| `--sweep` | Quarantine a corrupt memory store or state row (bytes kept as `.corrupt-<ts>`) and remove age-guarded stranded write temps |
+| `-q`, `--quiet` | Print only the verdict line |
 | `-h`, `--help` | Show usage |
 
 There are four check statuses: `ok`, `warn`, `unknown`, and `fail`. Ranking is `fail` over `unknown` over `warn` over `ok`.
@@ -120,11 +123,15 @@ When a legacy value is set and disagrees with the resolved brain, health prints 
 
 `GET /health?deep=1` returns the same verdicts as `vant health --json` through `lib/health-report.js`. It is auth-gated by the server's existing chain: when `authRequired` is on and no valid key arrives, the door answers `401` instead of a report. The deep path uses a short internal budget (3 seconds) and answers a failed verdict with `status: "fail"`, `exitCode: 1`, `error: "timeout"`, and `budgetMs` rather than hanging.
 
-## Sweeping debris
+## Repair with `--sweep`
+
+`vant health --sweep` is the repair path for crash and disk damage:
 
 ```bash
-vant health            # REPORT stranded write temps (it does not remove them)
-vant health --sweep    # REMOVE them (age-guarded; fresh temps are untouched)
+vant health            # REPORT damage; it does not change the store
+vant health --sweep    # quarantine corrupt state or memory bytes, remove old temps
 ```
 
-Without `--sweep`, `vant health` reports debris and leaves it. The human run can still write one thing: a first `.brain-anchor.jsonl` baseline when the tree has no failing check and no anchor yet. `--json` and the deep door never write.
+`--sweep` renames a corrupt semantic memory store to `experiences.md.corrupt-<ts>` and a corrupt live state row to `<row>.corrupt-<ts>`. The bytes stay on disk as evidence. `--sweep` also removes stranded write temps whose age passes the guard, so a fresh in-flight temp is untouched.
+
+Without `--sweep`, `vant health` reports debris and bad rows and changes neither. The human run can still write one thing: a first `.brain-anchor.jsonl` baseline when the tree has no failing check and no anchor yet. `--json` and the deep door never write.

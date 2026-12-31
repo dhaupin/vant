@@ -75,6 +75,13 @@ Usage:
         Recompute the hash chain over the actual bytes. Tamper or byte drift
         FAILS CLOSED (E_BUNDLE_TAMPERED), never a warning.
 
+Paths and password:
+  --out must be a relative path inside the current working tree. Absolute
+  paths, traversal and symlink escapes are refused (E_BUNDLE_OUT). Files are
+  written mode 0600 inside a 0700 directory. Without --password, the brain
+  secret is resolved from VANT_BRAIN_PASSWORD or a prompt; use --no-horcrux to
+  omit horcrux.svg and write no brain snapshot.
+
 What a bundle contains:
   manifest.json          registry export (point-in-time)
   citations.json         citation ledger

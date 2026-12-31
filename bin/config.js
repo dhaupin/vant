@@ -31,6 +31,13 @@ const key = rest[1];
 const value = rest[2];
 rejectUnknownFlags(args, ['-h', '--help', '--reveal'], CONFIG_USAGE, CONFIG_HINT);
 if (REVEAL && action !== 'get') refuseUsage('--reveal is only valid with get.', 'Usage: vant config get <key> [--reveal]', CONFIG_HINT);
+const _subHelp = args.includes('-h') || args.includes('--help') || key === 'help';
+if (_subHelp && (action === 'get' || action === 'set' || action === 'list')) {
+    console.log(action === 'get' ? 'Usage: vant config get <key> [--reveal]'
+        : action === 'set' ? 'Usage: vant config set <key> <value>'
+        : 'Usage: vant config list [env]');
+    process.exit(0);
+}
 
 /**
  * (vant#599) The ONLY path that prints a secret in plain text. It needs an

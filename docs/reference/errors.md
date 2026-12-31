@@ -124,17 +124,19 @@ The `errors.RETRY_AFTER_RULES` rule for every code the status table maps to `429
 
 ## Error Codes
 
-Common errors in plain words: what went wrong and what to do next. The generated [Status by Code](#status-by-code) tables list every code and its status class. For a code not listed here, run `vant error list` to see the codes the CLI knows, or `vant error explain <code>` for one of those codes; the raw log line with the same `correlationId` carries the detail. Retry only temporary errors such as timeouts, rate limits and lock waits: a validation or permission error repeats the same refusal until the input or grant changes.
+Every `CODES` error in plain words: what went wrong and what to do next. The generated [Status by Code](#status-by-code) tables list every code and its status class. Run `vant error list` to see the codes the CLI knows, or `vant error explain <code>` for one of them; the raw log line with the same `correlationId` carries the detail. Retry only temporary errors such as timeouts, rate limits and lock waits: a validation or permission error repeats the same refusal until the input or grant changes.
+
+Module-specific literal codes (for example `E_BACKUP_AT_INVALID` or `HORCRUX_MISMATCH`) appear in the generated Literal codes table by status class. A 4xx literal means fix the input or state named in the message. A 5xx literal means run `vant health` and keep the message.
 
 ### Configuration and requests
 
 | Code | What went wrong | What to do next |
 |------|-----------------|-----------------|
-| `CONFIG_MISSING` | A required setting is missing from `config.ini`, the brain config or the environment. | Run `vant init` to write defaults, or set the key with `vant config set <key> <value>`. |
+| `CONFIG_MISSING` | A required setting or provider configuration is missing. | Run `vant init` to write defaults, or set the value with `vant config set <key> <value>` or an environment variable. |
 | `CONFIG_INVALID` | A setting has a value the runtime cannot parse or accept. | Fix the value named in the error, then run `vant doctor`. |
 | `CONFIG_NOT_FOUND` | The config file or a named entry does not exist. | Run `vant init` on a fresh install, or check the name with `vant config list`. |
 | `FORMAT_INVALID` | The input is not in a format the command or tool accepts. | Check `vant help <verb>` for valid values and resend the input in the declared format. |
-| `INVALID_LEVEL` | A level name is not one of the accepted values. | Use an accepted level such as `debug`, `info`, `warn` or `error`, then rerun. |
+| `INVALID_LEVEL` | A trust level is not one of the accepted values. | Use `high`, `medium`, `low` or `none`; run `vant succession trust <level>`. |
 | `INVALID_PATH` | A path is empty, malformed or outside the allowed rules. | Pass a relative path inside the workspace; do not use `..` or absolute paths. |
 | `API_REQUEST_INVALID` | The request is missing a field or has a bad shape. | Compare the request with the command or tool schema and send only declared fields. |
 | `INPUT_VALIDATION_FAILED` | Input reached a validation check and was refused. | Fix the field named in the error and retry. |
@@ -147,13 +149,30 @@ Common errors in plain words: what went wrong and what to do next. The generated
 | `VAF_TOO_SHORT`, `VAF_TOO_LONG` | A value is shorter or longer than the limit. | Shorten or extend the named value to fit the documented bound, then retry. |
 | `VAF_ARRAY_TOO_LARGE` | A list has more items than the limit. | Split the list into smaller batches and retry. |
 | `VAF_OBJECT_TOO_DEEP` | The request object is nested deeper than the limit. | Flatten the object or send fewer nested levels. |
-| `VAF_PATH_BLOCKED`, `VAF_PATH_TRAVERSAL`, `SECURITY_PATH_TRAVERSAL`, `SECURITY_PATH_ESCAPE`, `SECURITY_ABSOLUTE_PATH`, `PATH_OUTSIDE_ALLOWED_DIRECTORY` | A path is blocked because it is absolute, uses traversal or leaves the allowed directory. | Use a relative path inside the allowed workspace and avoid `..`. |
+| `VAF_FILE_TYPE` | A file has a type the policy does not accept. | Use a supported file type, then retry. |
+| `VAF_PATH_BLOCKED`, `VAF_PATH_TRAVERSAL`, `SECURITY_PATH_TRAVERSAL`, `SECURITY_PATH_ESCAPE`, `SECURITY_ABSOLUTE_PATH`, `SECURITY_SYMLINK_ATTACK`, `PATH_OUTSIDE_ALLOWED_DIRECTORY` | A path is blocked because it is absolute, uses traversal, goes through a symbolic link or leaves the allowed directory. | Use a relative path inside the allowed workspace and avoid `..`. |
 | `SECURITY_DANGEROUS_FILENAME` | A filename contains characters or a shape the runtime refuses. | Rename it to a plain filename with letters, numbers, dots and hyphens. |
 | `E_HEADER_INVALID` | An HTTP header name or value carries invalid characters. | Fix the header name or value and resend the request. |
 | `E_TOOL_PAYLOAD_TOO_LARGE` | The tool request body is larger than the cap. | Send a smaller body or split the work into smaller calls. |
 | `E_TOOL_PAYLOAD_DUPLICATE_KEY`, `E_TOOL_PAYLOAD_INVALID` | The JSON body has a duplicate key or is not valid JSON. | Send valid JSON with each key written once. |
 | `E_TOOL_ARGUMENT_UNKNOWN` | The tool call includes an argument the tool does not declare. | Remove the argument names shown in the error and retry. |
 | `MCP_INPUT_INVALID` | A tool input does not match the tool's declared schema. | Read the tool schema, fix the missing or bad params, and call it again. |
+| `EMBED_PROVIDER_INVALID` | The embed provider setting is not valid. | Check the provider name and keys with `vant config list`, fix the value, then retry. |
+
+### Channels, plates and boosts
+
+| Code | What went wrong | What to do next |
+|------|-----------------|-----------------|
+| `E_CHANNEL_INPUT`, `E_CHANNEL_ROWS` | A channel registration has a bad field or row list. | Fix the named field or row, then retry. |
+| `E_CHANNEL_DUPLICATE` | A channel with this name already exists. | Use another name or update the existing channel, then retry. |
+| `E_CHANNEL_VISIBILITY` | The channel visibility value is not allowed. | Use a documented visibility value, then retry. |
+| `E_PLATE_INPUT`, `E_PLATE_TEMPLATE` | A plate registration has a bad field or template. | Fix the named field or template, then retry. |
+| `E_PLATE_DUPLICATE` | A plate with this name already exists. | Use another name or update the existing plate, then retry. |
+| `E_PLATE_UNKNOWN`, `E_PLATE_UNKNOWN_CHANNEL` | The named plate or channel does not exist. | Check the name; register the channel or use an existing one, then retry. |
+| `E_BOOST_INPUT`, `E_BOOST_WINDOW` | A boost request has a bad field or window. | Fix the named field or the start and end values, then retry. |
+| `E_BOOST_ID_CONFLICT` | A boost with this id already exists. | Use a new id, then retry. |
+| `E_BOOST_UNKNOWN_CHANNEL` | The boost names a channel that does not exist. | Use an existing channel, then retry. |
+| `E_BOOST_OVERLAP` | The boost overlaps another boost on the same channel. | Adjust the window, then retry. |
 
 ### GitHub and sync
 
@@ -169,6 +188,8 @@ Common errors in plain words: what went wrong and what to do next. The generated
 | `BRANCH_USE_PROVIDER` | This branch operation belongs to the provider branch workflow. | Use `vant branch` for brain branches or `vant git-branch` for repo branches; `vant help branch` lists the verbs. |
 | `BRANCH_NOT_FOUND` | The named branch does not exist. | List branches with `vant git-branch list` or `vant branch status`, then use an existing name. |
 | `BRANCH_TITLE_REQUIRED` | The branch command needs a title. | Pass the required title argument and rerun the command. |
+| `E_ADMIT_IN_PROGRESS` | An admission is already in progress for this member. | Wait for it to finish, then retry. |
+| `PROVIDER_CAPABILITY_MISSING` | A failover provider lacks a safety capability the primary held. | Choose a provider with the same capability, or ask the operator. |
 
 ### Brain, memory and storage
 
@@ -191,14 +212,27 @@ Common errors in plain words: what went wrong and what to do next. The generated
 | `STORAGE_TYPE_UNKNOWN` | The named storage type is not one the runtime knows. | Use a supported storage type; check the command or tool schema for valid names. |
 | `STORAGE_AUTOSYNC_DISABLED` | Automatic sync is off for this store. | Run `vant sync` by hand, or enable autosync with `vant config set storage.autoSync true` and retry. |
 | `STORAGE_ERROR` | A storage read or write failed. | Run `vant health`, check disk space and permissions on `models/`, then retry. |
-| `STORAGE_READ_DENIED`, `STORAGE_WRITE_DENIED`, `STORAGE_DELETE_DENIED` | The current caller or process lacks permission for this record or file. | Fix the file permission or use a caller with the needed capability, then retry. |
-| `E_INSTALL_LOCK_HELD` | Another process holds the lock for this install. | Wait for that process to finish, then retry; check `vant lock status`. |
+| `STORAGE_READ_DENIED`, `STORAGE_WRITE_DENIED`, `STORAGE_DELETE_DENIED`, `READ_PERMISSION_REQUIRED`, `WRITE_PERMISSION_REQUIRED` | The current caller or process lacks permission for this record or file. | Fix the file permission or use a caller with the needed capability, then retry. |
+| `E_INSTALL_LOCK_HELD` | Another process holds the lock for this install. | Wait for that process to finish, then retry; check `vant lock install`. |
 | `E_INSTALL_LOCK_UNAVAILABLE` | The install lock could not be created. | Check write permission on `models/` and retry once no other process is starting. |
 | `ENCRYPT_KEY_REQUIRED` | At-rest encryption is required but the key is missing. | Set `VANT_STORAGE_KEY` in `.env` or the environment, or restore the original key, then retry. |
 | `ENCRYPT_KEY_INVALID` | A key is missing, malformed or wrong for this strict policy. | Check the key variable named in the error; for a legacy audit head run `vant init --reanchor-audit-head --json`. |
 | `DECRYPT_FAIL`, `E_DECRYPT_FAILED` | Decryption failed because the key or password is wrong, or the bytes are damaged. | Recheck the key or password; restore the unmodified file from backup before retrying. |
 | `WAL_SEALED_NO_OPENER`, `WAL_SEALED_UNOPENABLE` | A sealed write-ahead log cannot be opened. | Check the storage key and run `vant health`; restore from backup if the key is lost. |
-| `E_ALG_UNKNOWN`, `E_ALG_UNAVAILABLE`, `E_ALG_REQUIRED`, `E_ALG_KID_MISMATCH`, `E_ALG_NO_KEY` | A signature or record algorithm is missing, unknown or does not match its key id. | Check the pinned key or `kid`, run `vant doctor --security`, and re-sign or enroll the right key. |
+| `E_ALG_UNKNOWN`, `E_ALG_UNAVAILABLE`, `E_ALG_REQUIRED`, `E_ALG_KID_MISMATCH`, `E_ALG_NO_KEY`, `E_ALG_DEPRECATED`, `E_ALG_DISABLED`, `E_ALG_KIND` | A signature or record algorithm is missing, unknown, disabled, deprecated or does not match its key. | Check the pinned key or `kid`, run `vant doctor --security`, and re-sign or enroll the right key. |
+
+### Encryption, entropy and keys
+
+| Code | What went wrong | What to do next |
+|------|-----------------|-----------------|
+| `ENCRYPT_NONCE_BUDGET` | The GCM nonce budget for a pinned salt is spent. | Rotate to a new salt, then retry. |
+| `ENCRYPT_NONCE_ROLLBACK`, `ENCRYPT_NONCE_REPLAY` | The nonce ledger detected a sequence rollback or a replayed nonce. | Restore the ledger from backup, check the writer, then retry with a fresh nonce. |
+| `ENCRYPT_NONCE_BUSY` | The nonce ledger is busy with another writer. | Wait for it to finish, then retry. |
+| `ENCRYPT_NONCE_LANE` | The nonce lane is not valid or not ordered. | Use a supported ordered lane, then retry. |
+| `ENCRYPT_NONCE_LEDGER_FULL`, `ENCRYPT_NONCE_TRACKING_FULL` | The nonce ledger row limit or the process key-tracking cap is reached. | Rotate the key, compact the ledger, or restart the process with fewer keys. |
+| `ENTROPY_INPUT_INVALID` | The entropy input is not valid. | Fix the input, then retry. |
+| `ENTROPY_NOT_VPATCH` | The input is not a vpatch record. | Use a vpatch record, then retry. |
+| `ENTROPY_TAMPERED` | The vpatch bytes do not match their digest. | Restore the original patch or create it again, then retry. |
 
 ### Auth, permissions and locks
 
@@ -207,7 +241,7 @@ Common errors in plain words: what went wrong and what to do next. The generated
 | `AUTH_DENIED` | Authentication is missing or the presented token failed. | Set `VANT_AUTH_KEY` or a valid token, check `vant config list env`, then retry. |
 | `PERMISSION_DENIED` | The caller is not allowed to run this operation. | Run the operation as the operator or ask for the capability; `vant doctor --security` shows the posture. |
 | `CAPABILITY_DENIED`, `CAPABILITY_NOT_ALLOWED` | A sandbox capability required by this operation is not granted. | Ask the operator to grant the capability, or use a tool the current policy allows. |
-| `SUDO_DENIED` | This operation needs a sudo grant. | Obtain or request the sudo grant, then rerun the operation. |
+| `SUDO_DENIED`, `SANDBOX_EXEC_DENIED` | This operation needs a sudo grant. | Obtain or request the sudo grant, then rerun the operation. |
 | `SUDO_RESTRICTED` | The operation stays restricted even with sudo. | Use another operation or ask the operator; do not retry the same call. |
 | `SHELL_EXEC_DENIED` | Shell execution is not allowed for this caller or command. | Run the command through an allowed tool, or narrow it to an allowlisted command. |
 | `AGENT_SPAWN_DENIED` | The caller cannot spawn an agent under the current roster or budget rules. | Check the roster and spawn budget, or ask the operator to raise the limit. |
@@ -216,6 +250,27 @@ Common errors in plain words: what went wrong and what to do next. The generated
 | `BLOCKED_IP` | Too many failed authentication attempts came from this address. | Wait for the block window to end, or ask the operator to run `vant vaf unblock <ip>`. |
 | `LOCK_TIMEOUT`, `LOCK_FAILED`, `LOCK_ACQUIRE_FAILED`, `ELOCKED` | Another process or agent holds the lock, or the lock could not be acquired. | Run `vant lock status`; wait for the holder to release the lock, then retry. |
 | `LOCK_TOKEN_INPUT_INVALID` | A lock token is empty or has the wrong shape. | Pass the token returned by the lock command, or acquire a fresh lock and use that token. |
+
+### Authority, templates and integrity
+
+| Code | What went wrong | What to do next |
+|------|-----------------|-----------------|
+| `E_UPGRADE_UNAUTHORIZED`, `E_UPGRADE_FORBIDDEN` | An upgrade request failed authentication or permission. | Send a valid `x-api-key`, or use a caller with the upgrade grant, then retry. |
+| `E_UPGRADE_NO_SURFACE` | The door does not support a protocol upgrade. | Use `GET /mcp/events` on the MCP door for live events; do not retry the upgrade. |
+| `E_PROMPT_TEMPLATE_SHADOWED` | A brain-local prompt template shadows a shipped template. | Remove the local copy, or approve it with `require('./lib/prompt-template').allowLocal(id, { by: '<operator>' })`. |
+| `E_PROMPT_TEMPLATE_UNKNOWN` | The named prompt template does not exist. | Check the template name, then retry. |
+| `E_PROMPT_TEMPLATE_UNAUDITED` | A prompt template approval could not be audited, so it did not apply. | Fix the audit ledger or its permission, then retry. |
+| `E_TAINT_AUTHORITY`, `E_TAINT_INPUT` | A tainted value was used to authorize an action or where untainted input is required. | Use trusted input or the approved taint path, then retry. |
+| `E_DELEGATE_CAPABILITY` | The delegated task asks for more capability than the parent holds. | Narrow the request, then retry. |
+| `E_DELEGATION_INPUT_INVALID` | The delegation request has a bad field. | Fix the named field, then retry. |
+| `E_DELEGATION_PARENT_UNKNOWN` | The parent delegation was not found. | Check the parent id or start a new delegation, then retry. |
+| `E_CRON_AUTHORITY_DENIED` | The current caller cannot run this scheduled grant. | Check the scheduled grant, then retry. |
+| `E_CRON_AUTHORITY_EXPIRED` | The scheduled grant has expired. | Recreate the job with a fresh grant, then retry. |
+| `E_CRON_AUTHORITY_INVALID` | The scheduled grant is not valid. | Check the grant fields, then retry. |
+| `E_CRON_AUTHORITY_UNAUDITED` | A scheduled job grant could not be audited, so the job did not run. | Fix the audit ledger, then retry. |
+| `E_LAYOUT_DOWNGRADE` | The tree was written by a newer Vant layout. | Upgrade Vant to the newer version, then retry; this binary touched nothing. |
+| `E_AUDIT_ANCHOR_INSIDE` | The audit anchor directory is inside the guarded brain. | Set `VANT_AUDIT_ANCHOR_DIR` outside the brain, then retry. |
+| `CHAIN_WITNESS_FAILED` | A tool call skipped the security chain. | Run `vant health`, report the incident, and do not retry the call. |
 
 ### Network and services
 
@@ -230,7 +285,8 @@ Common errors in plain words: what went wrong and what to do next. The generated
 | `RATE_LIMITED`, `RATE_LIMIT_EXCEEDED`, `E_DAILY_CAP_EXCEEDED` | A local or upstream rate or daily limit is reached. | Read `Retry-After` when present, wait for the window to reset, or reduce the request rate. |
 | `BUDGET_INSUFFICIENT`, `ESCROW_DENIED`, `SANDBOX_BUDGET_EXCEEDED` | The operation costs more than the remaining budget or escrow allows. | Lower the request cost, wait for the budget window to reset, or ask the operator to top up the budget. |
 | `CIRCUIT_BREAKER_OPEN`, `SANDBOX_CIRCUIT_OPEN` | Repeated failures opened the circuit and paused calls. | Wait for the circuit window to close, fix the failing dependency, then retry. |
-| `E_TAINT_AUTHORITY`, `E_TAINT_INPUT` | A tainted value was used where untainted input is required. | Pass the value through the documented approval path or replace it with trusted input. |
+| `SHELL_COMMAND_FAILED` | A shell command exited with an error. | Read the command output, fix the cause, then retry. |
+| `GATE_RATE_LIMIT_UNAVAILABLE`, `GATE_RATE_LIMIT_INPUT_INVALID` | The rate limiter could not be read or got a bad input. | Check disk and permissions on `models/`, fix the named value, run `vant health`, then retry. |
 
 ### Steganography and general
 
@@ -241,6 +297,7 @@ Common errors in plain words: what went wrong and what to do next. The generated
 | `STEGO_INVALID_PNG` | The file is not a valid PNG image. | Convert the file to PNG and pass that file. |
 | `STEGO_MESSAGE_TOO_LONG` | The message is larger than the image can carry. | Shorten the message or use a larger PNG image. |
 | `NOT_IMPLEMENTED` | This command or surface is declared but not built yet. | Use the documented alternative in the message, or check `vant help <verb>` for a supported verb. |
+| `MODULE_NOT_FOUND` | A module Vant needs is not installed. | Run `npm install` in the install folder, then retry. |
 | `NOT_FOUND` | The requested record or endpoint does not exist. | Check the name or path; list available records with the matching `vant help <verb>` command. |
 | `UNKNOWN`, `INTERNAL_ERROR` | The runtime hit an unexpected error and has no specific code. | Run `vant health`, retry once, and keep the full output plus any `correlationId` for a report. |
 
@@ -285,18 +342,7 @@ if (error.retryable) {
 
 ## Troubleshooting
 
-| Error | Solution |
-|-------|----------|
-| `GITHUB_RATE_LIMIT` | Wait for the reset, or check it with `curl -sS -H "Authorization: Bearer $GITHUB_TOKEN" https://api.github.com/rate_limit` |
-| `GITHUB_AUTH` | Check `vant secret info github`, then set `GITHUB_TOKEN` in a `0600` `.env` or export it and rerun `vant sync --status` |
-| `NETWORK_OFFLINE` | Check connectivity with `curl -sS -o /dev/null -w '%{http_code}\n' https://api.github.com` |
-| `LOCK_TIMEOUT` | Another agent holds the lock; inspect it with `vant lock status` and retry after it releases |
-| `BRAIN_NOT_FOUND` | Run `vant brain current` and `vant brain list`; fix the active brain name or run `vant init` on a fresh install |
-| `E_MEMORY_CONFLICT` | Inspect the row with `vant memory provenance` (pass the id or key), then resolve it with `vant memory resolve <key> --keep current` or `vant memory recover --all --json` |
-| `ENCRYPT_KEY_REQUIRED` | Set `VANT_STORAGE_KEY` in `.env` or the environment, or restore the key that sealed the tree, then run `vant doctor --security` |
-| `E_INSTALL_LOCK_HELD` | Wait for the other process using this install, then retry; `vant lock status` shows brain lease state |
-| `BLOCKED_IP` | Wait for the block window, or ask the operator to run `vant vaf unblock <ip>` |
-| `STORAGE_FORMAT_INVALID` | List snapshots with `vant storage snapshots` and backups with `vant backup list`; restore one with `vant storage restore <id>` or `vant backup restore <file>`, then run `vant validate --check` |
+Start with the code in the error message and follow its row above. For symptoms without a code, use [Troubleshooting](/vant/advanced/troubleshooting). Run `vant health` for a full check, and keep the `correlationId` from any door response for a report.
 
 See also: [Troubleshooting](/vant/advanced/troubleshooting), [CLI Reference](/vant/reference/cli)
 

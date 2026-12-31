@@ -63,8 +63,8 @@ if (!_wantsHelp) {
       refuseUsage('Invalid trust level: ' + pos[1] + ' (use high, medium, low or none)', 'Usage: vant succession trust <level>', SUCC_HINT);
     }
   }
-  if ((cmd === 'status' || !cmd) && args.length > 0) {
-    refuseUsage('Unexpected argument: ' + args[0], 'Usage: vant succession status', SUCC_HINT);
+  if (cmd === 'status' && args.length > 1) {
+    refuseUsage('Unexpected argument: ' + args[1], 'Usage: vant succession status', SUCC_HINT);
   }
 }
 

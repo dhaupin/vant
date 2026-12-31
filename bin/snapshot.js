@@ -28,8 +28,8 @@
  *   vant snapshot --no-verify                  # skip round-trip check
  *
  * Side-effects (next to the .svg):
- *   - <file>.manifest.json — timestamp, git context, format, size
- *   - <file>.sha256 — integrity hash
+ *   - <file>.sha256 - integrity hash (always)
+ *   - <file>.manifest.json - timestamp, git context, format, size (--no-verify only)
  *
  * The .svg is gitignored (the existing nova-p_nova2026.svg is tracked
  * because it's part of the public brain template; new private snapshots
@@ -110,7 +110,7 @@ Options:
   --force               Accept a guessed active brain on purpose
   -h, --help            Show this help
 
-Writes <file>.manifest.json and <file>.sha256 beside the .svg.
+Writes <output>.sha256 beside the .svg (and <output>.manifest.json with --no-verify).
 By default the stone contains the active brain only; --brain also scopes the payload.
 `);
 }

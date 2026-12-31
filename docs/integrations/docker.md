@@ -148,16 +148,16 @@ Secrets can be passed as environment variables or secret files. Do not commit th
 
 The Dockerfile in the repository root is the source of truth. Its current shape:
 
-- Base image `node:26-alpine` pinned by digest.
+- Base image `node:26-alpine` pinned by digest. On arm64 it adds `python3`, `make` and `g++` for native builds.
 - Installs production dependencies with `npm ci --omit=dev`.
-- Copies `bin/`, `lib/`, `models/public/`, `index.js`, and the example config files.
+- Copies `bin/`, `lib/`, `models/public/`, `index.js`, `README.md`, the example config files, and `docs/security/known-gaps.md`.
 - Creates a non-root `vant` user and makes `/app` owned by it.
 - Creates `/app/models/private` and `/app/models/state.json` as a file, not a directory.
-- Sets `VANT_SERVER_PORT=3456`, `VANT_MCP_PORT=3457`, `VANT_WEBHOOK_PORT=3467`, `VANT_HEALTH_PORT=3468`, and binds `0.0.0.0` for REST and MCP.
+- Sets `VANT_VERSION`, `NODE_ENV=production`, `VANT_SERVER_PORT=3456`, `VANT_MCP_PORT=3457`, `VANT_WEBHOOK_PORT=3467`, `VANT_HEALTH_PORT=3468`, and binds `0.0.0.0` for REST and MCP.
 - Declares a `HEALTHCHECK` against `http://127.0.0.1:3456/health`.
 - Defaults to `CMD ["node", "bin/vant.js", "all"]`.
 
-The CI `verify` job builds the image and boots it under read-only and capability-dropped flags. See `docker.yml` for the exact checks.
+The CI `verify` job builds the image and boots it under read-only and capability-dropped flags on pull requests, pushes to `axolotl` and `staging`, and manual dispatches. See `docker.yml` for the exact checks.
 
 ## Kubernetes
 

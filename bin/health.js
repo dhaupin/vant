@@ -32,7 +32,7 @@ if (args[0] === '-h' || args[0] === '--help') {
     console.log('');
     console.log('  -h, --help   Show this help');
     console.log('  -q, --quiet  Minimal output');
-    console.log('  --sweep      Remove stranded write temps (debris janitor, pass 117)');
+    console.log('  --sweep      Quarantine corrupt memory/state rows and remove stranded write temps');
     console.log('  --json       Machine-readable report on stdout (exit 1 when a check fails, issue #450)');
     console.log('  --strict     Treat a degraded (warn) row as fatal too - only a fully green tree exits 0');
     console.log('');

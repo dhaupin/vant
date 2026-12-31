@@ -28,8 +28,11 @@ const USAGE = `usage: verify-backup <artifact|--latest> [--password PW] [--dir D
 
   --latest          verify the newest .svg/.json artifact in --dir (default models/backup)
   --password PW     password for an encrypted .svg stone (default: VANT_BRAIN_PASSWORD)
+  --dir DIR         directory searched by --latest (default models/backup)
   --json            print the whole verdict as JSON
+  -h, --help        show this help
 
+Give one artifact or --latest, not both.
 Exit codes: 0 restorable · 1 refused · 2 usage error`;
 
 const SEAL_PREFIX = 'vant-enc:v1:'; // lib/storage/shared BRAIN_SEAL_PREFIX
@@ -369,7 +372,7 @@ async function main(argv) {
     if (latest) {
         const found = newestArtifact(dir);
         if (!found) {
-            console.error('no .svg or .json artifact under ' + path.resolve(dir));
+            console.error('no .svg or .json artifact under ' + path.resolve(dir) + '; pass an artifact path or --dir <dir>');
             return 1;
         }
         target = found;

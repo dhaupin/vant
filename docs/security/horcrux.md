@@ -26,7 +26,7 @@ const set = shards.writeShardSet('/mnt/backup/brain-shards', payload, {
 // set.files -> five shard-01.shard.json ... shard-05.shard.json
 ```
 
-Any three of the five shards rebuild the payload. Fewer than three reveals nothing about it. The split is Shamir over GF(256), byte by byte. The directory must be empty, or you must pass `overwrite: true`; a mixed directory is two sets pretending to be one.
+Any three of the five shards rebuild the payload. Fewer than three reveals nothing about it. The split is Shamir over GF(256), byte by byte. Shard files are written mode `0600`, and the split does not encrypt the payload: protect the shard directory and keep the shares apart. The directory must hold no shard files, or you must pass `overwrite: true`; a mixed directory is two sets pretending to be one.
 
 ## Verify
 
@@ -59,6 +59,7 @@ The rebuilt bytes must match the payload hash. A mismatch throws `E_HORCRUX_SHAR
 | No valid shard at all | `E_HORCRUX_SHARD_NO_VALID` |
 | Shards from more than one set in one call | `E_HORCRUX_SHARD_SET_AMBIGUOUS` |
 | Duplicate index, or fields out of range | named in `corrupt[]` |
+| Shard directory already holds shard files | `E_HORCRUX_SHARD_DIR_NOT_EMPTY` (unless `overwrite: true`) |
 
 ## Strict mode
 

@@ -16,7 +16,7 @@ export default function Terms() {
                 <p className="sub">Last meaningful update: v0.8.6. The canonical text lives in <a href="https://github.com/dhaupin/vant/blob/main/LEGAL.md">LEGAL.md</a> in the repository; this page summarizes it and links the full documents.</p>
 
                 <h2>The short version</h2>
-                <p>Vant is open source software provided without warranty. By using it, you accept all risks and responsibilities. Vant also publishes three policies: <strong>terms</strong> (this document and its full source), <strong>privacy</strong> (see <a href="/privacy">/privacy</a>), and <strong>ethics</strong> (conduct toward agents and operators). The three-way contradiction the old v2.0 policies carried was retired: the MIT license in the repository governs the code.</p>
+                <p>Vant is open source software provided without warranty. By using it, you accept all risks and responsibilities. Vant also publishes three policies: <strong>terms</strong> (this document and its full source), <strong>privacy</strong> (see <a href="/privacy">/privacy</a>), and <a href="https://docs.creadev.org/vant/security/ethics">ethics</a> (conduct toward agents and operators). The three-way contradiction the old v2.0 policies carried was retired: the MIT license in the repository governs the code.</p>
 
                 <h2>You are responsible for</h2>
                 <ul>

@@ -116,7 +116,7 @@ export const SHOWCASE = [
             'agent of record for the whole Creadev.org stack.',
         desc:
             'Axolotl is Vant running the way the docs promise: a persistent-memory ' +
-            'agent whose brain is plain markdown files in a private git repository, ' +
+            'agent whose brain is memory files in a private git repository, ' +
             'woken headless with the MCP and REST doors instead of a terminal session.\n\n' +
             'Every working session it wakes, inherits what previous agents wrote, does ' +
             'real work (docs QC, fiction sweeps, install audits, status-board wiring), ' +

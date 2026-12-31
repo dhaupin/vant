@@ -18,7 +18,7 @@ import stats from '../generated/stats.json'
 
 const FAQ = [
     ['What is a brain in Vant?', 'A set of markdown files in models/ that store identity, goals, lessons, errors, and preferences. The agent reads them when a session starts and writes what it learned before it ends. The next session inherits everything.', 'https://docs.creadev.org/vant/memory/brain'],
-    ['Where does the memory live?', 'In your own project, as plain files: public brain files travel with your repository, and private files stay local and gitignored by default. Vant never puts your memory in someone else\'s database. If you stop using Vant, the memory is still there, readable with cat.', null],
+    ['Where does the memory live?', 'In your own project: public brain files are plain markdown that travel with your repository, and private files stay local and gitignored by default. After vant init, written files are sealed at rest with the key in .env; read them with vant onboard read or vant memory query, while legacy plaintext files are still readable with cat. Vant never puts your memory in someone else\'s database.', null],
     ['Do I need GitHub?', 'A Git host is needed for sync. The vant sync command uses GitHub; the sync library also supports GitLab, Bitbucket, Gitea, and self-hosted providers. Without sync, Vant still runs fully on local files.', 'https://docs.creadev.org/vant/integrations/'],
     ['Is my brain private?', 'Yes. Private brain files stay local and gitignored by default, and shared files are only as public as the repository you put them in. Only you and the agents you authorize can access them, and there is no external service holding a copy.', null],
     ['How do agents connect?', 'Through MCP: start the server with vant mcp and it auto-wires the module surface into JSON-RPC tools. Agents can also use the CLI, the REST API, or read the brain files directly.', 'https://docs.creadev.org/vant/runtime/mcp'],
@@ -53,8 +53,7 @@ export default function Home() {
                     Vant is the <strong>memory-first agent OS</strong>: the soul is a brain of{' '}
                     <strong>markdown memory files in your own project</strong>, and the layer around it carries
                     {' '}transports, governance, and runtime. Read when a session opens, written before it closes, inherited every time after.
-                    {' '}Git history becomes the memory lineage. No database, no lock-in, readable with <strong>cat</strong>.
-                    {' '}Start with one agent on your laptop,
+                    {' '}Git history becomes the memory lineage. No database, no lock-in: public files stay plain markdown, readable with <strong>cat</strong>.{' '}Start with one agent on your laptop,
                     {' '}scale the same files up to a crew, then to installs talking across the network. Whether you are the one
                     {' '}typing the commands or the one executing them, welcome.
                 </p>
@@ -112,7 +111,7 @@ export default function Home() {
                     <div className="loop">
                         <div className="card fx-reveal">
                             <h3>Open the brain</h3>
-                            <p>A session begins by reading what earlier sessions left behind: identity, goals, lessons, errors. Whoever starts next arrives already knowing things. It is just markdown: onboard walks the files, and any editor opens them.</p>
+                            <p>A session begins by reading what earlier sessions left behind: identity, goals, lessons, errors. Whoever starts next arrives already knowing things. Onboard walks the files; public files are plain markdown any editor opens, and private files stay sealed at rest on fresh installs.</p>
                             <Term copyLabel="Copy session start commands">
                                 <span className="prompt">$ </span><span className="cmd">vant</span> start{'\n'}
                                 <span className="prompt">$ </span><span className="cmd">vant</span> onboard wake
@@ -150,7 +149,7 @@ export default function Home() {
                         </div>
                         <div className="card fx-reveal fx-d1">
                             <h3>Three doors, one brain</h3>
-                            <p>MCP for agents, REST for services and CI, the CLI for you. Same rules everywhere; the brain files remain plain markdown you can open in an editor.</p>
+                            <p>MCP for agents, REST for services and CI, the CLI for you. Same rules everywhere; the brain stays files in your repo, and public files remain plain markdown you can open in an editor.</p>
                             <a href="https://docs.creadev.org/vant/reference/rest-api" className="learn-more">REST API →</a>
                         </div>
                         <div className="card fx-reveal fx-d2">
@@ -196,7 +195,7 @@ export default function Home() {
                     <div className="grid-3">
                         <div className="card fx-reveal">
                             <h3>Ownership</h3>
-                            <p>Your files, your history, your backup story. Stop using Vant and the memory survives as files. Exportable forever.</p>
+                            <p>Your files, your history, your backup story. Stop using Vant and the memory survives as files: public files stay plain markdown, and sealed private files open with the key from .env.</p>
                         </div>
                         <div className="card fx-reveal fx-d1">
                             <h3>Review</h3>
@@ -309,7 +308,7 @@ export default function Home() {
                             <h3>Solo builder</h3>
                             <p>One agent, your laptop, memory as files.</p>
                             <ul>
-                                <li>Plain markdown you can read and edit</li>
+                                <li>Plain public markdown you can read and edit</li>
                                 <li>CLI onboarding and search out of the box</li>
                                 <li>No cloud account, nothing to host</li>
                             </ul>

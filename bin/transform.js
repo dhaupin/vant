@@ -29,12 +29,14 @@ if (args[0] === '-h' || args[0] === '--help' || args[0] === 'help' || args.inclu
     console.log('');
     console.log('  gather [--brains <a,b>]            Gather basic data');
     console.log('  full [--brains <a,b>]              Gather EVERYTHING (full state)');
-    console.log('  horcrux <svg> <pass> [--brains <a,b>] [--allow-secrets]  Create horcrux (SVG embed)');
+    console.log('  horcrux <svg> <pass> [--brains <a,b>|all] [--allow-secrets]  Create horcrux (SVG embed)');
     console.log('  backup [--brains <a,b>]            Full backup to JSON');
     console.log('');
     console.log('  --brains <a,b>: issue #219 payload scope - captures ONLY those');
     console.log('  brains. Without it, the gather bundles ALL brains in the install');
-    console.log('  (file bodies included), not just those in state.json.');
+    console.log('  (file bodies included), not just those in state.json. horcrux');
+    console.log('  also accepts --brains all, and refuses an unscoped mint in a');
+    console.log('  tree that holds more than one brain.');
     console.log('  --allow-secrets: horcrux only; override the seal scan that refuses');
     console.log('  live credentials. Use only for a deliberate private stone.');
     console.log('');
@@ -137,7 +139,7 @@ async function main() {
             const password = parsed.positionals[1];
             if (!password) {
                 console.log('❌ Password required');
-                console.log('Usage: vant transform horcrux <path> <password> [--brains <a,b>] [--allow-secrets]');
+                console.log('Usage: vant transform horcrux <path> <password> [--brains <a,b>|all] [--allow-secrets]');
                 console.log('   Or set VANT_BRAIN_PASSWORD env var');
                 process.exit(2);
             }

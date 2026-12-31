@@ -21,12 +21,17 @@
  *                 sha256 - the attestation is about these bytes, not just
  *                 any bytes.
  *   5. NOTES      the notes name the version and are not empty.
+ *   6. CONTAINMENT the directory is a flat set of regular files. A symlink
+ *                 entry, a SHA256SUMS row that escapes the directory, a row
+ *                 through a symlinked parent and a duplicate row are refused
+ *                 by name (F_SYMLINK, F_SUMS_PATH_ESCAPE, F_SUMS_SYMLINK,
+ *                 F_SUMS_DUPLICATE).
  *
  * WHAT IT DOES NOT CLAIM (stated, not papered over):
- *   - It does not verify a signature. Issue #539 (release signing) is open, so
- *     a signature file is OPTIONAL; when one is present it must be listed in
- *     SHA256SUMS (so it cannot be swapped), and its absence is printed, never
- *     counted as a pass.
+ *   - It does not verify a signature. Git tags are not signed (vant#539), so a
+ *     signature file is OPTIONAL; when one is present it must be listed in
+ *     SHA256SUMS (so it cannot be swapped), and its absence is reported,
+ *     never counted as a signature check.
  *   - It does not inspect the tarball's CONTENTS. `scripts/verify-release.cjs`
  *     already owns that ladder (forbidden paths, served set == npm pack).
  *   - It does not judge whether the advisories were reconciled. That step is
@@ -36,9 +41,10 @@
  *   node scripts/release-dir-verify.js <dir>                  # human summary
  *   node scripts/release-dir-verify.js <dir> --json           # machine result
  *   node scripts/release-dir-verify.js <dir> --version 0.8.6  # pin the version
+ *   node scripts/release-dir-verify.js --help                 # show this usage
  *
- * EXIT  0 verified · 1 findings (named) · 2 cannot measure (no directory, or
- *       an empty one - an unmeasured release is never a pass).
+ * EXIT  0 verified · 1 findings (named) · 2 cannot measure or bad usage (no
+ *       directory, an empty one - an unmeasured release is never a pass).
  */
 
 'use strict';
@@ -55,10 +61,15 @@ function parseArgs(argv) {
     for (let i = 0; i < argv.length; i++) {
         const a = argv[i];
         if (a === '--json') out.json = true;
-        else if (a === '--version') out.version = argv[++i] || null;
+        else if (a === '--version') {
+            const v = argv[++i];
+            if (!v || v.startsWith('-')) throw new Error('--version needs a value like 1.2.3');
+            out.version = v;
+        }
         else if (a === '--help' || a === '-h') out.help = true;
         else if (a.startsWith('--')) throw new Error('unknown flag: ' + a);
         else if (!out.dir) out.dir = a;
+        else throw new Error('unexpected argument: ' + a + ' (one release directory at a time)');
     }
     if (out.version !== null && !/^\d+\.\d+\.\d+([-+][0-9A-Za-z.-]+)?$/.test(out.version)) {
         throw new Error('--version must look like 1.2.3, got: ' + out.version);
@@ -159,13 +170,13 @@ function verifyDir(dir, opts = {}) {
     }
 
     const tarballs = bySuffix(files, ['.tgz']);
-    const sboms = bySuffix(files, ['.cdx.json']);
+    const sboms = bySuffix(files, ['.cdx.json', '.sbom.json']);
     const sumsName = firstOf(files, SUMS_NAMES);
     const notesName = firstOf(files, NOTES_NAMES);
     const provName = firstOf(files, ['provenance.json', 'attestation.json'])
-        || bySuffix(files, ['.intoto.jsonl'])[0]
+        || bySuffix(files, ['.provenance.json', '.intoto.jsonl'])[0]
         || null;
-    const signatures = bySuffix(files, ['.sig', '.sigstore', '.bundle']);
+    const signatures = bySuffix(files, ['.sig', '.sigstore', '.sigstore.json', '.bundle']);
 
     if (tarballs.length === 0 && sboms.length === 0 && !sumsName && !notesName && !provName) {
         return {
@@ -199,7 +210,7 @@ function verifyDir(dir, opts = {}) {
 
     // ---- SBOM -------------------------------------------------------------
     let sbomVersion = null;
-    if (sboms.length === 0) add('F_SBOM_MISSING', 'no CycloneDX SBOM (*.cdx.json) in the release directory');
+    if (sboms.length === 0) add('F_SBOM_MISSING', 'no CycloneDX SBOM (*.cdx.json or *.sbom.json) in the release directory');
     else if (sboms.length > 1) add('F_SBOM_MULTIPLE', 'more than one SBOM: ' + sboms.join(', '));
     else {
         const { value, error } = readJson(path.join(dir, sboms[0]));
@@ -313,7 +324,7 @@ function verifyDir(dir, opts = {}) {
 
     // ---- provenance -------------------------------------------------------
     if (!provName) {
-        add('F_PROVENANCE_MISSING', 'no provenance statement (provenance.json, attestation.json or *.intoto.jsonl)');
+        add('F_PROVENANCE_MISSING', 'no provenance statement (provenance.json, attestation.json, *.provenance.json or *.intoto.jsonl)');
     } else {
         facts.provenance = 'present';
         let subjects;
@@ -340,7 +351,7 @@ function verifyDir(dir, opts = {}) {
     }
 
     // ---- notes ------------------------------------------------------------
-    if (!notesName) add('F_NOTES_MISSING', 'no release notes (notes.md)');
+    if (!notesName) add('F_NOTES_MISSING', 'no release notes (notes.md, RELEASE_NOTES.md or release-notes.md)');
     else {
         let notes = null;
         try {
@@ -368,16 +379,19 @@ function verifyDir(dir, opts = {}) {
     return { ok, exit: ok ? 0 : 1, findings, facts, version };
 }
 
+const USAGE = 'usage: node scripts/release-dir-verify.js <dir> [--version X.Y.Z] [--json] [-h|--help]\n  exit 0 verified · 1 findings · 2 cannot measure or bad usage';
+
 function main() {
     let args;
     try {
         args = parseArgs(process.argv.slice(2));
     } catch (e) {
         console.error('release-dir-verify: ' + e.message);
+        console.error(USAGE);
         return 2;
     }
     if (args.help || !args.dir) {
-        console.log('usage: node scripts/release-dir-verify.js <dir> [--version X.Y.Z] [--json]');
+        console.log(USAGE);
         return args.help ? 0 : 2;
     }
 
@@ -402,7 +416,7 @@ function main() {
         return 2;
     }
     console.log('  provenance: ' + result.facts.provenance);
-    console.log('  signature: ' + result.facts.signature + (result.facts.signature === 'absent' ? ' (release signing is vant#539; absence is named, not a pass)' : ''));
+    console.log('  signature: ' + result.facts.signature + (result.facts.signature === 'absent' ? ' (no signature file; git tags are not signed - vant#539; this line is not a signature check)' : ''));
     console.log('RELEASE VERIFY: ' + (result.ok ? 'verified, 0 findings' : result.findings.length + ' findings') + '\n');
     return result.exit;
 }

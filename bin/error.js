@@ -54,20 +54,10 @@ function resolveCode(code, error) {
 }
 
 function getErrorDescription(code, error, codeVal) {
-    const descriptions = {
-        NOT_FOUND: 'Resource not found. Check the name or path, then retry.',
-        STORAGE_NOT_FOUND: 'Storage location not found. Check the name or path, then retry.',
-        NETWORK_ERROR: 'Network operation failed. Check the connection, then retry.',
-        AUTH_FAILED: 'Authentication failed. Check the credential, then retry.',
-        PERMISSION_DENIED: 'Permission denied. Ask the operator for the needed grant, then retry.',
-        VALIDATION_ERROR: 'Input validation failed. Fix the named field, then retry.',
-        RATE_LIMITED: 'Rate limit exceeded. Wait for the window to reset, then retry.',
-        TIMEOUT: 'The operation timed out. Check the service, then retry.',
-        BRAIN_NOT_FOUND: 'The active brain directory or named brain does not exist. Run vant brain list to see the brains, then retry.',
-        E_MEMORY_CONFLICT: 'The memory row changed since the revision in the write attempt. Read it again, then retry.'
-    };
-    if (Object.prototype.hasOwnProperty.call(descriptions, code)) return descriptions[code];
-    if (codeVal && Object.prototype.hasOwnProperty.call(descriptions, codeVal)) return descriptions[codeVal];
+    // One catalogue lives in lib/error.js (EXPLANATIONS); do not keep a second map here.
+    const explanations = error && error.EXPLANATIONS;
+    if (explanations && Object.prototype.hasOwnProperty.call(explanations, code)) return explanations[code];
+    if (explanations && codeVal && Object.prototype.hasOwnProperty.call(explanations, codeVal)) return explanations[codeVal];
     const door = error && error.DOOR_MESSAGES;
     if (door && Object.prototype.hasOwnProperty.call(door, code)) return door[code];
     if (door && codeVal && Object.prototype.hasOwnProperty.call(door, codeVal)) return door[codeVal];
@@ -107,6 +97,9 @@ function run() {
         const knownCode = Object.prototype.hasOwnProperty.call(error.CODES, code) ? error.CODES[code] : undefined;
         if (knownCode) {
             console.log('Error info:', knownCode);
+            console.log('Description:', getErrorDescription(code, error, knownCode));
+            const status = typeof error.httpStatusFor === 'function' ? error.httpStatusFor({ code: knownCode }) : null;
+            if (status) console.log('HTTP status:', status);
             return;
         }
         // Preserve the prototype-key answer the harden-cli-bins pin checks:

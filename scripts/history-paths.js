@@ -4,7 +4,7 @@
  *
  * THE HISTORY: 49 private brain paths were committed before `models/private`
  * was gitignored, then deleted from HEAD. They stayed in history until
- * 2026-12-02, when a whole-repository `git filter-repo` pass removed them from
+ * 2026-12-19, when a whole-repository `git filter-repo` pass removed them from
  * every ref. This script is what keeps the class from coming back. `scripts/scan-leaks.js`
  * reports that as a WARN (`history-private`) by design: a fail would be red on
  * every run until history is rewritten, and a gate that is always red gets

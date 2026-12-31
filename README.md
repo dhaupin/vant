@@ -54,9 +54,9 @@ npm ci
 npm link                   # puts the `vant` command on your PATH
 ```
 
-`vant init` asks for an optional GitHub repo (for sync). On a fresh install it writes `config.ini`, a 0600 `.env` with generated `VANT_TOKEN_SECRET`, `VANT_STORAGE_KEY` and `VANT_AUDIT_HEAD_SECRET` keys, `VANT_STORAGE_ENCRYPT=required`, `VANT_AUDIT_HEAD_REQUIRE_DEDICATED=1` when the dedicated audit-head key is distinct, and the persisted operator grant. Existing plaintext installs stay plaintext until `vant init --encrypt-existing`. `vant start` checks the brain layout (and imports an old single-brain layout automatically), runs health checks, and gets you ready. In a source checkout without `npm link`, use `node bin/vant.js` for every command.
+`vant init` asks for an optional GitHub repo (for sync) and uses defaults when stdin is not a terminal. On a fresh install it writes `config.ini`, a 0600 `.env` with generated keys and the encryption posture, and the persisted operator grant; existing plaintext installs stay plaintext until `vant init --encrypt-existing`. See [Setup](https://docs.creadev.org/vant/getting-started/setup#quick-setup) for the exact keys and `.env` loading rules. `vant start` checks the brain layout (and imports an old single-brain layout automatically), seeds the starter brain on a fresh install, runs health checks, and gets you ready. In a source checkout without `npm link`, use `node bin/vant.js` for every command.
 
-When you are ready to sync, set `GITHUB_REPO=owner/repo` in `config.ini` (interactive `vant init` writes it) and put `GITHUB_TOKEN` in `.env` or export it in your shell. The `vant` CLI loads a 0600 `.env` from the current directory automatically before each command except `vant init`, which loads it after writing; variables already set in your shell win. Docker's `--env-file` passes the file to the container.
+When you are ready to sync, set `GITHUB_REPO=owner/repo` in `config.ini` (interactive `vant init` writes it) and put `GITHUB_TOKEN` in `.env` or export it in your shell. The `vant` CLI loads a regular 0600 `.env` from the current directory before each command except `vant init`; shell variables win. Docker's `--env-file` passes the file to the container.
 
 ```bash
 export GITHUB_TOKEN=ghp_xxxxxxxxxxxx   # or write GITHUB_TOKEN=... to .env, then chmod 600 .env
@@ -105,7 +105,7 @@ The full agent loop, written to be executed without a human, is [Agent Onboardin
 
 ## Headless Mode
 
-The serving pod (`vant headless`, issue #187): the MCP door IS the headless API (every registered tool any client gets - no privileged dashboard surface exists), with a health-only REST sidecar, node discovery registration, the one auth posture, and a pairing code that redeems once into an operator guest. Mode is NEVER inferred for an imported module - a library import claims no mode until a door is actually used - and `VANT_MODE` still forces explicitly:
+The serving pod (`vant headless`, issue #187): the MCP door IS the headless API (every registered tool any client gets - no privileged dashboard surface exists), with a small REST sidecar (`/health` and `POST /call`), node discovery registration, the one auth posture, and a pairing code that redeems once into an operator guest. Mode is NEVER inferred for an imported module - a library import claims no mode until a door is actually used - and `VANT_MODE` still forces explicitly:
 
 ```javascript
 const vant = require('./lib/vant');
