@@ -170,6 +170,24 @@ async function main() {
             !/\(reality, brain, membrane, doors/.test(cliDoc),
             'README or qc row drifted');
 
+        // First-contact follow-ups: packed dashboard, upgrade init step, and the
+        // no-seed start sentence pinned to tests/upgrade-import-survives-start.test.js.
+        const setupDoc = read('docs/getting-started/setup.md');
+        const migrationDoc = read('docs/getting-started/migration.md');
+        const upgradeStartTest = read('tests/upgrade-import-survives-start.test.js');
+        report('dashboard docs say a packed install can run the dashboard source',
+            setupDoc.includes('A packed install has no built dashboard copy and no `vant` command for it, but it carries the `web/dashboard` source files, so from the unpacked package you can run `npm ci` and `npm run dev` in `web/dashboard` and open `http://localhost:5173/`.'),
+            'packed-install dashboard paragraph drifted');
+        report('upgrade docs add vant init and pin no-seed start to the upgrade test',
+            migrationDoc.includes('vant init                           # writes config.ini, .env, .gitignore and the operator grant') &&
+            migrationDoc.includes('`vant init` writes `config.ini`, a `0600` `.env` with generated `VANT_TOKEN_SECRET`, `VANT_STORAGE_KEY` and `VANT_AUDIT_HEAD_SECRET` keys, `.gitignore` and the operator grant, leaves the existing plaintext encryption posture unchanged, and gives `vant doctor` the secret files it checks for.') &&
+            migrationDoc.includes('When a brain already has content on either the public or private side, `vant start` does not seed a starter brain over it and names the side that holds the content.') &&
+            /no starter brain is seeded over the imported one/.test(upgradeStartTest) &&
+            upgradeStartTest.includes('already has content') &&
+            upgradeStartTest.includes('start SEEDED over an imported brain') &&
+            /a flat brain below the importer threshold is not seeded over/.test(upgradeStartTest),
+            'upgrade init or no-seed wording drifted from tests/upgrade-import-survives-start.test.js');
+
         const storeDoc = read('docs/memory/memory-store.md');
         report('TTL docs match the learn and remember flags',
             /--ttl <ms>/.test(cliDoc) && !/there is no `--ttl` CLI flag/.test(cliDoc) &&
