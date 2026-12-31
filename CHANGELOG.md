@@ -4,6 +4,14 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - a configured key is not a closed door
+
+### Round 426: `vant doctor` grades auth enforcement, not key presence (T1272-VANT-M5XBJ)
+
+- `config.authPosture()` returned key presence and nothing else, so three surfaces reported a closed door on an install that had none: its `line` said "transport doors accept x-api-key / Bearer with this key", `vant server`/`vant mcp`/`vant headless` printed that line at boot, and `vant doctor`'s `auth-door` row answered `ok "doors require a key (source: VANT_AUTH_KEY)"`. `lib/server.js` authenticates only when `server.authRequired` (`VANT_SERVER_AUTH_REQUIRED=1`) is set and the MCP door only when `mcp.requireKey` (`VANT_MCP_REQUIRE_KEY=1`) is; measured on the 0.8.6 image with only `VANT_AUTH_KEY` set, `POST /call` answered `200` with no credential and `200` with a wrong one.
+- The posture now carries `restRequired`/`mcpRequired`, its line names which door actually requires the key (or says plainly that none does), and `auth-door` answers `ok` only when a key resolves *and* a door requires it, `warn` naming the flags otherwise. The remedy no longer claims `vant init` mints an auth key (it does not; it mints the storage, audit-head and token secrets). `docs/operations/doctor-security.md` states the distinction; `docs/reference/rest-api.md` and `docs/openapi.yaml` already documented the flag, which is why this was a doctor over-report rather than a wire change.
+- Pins: `tests/doctor-security.test.js` D7b/D7c (both fail against the pre-fix `lib/`, pass after; the D7 controls and the other 32 pins hold on both trees).
+
 ## [0.8.6] - product links everywhere and typed relay edge errors
 
 ### Round 424: first-run help text names real commands and stops printing a ragged table (T1268-VANT-9E9P5)
