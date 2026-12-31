@@ -82,12 +82,12 @@ const PARITY = [
         re: /const maxBodyChars = \(\(\) => \{[\s\S]{0,400}?return ([\d\s*+]+);/, unit: 'chars' },
     { surface: 'network.response', file: 'lib/network.js',
         re: /MAX_BODY_CHARS:\s*([\d\s*+]+),/, unit: 'chars' },
-    // (T1265-VANT-3TYCW) stream.js reads BOTH of its numbers from the policy now.
+    // (T1270-VANT-M4Q2Z) stream.js reads BOTH of its numbers from the policy now.
     { surface: 'stream.shard', file: 'lib/stream.js', fromPolicy: true,
         re: /limits\.capOf\('stream\.shard'\)/, unit: 'chars' },
 ];
 
-// (T1265-VANT-3TYCW) The three surfaces that used to be uncapped now read their
+// (T1270-VANT-M4Q2Z) The three surfaces that used to be uncapped now read their
 // number from the policy, so parity for them means "the door names the surface"
 // (the `fromPolicy` shape above), not "two literals match".
 const POLICY_ONLY = [
@@ -165,7 +165,7 @@ const CLASSIFIED = {
     // (vant#617 wiring) The two body doors read the cap from the policy and
     // refuse a declared oversize Content-Length before buffering. `policy`
     // status means: the number comes from limits, proven by the marker.
-    // (T1265-VANT-3TYCW) A door may now own MORE than one surface: the REST door
+    // (T1270-VANT-M4Q2Z) A door may now own MORE than one surface: the REST door
     // also reads its header-block and response-body caps from the policy, and
     // the stream module reads its shard size and queue depth there.
     'lib/server.js': { status: 'policy', surface: 'rest.body',
@@ -230,7 +230,7 @@ pin('census: the derived door set equals the classified set (no unknown door, no
 
 for (const [rel, row] of Object.entries(CLASSIFIED)) {
     if (row.status === 'policy') {
-        // (T1265-VANT-3TYCW) a door may own several surfaces: the primary
+        // (T1270-VANT-M4Q2Z) a door may own several surfaces: the primary
         // (`surface`/`marker`) plus any in `surfaces`, each proven by its marker.
         const owned = [{ surface: row.surface, marker: row.marker }, ...(row.surfaces || [])];
         for (const own of owned) {
@@ -324,7 +324,7 @@ pin('enforce: a broken measurement refuses instead of passing', () => {
 
 pin('policy: every surface has a named unit and a door, and every cap is a positive integer', () => {
     for (const [surface, row] of Object.entries(limits.SURFACES)) {
-        // (T1265-VANT-3TYCW) `items` is the unit for a DEPTH cap (a queue row
+        // (T1270-VANT-M4Q2Z) `items` is the unit for a DEPTH cap (a queue row
         // count): a count is neither a byte length nor a string length.
         if (!['bytes', 'chars', 'items'].includes(row.unit)) throw new Error(surface + ' unit ' + row.unit);
         if (!Number.isInteger(row.bytes) || row.bytes <= 0) throw new Error(surface + ' cap ' + row.bytes);
@@ -333,7 +333,7 @@ pin('policy: every surface has a named unit and a door, and every cap is a posit
 });
 
 pin('policy: no surface is left uncapped (the three that were, are capped rows now)', () => {
-    // (T1265-VANT-3TYCW) This pin used to freeze the three-surface UNCAPPED set.
+    // (T1270-VANT-M4Q2Z) This pin used to freeze the three-surface UNCAPPED set.
     // The set is empty now, and the pin states the PROPERTY instead of a list:
     // every surface `vant doctor` used to report as uncapped must be a capped
     // row, and UNCAPPED must not quietly grow a replacement.

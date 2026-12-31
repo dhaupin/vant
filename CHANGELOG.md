@@ -36,7 +36,7 @@ Pins: `tests/health-audit-compressed.test.js` (G1-G6: the fixture carries both l
 - `LIMIT_EXCEEDED` is in the one catalogue now (`errors.CODES`, 413, with a sentence that names the next step), because the REST door reaches it on a response body and an unmapped code would have shipped the refusal as a generic 500. `lib/limits.js` `CODES.EXCEEDED` is that same name, so the policy module and the wire agree.
 - `lib/stream.js` `STREAM_SHARD_LIMIT` and `STREAM_QUEUE_MAX_ITEMS` read the policy instead of carrying their own literal, and `_seedQueueForTest` is the documented seam a pin uses to reach a 1000-row cap without a thousand persisted enqueues.
 
-Pins: `tests/limits-uncapped-closure.test.js` (P1, P2, H1, H2, H3, R1a, R1b, R2, Q1, Q2 - 6 fail against the pre-fix tree, the controls hold both ways) and `tests/limits-census.test.js` (now proves the `UNCAPPED` set is empty and that a depth cap is graded as a count).
+Pins: `tests/limits-uncapped-closure.test.js` (P1, P2, H1, H2, H3, R1a, R1b, R2, Q1, Q2 - 6 fail against the pre-fix tree, the controls hold both ways) and `tests/limits-census.test.js` (now proves the `UNCAPPED` set is empty and that a depth cap is graded as a count). Every code comment that cited this work now names `T1270-VANT-M4Q2Z`, the key the ledger holds: the pre-merge key was renumbered (its base was already taken by another round), and a comment pointing at a key nothing holds is the dangling-pointer class - the claim has to resolve.
 
 ### Round 419: 0.8.6 security pass - encrypted JSON stones, drill, docs-build cwd, audit permissions, capability gates (T1261-VANT-Q2EP0)
 
