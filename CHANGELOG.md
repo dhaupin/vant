@@ -127,7 +127,8 @@ Pins: `tests/memory-cross-process-freshness.test.js` F0-F6, two real processes o
 
 Pins: `tests/first-run-help-text.test.js` F17-F19 (F17 measures the rendered frame and fails 41/40/41 on the pre-fix tree, F19 refuses a hardcoded box row in the dispatcher, and F18 pins the derived-width property so the next longer version cannot re-break it; F18 fails pre-fix as absence because the helper does not exist there).
 
-<<<<<<< HEAD
+### Round 424: first-run help text names real commands and stops printing a ragged table (T1268-VANT-9E9P5) (#900)
+
 ### Round 430: POST /call wrote with no credential - one posture, one seam, no per-route knowledge (T1271-VANT-KGZQV)
 
 - **The finding, measured.** With `VANT_MCP_REQUIRE_KEY=true VANT_AUTH_KEY=…` - the posture the banner prints as `KEYED` - `POST :3456/call {"tool":"vant_memory_state",…}` with **no credential** answered `200 {"stored":true,…}` and `vant memory recall` read the value back, while `POST :3457/mcp/exec` on the same pod answered `401 no_api_key_provided`. Same tool surface, two faces, one of them open: `lib/server.js` gated its auth step on `this.options.authRequired` - its OWN flag - so the knob the docs and the banner describe (`mcp.requireKey`) was invisible on the door that runs every registered tool, and `POST /call` was an unauthenticated write (vant#902).
@@ -142,9 +143,6 @@ Pins: `tests/first-run-help-text.test.js` F17-F19 (F17 measures the rendered fra
 Pins: `tests/transport-auth-posture.test.js` (24; 19 fail on a pre-fix copy, including A1 - the finding, `200 stored` - A2, the write that landed, and B3b, the inverted persisted knob; A3/A4/E1/H1 are controls), the `vant-lib-rows` row `door-auth-posture-shapes` (REFUSED; it fails against a stubbed reader), and `tests/wave-v18-rest-webhook.test.js` R4/R6 extended to pin the `/call` surface and the auth-before-routing order.
 
 ### Round 424: first-run help text names real commands and stops printing a ragged table (T1268-VANT-9E9P5)
-=======
-### Round 424: first-run help text names real commands and stops printing a ragged table (T1268-VANT-9E9P5) (#900)
->>>>>>> origin/axolotl
 
 - The bare `vant` banner is a hand-authored table, so rows added by later passes sat at columns of their own (`vant health` one space right of `vant load`, `vant geometry` three right of `vant islands`) and six rows were written with a single space before their description; the first thing a new install prints read as broken formatting. `lib/cli-text.js` (`alignCommandRows`) realigns each run of rows to its block's own column at print time, keeps continuation lines with their row, and gives top-level blocks a shared floor, so prose, headings, examples and comments pass through untouched and the table cannot go ragged again. The banner also carried two `Core:` and two `Brain:` headings; the second pair now read `Core (continued):` and `Brain (subcommands):`.
 - `vant doctor` pointed at commands that do not exist. The `audit-anchor` remedy said "let one audit write land (`vant audit ledger append` or any refused action)"; `vant audit` takes `--out`/`--json` only, and `vant audit ledger append` answers "Unknown argument(s)". The measured command is `vant qc` (it mints the anchor). The "no anchor reading was collected" remedy said `vant audit report`, also not a command, and the audit-chain permission remedy repeated it; both now re-run `vant doctor --security --json` / `vant doctor --security`, which is the check that reads the anchor.
