@@ -67,6 +67,16 @@ const SHIPPING_ROWS = [
         why: 'Mode B serves <frontend>/dist built on the consumer machine, so src/ + public/ are what a consumer needs to build it',
     },
     {
+        id: 'web-kit-build-preflight',
+        // Every shipped app's build/typecheck/test script runs this guard first,
+        // so an installed app can build from the tarball alone. It lives in the
+        // kit because `scripts/` is the dev toolbox and does not ship (the
+        // release rehearsal's first run found the installed build dying on
+        // MODULE_NOT_FOUND without it).
+        match: (p) => /^web\/kit\/scripts\/require-app-deps\.js$/.test(p),
+        why: 'the frontends build preflight, run by each shipped app before typecheck/test/build; without it npm run build in an installed app dies on MODULE_NOT_FOUND',
+    },
+    {
         id: 'web-kit',
         // lib/api.js and lib/traveler.js both cite the kit as the plain-copy
         // source of the r/2 and tr/1 wire contracts; a consumer reading the
