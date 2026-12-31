@@ -75,6 +75,13 @@ const SHIPPING_ROWS = [
         why: 'the shared wire contracts (r/2, tr/1) live here and lib mirrors them; the mirror needs its source to be checkable',
     },
     {
+        id: 'web-kit-scripts',
+        // The shipped app build guard lives in the kit so an installed
+        // dashboard can run its preflight before the build.
+        match: (p) => /^web\/kit\/scripts\//.test(p),
+        why: 'the app-deps build guard ships with the kit so an installed dashboard can run its build preflight',
+    },
+    {
         id: 'web-source-files',
         match: (p) => /^web\/[^/]+\/(index\.html|vite\.config\.(js|mjs|ts)|ssr\.config\.js|tsconfig\.json|postcss\.config\.(js|mjs)|tailwind\.config\.(js|cjs|mjs)|eslint\.config\.(js|mjs)|package(-lock)?\.json|README\.md|wrangler\.(toml|jsonc?)|_headers|_redirects|robots\.txt|favicon\.(svg|ico|png))$/.test(p),
         why: 'a frontend is a repo of its own; these files are its build inputs and hosting config, and package-lock.json makes its documented npm ci work from the tarball',
