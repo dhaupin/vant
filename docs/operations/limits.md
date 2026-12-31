@@ -48,7 +48,7 @@ A cap in bytes and a cap in chars are different caps. `Buffer.byteLength(text)` 
 
 ## No uncapped surface remains
 
-`UNCAPPED` is empty since `T1265-VANT-3TYCW`. The three rows that lived there are capped, and each says what a refusal looks like on the wire:
+`UNCAPPED` is empty since `T1270-VANT-M4Q2Z`. The three rows that lived there are capped, and each says what a refusal looks like on the wire:
 
 | Surface | Was | Now |
 |---|---|---|
