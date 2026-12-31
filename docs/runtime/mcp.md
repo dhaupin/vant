@@ -122,7 +122,9 @@ vant config set mcp.apiKey your-secret-key
 vant config set mcp.requireKey true
 ```
 
-When `mcp.requireKey` is on, POST `/mcp/exec` and GET `/mcp/events` require a credential. `GET /mcp/tools`, `GET /tools`, and `GET /health` stay readable. Send the shared key in `x-api-key` or `Authorization: Bearer`. On the MCP door, a valid habitat token (`vant_...`), guest token (`vguest_...`), or operator seat token (`vopcap_...`) also satisfies the boundary and carries its own identity and limits.
+When `mcp.requireKey` is on, POST `/mcp/exec` and GET `/mcp/events` require a credential. On THIS door the status routes (`GET /mcp/tools`, `GET /tools`, `GET /health`) stay readable - they carry no brain data, and `/tools` lists only the exposed tier. Send the shared key in `x-api-key` or `Authorization: Bearer`. On the MCP door, a valid habitat token (`vant_...`), guest token (`vguest_...`), or operator seat token (`vopcap_...`) also satisfies the boundary and carries its own identity and limits.
+
+The posture is the pod's, not this door's: `server.authRequired` keys this door too, and `mcp.requireKey` keys the REST door's `POST /call` tool surface. On the REST door every path requires the credential when the posture is on - see [the request pipeline](/vant/reference/rest-api#request-pipeline).
 
 The REST-face `/mcp/exec` route started by `api.startMCP()` is a separate server. When `mcp.requireKey` is on, it accepts only the shared key (`x-api-key` or `Authorization: Bearer`) and refuses identity tokens with `401`, because that face has no guest role, seat allowlist, or RLS subject binding. The MCP door accepts valid identity tokens.
 
@@ -145,7 +147,7 @@ The MCP door applies a per-client request limiter (default 240 requests per 30-s
 |----------|---------|------------------|
 | `VANT_MCP_PORT` | `3457` | HTTP listen port |
 | `VANT_MCP_BIND` | `127.0.0.1` | Listen address |
-| `VANT_MCP_REQUIRE_KEY` | `false` | Require a credential on `/mcp/exec` and `/mcp/events` |
+| `VANT_MCP_REQUIRE_KEY` | `false` | Require a credential on every transport face: `/mcp/exec`, `/mcp/events`, and the REST door's `POST /call` tool surface (see [the transport posture](/vant/reference/rest-api#request-pipeline)) |
 | `VANT_AUTH_KEY` | unset | Canonical auth key |
 | `VANT_KEYCHAIN` | unset | Set to `1` or `true` to read the auth key from the OS keychain after `VANT_AUTH_KEY` |
 | `VANT_API_KEY`, `VANT_MCP_API_KEY` | unset | Deprecated aliases for `VANT_AUTH_KEY` |
@@ -171,7 +173,10 @@ Every `POST /mcp/exec` request passes these gates before a handler runs:
 4. **Credential checks** for explicit guest tokens, operator seat tokens, and habitat tokens.
 5. **Operator seat policy** when a seat token is present: fixed tool allowlist and safe config key allowlist.
 6. **Tier gate** on the resolved tool. A hidden tool looks unknown. `vant_call` pivots are resolved before the operator, tier, and guest gates. `vant_call` is one hop only: a nested `vant_call` is refused with `MCP_INPUT_INVALID`, and the handoff re-runs the guest gate.
-7. **Guest policy** when a guest token is present: role capability map, per-guest tool allowlist, admin-authority refusal, read budget, write budget, and response cap.
+7. **Guest policy** when a guest token is present: role capability map, per-guest tool allowlist, admin-authority refusal, read budget, write budget, and response cap. A guest's brain and storage writes are also held to its own container - `guest-<id>-<name>` for a brain file (the brain accepts one path segment) or `guests/<id>/<name>` for a path-shaped storage key - and anything else is refused `403 E_GUEST_SCOPE` naming the allowed prefix.
+8. **Header law.** Each credential header carries its own kinds: `x-api-key` the shared key only, `Authorization: Bearer` the shared key or an identity token, and `x-habitat-token` an identity token only. A credential in a header that does not carry its kind is `401 E_WRONG_CREDENTIAL_HEADER` - never an anonymous request and never an upgrade - and two different identity tokens at once are `401 E_CONFLICTING_CREDENTIALS`. An identity token wins over a shared key rather than being dropped, so no door can accept a credential whose identity it then ignores.
+
+A guest's container is also visible the other way: a guest scoped to a team sees the channels owned by its own dept and org, while another tenant's channels stay withheld (`msg_list` answers an honest empty tail) and unwritable (`403 E_TENANT_CHANNEL`). Every such refusal writes one operator line and one `security:tenant_refused` audit row naming the actor, the container and the rule (never a token), so a device probing other tenants is visible to the operator.
 8. **Shared security pipeline**: sandbox capability gate, VAF input validation, QoS rate limit, and escrow approval or quota, then the tool handler.
 
 The pipeline and payload rules are shared with the CLI and REST surfaces. See [Tool Payloads](/vant/security/tool-payloads), [Sandbox](/vant/security/sandbox), [VAF](/vant/security/vaf), and [Escrow](/vant/security/escrow).

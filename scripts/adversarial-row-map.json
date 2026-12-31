@@ -682,6 +682,15 @@
       "class": "not-sensitive",
       "why": "posture reporter (11 checks) that grades facts it is handed; it enforces nothing. T1045 fixed a false FAIL: a secret-named key with a ${VAR}/<placeholder> value is not a secret, and the old probe made every fresh `vant init` tree fail `vant doctor` with exit 1. Pinned by tests/doctor-security.test.js D9/D9b/D9c/D10 (D9/D10 fail against the old probe)."
     },
+    "lib/door-auth.js": {
+      "class": "authz",
+      "rows": [
+        {
+          "pack": "vant-lib-rows",
+          "attack": "door-auth-posture-shapes"
+        }
+      ]
+    },
     "lib/egress-filter.js": {
       "class": "transport",
       "rows": [
@@ -2204,6 +2213,15 @@
         "at": "2026-12-14",
         "why": "no attack row yet: the zip reader parses untrusted archive bytes (names, sizes, CRC); absolute names, .. segments, duplicate names and a bad CRC or length are refused, pinned by tests/conform-bundle.test.js, and a vant-conform pack row is the follow-up"
       }
+    },
+    "lib/tenant-trace.js": {
+      "class": "authz",
+      "rows": [
+        {
+          "pack": "vant-lib-rows",
+          "attack": "tenant-trace-never-carries-a-credential"
+        }
+      ]
     }
   }
 }
