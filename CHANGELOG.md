@@ -6,12 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.8.6] - product links everywhere and typed relay edge errors
 
-### Round 462: the token half of the sync advice named a command that cannot set a secret (vant#902)
+### Round 463: the token half of the sync advice named a command that cannot set a secret (vant#902)
 
 - **The surviving half of the T1051 defect.** The reported line (`[Start] sync: Config not set. Run "vant setup" first.`) is gone from the tip, but the token half still said "`vant setup` writes it in a terminal". It cannot: the command table calls `setup` an "Interactive config wizard (config.ini; no secrets)", its own output says "Set GITHUB_TOKEN as env var, NOT in config.ini", and with no TTY it exits 2 and writes nothing. A first-runner was sent to a wizard that cannot do the thing it was named for.
 - **The advice names the mechanism now**: `.env` (chmod 600) or the shell export, plus the one true fact about a command - `vant init` writes the `.env` skeleton, and no command stores a token for you.
 - **Exit codes were already right and are unchanged**: `vant start` exits 0 with an advice line (not a failure), and `vant start --sync` on an unconfigured install exits 1 with `[Start] Sync: FAILED`. Measured on a packed tarball in an empty folder, before and after.
 - Pins: `tests/sync-readiness.test.js` R5 (red before the fix - it reads the command table and refuses an advice that names a command that cannot set a secret) and `tests/wave-v18-fresh-user.test.js` F4 (its `/vant setup/` assertion was the pin asserting the defect; it now grades the mechanism).
+
+### Round 462: every round heading carries its own number (vant#979)
+
+- The tip carried duplicate headings (two `### Round 443`, two `### Round 446`) because two lanes renumbered independently as the base moved, and four headings had lost the body they described. Each heading now carries its own number and its own body. No behaviour change: `CHANGELOG.md` is the source of the release body.
 
 ### Round 446: a taken port is a refusal, an environment-shaped pin, and the exception census (T1284-VANT-X80ZQ) (#952)
 
