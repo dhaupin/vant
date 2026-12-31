@@ -116,6 +116,15 @@ Examples:
 
 Endpoints:
   GET /health            Liveness probe (add ?deep=1 for the health report)
+  GET /bridges           Lane roster (orgchart) + the shared lane/traveller contract
+  GET /bridges/capabilities  The shared contract alone (lane shape, tr/1 row, permissions)
+  GET /bridges/<lane>    One lane: members, roles, live state
+  GET /bridges/<lane>/read   The lane's transcript
+  POST /bridges/<lane>/send  Send into the lane's channel
+  POST /bridges/<lane>/start Start an agent in the lane (needs canSpawn)
+                         <lane> in a URL is /org/dept/team/role/agent (deepest
+                         last, any prefix); the value form is org|dept|team|
+                         role|agent - VAF refuses a literal | in a URL
   POST /call             Run a tool ({tool, args} or JSON-RPC tools/call)
   GET /tools             Retired (410 Gone); use the MCP door for the tool list
   GET /mcp, /islands     Status aliases for this face

@@ -10,6 +10,16 @@
       "title": "product links everywhere and typed relay edge errors",
       "sections": [
         {
+          "name": "Round 417: the bridges door, so a Vant install serves /bridges",
+          "items": [
+            "`packs/public/vant-bridges`: five attack rows for the new door (address",
+            "`lib/bridges.js` serves the lane model bridgestruct reads: `GET /bridges` (the orgchart roster plus the shared contract), `GET /bridges/capabilities` (the contract alone, where bridgestruct's own door puts it, under `/bridges` because Vant's root namespace is its own), `GET /bridges/<lane>`, `GET /bridges/<lane>/read`, `POST /bridges/<lane>/send`, `POST /bridges/<lane>/start`. A lane is an orgchart node, so the roster is `lib/teams.js` assignments, the transcript is `lib/msg.js`, and a start is `lib/agents.js` spawn with Vant's own parent ∩ request attenuation.",
+            "The door is consulted by name in `_handleRequest` rather than registered on `Server.Router`, because the router branch runs before `/brain`, `/mcp` and `/islands`: a route registration would shadow those answers for every install that mounts the door. It inherits the security chain (VAF, QoS, `x-api-key`, escrow) and charges its POSTs, and it reads no credential and answers no `401` itself.",
+            "The shared contract is read from `lib/traveler.js`, never copied: the door publishes `tr/1`, `av: 2` and the frozen profile bounds as data, and adds only the lane address shape (`org|dept|team|role|agent`). In a URL the same segments are separated by `/`, because VAF refuses a literal `|` — one address, two encodings, one parser.",
+            "The capability verdict for a read is `gate.checkCapability` (the house gate), not `sandbox.can`: the static floor would refuse a stock install that every module below the door happily serves, and `msg.post` gates its own `canWrite` anyway. A START needs both verdicts - the gate's policy answer and the sandbox floor `agents.spawn` itself reads - because a mint that the floor refuses is not a mint the module below would serve."
+          ]
+        },
+        {
           "name": "Round 416: final 0.8.6 docs truth pass - faults, locks, horcrux, release checks, errors and help coverage (T1258-VANT-KCQ36)",
           "items": [
             "Docs accuracy against 0.8.6 behavior (`T1258-VANT-KCQ36`): failure recovery (`ENOSPC`/`EROFS`/`EACCES`/`EPERM` hints, chmod-000 refusal, mode preservation, temp cleanup), store faults (`memory persisted:false`, `health memory-integrity`, state-row deep check and `--sweep` quarantine), locks (shared reader locks, memory gate, per-key row locks, install lock, pre-check), write batching (5s/128 rows/exit audit flush, detached piggyback backup), horcrux files (0600 writes, JSON fallback warning, trusted output paths, password order, drill/drift/verify), export paths, backup restore `--at`, and release directory checks (containment refusals, real asset names). Release docs and `release/` files kept links valid; duplicate troubleshooting table, dashboard walkthrough and stale release sections removed or linked to one source.",

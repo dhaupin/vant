@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "name": "vant-bridges",
+  "description": "The bridges door, attacked: lane addresses are bounds-checked by name (a sixth segment, an empty segment, an over-long segment, a non-string) and a parsed address cannot reach Object.prototype; a start is refused by the capability gate before agents.spawn is ever called and no team assignment half-happens; a foreign url is not this door's answer and a wrong method is a typed refusal rather than a route; a send with no text and a send to a lane nobody is in both refuse before any channel is created; and the roster plus the contract carry no credential and publish the traveller row the verifier actually uses.",
+  "version": "0.1.0",
+  "entry": "index.mjs"
+}

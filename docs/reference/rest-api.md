@@ -164,6 +164,12 @@ before any registered route runs:
 | GET | `/islands` | Status alias: `{ vant: "running", face, version }` - island verbs are MCP tools |
 | GET | `/brain` | RETIRED on a face with no router (`server`): `410 Gone` with a pointer to the MCP brain verbs; the `api` face's router serves the `/brain*` rows below instead |
 | POST | `/call` | Execute any tool; accepts the JSON-RPC 2.0 `tools/call` envelope or flat `{ "tool", "args" }` |
+| GET | `/bridges` | The lane roster (orgchart assignments) plus the shared lane/traveller contract |
+| GET | `/bridges/capabilities` | The shared contract on its own: lane shape, the `tr/1` traveller row, the lane permissions |
+| GET | `/bridges/<lane>` | One lane: its members, their roles and an agent's live state |
+| GET | `/bridges/<lane>/read` | The lane's transcript (`?limit=1-1000`) |
+| POST | `/bridges/<lane>/send` | Send `{ "text" }` into the lane's channel |
+| POST | `/bridges/<lane>/start` | Start an agent in the lane (needs `canSpawn`) |
 
 `POST /call` answers `200` when the tool returns a refusal object. The refusal is the tool's answer; the door keeps the transport honest. A refusal the door raises still answers its mapped status. See [Returned Refusals Keep Their 200](/vant/reference/errors#returned-refusals-keep-their-200).
 
@@ -184,6 +190,42 @@ curl -X POST http://localhost:3456/call \
 ```
 
 With the JSON-RPC envelope the response wraps as `{ "jsonrpc": "2.0", "id": 1, "result": ... }` (or carries `error`); flat shapes return the tool result directly.
+
+### The bridges door
+
+`/bridges` is the lane model bridgestruct reads, served by this install: a
+lane is an orgchart node, so the roster is `lib/teams.js` assignments, the
+transcript is `lib/msg.js`, and a start is `lib/agents.js` spawn with Vant's
+own delegation attenuation (the child's capabilities are parent ∩ request).
+
+The door is consulted by name in the request chain, not registered on
+`Server.Router`, because the router branch runs before `/brain`, `/mcp` and
+`/islands` - mounting one route there would shadow those answers. It inherits
+the whole chain (VAF, QoS, `x-api-key` when `authRequired`, escrow), so it
+reads no credential and answers no `401` itself, and its POSTs are charged a
+budget like any other write.
+
+A lane address has five kinds, deepest last: `org|dept|team|role|agent` (any
+prefix is a valid lane). In a URL the same segments are separated by `/`,
+because VAF refuses a literal `|`:
+
+```bash
+curl http://localhost:3456/bridges
+curl http://localhost:3456/bridges/org_1/dept_1/team_1
+curl -X POST http://localhost:3456/bridges/org_1/dept_1/team_1/send \
+  -H "Content-Type: application/json" -d '{ "text": "lane ping" }'
+```
+
+`GET /bridges` publishes the shared contract as data - the lane shape and the
+`tr/1` traveller envelope (`lib/traveler.js`: `av: 2`, `maxSteps: 512`,
+`maxBytes: 524288`, `onExpire: "refuse"`) - read from the module rather than
+restated, so the two sides cannot drift into two vocabularies.
+`GET /bridges/capabilities` answers the same contract alone, which is where
+bridgestruct's own door puts it (`GET /capabilities`); the prefix differs
+because Vant's root namespace is its own and a lane door does not add a root
+name. `capabilities` is therefore a reserved first segment - a lane whose first
+segment is literally that word is addressed by id (org ids are `org_*`).
+
 
 ---
 
