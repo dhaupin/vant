@@ -142,7 +142,9 @@ function coverage(options) {
             id.prs.some((p) => changelog.includes(p));
         if (!named) uncovered.push({ sha: c.sha, subject: c.subject, identity: [...id.keys, ...id.prs].join(' ') });
     }
-    return { from, to: options.to || 'HEAD', commits: commits.length, graded: graded.length, uncovered };
+    // The shas IN the range, so a narrowed grade (a PR's own commits) does not call
+    // a frozen entry from older history "stale" - it is simply not measured here.
+    return { from, to: options.to || 'HEAD', commits: commits.length, graded: graded.length, uncovered, inRange: new Set(commits.map((c) => c.sha)) };
 }
 
 function loadBaseline() {
@@ -182,7 +184,7 @@ function main() {
     const frozen = new Set(baseline.unnamed || []);
     const fresh = report.uncovered.filter((u) => !frozen.has(u.sha));
     const nowCovered = new Set(report.uncovered.map((u) => u.sha));
-    const stale = [...frozen].filter((sha) => !nowCovered.has(sha));
+    const stale = [...frozen].filter((sha) => report.inRange.has(sha) && !nowCovered.has(sha));
 
     if (args.write) {
         const body = writeBaseline(report, baseline);
