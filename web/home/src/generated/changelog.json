@@ -95,11 +95,7 @@
           ]
         },
         {
-          "name": "Round 437: the tamper door - the advice names a command that now runs (#943)",
-          "items": []
-        },
-        {
-          "name": "Round 443: the shipped boot stone carries the dev tree's relay gate key (T1281-VANT-VYW3K)",
+          "name": "Round 448: the shipped boot stone carries the dev tree's relay gate key (T1281-VANT-VYW3K)",
           "items": [
             "**Measured on a fresh install of the packed tarball**, not on the checkout. `npm i vant-os-0.8.6.tgz` in an empty directory, then `vant headless` (the command the pod docs and the round-436 note recommend): the boot stone restores **1001 files across 19 brains** into the user's project, and two of the landed files - `models/private/axolotl/config.json` and `models/private/pairing-ride-pilot/config.json` - hold the SAME 64-hex `relay.gateKey` in plaintext. That key is the relay's inbound HMAC secret and the \"shared at pairing\" gate (`lib/api.js` reads it as `secret` and as a `sealKeys` entry), so a stranger who runs the documented first command ends up holding the credential that gates that deployment's rides.",
             "**The container is public by design; the payload was not.** `models/public/vant/boot/README.md` prints both passwords in a table, and the filenames carry them (`-p_axolotl-os-2026.svg`), so `vant horcrux inspect <stone> <password>` opens the artifact for anyone with the package. The other stone (`axolotl-p_axolotl2026.svg`, 20 brains / 258 files) carries **five agent PRIVATE keys** (`mesh-coord`, `mesh-coordinator`, `ring-host`, `wire-member-a` x2) plus 26 universe seeds, so a stranger can sign as those principals on any peer that pinned them.",
@@ -110,7 +106,7 @@
           ]
         },
         {
-          "name": "Round 437: the tamper door - the advice names a command that now runs",
+          "name": "Round 437: the tamper door - the advice names a command that now runs (#943)",
           "items": [
             "**`vant audit tamper-status [--json] [--ack] [--by NAME]`** (`bin/audit.js`). Three remedies in `lib/doctor-security.js` tell the operator to run it when the trail is suspect, torn or tampered, and nothing implemented it: `lib/audit.js` has kept the journal (`.audit-tamper.json`) with `tamperStatus()` / `acknowledgeTamper()` since round 54, and no bin and no MCP tool called either one, so the advice dead-ended in the one scenario it exists for. Exit codes are the verdict: 0 clean, 1 the trail is not clean (a tear, or a journal that cannot be read), 2 usage. `--ack` records the acknowledgement as its own chained journal row, so the tear stays counted and \"someone looked\" is evidence too.",
             "**The same pair on the door**: `vant_audit_tamper` answers `tamperStatus()` and writes the acknowledgement with `ack: true` (write-class, so a locked sandbox gates it). Audit facts already had a door (`vant_audit_log` / `vant_audit_list`); the tamper journal had none.",
@@ -182,7 +178,7 @@
           ]
         },
         {
-          "name": "Round 439: a capability the operator declared was a claim, not a gate (vant#902 follow-up, #938, #964)",
+          "name": "Round 449: a capability the operator declared was a claim, not a gate (vant#902 follow-up, #938, #964)",
           "items": [
             "Measured in an install whose brain config held `orgchart.operatorCapabilities = {canRead:true, canWrite:false}`: `vant sandbox status` printed `canWrite: denied`, `vant org status` printed `canWrite: false`, and `vant succession log me x` exited 0 and wrote `_succession.json` and `.ledger.json`. The posture was reported and the write went through.",
             "Cause: the shape of the grant, not the sandbox. Boot hydrates the persisted capabilities **widen-only** (a grant can never narrow a host's authority), so a declared `false` never reaches the sandbox; the capability gate then saw an untouched stub and took the standalone \"allow with one advisory\" branch that exists so a fresh install works.",
@@ -194,7 +190,7 @@
           ]
         },
         {
-          "name": "Round 432: `vant sync` published `.env`, and its counts were not true (vant#902)",
+          "name": "Round 432: `vant sync` published `.env`, and its counts were not true (vant#902) (#931, #932, #918, #928)",
           "items": [
             "Reported and reproduced: a fresh `vant init` then `vant sync --push` to an empty remote published 1273 files - `.env` with `VANT_TOKEN_SECRET`, `VANT_STORAGE_KEY` and `VANT_AUDIT_HEAD_SECRET` among them, plus `node_modules/`. The `.env` template said \"it is gitignored by default\" and nothing wrote a `.gitignore`.",
             "`vant init` (both modes) now writes `.gitignore` - `.env`, `.env.*` (keeping `!.env.example`), `node_modules/`, `logs/`, `*.log`, `.agent_tmp/`, `tmp/`, `secrets/`, `*.pem`, `*.key` - and never clobbers an existing one: it appends only what is missing and says which rules it added, while a file that already ignores `.env` and `node_modules/` is left byte-identical (the smoke batch runs `init` inside the checkout, so a rewrite there would dirty the project's own file). A `.env` that is already tracked gets a warning naming `git rm --cached` and the three values to rotate.",
@@ -207,7 +203,7 @@
           ]
         },
         {
-          "name": "Round 433: release coverage is measured per commit, and the notes stop claiming what nothing checked (T1275-VANT-C0VR1)",
+          "name": "Round 450: release coverage is measured per commit, and the notes stop claiming what nothing checked (T1275-VANT-C0VR1)",
           "items": [
             "**The release notes claimed per-commit coverage and nothing measured it.** They said \"every shipped behaviour change since `v0.8.4` has a Round entry under `## [0.8.6]`\". Measured: ~3,300 non-merge commits in `v0.8.4..HEAD`, ~200 touching a packaged tree with a task key or a squash-merge PR number, and 70 named nowhere in this file. The claim is replaced by the measurement.",
             "**`npm run lint:release-coverage`** (`scripts/release-coverage.js`) reads `v<last tag>..HEAD`, grades the non-merge commits that touch a packaged tree and carry an identity, and fails when the identity is absent here. A keyless commit is not graded - it is written up through its round, which names the round's key. An unresolvable range (a shallow clone) refuses with the fetch that fixes it instead of passing. The step runs in the `ci` job with the tags fetched.",
@@ -219,10 +215,6 @@
           ]
         },
         {
-          "name": "Round 432: `vant sync` published `.env`, and its counts were not true (vant#902) (#931, #932, #918, #928)",
-          "items": []
-        },
-        {
           "name": "Round 431: two first-contact traps - a missing app install read as broken code, and a refusal with no cause",
           "items": [
             "**A fresh `web/dashboard` reported missing modules instead of a missing install.** The app owns its toolchain (react, vite, vitest) in its own `node_modules`, but the repo root carries `typescript`, so `npm --prefix web/dashboard run typecheck` on a fresh checkout resolved `tsc` from the root, ran, and answered `src/frame/AccountMenu.tsx(1,45): error TS2307: Cannot find module 'react'` - which reads as broken code. `scripts/require-app-deps.js` now refuses first and prints the one fix (`npm ci --prefix web/dashboard`); it runs in front of `typecheck`, `test` and `build` in `web/dashboard`, `web/relay` and `web/home`, and in front of `prestruct build` in the root `build:home` chain. The same file also carries the first-contact note in `docs/operations/ci.md`, `CONTRIBUTING.md` and `web/dashboard/README.md`.",
@@ -231,7 +223,7 @@
           ]
         },
         {
-          "name": "Round 431: the 0.8.4 upgrade left the brain inside the package (measured) (#930)",
+          "name": "Round 451: the 0.8.4 upgrade left the brain inside the package (measured) (#930)",
           "items": [
             "Measured the published upgrade path on the real artifacts (`vant@0.8.4` tarball, then `vant-os@0.8.6` over it). 0.8.4 keeps the brain **inside the package** (`node_modules/vant/models/v0.5.0/{identity.yaml,learnings,memories,decisions,todos}`), so an in-place upgrade starts a **new, empty brain** and never reads the old one — and nothing said so. The old package lingers as an *extraneous* dependency, so the only copy of the brain survives until `npm prune` or a clean reinstall.",
             "Copying `node_modules/vant/models` to `./models` before the upgrade works: the v3 import lands the flat corpus in `models/public/vant/` (27 files, `verified:true`) and writes the marker. But it only knows the flat shape, so the `models/v0.5.0/` category tree stayed on disk, un-imported and unreadable (`vant onboard read learnings/notes` -> \"File not found\") while the banner said **\"Nothing was lost\"**. The import now reports what it could not read (`leftBehind`) and both surfaces name it: `vant migrate --status` prints `OLD BRAIN DIRECTORIES THE IMPORT CANNOT READ: - models/v0.5.0 (5 files)`, and `vant start`'s banner says NOT everything was imported and names the directory. No new migration step: nothing is moved, and the files are byte-identical after an import (pinned).",
@@ -256,7 +248,7 @@
           ]
         },
         {
-          "name": "Round 432: the scope rules reach the door (T1277-VANT-WJ968, vant#902 review)",
+          "name": "Round 452: the scope rules reach the door (T1277-VANT-WJ968, vant#902 review)",
           "items": [
             "The library gate was right in every case the review drove; nothing between it and a caller was. Measured in a scratch org (`acme > eng/platform` with Alice, a `team:T1` listing created in-process): `market_get {listingId}` answered `{\"error\":\"Listing not found\",\"code\":\"NOT_FOUND\"}` **to Alice, the listing's own owner**, because the handler called `market.get(id)` with no identity and `canSee` is `!scope || (agentId && canAccess(...))`. The same call in-process (`market.get(id, {agentId})`) answered the listing. `market_get {listingId, context:{agentId}}` and `market_list {... , scope}` answered `E_TOOL_ARGUMENT_UNKNOWN` - the door declared neither field, so the feature could not be reached through it at all.",
             "`market_get` now passes the caller's identity into `market.get`: the **verified request subject** (`_requestAls` `verifiedCtx`, what a habitat/RLS door fills), else `context.agentId`. An outsider and a missing id answer byte-identically, so a scope stays non-disclosing, and a caller with no identity sees public listings only. `market_list` declares `scope` and carries the same identity into the seller of record (`_marketCallerId`).",
@@ -269,11 +261,7 @@
           ]
         },
         {
-          "name": "Round 429: `vant setup` refuses without a terminal instead of succeeding silently (vant#902) (#919)",
-          "items": []
-        },
-        {
-          "name": "Round 431: the guest/tenant path - one header per credential, one container per guest, containment both ways (vant#902, T1275-VANT-GUEST)",
+          "name": "Round 453: the guest/tenant path - one header per credential, one container per guest, containment both ways (vant#902, T1275-VANT-GUEST)",
           "items": [
             "**A credential is accepted only in its own header.** Measured on the 0.8.6 artifact: a valid `vguest_` token sent in `x-api-key` satisfied the door's key boundary, carried no identity into the execution, and the call ran as the **operator** (`guest_list` answered the full roster). `door-auth.resolveCredential()` now declares which credential kinds each header carries (`x-api-key` = shared key only; `Authorization: Bearer` = shared or identity; `x-habitat-token` = identity only, the T1100 compatibility lane) and refuses a mismatch with `401 E_WRONG_CREDENTIAL_HEADER`; two different identity tokens at once are `401 E_CONFLICTING_CREDENTIALS`; an identity token always wins over a shared key rather than being dropped. Both doors read that one answer, so no door can satisfy its boundary with a credential whose identity it then ignores.",
             "**A guest writes only inside its own container.** A `human` guest calling `brain_write` answered `{\"saved\":true,\"path\":\"models/private/vant/guest-note.md\"}` - the operator's own brain root. `guests.guestScopeVerdict()` holds every brain/storage write verb to the guest's own container (`guest-<id>-<name>` for the brain, whose names are one path segment, or `guests/<id>/<name>` for a path-shaped storage key) and refuses anything else with `403 E_GUEST_SCOPE`, naming the allowed prefix. Reads and non-brain verbs are untouched; a gate that cannot answer fails closed.",
@@ -282,7 +270,7 @@
           ]
         },
         {
-          "name": "Round 429: `vant setup` refuses without a terminal instead of succeeding silently (vant#902)",
+          "name": "Round 429: `vant setup` refuses without a terminal instead of succeeding silently (vant#902) (#919)",
           "items": [
             "`vant setup < /dev/null` printed its first prompt, wrote nothing and exited **0**. readline emits `close` on EOF without ever calling the pending question's callback, so the promise never settled, the event loop drained and the process reported success: a CI step or a pipe read a no-op as a pass. A half-answered run (Ctrl-D, a short pipe) ended the same way, dropping the remaining questions with exit 0.",
             "Without a TTY the wizard now refuses before it opens readline: exit 2 and one screen naming `vant init --yes` (which writes config.ini, .env, the operator grant and a cheat sheet) plus the one thing it leaves for you (`GITHUB_REPO` in config.ini). It prints no prompt it cannot read. The capability gate still answers first, so a locked sandbox keeps its typed refusal. `--help` still exits 0 and says the same.",
@@ -312,7 +300,7 @@
           ]
         },
         {
-          "name": "Round 428: the release sheets tell the truth about the task store (T0G0FT-VANT-DXVVM)",
+          "name": "Round 454: the release sheets tell the truth about the task store (T0G0FT-VANT-DXVVM)",
           "items": [
             "The sheets in `release/` were re-read against the store and re-measured at the head they describe. No sheet presented `labs/TASKS.md` as the list, so nothing was repointed; the owner sheet now says where the ledger lives (a store under `labs/tasks/`, the pointer is not the list) and its pre-check list carries `npm run tasks:check` beside `lint:task-ids`, because the store gate is part of CI.",
             "The tarball measurement follows the packaged tree, and the task store added one packaged file (`lib/pass-ledger.js`): at `1bb9a549` it is 943 entries, 6,639,164 bytes packed (6.33 MiB), 19,446,548 bytes unpacked (18.55 MiB), SHA-256 `d4b395c2...`, reproducible across two clean builds. The rc sheet's per-head table gained that row, and its `7d572be4` row carried a 40-character value labelled SHA-256 - a rebuild of that commit answers the full digest (`92eba525...`) with the same sizes, so the row is corrected and the toolchain is named, because a tarball digest only compares to a build made the same way.",
@@ -323,7 +311,7 @@
           ]
         },
         {
-          "name": "Round 429: a memory read answers the row that is on disk, not the one this process cached",
+          "name": "Round 455: a memory read answers the row that is on disk, not the one this process cached",
           "items": [
             "Two 0.8.6 processes on one brain never agreed on a read. Measured (two ports, 50 rounds of the same key written from both at once): all 100 writes landed, the ledger held 214 rows with unique seqs and no duplicates, and one value sat on disk - yet 0 of 50 rounds did either door read back the value its peer had just written. Each answered its own copy.",
             "Cause is two in-process caches that never look at the file. `lib/memory.js` serves a parsed state/document record from `_cache` for its TTL, and `lib/brain.js` caches a whole read for 60s and dropped it only on a LOCAL write (`invalidateCache`), so even a cache-cold memory read answered this process's view.",
@@ -339,11 +327,7 @@
           ]
         },
         {
-          "name": "Round 424: first-run help text names real commands and stops printing a ragged table (T1268-VANT-9E9P5) (#900)",
-          "items": []
-        },
-        {
-          "name": "Round 430: POST /call wrote with no credential - one posture, one seam, no per-route knowledge (T1271-VANT-KGZQV)",
+          "name": "Round 456: POST /call wrote with no credential - one posture, one seam, no per-route knowledge (T1271-VANT-KGZQV)",
           "items": [
             "**The finding, measured.** With `VANT_MCP_REQUIRE_KEY=true VANT_AUTH_KEY=…` - the posture the banner prints as `KEYED` - `POST :3456/call {\"tool\":\"vant_memory_state\",…}` with **no credential** answered `200 {\"stored\":true,…}` and `vant memory recall` read the value back, while `POST :3457/mcp/exec` on the same pod answered `401 no_api_key_provided`. Same tool surface, two faces, one of them open: `lib/server.js` gated its auth step on `this.options.authRequired` - its OWN flag - so the knob the docs and the banner describe (`mcp.requireKey`) was invisible on the door that runs every registered tool, and `POST /call` was an unauthenticated write (vant#902).",
             "**One posture, answered once.** `config.transportAuthPosture()` is now the single source of truth (`vant server --auth` -> `VANT_MCP_REQUIRE_KEY`/`mcp.requireKey` -> `VANT_SERVER_AUTH_REQUIRED`/`server.authRequired`, and `vant server --auth` is the door's own extra), and it FAILS CLOSED: a required posture with no resolvable key refuses everything instead of falling back to open. The REST door, the MCP face, the `vant_call` helper and the events tap all ask it, so no door can disagree about whether the install is keyed. `config.authPosture()` also stopped implying enforcement: a key with no knob now says out loud that no door requires it - the sentence whose absence let this hide.",
@@ -355,7 +339,7 @@
           ]
         },
         {
-          "name": "Round 424: first-run help text names real commands and stops printing a ragged table (T1268-VANT-9E9P5)",
+          "name": "Round 424: first-run help text names real commands and stops printing a ragged table (T1268-VANT-9E9P5) (#900)",
           "items": [
             "The bare `vant` banner is a hand-authored table, so rows added by later passes sat at columns of their own (`vant health` one space right of `vant load`, `vant geometry` three right of `vant islands`) and six rows were written with a single space before their description; the first thing a new install prints read as broken formatting. `lib/cli-text.js` (`alignCommandRows`) realigns each run of rows to its block's own column at print time, keeps continuation lines with their row, and gives top-level blocks a shared floor, so prose, headings, examples and comments pass through untouched and the table cannot go ragged again. The banner also carried two `Core:` and two `Brain:` headings; the second pair now read `Core (continued):` and `Brain (subcommands):`.",
             "`vant doctor` pointed at commands that do not exist. The `audit-anchor` remedy said \"let one audit write land (`vant audit ledger append` or any refused action)\"; `vant audit` takes `--out`/`--json` only, and `vant audit ledger append` answers \"Unknown argument(s)\". The measured command is `vant qc` (it mints the anchor). The \"no anchor reading was collected\" remedy said `vant audit report`, also not a command, and the audit-chain permission remedy repeated it; both now re-run `vant doctor --security --json` / `vant doctor --security`, which is the check that reads the anchor.",
@@ -365,7 +349,7 @@
           ]
         },
         {
-          "name": "Round 427: memory keys are opaque - a slash key could be written and never read back (T1274-VANT-HK48Z, issue #902)",
+          "name": "Round 457: memory keys are opaque - a slash key could be written and never read back (T1274-VANT-HK48Z, issue #902)",
           "items": [
             "A memory state key that contains `/` was silently unreadable. Measured on a packed 0.8.6 install (outside the repo): `vant memory state shift/status amber` printed `Stored: shift/status`, and `vant memory recall shift/status` answered `(not found)` while the bytes sat on disk in `models/private/<brain>/state/shiftstatus.json~223f058a78231b4034b50ef5303407e3.md`. The WRITE was correct all along - `brain.write(category, key)` maps the key to exactly ONE file name (`lib/storage/keymap`). The READ was wrong: recall composed `state/` + key + `.json` and `brain.load()` splits a slash composite into path SEGMENTS, so it looked in a `state/shift/` directory that was never created. One key, two mappings.",
             "The same mapping decided which guards ran. Because `recall`/`forget`/the revision CAS/`learnRev` all read the row FIRST, a slash key also blinded the durable-standing refusal: a `durable:true` row could be replaced by a default TTL write, silently re-arming decay on standing that must not decay. And `vant learn a/b/c` lost its document the same way - the `fileKey` half of a learn key is ONE key, not a path (`query`/`recall`'s learn fallback split it into segments while `learn` wrote it as one file).",
@@ -396,13 +380,13 @@
           ]
         },
         {
-          "name": "Round 424: health opens the gzip layer inside a sealed brain file (T1268-VANT-0Q0XN)",
+          "name": "Round 458: health opens the gzip layer inside a sealed brain file (T1268-VANT-0Q0XN)",
           "items": [
             "`vant health` called a healthy audit trail corrupt on every encrypted install once the ledger grew past ~4 KB. The store applies two transparent layers in a fixed order (compress THEN encrypt), and `lib/health-report.js` unsealed only the `vant-enc:v1:` layer and handed the still-gzipped `vant-gz:v1:` payload to `JSON.parse`: from roughly the tenth audit entry on, health printed `audit trail unreadable (...) Unexpected token 'v', \"vant-gz:v1\"...` and added \"every later audit write refuses until it is repaired\", which was false - `vant doctor` verified the same 30 rows and the anchor. One opener (`_openBrainText`) now strips the seal and then the gzip, and the audit, memory-integrity, state-row and escrow-budget probes all read through it, so the layers cannot be half-handled again. `lib/storage/shared.js` is the single source for both prefixes (`BRAIN_GZIP_PREFIX` beside `BRAIN_SEAL_PREFIX`), and the store's static getters read from it instead of holding their own copies. The report also names the layer it opened (`data.sealed`, `data.compressed`). A plaintext store compressed by `VANT_STORAGE_COMPRESS_ABOVE` reads too: the gz half is handled independently of the seal, and the large-store fast path no longer mistakes a gz payload for a truncated JSON object."
           ]
         },
         {
-          "name": "Round 425: the last three uncapped surfaces are capped, and the refusal is what a caller meets (T1270-VANT-M4Q2Z)",
+          "name": "Round 459: the last three uncapped surfaces are capped, and the refusal is what a caller meets (T1270-VANT-M4Q2Z)",
           "items": [
             "`vant doctor --security` reported three surfaces in `lib/limits.js` `UNCAPPED`: `rest.headers`, `rest.response` and `stream.queue`. The reasons were honest and the surfaces were still unbounded, so the row was a warning an operator could not act on. All three are capped rows now, and each names what a refusal looks like on the wire.",
             "`rest.headers` (16 KiB): the REST door left the request-line plus header block to Node's `--max-http-header-size`, which is a PROCESS flag - one `--max-http-header-size=1m` raised the bound for every route and nothing in vant said what the limit was. Measured pre-fix under that flag: a 20 KiB header block answered **200** and routed. The door now measures `rawHeaders` (request line plus framing, the way Node counts) before routing and answers **431** with `E_REST_HEADERS_TOO_LARGE`, the surface and the measured size. The refusal path is total: `_drainRequest()` no-ops when the request object carries no `resume`, because an in-process door shim (crashtest's `rest-request` arm) hands the chain a plain object - an unguarded `req.resume()` there turned the correct 431 into a raw TypeError, the chain answered nothing, and the caller read a **500**. The `vant-rest/urlencoded-depth-floor` oracle fired a 60 KiB query at this door from the outside and caught it; the same one-line helper now guards the sibling URL-credential refusal.",
@@ -413,7 +397,7 @@
           ]
         },
         {
-          "name": "Round 426: the words a new user meets first - the docker tag, the doctor remedies, and `/call` (#927, #923)",
+          "name": "Round 460: the words a new user meets first - the docker tag, the doctor remedies, and `/call` (#927, #923)",
           "items": [
             "**The docker tag the docs asked for does not exist.** README and six install-time pages told a reader to `docker pull dhaupin/vant:0.8.6`. Measured on Docker Hub 2026-12-31, the repository carries three tags: `latest` (version label `0.8.6`), `v0.8.4` and `v0.8.2`; `0.8.6` appears only when the release tag is cut. `docker.yml` decides the names from its own `if/elif` chain on the exact ref (`refs/tags/v*` strips the leading `v`, so a cut publishes `0.8.6`, while the two legacy release branches publish `v0.8.4` and `v0.8.2`). `docs/integrations/docker.md` and the install-time pages now pull a tag that exists and state the chain and the measured tags; README names `v0.8.4` (a second lane landed that half) instead of the tag that does not exist yet.",
             "**The headless REST sidecar is not health-only** (`POST /call`, T1269-VANT-K7QW4). `vant headless --help`, `vant all`'s note, `bin/help.js`, `lib/vant.js`'s banner, `docs/reference/cli.md` and two dashboard pages said the REST listener \"drops to health-only\". On a live pod (`GET /health` 200, `POST /call` 200, `/islands` 200, `/mcp` 200, `POST /bridges/x/send` 400-routed) only `/tools` and `/brain` are retired, and both answer 410. The phrase itself is gone from the tip; what this pass adds is the positive statement: `vant headless --help`, `vant all`'s note, `bin/help.js`, `bin/mcp.js`'s related block and the CLI reference now name what the sidecar keeps (`/health`, `POST /call` for any registered tool, the registered routes) beside what it retires.",
@@ -429,7 +413,7 @@
           ]
         },
         {
-          "name": "Round 423: `vant qc` before `vant init` no longer leaves a MAC-less audit-head anchor (T1267-VANT-XJP6T)",
+          "name": "Round 461: `vant qc` before `vant init` no longer leaves a MAC-less audit-head anchor (T1267-VANT-XJP6T)",
           "items": [
             "A fresh checkout has no `VANT_AUDIT_HEAD_SECRET`, and an audited write still writes the ledger AND its head anchor — with no MAC, because there is nothing to sign with. `vant qc` is the write the CLI banner advertises (\"Start here\"), so running the battery before `vant init` was the ordinary way in. `init` then minted the key, and from that moment an unsigned anchor correctly reads as a DOWNGRADE (an attacker could otherwise swap a signed head for a lower unsigned one and hide a tail cut) — so `verify()` reported `anchorForged`, `vant doctor` failed `audit-chain` at CRITICAL, and `vant init --reanchor-audit-head` could not help: it proves a head by its old MAC and this one had none. The reported reason (\"the ledger does not match its digests\") was wrong as well; every row still matched.",
             "`vant init` now adopts such an anchor in the run that mints the key (`audit.adoptKeylessHead()`, one `audit:head-keyless-adopted` row). That run is the only process that can tell \"written before the copy existed\" from \"forged\", and adoption checks all of it: a usable dedicated key, an anchor carrying NO mac at all, an anchor equal to the current ledger head (seq/hash/count), and every row digest plus chain link verifying. Anything else is refused and nothing is written — a present-but-wrong MAC is never adopted.",
