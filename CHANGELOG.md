@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.8.6] - product links everywhere and typed relay edge errors
 
+### Round 425: both banner boxes derive their frame from one width (T1273-VANT-R7Y22)
+
+- The CLI banner's box was hardcoded and off by one: the top and bottom borders were 41 columns while the title row was 40, so the closing `║` sat one column inside the frame. The `vant distributed` node banner was off the other way (42 inside 41). Round 424 aligned the command rows under the box and left the frame itself alone, which is why the first thing a new install prints still read as a mis-drawn box.
+- `lib/cli-text.js` gains `boxTitle(title, { width, leftPad })`, which derives all three rows from one width, and `bin/vant.js` uses it for both banners instead of the two hardcoded literals. The title keeps its authored left offset, so the look is unchanged; a longer version (`0.8.6-rc.1`) or a reworded node title can no longer break the frame.
+
+Pins: `tests/first-run-help-text.test.js` F17-F19 (F17 measures the rendered frame and fails 41/40/41 on the pre-fix tree, F19 refuses a hardcoded box row in the dispatcher, and F18 pins the derived-width property so the next longer version cannot re-break it; F18 fails pre-fix as absence because the helper does not exist there).
+
 ### Round 424: first-run help text names real commands and stops printing a ragged table (T1268-VANT-9E9P5)
 
 - The bare `vant` banner is a hand-authored table, so rows added by later passes sat at columns of their own (`vant health` one space right of `vant load`, `vant geometry` three right of `vant islands`) and six rows were written with a single space before their description; the first thing a new install prints read as broken formatting. `lib/cli-text.js` (`alignCommandRows`) realigns each run of rows to its block's own column at print time, keeps continuation lines with their row, and gives top-level blocks a shared floor, so prose, headings, examples and comments pass through untouched and the table cannot go ragged again. The banner also carried two `Core:` and two `Brain:` headings; the second pair now read `Core (continued):` and `Brain (subcommands):`.
