@@ -427,6 +427,9 @@
     "E_GATE_DENIED": {
       "status": 403
     },
+    "E_GATHER_FILE_TOO_LARGE": {
+      "status": 413
+    },
     "E_GRANTS_ACTOR": {
       "status": 400
     },
