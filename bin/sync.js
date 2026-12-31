@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 const vaf = require("../lib/vaf");
 const { rejectUnknownFlags, refuseUsage } = require('../lib/cli-args');
-const { syncHelpLines } = require('../lib/sync-push-text');
+const { syncHelpLines } = require('../lib/cli-text');
 
 /**
  * Vant Sync

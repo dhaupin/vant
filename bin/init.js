@@ -51,7 +51,7 @@ const fs = require('fs');
 const path = require('path');
 const readline = require('readline');
 const version = require('../lib/version');
-const { syncCheatSheetLines } = require('../lib/sync-push-text');
+const { syncCheatSheetLines } = require('../lib/cli-text');
 
 const CONFIG_FILE = 'config.ini';
 const ENV_FILE = '.env';
