@@ -10,6 +10,14 @@
       "title": "product links everywhere and typed relay edge errors",
       "sections": [
         {
+          "name": "Round 444: a brain directory at the models root was the same blind spot one level up (vant#902)",
+          "items": [
+            "**Measured on the packed 0.8.6 tarball.** With `models/mybrain/identity.md` on disk, `vant migrate --status` reported only `marker.write`, `vant start` seeded a starter brain, and `vant onboard read identity` answered `NAME: vant` — the user's `NAME: DirBrain` sat in a directory nothing claimed and nothing named. The root-file measurement lists loose files only, so the directory twin of round 440's bug was invisible.",
+            "**One measurement, extended.** `migrations.brainPresence()` now reports `rootDirs` (a models-root directory holding `.md`) and `brainShaped` (it holds one of the brain's own files — the four `vant start` seeds). A brain-shaped directory imports into the target brain exactly like a loose root file: same existing-wins rule, source directory removed, so `onboard read identity` answers the user's file. A directory holding `.md` but no brain file is never claimed — `vant start` names it and `migrate --status` lists it in `leftBehind` (`kind: 'dir'`) with the path and the move, because content must never be both unread and unreported. Directories the runtime owns at the root (`private`, `public`, `backup`, `audit-rotate`, `sudo`, `tmp-space`) are never brain content.",
+            "Pins R6-R10 in `tests/upgrade-import-survives-start.test.js`: R6/R7/R8/R9 fail against the pre-fix tree, R10 is the control (a runtime directory holding a brain-looking file is not claimed and the seed still fires)."
+          ]
+        },
+        {
           "name": "Round 443: three derived artifacts lagged the tip, and the release-identity gate has no floor (#965)",
           "items": [
             "**Measured on `axolotl` at `1ac7de45`, where `ci` and two sweep shards were red on drift rather than defects.** `docs/reference/cli.md` said the sweep runs 1071 suites (the tree had 1072), `web/home/src/generated/stats.json` said 1069 (the tree had 1072), and `docs/security/threat-model.md` cited `lib/config.js:1246` for `tokenSecret()`, which sits at 1275. The doc, its pin and the feed are true again; `tests/doc-count-truth.test.js` 5/5 and `tests/docs-truthfulness.test.js` 0 failed.",
