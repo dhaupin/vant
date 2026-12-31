@@ -24,6 +24,14 @@ vant memory state <key> <value>
 ```
 
 Sets a key-value pair. The value is cached in memory and written to the brain as `state/<key>.json.md`, so it survives a restart. The default TTL is 7 days; durable rows never expire. The cache is per process: another process's write to the same key stays invisible to this one until it restarts or writes that key itself (see [Who sees a write, and when](#who-sees-a-write-and-when)).
+A state key is opaque. It is stored as one file name derived from the key: a plain key keeps `state/<key>.json.md`, and a key with other characters, or one longer than 100 characters, keeps a readable prefix plus `~<hash>` (for example `shift/status` becomes `state/shiftstatus.json~223f…md`). The slash is part of the key, not a directory, and `vant memory recall` reads the same name back.
+
+```bash
+vant memory state shift/status amber   # key is "shift/status"
+vant memory recall shift/status        # -> amber
+```
+
+Two key shapes are refused with an error rather than rewritten: a `.` or `..` path segment (keys have no directory meaning, so it is a traversal signal) and a key over 512 characters. `vant memory state` exits non-zero when the write is refused, and prints the reason on stderr.
 
 ```bash
 vant memory recall <key>

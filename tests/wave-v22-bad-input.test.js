@@ -64,7 +64,14 @@ const CHILD_ENV = {
     VANT_REPO_ROOT: TMP
 };
 
-function runVant(argv, timeoutMs = 5000) {
+// A refusal costs ~120-170ms measured idle, but this suite runs on a shard shared
+// with five other CI jobs, and 5s was killing healthy children under that load: a
+// SIGKILL arrives as `status -1`, which reads as "did not exit 2" and names no
+// cause (T1275-VANT-DVBHY). 20s is still a bound - a real hang is reported as a
+// timeout with its elapsed time, not as a wrong exit code.
+const REFUSAL_TIMEOUT_MS = 20000;
+
+function runVant(argv, timeoutMs = REFUSAL_TIMEOUT_MS) {
     return new Promise((resolve) => {
         const t0 = Date.now();
         const child = spawn(process.execPath, [VANT, ...argv], {
@@ -155,14 +162,17 @@ function assertRefusalBatch(label, jobs, results) {
     for (let i = 0; i < jobs.length; i++) {
         const r = results[i];
         const argvText = jobs[i].join(' ');
-        if (r.timedOut) { failures.push(argvText + ' :: timed out'); continue; }
+        if (r.timedOut) { failures.push(argvText + ' :: timed out after ' + r.ms + 'ms'); continue; }
         if (r.status !== 2) { failures.push(argvText + ' :: exit ' + r.status + ' :: ' + r.out.replace(/\s+/g, ' ').slice(0, 180)); continue; }
         if (!NEXT_STEP.test(r.out)) { failures.push(argvText + ' :: no usage/help next step :: ' + r.out.replace(/\s+/g, ' ').slice(0, 180)); continue; }
         if (/\n\s+at\s+/.test(r.out) || /\b(TypeError|ReferenceError|SyntaxError)\b/.test(r.out)) {
             failures.push(argvText + ' :: leaked a stack trace :: ' + r.out.slice(0, 180));
         }
     }
-    assert.deepStrictEqual(failures, [], label + ' failures:\n' + failures.slice(0, 20).join('\n'));
+    // One line on purpose: the CI annotation renderer keeps only the first line of
+    // an assertion message, so a newline-separated list arrives as a bare header
+    // (T1275-VANT-DVBHY saw "missing value failures:" and nothing else).
+    assert.deepStrictEqual(failures, [], label + ' failures: ' + failures.slice(0, 20).join('; '));
 }
 
 // ---------------------------------------------------------------------------
