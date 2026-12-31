@@ -84,8 +84,8 @@ nav.top { display: flex; align-items: center; justify-content: space-between; pa
 .brand:hover { text-decoration: none; }
 .brand-mark { width: 30px; height: 30px; border-radius: 8px; flex: none; background: var(--accent); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 1.05rem; letter-spacing: 0; }
 .top-links { display: flex; align-items: center; gap: 22px; font-size: 0.92rem; }
-/* the route links ride one line at full desktop width, tightened further
-   before the 780px mobile fold */
+/* the top bar carries only the brand and the utility buttons (GitHub,
+   theme switch, burger) at every width; the drawer holds the route links */
 @media (max-width: 1040px) { .top-links { gap: 14px; font-size: 0.88rem; } }
 .top-links a { color: var(--text-muted); }
 .top-links a:hover { color: var(--ink); text-decoration: none; }
@@ -98,17 +98,17 @@ nav.top { display: flex; align-items: center; justify-content: space-between; pa
 .theme-btn .ico-sun { display: none; }
 [data-theme="dark"] .theme-btn .ico-sun { display: block; }
 [data-theme="dark"] .theme-btn .ico-moon { display: none; }
-.menu-btn { display: none; background: none; border: 1px solid var(--border); border-radius: 8px; color: var(--ink); cursor: pointer; padding: 7px 8px; }
+.menu-btn { display: inline-flex; align-items: center; justify-content: center; background: none; border: 1px solid var(--border); border-radius: 8px; color: var(--ink); cursor: pointer; padding: 7px 8px; }
 .menu-btn svg { display: block; }
 .menu-btn .ico-close { display: none; }
 .menu-btn[aria-expanded="true"] .ico-menu { display: none; }
 .menu-btn[aria-expanded="true"] .ico-close { display: block; }
 /* ---------- the bolete sidebar (pass 343) ---------- */
-/* The mobile menu is a full-height RIGHT drawer, structured in sections like
-   the dashboard nav (bolete: observe/work/ops + Sites; here: Get going /
-   The system / The family / More). The menu icon stays on the right of
-   the top bar; the drawer slides over the page with a scrim behind it.
-   Scrim click, Escape, and link taps close it; body scroll locks while
+/* The menu is a full-height RIGHT drawer at every width, structured in
+   sections like the dashboard nav (bolete: observe/work/ops + Sites; here:
+   Get going / The system / The family / More). The burger stays on the
+   right of the top bar; the drawer slides over the page with a scrim behind
+   it. Scrim click, Escape, and link taps close it; body scroll locks while
    open. Sections are presentational; the walk order lives in Nav.jsx. */
 .menu-scrim { position: fixed; inset: 0; background: color-mix(in srgb, var(--ink) 32%, transparent); opacity: 0; pointer-events: none; transition: opacity var(--fx, 1) 0.28s ease; z-index: 90; }
 .menu-scrim.open { opacity: 1; pointer-events: auto; }
@@ -122,14 +122,6 @@ nav.top { display: flex; align-items: center; justify-content: space-between; pa
 .menu-sec-links a:hover { background: var(--accent-soft); color: var(--ink); text-decoration: none; }
 .drawer-close .ico-menu { display: none; }
 .drawer-close .ico-close { display: block !important; }
-@media (min-width: 781px) { .menu-scrim, .menu-drawer { display: none !important; } }
-@media (max-width: 780px) {
-    .top-links a { display: none; }
-    /* the GitHub mark is an icon button, not a prose link - it stays next
-       to the theme switch at every width (asked for on the live site). */
-    .top-links a.gh-btn { display: inline-flex; }
-    .menu-btn { display: inline-flex; align-items: center; justify-content: center; }
-}
 
 /* ---------- hero ---------- */
 .hero { position: relative; padding: 54px 0 0; }

@@ -18,7 +18,7 @@
  * menu item. Showcase joined after Security in pass 357 (owner direction:
  * between Security and Status among the internal stops).
  *
- * THE SIDEBAR (pass 343, the bolete structure): the mobile menu drawer is
+ * THE SIDEBAR (pass 343, the bolete structure): the menu drawer is
  * organized IN SECTIONS like the dashboard's own nav (web/dashboard
  * SideNav: a registry with a section per item, tiny uppercase heads, items
  * under them, plus a drawer head and a close button; scrim click/Escape/
@@ -27,11 +27,16 @@
  * destinations as
  * "Get going / The system / The family / More". Sections are
  * PRESENTATIONAL grouping only; the walk order stays WALK's order.
+ *
+ * THE BURGER IS THE ONLY MENU CONTROL AT EVERY WIDTH (T1259): the top bar
+ * no longer renders the horizontal route links at any viewport. It keeps
+ * the brand, the GitHub icon, the theme switch and the burger, and the
+ * drawer holds the full menu at desktop and mobile widths alike.
  */
 
 import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { WALK, WALK_LIVE, STATUS_LIVE } from '../walk.mjs'
+import { WALK, STATUS_LIVE } from '../walk.mjs'
 
 // The deploy gate: while STATUS_LIVE is off, the Status stop stays out of
 // every surface this file renders (top menu here, drawer sections below);
@@ -103,10 +108,6 @@ export default function Nav() {
         }
     }
 
-    const renderItem = (l) => l.href.startsWith('/')
-        ? <Link key={l.label} to={l.href}>{l.label}</Link>
-        : <a key={l.label} href={l.href} rel={l.noopener ? 'noopener' : undefined}>{l.label}</a>
-
     const drawItem = (l) => l.href.startsWith('/')
         ? <Link key={l.label} to={l.href} onClick={() => setOpen(false)}>{l.label}</Link>
         : <a key={l.label} href={l.href} rel={l.noopener ? 'noopener' : undefined} onClick={() => setOpen(false)}>{l.label}</a>
@@ -114,8 +115,10 @@ export default function Nav() {
     return (
         <nav className="top" aria-label="Site">
             <Link className="brand" to="/"><span className="brand-mark" aria-hidden="true">V</span>VANT</Link>
+            {/* The burger is the only menu control at every width: the
+                horizontal route links are gone, the drawer holds the full
+                menu. GitHub and the theme switch stay as utility buttons. */}
             <div className="top-links">
-                {WALK_LIVE.map((l) => renderItem(l))}
                 <a className="gh-btn" href="https://github.com/dhaupin/vant" target="_blank" rel="noopener" aria-label="Vant on GitHub" title="Vant on GitHub">
                     <svg viewBox="0 0 16 16" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A7.99 7.99 0 0 0 16 8c0-4.42-3.58-8-8-8z" /></svg>
                 </a>
@@ -128,7 +131,7 @@ export default function Nav() {
                     type="button"
                     onClick={() => setOpen(!open)}
                     aria-expanded={open ? 'true' : 'false'}
-                    aria-controls="mobileMenu"
+                    aria-controls="siteMenu"
                     aria-label={open ? 'Close menu' : 'Open menu'}
                 >
                     <svg className="ico-menu" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" /></svg>
@@ -144,12 +147,13 @@ export default function Nav() {
             />
             <aside
                 className={'menu-drawer' + (open ? ' open' : '')}
-                id="mobileMenu"
+                id="siteMenu"
                 aria-label="Site menu"
                 aria-hidden={!open ? 'true' : undefined}
+                inert={!open ? true : undefined}
             >
                 <div className="menu-drawer-head">
-                    <Link className="menu-drawer-brand" to="/"><span className="brand-mark" aria-hidden="true">V</span>VANT</Link>
+                    <Link className="menu-drawer-brand" to="/" onClick={() => setOpen(false)}><span className="brand-mark" aria-hidden="true">V</span>VANT</Link>
                     <button
                         className="menu-btn drawer-close"
                         type="button"
