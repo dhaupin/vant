@@ -9,7 +9,7 @@
  *
  *     src/frame/AccountMenu.tsx(1,45): error TS2307: Cannot find module 'react'
  *
- * which a developer reads as broken code. `scripts/require-app-deps.js` refuses
+ * which a developer reads as broken code. `web/kit/scripts/require-app-deps.js` refuses
  * first and names the one fix. These pins grade the refusal, the clean path, and
  * the wiring (a future edit cannot drop the guard from an app's scripts).
  *
@@ -26,7 +26,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const SCRIPT = path.join(ROOT, 'scripts', 'require-app-deps.js');
+const SCRIPT = path.join(ROOT, 'web', 'kit', 'scripts', 'require-app-deps.js');
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-appdeps-'));
 
 let passed = 0;
@@ -124,7 +124,7 @@ pin('A6 every frontend check script starts with the guard', () => {
         for (const key of checked) {
             const cmd = man.scripts[key];
             if (!cmd) continue;
-            assert.ok(cmd.startsWith('node ../../scripts/require-app-deps.js && '),
+            assert.ok(cmd.startsWith('node ../kit/scripts/require-app-deps.js && '),
                 app + ' "' + key + '" does not start with the preflight: ' + cmd);
             guarded++;
         }
@@ -135,7 +135,7 @@ pin('A6 every frontend check script starts with the guard', () => {
 pin('A7 the root build:home chain guards prestruct', () => {
     const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
     const cmd = man.scripts['build:home'];
-    assert.ok(cmd.includes('node ../../scripts/require-app-deps.js && npx prestruct build'),
+    assert.ok(cmd.includes('node ../kit/scripts/require-app-deps.js && npx prestruct build'),
         'build:home runs prestruct without the preflight: ' + cmd);
 });
 
