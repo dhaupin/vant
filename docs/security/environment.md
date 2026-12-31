@@ -128,6 +128,7 @@ This table lists the variables operators use most. The full declared registry is
 | `VANT_SERVER_AUTH_REQUIRED` | Require the shared key on the REST sidecar |
 | `VANT_GATE_STRICT` | Standalone sandbox posture, strict by default: unset, `1`, or `true` denies untouched or missing library sandboxes with `GATE_SANDBOX_NOT_CONFIGURED` (Vant's own `bin/` operator entrypoints keep the advisory unless set to `1`/`true`); explicit `0` or `false` opts into the legacy allow-with-one-time-advisory posture for all callers; a malformed value fails closed with `GATE_STRICT_INVALID`. Fresh init leaves it unset; `vant doctor --security` reports the `gate-strict` row |
 | `VANT_WEBHOOK_PORT`, `VANT_WEBHOOK_BIND` | Webhook and relay listener |
+| `VANT_MCP_CORS_ORIGINS` | Comma-separated exact origins allowed to call the pod door from a browser; unset or empty means no browser origin may call the door |
 | `VANT_WEBHOOK_CORS_ORIGINS` | Explicit CORS origin allowlist for webhook routes |
 | `VANT_HEALTH_PORT`, `VANT_HEALTH_BIND` | Health and metrics listener |
 | `VANT_SIDECAR_HOST` | Language sidecar host (default loopback) |
