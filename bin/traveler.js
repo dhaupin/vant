@@ -209,7 +209,7 @@ function main() {
     }
     if (sub === 'attach') {
         // (pass 260) THE PART at the tool boundary: a station attaches its
-        // part AND signs off, in one landing. --part name k=v k=v ...
+        // part AND signs off, in one landing. --part <name> [--partdata k=v ...] [--data k=v ...]
         let t = loadCurrent();
         const file = flag('file', null);
         if (file) {
@@ -220,7 +220,7 @@ function main() {
         }
         if (!t) { console.error('❌ no current traveler (or pass --file).'); process.exit(1); }
         const name = flag('part', null);
-        if (!name) { console.error('usage: traveler attach --part <name> [--k=v ...] [--op <op>] [--by <station>] [--file <path>]'); process.exit(2); }
+        if (!name) { console.error('usage: traveler attach --part <name> [--partdata k=v ...] [--data k=v ...] [--op <op>] [--by <station>] [--file <path>]'); process.exit(2); }
         const body = keyvals('partdata');
         for (const [k, v] of Object.entries(keyvals('data'))) body[k] = v;   // --data doubles as part body (the operator's habit)
         if (!Object.keys(body).length) body.attachedBy = flag('by', process.env.VANT_STATION || this_station());

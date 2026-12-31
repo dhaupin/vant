@@ -21,8 +21,8 @@ require('./scratch-brain').scratchBrain('rb-sync-rewrite');
  *   rewind   next is an ancestor of prev -> REFUSE (SYNC_CONFLICT)
  *   rewrite  neither reaches the other   -> REFUSE (SYNC_CONFLICT)
  *
- * The explicit override is `force: true` (MCP), `--allow-rewrite` where a CLI
- * offers it, or `VANT_SYNC_ALLOW_REWRITE=1`. The push side refuses a remote
+ * The explicit override is `force: true` (MCP), `options.allowRewrite`, or
+ * `VANT_SYNC_ALLOW_REWRITE=1`. The push side refuses a remote
  * that advanced unseen ("pull before pushing") and a remote that was rewritten
  * before the local commit, so a refusal never publishes anything first.
  *

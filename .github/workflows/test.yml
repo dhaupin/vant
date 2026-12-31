@@ -824,6 +824,14 @@ jobs:
   slow-timers:
     if: (github.event_name == 'schedule' && github.event.schedule == '0 0 * * 0') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    env:
+      # The live-fire lanes run REAL timers and REAL kills, so they are the one
+      # place the strict default-deny must stay visible. A suite that performs a
+      # storage read/write declares its posture (tests/_posture.js) instead of
+      # the lane relaxing the gate - measured: without the declaration the lease
+      # force-release is refused STORAGE_READ_DENIED and the job stops at its
+      # second suite (T1279-VANT-RY3DM).
+      VANT_GATE_STRICT: '1'
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -351,7 +351,7 @@ test('F3 controls: geometry store/retrieve, address/locate and barcode work', ()
 
 test('F4 metrics inc refuses a non-numeric by value instead of adding 1', () => withTemp((cwd, env) => {
     const r = runVant(['metrics', 'inc', 'counter', 'abc'], cwd, env);
-    expectRefusal(r, /--by must be a finite number/, 'metrics inc abc');
+    expectRefusal(r, /by must be a finite number/, 'metrics inc abc');
     assert(!/Incremented:/.test(r.stdout || ''), 'metrics inc ran despite bad by');
 }));
 

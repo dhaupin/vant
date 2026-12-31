@@ -95,6 +95,15 @@ const SHIPPING_ROWS = [
         why: 'the app-deps build guard ships with the kit so an installed dashboard can run its build preflight',
     },
     {
+        id: 'web-kit-scripts',
+        // The kit's own build guard moved out of the pod's scripts/ into the
+        // kit (e137873e7): the guard belongs to the app it guards, and a
+        // consumer building a frontend from the tarball needs the guard that
+        // refuses a missing install beside the kit it checks.
+        match: (p) => /^web\/kit\/scripts\//.test(p),
+        why: 'the app-install guard ships with the kit it guards, so a consumer building a frontend from the tarball runs the same check the pod does',
+    },
+    {
         id: 'web-source-files',
         match: (p) => /^web\/[^/]+\/(index\.html|vite\.config\.(js|mjs|ts)|ssr\.config\.js|tsconfig\.json|postcss\.config\.(js|mjs)|tailwind\.config\.(js|cjs|mjs)|eslint\.config\.(js|mjs)|package(-lock)?\.json|README\.md|wrangler\.(toml|jsonc?)|_headers|_redirects|robots\.txt|favicon\.(svg|ico|png))$/.test(p),
         why: 'a frontend is a repo of its own; these files are its build inputs and hosting config, and package-lock.json makes its documented npm ci work from the tarball',
