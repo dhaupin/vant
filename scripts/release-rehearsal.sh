@@ -246,7 +246,10 @@ compare_sheet() {
         say "    $label version: tarball $PACK_VERSION, sheet $s_version"; bad=1
     fi
     if [ "$bad" -eq 0 ] && [ -n "$s_head" ] && [ -n "$HEAD" ] && [ "${s_head:0:8}" != "${HEAD:0:8}" ]; then
-        say "    $label: numbers match, but the sheet names head ${s_head} and this run is ${HEAD} (a warning, not a failure: the bytes are the claim)"
+        # Context, not a gate: the numbers are a property of the tree, so a sheet
+        # measured one commit back with identical bytes is still true. Printed on
+        # stdout as well as recorded, because the owner should see it.
+        say "    $label: numbers match; the sheet names head ${s_head}, this run is ${HEAD} (context, not a failure)"
     fi
     return "$bad"
 }
@@ -262,9 +265,14 @@ step_sheets() {
         local sheet="${pair#*|}"
         [ -f "$sheet" ] || { say "    $label: sheet missing ($sheet)"; problems=1; continue; }
         if [ "$label" = "owner" ]; then parsed="$(sheet_numbers_owner "$sheet")"; else parsed="$(sheet_numbers_rc "$sheet")"; fi
-        if ! compare_sheet "$label" "$sheet" "$parsed" >>"$STEP_LOG" 2>&1; then
-            problems=1
+        local cmp_out cmp_rc
+        cmp_out="$(compare_sheet "$label" "$sheet" "$parsed" 2>&1)"
+        cmp_rc=$?
+        if [ -n "$cmp_out" ]; then
+            say "$cmp_out"
+            printf '%s\n' "$cmp_out" >>"$STEP_LOG"
         fi
+        [ "$cmp_rc" -eq 0 ] || problems=1
         case "$label" in
             owner) OWNER_PARSED="$parsed" ;;
             rc) RC_PARSED="$parsed" ;;
