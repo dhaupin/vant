@@ -249,6 +249,77 @@ async function main() {
             read('docs/getting-started/setup.md').includes('The onboarding, Terms, Privacy, Status, and the 404 and error pages work signed out too.'),
             'public /status docs drifted from web/dashboard/src/frame/public-pages.ts');
 
+        // Last prose sweep: the CORS knob, the signed-out route list, and the
+        // re-pointed file:line citations all name the current tree.
+        const threatModelDoc = read('docs/security/threat-model.md');
+        const environmentDoc = read('docs/security/environment.md');
+        const dashboardRefDoc = read('docs/reference/dashboard.md');
+        const modulesDoc = read('docs/dashboard/modules.md');
+        const boundariesDoc = read('docs/security/boundaries.md');
+        const timeoutDoc = read('docs/operations/timeout-budget.md');
+        const workflowDoc = read('docs/security/workflow-injection.md');
+        report('last prose sweep names the MCP CORS knob and the four signed-out routes',
+            threatModelDoc.includes('CORS is opt-in per origin (`VANT_WEBHOOK_CORS_ORIGINS`, `VANT_SERVER_CORS_ORIGINS`, `VANT_MCP_CORS_ORIGINS`); a wildcard is refused by review and tests.') &&
+            environmentDoc.includes('| `VANT_MCP_CORS_ORIGINS` | Comma-separated exact origins allowed to call the pod door from a browser; unset or empty means no browser origin may call the door |') &&
+            dashboardRefDoc.includes('Only `/onboarding`, `/terms`, `/privacy`, and `/status` render their own page signed out; every other module route answers with the signed-out lander.') &&
+            modulesDoc.includes('Seat: the page is public and opens signed out; every seat and signed-out visitor sees the four live checks. The coverage card and safety scan need an operator seat.') &&
+            dashConfigDoc.includes('| `VANT_MCP_CORS_ORIGINS` | No | Comma-separated exact origins allowed to call the pod door from a browser; unset or empty means no browser origin may call the door.') &&
+            dashConfigDoc.includes('vant config set mcp.corsOrigins <origin>') &&
+            boundariesDoc.includes('| Guest to tool surface | in-process, after door auth | a role, a tool and a payload | Per-guest tool allow-list, write budget and response cap | `lib/guests.js:868`, `lib/guests.js:1199`, `lib/guests.js:1235` |') &&
+            threatModelDoc.includes('the current line is `lib/mcp.js:7313`.'),
+            'last prose sweep sentence or citation drifted');
+
+        const lineOf = (file, n) => (fs.readFileSync(path.join(__dirname, '..', file), 'utf8').split('\n')[n - 1] || '');
+        const citeChecks = [
+            ['docs/security/boundaries.md', '`lib/vaf.js:1200`', 'lib/vaf.js', 1200, /function check\(/],
+            ['docs/security/boundaries.md', '`lib/server.js:1162`', 'lib/server.js', 1162, /validateAttempt\(presented, clientIp\)/],
+            ['docs/security/boundaries.md', '`lib/mcp.js:8244`', 'lib/mcp.js', 8244, /transportAuthPosture\(\)\.required/],
+            ['docs/security/boundaries.md', '`lib/guests.js:868`', 'lib/guests.js', 868, /allowedTools\.includes\(tool\)/],
+            ['docs/security/boundaries.md', '`lib/guests.js:1199`', 'lib/guests.js', 1199, /function checkWriteBudget\(/],
+            ['docs/security/boundaries.md', '`lib/guests.js:1235`', 'lib/guests.js', 1235, /function capResponse\(/],
+            ['docs/security/boundaries.md', '`lib/storage/file.js:360`', 'lib/storage/file.js', 360, /if \(vaf\?\.checkPathTraversal\)/],
+            ['docs/security/boundaries.md', '`lib/webhooks.js:639`', 'lib/webhooks.js', 639, /function verifySignature\(/],
+            ['docs/security/boundaries.md', '`lib/api.js:1395`', 'lib/api.js', 1395, /function relayEnvelope\(/],
+            ['docs/security/threat-model.md', '`bin/vant.js:80`', 'bin/vant.js', 80, /const COMMANDS = \{/],
+            ['docs/security/threat-model.md', '`lib/mcp.js:7313`', 'lib/mcp.js', 7313, /async function _executeTool\(/],
+            ['docs/security/threat-model.md', '`lib/server.js:1104`', 'lib/server.js', 1104, /credentialRequired && !doorAuth\.isPublicPath/],
+            ['docs/security/threat-model.md', '`lib/webhooks.js:639`', 'lib/webhooks.js', 639, /function verifySignature\(/],
+            ['docs/security/threat-model.md', '`lib/brain.js:4745`', 'lib/brain.js', 4745, /async function write\(/],
+            ['docs/security/threat-model.md', '`lib/storage/file.js:534`', 'lib/storage/file.js', 534, /_assertAgentScope\(fullPath, op\)/],
+            ['docs/security/threat-model.md', '`lib/traveler.js:411`', 'lib/traveler.js', 411, /function contentAddress\(/],
+            ['docs/security/threat-model.md', '`lib/api.js:1962`', 'lib/api.js', 1962, /async function relaySend\(/],
+            ['docs/security/threat-model.md', '`lib/encrypt.js:458`', 'lib/encrypt.js', 458, /static verifyToken\(/],
+            ['docs/security/threat-model.md', '`lib/transform.js:2786`', 'lib/transform.js', 2786, /async function restore\(/],
+            ['docs/security/threat-model.md', '`lib/search.js:673`', 'lib/search.js', 673, /async function queryBrain\(/],
+            ['docs/security/threat-model.md', '`lib/config.js:1275`', 'lib/config.js', 1275, /function tokenSecret\(/],
+            ['docs/security/threat-model.md', '`lib/vaf.js:1200`', 'lib/vaf.js', 1200, /function check\(/],
+            ['docs/security/threat-model.md', '`lib/vaf.js:604`', 'lib/vaf.js', 604, /function checkPathTraversal\(/],
+            ['docs/security/threat-model.md', '`lib/api.js:1403`', 'lib/api.js', 1403, /function relayOpenEnvelope\(/],
+            ['docs/security/model-output-law.md', '`lib/mcp.js:7347`', 'lib/mcp.js', 7347, /assertArguments\(name, params, tool\.inputSchema\)/],
+            ['docs/security/model-output-law.md', '`lib/vaf.js:604`', 'lib/vaf.js', 604, /function checkPathTraversal\(/],
+            ['docs/security/crypto-export.md', '`lib/webhooks.js:641`', 'lib/webhooks.js', 641, /Encrypt\.hmacVerify\(payload, secret, signature\)/],
+            ['docs/security/crypto-export.md', '`lib/audit.js:775`', 'lib/audit.js', 775, /hmacSign\(JSON\.stringify\(payload\), secret\)/],
+            ['docs/operations/timeout-budget.md', '`lib/remote.js:320`', 'lib/remote.js', 320, /timeout: timeoutMs/],
+            ['docs/security/workflow-injection.md', '`.github/workflows/test.yml:949`', '.github/workflows/test.yml', 949, /git fetch --depth=1 origin "\$\{\{ github\.base_ref \}\}"/],
+        ];
+        report('last prose sweep re-points stale citations to the current tree',
+            citeChecks.every(([doc, cite, file, line, re]) => read(doc).includes(cite) && re.test(lineOf(file, line))),
+            'stale citation or wrong target line');
+
+        const timeoutScan = require('../scripts/scan-timeouts').scan(path.join(__dirname, '..'));
+        const workflowScan = require('../scripts/workflow-injection-audit').scan(path.join(__dirname, '..'));
+        report('last prose sweep measured counts match the timeout and workflow scans',
+            timeoutDoc.includes('| numeric timeout sites in `lib/` | **' + timeoutScan.seen + '** |') &&
+            timeoutDoc.includes('## Why ' + (timeoutScan.seen - 1) + ' of ' + timeoutScan.seen + ' sites are not judged') &&
+            timeoutDoc.includes('The scan prints the honest denominator (`1 of ' + timeoutScan.seen + '`)') &&
+            timeoutDoc.includes('**`lib/remote.js:320`** passes `timeout: timeoutMs` to `network.fetch` inside a `Promise.race` whose arm is `setTimeout(..., timeoutMs)`.') &&
+            workflowDoc.includes('The current scan reads ' + workflowScan.workflows + ' workflows and ' + workflowScan.runBlocks + ' `run:` blocks. Six expressions sit inside a `run:` block:') &&
+            workflowDoc.includes('| `.github/workflows/test.yml:' + workflowScan.review[0].line + '` | `${{ github.base_ref }}` | review |') &&
+            workflowDoc.includes('| `.github/workflows/test.yml:687`, `733`, `807`, `896`, `1145` | `${{ matrix.shard }}` | safe, the matrix is literal |') &&
+            [687, 733, 807, 896, 1145].every((n) => /matrix\.shard/.test(lineOf('.github/workflows/test.yml', n))) &&
+            /github\.base_ref/.test(lineOf('.github/workflows/test.yml', workflowScan.review[0].line)),
+            'measured timeout or workflow-injection counts drifted');
+
         // Signed-out page copy: the lander and docs name the same public page
         // set that PUBLIC_PAGES and the lander test pin.
         const landerSrc = read('web/dashboard/src/frame/Lander.tsx');

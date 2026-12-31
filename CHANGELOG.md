@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.8.6] - product links everywhere and typed relay edge errors
 
+### Round 442: the loose-config warning was printed twice per command (T1283-VANT-WARN1)
+
+- **Measured on a packed install, every command.** A fresh tarball install boots the shipped stone, whose `models/private/vant/config.json` is mode 0644 and hidden from nobody, so `bin/vant.js` loaded the config and warned, then dispatched `bin/<cmd>.js`, which loaded the same config in its own process and warned again: two identical `[config] config.json (vant) carries secrets but is mode 0644` lines before the command's own output.
+- **The latch existed and was per-process; the key ignored the mode.** `lib/config.js` already kept a `_secretFileWarned` set, but it was keyed by path alone (a mode change inside one process was therefore silent) and it could not cross a process boundary, which is where the duplicate came from.
+- **The fix is at the source, keyed by path AND mode.** `warnLooseSecretFile` now keys on `<resolved path>|<octal mode>`, and records each key it reported in `VANT_SECRET_MODE_WARNED` (bounded at the same 32 entries). `bin/vant.js` builds its child env per spawn (`childEnv()`) instead of snapshotting `process.env` at module load, so a dispatched child is muted per reported key - never wholesale: another file, a changed mode and every other warning still print.
+- Pins: `tests/config-mode-warn-once.test.js` W1-W5 (a dispatched command warns once; a changed mode warns again with the new mode; an owner-only 0600 file warns nothing, control; a second file still warns; a repeat of the same key is silent but its verdict still reports `loose:true` and `suppressed:'already-warned'`). Pre-fix, four of the five fail (W1 with `expected 1 warning line, got 2`); W3 is the control that holds both ways.
+
 ### Round 439: an automatic boot restore adopted a foreign tree (`T1282-VANT-JTVBG`)
 
 - **Measured on a fresh `npm pack` install.** `vant start` seeds a starter brain and never reaches the restore (the seed makes `_checkPrivateBrain()` true, and boot's horcrux step is guarded on it); `vant headless` boots with no private brain and restored the shipped stone WHOLE - **1001 files across 19 brain directories**, including two plaintext `config.json` files carrying the dev relay gate key. Two first-run commands, two different answers to "does this install adopt the maintainer's dev brain?".
@@ -13,7 +20,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Verified on the same fresh install, patched:** `vant headless` now lands **6 files / 1 brain** (the public template) instead of 1001 / 19, and says why.
 - **What this does NOT do:** it does not touch the stones, rotate the key or change `vant start`. The stones are still the maintainer's decision (see `docs/operations/shipped-stone-remint.md`); this closes the automatic path that put their contents on a stranger's disk.
 - Pins: `tests/boot-restore-scope.test.js` (6). The helper is new, so B1-B4 pin the decision table rather than discriminating against a pre-fix tree (said so in the header); B5 is the structural half - the automatic path must consult the verdict, name the explicit command and keep the `foreign-brains` marker - so a revert to "restore everything" fails with the helper still present. B6 pins the divergence itself.
-
 
 ### Round 441: the packaging scanner refused the one script the package ships on purpose (vant#902)
 
@@ -29,7 +35,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Pins: `tests/upgrade-import-survives-start.test.js` R1-R5. R1 (the seed refuses and names the files), R2 (`migrate --status` reports them as importable) and R3 (the import round trip lands them where `onboard read` looks) fail against the pre-fix tree; R4 (an empty install still seeds) and R5 (a non-`.md` file at the root does not block the seed) are the controls that hold both ways.
 
 ### Round 437: the tamper door - the advice names a command that now runs (#943)
-### Round 442: the shipped boot stone carries the dev tree's relay gate key (T1281-VANT-VYW3K)
+### Round 443: the shipped boot stone carries the dev tree's relay gate key (T1281-VANT-VYW3K)
 
 - **Measured on a fresh install of the packed tarball**, not on the checkout. `npm i vant-os-0.8.6.tgz` in an empty directory, then `vant headless` (the command the pod docs and the round-436 note recommend): the boot stone restores **1001 files across 19 brains** into the user's project, and two of the landed files - `models/private/axolotl/config.json` and `models/private/pairing-ride-pilot/config.json` - hold the SAME 64-hex `relay.gateKey` in plaintext. That key is the relay's inbound HMAC secret and the "shared at pairing" gate (`lib/api.js` reads it as `secret` and as a `sealKeys` entry), so a stranger who runs the documented first command ends up holding the credential that gates that deployment's rides.
 - **The container is public by design; the payload was not.** `models/public/vant/boot/README.md` prints both passwords in a table, and the filenames carry them (`-p_axolotl-os-2026.svg`), so `vant horcrux inspect <stone> <password>` opens the artifact for anyone with the package. The other stone (`axolotl-p_axolotl2026.svg`, 20 brains / 258 files) carries **five agent PRIVATE keys** (`mesh-coord`, `mesh-coordinator`, `ring-host`, `wire-member-a` x2) plus 26 universe seeds, so a stranger can sign as those principals on any peer that pinned them.
@@ -93,7 +99,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Pins: `tests/upgrade-import-survives-start.test.js` (U1-U5, D1a/D1b, D2-D4; 9 of 11 fail against the pre-fix tree, U4 and D1b are the controls that must hold both ways) plus the rewritten `tests/doctor-security.test.js` D13 (it used to assert the defect) and D17 (the warn specimen moved; the ranking property did not).
 
 
-
 ### Round 433: the generated feeds stop needing a restamp per branch (vant#941)
 
 - Measured the treadmill: a committed `stats.json` that must equal the tree means every pull request that adds a bin, tool, module, doc page or suite restamps a generated file, and a squash merge then lands a tree one suite ahead of the branch that computed it, so the tip goes red on `ci` and `sweep (1)` AFTER the merge. It cost four rounds in a row (T1278's log) and one redundant pull request today.
@@ -102,6 +107,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `labs/capability-matrix.md` no longer carries `file:line`. The row identity is the file plus the trimmed site text, which is what the check resolved against anyway, so an unrelated insertion above a site no longer restamps the census while a renamed, changed or dropped site still fails. `tests/capability-matrix.test.js` resolves by that text and pins that the row format carries no line number to drift.
 - The struct feeds were never per-pull-request: `struct:check` grades each `.sha256` pin and the byte identity between flavors, it does not re-measure the dist. The page says so, so the next agent does not restamp them for nothing.
 - `docs/operations/generated-feeds.md` is the survey: every feed, what regenerates it, what makes it stale, and the posture chosen for it and why. `tests/generated-feeds-treadmill.test.js` pins the property - add a suite, add a changelog bullet, insert a line above a capability site, and every gate still passes - with controls proving each check still bites when something real moves.
+### Round 439: a capability the operator declared was a claim, not a gate (vant#902 follow-up) (#938)
+
+- Measured in an install whose brain config held `orgchart.operatorCapabilities = {canRead:true, canWrite:false}`: `vant sandbox status` printed `canWrite: denied`, `vant org status` printed `canWrite: false`, and `vant succession log me x` exited 0 and wrote `_succession.json` and `.ledger.json`. The posture was reported and the write went through.
+- Cause: the shape of the grant, not the sandbox. Boot hydrates the persisted capabilities **widen-only** (a grant can never narrow a host's authority), so a declared `false` never reaches the sandbox; the capability gate then saw an untouched stub and took the standalone "allow with one advisory" branch that exists so a fresh install works.
+- The rule now: **a capability the operator DECLARES is enforced; a capability they do not mention is not a declaration.** `lib/sandbox.js` gains `declaredCapability(cap)` (reads `orgchart.operatorCapabilities` for the active brain; an absent key answers `undefined`, an unreadable config answers `undefined` too - it reports what was written), and `lib/gate.js` refuses a gated write when that answer is `false`, with `CAPABILITY_NOT_ALLOWED` (403) and a message naming the capability, the brain, the grant and the command that lifts it. `requireCapability` now carries that reason into the thrown `ECAP:` text instead of a bare `not allowed`.
+- The deny is declarable and liftable: `vant org config --set-operator-caps canRead,canWrite=false` writes the explicit false, and the grant-writing commands (`org config`, `org grant`) widen their own process just enough to persist the grant - without that hatch a declared deny was a lockout (`Could not persist operator grant (brain config write failed)`).
+- A read-only brain is a cost, and it is stated where it happens: `vant start` prints `Read-only grant: canWrite declared false ...` and names what it costs (no `models/state.json`, no brain seeding, every gated write refusing) plus the lift command; `vant health`'s `sandbox` row and `vant doctor`'s `sandbox-posture` row report the deny and its remedy instead of a generic allow-by-default line.
+- Docs corrected where they described the grant: `docs/getting-started/agent-onboarding.md`, `docs/reference/cli.md`, `docs/reference/rls.md`, `docs/essential/sudo.md` and `docs/security/sandbox.md` now say that a grant list grants only what it names, that an explicit `false` is enforced, and how to lift it.
+- Pins: `tests/canwrite-grant-refusal.test.js` D1-D7 (13 pins; 7 fail against the pre-fix bins, the six controls - refused write leaves nothing behind, an allowed write works, a read is never blocked, an absent declaration is unchanged, the lift path - hold both ways).
 
 ### Round 432: `vant sync` published `.env`, and its counts were not true (vant#902)
 

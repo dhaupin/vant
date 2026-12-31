@@ -51,16 +51,16 @@ flowchart LR
 
 | Crossing | Direction | What crosses | Control | Enforced at |
 |---|---|---|---|---|
-| Operator to CLI | local process | a command line, env and file paths | The operator is the principal; a write still passes VAF and the capability gate | `lib/vaf.js:1198`, `lib/gate.js:227` |
-| Browser tab to REST door | inbound HTTP | a JSON body and a query string | `x-api-key` on a keyed door, then QoS, then escrow on a mutating verb | `lib/server.js:974` |
-| Browser tab to MCP door | inbound HTTP | a tool name and its arguments | `mcp.requireKey` accepts `x-api-key` or `Bearer`, then the guest classifier, then the payload gate | `lib/mcp.js:7979`, `lib/guests.js:842`, `lib/tool-payload.js:422` |
-| Guest to tool surface | in-process, after door auth | a role, a tool and a payload | Per-guest tool allow-list, write budget and response cap | `lib/guests.js:802`, `lib/guests.js:1031`, `lib/guests.js:1067` |
+| Operator to CLI | local process | a command line, env and file paths | The operator is the principal; a write still passes VAF and the capability gate | `lib/vaf.js:1200`, `lib/gate.js:227` |
+| Browser tab to REST door | inbound HTTP | a JSON body and a query string | `x-api-key` on a keyed door, then QoS, then escrow on a mutating verb | `lib/server.js:1162` |
+| Browser tab to MCP door | inbound HTTP | a tool name and its arguments | `mcp.requireKey` accepts `x-api-key` or `Bearer`, then the guest classifier, then the payload gate | `lib/mcp.js:8244`, `lib/guests.js:842`, `lib/tool-payload.js:422` |
+| Guest to tool surface | in-process, after door auth | a role, a tool and a payload | Per-guest tool allow-list, write budget and response cap | `lib/guests.js:868`, `lib/guests.js:1199`, `lib/guests.js:1235` |
 | Model text to tool dispatch | in-process | a tool name and arguments chosen by a model | The model is never a principal: an undeclared argument is refused before a handler reads it | `lib/tool-payload.js:422` |
-| Agent to brain and storage | in-process | a path suffix and a value | Path containment refuses an escape, then the capability gate answers | `lib/storage/file.js:349`, `lib/gate.js:227` |
-| Webhook source to intake | inbound HTTP | an event body | HMAC over the raw body against that route's secret, then the event filter | `lib/webhooks.js:633` |
+| Agent to brain and storage | in-process | a path suffix and a value | Path containment refuses an escape, then the capability gate answers | `lib/storage/file.js:360`, `lib/gate.js:227` |
+| Webhook source to intake | inbound HTTP | an event body | HMAC over the raw body against that route's secret, then the event filter | `lib/webhooks.js:639` |
 | Mesh peer to crew bus | inbound HTTP | a signed envelope | Ed25519 envelope signature with `alg` and `kid` for a pinned peer, HMAC as a second factor, and a revocation epoch that refuses a revoked key | `lib/crew-bus.js:453`, `lib/crew-bus.js:489`, `lib/crew-bus.js:595` |
 | Pod to provider and public web | outbound | a prompt or a payload | `canNetwork`, the domain allowlist, the SSRF wall and the rebinding re-check | `lib/network.js:349`, `lib/network.js:1028` |
-| Pod to relay | outbound | an AES-256-GCM envelope | The payload is ciphertext; the peer decrypts with the channel key | `lib/api.js:1326` |
+| Pod to relay | outbound | an AES-256-GCM envelope | The payload is ciphertext; the peer decrypts with the channel key | `lib/api.js:1395` |
 | Agent output to terminal | into the operator's session | message bodies, notes, titles | Control sequences are stripped at the print site, not in the stream | `lib/term.js:49` |
 | Brain content to runtime | in-process | an island definition | The frozen source list and runtime-name table refuse an unknown one | `lib/islands.js:335` |
 

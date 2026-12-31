@@ -5140,7 +5140,7 @@ Testing laws learned this round: **a pin that sets 95 env vars in-process poison
 - **A restore is not a scope.** A stone is a full capture of the tree that minted it; "restore the stone" and "adopt someone else's 18 brains" were one code path. An automatic path lands what the install already has, or nothing, and names the explicit command for the rest.
 - **Name the branch of a first-run decision.** Two commands that both "start" the product answering one question differently is not a preference; it is a bug that only shows on a fresh install of the ARTIFACT.
 - **Verify the fix on the artifact.** Patched `lib/boot.js` in the installed package, wiped `models/`, re-ran `vant headless`: 6 files / 1 brain instead of 1001 / 19, with the skip named in the log. A unit pin on the decision table cannot show that.
-## Discovery: 2026-12-31 - Round 442 (T1281-VANT-VYW3K: the stone is public by design; its payload was not)
+## Discovery: 2026-12-31 - Round 443 (T1281-VANT-VYW3K: the stone is public by design; its payload was not)
 
 Asked to investigate "credential exposure in horcrux-embedded boot SVGs", the honest first move was to decode the shipped stones and read what is inside them, then measure which first-run command actually restores them. Both answers changed the framing.
 
@@ -5159,3 +5159,13 @@ The stones exist so a fresh agent inherits a brain, and the `-p_` convention say
 - **A public artifact needs a payload census, not a password.** The password is not the vulnerability; what the payload carries is. A census that decodes with the filename password is the only way to see it.
 - **Exemptions are shape-specific and must expire.** A PEM header CONSTANT, a placeholder, an env var NAME and a pack fixture are not credentials - each is exempted by (file, rule, fingerprint) with a reason, and a stale exemption FAILS, or the blind spot outlives the reason.
 - **A machine mode carries the document alone.** `--json` captured `process.stdout` while the census ran, because `lib/` modules print load-time notices on stdout (round 186h/308) and the first run truncated at 64 KiB.
+
+## Discovery: 2026-12-31 - T1281 (the release path in one command, and the dashboard the tarball could not build)
+
+The release had been rehearsed in pieces and never in sequence. `scripts/release-rehearsal.sh` runs the documented path against the artifact itself - pack, grade every sheet number with no tolerance, install outside the checkout, `doctor` BEFORE and AFTER `init`, `health`, `qc`, `test-all`, then build and serve the dashboard from the tarball - and it found two defects on its first green run.
+
+- **A shipped app reached outside the artifact.** `web/dashboard`'s build ran `node ../../scripts/require-app-deps.js`, and `scripts/` does not ship, so `npm ci` worked in an installed dashboard and `npm run build` died on MODULE_NOT_FOUND. The first fix shipped the one file through the release ladder's `--allowed` list; the lane's own `G4` refused it, and it was right - `scripts/` is dev rig. The guard now lives at `web/kit/scripts/require-app-deps.js` (the kit ships), every app calls `node ../kit/scripts/require-app-deps.js`, and no ladder exception exists. A parallel lane had exempted the script in the packaging predicate first; that exemption is removed here, because an exception for a file that is not packed is the next stale comment.
+- **A verdict looked for a line the tool omits.** `vant test-all` prints `Failed: N` only when something failed, so a step that greps `Failed: 0` reports a green 17/17 run as a failure. Grade the exit code, the absence of a `Failed: N` block, and N = M in the tool's own `Passed: N/M`.
+- **A new shipped path owes the artifact ledger a decision.** `web/kit/scripts` needed its own `SHIPPING_ROWS` row in `tests/npm-tarball.test.js`; the shard said so in one line.
+
+Laws: a rehearsal is worth more than a wall, because it grades the ARTIFACT and the wall grades the tree - and the two disagree exactly where a `files` allowlist is involved. When a pin refuses a fix, read which contract it defends before relaxing it (`G4` defended `scripts/` and was right; the fix belonged in the file's home). And on a branch four sessions push to, `cancel-in-progress` means a per-sha CI receipt is unobtainable - grade the shards locally (`node tests/run-all.js --shard=N/6`, 255s each) and say so rather than claiming a lane you could not observe.

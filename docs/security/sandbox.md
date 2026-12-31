@@ -64,6 +64,27 @@ What an agent can do. The table below lists `DEFAULT_CAPABILITIES` (lib/sandbox.
 | canAdmin | **false** | Admin operations |
 | canTrade | **false** | Knowledge-market trades |
 
+### A declared deny is enforced
+
+`vant sandbox status` reports the static table; the operator grant
+(`orgchart.operatorCapabilities`, written by `vant org config
+--set-operator-caps`) is what a fresh CLI process inherits, and boot hydrates
+only its TRUE values. So a capability the grant omits keeps the standalone
+posture above - and a capability it declares `false` is a decision the
+capability gate (`lib/gate.js`) enforces:
+
+```bash
+vant org config --set-operator-caps canRead,canWrite=false   # declare the deny
+vant succession log me note      # ECAP: ... not allowed (canWrite is declared
+                                 # false in the operator grant for brain 'x' ...)
+vant org config --set-operator-caps canRead,canWrite         # lift it
+```
+
+`vant doctor` and `vant health` report the deny, and `vant start` names its
+cost: a read-only brain cannot record `models/state.json` or seed brain files,
+so the install boots without a recorded brain until the grant changes. Reads
+are never blocked by `canWrite`.
+
 ### Read Operations
 
 Read operations go through the read quota:

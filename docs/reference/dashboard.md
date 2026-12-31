@@ -34,6 +34,8 @@ For connection setup, see [Setup](/vant/getting-started/setup). For guest tokens
 2. **Add a guest token** - paste a `vguest_` token from `vant guest issue --name dashboard`. A signed-in account saves the seat on the server. A signed-out visitor keeps the token in this tab only.
 3. **Open your board** - the live board opens when a seat can reach the pod.
 
+Only `/onboarding`, `/terms`, `/privacy`, and `/status` render their own page signed out; every other module route answers with the signed-out lander.
+
 A signed-in account with no seat for the active pod sees a setup banner on other pages. Settings holds the pod seat card, direct address, relay controls, theme, help markers, profile backup, and the **Help and tours** card.
 
 ## Live board

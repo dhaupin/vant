@@ -49,6 +49,7 @@ Scripted and CLI flows need a standing grant, not a per-call escalation. `vant o
 vant org grant                                    # default operator scopes
 vant org grant --scopes read,write,spawn,execute  # custom scopes
 vant org grant --capabilities canWrite,canSpawn   # custom capabilities
+vant org config --set-operator-caps canRead,canWrite=false   # declare a deny (enforced)
 vant org status                                   # inspect current state
 vant org config --set-operator-scopes read,write  # persist defaults
 ```
