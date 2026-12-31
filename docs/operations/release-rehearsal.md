@@ -34,8 +34,8 @@ Each step prints one line, `PASS` or `FAIL`, with its own measurement. A failure
 | `init` | `vant init --yes` |
 | `doctor-after-init` | the same 17 checks; `secret-file-permissions`, `brain-at-rest` and `audit-head-strict` are now passes, and the warn set is exactly `audit-anchor auth-door brain-history memory-strict` |
 | `health` | `vant health` exits 0 and prints a verdict that is not `FAIL` or `UNKNOWN` |
-| `qc` | `vant qc` exits 0 with `0 failed` |
-| `test-all` | `vant test-all` exits 0 with `Failed: 0` |
+| `qc` | `vant qc` exits 0 with `0 failed` (its summary line is printed even when clean, unlike test-all's) |
+| `test-all` | `vant test-all` exits 0, prints no `Failed: N` block, and its own `Passed: N/M` has N = M |
 | `dashboard` | `npm ci` and `npm run build` inside the tarball's `web/dashboard`, then boot the pod's MCP door with `VANT_MCP_SERVE_WEB` and require `GET /` to answer 200 with the app's `<title>` (not the door's JSON 404) |
 
 The two doctor steps are deliberately the same install, before and after `vant init`. A run that only graded the post-init tree could not show that `vant init` is what clears the secret warnings, and a run that only graded the pre-init tree would call a healthy install broken.

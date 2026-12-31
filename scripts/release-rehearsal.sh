@@ -394,9 +394,16 @@ step_test_all() {
     ( cd "$APP" && "$VAN" test-all ) >"$STEP_LOG" 2>&1
     local rc=$?
     [ "$rc" -eq 0 ] || fail "vant test-all exited $rc"
-    grep -qE 'Failed: 0' "$STEP_LOG" || fail "vant test-all reported failures"
-    local passed; passed="$(grep -oE 'Passed: [0-9]+/[0-9]+' "$STEP_LOG" | tail -1)"
-    pass "vant test-all ${passed:-passed}"
+    # test-all prints a `Failed: N` block ONLY when something failed, so the
+    # verdict is the absence of one plus N === M in `Passed: N/M`.
+    if grep -qE '^Failed: [1-9]' "$STEP_LOG"; then
+        fail "vant test-all reported failures ($(grep -oE '^Failed: [0-9]+' "$STEP_LOG" | tail -1))"
+    fi
+    local counts p n
+    counts="$(grep -oE 'Passed: [0-9]+/[0-9]+' "$STEP_LOG" | tail -1)"
+    p="${counts#Passed: }"; n="${p#*/}"; p="${p%%/*}"
+    [ -n "$p" ] && [ "$p" = "$n" ] || fail "vant test-all's own summary disagrees: ${counts:-no Passed line}"
+    pass "vant test-all ${counts:-passed}"
 }
 
 step_dashboard() {
