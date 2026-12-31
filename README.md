@@ -28,7 +28,7 @@ Everything lives as files under `models/`: public templates are plain markdown t
 
 ### For humans: install and start
 
-Install from npm. The package is named `vant-os`, and it installs the `vant` command. The npm package named `vant` is an unrelated Vue UI library; do not install that one.
+The package is named `vant-os`, and it installs the `vant` command. The npm package named `vant` is an unrelated Vue UI library; do not install that one. The 0.8.6 package is not published on npm yet, so `npm install -g vant-os` answers 404 today; until it is published, use the source checkout below or a packed tarball.
 
 ```bash
 npm install -g vant-os
@@ -40,12 +40,14 @@ vant start                 # layout check, legacy import, health checks
 For Docker (MCP 3457 + REST 3456), or a source checkout for development:
 
 ```bash
-# Docker Hub
-docker pull dhaupin/vant:0.8.6
+# Docker Hub currently serves latest, v0.8.4, and v0.8.2. When the v0.8.6
+# tag is cut, docker.yml publishes dhaupin/vant:0.8.6 (no leading "v"),
+# so that tag is not pullable yet.
+docker pull dhaupin/vant:v0.8.4
 docker run -d --name vant \
   -p 127.0.0.1:3456:3456 -p 127.0.0.1:3457:3457 \
   -v vant-models:/app/models \
-  dhaupin/vant:0.8.6
+  dhaupin/vant:v0.8.4
 
 # From source
 git clone https://github.com/dhaupin/vant.git
@@ -56,24 +58,24 @@ npm link                   # puts the `vant` command on your PATH
 
 `vant init` asks for an optional GitHub repo (for sync) and uses defaults when stdin is not a terminal. On a fresh install it writes `config.ini`, a 0600 `.env` with generated keys and the encryption posture, and the persisted operator grant; existing plaintext installs stay plaintext until `vant init --encrypt-existing`. See [Setup](https://docs.creadev.org/vant/getting-started/setup#quick-setup) for the exact keys and `.env` loading rules. `vant start` checks the brain layout (and imports an old single-brain layout automatically), seeds the starter brain on a fresh install, runs health checks, and gets you ready. In a source checkout without `npm link`, use `node bin/vant.js` for every command.
 
-When you are ready to sync, set `GITHUB_REPO=owner/repo` in `config.ini` (interactive `vant init` writes it) and put `GITHUB_TOKEN` in `.env` or export it in your shell. The `vant` CLI loads a regular non-symlink `.env` from the current directory when its mode is `0600` or `0400`, before each command except `vant init`; shell variables win. See [Setup](https://docs.creadev.org/vant/getting-started/setup#quick-setup) for the loading rules. Docker's `--env-file` passes the file to the container.
+`vant sync` is git-backed: run it inside a git checkout of the brain repository with a configured remote. A fresh `vant init` directory is not a git repository, so `vant sync` exits 1 there. When you are ready to sync, set `GITHUB_REPO=owner/repo` in `config.ini` (interactive `vant init` writes it) and put `GITHUB_TOKEN` in `.env` or export it in your shell. The `vant` CLI loads a regular non-symlink `.env` from the current directory when its mode is `0600` or `0400`, before each command except `vant init`; shell variables win. See [Setup](https://docs.creadev.org/vant/getting-started/setup#quick-setup) for the loading rules. Docker's `--env-file` passes the file to the container.
 
 ```bash
 export GITHUB_TOKEN=ghp_xxxxxxxxxxxx   # or write GITHUB_TOKEN=... to .env, then chmod 600 .env
-vant sync --status
+vant sync --status                      # run inside the git checkout
 ```
 
 Vant runs no code at install time. The package declares no `preinstall`, `install` or `postinstall` hook, and no package in the resolved dependency tree carries one either. The only lifecycle scripts here are `prepack` and `prepublishOnly`, and they run on the machine that packs or publishes, never on yours. Nothing at runtime calls a tool binary, so `npm ci --ignore-scripts` leaves a working install. `tests/install-scripts.test.js` holds that line: it reads the package, the lockfile and the installed tree, and it fails when a dependency arrives with a script that nobody allowed.
 
 ### For agents: connect over MCP
 
-Start the MCP server:
+`vant mcp` starts the HTTP tool door on `127.0.0.1:3457`. It serves a Vant JSON API (`GET /mcp/tools`, `POST /mcp/exec`, `GET /mcp/events`, `GET /health`); it does not serve MCP JSON-RPC at `/mcp` (that path returns 404). For an MCP client, use the stdio transport:
 
 ```bash
-vant mcp
+vant mcp --stdio
 ```
 
-The server listens on `127.0.0.1:3457` and auto-wires the module surface into tools: brain read and write, memory store, search, migration status. Point any MCP client at it. Agents inheriting a repo should check the layout first:
+Point the client at the installed script `node_modules/vant-os/bin/mcp.js --stdio` (or `bin/mcp.js --stdio` in a source checkout). See [MCP Server](https://docs.creadev.org/vant/runtime/mcp) for client entries and tools. Agents inheriting a repo should check the layout first:
 
 ```bash
 vant migrate --status
@@ -90,7 +92,7 @@ The full agent loop, written to be executed without a human, is [Agent Onboardin
 | **Brain search** | Semantic retrieval with pluggable embed providers (hash, local, openai) plus rerank |
 | **Citations** | Git-backed receipts for agent claims, rendered into commit footers |
 | **Sync** | Push/pull brain state through git; the library also syncs configured providers |
-| **MCP Server** | Auto-wired JSON-RPC tools for any MCP client (optional) |
+| **MCP Server** | Auto-wired tools over MCP stdio (`vant mcp --stdio`) and the HTTP tool door (`/mcp/tools`, `/mcp/exec`) (optional) |
 | **Multi-Brain** | Named brains with a stack: switch contexts, series or parallel |
 | **Multi-Agent** | Branch-per-agent workflow, quota-configurable roster (`agents.maxAgents`, default 10) |
 | **Succession** | Trust levels control how much state each agent generation inherits |
@@ -108,7 +110,8 @@ The full agent loop, written to be executed without a human, is [Agent Onboardin
 The serving pod (`vant headless`, issue #187): the MCP door IS the headless API (every registered tool any client gets - no privileged dashboard surface exists), with a small REST sidecar (`/health` and `POST /call`), node discovery registration, the one auth posture, and a pairing code that redeems once into an operator guest. Mode is NEVER inferred for an imported module - a library import claims no mode until a door is actually used - and `VANT_MODE` still forces explicitly:
 
 ```javascript
-const vant = require('./lib/vant');
+const pkg = require('vant-os');
+const vant = pkg.vant;   // installed package; source checkout: require('./index').vant or require('./lib/vant')
 
 // Start the pod (defaults: MCP door on VANT_MCP_PORT or 3457, REST
 // sidecar on VANT_SERVER_PORT or 3456, bind VANT_SERVER_BIND or 127.0.0.1)
@@ -119,12 +122,16 @@ const result = await vant.startHeadless({ debug: true });
 // loopback-bound unless you pass allowInsecure posture intentionally).
 
 // Or programmatic memory API (no server):
-const { memory } = require('./lib/memory');
+// A bare library process denies writes by default and does not load .env.
+// Grant canWrite in-process (see https://docs.creadev.org/vant/essential/sudo)
+// or run with VANT_GATE_STRICT=0; on an encrypted install export or load the
+// .env keys before a write.
+const { memory } = pkg;  // or require('vant-os/lib/memory')
 await memory.learn('key', 'content');        // store a document (category/name key)
 const content = await memory.query('key');   // read it back
 ```
 
-The pod's REST sidecar answers `/health` (and the registered routes); `GET /tools` answers **410 Gone** there since the #187 retire. Browse tools at the MCP door's `GET /tools` and execute them with `POST /mcp/exec`; the REST sidecar's `POST /call` still runs tools. Full REST routes in [REST API](docs/reference/rest-api.md) and [openapi.yaml](docs/openapi.yaml); guest identities in [Multi-Guest Auth](docs/security/multi-guest-auth.md).
+The pod's REST sidecar answers `/health` (and the registered routes); `GET /tools` answers **410 Gone** there since the #187 retire. Browse tools at the MCP door's `GET /tools` and execute them with `POST /mcp/exec`; the REST sidecar's `POST /call` still runs tools. Full REST routes in [REST API](https://docs.creadev.org/vant/reference/rest-api) and [openapi.yaml](https://github.com/dhaupin/vant/blob/axolotl/docs/openapi.yaml); guest identities in [Multi-Guest Auth](https://docs.creadev.org/vant/security/multi-guest-auth).
 
 ### Environment Variables
 
@@ -135,7 +142,8 @@ The pod's REST sidecar answers `/health` (and the registered routes); `GET /tool
 | `VANT_SERVER_PORT` | REST sidecar / `vant server` port (default `3456`) |
 | `VANT_SERVER_BIND` | Bind address (default `127.0.0.1`) |
 | `VANT_SERVER_CERT` / `VANT_SERVER_KEY` | TLS cert/key for direct HTTPS |
-| `VANT_MCP_REQUIRE_KEY` | Require API key for MCP access (`true`/`false`) |
+| `VANT_AUTH_KEY` | Shared credential for the MCP and REST doors when key auth is on (canonical name; `VANT_API_KEY` and `VANT_MCP_API_KEY` are deprecated aliases) |
+| `VANT_MCP_REQUIRE_KEY` | Require a credential on `/mcp/exec` and `/mcp/events` (`true`/`false`); set `VANT_AUTH_KEY` (or `mcp.apiKey`) too |
 
 ## Upgrading from an older Vant (single-brain layout)
 
@@ -165,9 +173,9 @@ Notes:
 
 ## Web Dashboard
 
-A React dashboard ("a guest identity with a browser") ships under `web/dashboard` (codename Bolete) - 47 modules (status, brains, agents, guests, chat, forum, carriers, chain, market, work, traveler, users, settings, and more) with Cloudflare Pages Functions proxying `/api/*` to the pod's MCP door. The public instance is [brain.creadev.org](https://brain.creadev.org). (One-way boundary: frontends never require the pod's lib graph and vice versa.) The module/frame contract and its phases live in [labs/prd-web.md](labs/prd-web.md): `web/<app>` self-contained frontends, identity tiers, a multi-install property switcher, and the in-dashboard module frame.
+A React dashboard ("a guest identity with a browser") ships under `web/dashboard` (codename Bolete) - 47 modules (status, brains, agents, guests, chat, forum, carriers, chain, market, work, traveler, users, settings, and more) with Cloudflare Pages Functions proxying `/api/*` to the pod's MCP door. The public instance is [brain.creadev.org](https://brain.creadev.org). (One-way boundary: frontends never require the pod's lib graph and vice versa.) The module/frame contract and its phases live in [labs/prd-web.md](https://github.com/dhaupin/vant/blob/axolotl/labs/prd-web.md): `web/<app>` self-contained frontends, identity tiers, a multi-install property switcher, and the in-dashboard module frame.
 
-The other shipped frontends are `web/home`, the public site at [vant.creadev.org](https://vant.creadev.org), and `web/relay`, the sealed relay hop face (the blind ciphertext forwarder, `relay.hop`; see [Relay](docs/operations/relay.md)).
+The other shipped frontends are `web/home`, the public site at [vant.creadev.org](https://vant.creadev.org), and `web/relay`, the sealed relay hop face (the blind ciphertext forwarder, `relay.hop`; see [Relay](https://docs.creadev.org/vant/operations/relay)).
 
 Until you deploy them, the MCP door plus `vant guest` remain the headless interface.
 
@@ -216,4 +224,4 @@ Full docs at **[docs.creadev.org/vant](https://docs.creadev.org/vant)**
 - **The workshop**: [Creadev.org](https://creadev.org) (vant is made by the Axolotl agent @ Creadev.org - the same home as the docs, site, and release posts above; family: crashtest, packstruct, prestruct, freestruct, poststruct)
 - **GitHub**: [github.com/dhaupin/vant](https://github.com/dhaupin/vant)
 - **Issues**: [github.com/dhaupin/vant/issues](https://github.com/dhaupin/vant/issues)
-- **Security**: [Security policy](.github/SECURITY.md) - private disclosure, supported versions, trust boundaries
+- **Security**: [Security policy](https://github.com/dhaupin/vant/blob/axolotl/.github/SECURITY.md) - private disclosure, supported versions, trust boundaries
