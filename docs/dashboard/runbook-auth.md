@@ -23,6 +23,7 @@ The app audit ledger records auth outcomes without emails, tokens, or session id
 | Symptom | Likely cause | First action |
 |---------|--------------|--------------|
 | Sign-in page says email sign-in is not configured, or `/api/auth/session` returns 503 `E_STORE_UNCONFIGURED` | `BOLETE_KV` binding is missing | Bind a KV namespace as `BOLETE_KV` in Pages settings for Production and Preview, then redeploy |
+| Sign-in panel says this site is serving the dashboard without its API, or `POST /api/auth/request-otp` returns `405` with no body | Static-only Pages deploy has no dashboard API | Deploy the dashboard Pages Functions, or use the pod token option for a tab-only seat |
 | Code request returns 503 `E_EMAIL_UNCONFIGURED` | No sender is set | Set `RESEND_API_KEY` and `EMAIL_FROM`, or set `EMAIL_WEBHOOK_URL` |
 | Code request returns 502 `E_EMAIL_DELIVERY` | Sender refused or is unreachable | Check the Resend key and verified sender, or check the webhook endpoint and token |
 | Code request returns 429 `E_OTP_COOLDOWN` | A code was sent to this address in the last 60 seconds | Wait one minute, then request again |
@@ -57,7 +58,7 @@ These values live in the Cloudflare Pages project settings, never in tracked cod
 | `VANT_OPERATOR_SEAT_TTL_SECONDS` | Optional | Absolute operator seat life. Default 3600 |
 | `VANT_OPERATOR_SEAT_IDLE_SECONDS` | Optional | Operator seat idle limit. Default 1800 |
 
-Without `BOLETE_KV`, account routes return 503 `E_STORE_UNCONFIGURED`. The login panel then falls back to a pasted guest token. Without an email sender, code sign-in returns 503 `E_EMAIL_UNCONFIGURED`.
+Without `BOLETE_KV`, account routes return 503 `E_STORE_UNCONFIGURED`. The login panel then falls back to a pasted guest token. Without an email sender, code sign-in returns 503 `E_EMAIL_UNCONFIGURED`. On a static-only Pages deploy with no dashboard API, `GET /api/auth/session` answers an HTML page or `404`/`405`/`501`; the sign-in panel shows a standing notice that the site is serving the dashboard without its API and points to the pod token option.
 
 ## Sign-in code behavior
 

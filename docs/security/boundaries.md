@@ -53,7 +53,7 @@ flowchart LR
 |---|---|---|---|---|
 | Operator to CLI | local process | a command line, env and file paths | The operator is the principal; a write still passes VAF and the capability gate | `lib/vaf.js:1198`, `lib/gate.js:227` |
 | Browser tab to REST door | inbound HTTP | a JSON body and a query string | `x-api-key` on a keyed door, then QoS, then escrow on a mutating verb | `lib/server.js:974` |
-| Browser tab to MCP door | inbound HTTP | a tool name and its arguments | `mcp.requireKey` accepts `x-api-key` or `Bearer`, then the guest classifier, then the payload gate | `lib/mcp.js:7979`, `lib/guests.js:784`, `lib/tool-payload.js:422` |
+| Browser tab to MCP door | inbound HTTP | a tool name and its arguments | `mcp.requireKey` accepts `x-api-key` or `Bearer`, then the guest classifier, then the payload gate | `lib/mcp.js:7979`, `lib/guests.js:842`, `lib/tool-payload.js:422` |
 | Guest to tool surface | in-process, after door auth | a role, a tool and a payload | Per-guest tool allow-list, write budget and response cap | `lib/guests.js:802`, `lib/guests.js:1031`, `lib/guests.js:1067` |
 | Model text to tool dispatch | in-process | a tool name and arguments chosen by a model | The model is never a principal: an undeclared argument is refused before a handler reads it | `lib/tool-payload.js:422` |
 | Agent to brain and storage | in-process | a path suffix and a value | Path containment refuses an escape, then the capability gate answers | `lib/storage/file.js:349`, `lib/gate.js:227` |

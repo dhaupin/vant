@@ -265,10 +265,10 @@ For setup paths by audience, start with [Dashboard](/vant/dashboard/), [Dashboar
 ### Status
 
 - Route: `/status`
-- Checks: **This app**, **Site connection** from `/api/breakers`, **Pod health** from `/api/health`, and **Pod actions** from `/api/mcp/tools`. A row turns green only when its check passes; a red row names the failure or refusal.
+- Checks: **This app**, **Site connection** from `/api/breakers`, **Pod health** from `/api/health`, and **Pod actions** from `/api/mcp/tools`. A row turns green only when its check passes; a red row names the failure or refusal. When the site serves the dashboard without its API, a red row says the site has no API instead of blaming the pod.
 - Operator cards: coverage status and a safety check card fed by `security_pipeline_report`. The scan splits entry points and helpers, lists unwired modules, and counts operator exemptions from `security.pipelineAllow`.
 - Writes: none. The page only reads live checks.
-- Seat: every seat sees the four live checks. The coverage card and safety scan need an operator seat.
+- Seat: the page is public and opens signed out; every seat and signed-out visitor sees the four live checks. The coverage card and safety scan need an operator seat.
 - Help markers: page heading, each check row, coverage, and safety scan counts.
 
 ### Settings

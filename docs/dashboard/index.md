@@ -57,7 +57,7 @@ A pod seat is what the pod door accepts for the active property:
 
 - A **guest token** starts with `vguest_`. It carries a guest role (`observer`, `human`, or `agent`), a trust level, an optional owner scope, and an optional tool allowlist. With an account session, the server stores the token for that property. Without an account session, the token stays in this tab's session storage and clears when the tab closes.
 - An **operator seat** starts with `vopcap_`. It is a short-lived, tool-scoped token that an active admin account binds on the server. It is never stored in the browser. It expires after one hour by default, idles out after 30 minutes, and is released on sign-out or when the account is disabled or loses the admin role.
-- A **direct pod address** in Settings sends door calls from the browser straight to that pod door. The door's own CORS and auth rules still apply.
+- A **direct pod address** in Settings sends door calls from the browser straight to that pod door. The pod's `VANT_MCP_CORS_ORIGINS` must list the dashboard's exact origin, and `mcp.requireKey` and the guest ledger still gate `/mcp/exec` and `/mcp/events`.
 
 A live operator seat takes precedence over a stale carried guest bearer. A later guest bind clears the operator seat. The Settings page shows the active seat for the active property and explains what each kind can do.
 
@@ -65,7 +65,7 @@ For the full guest model, roles, trust, budgets, and pairing, see [Multi-Guest A
 
 ## Frame and navigation
 
-The frame has a category-first sidebar, a property switcher (`?p=<id>`), the command palette (Ctrl K), the account menu, and a skip link. UI-state memory stores only positions per property; it never stores tokens, payloads, or drafts. Public pages include Terms, Privacy, and the 404 and error pages. The [Dashboard reference](/vant/reference/dashboard#top-bar-and-frame) lists the exact controls, keyboard behavior, contrast rules, and storage keys.
+The frame has a category-first sidebar, a property switcher (`?p=<id>`), the command palette (Ctrl K), the account menu, and a skip link. UI-state memory stores only positions per property; it never stores tokens, payloads, or drafts. Public pages include Terms, Privacy, Status, and the 404 and error pages. The [Dashboard reference](/vant/reference/dashboard#top-bar-and-frame) lists the exact controls, keyboard behavior, contrast rules, and storage keys.
 
 ## Modules
 

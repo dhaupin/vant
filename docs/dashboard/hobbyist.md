@@ -53,7 +53,7 @@ The hosted dashboard is a Cloudflare Pages project with a server-side bridge. Th
 
 Open `/onboarding`. It works before sign-in and has three steps:
 
-1. **Connect to your pod.** Choose **Direct pod address** and enter `http://localhost:3457`. The page checks `<origin>/health` and `<origin>/mcp/tools` from your browser. The address is saved only after both checks pass. If the hosting site already has a pod attached by its owner, use **This site's connection** instead.
+1. **Connect to your pod.** Choose **Direct pod address** and enter `http://localhost:3457`. The page checks `<origin>/health` and `<origin>/mcp/tools` from your browser. Before the browser checks can pass, set `VANT_MCP_CORS_ORIGINS` on the pod host to this dashboard's exact origin (for the local Vite dashboard, `export VANT_MCP_CORS_ORIGINS=http://localhost:5173`), comma-separated for more than one origin; unset or empty means no browser origin may call the door. The address is saved only after both checks pass. If the hosting site already has a pod attached by its owner, use **This site's connection** instead.
 2. **Add a guest token.** Create a token on the pod host and paste it:
 
    ```bash
@@ -116,7 +116,7 @@ Every module page also has a **Docs for this page** link at the top right of the
 
 ## Safe local defaults
 
-- Keep the pod door on loopback (`127.0.0.1`) unless you need another device to reach it. If you bind it wider, put a TLS reverse proxy in front and set the door key. The door refuses cross-origin POSTs from non-loopback origins.
+- Keep the pod door on loopback (`127.0.0.1`) unless you need another device to reach it. If you bind it wider, put a TLS reverse proxy in front and set the door key. Browser-direct calls need the dashboard's exact origin in `VANT_MCP_CORS_ORIGINS`, comma-separated for more than one origin, before starting `vant mcp`; an unset or empty list means no browser origin may call the door.
 - Do not commit `config.ini`, `.env`, guest tokens, operator seat tokens, or channel keys. The dashboard never writes tokens to local storage.
 - Use `--role observer` for a read-only browser seat. Use a `--tools a,b` allowlist to narrow a guest further; the allowlist can only narrow the role, never widen it.
 - Revoke a lost or retired token with `vant guest revoke <id|name>`. Revocation is immediate and durable across processes.
@@ -130,7 +130,7 @@ The page has no usable seat for the active property. Open `/onboarding` or Setti
 
 ### The pod address check fails
 
-Check that `vant mcp` is running and that `curl http://127.0.0.1:3457/health` answers. The dashboard checks both `/health` and `/mcp/tools`. `mcp.requireKey` does not block this check: the tool list stays readable without a credential, and the key gate applies to `/mcp/exec` and `/mcp/events` only. Set `VANT_AUTH_KEY` (or `mcp.apiKey`) before you enable the gate, or those two endpoints answer `401 no_key_configured`. Other calls still need a valid seat. An `https` page can reach `http://localhost` in most browsers but cannot reach another plain `http` address on your network.
+Check that `vant mcp` is running and that `curl http://127.0.0.1:3457/health` answers. The dashboard checks both `/health` and `/mcp/tools`. `mcp.requireKey` does not block this check: the tool list stays readable without a credential, and the key gate applies to `/mcp/exec` and `/mcp/events` only. If `/health` answers but `/mcp/tools` does not load in the browser, set `VANT_MCP_CORS_ORIGINS` on the pod host to the dashboard's exact origin before starting `vant mcp` and try again. Set `VANT_AUTH_KEY` (or `mcp.apiKey`) before you enable the gate, or those two endpoints answer `401 no_key_configured`. Other calls still need a valid seat. An `https` page can reach `http://localhost` in most browsers but cannot reach another plain `http` address on your network.
 
 ### The site connection shows a missing property
 

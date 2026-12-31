@@ -54,7 +54,7 @@ Persist runtime settings with `vant config set <key> <value>` or an environment 
 
 `lib/config.js` registers two inventories:
 
-- `ENV_REGISTRY`: 95 general runtime env vars, with key mapping, type, fallback, and secret flag. This powers `vant config list env`, `vant config get`, and typo detection.
+- `ENV_REGISTRY`: 96 general runtime env vars, with key mapping, type, fallback, and secret flag. This powers `vant config list env`, `vant config get`, and typo detection.
 - `PER_DOMAIN_ENV`: 96 module-owned vars (for example `VANT_SUDO_*`, `VANT_STORAGE_*`, `VANT_MESH_*`, and `VANT_AUDIT_*`). The owning module is the reader of record.
 
 `vant config list env` prints the live resolved values (secrets masked by default). The counts above describe this release; the command output is the source of truth for an installed tree.
@@ -90,6 +90,7 @@ Provider tokens are registered so `vant config list env` reports them as known v
 |----------|----------|-------------|
 | `VANT_MCP_PORT` | No | MCP server port (default `3457`). |
 | `VANT_MCP_BIND` | No | MCP bind address (default `127.0.0.1`). |
+| `VANT_MCP_CORS_ORIGINS` | No | Comma-separated exact origins allowed to call the pod door from a browser; unset or empty means no browser origin may call the door. Set it in the pod environment or `.env`, or persist `mcp.corsOrigins` with `vant config set mcp.corsOrigins <origin>`, before starting `vant mcp` or `vant headless`. |
 | `VANT_MCP_REQUIRE_KEY` | No | Require a credential on `/mcp/exec` and `/mcp/events` (`true`/`false`). Equivalent to brain config `mcp.requireKey`. |
 | `VANT_MCP_API_KEY` | No | API key for MCP authentication (registered as `mcp.apiKey`); the door auth resolver also treats it as a deprecated alias for `VANT_AUTH_KEY`. |
 | `VANT_MCP_SERVE_WEB` | No | Frontend directory containing `dist/index.html` for Mode B static serving (`mcp.serveWeb`). |
