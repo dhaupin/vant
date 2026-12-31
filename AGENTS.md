@@ -4824,3 +4824,25 @@ Laws:
 - **Docs tests cover release sheets.** `tests/docs-cli-command-coverage.test.js` scans `release/*.md` with docs/ and README, so a documented command or flag must exist there too.
 
 Still open: `lib/` module error codes (`E_BUNDLE*`, `E_HORCRUX_SHARD*`) remain outside `lib/error.js` `CODES` and map to HTTP 500; 19 terse error rows and release tag/publish owner steps remain for later. Key `T1262-VANT-77FKP` is landed.
+
+## Discovery: 2026-12-31 - Round 423 (the anchor that was written before the key existed)
+
+`vant qc` before `vant init` on a fresh checkout left an install that failed `vant doctor` at CRITICAL for ever. The chain was: no `VANT_AUDIT_HEAD_SECRET` yet, so an audited write wrote the ledger AND its head anchor with **no MAC**; `init` then minted the key; from that moment an unsigned anchor correctly reads as a downgrade (an attacker could otherwise swap a signed head for a lower unsigned one and hide a tail cut), so `verify()` reported `anchorForged` and `init --reanchor-audit-head` refused — it proves a head by its OLD mac, and this one had none. The trap was one banner line away from the front door: `qc` is the write the CLI advertises as "Start here".
+
+### The rule: adoption belongs to the process that introduces the key
+"Written before the key" and "forged" are the same bytes. Nothing can tell them apart later — except the process that minted the key, at the moment it mints it. So `audit.adoptKeylessHead()` exists for `vant init` alone, and it is deliberately narrow: it requires a usable dedicated key, a head with **no mac at all** (present-but-wrong is forged, refuse), an anchor equal to the current ledger head (seq/hash/count — a cut is what an anchor exists to catch), and every row digest plus chain link verifying. Nothing is weakened by adopting at that instant, because a trail written with no key was never verifiable (`readHead()` reported `verified: null`); there was no guarantee to preserve. After the key exists every anchor write signs, and the adoption path reports "already signed" forever.
+
+`--reanchor-audit-head` stays strict on purpose: an operator asking to bless a head they cannot prove must be refused, or the verb becomes a laundering tool for a truncated trail. It now says which case it met (`details.keyless: true`) and names `vant init` as the door that can help.
+
+### The second trap under the first: plaintext under a posture turned on mid-flight
+The same pre-key write can be plaintext while `init` turns encryption at rest on (a fresh install classifies itself as fresh because the audit files are dotfiles), and then the whole trail is refused with `STORAGE_BRAIN_PLAINTEXT_MIGRATION_REQUIRED` — doctor showed `audit-chain | unknown` and exit 1 even after the anchor was signed. `init` seals it (`brain.migrateAtRest()`, the remedy the refusal itself names) and retries the adoption once. That branch is keyed on the typed code, never on the message text.
+
+### A fail-closed check must name the thing that failed
+`doctor`'s `audit-chain` row said "verify() says the ledger does not match its digests" for every false `verify()` — including `anchorForged`, a cut tail and a missing anchor, i.e. the three cases where the rows are fine. An operator was sent to look at the evidence that was intact. The row now names the cause; the severity does not move.
+
+### Testing laws learned this round
+- **A fixture child's env must be COMPLETE, not merged at the call site.** `doctorJson(tree, env)` did `Object.assign({}, process.env, env)`, so a key an earlier pin had set in `process.env` survived the suite's deletion and overrode the fixture's `.env` — the MAC then failed "for the code's reason", three separate times, and I believed each one. Pass a complete env; do not re-merge `process.env` inside the helper.
+- **Use the dispatcher to grade `.env` behaviour.** `bin/vant.js` loads `.env` for every verb except `init`, so `node bin/doctor.js` measures a keyless process and reports `unverifiable` where `vant doctor` reports `forged`. The pin has to run the door the user runs.
+- **A sealed trail is not JSON.** After `init` turns the posture on, `.audit-head.json` on disk is a `vant-enc:v1:` envelope; a pin that `JSON.parse`s the file grades the file format, not the anchor. Read it through `readHead()` in a child with `.env` loaded.
+- **Prove the fail-closed half by removing each seam, one at a time.** A pin that only fails pre-fix with "not a function" grades absence. Removing the forged-anchor branch flipped A8 (and A5), removing the anchor↔ledger binding flipped A9, removing row verification flipped A10. Say which pins are behavioural and which are shape guards in the header.
+- Reverting a fix in place is how a drill adopts a stranger's stone. Every seam experiment ran in a throwaway copy under `/workspace/probe`, never in the working tree.
