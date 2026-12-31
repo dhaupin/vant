@@ -238,7 +238,7 @@ async function main() {
     await test('T3: an access denial is a PERMISSION code, not E_TRAVELER_SHAPE', async () => {
         const r = land(DAN);
         assert(!r.landed, 'an outsider landed on a scoped traveler');
-        assert(r.code === 'E_SCOPE_FORBIDDEN', 'the denial code reads as a malformed packet: ' + r.code);
+        assert(r.code === 'E_TRAVELER_SCOPE', 'the denial code reads as a malformed packet: ' + r.code);
         assert(!/SHAPE/.test(String(r.code)), 'the denial still rides a shape code: ' + r.code);
     });
 
@@ -252,7 +252,7 @@ async function main() {
 
     await test('T5: CONTROL - an unknown name refuses and says it did not resolve', async () => {
         const r = land('Nobody ' + process.pid);
-        assert(!r.landed && r.code === 'E_SCOPE_FORBIDDEN', 'an unknown actor did not refuse typed: ' + r.code);
+        assert(!r.landed && r.code === 'E_TRAVELER_SCOPE', 'an unknown actor did not refuse typed: ' + r.code);
         assert(/outside the traveler scope/.test(r.error), 'the refusal changed shape: ' + r.error);
     });
 
@@ -286,7 +286,7 @@ async function main() {
         ].join('');
         const r = spawnSync(process.execPath, ['-e', script], { cwd: ROOT, encoding: 'utf8', timeout: 120000 });
         const stderr = String(r.stderr || '');
-        assert(/CODE=E_SCOPE_FORBIDDEN/.test(stderr), 'the child did not report a permission code: ' + stderr.slice(-400));
+        assert(/CODE=E_TRAVELER_SCOPE/.test(stderr), 'the child did not report a permission code: ' + stderr.slice(-400));
         const rlsLine = stderr.split('\n').filter((l) => /RLS refused/.test(l)).pop() || '';
         assert(rlsLine.indexOf(outsider) !== -1, 'the operator line does not name the actor: ' + rlsLine);
         assert(/scope=team:team_/.test(rlsLine), 'the operator line does not name the scope: ' + rlsLine);

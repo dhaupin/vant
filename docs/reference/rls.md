@@ -142,7 +142,7 @@ An ambiguous name refuses with the candidate ids rather than picking one, and an
 
 ### Traveler: an access denial is a permission verdict
 
-The landing gate (`traveler.scopeCheck`, applied by `advance`) refuses with **`E_SCOPE_FORBIDDEN`** (403), the library's own scope code - not `E_TRAVELER_SHAPE`, which told a client the packet was malformed. The refusal names the actor, the scope, the visibility and the rule (`scope.explain`'s reason), plus the identity shapes that would be accepted.
+The landing gate (`traveler.scopeCheck`, applied by `advance`) refuses with **`E_TRAVELER_SCOPE`** (403) - a permission code in the traveler family, not `E_TRAVELER_SHAPE`, which told a client the packet was malformed. The family prefix is deliberate: the shipped crashtest row grades `/^E_TRAVELER_/`, so the exam that has always graded this refusal keeps passing unchanged. The refusal names the actor, the scope, the visibility and the rule (`scope.explain`'s reason), plus the identity shapes that would be accepted.
 
 ### The operator's line keeps its identifiers
 

@@ -190,12 +190,12 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canWrite` | module.gate | `lib/teams.js:1196` | `if (!_checkCapability('canWrite')) {` |
 | `canWrite` | module.gate | `lib/teams.js:1321` | `if (!_checkCapability('canWrite')) {` |
 | `canRead` | gate.check | `lib/transform.js:327` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'transform' });` |
-| `canWrite` | traveler._can | `lib/traveler.js:1188` | `if (!_can('write')) {` |
-| `canWrite` | traveler._can | `lib/traveler.js:1306` | `if (!_can('write')) throw coded(CODES.STEP, 'sandbox write capability required to resolve a fork.');` |
-| `canRead` | traveler._can | `lib/traveler.js:1535` | `if (!_can('read')) throw coded(CODES.STEP, 'sandbox read capability required to check the traveler ledger.');` |
-| `canWrite` | traveler._can | `lib/traveler.js:2125` | `if (!_can('write')) {` |
-| `canRead` | traveler._can | `lib/traveler.js:2194` | `if (!_can('read')) throw coded(CODES.STEP, 'sandbox read capability required to status a traveler.');` |
-| `canRead` | traveler._can | `lib/traveler.js:2252` | `if (!_can('read')) throw coded(CODES.STEP, 'sandbox read capability required to read the traveler ledger.');` |
+| `canWrite` | traveler._can | `lib/traveler.js:1191` | `if (!_can('write')) {` |
+| `canWrite` | traveler._can | `lib/traveler.js:1309` | `if (!_can('write')) throw coded(CODES.STEP, 'sandbox write capability required to resolve a fork.');` |
+| `canRead` | traveler._can | `lib/traveler.js:1544` | `if (!_can('read')) throw coded(CODES.STEP, 'sandbox read capability required to check the traveler ledger.');` |
+| `canWrite` | traveler._can | `lib/traveler.js:2134` | `if (!_can('write')) {` |
+| `canRead` | traveler._can | `lib/traveler.js:2203` | `if (!_can('read')) throw coded(CODES.STEP, 'sandbox read capability required to status a traveler.');` |
+| `canRead` | traveler._can | `lib/traveler.js:2261` | `if (!_can('read')) throw coded(CODES.STEP, 'sandbox read capability required to read the traveler ledger.');` |
 | `canRead` | gate.check | `lib/vaf.js:54` | `const verdict = gate.checkCapability('canRead', { scope: 'vaf' });` |
 | `canWrite` | gate.check | `lib/vaf.js:62` | `const verdict = gate.checkCapability('canWrite', { scope: 'vaf' });` |
 | `canNetwork` | gate.check | `lib/webhooks.js:56` | `const verdict = gate.checkCapability('canNetwork', { scope: 'webhooks' });` |
