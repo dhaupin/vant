@@ -1,4 +1,4 @@
-# T1265-VANT-GB3BX — the task list moves onto the @creadev.org/tasks slot store
+# T1268-VANT-9BRTJ — the task list moves onto the @creadev.org/tasks slot store
 
 **Branch:** `agent/t1265-tasks-slot-store` · **Base:** `axolotl` @ `33c05380` · **Package:** `@creadev.org/tasks@0.5.0` (pinned devDependency)
 
