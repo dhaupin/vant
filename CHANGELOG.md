@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.8.6] - product links everywhere and typed relay edge errors
 
-### Round 437: the tamper door - the advice names a command that now runs
+### Round 437: the tamper door - the advice names a command that now runs (#943)
 
 - **`vant audit tamper-status [--json] [--ack] [--by NAME]`** (`bin/audit.js`). Three remedies in `lib/doctor-security.js` tell the operator to run it when the trail is suspect, torn or tampered, and nothing implemented it: `lib/audit.js` has kept the journal (`.audit-tamper.json`) with `tamperStatus()` / `acknowledgeTamper()` since round 54, and no bin and no MCP tool called either one, so the advice dead-ended in the one scenario it exists for. Exit codes are the verdict: 0 clean, 1 the trail is not clean (a tear, or a journal that cannot be read), 2 usage. `--ack` records the acknowledgement as its own chained journal row, so the tear stays counted and "someone looked" is evidence too.
 - **The same pair on the door**: `vant_audit_tamper` answers `tamperStatus()` and writes the acknowledgement with `ack: true` (write-class, so a locked sandbox gates it). Audit facts already had a door (`vant_audit_log` / `vant_audit_list`); the tamper journal had none.
@@ -14,6 +14,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Correction to the first-contact report.** Its claim that the refusal "exits 0" was a measurement error on my side - `node bin/audit.js ... | head` reports `head`'s status. Measured without the pipe, the pre-fix refusal exited 2. The missing verb was the whole defect; `labs/reports/first-contact-truth-2026-12-31.md` now carries the corrected receipt and the post-fix re-run.
 - Pins: `tests/audit-tamper-status.test.js` (10; all ten fail on the pre-fix tree, because the verb does not exist), including S8, which reads every `vant audit ...` command a doctor remedy names and asserts the CLI accepts it, so the sentences cannot drift back into dead ends.
 
+### Round 438: a brain at the models root was claimed by nothing, so the seed wrote over it (vant#902) (#948)
+
+- **Measured on the packed 0.8.6 artifact:** `models/identity.md` and `models/goals.md` at the models root, then `vant start` printed `Seeded starter brain: models/private/vant/` and `vant onboard read identity` answered `NAME: vant`. The importer wanted the flat `models/public|private/*.md` shape, so a root-level brain was invisible to it and nothing claimed those files.
+- **One measurement answers both decisions.** `lib/migrations.js brainPresence()` reports where brain content lives — the brain dirs on either side, the flat pre-multibrain sides, and the models root — and both the v3 import (`detect()`/`plan()`) and `vant start`'s seed guard read it. The guard used to carry three predicates of its own and the root was in none of them.
+- **The import claims root-level `.md` files** and lands them on the public side (`models/public/<brain>/`), which is where the loader falls back, so `vant onboard read identity` serves them. Existing-wins and source-moved, the same rule the flat import follows; `vant migrate --status` reports them as evidence (`models root: 2 .md (goals.md, identity.md)`).
+- **`vant start` says what it found and what it did not do**, in the voice the imported-brain message already uses: `Found 2 brain file(s) at the models root (models/goals.md, models/identity.md) — not seeding a starter brain. Run \`vant migrate --apply\` to import them.` The root check runs before the brain-dir check, so a stray root-level brain is always named.
+- Pins: `tests/upgrade-import-survives-start.test.js` R1-R5. R1 (the seed refuses and names the files), R2 (`migrate --status` reports them as importable) and R3 (the import round trip lands them where `onboard read` looks) fail against the pre-fix tree; R4 (an empty install still seeds) and R5 (a non-`.md` file at the root does not block the seed) are the controls that hold both ways.
 
 ### Round 436: a corrupt guest roster refused every change and named no way out (T1280-VANT-HDNQN)
 
@@ -39,14 +46,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Docs: `docs/reference/config.md` (the precedence table gains the declared-env and `config.ini` rows, the `.ini` section names `lib/ini.js`, and `GITHUB_REPO`'s row states both spellings), `docs/reference/rest-api.md` (**The endpoint pair: `/call` and `tools/call`**), `docs/runtime/mcp.md` (the three names for one act). `docs/reference/errors.*` and the dashboard's `error-status.ts` regenerated for the new code.
 - Pins: `tests/config-mcp-truth.test.js` C1-C7, S1-S5, E1-E6 (15 of 19 fail against the pre-fix tree; C6, E1, E2 and E6 are the controls), the `vant-spine/config-ini-parser-is-data` crashtest row, and the census in C5 that refuses a declared key answering absent while its env channel is set.
 
-
-### Round 436: a brain at the models root was claimed by nothing, so the seed wrote over it (vant#902)
-
-- **Measured on the packed 0.8.6 artifact:** `models/identity.md` and `models/goals.md` at the models root, then `vant start` printed `Seeded starter brain: models/private/vant/` and `vant onboard read identity` answered `NAME: vant`. The importer wanted the flat `models/public|private/*.md` shape, so a root-level brain was invisible to it and nothing claimed those files.
-- **One measurement answers both decisions.** `lib/migrations.js brainPresence()` reports where brain content lives — the brain dirs on either side, the flat pre-multibrain sides, and the models root — and both the v3 import (`detect()`/`plan()`) and `vant start`'s seed guard read it. The guard used to carry three predicates of its own and the root was in none of them.
-- **The import claims root-level `.md` files** and lands them on the public side (`models/public/<brain>/`), which is where the loader falls back, so `vant onboard read identity` serves them. Existing-wins and source-moved, the same rule the flat import follows; `vant migrate --status` reports them as evidence (`models root: 2 .md (goals.md, identity.md)`).
-- **`vant start` says what it found and what it did not do**, in the voice the imported-brain message already uses: `Found 2 brain file(s) at the models root (models/goals.md, models/identity.md) — not seeding a starter brain. Run \`vant migrate --apply\` to import them.` The root check runs before the brain-dir check, so a stray root-level brain is always named.
-- Pins: `tests/upgrade-import-survives-start.test.js` R1-R5. R1 (the seed refuses and names the files), R2 (`migrate --status` reports them as importable) and R3 (the import round trip lands them where `onboard read` looks) fail against the pre-fix tree; R4 (an empty install still seeds) and R5 (a non-`.md` file at the root does not block the seed) are the controls that hold both ways.
 
 ### Round 434: `vant start` seeded a starter brain OVER the imported one, and two doctor remedies could not work (T1279-VANT-EM3MX)
 
