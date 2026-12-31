@@ -127,9 +127,9 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canWrite` | gate.check | `lib/boot.js:592` | `const check = gate.checkCapability('canWrite', { scope: 'boot' }) \|\| {};` |
 | `canWrite` | gate.check | `lib/brain-lock.js:195` | `verdict = require('./gate').checkCapability('canWrite', { scope: 'brain-lock' });` |
 | `canRead` | brain._requireCapability | `lib/brain.js:727` | `_requireCapability('canRead', 'brain.get');` |
-| `canWrite` | brain._requireCapability | `lib/brain.js:3082` | `_requireCapability('canWrite', 'brain.writeTo');` |
-| `canWrite` | brain._requireCapability | `lib/brain.js:4606` | `_requireCapability('canWrite', 'brain.write:other-brain');` |
-| `canWrite` | brain._requireCapability | `lib/brain.js:4839` | `_requireCapability('canWrite', 'brain.append');` |
+| `canWrite` | brain._requireCapability | `lib/brain.js:3238` | `_requireCapability('canWrite', 'brain.writeTo');` |
+| `canWrite` | brain._requireCapability | `lib/brain.js:4752` | `_requireCapability('canWrite', 'brain.write:other-brain');` |
+| `canWrite` | brain._requireCapability | `lib/brain.js:4985` | `_requireCapability('canWrite', 'brain.append');` |
 | `canSpawn` | brain._requireCapability | `lib/bridges.js:220` | `_requireCapability('canSpawn', injected);` |
 | `canSpawn` | sandbox.can | `lib/bridges.js:222` | `if (sandbox && typeof sandbox.can === 'function' && sandbox.can('canSpawn') === true) return;` |
 | `canRead` | brain._requireCapability | `lib/bridges.js:286` | `_requireCapability('canRead', sandbox);` |

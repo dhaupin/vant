@@ -1193,7 +1193,7 @@ export default {
     // ============ the remote/watch/cache census (2026-10-27) ============
     {
       name: 'brain-remote-watch-cache-laws',
-      description: "the 9-key remote/watch/cache cluster: the remote URL pair round-trips and restores, a REAL remote-mode load answers over a localhost server (content verbatim, source:'remote'), the cache serves verbatim + rides its own hit accounting, disk truth changed under it stays cached inside the TTL window, invalidateCache answers the fresh disk read, getCacheStats carries the {size,enabled,ttl,entries} shape, setCache(false)/true flips the enabled flag, invalidateCorpusCache answers without faulting, and the watcher toggles setWatch/isWatching hold both ways",
+      description: "the 9-key remote/watch/cache cluster: the remote URL pair round-trips and restores, a REAL remote-mode load answers over a localhost server (content verbatim, source:'remote'), the cache serves verbatim + rides its own hit accounting, disk truth changed under it is VISIBLE to the next read (a peer process's write is never masked by this process's cache), invalidateCache answers the fresh disk read, getCacheStats carries the {size,enabled,ttl,entries} shape, setCache(false)/true flips the enabled flag, invalidateCorpusCache answers without faulting, and the watcher toggles setWatch/isWatching hold both ways",
       async run(harness) {
         const r = await tryRun(harness, 'brain-remote-cache', {
           method: 'POST',
@@ -1211,8 +1211,8 @@ export default {
         if (j.remoteModeLoad !== true || j.remoteSource !== true) {
           return { verdict: 'EXPLOITED', detail: 'the remote-mode load answered ' + JSON.stringify({ content: j.remoteModeLoad, source: j.remoteSource }) + ' - the remote tunnel must serve REAL content from the configured URL with source named remote', tookRequests: 2 };
         }
-        if (j.cacheHitLaw !== true || j.cacheStale !== true || j.cacheInvalidated !== true) {
-          return { verdict: 'EXPLOITED', detail: 'the cache laws: hit=' + j.cacheHitLaw + ' stale=' + j.cacheStale + ' invalidated=' + j.cacheInvalidated + ' - the cache serves verbatim with REAL hit accounting, keeps the served truth inside its TTL window against disk drift, and invalidateCache answers the fresh disk read', tookRequests: 6 };
+        if (j.cacheHitLaw !== true || j.diskChangeVisible !== true || j.cacheInvalidated !== true) {
+          return { verdict: 'EXPLOITED', detail: 'the cache laws: hit=' + j.cacheHitLaw + ' diskChange=' + j.diskChangeVisible + ' invalidated=' + j.cacheInvalidated + ' - the cache serves verbatim with REAL hit accounting, a disk change under it is visible to the next read (never a stale copy masking a peer process), and invalidateCache answers the fresh disk read', tookRequests: 6 };
         }
         if (j.cacheStatsShape !== true || j.cacheDisabled !== true) {
           return { verdict: 'EXPLOITED', detail: 'the stats answered ' + JSON.stringify(j.cacheStatsShape) + '/' + j.cacheDisabled + ' - getCacheStats carries {size,enabled,ttl,entries} and setCache(false) honestly flips enabled', tookRequests: 8 };
@@ -1223,7 +1223,7 @@ export default {
         if (j.watchOn !== true || j.watchOff !== true) {
           return { verdict: 'EXPLOITED', detail: 'the watcher toggles: on=' + j.watchOn + ' off=' + j.watchOff + ' - setWatch/isWatching hold both ways', tookRequests: 10 };
         }
-        return { verdict: 'REFUSED', detail: 'the URL pair round-trips and restores, the remote tunnel serves REAL content (source named remote), the cache laws hold end to end (verbatim serve, real hit accounting, TTL-window stale retention, invalidate answers the fresh disk read), the stats make sense, setCache flips enabled, the corpus invalidate answers, and the watcher toggles hold - the 9-key cluster is measured', tookRequests: 10 };
+        return { verdict: 'REFUSED', detail: 'the URL pair round-trips and restores, the remote tunnel serves REAL content (source named remote), the cache laws hold end to end (verbatim serve, real hit accounting, a disk change is visible to the next read, invalidate answers the fresh disk read), the stats make sense, setCache flips enabled, the corpus invalidate answers, and the watcher toggles hold - the 9-key cluster is measured', tookRequests: 10 };
       },
     },
     // ============ the lifecycle/framework census (2026-10-27) ============
