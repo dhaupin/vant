@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.8.6] - product links everywhere and typed relay edge errors
 
+### Round 441: the packaging scanner refused the one script the package ships on purpose (vant#902)
+
+- **Measured on `axolotl` at `5792647`.** `sweep (3)` failed on `G4: nothing forbidden is packed: the tarball carries a path it must not: scripts/require-app-deps.js`, while two other gates demanded exactly that file: `package.json files` lists it, `package-integrity` asserts it is in the tarball, and `release-verify`'s `ALLOWED_SHIP` exempts it by name (the shipped apps' build scripts run it, so without it `npm run build` in an installed `web/dashboard` dies on MODULE_NOT_FOUND).
+- **One predicate carried a blanket `scripts/` rule and no exception.** `scripts/install-smoke.js` computes the `forbidden` set that `install-graph` G4 grades; it now skips the one path the allowlist ships, so the scanner and the allowlist cannot disagree again. Every other `scripts/` path, `tests/`, `labs/`, `web/home`, `models/private`, `packs/control`, `.env`, `node_modules` and `.tgz` stay forbidden (verified both directions).
+
 ### Round 440: a brain at the models root was claimed by nothing, so the seed wrote over it (vant#902) (#948)
 
 - **Measured on the packed 0.8.6 artifact:** `models/identity.md` and `models/goals.md` at the models root, then `vant start` printed `Seeded starter brain: models/private/vant/` and `vant onboard read identity` answered `NAME: vant`. The importer wanted the flat `models/public|private/*.md` shape, so a root-level brain was invisible to it and nothing claimed those files.

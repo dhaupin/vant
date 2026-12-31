@@ -214,8 +214,13 @@ function graphReport() {
         if (!shipped.has(rel)) binMissing.push({ name, target });
     }
 
+    // `scripts/` is dev rig, with ONE exception: the packaging allowlist ships
+    // `scripts/require-app-deps.js` because every shipped app's build script runs
+    // it (see package.json `files` and release-verify's ALLOWED_SHIP).
+    const SHIPPED_SCRIPTS = new Set(['scripts/require-app-deps.js']);
     const forbidden = packed.files
         .map((f) => f.path)
+        .filter((p) => !SHIPPED_SCRIPTS.has(p))
         .filter((p) => /^(models\/private|packs\/control|web\/home|tests|labs|scripts|\.git|\.wt)\//.test(p)
             || /(^|\/)\.env$/.test(p) || /(^|\/)node_modules\//.test(p) || /\.tgz$/.test(p));
 
