@@ -135,7 +135,7 @@ Gate: all three jobs are green and the release job attaches the same bytes the r
 
 ### 8. Confirm the Docker Hub image
 
-The same `v0.8.6` tag triggers `docker.yml`. Its `build` job waits behind the `docker-release` environment, pushes `dhaupin/vant:0.8.6`, signs the image digest with cosign, and fails the job if the signature does not verify. A push to `main` updates `dhaupin/vant:latest`; a push to the legacy `release/v0.8.2` branch also updates it.
+The same `v0.8.6` tag triggers `docker.yml`. Its `build` job waits behind the `docker-release` environment, pushes `dhaupin/vant:0.8.6` (the workflow strips the leading `v` from `refs/tags/v*`), signs the image digest with cosign, and fails the job if the signature does not verify. Until that tag is cut, Docker Hub serves `latest`, `v0.8.4`, and `v0.8.2` only; a push to `main` updates `dhaupin/vant:latest`, and a push to the legacy `release/v0.8.2` branch also updates it.
 
 ```bash
 docker pull dhaupin/vant:0.8.6

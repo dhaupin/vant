@@ -33,7 +33,7 @@ Check that the door is up before you open the dashboard:
 curl -s http://127.0.0.1:3457/health
 ```
 
-The health answer should report `ok`. If you set `VANT_MCP_REQUIRE_KEY=true`, `POST /mcp/exec` and `GET /mcp/events` need a credential. `GET /health` and `GET /mcp/tools` stay readable.
+The health answer should report `ok`. If you set `VANT_MCP_REQUIRE_KEY=true`, `POST /mcp/exec` and `GET /mcp/events` need a credential. Set the shared key too: `export VANT_AUTH_KEY=<secret>` or `vant config set mcp.apiKey <secret>` before starting `vant mcp`. Without a key, those two endpoints answer `401` with `no_key_configured` and the key gate locks out callers. `GET /health` and `GET /mcp/tools` stay readable.
 
 ## Step 2: open the dashboard
 
@@ -81,6 +81,17 @@ The command prints a `vopcap_` token once. The default lifetime is one hour. In 
 
 An operator seat has a fixed allowlist. It covers dashboard lanes such as guest and pairing administration, safe config reads, brain notes and search, memory, chat, forum, carriers and travelers, market, escrow, teams, consensus, nodes, and some status and workspace tools. Host config writes, sudo, and arbitrary tools are refused. See [Multi-Guest Auth](/vant/security/multi-guest-auth) for the allowlist and lifetimes.
 
+## Keep health green after guest commands
+
+On a fresh encrypted install, `vant guest issue` and `vant guest seat` write `.guests.json` and `operator-seats.json` inside the active brain. Those files land in plaintext, and the brain-anchor integrity check sees the new files. `vant health`, `vant doctor`, and `vant start` can then report `brain-integrity` or `brain-at-rest` failures until you seal and re-anchor:
+
+```bash
+vant init --encrypt-existing                          # seal new plaintext brain files
+vant horcrux anchor "brain changed after guest setup" # refresh the brain anchor
+```
+
+After those two commands, `vant health` and `vant doctor` pass again. The 0.8.6 CLI has no dedicated guest-ledger seal or re-anchor verb; this is a known gap tracked separately.
+
 ## Your first board
 
 The live board at `/` is the home page. It has:
@@ -119,7 +130,7 @@ The page has no usable seat for the active property. Open `/onboarding` or Setti
 
 ### The pod address check fails
 
-Check that `vant mcp` is running and that `curl http://127.0.0.1:3457/health` answers. The dashboard checks both `/health` and `/mcp/tools`. `mcp.requireKey` does not block this check: the tool list stays readable without a credential, and the key gate applies to `/mcp/exec` and `/mcp/events` only. Other calls still need a valid seat. An `https` page can reach `http://localhost` in most browsers but cannot reach another plain `http` address on your network.
+Check that `vant mcp` is running and that `curl http://127.0.0.1:3457/health` answers. The dashboard checks both `/health` and `/mcp/tools`. `mcp.requireKey` does not block this check: the tool list stays readable without a credential, and the key gate applies to `/mcp/exec` and `/mcp/events` only. Set `VANT_AUTH_KEY` (or `mcp.apiKey`) before you enable the gate, or those two endpoints answer `401 no_key_configured`. Other calls still need a valid seat. An `https` page can reach `http://localhost` in most browsers but cannot reach another plain `http` address on your network.
 
 ### The site connection shows a missing property
 

@@ -24,7 +24,7 @@ A routed command's status is the status of what it reported: `0` success (and `-
 | Command | Description |
 |---------|-------------|
 | `vant setup` | Interactive config wizard (use `vant init` for the full first-run wizard) |
-| `vant start` | Startup: migrate + seed + health (pull with `--sync`) |
+| `vant start` | Startup: migrate + seed + health (pull with `--sync`; exits 1 when health or sync fails) |
 | `vant health` | System diagnostics (`-q`/`--quiet` = minimal output, `--json` = the structured report, `--sweep` = clear write debris; exits 1 on a failed or unknown check and 0 when every check is ok or warn; `--strict` makes a warn row exit 1) |
 | `vant help` | Show all commands and examples (`vant help <verb>` shows one command card when present) |
 | `vant version` | Show version (`-v`, `--version`) |
@@ -33,24 +33,24 @@ A routed command's status is the status of what it reported: `0` success (and `-
 vant setup              # Interactive config wizard
 vant setup --help       # Show setup options without starting
 vant init --yes         # First-run wizard with non-interactive defaults
-vant start              # Migrate check + health; prints ready
-vant start --sync       # Also pull fresh brain from GitHub at the end
-vant start --no-migrate # Skip brain layout migration
+vant start              # Migrate check + health; prints ready (exits 1 if health fails)
+vant start --sync       # Also run vant sync pull; needs sync config and a git checkout
+vant start --no-migrate # Skip brain layout migration; health still runs and can exit 1
 vant health
 vant version            # Print the installed version
 ```
 
-(`--no-sync`/`--local` are not start flags - sync is opt-in via `--sync`.)
+(`--no-sync`/`--local` are not start flags - sync is opt-in via `--sync`.) `--sync` runs `vant sync pull` after health; it needs sync configured (`GITHUB_REPO` in `config.ini`, `GITHUB_TOKEN`, and a git checkout) and exits 1 when the pull fails. `--no-migrate` only skips layout migration; health still runs and start exits 1 when health fails.
 
 ## Sync and brain
 
 | Command | Description |
 |---------|-------------|
-| `vant sync` | Pull/push brain from/to GitHub |
+| `vant sync` | Pull/push brain from/to GitHub (git-backed; needs a git checkout with a remote, plus `GITHUB_REPO` and `GITHUB_TOKEN`) |
 | `vant hybrid` | Public/private brain split sync (routes bin/hybrid-sync.js) |
 | `vant watch` | Poll GitHub for changes (unknown flags and a valueless `--interval` are usage 2, before any watcher starts) |
 | `vant repos` | Mount, unmount, list, pull, and register external repositories (`--list`, `--mount <name>`, `--unmount <name>`, `--pull`, `--register <name> <url>`) |
-| `vant load` | Load brain files (.md, .json, .yaml, .yml, .txt) from the active brain (`vant load <name>` selects `models/<name>`) |
+| `vant load` | Load brain files (.md, .json, .yaml, .yml, .txt) from the active brain (`vant load` with no name loads `models/private/<brain>`; `vant load <name>` selects a top-level `models/<name>` directory such as `public` or `private`, not a multi-brain name) |
 | `vant onboard` | Read-only browser: status, wake briefing, summary, files, read, search, system |
 | `vant migrate` | Brain layout migration (multi-brain import; a preview unless `--apply`; `--rollback` restores the snapshot a migrate took; `--status` exits 1 on a corrupt layout marker, `--force` migrates over one keeping its bytes as evidence, unknown flags are usage 2) |
 | `vant lock` | Brain write lock for multi-agent safety |
@@ -58,16 +58,16 @@ vant version            # Print the installed version
 | `vant prune` | Prune old or stale brain files |
 
 ```bash
-vant sync               # Pull from GitHub (the default direction)
+vant sync               # Pull from GitHub (the default direction); needs a git checkout
 vant sync --push <msg>  # Push only (with an optional commit message)
 vant sync --reset       # DESTRUCTIVE: hard-reset current branch (alias: --force)
 
 vant hybrid --public    # Push public brain only
 vant hybrid --private   # Push private brain only
 
-vant load               # Load brain files from the active brain
-vant load public        # Load models/public
-vant load private       # Load models/private
+vant load               # Load brain files from the active brain (models/private/<brain>)
+vant load public        # Load top-level models/public
+vant load private       # Load top-level models/private
 
 vant onboard files      # List brain files
 
@@ -216,7 +216,7 @@ State entries are TTL-cached. Set `ttl` or `expiresAt` through the memory lib AP
 | `vant agents` | Multi-agent management (list, spawn, kill, info, status, prune - real, persisted) |
 | `vant keys` | Vote-signing identity (list, show, rotate - rotation is signed by the key it replaces, so peers follow the chain) |
 | `vant islands` | Island component boot |
-| `vant mcp` | MCP server for AI tools |
+| `vant mcp` | HTTP tool door on 3457 (`GET /mcp/tools`, `POST /mcp/exec`, `GET /mcp/events`, `GET /health`); `--stdio` runs the MCP JSON-RPC stdio transport |
 | `vant play` | Drive a world through the gamestruct lane (`--door`, `--steps`, `--want`): observe -> act -> wait -> events, one act per turn, a JSONL session log; a gated verb (trade/drop/destroy/spend/purchase/sell) is refused locally until the world's gate covers its act path; a recovered transport drop reconnects at the cursor and still exits 0, while a door never reached exits 1 |
 | `vant headless` | Serving pod front door (#187): MCP door as THE API, REST sidecar (`/health`, `POST /call`), node registration, pairing code, one honest auth posture |
 | `vant api` | Bare `vant api` starts the bare server face via `startFull({ mode: 'api' })`; `vant api status|routes|tools|call|docs` runs the utility CLI in `bin/api.js` |
@@ -667,7 +667,7 @@ vant traveler status                 # Traveler status (rc 1 when there is no cu
 | `vant era` | Era sessions: work sessions with rollups |
 | `vant trace` | Show per-wake execution spans or clear the span ledger |
 | `vant init` | The First Five Minutes wizard (interactive first-boot setup; #182) |
-| `vant qc` | First-user self-check battery (reality, brain, membrane, doors; #181 Part B) |
+| `vant qc` | First-user self-check battery: memory, sync status, governance, forum, encrypt, horcrux, universe, escrow, and config round-trips in fresh processes (the sync check is skipped outside a git checkout; #181 Part B) |
 | `vant doctor` | Hardening self-check, 17 checks, `unknown` is not a pass (`--security`, `--json`; #577) |
 
 ```bash

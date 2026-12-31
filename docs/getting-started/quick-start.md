@@ -12,14 +12,14 @@ description: Install Vant, configure GitHub sync, and run your first start in ab
 
 ## 1. Install
 
-Install from npm. The package is named `vant-os`, and it installs the `vant` command. The npm package named `vant` is an unrelated Vue UI library; do not install that one.
+Install from npm once it is published. The package is named `vant-os`, and it installs the `vant` command. The npm package named `vant` is an unrelated Vue UI library; do not install that one. The 0.8.6 package is not published on npm yet, so `npm install -g vant-os` answers 404 today; until it is published, use the source checkout below or a packed tarball.
 
 ```bash
 npm install -g vant-os
 vant --version    # prints 0.8.6
 ```
 
-Prefer a container? Pull `dhaupin/vant:0.8.6` from Docker Hub and run it; see [Docker](/vant/integrations/docker) for the run command. The steps below assume npm or a source checkout. To work from a source checkout instead:
+Prefer a container? Docker Hub currently serves `latest`, `v0.8.4`, and `v0.8.2`; pull a published tag such as `dhaupin/vant:v0.8.4` today. The `v0.8.6` tag will publish `dhaupin/vant:0.8.6` (no leading `v`) when the release is cut, so that tag is not pullable yet. See [Docker](/vant/integrations/docker) for the run command. The steps below assume npm or a source checkout. To work from a source checkout instead:
 
 ```bash
 git clone https://github.com/dhaupin/vant.git
@@ -42,7 +42,7 @@ With no terminal attached (an agent, a pipe, CI), `vant init` runs those same de
 vant init --yes        # or simply: vant init < /dev/null
 ```
 
-A piped stdin does the same thing. `vant setup` still exists as the smaller interactive wizard for sync and transport values: it writes `config.ini` only and does not create `.env` or the operator grant.
+A piped stdin does the same thing. `vant setup` is an interactive-only wizard for sync and transport values: it prompts for the GitHub repo and optional stegoframe values, then writes `config.ini` only and does not create `.env` or the operator grant. With no terminal attached it prints `GitHub repo (username/repo): `, writes nothing, and exits 0; use `vant init --yes` (or `vant init < /dev/null`) for non-interactive setup.
 
 ## 3. Start
 
@@ -51,7 +51,7 @@ Start Vant to load your brain and begin:
 ```bash
 vant start             # Layout check, first-run seed, health check
 vant health            # Verify system setup
-vant load              # Load brain from previous session
+vant load              # Load active brain files from models/private/<brain>
 ```
 
 `vant start` seeds the starter brain on a fresh install: `identity.md`, `start.md`, `goals.md`, and `lessons.md`.
@@ -66,8 +66,10 @@ Nine end-to-end round-trips (memory, sync status, governance, forum, encrypt, ho
 
 ## 5. Sync (optional)
 
+`vant sync` is git-backed: it needs a `.git` directory with a configured remote, plus `GITHUB_REPO` in `config.ini` and `GITHUB_TOKEN` in the environment or `.env`. A fresh `vant init` directory is not a git repository, and `vant sync` exits 1 there.
+
 ```bash
-vant sync --push "msg" # Commit and push tracked brain changes (after sync setup)
+vant sync --push "msg" # Commit and push tracked brain changes from a git checkout after sync setup
 ```
 
 ## Next
