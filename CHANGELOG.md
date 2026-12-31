@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.8.6] - product links everywhere and typed relay edge errors
 
+### Round 442: the loose-config warning was printed twice per command (T1283-VANT-WARN1)
+
+- **Measured on a packed install, every command.** A fresh tarball install boots the shipped stone, whose `models/private/vant/config.json` is mode 0644 and hidden from nobody, so `bin/vant.js` loaded the config and warned, then dispatched `bin/<cmd>.js`, which loaded the same config in its own process and warned again: two identical `[config] config.json (vant) carries secrets but is mode 0644` lines before the command's own output.
+- **The latch existed and was per-process; the key ignored the mode.** `lib/config.js` already kept a `_secretFileWarned` set, but it was keyed by path alone (a mode change inside one process was therefore silent) and it could not cross a process boundary, which is where the duplicate came from.
+- **The fix is at the source, keyed by path AND mode.** `warnLooseSecretFile` now keys on `<resolved path>|<octal mode>`, and records each key it reported in `VANT_SECRET_MODE_WARNED` (bounded at the same 32 entries). `bin/vant.js` builds its child env per spawn (`childEnv()`) instead of snapshotting `process.env` at module load, so a dispatched child is muted per reported key - never wholesale: another file, a changed mode and every other warning still print.
+- Pins: `tests/config-mode-warn-once.test.js` W1-W5 (a dispatched command warns once; a changed mode warns again with the new mode; an owner-only 0600 file warns nothing, control; a second file still warns; a repeat of the same key is silent but its verdict still reports `loose:true` and `suppressed:'already-warned'`). Pre-fix, four of the five fail (W1 with `expected 1 warning line, got 2`); W3 is the control that holds both ways.
+
 ### Round 439: an automatic boot restore adopted a foreign tree (`T1282-VANT-JTVBG`)
 
 - **Measured on a fresh `npm pack` install.** `vant start` seeds a starter brain and never reaches the restore (the seed makes `_checkPrivateBrain()` true, and boot's horcrux step is guarded on it); `vant headless` boots with no private brain and restored the shipped stone WHOLE - **1001 files across 19 brain directories**, including two plaintext `config.json` files carrying the dev relay gate key. Two first-run commands, two different answers to "does this install adopt the maintainer's dev brain?".
@@ -13,7 +20,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Verified on the same fresh install, patched:** `vant headless` now lands **6 files / 1 brain** (the public template) instead of 1001 / 19, and says why.
 - **What this does NOT do:** it does not touch the stones, rotate the key or change `vant start`. The stones are still the maintainer's decision (see `docs/operations/shipped-stone-remint.md`); this closes the automatic path that put their contents on a stranger's disk.
 - Pins: `tests/boot-restore-scope.test.js` (6). The helper is new, so B1-B4 pin the decision table rather than discriminating against a pre-fix tree (said so in the header); B5 is the structural half - the automatic path must consult the verdict, name the explicit command and keep the `foreign-brains` marker - so a revert to "restore everything" fails with the helper still present. B6 pins the divergence itself.
-
 
 ### Round 441: the packaging scanner refused the one script the package ships on purpose (vant#902)
 
@@ -80,7 +86,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **The `brain-history` remedy turned a warn into a refusal on any non-git install.** `vant doctor` told every install to set `VANT_BRAIN_HISTORY_REQUIRED=1`; on a tree git does not track the gate cannot verify anything, so following it produced `refusing boot: not a git repository` - doctor `rc 1`, health FAIL, `vant mcp` refusing to start. The row probes the install's shape first (`brain-history.isGitRepo`) and recommends the prerequisite (make the brain a git checkout) when the gate is not available; the strict refusal itself now names the escape (`unset VANT_BRAIN_HISTORY_REQUIRED`).
 - **`sandbox-posture` carried a finding no command could clear.** `vant doctor` never boots, so the sandbox it sees is the documented standalone stub; the row reported `allow-by-default: capabilities are NOT enforcing` with the remedy `vant org grant ...`, which does not set the flag the check reads - so every install carried a warn forever. It now states the standalone fact and passes, passes when operator capabilities are persisted in config (naming them), and warns only on the shape that deserves it: a durable grant ledger that widened authority with no declared posture behind it, with the `--persist` command that records the intent (running that exact command clears the warning - pinned). The `unknown` branch no longer names `vant config sandbox`, which was never a command.
 - Pins: `tests/upgrade-import-survives-start.test.js` (U1-U5, D1a/D1b, D2-D4; 9 of 11 fail against the pre-fix tree, U4 and D1b are the controls that must hold both ways) plus the rewritten `tests/doctor-security.test.js` D13 (it used to assert the defect) and D17 (the warn specimen moved; the ranking property did not).
-
 
 
 ### Round 433: the generated feeds stop needing a restamp per branch (vant#941)
