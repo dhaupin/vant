@@ -18,7 +18,7 @@ Use `vant init` for the first five minutes. On a fresh install it writes `config
 vant init
 ```
 
-`vant setup` remains the interactive wizard for config.ini details (sync; Stegoframe fields are stored only):
+`vant setup` remains the interactive wizard for config.ini details (sync; Stegoframe fields are stored only). It needs a terminal: without one it refuses with exit 2 and names `vant init --yes`, which writes the same `config.ini` with defaults and leaves `GITHUB_REPO` for you to fill in:
 
 ```bash
 vant setup

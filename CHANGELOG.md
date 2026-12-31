@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.8.6] - product links everywhere and typed relay edge errors
 
+### Round 428: `vant setup` refuses without a terminal instead of succeeding silently (vant#902)
+
+- `vant setup < /dev/null` printed its first prompt, wrote nothing and exited **0**. readline emits `close` on EOF without ever calling the pending question's callback, so the promise never settled, the event loop drained and the process reported success: a CI step or a pipe read a no-op as a pass. A half-answered run (Ctrl-D, a short pipe) ended the same way, dropping the remaining questions with exit 0.
+- Without a TTY the wizard now refuses before it opens readline: exit 2 and one screen naming `vant init --yes` (which writes config.ini, .env, the operator grant and a cheat sheet) plus the one thing it leaves for you (`GITHUB_REPO` in config.ini). It prints no prompt it cannot read. `--help` still exits 0 and says the same.
+- A TTY whose input ends mid-wizard now aborts with exit 1 and names what happened, instead of exiting 0 on a half-written answer set.
+- Fixed in the same file: the repo answer landed in `STEGOFRAME_ROOM` - a bare `.replace('REPLACE_ME', repo)` hit the first slot, not the repo one - so a run that typed no room wrote the repo into the transport room field.
+- Pins: `tests/setup-nontty.test.js` S1-S7 (S1/S2/S6 plus the help and room-slot halves fail against the pre-fix bin; S4/S7 are the controls).
+
 ### Round 427: the guests roster obeys the at-rest posture it is graded by (vant#902)
 
 - On a packed 0.8.6 install, following the documented first run (`vant init --yes`, then `vant headless`, then `vant doctor`), doctor FAILed `brain-at-rest`: `models/private/vant/.guests.json` was plaintext at mode 0644 while the install ran `VANT_STORAGE_ENCRYPT=required`. The install was healthy; the ledger was not. `lib/guests.js` wrote it with raw `fs` + `atomicWriteFile`, bypassing the seal its own header promises ("the .audit.json precedent" — and `.audit.json` is sealed).
