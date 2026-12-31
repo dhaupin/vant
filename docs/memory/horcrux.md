@@ -128,6 +128,8 @@ On a fresh install:
 vant horcrux restore [path] [password]
 ```
 
+For an npm-installed package, shipped stones live at `node_modules/vant-os/models/public/vant/boot/`; pass that path to `restore` (a checkout uses `models/public/vant/boot/`).
+
 Without a path it scans the brain stack's boot dirs for `<agent>-p_*.svg`. It resolves the password from the sources below, extracts the payload, and restores the brain state. Validation runs before anything is written; a corrupt or wrong-password carrier refuses cleanly. On an at-rest encrypted install the payload holds `vant-enc:v1:` records sealed with that install's `VANT_STORAGE_KEY`; a target with a different key (or no key) refuses those files and reports a partial restore. Keep the storage key with the stone, or restore on the install that minted it.
 
 ### Password resolution (v0.8.6)
