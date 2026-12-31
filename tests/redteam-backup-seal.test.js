@@ -89,8 +89,19 @@ check('B1: JSON backup and incremental delta carry no plaintext module state', (
         assert(!raw.includes(TEAM), path.basename(file) + ' leaks the team marker');
     }
     const env = JSON.parse(fs.readFileSync(jsonFile, 'utf8'));
-    assert(typeof env.payload === 'string' && env.payload.startsWith(PREFIX),
-        'json payload is not a sealed vant-enc string (got ' + typeof env.payload + ')');
+    assert(env.payload && typeof env.payload === 'object', 'json payload is not an object');
+    const sealedSections = Object.entries(env.payload)
+        .filter(([name]) => name !== 'brainStorage')
+        .filter(([, value]) => typeof value === 'string' && value.startsWith(PREFIX));
+    assert(sealedSections.length > 1,
+        'json payload sections are not sealed (got ' + sealedSections.length + ' sealed of ' +
+        Object.keys(env.payload).length + ')');
+    for (const [, value] of Object.entries(env.payload)) {
+        if (typeof value === 'string') assert(value.startsWith(PREFIX), 'a payload section holds plain text');
+    }
+    // brainStorage keeps its own per-record seals and must not be stringified again.
+    assert(env.payload.brainStorage && typeof env.payload.brainStorage === 'object',
+        'brainStorage was sealed as a whole section');
     const pkg = JSON.parse(fs.readFileSync(deltaFile, 'utf8'));
     assert(pkg.restorable === false, 'delta lost its non-restorable shape');
     assert(typeof pkg.delta === 'string' && pkg.delta.startsWith(PREFIX),
@@ -109,7 +120,9 @@ check('B2: validate and restore still open the sealed payload with the same key'
     const read = run(dir, ['msg', 'list']);
     assert(/Messages: 1/.test(read.out), 'msg did not come back after restore: ' + read.out.slice(-300));
     const raw = JSON.parse(fs.readFileSync(jsonFile, 'utf8'));
-    assert(typeof raw.payload === 'string', 'restore rewrote the artifact in plaintext');
+    const resealed = Object.entries(raw.payload || {})
+        .some(([name, value]) => name !== 'brainStorage' && typeof value === 'string' && value.startsWith(PREFIX));
+    assert(resealed, 'restore rewrote the artifact sections in plaintext');
 });
 
 check('B3: a wrong storage key cannot open the sealed artifact', () => {
