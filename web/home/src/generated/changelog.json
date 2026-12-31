@@ -10,6 +10,16 @@
       "title": "product links everywhere and typed relay edge errors",
       "sections": [
         {
+          "name": "Round 439: an automatic boot restore adopted a foreign tree (`T1282-VANT-JTVBG`)",
+          "items": [
+            "**Measured on a fresh `npm pack` install.** `vant start` seeds a starter brain and never reaches the restore (the seed makes `_checkPrivateBrain()` true, and boot's horcrux step is guarded on it); `vant headless` boots with no private brain and restored the shipped stone WHOLE - **1001 files across 19 brain directories**, including two plaintext `config.json` files carrying the dev relay gate key. Two first-run commands, two different answers to \"does this install adopt the maintainer's dev brain?\".",
+            "**The rule now:** an AUTOMATIC restore lands brains the install already has, or it lands nothing. `_restoreScopeVerdict(payloadBrains, stack)` is the decision (`lib/boot.js`), and a payload naming a brain outside the stack is skipped by name with the explicit command in the warning: `[boot] Horcrux restore skipped: axolotl-p_axolotl-os-2026.svg carries 17 brain(s) this install does not have (auditprobe2910, axolotl, buffy, ...)`. The explicit `vant horcrux restore <stone> <password>` still lands everything - adopting a foreign tree is a deliberate act, never a side effect of starting a pod.",
+            "**Verified on the same fresh install, patched:** `vant headless` now lands **6 files / 1 brain** (the public template) instead of 1001 / 19, and says why.",
+            "**What this does NOT do:** it does not touch the stones, rotate the key or change `vant start`. The stones are still the maintainer's decision (see `docs/operations/shipped-stone-remint.md`); this closes the automatic path that put their contents on a stranger's disk.",
+            "Pins: `tests/boot-restore-scope.test.js` (6). The helper is new, so B1-B4 pin the decision table rather than discriminating against a pre-fix tree (said so in the header); B5 is the structural half - the automatic path must consult the verdict, name the explicit command and keep the `foreign-brains` marker - so a revert to \"restore everything\" fails with the helper still present. B6 pins the divergence itself."
+          ]
+        },
+        {
           "name": "Round 441: the packaging scanner refused the one script the package ships on purpose (vant#902)",
           "items": [
             "**Measured on `axolotl` at `5792647`.** `sweep (3)` failed on `G4: nothing forbidden is packed: the tarball carries a path it must not: scripts/require-app-deps.js`, while two other gates demanded exactly that file: `package.json files` lists it, `package-integrity` asserts it is in the tarball, and `release-verify`'s `ALLOWED_SHIP` exempts it by name (the shipped apps' build scripts run it, so without it `npm run build` in an installed `web/dashboard` dies on MODULE_NOT_FOUND).",
