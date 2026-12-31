@@ -99,6 +99,7 @@ function packTree() {
 // .env.example placeholder).
 const ALLOWED_SHIP = [
     'docs/security/known-gaps.md',
+    'scripts/require-app-deps.js',
     'web/dashboard/',
     'web/relay/',
     'web/kit/',

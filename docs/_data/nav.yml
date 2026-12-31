@@ -206,6 +206,8 @@
     url: /vant/operations/federation-playbooks
   - title: Generated Feeds
     url: /vant/operations/generated-feeds
+  - title: Release Rehearsal
+    url: /vant/operations/release-rehearsal
   - title: Health
     url: /vant/operations/health
   - title: Incident Response
