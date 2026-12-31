@@ -142,7 +142,7 @@ An ambiguous name refuses with the candidate ids rather than picking one, and an
 
 ### Traveler: an access denial is a permission verdict
 
-The landing gate (`traveler.scopeCheck`, applied by `advance`) refuses with **`E_TRAVELER_SCOPE`** (403) - a permission code in the traveler family, not `E_TRAVELER_SHAPE`, which told a client the packet was malformed. The family prefix is deliberate: the shipped crashtest row grades `/^E_TRAVELER_/`, so the exam that has always graded this refusal keeps passing unchanged. The refusal names the actor, the scope, the visibility and the rule (`scope.explain`'s reason), plus the identity shapes that would be accepted.
+The landing gate (`traveler.scopeCheck`, applied by `advance`) refuses with **`E_TRAVELER_SCOPE`** (403) - a permission code in the traveler family, not `E_TRAVELER_SHAPE`, which told a client the packet was malformed. The family prefix is deliberate: the shipped crashtest row grades `/^E_TRAVELER_/`, so the exam that has always graded this refusal keeps passing unchanged. The refusal names the actor, the scope, the visibility and the rule (`scope.explain`'s reason), plus the identity shapes that would be accepted. The WARN class keeps the shape the crashtest census has always graded (`<actor> outside <owner>/<visibility>`); the rule and the identity shape that matched ride the thrown message and the `traveler:refused` event, because a longer log line minted a census class per refusal and the base-grader lane grades the MERGE BASE's baseline.
 
 ### The operator's line keeps its identifiers
 

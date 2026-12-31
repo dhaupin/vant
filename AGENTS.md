@@ -5034,6 +5034,9 @@ The traveler landing gate threw `E_TRAVELER_SHAPE` for an access denial, so a cl
 ### Resolution is a fallback, never an override
 Passing a member by name meant resolving the actor, and my first version resolved FIRST: `resolveActor('aria')` answered a roster identity that is not the `aria` the private scope named, so a legitimate owner was denied. The row caught it, not a pin of mine. The order that is correct is `canAccess(raw)` -> resolve -> `canAccess(resolved)` -> deny: an identity the scope already accepts is authoritative, and resolution only widens for the dialects `canAccess` cannot read.
 
+### A warning line is a class the census owns
+My richer operator line (actor + scope + rule + resolution sentence) minted a NEW warning class in the crashtest census, and `crashtest-base` grades the MERGE BASE's baseline - so a PR that only improved a message went red twice. The line keeps the base shape (`<actor> outside <owner>/<visibility>`) and the extra facts ride the thrown message and the `traveler:refused` event. Law: before you lengthen a `[WARN]` line, ask which census grades its CLASS, and whether a grader compares against an older tree.
+
 ### A gate that speaks one dialect refuses members
 `canAccess` takes an agent id; a person is handed a NAME. Measured: `advance(t, {by:'Alice'})` refused the very member `advance(t, {by: aliceId})` admitted. `scope.resolveActor` resolves assignment id -> agent id -> **unique** agent name (ambiguous refuses and lists candidates), and reports `matchedBy` so the refusal can say which dialect was tried. Law: when a gate's argument is "who", enumerate the identity shapes the product actually hands a caller before declaring the gate done.
 
