@@ -11,7 +11,8 @@
  *     - /mcp and /islands status aliases are built-ins on the api face too.
  *     - wrong methods on known paths answer 405 + Allow, not 404 or a false 200.
  *     - malformed JSON and non-object /call bodies answer 400, not a 500 crash.
- *     - missing/wrong auth answers 401; a valid key reaches /health.
+ *     - missing/wrong auth answers 401 on /health and on the /call tool
+ *       surface (#902); a valid key reaches both.
  *     - declared and streamed bodies above the 1 MiB cap answer 413.
  *
  *   Webhooks:
@@ -265,6 +266,15 @@ function assertNotInternal(res, label) {
             assert.strictEqual(badJsonNoKey.status, 401, 'missing-key bad JSON answered ' + badJsonNoKey.status);
             assertJson(badJsonNoKey, 'missing-key bad JSON');
 
+            // (#902) The tool surface on this door, not only the status probe:
+            // /call answered 200 to an unauthenticated POST before, so a
+            // memory write landed with no credential at all.
+            const callMissing = await request(port, 'POST', '/call', JSON.stringify({ tool: 'vant_health', args: {} }), jsonHeaders());
+            assert.strictEqual(callMissing.status, 401, 'unauthenticated /call answered ' + callMissing.status + ': ' + callMissing.text.slice(0, 160));
+            assert.strictEqual(callMissing.json && callMissing.json.code, 'AUTH_DENIED', 'unauthenticated /call code=' + (callMissing.json && callMissing.json.code));
+            const callGood = await request(port, 'POST', '/call', JSON.stringify({ tool: 'vant_health', args: {} }), jsonHeaders({ 'x-api-key': process.env.VANT_AUTH_KEY }));
+            assert.strictEqual(callGood.status, 200, 'authenticated /call answered ' + callGood.status + ': ' + callGood.text.slice(0, 160));
+
             const good = await request(port, 'GET', '/health', undefined, { 'x-api-key': process.env.VANT_AUTH_KEY });
             assert.strictEqual(good.status, 200, 'valid key answered ' + good.status + ': ' + good.text.slice(0, 160));
             assert.strictEqual(good.json && good.json.status, 'ok', 'valid key body=' + good.text.slice(0, 160));
@@ -335,10 +345,18 @@ function assertNotInternal(res, label) {
             assert.strictEqual(empty.json.error && empty.json.error.code, -32600, '{} error=' + empty.text.slice(0, 160));
             assert.ok(/tool or method/i.test(empty.json.error.message || ''), '{} message=' + empty.json.error.message);
 
-            const wrongMethod = await request(port, 'GET', '/mcp/exec');
-            assert.strictEqual(wrongMethod.status, 405, 'GET /mcp/exec answered ' + wrongMethod.status);
+            // (#902) The method contract still holds for a CALLER the door can
+            // identify. Auth now precedes routing on every face (the same
+            // no-oracle rule this pin already applies to the body), so an
+            // unauthenticated wrong-method request is refused as unauthenticated
+            // instead of being told which verbs the route accepts.
+            const wrongMethod = await request(port, 'GET', '/mcp/exec', undefined, key);
+            assert.strictEqual(wrongMethod.status, 405, 'authenticated GET /mcp/exec answered ' + wrongMethod.status);
             assert.strictEqual(wrongMethod.headers.allow, 'POST', 'GET /mcp/exec Allow=' + wrongMethod.headers.allow);
             assertJson(wrongMethod, 'GET /mcp/exec');
+
+            const anonWrongMethod = await request(port, 'GET', '/mcp/exec');
+            assert.strictEqual(anonWrongMethod.status, 401, 'unauthenticated GET /mcp/exec answered ' + anonWrongMethod.status);
         } finally {
             if (started && started.server && typeof started.server.stop === 'function') await started.server.stop();
             if (prevRequireKey === undefined) delete process.env.VANT_MCP_REQUIRE_KEY;

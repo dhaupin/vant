@@ -1579,6 +1579,11 @@ const EXPECTED = {
         'telegram-token-and-input-refuses': 'REFUSED',
         'url-credential-query-refuses': 'REFUSED',
         'vaf-validation-refuses': 'REFUSED',
+        // (#902) the credential reader and the refusal shapes every transport
+        // door asks: no invented credential, one shape per face, empty frozen
+        // public-path table.
+        'door-auth-posture-shapes': 'REFUSED',
+        'tenant-trace-never-carries-a-credential': 'REFUSED',
     },
     'vant-mcp': {
                 'tools-registry-census': 'skip',

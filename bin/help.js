@@ -164,7 +164,8 @@ POST /mcp/exec ({tool,args} or {method,params}), GET /mcp/events, GET /health.
 It is not MCP JSON-RPC over HTTP: GET /mcp and POST /mcp return 404. Use --stdio
 for the MCP JSON-RPC 2.0 stdio transport (newline-delimited initialize/tools/list/
 tools/call; legacy one-shot JSON/YAML still accepted).
-Require auth with mcp.requireKey / VANT_MCP_REQUIRE_KEY; set the key with
+Require auth with mcp.requireKey / VANT_MCP_REQUIRE_KEY (or server.authRequired /
+VANT_SERVER_AUTH_REQUIRED - one posture keys both doors, POST /call included); set the key with
 mcp.apiKey or VANT_AUTH_KEY (VANT_API_KEY and VANT_MCP_API_KEY are deprecated aliases).
 See: docs/runtime/mcp`
     },
