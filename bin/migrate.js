@@ -210,15 +210,31 @@ Layout target: v${migrations.LAYOUT_VERSION}
             }
         }
         if (Array.isArray(status.leftBehind) && status.leftBehind.length) {
+            // Two kinds of leftover, two headings: a pre-0.8.5 version tree is an
+            // old shape the import never knew; a models-root directory is a place
+            // the import knows and cannot claim. Each remedy stays attached to the
+            // thing it fixes.
+            const versionRows = status.leftBehind.filter((r) => r.kind !== 'dir');
+            const dirRows = status.leftBehind.filter((r) => r.kind === 'dir');
             console.log('');
-            console.log('  ⚠  OLD BRAIN DIRECTORIES THE IMPORT CANNOT READ:');
-            for (const row of status.leftBehind) {
-                console.log('     - ' + row.dir + ' (' + row.files + ' file' + (row.files === 1 ? '' : 's') + ')');
+            if (versionRows.length) {
+                console.log('  ⚠  OLD BRAIN DIRECTORIES THE IMPORT CANNOT READ:');
+                for (const row of versionRows) {
+                    console.log('     - ' + row.dir + ' (' + row.files + ' file' + (row.files === 1 ? '' : 's') + ')');
+                }
+                console.log('     That is the pre-0.8.5 shape (models/v<version>/ with category dirs). The');
+                console.log('     layout import only knows the flat public/private shape, so these stay on');
+                console.log('     disk and are not visible through the brain. Copy what you need into');
+                console.log('     models/private/<brain>/ by hand, then remove the directory.');
             }
-            console.log('     That is the pre-0.8.5 shape (models/v<version>/ with category dirs). The');
-            console.log('     layout import only knows the flat public/private shape, so these stay on');
-            console.log('     disk and are not visible through the brain. Copy what you need into');
-            console.log('     models/private/<brain>/ by hand, then remove the directory.');
+            if (dirRows.length) {
+                console.log('  ⚠  DIRECTORIES AT THE MODELS ROOT THE IMPORT DOES NOT READ:');
+                for (const row of dirRows) {
+                    console.log('     - ' + row.dir + ' (' + row.files + ' file' + (row.files === 1 ? '' : 's') + ')');
+                    console.log('       ' + (row.why || 'not a brain directory') + ' — left in place; move it into');
+                    console.log('       models/private/<brain>/ yourself if it is yours.');
+                }
+            }
         }
         if (markerBroken) {
             console.log('');

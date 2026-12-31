@@ -153,7 +153,8 @@ function _seedStarterBrain(brainName) {
     // yet (the flat sides below its threshold, or the models root).
     if (_brainContentSide(brainName)) return false;
     const presence = _presence();
-    if (presence && (presence.root.length || presence.flat.public.length || presence.flat.private.length)) return false;
+    const shapedDirs = presence ? (presence.rootDirs || []).filter((d) => d.brainShaped) : [];
+    if (presence && (presence.root.length || shapedDirs.length || presence.flat.public.length || presence.flat.private.length)) return false;
 
     try {
         // (known-gaps encryption-at-rest) The seed used to write four plaintext
@@ -246,7 +247,14 @@ async function _maybeSeed(args) {
     // A brain at a location nothing has claimed yet comes first, so a stray
     // root-level brain is always named - whatever else the tree holds. Say what
     // was found, say what was NOT done, and name the command that imports it.
-    const found = _presence() || { flat: { public: [], private: [] }, root: [] };
+    const found = _presence() || { flat: { public: [], private: [] }, root: [], rootDirs: [] };
+    const shaped = (found.rootDirs || []).filter((d) => d.brainShaped);
+    if (shaped.length) {
+        const shown = shaped.slice(0, 3).map((d) => d.dir).join(', ');
+        const more = shaped.length > 3 ? ', …' : '';
+        console.log(`[Start] Found ${shaped.length} brain director${shaped.length === 1 ? 'y' : 'ies'} at the models root (${shown}${more}) — not seeding a starter brain. Run \`vant migrate --apply\` to import it${shaped.length === 1 ? '' : 's'}.`);
+        return false;
+    }
     if (found.root.length) {
         const shown = found.root.slice(0, 3).map((f) => `models/${f}`).join(', ');
         const more = found.root.length > 3 ? ', …' : '';
@@ -266,6 +274,17 @@ async function _maybeSeed(args) {
         return false;
     }
     const seeded = _seedStarterBrain(target.name); // idempotent: no-ops on a brain with content
+
+    // (round 442) A models-root directory that holds .md but none of the brain's
+    // own files is not something the import may claim — but it is never silent
+    // either: the operator sees the path here and `vant migrate --status` names
+    // it in `leftBehind`.
+    const looseDirs = (found.rootDirs || []).filter((d) => !d.brainShaped);
+    if (looseDirs.length) {
+        const shown = looseDirs.slice(0, 3).map((d) => `${d.dir} (${d.files} .md)`).join(', ');
+        const more = looseDirs.length > 3 ? ', …' : '';
+        console.log(`[Start] Left in place (not a brain): ${shown}${more} — \`vant migrate --status\` names them.`);
+    }
 
     // A brand-new brain with a NON-default name must become the pointer, or
     // the runtime would seed <name> and then read the template/default brain
