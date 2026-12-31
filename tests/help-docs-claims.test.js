@@ -171,6 +171,26 @@ check('mcp help and row say the HTTP door is not JSON-RPC at /mcp and returns 40
         'headless busy-port or exit-code wording drifted');
 }
 
+{
+    const h = helps.mcp.replace(/\s+/g, ' ');
+    const r = rows.mcp.replace(/\s+/g, ' ');
+    // T1281: the help named the flag and the default and stopped there, so a user
+    // who met PORT_IN_USE read the help, then had to find docs/runtime/mcp.md.
+    // The clause is compared against the refusal the product actually prints
+    // (lib/port-guard.js), so the two cannot drift apart word by word.
+    const refusal = require('../lib/port-guard')
+        .refusal('mcp', 4599, { code: 'EADDRINUSE' }, '127.0.0.1').message;
+    const clause = 'set VANT_MCP_PORT (or --port) to a free port, or run `vant network port <n>` to see what holds it';
+    check('mcp help and row say a busy port is a refusal naming the knobs and the holder command',
+        /\bbusy\b/i.test(h) && /\brefus/i.test(h) && /PORT_IN_USE/.test(h) &&
+        /VANT_MCP_PORT/.test(h) && /--port/.test(h) && /vant network port/.test(h) &&
+        /\bbusy\b/i.test(r) && /PORT_IN_USE/.test(r) && /VANT_MCP_PORT/.test(r) && /vant network port/.test(r),
+        'mcp busy-port wording drifted from the refusal');
+    check('mcp help carries the refusal clause word for word',
+        h.includes(clause) && refusal.replace('vant network port 4599', 'vant network port <n>').includes(clause),
+        'the help clause and the refusal message disagree');
+}
+
 check('load help and row say only top-level files map and nested keys stay nested',
     /\btop-level\b/i.test(helps.load) && /\btop-level\b/i.test(rows.load) &&
     /\bnested\b/i.test(helps.load) && /\bnested\b/i.test(rows.load) &&

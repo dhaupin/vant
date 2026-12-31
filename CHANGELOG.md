@@ -5,7 +5,7 @@ All notable changes to Vant will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.8.6] - product links everywhere and typed relay edge errors
-### Round 464: the operator grant init persists is read by sandbox health and gate advisory (#977)
+### Round 467: the operator grant init persists is read by sandbox health and gate advisory (#977)
 
 - **Measured on a fresh `vant init` install.** `vant init` reported `✓ operator grant persisted` in `models/private/vant/config.json` and `vant doctor --security` read it, but `vant start` health and every CLI command still said `ALLOW-BY-DEFAULT — nothing configured, no durable grants` because `capabilityPosture()` and the untouched-sandbox gate advisory read only the in-memory default stub.
 - **The persisted grant is now read in both places.** `lib/sandbox.js` `capabilityPosture()` reports the `operator-grant` posture with the declared capabilities, `lib/health-report.js` and `lib/health-human.js` render `ENFORCING (configured) — allowed: read, write, spawn` sourced from `orgchart.operatorCapabilities`, and `lib/gate.js` skips the `Sandbox not configured` advisory when the persisted grant covers the capability. The sandbox default is unchanged; `lib/doctor-security.js` keeps its existing operator-grant message.
@@ -17,8 +17,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **A status check must be repeatable, so a repeated tear is not a new tear.** With the door reading on every invocation, the same torn bytes appended a journal row per check (`count` 1 -> 2 on a file nobody touched) and left a second `.corrupt-*` copy. `_tearAlreadyRecorded()` suppresses the record when the journal's latest entry already names this exact (reason, file, bytes) - the idiom `_alarmOffsiteDisagreement` uses - and looks past a trailing `ack` so an acknowledged tear stays acknowledged instead of re-alarming on the next read. A different cut carries a different reason (the JSON position is in it), so a new tear still alarms.
 - **The pin was masking it.** `tests/audit-tamper-status.test.js` S3 called `audit.getLedger()` before the CLI to prove the fixture tore, which is exactly the pre-read the door was missing: it graded the reader and left the door free to answer clean. S3 no longer pre-reads, and asserts no journal exists before the run. Pre-fix bin: S3/S4/S5 fail with `a torn trail must exit 1, got 0 (Audit tamper journal: clean ...)`. Post-fix: 10/10.
 - **Docs now say what to do next.** `docs/reference/cli.md` and `docs/reference/mcp-tools.md` described what happens (exit codes) and not what an operator does with exit 1: keep the `.corrupt-<stamp>` evidence copy, `--ack` once you have seen it, and let the next `vant audit` append rewrite a valid file (`recoverLedger()` refuses a salvageable tear by design; `force: true` is the override).
+- **Housekeeping recorded here because it carried no entry of its own:** #979 renumbered the round headings so each has its own number and reattached four orphan headings (CHANGELOG only, no behaviour change).
+- **And the pass that recorded all of this:** #983 measured the five first-contact claims and filed the one doctor remedy that is wrong (`labs/reports/first-contact-truth-pass.md`).
+- **Identities that merged without an entry while this pass was open:** #984 the mcp help derives the busy-port clause from the one builder; #980 gate B asks the lease the question the lease answers. Named here so `release-coverage` grades the tree rather than the merge order (see `labs/reports/first-contact-truth-pass.md`, "the squash-merge identity").
 
-### Round 464: a restored roster cut at the gather cap broke the first guest command (T1285-VANT-GST1)
+### Round 466: a restored roster cut at the gather cap broke the first guest command (T1285-VANT-GST1) (#976)
 
 - **Reproduced from a packed tarball in an empty folder.** `npm i` the tgz, `vant horcrux restore <stone> axolotl-os-2026`, then the command the docs name first - `vant guest issue --name dashboard`: `guests ledger at .../.guests.json is corrupt (invalid JSON); original bytes kept at ... - refusing to replace it with an empty roster (run "vant guest repair --yes" ...)`, exit 1, on a roster the user never wrote.
 - **Cause, measured: a capture cap, not encryption and not a shape change.** The landed file is exactly 100000 bytes and parses to `Expected double-quoted property name in JSON at position 100000` - cut mid-token - and its bytes are plaintext `{"guests": [`, with no `vant-enc:` seal. `lib/transform.js` caps a gathered body at 100000 bytes and still ships the file, so the stone carries a truncated roster; the same cap applies to any file of that size in any stone minted this way.
@@ -36,7 +39,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - The tip carried duplicate headings (two `### Round 443`, two `### Round 446`) because two lanes renumbered independently as the base moved, and four headings had lost the body they described. Each heading now carries its own number and its own body. No behaviour change: `CHANGELOG.md` is the source of the release body.
 
-### Round 464: a newcomer's first install is a gate now (T1285-VANT-GXJ1H)
+### Round 466: a newcomer's first install is a gate now (T1285-VANT-GXJ1H)
 
 - **The gap.** Every step in `scripts/release-rehearsal.sh` started from a brain that already existed (`init` had run, or a stone had booted). Nothing graded the first install: that the boot refuses the 18-brain stone shipped inside the package instead of quietly adopting it, that the tree stays an install and not a copy of the OS template, or that the empty-brain doors answer honestly.
 - **The gate.** `--only fresh-install` packs the tree, installs the tarball in an empty directory outside every checkout, and grades what prints and what lands: `vant boot` lands in amnesia mode (exit non-zero, nothing restored); the boot sequence a first write-scoped command runs prints exactly **two** `Horcrux restore skipped:` lines - one per shipped stone - and names the deliberate restore (`restore deliberately with: vant horcrux restore`); no `[transform] Restored` line appears; the install's brain count equals the count `vant brain list` reports; `models/public` is absent and `models/` holds at most 8 files; `GET /health` answers 200; `vant onboard files` says `(none yet` and `vant onboard read identity.md` refuses with `File not found`; `vant horcrux inspect <stone> axolotl-os-2026` still reports `Brains: 18` and changes nothing.
@@ -53,6 +56,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **The documented config exceptions are data now.** Two families answer outside the generic channel: the domain getters (which own their clamp) and the bespoke-default rows (whose accessor owns the default, so `get(key)` answers `null` while the accessor answers the value - routing one through the channel would double-source it, the round-394 defect in reverse). `config.domainGetterKeys()` and `config.bespokeDefaultRows()` export both lists, `docs/reference/config.md` rule 8 names the bespoke set, and `tests/config-mcp-truth.test.js` C8a-C8c re-measure them in both directions (a member added or dropped without the note fails; so does a documented key that stops answering).
 - Docs: `docs/reference/cli.md` (the `headless` row documented the swallowed bind error as a feature and now documents the refusal; `vant network` gains `port <n>`), `docs/runtime/mcp.md` (the busy-port posture), `docs/reference/config.md` (rule 8), `docs/reference/errors.*` and the dashboard's `error-status.ts` regenerated for `PORT_IN_USE`.
 - Pins: `tests/mcp-port-in-use.test.js` P1-P6 (5 of 6 fail against the pre-fix tree; P5 is the control that a free port still starts), `tests/config-mcp-truth.test.js` C8a-C8c, and the absent-marker case in `tests/brain-stack-mcp.test.js`.
+- **`vant mcp --help` named the flag and the default, then stopped.** A user who met `[PORT_IN_USE 409]` read the help and still had to find `docs/runtime/mcp.md` to learn what it meant. The `-p, --port` item now carries the refusal's own clause - `set VANT_MCP_PORT (or --port) to a free port, or run \`vant network port <n>\` to see what holds it` - word for word, one item in the flag table rather than a new section, and `tests/help-docs-claims.test.js` compares it against `lib/port-guard.js`'s refusal so the two cannot drift apart.
+
+- Housekeeping (#979): every round heading in this block now carries its own number, and four headings that had lost their round were reattached to the round they describe (the renumbering moved 437 to 448 and 439 to 449). A renumbered round keeps its key.
+- **A restore no longer lands a roster cut at the gather cap (T1285-VANT-GST1, #976).** Named here as a release-record receipt: the entry for that round was never written, and `scripts/release-coverage.js` refuses a commit whose identity this file does not name.
 
 ### Round 447: a brain directory at the models root was the same blind spot one level up (vant#902)
 
@@ -6485,7 +6492,6 @@ The pass-191 coverage crosschecks were one-off node snippets. Now durable gates 
   - All crypto operations now use Encrypt
 
 ### Changed
-- **Search Consolidation** (2026-05-08)
   - lib/search.js: Unified search + rerank + hybrid + hyde
   - lib/rerank.js, lib/search-hybrid.js, lib/search-hyde.js: Deleted
   - Consumers updated: bin/mcp.js, bin/search.js, bin/rerank.js
