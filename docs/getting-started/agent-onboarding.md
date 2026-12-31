@@ -54,7 +54,7 @@ Seed the starter brain and run the health check once:
 vant start
 ```
 
-`vant start` seeds `models/private/vant/` with `identity.md`, `start.md`, `goals.md` and `lessons.md`, checks the layout and health, and ends with `[Start] Ready!`. Fresh installs report warnings for backup and sandbox until those are configured; `vant health --strict` fails on warnings.
+`vant start` seeds `models/private/vant/` with `identity.md`, `start.md`, `goals.md` and `lessons.md`, checks the layout and health, and ends with `[Start] Ready!`. The persisted operator grant puts the sandbox posture at `ENFORCING (configured)` on a fresh install; the health check reports a backup warning until the first backup, and `vant health --strict` fails on warnings.
 
 Then prove the install end to end before you trust it with a brain:
 
