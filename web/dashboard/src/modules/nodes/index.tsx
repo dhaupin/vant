@@ -789,7 +789,7 @@ export function MeshSection({
 
             <div className="mt-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <Help text="Other crew-bus nodes this pod knows about. Pinned peers and live status come from the pod's own answer.">
+                <Help text="Other crew-bus nodes this pod knows about. Pinned peers and status come from the pod's own answer.">
                   <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-soft">
                     Peers
                   </h3>
@@ -815,7 +815,7 @@ export function MeshSection({
                 <>
                   {namesOnly ? (
                     <p className="mt-2 text-xs text-ink-soft">
-                      Only peer names are available. The pod did not report addresses or live
+                      Only peer names are available. The pod did not report addresses or
                       status.
                     </p>
                   ) : null}

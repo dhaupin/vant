@@ -351,13 +351,15 @@ export function MemoryPanel({
       className="mt-2 rounded-lg border border-line bg-surface p-4"
       data-testid="memory-panel"
     >
-      <Help text="Recall learned documents and state, locate geometric addresses, and read memory stats. Memory writes need review and an operator seat.">
+      <Help text="Recall learned documents and state, locate geometric addresses, and read memory stats. Memory writes need review and an operator seat. A state value written by another process stays invisible until the pod restarts or writes that key itself.">
         <h2 className="text-sm font-semibold">Memory</h2>
       </Help>
       <p className="mt-1 text-xs text-ink-soft">
         Recall learned documents and state, locate geometric addresses, and read memory
-        stats. Memory writes need review; every memory tool is write-class at the guest
-        door, so non-operator guests need an operator seat.
+        stats. A state value written by another process stays invisible until the pod
+        restarts or writes that key itself. Memory writes need review; every memory
+        tool is write-class at the guest door, so non-operator guests need an
+        operator seat.
       </p>
 
       {hasLockedWrite ? (

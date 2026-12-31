@@ -74,7 +74,7 @@ export const MODULES = [
   {
     id: "live-board",
     title: "Live board",
-    blurb: "Live events from your pod, grouped by type.",
+    blurb: "Events the pod itself emits, grouped by type.",
     route: "/",
     tiers: ["O", "H", "A", "S"],
     section: "observe",
@@ -596,7 +596,7 @@ export const MODULES = [
   {
     id: "workbench",
     title: "Workbench",
-    blurb: "Task trees, live session streams, run logs, branch cards, and human approvals.",
+    blurb: "Task trees, session events the pod emits, run logs, branch cards, and human approvals.",
     route: "/workbench",
     tiers: ["O", "H", "A", "S"],
     section: "work",

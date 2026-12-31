@@ -1398,7 +1398,7 @@ export default function Agents() {
 
       <p className="mt-6 text-xs text-ink-soft">
         Related: <AppLink to="/workbench">Workbench</AppLink> shows each agent&apos;s seat on a task tree
-        with live session events. <AppLink to="/work">Work</AppLink> assigns work orders.
+        with session events the pod itself emits. <AppLink to="/work">Work</AppLink> assigns work orders.
       </p>
     </div>
   );

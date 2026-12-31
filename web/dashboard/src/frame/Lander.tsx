@@ -166,18 +166,22 @@ function BuiltInGloss() {
   return (
     <div>
       <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-        Your agent OS, watched live.
+        Your agent OS, as this pod reports it.
       </h1>
       <p className="mt-2 max-w-2xl text-sm text-ink-soft">
-        Sign in to see your running Vant pod at a glance: sessions, crews,
-        packets, and records. When signed out, you can read this page, the
-        Connect page, and the legal pages, plus any text you add in settings.
+        Sign in to see this running Vant pod&apos;s own view: sessions, crews,
+        packets, and records. Memory and note panels show the pod&apos;s cached copy,
+        so a change written by another process stays invisible until the pod
+        restarts or writes that key or note itself. Its event stream carries only
+        events the pod emits itself. When signed out, you can read this page, the Connect page,
+        and the legal pages, plus any text you add in settings.
       </p>
       <div className="mt-8 grid gap-3 sm:grid-cols-3">
         <div className="rounded-lg border border-line bg-surface p-4">
-          <p className="text-sm font-semibold">Live sessions</p>
+          <p className="text-sm font-semibold">Pod events</p>
           <p className="mt-1 text-xs text-ink-soft">
-            See agent work as it happens: actions, budgets, and blocked calls.
+            Actions, budgets, and blocked calls the pod itself reports. Work from
+            CLI commands and other processes does not appear here.
           </p>
         </div>
         <div className="rounded-lg border border-line bg-surface p-4">

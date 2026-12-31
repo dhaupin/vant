@@ -186,10 +186,10 @@ export default function Brains({ initialTab = "corpus" }: { initialTab?: Tab } =
     { id: "memory", label: "Memory", ok: hasAllowed(MEMORY_ACTIONS) },
   ];
   const tabHelp: Record<Tab, string> = {
-    corpus: "List the notes in this pod's brain. Open a note row to read its text. JSON state files are left out.",
+    corpus: "List the notes as this pod last read them. Open a note row to read the pod's copy. JSON state files are left out.",
     search: "Search notes and see results on a map. The Search depth panel below runs the pod's other search tools.",
     ids: "Address actions and NSC9 keys. An NSC9 key is a pointer for data stored through vant_memory_address; the address comes from the storage key, not the content.",
-    files: "Read, list, and load notes, and save or remove them with an operator seat.",
+    files: "Read, list, and load notes as this pod last read them, and save or remove them with an operator seat. A note written by another process does not appear until the pod restarts or writes that note itself.",
     admin: "Backup, restore, and handler actions for brain files. Most need an operator seat.",
     stack: "Read the brain stack and run stack, geometry, link, share, and evolution actions.",
     memory: "Recall and store memory, locate geometric addresses, and clear the memory store. Most need an operator seat.",
@@ -197,13 +197,14 @@ export default function Brains({ initialTab = "corpus" }: { initialTab?: Tab } =
 
   return (
     <div>
-      <Help text="Read and search the notes on this pod. Every result comes from the pod; saving notes, reading the full corpus, or changing the brain stack needs an operator seat.">
+      <Help text="Read and search the notes as this pod last read them. Every result comes from the pod's own copy; a change written by another process does not appear until the pod restarts or writes that note itself. Saving notes, reading the full corpus, or changing the brain stack needs an operator seat.">
         <h1 className="text-lg font-semibold">Brains</h1>
       </Help>
       <p className="mt-1 text-sm text-ink-soft">
-        Read and search the notes on this pod. Every result comes from the pod;
-        saving notes, reading the full corpus, or changing the brain stack needs an
-        operator seat.
+        Read and search the notes as this pod last read them. Every result comes
+        from the pod&apos;s own copy; a change written by another process does not
+        appear until the pod restarts or writes that note itself. Saving notes,
+        reading the full corpus, or changing the brain stack needs an operator seat.
       </p>
       <div className="mt-4 flex flex-wrap gap-2">
         {tabs.map((t) => (
@@ -234,7 +235,9 @@ export default function Brains({ initialTab = "corpus" }: { initialTab?: Tab } =
             ) : (
               <p className="mb-3 text-xs text-ink-soft">
                 Notes are markdown or text files in this pod&apos;s brain. Open
-                one to read it. JSON state files are left out.
+                one to read the pod&apos;s copy. A change written by another
+                process appears after the pod restarts or writes the note
+                itself. JSON state files are left out.
               </p>
             )}
             <Corpus caps={corpusCaps} />
@@ -417,7 +420,7 @@ function Corpus({ caps }: { caps: ToolCap[] }) {
       {type === "refused" ? (
         <p role="alert" className="break-words rounded border border-err/40 bg-err/5 p-3 text-xs text-err">{opaque}</p>
       ) : null}
-      <Help text="Ask the pod for the note list again.">
+      <Help text="Ask the pod for its note list again. The pod answers from its own copy until it restarts or writes a note itself.">
         <button
           type="button"
           onClick={() => setAttempt((a) => a + 1)}

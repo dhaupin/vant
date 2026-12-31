@@ -744,7 +744,7 @@ function StatusCard({ refreshKey }: { refreshKey: number }) {
   }
   return (
     <div className="mt-4" aria-live="polite">
-      <Help text="Live forum counters from the pod: published posts, connected listeners, whether this seat is in the shared space, and the forum id.">
+      <Help text="Forum counters as the pod reports them at this read: published posts, connected listeners, whether this seat is in the shared space, and the forum id.">
         <h2 className="text-sm font-semibold">Forum status</h2>
       </Help>
       <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">

@@ -56,7 +56,7 @@ export const COMMON_ACTIONS: readonly PaletteEntry[] = [
     id: "action:workbench",
     kind: "action",
     title: "Open Workbench",
-    detail: "Task trees, live session stream, branch and sync cards",
+    detail: "Task trees, pod session events, branch and sync cards",
     route: "/workbench",
     permission: "All seats (writes need an operator seat)",
   },
