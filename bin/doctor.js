@@ -51,6 +51,30 @@ Exit 0 = ok/warn, 1 = fail, 2 = unknown (a check could not read its input) or us
 
 const SYMBOL = { ok: '\u2713', warn: '!', fail: '\u2717', unknown: '?' };
 
+// One fact per line at 80 columns: a row's detail and remedy are prose, and the
+// row that reports an unsigned brain history ran to 233 and 279 characters on a
+// fresh install (tests/wave-v18-fresh-user.test.js F8/F9). The row DATA is
+// unchanged - only this printer wraps - so every pin that reads report.rows
+// still sees one string per field.
+const WRAP_WIDTH = 78;
+function wrapText(prefix, text, contIndent) {
+    const words = String(text === undefined || text === null ? '' : text).split(/\s+/).filter(Boolean);
+    if (!words.length) return prefix.trimEnd();
+    const lines = [];
+    let line = prefix;
+    for (const word of words) {
+        const next = line === '' ? word : line + (line.endsWith(' ') ? '' : ' ') + word;
+        if (next.length > WRAP_WIDTH && line.trim() !== '') {
+            lines.push(line.trimEnd());
+            line = contIndent + word;
+        } else {
+            line = next;
+        }
+    }
+    lines.push(line.trimEnd());
+    return lines.join('\n');
+}
+
 /**
  * Run the door.
  * @param {string[]} argv - arguments after `doctor`
@@ -153,15 +177,15 @@ function main(argv) {
     if (mycelium.error) {
         console.log('mycelium: pin unreadable - ' + mycelium.error);
     } else {
-        console.log('mycelium: pinned ' + mycelium.commitShort + '  bytes: ' + mycelium.snapshot
-            + ' / ' + mycelium.delta + '  wire: contract ' + mycelium.contract);
-        console.log('sidecar: not contacted (doctor opens no sockets) - a vector search reads its live contract');
+        console.log(wrapText('', 'mycelium: pinned ' + mycelium.commitShort + '  bytes: ' + mycelium.snapshot
+            + ' / ' + mycelium.delta + '  wire: contract ' + mycelium.contract, ''));
+        console.log(wrapText('', 'sidecar: not contacted (doctor opens no sockets) - a vector search reads its live contract', ''));
     }
     console.log('');
 
     for (const r of report.rows) {
-        console.log('  ' + SYMBOL[r.status] + ' ' + r.id + ' [' + r.severity + '] ' + r.detail);
-        if (r.status !== 'ok') console.log('      remedy: ' + r.remedy);
+        console.log(wrapText('  ' + SYMBOL[r.status] + ' ' + r.id + ' [' + r.severity + '] ', r.detail, '      '));
+        if (r.status !== 'ok') console.log(wrapText('      remedy: ', r.remedy, '              '));
     }
 
     // Only when there is something to say: a clean tree's report is byte-stable.
@@ -189,15 +213,15 @@ function main(argv) {
         console.log('COULD NOT MEASURE: ' + report.unknowns.join(', '));
         console.log('This is not a pass. Fix the remedy above and run again.');
     } else if (report.status === 'warn') {
-        console.log('Findings on a working install: ' + report.warns.join(', '));
+        console.log(wrapText('', 'Findings on a working install: ' + report.warns.join(', '), ''));
     } else {
         console.log('All ' + report.total + ' checks answered ok.');
     }
 
     console.log('');
-    console.log('See https://github.com/dhaupin/vant/blob/axolotl/docs/operations/doctor-security.md for the list and the seams.');
-    console.log('A remedy that names docs/<page>.md means that checkout; the same page is published at https://docs.creadev.org/vant/<page>.');
-    console.log('What this does not check: network calls, certificate expiry, DNS, brain content, docker posture and remediation.');
+    console.log(wrapText('', 'See https://github.com/dhaupin/vant/blob/axolotl/docs/operations/doctor-security.md for the list and the seams.', ''));
+    console.log(wrapText('', 'A remedy that names docs/<page>.md means that checkout; the same page is published at https://docs.creadev.org/vant/<page>.', ''));
+    console.log(wrapText('', 'What this does not check: network calls, certificate expiry, DNS, brain content, docker posture and remediation.', ''));
     return exitCode;
 }
 
