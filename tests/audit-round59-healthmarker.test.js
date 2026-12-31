@@ -25,8 +25,11 @@
  *                             (the crashtest row grades warns-before/silent-after).
  *
  * Fixtures are copied trees (lib + package.json) so the real repo marker is
- * never written: `migrations.status()` resolves the marker against the module
- * root, so a fixture tree is the only honest way to grade it.
+ * never written: `migrations.status()` resolves the marker against the project
+ * root, which the fixture pins with `setProjectRoot(dir)` the same way
+ * bin/migrate.js pins the caller's cwd. (fit-check #2 moved that default from
+ * the module root to cwd - the layout describes the models/ tree the brain
+ * lives in, and cwd is what every other brain path in Vant uses.)
  *
  * Run: node tests/audit-round59-healthmarker.test.js
  */
@@ -82,6 +85,9 @@ function makeTree(name, { marker } = {}) {
 }
 
 function reportFor(dir) {
+    // Pin the copied tree as the project root before anything reads the
+    // layout: the default is cwd, and this suite runs from the repo.
+    require(path.join(dir, 'lib', 'migrations')).setProjectRoot(dir);
     // Fresh module per tree: migrations caches nothing path-wise, but
     // health-report pulls a wide require graph that must resolve against the
     // fixture's own lib/.
