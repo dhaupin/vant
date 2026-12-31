@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 const vaf = require("../lib/vaf");
 const { rejectUnknownFlags, refuseUsage } = require('../lib/cli-args');
+const { syncHelpLines } = require('../lib/sync-push-text');
 
 /**
  * Vant Sync
@@ -21,6 +22,8 @@ const { rejectUnknownFlags, refuseUsage } = require('../lib/cli-args');
 const args = process.argv.slice(2);
 if (args.some((a) => a === '-h' || a === '--help') || args[0] === 'help') {
     console.log('Usage: vant sync [-h|--help] [-p|-r|-s] [message]');
+    console.log('');
+    for (const line of syncHelpLines()) console.log(line);
     console.log('');
     console.log('  -h, --help    Show this help');
     console.log('  -p, --push   Push to GitHub');

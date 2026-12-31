@@ -51,6 +51,7 @@ const fs = require('fs');
 const path = require('path');
 const readline = require('readline');
 const version = require('../lib/version');
+const { syncCheatSheetLines } = require('../lib/sync-push-text');
 
 const CONFIG_FILE = 'config.ini';
 const ENV_FILE = '.env';
@@ -195,7 +196,7 @@ const CHEATSHEET = [
     '═══════════════════════════════════════════════',
     '  1. WAKE   vant start          # load brain + health check',
     '  2. WORK   vant load / teams   # do things; every write audited',
-    '  3. SLEEP  vant sync --push "message"   # commit + push the brain',
+    ...syncCheatSheetLines(),
     '',
     '  Reality check: vant health, then vant qc (the first-user self-check battery).',
     '═══════════════════════════════════════════════',
