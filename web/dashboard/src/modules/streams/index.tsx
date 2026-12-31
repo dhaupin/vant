@@ -478,7 +478,7 @@ function StatsPanel({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-sm font-semibold">
-            <Help text="Live stream_stats summary for this pod. Each queue shows waiting, working, done, and failed counts.">Queues</Help>
+            <Help text="stream_stats summary from the pod at this read. Each queue shows waiting, working, done, and failed counts.">Queues</Help>
           </h2>
           <p className="mt-1 text-xs text-ink-soft">
             Each queue shows how much work is waiting, running, done, or failed.
@@ -994,7 +994,7 @@ export function StreamActionPanel({
 
       {activeAction === "watch" ? (
         <p className="mt-3 rounded border border-line bg-paper p-2 text-xs text-ink-soft">
-          <Help text="stream_watch is one-shot over MCP. It reports watchers or says a callback cannot be held. Use event_tail or the live board for live events.">One-shot only: this call reports watchers or explains that a callback cannot be held. Use event_tail for live events.</Help>
+          <Help text="stream_watch is one-shot over MCP. It reports watchers or says a callback cannot be held. Use event_tail or the live board for events this pod emits.">One-shot only: this call reports watchers or explains that a callback cannot be held. Use event_tail or the live board for events this pod emits.</Help>
         </p>
       ) : null}
 

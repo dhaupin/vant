@@ -176,11 +176,12 @@ function main() {
     // with usage') holds under ANY env now; the battery runs only when
     // actually asked for.
     if (process.argv.slice(2).some(a => a === '-h' || a === '--help' || a === 'help')) {
-        console.log(`\nVant QC - first-user battery (issue #181)\n
+        console.log(`\nVant QC - first-user self-check battery (issue #181)\n
 Usage: vant qc [--json] [-h|--help|help]\n
-  (no args)  run the full first-user battery (memory/governance/forum/
-             encrypt/horcrux/universe/escrow/config probes, fresh CLI
-             subprocesses, cleanup janitor on exit)
+  (no args)  run the 9 round-trip first-user self-check battery: memory,
+             sync status, governance, forum, encrypt, horcrux, universe,
+             escrow, and config in fresh processes (sync status is skipped
+             outside a git checkout; #181 Part B)
   --json     machine-readable results
   -h,--help  this usage text (battery does NOT run)
 `);
@@ -193,7 +194,7 @@ Usage: vant qc [--json] [-h|--help|help]\n
     if (cfgFile) configFileSnapshot(cfgFile);
 
     if (!asJson) {
-        console.log('\n\uD83E\uDDED Vant QC — first-user battery\n');
+        console.log('\n\uD83E\uDDED Vant QC — first-user self-check battery\n');
     }
 
     // 1. memory: learn(key) → fresh process → query(key) round-trips (#174)

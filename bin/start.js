@@ -369,7 +369,7 @@ function main() {
                 console.log(cfg.ready
                     ? '[Start] Run "vant sync pull" manually when ready'
                     : '[Start] Remote sync is not configured (' + cfg.missing.join(' and ') +
-                      '). Run "vant setup" to set GITHUB_REPO, add the token to .env, then run "vant sync".');
+                      '). Set GITHUB_REPO with `vant init --repo you/your-brain` (or "vant setup" in a terminal), add the token to .env, then run "vant sync".');
             }
             console.log('');
             process.exitCode = 0;
@@ -499,11 +499,14 @@ function main() {
             // Legacy import happened? Tell the user what changed, warmly.
             // Requires a NON-ZERO file count — a 0-file import is a no-op,
             // not a migration worth banner space.
-            const m = migOut.match(/legacy\.multibrain-import[^{]*\{[^}]*\}/);
+            // (upgrade walk) The step result carries nested objects (leftBehind),
+            // so match to END OF LINE and parse the whole object: a `[^}]*` body
+            // stopped at the first inner brace and silently dropped the banner.
+            const m = migOut.match(/legacy\.multibrain-import[^{]*(\{.*\})[ \t]*$/m);
             if (m) {
                 let imported = null, brainName = 'vant';
                 try {
-                    const parsed = JSON.parse(m[0].slice(m[0].indexOf('{')));
+                    const parsed = JSON.parse(m[1]);
                     imported = parsed.imported;
                     brainName = parsed.brain || brainName;
                 } catch (e) { /* cosmetic only */ }
@@ -514,7 +517,19 @@ function main() {
                     console.log('╚═══════════════════════════════════════════════════╝');
                     console.log(`  Your old-style brain was imported${imported != null ? ` (${imported} files)` : ''} as brain "${brainName}".`);
                     console.log(`  Files now live in models/public/${brainName}/ and models/private/${brainName}/.`);
-                    console.log('  Nothing was lost - verify with: vant migrate --status');
+                    const left = (() => {
+                        try { return require('../lib/migrations').status().leftBehind || []; }
+                        catch (e) { return []; }
+                    })();
+                    if (left.length) {
+                        console.log('  ⚠  NOT everything was imported. Still on disk, not readable through the brain:');
+                        for (const row of left) console.log('     - ' + row.dir + ' (' + row.files + ' files)');
+                        console.log('     A pre-0.8.5 brain lives in models/v<version>/ and the import cannot read that');
+                        console.log('     shape. Copy what you need into models/private/' + brainName + '/ by hand, then');
+                        console.log('     remove the directory. See docs/getting-started/migration.md.');
+                    } else {
+                        console.log('  Nothing was lost - verify with: vant migrate --status');
+                    }
                     console.log('');
                 }
             } else if (/could not verify/.test(migOut)) {

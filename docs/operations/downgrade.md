@@ -13,6 +13,18 @@ The brain layout moves forward. `models/private/.layout-version.json` records th
 
 An older binary must not write to or migrate a newer tree. It knows the older map only. A step would judge the tree by that map and could strand or drop the fields it does not know about.
 
+## Which releases carry this gate
+
+The gate ships with the layout system, so it only protects you against binaries that have it.
+Measured on the published **0.8.4** tarball against a current (`v3`) tree: that release has no
+`lib/migrations.js` and no `E_LAYOUT_DOWNGRADE`, so it does not refuse  -  it exits 0, prints
+`Ready!`, reads only its own package's `models/` tree, and leaves `./models` byte-identical and
+unread. A downgrade to 0.8.4 is therefore not "read-only"; it is "blind", and it looks healthy.
+
+Treat a downgrade below 0.8.6 as a data-freeze, not a read-only mode: stop writing, keep the
+tree, and go back up. The layout import notes for 0.8.4-era brains are in
+[the migration guide](/vant/getting-started/migration#upgrading-from-a-published-release-084-and-earlier).
+
 ## The refusal
 
 When the marker names a version above the supported one, the library refuses the write or migration. The current error text also says "read"; reads remain allowed:

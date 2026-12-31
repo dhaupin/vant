@@ -780,7 +780,7 @@ Usage: vant <command> [options]
 Start here:
   vant init         First five minutes: config.ini, .env, operator grant, cheatsheet
                     (--yes for agents; a piped stdin runs those defaults too)
-  vant qc           First-user battery: 9 end-to-end round-trips, no failures = ready
+  vant qc           First-user self-check battery: 9 round-trips
   vant doctor       Hardening self-check: 17 checks, unknown is not a pass (--security, --json)
   vant start        Startup: migrate, seed, then health (sync opt-in with --sync)
                     first run asks to seed a brain; --brain-name <x> names it,
@@ -789,7 +789,7 @@ Start here:
 Core:
   vant health      System diagnostics
   vant sync        Pull/push brain
-  vant load       Load brain files
+  vant load       Load top-level brain files (nested keys stay nested)
   vant run        Quickstart stub (use vant start or vant node)
   vant version     Show version (-v, --version)
 
@@ -860,7 +860,7 @@ State:
   vant summary    Session stats
 
 Integrations:
-  vant mcp        MCP server for AI tools
+  vant mcp        HTTP JSON tool door (not JSON-RPC at /mcp; --stdio for MCP)
   vant node       Persistent node (MCP door and/or opt-in polling)
   vant distributed Start as a distributed agent node (registry and consensus)
   vant webhooks   Webhook intake (list is real; add/remove/test refuse)
@@ -950,14 +950,18 @@ Resolution:
 Headless (the serving pod):
   vant headless [--port <n>] [--api-port <n>] [--bind <addr>]
   vant all        Legacy combined server name (prefer vant headless)
-    Boots the combined pod: the MCP door IS the headless API (Rook's prime
-    directive, #185/#187); the REST listener retires only /tools and /brain
-    (both answer 410) and keeps /health, POST /call (any registered tool) and
-    the registered routes. The node registers for discovery; the ONE auth
-    posture prints; a pairing code is handed out for a dashboard session.
+    Boots the combined pod: the MCP HTTP JSON tool door IS the headless API
+    (Rook's prime directive, #185/#187); the REST listener retires only /tools
+    and /brain (both answer 410) and keeps /health, POST /call (any registered
+    tool) and the registered routes. The node registers for discovery; the ONE
+    auth posture prints; a pairing code is handed out for a dashboard session.
     Programmatic door:
     await require('../lib/vant').startHeadless();
   Ports follow VANT_MCP_PORT / VANT_SERVER_PORT; bind follows VANT_SERVER_BIND.
+  A busy --port/--api-port is not a startup failure: the bind error is logged,
+  the other listener starts, the pod still prints "Headless pod up" and never
+  exits by itself. Exit codes: --help 0, usage errors 2, SIGINT/SIGTERM stop 0;
+  a busy port gives no non-zero exit - check the port and health yourself.
   Per-identity multi-guest auth (H1) is LIVE: 'vant guest issue|list|revoke'
   + the door gate (docs/security/multi-guest-auth.md).
 
@@ -1247,7 +1251,7 @@ if (!script) {
         if (cmd === 'headless') {
             if (args.slice(1).some((a) => a === '-h' || a === '--help')) {
                 console.log(`\nHeadless serving pod (issue #187): the pod, not "REST without MCP".\n\nUsage: vant headless [--port <mcp>] [--api-port <rest>] [--bind <addr>]\n\nBoots the combined pod:\n\n  - the MCP door IS the headless API (the same 300+ tools any client gets -\n    no privileged dashboard surface exists)\n  - the REST listener keeps /health, POST /call (any registered tool) and the
-    registered routes; only /tools and /brain are retired (both 410)\n  - the node registers for discovery\n  - the ONE auth posture prints, and a pairing code is handed out\n\nPer-identity multi-guest auth (H1) is LIVE: guest tokens gate the door by\nrole (observer/human/agent), revoke is denylist-backed, and the pairing\ncode redeems single-use via 'vant guest pair --code ...'.\n\nPorts: VANT_MCP_PORT (default 3457), VANT_SERVER_PORT (default 3456),\nbind: VANT_SERVER_BIND (default 127.0.0.1).\n`);
+    registered routes; only /tools and /brain are retired (both 410)\n  - the node registers for discovery\n  - the ONE auth posture prints, and a pairing code is handed out\n\nPer-identity multi-guest auth (H1) is LIVE: guest tokens gate the door by\nrole (observer/human/agent), revoke is denylist-backed, and the pairing\ncode redeems single-use via 'vant guest pair --code ...'.\n\nPorts: VANT_MCP_PORT (default 3457), VANT_SERVER_PORT (default 3456),\nbind: VANT_SERVER_BIND (default 127.0.0.1).\n\nExit codes and busy ports:\n  --help exits 0; usage errors exit 2. A normal start is long-lived: it does not\n  exit by itself, and SIGINT/SIGTERM stops it with exit 0. A busy --port or\n  --api-port is NOT a startup failure: the bind error is logged, the other\n  listener starts, the command still prints "Headless pod up" and keeps running\n  (no non-zero exit for the conflict). Check the port and /health yourself.\n`);
                 process.exit(0);
             }
             const opts = { debug: true };

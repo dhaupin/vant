@@ -40,7 +40,7 @@ export type { PodReadState } from "./model";
  * Module: workbench (/workbench, prd-web.md C5 / §4.1).
  *
  * Task trees come from the pod's work:assigned / work:refused audit rows.
- * Per-task agent seats join the real agent_list roster. Live session events
+ * Per-task agent seats join the real agent_list roster. Pod session events
  * come from the frame's one SSE fanout. Branch, changed-brain, and sync cards
  * read the pod's guided sync/branch tools; a pull request has no pod tool and
  * stays an explicit unavailable card. No state is invented.
@@ -452,18 +452,18 @@ export function TaskDetail({
 
       <div className="mt-4" data-testid="workbench-session-events">
         <h4 className="text-xs font-semibold uppercase tracking-wider text-ink-soft">
-          <Help text="Live events from the frame's event stream matched to this task by a reported work ID or task ID. No match means no event is shown.">
-            Live session events for this task
+          <Help text="Pod events from the frame's event stream matched to this task by a reported work ID or task ID. Only events the pod itself emits appear here; CLI commands and other processes do not. No match means no event is shown.">
+            Pod session events for this task
           </Help>
         </h4>
         <p className="mt-1 text-xs text-ink-soft">
-          Live stream: {fanStatus}. Events are matched only by a reported work ID or task ID.
+          Pod event stream: {fanStatus}. Events are matched only by a reported work ID or task ID.
         </p>
         {matched.length === 0 ? (
           <p className="mt-1 text-xs text-ink-soft">
             {fanStatus === "live"
-              ? "No live session events for this task yet."
-              : "The live stream is not connected, so no session events are shown yet."}
+              ? "No pod session events for this task yet."
+              : "The pod event stream is not connected, so no session events are shown yet."}
           </p>
         ) : (
           <ul className="mt-2 space-y-1">
@@ -592,12 +592,12 @@ export function LiveSessionStream({
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 className="text-sm font-semibold">
-            <Help text="Newest agent, task, message, and stream events from the dashboard's single live connection. The stream status chip names the current connection state.">
-              Live session stream
+            <Help text="Newest agent, task, message, and stream events the pod itself emits on the dashboard's event connection. CLI commands and other processes do not appear here. The stream status chip names the current connection state.">
+              Pod session events
             </Help>
           </h2>
           <p className="mt-1 text-xs text-ink-soft">
-            Newest {WORKBENCH_EVENT_FAMILIES.join(", ")} events from the frame&apos;s single live connection.
+            Newest {WORKBENCH_EVENT_FAMILIES.join(", ")} events the pod itself emits on the dashboard&apos;s event connection.
           </p>
         </div>
         <span className="rounded-full border border-line px-2 py-0.5 text-[10px] uppercase tracking-wide text-ink-soft">
@@ -607,8 +607,8 @@ export function LiveSessionStream({
       {events.length === 0 ? (
         <p className="mt-2 text-sm text-ink-soft" data-testid="workbench-live-empty">
           {status === "live"
-            ? "No live session events yet."
-            : `No live session events yet. The stream is ${status}.`}
+            ? "No pod session events yet."
+            : `No pod session events yet. The stream is ${status}.`}
         </p>
       ) : (
         <ul className="mt-2 space-y-1" data-testid="workbench-live-list">
@@ -876,9 +876,9 @@ export function WorkbenchBody({ tools }: { tools: AccessTool[] }) {
     <div>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h1 className="text-lg font-semibold"><Help text="Workbench joins the pod's task ledger, live session events, agent seats, branch and diff reports, sync status, and the work assignment gate in one place. Every card reports only what the pod returns.">Workbench</Help></h1>
+          <h1 className="text-lg font-semibold"><Help text="Workbench joins the pod's task ledger, events the pod itself emits, agent seats, branch and diff reports, sync status, and the work assignment gate in one place. Every card reports only what the pod returns. CLI commands and other processes do not appear in its event stream.">Workbench</Help></h1>
           <p className="mt-1 text-sm text-ink-soft">
-            Task trees, live session events, branch and run artifacts, and the human approval gate.
+            Task trees, pod session events, branch and run artifacts, and the human approval gate.
             Every card reports what the pod returns; unreported stages stay empty.
           </p>
         </div>
@@ -911,13 +911,13 @@ export function WorkbenchBody({ tools }: { tools: AccessTool[] }) {
 
       <section className="mt-6" data-testid="workbench-tasks">
         <h2 className="text-sm font-semibold">
-          <Help text="Tasks come from work:assigned and work:refused rows in the pod audit ledger. Choose a task to read its agent seat, run log, refusal log, live events, and artifact cards.">
+          <Help text="Tasks come from work:assigned and work:refused rows in the pod audit ledger. Choose a task to read its agent seat, run log, refusal log, pod session events, and artifact cards.">
             Task tree
           </Help>
         </h2>
         <p className="mt-1 text-xs text-ink-soft">
           Tasks come from the pod&apos;s work:assigned and work:refused audit records. Each task keeps
-          its reported agent seat, run log, refusal log, and live session events.
+          its reported agent seat, run log, refusal log, and pod session events.
         </p>
         <div className="mt-3">
           <StateBody
@@ -1004,9 +1004,9 @@ export default function Workbench() {
   if (toolsQ.isPending) {
     return (
       <div>
-        <h1 className="text-lg font-semibold"><Help text="Workbench joins the pod's task ledger, live session events, agent seats, branch and diff reports, sync status, and the work assignment gate in one place. Every card reports only what the pod returns.">Workbench</Help></h1>
+        <h1 className="text-lg font-semibold"><Help text="Workbench joins the pod's task ledger, events the pod itself emits, agent seats, branch and diff reports, sync status, and the work assignment gate in one place. Every card reports only what the pod returns. CLI commands and other processes do not appear in its event stream.">Workbench</Help></h1>
         <p className="mt-1 text-sm text-ink-soft">
-          Task trees, live session events, branch and run artifacts, and the human approval gate.
+          Task trees, pod session events, branch and run artifacts, and the human approval gate.
         </p>
         <div className="mt-6">
           <PanelSkeleton rows={4} />
@@ -1018,7 +1018,7 @@ export default function Workbench() {
     const error = toolsQ.error as ApiError;
     return (
       <div>
-        <h1 className="text-lg font-semibold"><Help text="Workbench joins the pod's task ledger, live session events, agent seats, branch and diff reports, sync status, and the work assignment gate in one place. Every card reports only what the pod returns.">Workbench</Help></h1>
+        <h1 className="text-lg font-semibold"><Help text="Workbench joins the pod's task ledger, events the pod itself emits, agent seats, branch and diff reports, sync status, and the work assignment gate in one place. Every card reports only what the pod returns. CLI commands and other processes do not appear in its event stream.">Workbench</Help></h1>
         <div className="mt-4" data-testid="workbench-tools-error">
           {error.kind === "network" ? (
             <NotConnected why="The dashboard cannot reach the pod, so the workbench cannot load." />

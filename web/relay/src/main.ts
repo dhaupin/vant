@@ -61,7 +61,7 @@ function render(state: State, recheck: () => void): void {
         root.appendChild(el("p", "soft", COPY.offNote));
     } else {
         const c: Caps = state.caps;
-        root.appendChild(el("p", null, "This deploy IS a relay, verified live from its capabilities page:"));
+        root.appendChild(el("p", null, "This deploy IS a relay. The page reads its capabilities route when it loads:"));
         const what = document.createElement("ul");
         for (const row of whatItIs(c)) what.appendChild(li(row.label, row.value, row.mono !== false));
         root.appendChild(what);

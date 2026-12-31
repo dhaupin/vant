@@ -14,9 +14,13 @@ const args = process.argv.slice(2);
 if (args.includes('-h') || args.includes('--help') || args[0] === 'help') {
     console.log('Usage: vant load [name] [-h|--help]');
     console.log('');
-    console.log('  Loads brain files (.md, .json, .yaml, .yml, .txt) from the active brain.');
+    console.log('  Loads immediate brain files (.md, .json, .yaml, .yml, .txt) from the target directory.');
+    console.log('  Only the top level is mapped: each file becomes one top-level key = its basename');
+    console.log('  without extension. .md/.txt values are strings; .json/.yaml/.yml values are parsed');
+    console.log('  and kept whole under that key, so nested keys stay nested (not flattened).');
+    console.log('  Subdirectories are ignored (no recursion). Files sharing a basename overwrite that key.');
+    console.log('  No name loads the active brain (or CONFIG MODEL_PATH).');
     console.log('  Pass a name such as public or private to load models/<name>.');
-    console.log('  CONFIG MODEL_PATH sets the default path when no name is given.');
     console.log('');
     console.log('  -h, --help     Show this help');
     process.exit(0);

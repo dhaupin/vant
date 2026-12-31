@@ -98,7 +98,7 @@ const DEFAULT_BRANCH = 'main';
 const PROTECTED_BRANCHES = ['main', 'master'];
 function getCurrentBranch() {
     try {
-        return execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { encoding: 'utf8' }).trim();
+        return execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
     } catch (e) {
         return null;
     }
@@ -161,6 +161,23 @@ function git(args) {
 }
 
 /**
+ * null inside a git work tree, otherwise the named reason. `getCurrentBranch`
+ * answers null for BOTH "not a repository" and "detached HEAD", and the pull
+ * refusal used to report the second for the first: an npm install (which is
+ * not a checkout) was told to "check out a branch", a step that cannot exist.
+ */
+function gitRepoVerdict() {
+    try {
+        const inside = execFileSync('git', ['rev-parse', '--is-inside-work-tree'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+        return inside === 'true' ? null : 'not inside a git work tree';
+    } catch (e) {
+        return 'not a git repository';
+    }
+}
+const GIT_BACKED_REMEDY = '        vant sync is git-backed: run it inside the brain checkout (an npm install is not one).\n' +
+    '        To move a brain without git, `vant export bundle --out <dir>`.';
+
+/**
  * Name WHICH piece of sync config is missing. `getRemoteUrl` answers null for
  * either an absent repo or an absent token, and the old one-line message sent
  * a first-runner to `vant setup` without saying which half was empty.
@@ -170,8 +187,10 @@ function describeMissingConfig() {
     const missing = [];
     if (!repo) missing.push('GITHUB_REPO (the brain repo, e.g. you/your-brain)');
     if (!process.env.GITHUB_TOKEN) missing.push('GITHUB_TOKEN (repo scope)');
-    return 'Sync is not configured - missing ' + missing.join(' and ') + '.\n' +
-        '        Run `vant init` to write config.ini, then put the token in .env (or export it).';
+    const remedy = [];
+    if (!repo) remedy.push('        Set the repo with `vant init --repo you/your-brain` (or GITHUB_REPO= in config.ini).');
+    if (!process.env.GITHUB_TOKEN) remedy.push('        Put GITHUB_TOKEN in .env (or export it) - the token needs repo scope.');
+    return 'Sync is not configured - missing ' + missing.join(' and ') + '.\n' + remedy.join('\n');
 }
 
 /**
@@ -206,11 +225,18 @@ function pull() {
     console.log('[Sync] Pulling from GitHub...');
     
     try {
+        const repoProblem = gitRepoVerdict();
+        if (repoProblem) {
+            console.log('[Sync] REFUSED: ' + repoProblem + '.');
+            console.log(GIT_BACKED_REMEDY);
+            return { success: false, error: repoProblem };
+        }
         const branch = resolveTargetBranch({ branch: branchFlag });
         const current = getCurrentBranch();
 
         if (!current) {
             console.log('[Sync] REFUSED: detached HEAD - check out a branch before pulling.');
+            console.log('        `git switch -c <branch>` gives this work tree a branch to pull into.');
             return { success: false, error: 'detached HEAD' };
         }
 
@@ -310,6 +336,13 @@ function push(message = 'Vant update') {
     }
     
     console.log('[Sync] Pushing to GitHub...');
+
+    const pushRepoProblem = gitRepoVerdict();
+    if (pushRepoProblem) {
+        console.log('[Sync] REFUSED: ' + pushRepoProblem + '.');
+        console.log(GIT_BACKED_REMEDY);
+        return { success: false, error: pushRepoProblem };
+    }
     
     try {
         execFileSync('git', ['add', '-A'], { stdio: 'pipe' });
@@ -333,6 +366,12 @@ function push(message = 'Vant update') {
         // (managed credential injection, GCM, ssh remotes) — never ours.
         // (axolotl fix) push the CURRENT branch — the old code pushed
         // DEFAULT_BRANCH unconditionally, so feature-branch work targeted main
+        const repoProblem = gitRepoVerdict();
+        if (repoProblem) {
+            console.log('[Sync] REFUSED: ' + repoProblem + '.');
+            console.log(GIT_BACKED_REMEDY);
+            return { success: false, error: repoProblem };
+        }
         const branch = resolveTargetBranch({ branch: branchFlag });
         const current = getCurrentBranch();
         if (PROTECTED_BRANCHES.includes(branch) && branch !== current) {

@@ -916,7 +916,7 @@ export default function LiveBoard() {
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Help text="Watch live events from this pod in one place. New events appear at the top; filters and saved views narrow the list.">
+        <Help text="Watch events the pod itself emits in one place. New events appear at the top; filters and saved views narrow the list.">
           <h1 className="text-lg font-semibold">Live board</h1>
         </Help>
         <div className="flex flex-wrap items-center gap-2">
@@ -982,7 +982,7 @@ export default function LiveBoard() {
         </div>
       </div>
       <p className="mt-1 text-sm text-ink-soft">
-        Watch live events from this pod in one place. New events appear at the top.
+        Watch events the pod itself emits in one place. New events appear at the top.
       </p>
 
       {tourStep !== null && tourSteps[tourStep] ? (
