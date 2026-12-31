@@ -369,7 +369,7 @@ function main() {
                 console.log(cfg.ready
                     ? '[Start] Run "vant sync pull" manually when ready'
                     : '[Start] Remote sync is not configured (' + cfg.missing.join(' and ') +
-                      '). Run "vant setup" to set GITHUB_REPO, add the token to .env, then run "vant sync".');
+                      '). Set GITHUB_REPO with `vant init --repo you/your-brain` (or "vant setup" in a terminal), add the token to .env, then run "vant sync".');
             }
             console.log('');
             process.exitCode = 0;
