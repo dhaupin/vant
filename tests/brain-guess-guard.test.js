@@ -94,8 +94,20 @@ function spawnCollect(cmd, args, opts) {
     // The runtime reader: every input comes from the resolver or the loader's
     // own probes, so the guard and the value it guards cannot disagree.
     const live = guard.activeBrainContext();
+    // The property is that the context AGREES with the tree it read, not that this
+    // checkout happens to carry a state file: on a cold tree (CI before a first
+    // boot) `stackPresent` is false and the resolver must say it guessed rather
+    // than wear the stack's label (T1276-VANT-J8RSD, the round-186l defect).
+    // The law is that the context says "guessed" exactly when it has no stack to
+    // resolve from - never that this checkout carries a state file. A cold tree
+    // (CI before a first boot) and a drifted one ({stack: [], currentBrain: x})
+    // both resolve nothing, and the round-186l defect was a guess wearing the
+    // stack's label (T1276-VANT-J8RSD).
+    // A PIN is not a guess either: the test runner exports VANT_BRAIN, so on CI
+    // stackPresent is false and pinned is true.
     ok('G3a a live tree with models/state.json is a resolution, not a guess',
-        live.stackPresent === true && live.guessed === false);
+        live.guessed === !(live.stackPresent || live.pinned),
+        'stackPresent=' + live.stackPresent + ' pinned=' + live.pinned + ' guessed=' + live.guessed);
     ok('G3b the candidate list is brain-shaped and dot-free',
         Array.isArray(live.candidates) && live.candidates.every((n) => /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(n)),
         JSON.stringify(live.candidates.slice(0, 4)));
@@ -104,8 +116,11 @@ function spawnCollect(cmd, args, opts) {
 
     // ------------------------------------------------------------------ G4 ---
     const composed = guard.activeBrainVerdict({ op: 'probe' });
+    // #765: a resolution is allowed, a guess is refused unless the caller names
+    // the brain or passes --force. The verdict must follow the context it carries.
     ok('G4a the composed verdict resolves a live tree',
-        composed.allowed === true && composed.context.stackPresent === true);
+        composed.allowed === !composed.context.guessed,
+        JSON.stringify({ allowed: composed.allowed, guessed: composed.context.guessed }));
     const savedPin = process.env.VANT_BRAIN;
     for (const k of guard.LEGACY_PATH_ENVS) delete process.env[k];
     process.env.VANT_BRAIN = 'axolotl';

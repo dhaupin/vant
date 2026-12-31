@@ -344,7 +344,18 @@ async function main() {
                 console.error('Usage: vant memory state <key> <value>');
                 process.exit(2);
             }
-            await mem.state(key, value);
+            // (fit-check #2) A refused persist must not print success: `state`
+            // answered { success: true, persisted: false, error } for a keyspace
+            // the storage layer refuses (a '..' segment), and this door printed
+            // "Stored: .." with exit 0 while nothing reached the disk. The
+            // verdict is `persisted`, and a refusal is a non-zero exit.
+            const stored = await mem.state(key, value);
+            if (stored && stored.persisted === false) {
+                console.error('Error: memory state was NOT stored: ' + (stored.error || 'persist refused')
+                    + (stored.code ? ' (' + stored.code + ')' : ''));
+                process.exitCode = 1;
+                break;
+            }
             console.log('Stored:', key);
             break;
         }

@@ -329,6 +329,12 @@ async function main() {
     await test('popping the active brain retargets the pointer (no dangling currentBrain)', async () => {
         const brain = require(path.join(ROOT, 'lib', 'brain'));
         const before = brain.getCurrentBrain();
+        // A COLD tree can carry `{stack: [], currentBrain: 'vant'}`, so the active
+        // brain is not on the stack to begin with and the pop would leave the
+        // pointer outside it for a reason this pin does not grade (T1276-VANT-J8RSD).
+        // Normalise the fixture first: the property under test is that popping the
+        // ACTIVE brain retargets the pointer.
+        if (!brain.getStack().includes(before)) brain.pushBrain(before);
         brain.pushBrain(SCRATCH);
         brain.switchBrain(SCRATCH);
         assert(brain.getCurrentBrain() === SCRATCH, 'setup: scratch brain did not become active');
