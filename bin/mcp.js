@@ -67,7 +67,9 @@ Options:
                  tools/call; stays open until stdin closes), or read one legacy
                  JSON or YAML request and exit
   -S, --server   Run the HTTP JSON tool door (default)
-  -p, --port     Port for server mode (default: 3457)
+  -p, --port     Port for server mode (default: 3457); a busy port is a refusal
+                 (PORT_IN_USE 409, exit 1):
+                 ${require('../lib/port-guard').clause('mcp', '<n>', { indent: '                 ' })}
 
 HTTP protocol (default server mode):
   This is the Vant HTTP JSON tool door, NOT MCP JSON-RPC over HTTP.
