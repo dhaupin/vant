@@ -248,12 +248,36 @@ pin('D12 a missing anchor warns, a forged anchor fails, an unverifiable anchor w
     assert.strictEqual(byId(doctor.evaluate(unverifiable), 'audit-anchor').status, 'warn');
 });
 
-pin('D13 an allow-by-default sandbox warns and its remedy names the grant command', () => {
+// (release blocker) This pin used to assert the DEFECT: an allow-by-default
+// sandbox warned with the remedy `vant org grant ...`, which does not set the
+// flag the check reads (`_explicitlyConfigured`), so every install carried a
+// warn no command could clear. `vant doctor` never boots, so the stub it sees
+// is the documented standalone posture; boot configures the real one. The row
+// now states that, passes, and warns only on the shape that deserves it: a
+// grant ledger that widened authority with no declared posture behind it.
+pin('D13 an allow-by-default sandbox is a stated fact, and a ledger with no declared posture warns', () => {
     const f = healthyFacts();
     f.sandbox = { source: 'none', enforcing: false, grants: 0 };
+    f.operatorCaps = [];
     const row = byId(doctor.evaluate(f), 'sandbox-posture');
-    assert.strictEqual(row.status, 'warn');
-    assert.ok(/vant org grant/.test(row.remedy), row.remedy);
+    assert.strictEqual(row.status, 'ok');
+    assert.strictEqual(row.remedy, 'none');
+    assert.ok(/standalone process/.test(row.detail), row.detail);
+
+    const led = healthyFacts();
+    led.sandbox = { source: 'durable-grants', enforcing: false, grants: 2, capabilities: { canWrite: true } };
+    led.operatorCaps = [];
+    const warn = byId(doctor.evaluate(led), 'sandbox-posture');
+    assert.strictEqual(warn.status, 'warn');
+    assert.ok(/durable grant/.test(warn.detail), warn.detail);
+    assert.ok(/--persist/.test(warn.remedy), warn.remedy);
+
+    const declared = healthyFacts();
+    declared.sandbox = { source: 'durable-grants', enforcing: false, grants: 2, capabilities: { canWrite: true } };
+    declared.operatorCaps = ['canWrite'];
+    const ok = byId(doctor.evaluate(declared), 'sandbox-posture');
+    assert.strictEqual(ok.status, 'ok');
+    assert.ok(/persisted in config/.test(ok.detail), ok.detail);
 });
 
 pin('D14 uncapped surfaces are listed by name, and an empty census passes', () => {
@@ -385,12 +409,16 @@ pin('C5 an unreadable or unrecognised posture is unknown, never a pass', () => {
 
 pin('D17 the ranking is fail > unknown > warn > ok', () => {
     const base = healthyFacts();
-    const warnOnly = doctor.summarise(doctor.evaluate(Object.assign({}, base, { sandbox: { source: 'none', enforcing: false } })));
+    // The warn specimen is a ledger with no declared posture: the old one
+    // (an untouched sandbox) is a stated fact now, so it is `ok` by design.
+    const warnSandbox = { source: 'durable-grants', enforcing: false, grants: 1 };
+    const warnOnly = doctor.summarise(doctor.evaluate(Object.assign({}, base, { sandbox: warnSandbox, operatorCaps: [] })));
     assert.strictEqual(warnOnly.status, 'warn');
     assert.strictEqual(warnOnly.exitCode, 0, 'a warning on a working install is not fatal');
 
     const unknownWins = doctor.summarise(doctor.evaluate(Object.assign({}, base, {
-        sandbox: { source: 'none', enforcing: false },
+        sandbox: warnSandbox,
+        operatorCaps: [],
         audit: undefined
     })));
     assert.strictEqual(unknownWins.status, 'unknown', 'unknown must outrank warn');
