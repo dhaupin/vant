@@ -34,6 +34,16 @@
  *             it printed.
  * T6/U2a+U2b: `onboard read learnings/notes` serves the left-behind file on
  *             stdout, and names the path plus the copy on stderr.
+ * T7/R1-R5:   a brain at the models ROOT (`models/identity.md`) is brain content
+ *             too. It used to be claimed by nothing: the importer wanted the
+ *             flat `models/public|private/*.md` shape, so the tree read as
+ *             fresh, the starter seed fired, and every read answered the
+ *             starter text. R1 (the seed refuses and names the files), R2
+ *             (`migrate --status` reports them as importable) and R3 (the
+ *             import round trip lands them where `onboard read` looks) fail
+ *             against the pre-fix tree; R4 (an empty install still seeds) and
+ *             R5 (a non-`.md` file at the root does not block the seed) are the
+ *             controls that hold both ways.
  */
 'use strict';
 
@@ -281,6 +291,88 @@ pin('D4 no doctor remedy names a command that does not exist', () => {
     const rows = src.split('\n').filter((l) => /remedy|'run `|declare it:|set VANT_|make the brain/.test(l));
     const bad = rows.filter((l) => /`vant config sandbox`/.test(l));
     assert.deepStrictEqual(bad, [], 'a remedy still names `vant config sandbox`: ' + bad.join(' | '));
+});
+
+// ------------------------------------------------- R: the models-root brain ---
+// A brain hand-copied to the models ROOT (`models/identity.md`) was claimed by
+// nothing: the importer wanted the flat `models/public|private/*.md` shape, so
+// the tree read as fresh, `vant start` seeded a starter brain, and every read
+// answered the starter text. One measurement (migrations.brainPresence) answers
+// "where is there brain content?" for the importer AND the seed guard now.
+
+/** A brain at the models root, the location the importer used to miss. */
+function rootBrain(dir) {
+    const models = path.join(dir, 'models');
+    fs.mkdirSync(models, { recursive: true });
+    fs.writeFileSync(path.join(models, 'identity.md'), '# identity.md\n\n' + MARK + '\nPURPOSE: run my homelab\n');
+    fs.writeFileSync(path.join(models, 'goals.md'), '# goals.md\n\n## Current\n- keep the homelab alive\n');
+    return dir;
+}
+
+pin('R1 a brain at the models root is never seeded over, and start names what it found', () => {
+    const dir = rootBrain(makeInstall('root-seed'));
+    // A multi-brain install, so the import defers (state.json names a real
+    // stack) and the root-level brain is exactly what the seed guard must see -
+    // without --no-migrate, on the path a real user runs.
+    fs.mkdirSync(path.join(dir, 'models', 'private', 'work'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'models', 'private', 'work', 'identity.md'), '# identity.md\n\nNAME: WorkBrain\n');
+    fs.writeFileSync(path.join(dir, 'models', 'state.json'),
+        JSON.stringify({ stack: ['work', 'vant'], currentBrain: 'work', mode: 'dual' }) + '\n');
+    const r = run(dir, 'start.js');
+    assert.strictEqual(r.code, 0, 'start failed: ' + r.out.slice(-400) + r.err.slice(-300));
+    assert.ok(/Found 2 brain file\(s\) at the models root \(models\/goals\.md, models\/identity\.md\)/.test(r.out),
+        'start did not name the root-level files it found: ' + r.out.slice(0, 900));
+    assert.ok(/not seeding a starter brain/.test(r.out), 'start did not say what it did NOT do: ' + r.out.slice(0, 900));
+    assert.ok(/vant migrate --apply/.test(r.out), 'start did not name the command that imports them: ' + r.out.slice(0, 900));
+    assert.ok(!/Seeded starter brain/.test(r.out), 'start SEEDED over a root-level brain: ' + r.out.slice(0, 900));
+    assert.ok(!fs.existsSync(path.join(dir, 'models', 'private', 'vant')),
+        'a starter brain was written into models/private/vant next to the root-level one');
+});
+
+pin('R2 vant migrate --status reports root-level brain files as importable', () => {
+    const dir = rootBrain(makeInstall('root-status'));
+    const r = run(dir, 'migrate.js', ['--status']);
+    assert.strictEqual(r.code, 0, 'migrate --status failed: ' + r.err.slice(-300));
+    assert.ok(/legacy\.multibrain-import/.test(r.out), 'the import step is not pending for a root-level brain: ' + r.out.slice(0, 900));
+    assert.ok(/models root: 2 \.md \(goals\.md, identity\.md\)/.test(r.out),
+        'the evidence does not name the root-level files: ' + r.out.slice(0, 900));
+});
+
+pin('R3 round trip: start imports the root-level brain, and onboard read identity is the user value', () => {
+    const dir = rootBrain(makeInstall('root-import'));
+    const r = run(dir, 'start.js');
+    assert.strictEqual(r.code, 0, 'start failed: ' + r.out.slice(-400) + r.err.slice(-300));
+    assert.ok(/legacy\.multibrain-import \{"imported":2/.test(r.out), 'the root-level files were not imported: ' + r.out.slice(0, 900));
+    assert.ok(/already has content \(models\/public\/vant\)/.test(r.out),
+        'start did not report the imported brain as the reason it skipped the seed: ' + r.out.slice(0, 900));
+    assert.ok(!/Seeded starter brain/.test(r.out), 'start seeded anyway: ' + r.out.slice(0, 900));
+    // The import leaves them exactly where `onboard read` looks.
+    assert.ok(fs.existsSync(path.join(dir, 'models', 'public', 'vant', 'identity.md')),
+        'the import did not land identity.md on the side the loader reads');
+    assert.ok(!fs.existsSync(path.join(dir, 'models', 'identity.md')), 'the root-level source was not moved');
+    const read = run(dir, 'onboard.js', ['read', 'identity']);
+    assert.strictEqual(read.code, 0, 'onboard read identity failed: ' + read.err.slice(-300));
+    assert.ok(read.out.includes(MARK), 'the imported identity did not come back: ' + read.out.slice(0, 300));
+    assert.ok(!read.out.includes(SEEDED), 'the starter text shadowed the imported identity: ' + read.out.slice(0, 300));
+});
+
+pin('R4 CONTROL an empty install still seeds a starter brain', () => {
+    const dir = makeInstall('root-empty');
+    const r = run(dir, 'start.js');
+    assert.strictEqual(r.code, 0, 'start failed: ' + r.out.slice(-300));
+    assert.ok(/Seeded starter brain: models\/private\/vant\//.test(r.out), 'a fresh install did not seed: ' + r.out.slice(0, 900));
+    const read = run(dir, 'onboard.js', ['read', 'identity']);
+    assert.ok(read.out.includes(SEEDED), 'the seeded starter is not readable: ' + read.out.slice(0, 300));
+});
+
+pin('R5 CONTROL a non-brain file at the models root does not block the seed', () => {
+    const dir = makeInstall('root-nonbrain');
+    const models = path.join(dir, 'models');
+    fs.mkdirSync(models, { recursive: true });
+    fs.writeFileSync(path.join(models, 'notes.txt'), 'not a brain document\n');
+    const r = run(dir, 'start.js');
+    assert.strictEqual(r.code, 0, 'start failed: ' + r.out.slice(-300));
+    assert.ok(/Seeded starter brain/.test(r.out), 'a non-.md file at the models root blocked the seed: ' + r.out.slice(0, 900));
 });
 
 // ------------------------------------------------------------------ report ---

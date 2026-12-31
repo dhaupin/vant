@@ -79,57 +79,37 @@ function _seedDecision(args) {
 }
 
 /**
- * Which side of the tree holds .md content for this brain name, if any.
- * Both sides count: the legacy import lands a flat `models/public/*.md`
- * brain in `models/public/<name>/`, and a private seed written next to it
- * shadows every read (dual mode reads private first) - the release blocker
- * where `vant start` after an import replaced the user's identity, goals
- * and lessons with "Fresh brain, seeded by vant start" and said nothing.
+ * ONE measurement of where brain content lives on this tree
+ * (`lib/migrations.brainPresence`): the brain dirs on either side, the flat
+ * pre-multibrain sides, and the models ROOT.
+ *
+ * This file used to answer "is there a brain here?" with three separate
+ * predicates, and the models root was in none of them - so a hand-copied
+ * `models/identity.md` was invisible, `vant start` seeded a starter brain, and
+ * every read answered the starter text while the user's own files sat one
+ * directory away. A measurement failure must never brick start: a throw answers
+ * null and the caller behaves as it did before the measurement existed.
  */
+function _presence() {
+    try {
+        return require('../lib/migrations').brainPresence();
+    } catch (e) {
+        return null;
+    }
+}
+
+/** Which side of the tree holds .md content for this brain name, if any. */
 function _brainContentSide(name) {
-    for (const side of ['private', 'public']) {
-        const dir = path.join('models', side, name);
-        try {
-            if (!fs.existsSync(dir)) continue;
-            const files = fs.readdirSync(dir, { recursive: true }).filter((f) => String(f).endsWith('.md'));
-            if (files.length) return side;
-        } catch (e) { /* unreadable side: the other side still answers */ }
-    }
-    return null;
+    const presence = _presence();
+    if (!presence) return null;
+    const hit = presence.brainDirs.find((b) => b.brain === name);
+    return hit ? hit.side : null;
 }
 
-/**
- * Flat (pre-multibrain) brain files still sitting at models/public or
- * models/private root. Below the importer's own threshold (3 public / 1
- * private .md) the tree is not detected as legacy, so nothing migrates it -
- * and a private seed would then shadow the same names on every read. Counted
- * here so the seed can refuse and name the migration instead.
- */
-function _legacyFlatCount() {
-    let n = 0;
-    for (const side of ['private', 'public']) {
-        try {
-            const entries = fs.readdirSync(path.join('models', side));
-            n += entries.filter((f) => String(f).endsWith('.md')).length;
-        } catch (e) { /* no such side */ }
-    }
-    return n;
-}
-
-/** Is there ANY brain with .md content on either side? If so, never seed. */
+/** Is there ANY brain with .md content? If so, never seed. */
 function _anyBrainWithContent() {
-    for (const side of ['private', 'public']) {
-        const root = path.join('models', side);
-        try {
-            if (!fs.existsSync(root)) continue;
-            const hit = fs.readdirSync(root, { withFileTypes: true })
-                .filter((d) => d.isDirectory() && !d.name.startsWith('.'))
-                .some((d) => fs.readdirSync(path.join(root, d.name), { recursive: true })
-                    .some((f) => String(f).endsWith('.md')));
-            if (hit) return true;
-        } catch (e) { /* unreadable side: the other side still answers */ }
-    }
-    return false;
+    const presence = _presence();
+    return presence ? presence.brainDirs.length > 0 : false;
 }
 
 /**
@@ -169,7 +149,11 @@ function _seedStarterBrain(brainName) {
 
     // Never seed over a brain that already has content on EITHER side: a
     // private starter file would shadow an imported public one on every read.
+    // Same rule for a brain waiting at a location the importer has not claimed
+    // yet (the flat sides below its threshold, or the models root).
     if (_brainContentSide(brainName)) return false;
+    const presence = _presence();
+    if (presence && (presence.root.length || presence.flat.public.length || presence.flat.private.length)) return false;
 
     try {
         // (known-gaps encryption-at-rest) The seed used to write four plaintext
@@ -259,6 +243,16 @@ async function _maybeSeed(args) {
         console.log('[Start] Skipped starter brain seed (run "vant start" again anytime).');
         return false;
     }
+    // A brain at a location nothing has claimed yet comes first, so a stray
+    // root-level brain is always named - whatever else the tree holds. Say what
+    // was found, say what was NOT done, and name the command that imports it.
+    const found = _presence() || { flat: { public: [], private: [] }, root: [] };
+    if (found.root.length) {
+        const shown = found.root.slice(0, 3).map((f) => `models/${f}`).join(', ');
+        const more = found.root.length > 3 ? ', …' : '';
+        console.log(`[Start] Found ${found.root.length} brain file(s) at the models root (${shown}${more}) — not seeding a starter brain. Run \`vant migrate --apply\` to import them.`);
+        return false;
+    }
     // Say it plainly: a brain with content is never seeded over, and the
     // operator is told which side holds it.
     const existingSide = _brainContentSide(target.name);
@@ -266,9 +260,7 @@ async function _maybeSeed(args) {
         console.log(`[Start] Brain "${target.name}" already has content (models/${existingSide}/${target.name}) — not seeding a starter brain.`);
         return false;
     }
-    // Same rule for a brain the importer left on the old flat layout: seeding
-    // over it would shadow it file for file.
-    const flat = _legacyFlatCount();
+    const flat = found.flat.public.length + found.flat.private.length;
     if (flat > 0) {
         console.log(`[Start] Found ${flat} old-style brain file(s) at models/public or models/private root — not seeding a starter brain. Run \`vant migrate --apply\` to import them.`);
         return false;

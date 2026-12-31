@@ -21,6 +21,16 @@
           ]
         },
         {
+          "name": "Round 436: a brain at the models root was claimed by nothing, so the seed wrote over it (vant#902)",
+          "items": [
+            "**Measured on the packed 0.8.6 artifact:** `models/identity.md` and `models/goals.md` at the models root, then `vant start` printed `Seeded starter brain: models/private/vant/` and `vant onboard read identity` answered `NAME: vant`. The importer wanted the flat `models/public|private/*.md` shape, so a root-level brain was invisible to it and nothing claimed those files.",
+            "**One measurement answers both decisions.** `lib/migrations.js brainPresence()` reports where brain content lives — the brain dirs on either side, the flat pre-multibrain sides, and the models root — and both the v3 import (`detect()`/`plan()`) and `vant start`'s seed guard read it. The guard used to carry three predicates of its own and the root was in none of them.",
+            "**The import claims root-level `.md` files** and lands them on the public side (`models/public/<brain>/`), which is where the loader falls back, so `vant onboard read identity` serves them. Existing-wins and source-moved, the same rule the flat import follows; `vant migrate --status` reports them as evidence (`models root: 2 .md (goals.md, identity.md)`).",
+            "**`vant start` says what it found and what it did not do**, in the voice the imported-brain message already uses: `Found 2 brain file(s) at the models root (models/goals.md, models/identity.md) — not seeding a starter brain. Run \\`vant migrate --apply\\` to import them.` The root check runs before the brain-dir check, so a stray root-level brain is always named.",
+            "Pins: `tests/upgrade-import-survives-start.test.js` R1-R5. R1 (the seed refuses and names the files), R2 (`migrate --status` reports them as importable) and R3 (the import round trip lands them where `onboard read` looks) fail against the pre-fix tree; R4 (an empty install still seeds) and R5 (a non-`.md` file at the root does not block the seed) are the controls that hold both ways."
+          ]
+        },
+        {
           "name": "Round 434: `vant start` seeded a starter brain OVER the imported one, and two doctor remedies could not work (T1279-VANT-EM3MX)",
           "items": [
             "**The release blocker: the documented upgrade path replaced the user's brain.** `vant start` runs the legacy import and then seeded `models/private/vant/{identity,goals,lessons,start}.md`. The import lands a flat `models/public/*.md` brain in `models/public/vant/`, and dual-mode reads private first, so the next `vant onboard read identity` answered `- Fresh brain, seeded by \"vant start\".` while the user's own identity, goals and lessons sat unread one directory away. Nothing warned. The seed now refuses a brain that already has content on **either** side and says which side holds it (`Brain \"vant\" already has content (models/public/vant) - not seeding a starter brain.`); a flat brain below the importer's own threshold (3 public / 1 private `.md`) is refused too, and the line names `vant migrate --apply`. A genuinely fresh install still seeds (pinned).",
