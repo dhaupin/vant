@@ -145,7 +145,7 @@ cosign verify dhaupin/vant@<digest> \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
-Gate: the `docker.yml` run is green on `v0.8.6`, the pull smoke prints `0.8.6`, and the image answers its health check.
+Gate: the `docker.yml` run is green on `v0.8.6`, the pull smoke prints `0.8.6`, and the image answers its health check. The release verify job also runs `node scripts/verify-release.cjs --docker --tag "v$V"`: it reads `docker.yml`'s `v*` trigger and image name, checks that the tag with the leading `v` stripped matches what `README.md` and this page name, and probes Docker Hub for the tag (a named SKIP when Docker Hub cannot be reached or the tag is not published yet).
 
 ## Reproducible builds
 

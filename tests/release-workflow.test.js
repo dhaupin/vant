@@ -498,6 +498,8 @@ test('verify passes the manual-first exception only for MANUAL_FIRST_VERSION', (
         assert(!later.some((l) => /--allow-missing-npm-attestation/.test(l)),
             'a lane-published version must never receive the manual-first exception flag');
         assert(manual.some((l) => /verify-release\.cjs --gh --tag v0\.8\.6/.test(l)), 'the gh ladder must still run for 0.8.6');
+        assert(manual.some((l) => /verify-release\.cjs --docker --tag v0\.8\.6/.test(l)), 'the docker ladder must run for 0.8.6');
+        assert(later.some((l) => /verify-release\.cjs --docker --tag v1\.0\.0/.test(l)), 'the docker ladder must run for later cuts');
     } finally {
         fs.rmSync(stub, { recursive: true, force: true });
     }
