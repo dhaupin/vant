@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.8.6] - product links everywhere and typed relay edge errors
 
+### Round 431: the 0.8.4 upgrade left the brain inside the package (measured)
+
+- Measured the published upgrade path on the real artifacts (`vant@0.8.4` tarball, then `vant-os@0.8.6` over it). 0.8.4 keeps the brain **inside the package** (`node_modules/vant/models/v0.5.0/{identity.yaml,learnings,memories,decisions,todos}`), so an in-place upgrade starts a **new, empty brain** and never reads the old one — and nothing said so. The old package lingers as an *extraneous* dependency, so the only copy of the brain survives until `npm prune` or a clean reinstall.
+- Copying `node_modules/vant/models` to `./models` before the upgrade works: the v3 import lands the flat corpus in `models/public/vant/` (27 files, `verified:true`) and writes the marker. But it only knows the flat shape, so the `models/v0.5.0/` category tree stayed on disk, un-imported and unreadable (`vant onboard read learnings/notes` -> "File not found") while the banner said **"Nothing was lost"**. The import now reports what it could not read (`leftBehind`) and both surfaces name it: `vant migrate --status` prints `OLD BRAIN DIRECTORIES THE IMPORT CANNOT READ: - models/v0.5.0 (5 files)`, and `vant start`'s banner says NOT everything was imported and names the directory. No new migration step: nothing is moved, and the files are byte-identical after an import (pinned).
+- `vant start`'s banner parse was `[^}]*` over the step's JSON result, so the moment the result carried a nested object the whole banner disappeared. It parses the line's object now.
+- `STORAGE_BRAIN_PLAINTEXT_MIGRATION_REQUIRED` named only `brain.migrateAtRest()`, an internal API no shell can reach; the message now names `vant init --encrypt-existing` (which calls it) and carries `details.remedyCli`, keeping the API name existing docs cite.
+- Reverse measured, not assumed: `0.8.4` against a current (`v3`) tree carries no layout gate — it exits 0, prints `Ready!`, reads only its own package's `models/`, and leaves `./models` byte-identical and unread. A downgrade below 0.8.6 is a data-freeze, not a read-only mode.
+- An in-place reinstall over an already-current install is safe: 17/17 brain files byte-identical, and a note, a memory key, a team with a role, a market listing, an escrow hold and a traveler assignment all read back afterwards.
+- Docs: `docs/getting-started/migration.md` gains **Upgrading from a published release (0.8.4 and earlier)** (the copy step, the package rename, what the import keeps and leaves, the `--encrypt-existing` remedy), and `docs/operations/downgrade.md` gains **Which releases carry this gate**.
+- Pins: `tests/upgrade-from-release.test.js` U1-U7b (7 fail against the pre-fix tree; U4 and U6b are the controls).
+
 ### Round 430: the non-interactive path finishes without a hand edit (vant#902)
 
 - `vant init --yes` wrote `GITHUB_REPO=` **empty**, and no flag could set it, so the documented non-interactive path ended in a hand edit of `config.ini`. `vant init --repo <owner/name>` (and `--repo=<owner/name>`) records the repo the wizard used to ask for, selects the non-interactive defaults, and on an existing `config.ini` rewrites only that line and leaves the rest of the file byte-identical. A bare word (`--repo nope`) and a missing value refuse with exit 2 and the expected shape; nothing is written.
