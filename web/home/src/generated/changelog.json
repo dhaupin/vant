@@ -10,6 +10,15 @@
       "title": "product links everywhere and typed relay edge errors",
       "sections": [
         {
+          "name": "Round 443: a restore that replaced the audit ledger left doctor red with no explanation (T1284-VANT-AUD1)",
+          "items": [
+            "**Measured on a packed install, the sequence the boot log prescribes.** Boot an empty directory (`vant headless`), then follow the boot log's own advice (`vant horcrux restore <stone> <password>`), then run `vant doctor`: `checks=17 status=FAIL ok=8 warn=8 fail=1`, the fail being `audit-chain [critical] the ledger verifies row by row but was torn and salvaged (rows are missing)`, remedy `vant audit tamper-status`. Measured cause: the restore writes the payload's `models/private/vant/.audit.json` (1822 bytes, rows dated 2026-12-04) over the install's own ledger (1130 bytes, rows dated today) while the head moves to seq 7, so the tamper detector records a tear - `verify()` answers `valid:true tampered:true`. A restore into an EMPTY directory does not do this (no rows to lose, `✓ verified 7 hashed rows`).",
+            "**The alarm is honest; the silence was not.** Nothing told the operator that the restore itself caused it, and acking a tear nobody explained is how an evidence surface gets ignored. `restore()` now reports it once, per replaced brain, at the moment it happens: `[transform] The payload replaced this install's audit evidence (vant): the ledger rows now come from another install, so `vant doctor` reports that chain as torn until you acknowledge it - run: vant audit tamper-status --ack`.",
+            "**Message, not behaviour, this close to the tag.** The alternative - never importing audit evidence, or restoring it atomically with its head - changes what a restore lands on the evidence substrate. The line is honest (the rows really are another install's), keeps `doctor`'s verdict unchanged, and names the one command that clears it.",
+            "Pins: `tests/restore-audit-evidence-note.test.js` A1-A3 (the note fires when evidence is replaced; stays silent on a fresh restore, control; the brain files still land). A1 fails against the pre-fix `lib/transform.js` (`expected exactly one note, got 0`)."
+          ]
+        },
+        {
           "name": "Round 442: the loose-config warning was printed twice per command (T1283-VANT-WARN1)",
           "items": [
             "**Measured on a packed install, every command.** A fresh tarball install boots the shipped stone, whose `models/private/vant/config.json` is mode 0644 and hidden from nobody, so `bin/vant.js` loaded the config and warned, then dispatched `bin/<cmd>.js`, which loaded the same config in its own process and warned again: two identical `[config] config.json (vant) carries secrets but is mode 0644` lines before the command's own output.",
