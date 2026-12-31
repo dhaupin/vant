@@ -729,6 +729,9 @@
     "E_RESOLVER_REQUIRED": {
       "status": 400
     },
+    "E_REST_HEADERS_TOO_LARGE": {
+      "status": 431
+    },
     "E_RESYNC_RELEASE_UNKNOWN": {
       "status": 404
     },
@@ -1082,6 +1085,9 @@
     },
     "INVALID_PATH": {
       "status": 500
+    },
+    "LIMIT_EXCEEDED": {
+      "status": 413
     },
     "LOCKED": {
       "status": 409

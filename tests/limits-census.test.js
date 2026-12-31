@@ -82,9 +82,23 @@ const PARITY = [
         re: /const maxBodyChars = \(\(\) => \{[\s\S]{0,400}?return ([\d\s*+]+);/, unit: 'chars' },
     { surface: 'network.response', file: 'lib/network.js',
         re: /MAX_BODY_CHARS:\s*([\d\s*+]+),/, unit: 'chars' },
-    { surface: 'stream.shard', file: 'lib/stream.js',
-        re: /const STREAM_SHARD_LIMIT = ([\d\s*+]+);/, unit: 'chars' },
+    // (T1265-VANT-3TYCW) stream.js reads BOTH of its numbers from the policy now.
+    { surface: 'stream.shard', file: 'lib/stream.js', fromPolicy: true,
+        re: /limits\.capOf\('stream\.shard'\)/, unit: 'chars' },
 ];
+
+// (T1265-VANT-3TYCW) The three surfaces that used to be uncapped now read their
+// number from the policy, so parity for them means "the door names the surface"
+// (the `fromPolicy` shape above), not "two literals match".
+const POLICY_ONLY = [
+    { surface: 'rest.headers', file: 'lib/server.js',
+        re: /limits\.capOf\('rest\.headers'\)/, unit: 'bytes' },
+    { surface: 'rest.response', file: 'lib/server.js',
+        re: /limits\.enforce\('rest\.response'/, unit: 'chars' },
+    { surface: 'stream.queue', file: 'lib/stream.js',
+        re: /limits\.capOf\('stream\.queue'\)/, unit: 'items' },
+];
+PARITY.push(...POLICY_ONLY.map((row) => ({ ...row, fromPolicy: true })));
 
 console.log('\n📐 SIZE CAP POLICY (vant#617)\n');
 
@@ -151,10 +165,18 @@ const CLASSIFIED = {
     // (vant#617 wiring) The two body doors read the cap from the policy and
     // refuse a declared oversize Content-Length before buffering. `policy`
     // status means: the number comes from limits, proven by the marker.
+    // (T1265-VANT-3TYCW) A door may now own MORE than one surface: the REST door
+    // also reads its header-block and response-body caps from the policy, and
+    // the stream module reads its shard size and queue depth there.
     'lib/server.js': { status: 'policy', surface: 'rest.body',
         marker: "limits.capOf('rest.body')",
-        why: 'the door default IS the policy cap, an explicit requestLimit may only tighten it, and a '
-            + 'declared Content-Length over the cap answers 413 before the body is read' },
+        surfaces: [
+            { surface: 'rest.headers', marker: "limits.capOf('rest.headers')" },
+            { surface: 'rest.response', marker: "limits.enforce('rest.response'" }
+        ],
+        why: 'the door default IS the policy cap, an explicit requestLimit may only tighten it, a '
+            + 'declared Content-Length over the cap answers 413 before the body is read, the request '
+            + 'header block answers 431 over its cap, and an answer is serialized and capped before writeHead' },
     'lib/mcp.js': { status: 'policy', surface: 'mcp.body',
         marker: "limits.capOf('mcp.body')",
         why: 'the door reads its body cap from the policy and answers a declared oversize Content-Length '
@@ -171,9 +193,14 @@ const CLASSIFIED = {
     'lib/network.js': { status: 'pending', surface: 'network.response',
         marker: 'data.length > maxBodyChars',
         wire: "limits.enforce('network.response', data.length, { url })" },
-    'lib/stream.js': { status: 'pending', surface: 'stream.shard',
-        marker: 'const STREAM_SHARD_LIMIT = 90000;',
-        wire: "limits.enforce('stream.shard', encoded.length, { stream: streamName })" },
+    'lib/stream.js': { status: 'policy', surface: 'stream.shard',
+        marker: "limits.capOf('stream.shard')",
+        surfaces: [
+            { surface: 'stream.queue', marker: "limits.capOf('stream.queue')" },
+            { surface: 'stream.queue', marker: "limits.enforce('stream.queue'" }
+        ],
+        why: 'both numbers come from the policy: a persisted queue is still split under the shard cap, '
+            + 'and an enqueue past the depth cap returns a typed refusal and adds no row' },
     'lib/api.js': { status: 'delegate',
         why: 'delegates to lib/server.js: startMCP() constructs a Server and registers routes, '
             + 'so req.body arrives through the REST door and its cap; its own relay hop reads the door\'s '
@@ -203,15 +230,20 @@ pin('census: the derived door set equals the classified set (no unknown door, no
 
 for (const [rel, row] of Object.entries(CLASSIFIED)) {
     if (row.status === 'policy') {
-        pin(`census: ${rel} reads its cap from the policy (${row.surface})`, () => {
-            const src = read(rel);
-            if (!src.includes(row.marker)) {
-                throw new Error(rel + ': marker "' + row.marker + '" is gone — re-derive the wiring');
-            }
-            if (!limits.capOf(row.surface)) throw new Error(rel + ' names an unknown surface ' + row.surface);
-            if (!row.why || row.why.length < 20) throw new Error(rel + ': no reason recorded');
-            return true;
-        });
+        // (T1265-VANT-3TYCW) a door may own several surfaces: the primary
+        // (`surface`/`marker`) plus any in `surfaces`, each proven by its marker.
+        const owned = [{ surface: row.surface, marker: row.marker }, ...(row.surfaces || [])];
+        for (const own of owned) {
+            pin(`census: ${rel} reads its ${own.surface} cap from the policy`, () => {
+                const src = read(rel);
+                if (!src.includes(own.marker)) {
+                    throw new Error(rel + ': marker "' + own.marker + '" is gone — re-derive the wiring');
+                }
+                if (!limits.capOf(own.surface)) throw new Error(rel + ' names an unknown surface ' + own.surface);
+                if (!row.why || row.why.length < 20) throw new Error(rel + ': no reason recorded');
+                return true;
+            });
+        }
         continue;
     }
     if (row.status !== 'pending') {
@@ -292,18 +324,42 @@ pin('enforce: a broken measurement refuses instead of passing', () => {
 
 pin('policy: every surface has a named unit and a door, and every cap is a positive integer', () => {
     for (const [surface, row] of Object.entries(limits.SURFACES)) {
-        if (!['bytes', 'chars'].includes(row.unit)) throw new Error(surface + ' unit ' + row.unit);
+        // (T1265-VANT-3TYCW) `items` is the unit for a DEPTH cap (a queue row
+        // count): a count is neither a byte length nor a string length.
+        if (!['bytes', 'chars', 'items'].includes(row.unit)) throw new Error(surface + ' unit ' + row.unit);
         if (!Number.isInteger(row.bytes) || row.bytes <= 0) throw new Error(surface + ' cap ' + row.bytes);
         if (!row.door || row.door.length < 20) throw new Error(surface + ' has no door description');
     }
 });
 
-pin('policy: the uncapped list is pinned to the three surfaces with no cap today', () => {
-    const want = ['rest.headers', 'stream.queue', 'rest.response'];
-    const have = Object.keys(limits.UNCAPPED).sort();
-    if (have.join(',') !== want.sort().join(',')) {
-        throw new Error('uncapped surface set changed: ' + have.join(', ') + ' — a cap that lands deletes its row');
+pin('policy: no surface is left uncapped (the three that were, are capped rows now)', () => {
+    // (T1265-VANT-3TYCW) This pin used to freeze the three-surface UNCAPPED set.
+    // The set is empty now, and the pin states the PROPERTY instead of a list:
+    // every surface `vant doctor` used to report as uncapped must be a capped
+    // row, and UNCAPPED must not quietly grow a replacement.
+    const was = ['rest.headers', 'stream.queue', 'rest.response'];
+    for (const surface of was) {
+        if (!limits.capOf(surface)) throw new Error(surface + ' is still uncapped — the cap did not land');
+        if (limits.uncappedReason(surface)) throw new Error(surface + ' is both capped and uncapped');
     }
+    const have = Object.keys(limits.UNCAPPED).sort();
+    if (have.length) {
+        throw new Error('uncapped surface set is no longer empty: ' + have.join(', ')
+            + ' — a new uncapped surface needs its own reason, and this pin updated with it');
+    }
+    return true;
+});
+
+pin('policy: the depth cap is a COUNT, and a count cannot be graded as a size', () => {
+    const row = limits.capOf('stream.queue');
+    if (!row) throw new Error('stream.queue is not capped');
+    if (row.unit !== 'items') throw new Error('stream.queue unit is ' + row.unit + ', not items');
+    const at = limits.enforce('stream.queue', row.bytes, { stream: 's' });
+    if (!at.ok) throw new Error('a queue exactly at the cap refused');
+    let err = null;
+    try { limits.enforce('stream.queue', row.bytes + 1, { stream: 's' }); } catch (e) { err = e; }
+    if (!err || err.code !== limits.CODES.EXCEEDED) throw new Error('one row over the cap answered ' + (err && err.code));
+    if (err.details.unit !== 'items' || err.details.cap !== row.bytes) throw new Error('refusal details are incomplete');
     return true;
 });
 
