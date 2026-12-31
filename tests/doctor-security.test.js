@@ -46,7 +46,8 @@ function healthyFacts() {
         bind: '127.0.0.1',
         cert: null,
         plaintextOptIn: false,
-        auth: { keyed: true, source: 'VANT_AUTH_KEY' },
+        // a hardened install enforces: key presence ALONE is not a closed door
+        auth: { keyed: true, source: 'VANT_AUTH_KEY', restRequired: true, mcpRequired: true },
         files: {
             '.env': { present: true, mode: 0o600, hasSecret: true },
             'config.ini': { present: true, mode: 0o600, hasSecret: false }
@@ -154,6 +155,43 @@ pin('D7 no auth key on a non-loopback bind fails auth-door; on loopback it is a 
     const local = healthyFacts();
     local.auth = { keyed: false, source: null };
     assert.strictEqual(byId(doctor.evaluate(local), 'auth-door').status, 'warn');
+});
+
+pin('D7b a configured key with no door requiring it is a warn, not ok', () => {
+    // Measured on the 0.8.6 image (T1272-VANT-M5XBJ): with only VANT_AUTH_KEY set,
+    // POST /call answered 200 with no credential and 200 with a WRONG credential.
+    // The row said ok ("doors require a key") on key presence alone.
+    const f = healthyFacts();
+    f.auth = { keyed: true, source: 'VANT_AUTH_KEY' };
+    const r = byId(doctor.evaluate(f), 'auth-door');
+    assert.strictEqual(r.status, 'warn');
+    assert.ok(/no door requires it/.test(r.detail), r.detail);
+    assert.ok(/VANT_SERVER_AUTH_REQUIRED=1/.test(r.remedy), r.remedy);
+    // CONTROL: one enforced door is enough to be ok, and the row names it.
+    const restOnly = healthyFacts();
+    restOnly.auth = { keyed: true, source: 'VANT_AUTH_KEY', restRequired: true, mcpRequired: false };
+    const ok = byId(doctor.evaluate(restOnly), 'auth-door');
+    assert.strictEqual(ok.status, 'ok');
+    assert.ok(/^REST door requires a key/.test(ok.detail), ok.detail);
+});
+
+pin('D7c the collected posture carries enforcement, not just key presence', () => {
+    // The row can only be honest if collect() asks for the enforcement flags;
+    // a fixture-only pin would pass while the real facts object stayed keyless.
+    const { execFileSync } = require('child_process');
+    const script = 'const c=require(' + JSON.stringify(require.resolve('../lib/config')) + ');'
+        + 'process.stdout.write(JSON.stringify(c.authPosture()));';
+    const run = (env) => JSON.parse(execFileSync(process.execPath, ['-e', script], {
+        encoding: 'utf8', timeout: 30000, env: Object.assign({}, process.env, env)
+    }));
+    const keyed = run({ VANT_AUTH_KEY: 'd7c-key', VANT_SERVER_AUTH_REQUIRED: '0', VANT_MCP_REQUIRE_KEY: '0' });
+    assert.strictEqual(keyed.keyed, true);
+    assert.strictEqual(keyed.restRequired, false);
+    assert.strictEqual(keyed.mcpRequired, false);
+    assert.ok(/no door requires it/.test(keyed.line), keyed.line);
+    const enforced = run({ VANT_AUTH_KEY: 'd7c-key', VANT_SERVER_AUTH_REQUIRED: '1' });
+    assert.strictEqual(enforced.restRequired, true);
+    assert.ok(/REST door requires it/.test(enforced.line), enforced.line);
 });
 
 pin('D8 a secret-bearing .env readable by group or other fails secret-file-permissions', () => {
