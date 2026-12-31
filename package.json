@@ -123,6 +123,7 @@
     "lint:surface": "node scripts/check-surface-consistency.js",
     "lint:task-ids": "node scripts/task-ids.js check",
     "lint:issue-refs": "node scripts/check-issue-refs.js",
+    "lint:shipped-secrets": "node scripts/shipped-secret-census.js",
     "lint:separation": "node scripts/agent-separation.js",
     "task-ids": "node scripts/task-ids.js",
     "tasks": "node node_modules/@creadev.org/tasks/dist/cli.js",

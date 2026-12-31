@@ -254,6 +254,8 @@
     url: /vant/operations/runbook-key-loss
   - title: "Runbook: Mesh Split"
     url: /vant/operations/runbook-mesh-split
+  - title: "Runbook: Shipped Stone Re-Mint"
+    url: /vant/operations/shipped-stone-remint
   - title: SBOM
     url: /vant/operations/sbom
   - title: Scenario Playbook
