@@ -414,12 +414,11 @@ function main() {
                 // Only advise a command that can run: `vant sync pull` refuses
                 // without GITHUB_REPO + GITHUB_TOKEN, and on a fresh install both
                 // are absent, so the old line sent a first-runner to a refusal.
-                const { syncConfigured } = require('../lib/sync-readiness');
-                const cfg = syncConfigured();
-                console.log(cfg.ready
-                    ? '[Start] Run "vant sync pull" manually when ready'
-                    : '[Start] Remote sync is not configured (' + cfg.missing.join(' and ') +
-                      '). Set GITHUB_REPO with `vant init --repo you/your-brain` (or "vant setup" in a terminal), add the token to .env, then run "vant sync".');
+                // (T1278) The line names ONLY the half that is missing and only
+                // that half's fix: telling an operator to set the repo they set
+                // is how a correct install reads as broken.
+                const { syncConfigured, syncAdvice } = require('../lib/sync-readiness');
+                console.log(syncAdvice(syncConfigured()));
             }
             console.log('');
             process.exitCode = 0;

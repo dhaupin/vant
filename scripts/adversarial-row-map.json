@@ -2204,6 +2204,15 @@
         "at": "2026-12-14",
         "why": "no attack row yet: the zip reader parses untrusted archive bytes (names, sizes, CRC); absolute names, .. segments, duplicate names and a bad CRC or length are refused, pinned by tests/conform-bundle.test.js, and a vant-conform pack row is the follow-up"
       }
+    },
+    "lib/ini.js": {
+      "class": "parsing",
+      "rows": [
+        {
+          "pack": "vant-spine",
+          "attack": "config-ini-parser-is-data"
+        }
+      ]
     }
   }
 }
