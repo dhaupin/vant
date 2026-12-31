@@ -311,8 +311,8 @@ See: vant node --help`
     // Dev / Build
     audit: {
         desc: 'Generate AUDIT.md report',
-        usage: 'vant audit [--out FILE|--json]',
-        detail: 'Codebase analysis report.\nSee: vant audit --help'
+        usage: 'vant audit [--out FILE|--json] | tamper-status [--json] [--ack] [--by NAME]',
+        detail: 'Codebase analysis report.\ntamper-status reads the tamper journal (exit 1 when the trail is not clean); --ack records the acknowledgement.\nSee: vant audit --help'
     },
     format: {
         desc: 'Format detection, parsing, and serialization',

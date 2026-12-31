@@ -11,6 +11,15 @@ const { execSync } = require('child_process');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
+// These checks grade the PACKAGE's own tree, whose `models/public` template is
+// plaintext source. A project's at-rest posture (VANT_STORAGE_ENCRYPT, which
+// `vant init` writes) belongs to the project: inheriting it here made every
+// corpus read refuse the template, so the four `search` checks failed and
+// `vant test-all` exited 1 on every fresh encrypted install - which is the
+// documented release path (the release rehearsal found it). An install's
+// posture is `vant doctor`'s and `vant health`'s subject, not this self-test's.
+const CHILD_ENV = { ...process.env };
+delete CHILD_ENV.VANT_STORAGE_ENCRYPT;
 const VANT = path.join(__dirname, 'vant.js');
 const results = { passed: [], failed: [] };
 const LIB = path.join(ROOT, 'lib');
@@ -23,12 +32,12 @@ function test(name, cmd, check, allowNonZero) {
     try {
         if (typeof check === 'function') {
             // Pass output to check function
-            const out = execSync('node "' + VANT + '" ' + cmd, { encoding: 'utf8', timeout: 10000, cwd: ROOT });
+            const out = execSync('node "' + VANT + '" ' + cmd, { encoding: 'utf8', timeout: 10000, cwd: ROOT, env: CHILD_ENV });
             const r = check(out);
             r ? results.passed.push(name) : results.failed.push({ name, error: 'check' });
             return;
         }
-        const out = execSync('node "' + VANT + '" ' + cmd, { encoding: 'utf8', timeout: 10000, cwd: ROOT });
+        const out = execSync('node "' + VANT + '" ' + cmd, { encoding: 'utf8', timeout: 10000, cwd: ROOT, env: CHILD_ENV });
         if (!out.includes('Vant')) {  // Simple check
             results.failed.push({ name, error: 'output' });
             return;

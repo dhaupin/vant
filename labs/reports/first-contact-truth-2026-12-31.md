@@ -1,8 +1,10 @@
 # First-contact truth pass - the five claims, measured on `axolotl`
 
 Measured on `677c2aed` (axolotl after #928). Each row names the claim, the code that
-decides it, and the two answers. Four claims agree. One does not, and it is a code
-mismatch, so it is reported here rather than edited.
+decides it, and the two answers. Four claims agreed with the code on the first pass;
+the fifth was a code mismatch, reported here rather than edited in the docs. It is
+fixed in round 434 (`vant audit tamper-status` + `vant_audit_tamper`), and section 3
+now carries the corrected receipt and the post-fix re-run.
 
 ## 1. `vant doctor` check count - agrees
 
@@ -23,7 +25,7 @@ The count is derived from the catalogue, so it moved with the checks. Nothing to
 
 The skip is the documented `sync --status` posture (round 325), not a silent pass.
 
-## 3. doctor remedies - one names a command that does not exist (CODE MISMATCH)
+## 3. doctor remedies - one named a command that did not exist (FIXED)
 
 Every remedy that names a documentation page resolves:
 
@@ -34,48 +36,73 @@ OK docs/security/encryption.md          OK docs/security/model-output-law.md
 OK docs/security/known-gaps.md
 ```
 
-Every remedy that names a CLI verb resolves except one:
+Every remedy that names a CLI verb resolves now. One did not:
 
 ```
-$ node bin/vant.js audit tamper-status
+$ node bin/audit.js tamper-status          # BEFORE the fix
 Unknown argument(s): tamper-status
 Usage: vant audit [--out FILE|--out=FILE|--json]
-$ echo $?        # 0
+$ echo $?                                   # 2, not 0 (see the correction below)
 ```
 
 `vant audit tamper-status` is named by three remedies in `lib/doctor-security.js`
-(lines 382, 387 and 414 - the suspect / tampered / rotate-the-anchor-secret rows) and
-exists in no bin, no MCP tool and no docs row:
+(the suspect / tampered / rotate-the-anchor-secret rows) and existed in no bin,
+no MCP tool and no docs row. `lib/audit.js` has kept the journal
+(`.audit-tamper.json`) and its reader (`tamperStatus()` / `acknowledgeTamper()`)
+since round 54, and nothing exposed either one - so the advice dead-ended in the
+one scenario it exists for.
+
+**Correction, and it is mine.** This report first claimed the refusal exited 0.
+That was a measurement error: `node bin/audit.js tamper-status 2>&1 | head`
+reports `head`'s status, not the CLI's. Measured without the pipe, the pre-fix
+refusal exited 2. The missing verb was the whole defect; the exit code was
+already correct.
+
+### The fix, re-measured on the same door (round 434)
 
 ```
-grep -rn "tamper-status" --include=*.js . | grep -v node_modules | grep -v '^./tests'
-./lib/doctor-security.js:382  'treat the trail as suspect: copy it aside and run `vant audit tamper-status` before any write'
-./lib/doctor-security.js:387  'read the tamper journal: `vant audit tamper-status`, then acknowledge it explicitly'
-./lib/doctor-security.js:414  'treat the trail as tampered: `vant audit tamper-status`, then rotate the anchor secret'
+$ vant audit tamper-status                       # clean journal
+Audit tamper journal: clean (.audit-tamper.json, 0 tear(s) recorded)
+$ echo $?                                        # 0
+
+$ vant audit tamper-status                       # after a torn ledger is salvaged
+Audit tamper journal: TAMPERED (.audit-tamper.json)
+  recorded: 2026-12-31T16:07:10.535Z
+  file: .../models/private/<brain>/.audit.json
+  bytes: 500
+  salvaged entries: 2
+  evidence copy: .../.audit.json.corrupt-2026-12-31T16-07-10-531Z
+  recoverable: yes
+  reason: Unterminated string in JSON at position 500 (line 21 column 36)
+  tears recorded: 1
+  acknowledge with: vant audit tamper-status --ack
+$ echo $?                                        # 1
+
+$ vant audit tamper-status --json                # the same answer, machine mode
+{ "tampered": true, "count": 1, "at": "...", "salvagedEntries": 2, ... }   # exit 1
+
+$ vant audit tamper-status --ack --by truth-pass
+Acknowledged the tear recorded at 2026-12-31T16:07:10.535Z (by truth-pass at ...).
+The acknowledgement is itself a journal record, so the trail keeps the evidence.
+$ echo $?                                        # 0
+
+$ vant audit tamper-status                       # the read goes back to clean,
+Audit tamper journal: clean (.audit-tamper.json, 1 tear(s) recorded)   # the tear stays counted
+$ echo $?                                        # 0
+
+$ vant audit frobnicate                          # a typo names the accepted set
+Unknown argument(s): frobnicate
+Accepted: --out FILE | --out=FILE | --json | tamper-status [--json] [--ack] [--by NAME]
+Usage: vant audit [--out FILE|--out=FILE|--json]
+Usage: vant audit tamper-status [--json] [--ack] [--by NAME]
+$ echo $?                                        # 2
 ```
 
-The reader exists and nothing exposes it: `lib/audit.js` keeps the journal at
-`.audit-tamper.json` with `tamperStatus()` / `acknowledgeTamper()`, and no `bin/`
-file and no `lib/mcp.js` tool calls either one (`grep -rn tamperStatus lib/ bin/`
-returns only the definition). So the one scenario where an operator needs a real
-path - a torn or rewritten trail - is the scenario where the advice dead-ends.
-
-Two defects for the owning lane, one cause:
-
-- **The remedy names a verb nothing implements.** Either add the verb
-  (`vant audit tamper-status [--json]` over `audit.tamperStatus()`, plus an
-  `--ack` that calls `acknowledgeTamper()` and records the acknowledgement), or
-  point the three remedies at whatever surface does exist. Until then the sentence
-  is a promise the CLI refuses.
-- **`bin/audit.js` refuses an unknown argument and exits 0.** Measured above. The
-  round-25 rule ("a CLI that refuses must not answer 0") is still open on this door,
-  so `vant audit tamper-status && next-step` proceeds as if the journal had been
-  read.
-
-Suggested pins for the owning lane: `vant audit tamper-status` exits 0 and prints the
-journal on a clean trail; it exits non-zero on a torn one; `vant audit --bogus` exits 2;
-and a shape pin that every backticked `vant <bin> <verb>` inside `lib/doctor-security.js`
-resolves in `bin/`.
+The door answers the same pair as `vant_audit_tamper` (`ack: true` writes the
+acknowledgement), and `tests/audit-tamper-status.test.js` pins all of it: the
+clean control, the tear, the ack, the refusal, and S8 - which reads every
+`vant audit ...` command a doctor remedy names and asserts the CLI accepts it,
+so the sentences cannot drift back into dead ends.
 
 ## 4. The README's Docker tag - agrees with what the workflow mints
 
@@ -121,7 +148,7 @@ command never emits. Nothing to fix.
 |---|---|
 | doctor check count vs banner and docs | agrees (17) |
 | qc result count vs docs | agrees (9 / 8+1 skipped) |
-| doctor remedies | **code mismatch**: `vant audit tamper-status` does not exist, and `bin/audit.js` exits 0 on the refusal |
+| doctor remedies | **was a code mismatch, now fixed**: `vant audit tamper-status` exists (round 434); the refusal exits 2 and names the accepted set |
 | README Docker tag vs workflow | agrees (`{{version}}` -> `0.8.6`, pull line uses `v0.8.4`) |
 | `/call` security statement | agrees (runs tools) |
 | `vant encrypt key` guidance | agrees (one line, stores nothing, doc says so) |
