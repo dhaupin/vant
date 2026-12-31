@@ -16,6 +16,18 @@
           ]
         },
         {
+          "name": "Round 422: a stego snapshot on an encrypted install refuses to carry the brain in clear (T1264-VANT-ST4G7)",
+          "items": [
+            "`vant stego snapshot` without `--encrypt` wrote the whole gathered brain (msg conversations, teams, consensus ledgers) as plaintext LSB bits into the image on an at-rest encrypted install, and `vant stego recover` read those markers back with no password. `bin/stego.js` now refuses a plain snapshot when the install encrypts its state at rest and names `--encrypt=<password>` in the message. `--encrypt` still seals the image, and a stock install keeps the plain snapshot."
+          ]
+        },
+        {
+          "name": "Round 421: backups seal their module state on encrypted installs (T1263-VANT-7QK2M)",
+          "items": [
+            "`vant backup create json` and `vant backup create incremental` wrote live module state in clear into the artifact on an at-rest encrypted install: msg conversations, teams org charts and consensus ledgers landed in plaintext inside `models/backup/backup-json-*.json` and `backup-incremental-*.delta.json` while the same records on disk were sealed as `vant-enc:v1:`. `lib/transform.js` seals every payload section (and the delta body) as `vant-enc:v1:` under the install storage key (`sealArtifactPayload` / `sealArtifactSections`), and every decode seam (`fromHorcrux`, `restore`, `validateHorcruxFile`, `inspectHorcrux`) opens it again before validation or restore. `brainStorage` is left as it stands: its file records already carry their own seals, and sealing the 40MB store a second time pushed a first-write backup past the memory ceiling (wave v22 F3). A stock install keeps the plain envelope."
+          ]
+        },
+        {
           "name": "Round 420: final 0.8.6 docs cleanup - accurate doors, help, and locks (T1262-VANT-77FKP)",
           "items": [
             "The `/bridges` door is now in `docs/openapi.yaml` with `x-face: api, server`, covered by `tests/rest-faces.test.js` (structural route check plus live `/bridges` and `/bridges/capabilities` probes), and `docs/reference/rest-api.md` states the escrow rule: `isWrite()` decodes the action segment as `handle()` does, so `%73end`/`st%61rt` is charged like `send`/`start`, undecodable segments charge fail-closed, and a zero budget refuses 429 before any write or spawn.",
