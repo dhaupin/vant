@@ -21,7 +21,7 @@
           ]
         },
         {
-          "name": "Round 431: the 0.8.4 upgrade left the brain inside the package (measured)",
+          "name": "Round 431: the 0.8.4 upgrade left the brain inside the package (measured) (#930)",
           "items": [
             "Measured the published upgrade path on the real artifacts (`vant@0.8.4` tarball, then `vant-os@0.8.6` over it). 0.8.4 keeps the brain **inside the package** (`node_modules/vant/models/v0.5.0/{identity.yaml,learnings,memories,decisions,todos}`), so an in-place upgrade starts a **new, empty brain** and never reads the old one — and nothing said so. The old package lingers as an *extraneous* dependency, so the only copy of the brain survives until `npm prune` or a clean reinstall.",
             "Copying `node_modules/vant/models` to `./models` before the upgrade works: the v3 import lands the flat corpus in `models/public/vant/` (27 files, `verified:true`) and writes the marker. But it only knows the flat shape, so the `models/v0.5.0/` category tree stayed on disk, un-imported and unreadable (`vant onboard read learnings/notes` -> \"File not found\") while the banner said **\"Nothing was lost\"**. The import now reports what it could not read (`leftBehind`) and both surfaces name it: `vant migrate --status` prints `OLD BRAIN DIRECTORIES THE IMPORT CANNOT READ: - models/v0.5.0 (5 files)`, and `vant start`'s banner says NOT everything was imported and names the directory. No new migration step: nothing is moved, and the files are byte-identical after an import (pinned).",
@@ -34,7 +34,7 @@
           ]
         },
         {
-          "name": "Round 430: the non-interactive path finishes without a hand edit (vant#902)",
+          "name": "Round 430: the non-interactive path finishes without a hand edit (vant#902) (#926)",
           "items": [
             "`vant init --yes` wrote `GITHUB_REPO=` **empty**, and no flag could set it, so the documented non-interactive path ended in a hand edit of `config.ini`. `vant init --repo <owner/name>` (and `--repo=<owner/name>`) records the repo the wizard used to ask for, selects the non-interactive defaults, and on an existing `config.ini` rewrites only that line and leaves the rest of the file byte-identical. A bare word (`--repo nope`) and a missing value refuse with exit 2 and the expected shape; nothing is written.",
             "`vant sync` outside a git checkout told an npm install to \"check out a branch\" - `getCurrentBranch()` answers null for \"not a repository\" and \"detached HEAD\" alike, and the pull refusal reported the second for the first. Both pull and push now name the real precondition (`REFUSED: not a git repository.`), name a remedy that exists (`vant export bundle --out <dir>`), and run the check before `git add -A`. Git's own `fatal: not a git repository` no longer leaks onto stderr beside it, and a genuine detached HEAD keeps its own message plus the `git switch -c` fix.",
@@ -46,7 +46,7 @@
           ]
         },
         {
-          "name": "Round 429: `vant setup` refuses without a terminal instead of succeeding silently (vant#902)",
+          "name": "Round 429: `vant setup` refuses without a terminal instead of succeeding silently (vant#902) (#919)",
           "items": [
             "`vant setup < /dev/null` printed its first prompt, wrote nothing and exited **0**. readline emits `close` on EOF without ever calling the pending question's callback, so the promise never settled, the event loop drained and the process reported success: a CI step or a pipe read a no-op as a pass. A half-answered run (Ctrl-D, a short pipe) ended the same way, dropping the remaining questions with exit 0.",
             "Without a TTY the wizard now refuses before it opens readline: exit 2 and one screen naming `vant init --yes` (which writes config.ini, .env, the operator grant and a cheat sheet) plus the one thing it leaves for you (`GITHUB_REPO` in config.ini). It prints no prompt it cannot read. The capability gate still answers first, so a locked sandbox keeps its typed refusal. `--help` still exits 0 and says the same.",
@@ -152,7 +152,7 @@
           ]
         },
         {
-          "name": "Round 426: the words a new user meets first - the docker tag, the doctor remedies, and `/call`",
+          "name": "Round 426: the words a new user meets first - the docker tag, the doctor remedies, and `/call` (#927, #923)",
           "items": [
             "**The docker tag the docs asked for does not exist.** README and six install-time pages told a reader to `docker pull dhaupin/vant:0.8.6`. Measured on Docker Hub 2026-12-31, the repository carries three tags: `latest` (version label `0.8.6`), `v0.8.4` and `v0.8.2`; `0.8.6` appears only when the release tag is cut. `docker.yml` decides the names from its own `if/elif` chain on the exact ref (`refs/tags/v*` strips the leading `v`, so a cut publishes `0.8.6`, while the two legacy release branches publish `v0.8.4` and `v0.8.2`). `docs/integrations/docker.md` and the install-time pages now pull a tag that exists and state the chain and the measured tags; README names `v0.8.4` (a second lane landed that half) instead of the tag that does not exist yet.",
             "**The headless REST sidecar is not health-only** (`POST /call`, T1269-VANT-K7QW4). `vant headless --help`, `vant all`'s note, `bin/help.js`, `lib/vant.js`'s banner, `docs/reference/cli.md` and two dashboard pages said the REST listener \"drops to health-only\". On a live pod (`GET /health` 200, `POST /call` 200, `/islands` 200, `/mcp` 200, `POST /bridges/x/send` 400-routed) only `/tools` and `/brain` are retired, and both answer 410. The phrase itself is gone from the tip; what this pass adds is the positive statement: `vant headless --help`, `vant all`'s note, `bin/help.js`, `bin/mcp.js`'s related block and the CLI reference now name what the sidecar keeps (`/health`, `POST /call` for any registered tool, the registered routes) beside what it retires.",
