@@ -142,6 +142,7 @@ export const STATUS_BY_CODE: Readonly<Record<string, number>> = {
   "E_FORUM_THREAD": 400,
   "E_FORUM_VISIBILITY": 403,
   "E_GATE_DENIED": 403,
+  "E_GATHER_FILE_TOO_LARGE": 413,
   "E_GRANTS_ACTOR": 400,
   "E_GRANTS_INPUT": 400,
   "E_GRANTS_NOT_FOUND": 404,
