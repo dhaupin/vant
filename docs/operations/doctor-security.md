@@ -16,7 +16,7 @@ The code is `lib/doctor-security.js`; the door is `bin/doctor.js`, routed as `va
 ```bash
 vant doctor --security            # human report, one block per check
 vant doctor --security --json     # machine report
-node scripts/doctor-security.js   # the same report without the CLI wrapper
+node scripts/doctor-security.js   # from a checkout: the same report without the CLI wrapper
 ```
 
 Exit codes:

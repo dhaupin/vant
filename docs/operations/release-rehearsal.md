@@ -49,7 +49,7 @@ Each step prints one line, `PASS` or `FAIL`, with its own measurement. A failure
 | `pack` | `npm pack` this tree: entries, packed bytes, unpacked bytes, `sha256`, version |
 | `sheets` | every release sheet number against that tarball, no tolerance (below) |
 | `install` | `npm i` the tarball into a clean directory outside any checkout; `vant --version` equals the tarball's version |
-| `doctor-before-init` | `vant doctor` exits 0 with 17 checks, the known-gaps row states 3 gaps, and `secret-file-permissions` **warns** |
+| `doctor-before-init` | `vant doctor` exits 0 with 17 checks, the known-gaps row states 4 gaps, and `secret-file-permissions` **warns** |
 | `init` | `vant init --yes` |
 | `doctor-after-init` | the same 17 checks; `secret-file-permissions`, `brain-at-rest` and `audit-head-strict` are now passes, and the warn set is exactly `audit-anchor auth-door brain-history memory-strict` |
 | `health` | `vant health` exits 0 and prints a verdict that is not `FAIL` or `UNKNOWN` |
