@@ -144,7 +144,7 @@ docker run -d --name vant \
   dhaupin/vant:0.8.6
 ```
 
-The `vant` CLI loads a regular `0600` `.env` from the current directory before each command except `vant init`; shell variables win. Docker's `--env-file` injects the file into the container. See [Setup](/vant/getting-started/setup#environment-variables) for the full loading rules.
+The `vant` CLI loads a regular non-symlink `.env` from the current directory when its mode is `0600` or `0400`, before each command except `vant init`; shell variables win. Docker's `--env-file` injects the file into the container. See [Setup](/vant/getting-started/setup#environment-variables) for the full loading rules and [Environment](/vant/security/environment) for the mode check.
 
 ### Docker Compose
 The app service in the repo compose file has this shape; the full file also adds container bind settings, a healthcheck, environment defaults, and an optional Telegram bot:

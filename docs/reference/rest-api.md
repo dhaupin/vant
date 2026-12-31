@@ -81,7 +81,7 @@ Every request passes the server's security chain before a route runs:
 1. **VAF** - input validation on the URL and the body (path traversal, injection, size guards)
 2. **QoS** - rate limiting plus concurrency: per-client rate limit (60/min default), a circuit breaker that opens after 5 consecutive failures and retries after 60s, and a bulkhead capping concurrent requests at 10. Responses carry `X-RateLimit-Limit` and `X-RateLimit-Remaining` headers (remaining is always `0` today)
 3. **API key check** - when `VANT_SERVER_AUTH_REQUIRED=1`, the server starts with `--auth`, or the `server.authRequired` config is set, the `x-api-key` header must carry a valid key. `VANT_AUTH_KEY` is the canonical source; the optional OS keychain (`VANT_KEYCHAIN=1` or `true`) is consulted next; `VANT_API_KEY` and `VANT_MCP_API_KEY` still work as deprecated aliases (warn-once), and a persisted `mcp.apiKey` in the brain config is consulted last
-4. **Escrow** - budget tracking for mutating requests: every POST to `/call` and every matched `POST`, `PUT`, `PATCH`, or `DELETE` route checks `canSpend('request', 10)` and is refused (`429`, `ESCROW_DENIED`) when the budget is exhausted. `GET` routes are not charged.
+4. **Escrow** - budget tracking for mutating requests: every POST to `/call`, every POST to `/bridges` that `isWrite()` grades as a write, and every matched `POST`, `PUT`, `PATCH`, or `DELETE` route checks `canSpend('request', 10)` and is refused (`429`, `ESCROW_DENIED`) when the budget is exhausted. `GET` routes are not charged. For `/bridges`, `isWrite()` decodes the action segment as the handler does, so `POST /bridges/<lane>/%73end` (or `st%61rt`) is charged like `send` (or `start`). A segment that cannot be decoded is charged fail-closed.
 5. Every response carries an `X-Request-Id` header for tracing and the rate-limit headers above; every POST answer (2xx or refusal) also carries `Cache-Control: no-store` and `Pragma: no-cache`, so a mutated write can never be replayed from a shared cache
 
 `Server` applies its `this._securityHeaders` map at the start of every request, before CORS and before the `OPTIONS` 204. Every answer carries `Content-Security-Policy: default-src 'self'`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `X-XSS-Protection: 1; mode=block`, `Strict-Transport-Security: max-age=31536000; includeSubDomains`, and `Referrer-Policy: strict-origin-when-cross-origin`. Live responses also carry `X-Request-Id`, the two rate-limit headers, and `Content-Type`.
@@ -113,10 +113,7 @@ qos.getLayerStatus();
 
 ## Which face am I on?
 
-Vant serves HTTP from three doors. The paths are documented once, in
-`docs/openapi.yaml`, and each path carries an `x-face:` naming the door(s)
-that serve it (`tests/rest-faces.test.js` walks that file against the real
-route tables).
+Vant serves HTTP from three doors. The machine-readable contract is `docs/openapi.yaml`; each path there carries an `x-face:` field that names the door(s) that serve it, and `tests/rest-faces.test.js` walks the spec against the real route tables. The tables below describe the same doors in prose.
 
 | Face | Started by | Module | Default port | Serves |
 |------|-----------|--------|--------------|--------|
@@ -128,8 +125,7 @@ route tables).
 
 `api.startMCP()` also registers `/mcp/tools` and `/mcp/exec` on a `lib/server.js` face. That REST-face `/mcp/exec` enforces `mcp.requireKey` on its own: when the gate is on, it accepts only the shared API key (`x-api-key` or `Authorization: Bearer`) and refuses identity tokens (`vguest_...`, `vopcap_...`, `vant_...`) with `401`, because that face has no guest role, seat allowlist, or RLS subject binding. The MCP door (port 3457) accepts valid identity tokens with their limits. `/mcp/tools` stays readable on both faces.
 
-Every face's `/health` names the face it answered from, so a client that hit
-the wrong port can see it:
+Every face's `/health` names the face it answered from, so a client that hit the wrong port can see it:
 
 ```jsonc
 // api / server faces - liveness
@@ -139,21 +135,13 @@ the wrong port can see it:
 { "face": "mcp", "version": "0.8.6", "status": "ok", "timestamp": 1700000000000 }
 ```
 
-`GET /health?deep=1` (api/server faces) is the **verdict**, not the ping: it
-runs the same health report as `vant health --json` and answers
-`{ face, version, ok, generatedAt, brainPath, brainSource, checks: [...] }`
-within a 3s budget. Deep checks are opt-in on purpose - a probe every few seconds should
-not read the disk nine times.
+`GET /health?deep=1` (api/server faces) is the **verdict**, not the ping: it runs the same health report as `vant health --json` and answers `{ face, version, ok, generatedAt, brainPath, brainSource, checks: [...] }` within a 3s budget. Deep checks are opt-in on purpose - a probe every few seconds should not read the disk nine times.
 
-There are no other health endpoints. Before #459 the REST table carried a
-second `/health` handler that was unreachable (the server's built-in branch
-answers the path before the router is consulted); it is gone, so the one
-name has one meaning per face.
+There are no other health endpoints. Before #459 the REST table carried a second `/health` handler that was unreachable (the server's built-in branch answers the path before the router is consulted); it is gone, so the one name has one meaning per face.
 
 ## Built-in endpoints
 
-Every `lib/server.js` instance (the `api` and `server` faces) serves these
-before any registered route runs:
+Every `lib/server.js` instance (the `api` and `server` faces) serves these before any registered route runs:
 
 | Method | Path | What |
 |--------|------|------|
@@ -193,21 +181,11 @@ With the JSON-RPC envelope the response wraps as `{ "jsonrpc": "2.0", "id": 1, "
 
 ### The bridges door
 
-`/bridges` is the lane model bridgestruct reads, served by this install: a
-lane is an orgchart node, so the roster is `lib/teams.js` assignments, the
-transcript is `lib/msg.js`, and a start is `lib/agents.js` spawn with Vant's
-own delegation attenuation (the child's capabilities are parent ∩ request).
+`/bridges` is the lane model that bridgestruct reads, served on both the `api` and `server` faces. A lane is an orgchart node. The roster comes from `lib/teams.js` assignments, the transcript comes from `lib/msg.js`, and a start calls `lib/agents.js` spawn with Vant's delegation attenuation (the child's capabilities are parent and request intersected).
 
-The door is consulted by name in the request chain, not registered on
-`Server.Router`, because the router branch runs before `/brain`, `/mcp` and
-`/islands` - mounting one route there would shadow those answers. It inherits
-the whole chain (VAF, QoS, `x-api-key` when `authRequired`, escrow), so it
-reads no credential and answers no `401` itself, and its POSTs are charged a
-budget like any other write.
+The door is consulted by name in the request chain, not registered on `Server.Router`. A router branch runs before `/brain`, `/mcp` and `/islands`; a route mounted there would shadow those answers. The door inherits the full chain (VAF, QoS, `x-api-key` when `authRequired`, escrow). It reads no credential and never sends `401` itself.
 
-A lane address has five kinds, deepest last: `org|dept|team|role|agent` (any
-prefix is a valid lane). In a URL the same segments are separated by `/`,
-because VAF refuses a literal `|`:
+A lane address has five kinds, from shallowest to deepest: `org|dept|team|role|agent`. Any prefix is a valid lane. In a URL, `/` separates the same segments because VAF refuses a literal `|`:
 
 ```bash
 curl http://localhost:3456/bridges
@@ -216,23 +194,15 @@ curl -X POST http://localhost:3456/bridges/org_1/dept_1/team_1/send \
   -H "Content-Type: application/json" -d '{ "text": "lane ping" }'
 ```
 
-`GET /bridges` publishes the shared contract as data - the lane shape and the
-`tr/1` traveller envelope (`lib/traveler.js`: `av: 2`, `maxSteps: 512`,
-`maxBytes: 524288`, `onExpire: "refuse"`) - read from the module rather than
-restated, so the two sides cannot drift into two vocabularies.
-`GET /bridges/capabilities` answers the same contract alone, which is where
-bridgestruct's own door puts it (`GET /capabilities`); the prefix differs
-because Vant's root namespace is its own and a lane door does not add a root
-name. `capabilities` is therefore a reserved first segment - a lane whose first
-segment is literally that word is addressed by id (org ids are `org_*`).
+`GET /bridges` returns the shared contract as data. The contract contains the lane shape and the `tr/1` traveller envelope (`lib/traveler.js`: `av: 2`, `maxSteps: 512`, `maxBytes: 524288`, `onExpire: "refuse"`). The door reads these values from the module, so both sides use one vocabulary. `GET /bridges/capabilities` returns the same contract alone. The prefix differs from bridgestruct's own `GET /capabilities` because Vant has its own root namespace. The first segment `capabilities` is reserved, so a lane whose first segment is that word is addressed by id (`org_*`).
 
+**Escrow budget.** A `POST` to `/bridges/<lane>/send` or `/bridges/<lane>/start` spends `10` from the request budget, like any other write. The escrow check calls `isWrite()` in `lib/bridges.js`. `isWrite()` decodes the action segment the same way `handle()` does, so an encoded action such as `POST /bridges/<lane>/%73end` or `/st%61rt` is charged like `send` or `start`. A segment that cannot be decoded is charged fail-closed. With a zero budget, the request gets `429` `ESCROW_DENIED` before any channel write or spawn. Reads are not charged.
 
 ---
 
 ## Endpoints
 
-Every section below is served by the **`api` face** (`api.startREST()`, port
-3456 - armed programmatically, not by a CLI).
+Every section below is served by the **`api` face** (`api.startREST()`, port 3456 - armed programmatically, not by a CLI).
 
 ### Brain
 
@@ -283,8 +253,7 @@ A load answers the file's read result - `{ name, content, format, source, ... }`
 
 ## The MCP door's own routes
 
-The `mcp` face (`vant mcp`, port 3457) is a different http server; it does not
-serve the REST rows. Its full surface:
+The `mcp` face (`vant mcp`, port 3457) is a different http server; it does not serve the REST rows. Its full surface:
 
 | Method | Path | What |
 |--------|------|------|

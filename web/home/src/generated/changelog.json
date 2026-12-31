@@ -10,6 +10,17 @@
       "title": "product links everywhere and typed relay edge errors",
       "sections": [
         {
+          "name": "Round 419: final 0.8.6 docs cleanup - accurate doors, help, and locks (T1261-VANT-PQGMY)",
+          "items": [
+            "The `/bridges` door is now in `docs/openapi.yaml` with `x-face: api, server`, covered by `tests/rest-faces.test.js` (structural route check plus live `/bridges` and `/bridges/capabilities` probes), and `docs/reference/rest-api.md` states the escrow rule: `isWrite()` decodes the action segment as `handle()` does, so `%73end`/`st%61rt` is charged like `send`/`start`, undecodable segments charge fail-closed, and a zero budget refuses 429 before any write or spawn.",
+            "Accuracy fixes against code: restore verification (`omitted`/`complete` flags are not read; only `transform.restore()` reports an incomplete stone), health (`--json --sweep` writes; `--json` alone does not), brain-integrity divergence (`fail` with `DIVERGED`; `warn` only when no anchor), state-spine health verifier (`BrainVerifier`), lock leaves (lease events, token redaction, result states, install lock path/modes, MCP `vant_lock` shapes and `E_LOCK_IDENTITY`), export bundle flags/path rules/provenance.json, snapshot sidecars (`.sha256` on verified runs, `.manifest.json` only with `--no-verify`), horcrux shard codes and census valid count, `.env` mode `0600` or `0400`, and full `verify-release.cjs` ladder flags in release docs.",
+            "Coverage: `docs/reference/cli.md` and `bin/help.js` list missing subcommands (memory recall/list, consensus history, geometry generate/stats, network probe, msg leave/unread/storage verbs, tools status, lock install flags, horcrux anchor and flags); `docs/reference/errors.md` lists `E_BUNDLE*` and `E_HORCRUX_SHARD*` module codes outside `CODES`.",
+            "Help and bad input: `vant <command> <verb> --help` now answers with that command's help (exit 0) for every routed bin (`config` keeps its own sub-verb help); `vant security audit`/`report` refuse extra arguments with exit 2 and usage.",
+            "Deduped: the release checklist links to the single tarball-contents list; dashboard overview points to the reference for frame/help details; release page links packaging facts; docs index no longer repeats the quick-start walkthrough; lock operations links numeric defaults to the API reference.",
+            "Tests: new `tests/docs-final-cleanup.test.js` (P1-P4: sub-verb help, security bad input, bridges spec + escrow wording, module error codes); `tests/docs-cli-command-coverage.test.js` now scans `release/*.md` too."
+          ]
+        },
+        {
           "name": "Round 418: red-team the bridges door budget - an encoded write verb still spends (T1260-VANT-9TSZD)",
           "items": [
             "The bridges door charged escrow only when the raw last URL segment was `send` or `start`. The door decoded every segment before reading the action, so `POST /bridges/<lane>/%73end` (or `st%61rt`) read as \"not a write\" to the security chain and as `send`/`start` to the door: with a zero escrow budget the raw `send` refused 429 `ESCROW_DENIED` while the encoded one answered 200 and posted the message. `lib/bridges.js` `isWrite()` now decodes the action exactly as `handle()` does, and charges (fail closed) when a segment cannot be decoded. A zero-budget encoded `start` is now refused 429 before any capability check or spawn."

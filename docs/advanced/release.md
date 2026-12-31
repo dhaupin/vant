@@ -48,9 +48,7 @@ Do not move, delete or force-push a tag once a release object or asset exists. A
 
 ## npm and Docker
 
-The npm package is `vant-os`; the npm package named `vant` is an unrelated Vue UI library. Version 0.8.6 is manual-first: the owner hand-publishes `vant-os@0.8.6`, then pushes the tag and registers the trusted publisher. Later cuts publish from `release.yml` with OIDC trusted publishing. The tag lane attaches the registry-served tarball, its digest manifest, SLSA provenance, SBOM and cosign bundle to the GitHub release.
-
-`docker.yml` pushes `dhaupin/vant:<version>` for a `vX.Y.Z` tag, `dhaupin/vant:latest` for `main` and the legacy `release/v0.8.2` branch, `dhaupin/vant:v0.8.4` for `release/v0.8.4`, and `dhaupin/vant:checkpoint-<label>` for a `checkpoint-*` tag. To build the image by hand from the repository root:
+The npm package is `vant-os`; the npm package named `vant` is an unrelated Vue UI library. [Release](/vant/operations/release#the-release-artefacts) lists every trigger, tag, and artefact for the 0.8.6 manual-first cut and later lane-published cuts. To build the image by hand from the repository root:
 
 ```bash
 VERSION=$(node -p "require('./package.json').version")

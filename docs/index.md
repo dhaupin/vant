@@ -31,38 +31,18 @@ Vant is the memory-first agent OS: the soul is a persistent brain of markdown me
 
 ## The 5-minute start
 
-Install from npm. The package is named `vant-os`, and it installs the `vant` command. The npm package named `vant` is an unrelated Vue UI library; do not install that one.
+Install from npm. The package is `vant-os`, and it installs the `vant` command. The npm package named `vant` is an unrelated Vue UI library; do not install that one.
 
 ```bash
 npm install -g vant-os
-```
-
-Or pull the container image `dhaupin/vant:0.8.6` from Docker Hub. The image runs the server directly; see [Docker](/vant/integrations/docker) for the run command and volumes.
-
-Or clone the repo for development:
-
-```bash
-git clone https://github.com/dhaupin/vant.git && cd vant
-npm ci
-npm link        # puts the `vant` command on your PATH; skip it and use `node bin/vant.js`
-```
-
-After npm install or a source link, run the first-run sequence - init, layout check, health checks, ready:
-
-```bash
 vant init       # writes config.ini, .env keys + encryption posture, operator grant
 vant start      # layout check, health checks, ready
+vant mcp        # serve the brain as MCP tools on 127.0.0.1:3457
 ```
 
-`init` asks for an optional GitHub repo (for sync) and uses defaults when stdin is not a terminal. On a fresh install it writes `config.ini`, a 0600 `.env` with generated keys and the encryption posture, and the operator grant; existing plaintext installs stay plaintext until `vant init --encrypt-existing`. See [Setup](/vant/getting-started/setup#quick-setup) for the exact keys, `.env` loading rules, and environment variables.
+Or pull the container image `dhaupin/vant:0.8.6` from Docker Hub (see [Docker](/vant/integrations/docker) for the run command and volumes). Or clone the repo for development: `git clone https://github.com/dhaupin/vant.git && cd vant && npm ci && npm link` puts the `vant` command on your PATH; skip `npm link` and use `node bin/vant.js` instead. [Quick start](/vant/getting-started/quick-start) walks the first session. [Setup](/vant/getting-started/setup#quick-setup) lists the generated keys, the `.env` loading rules, and environment variables.
 
-With npm or a source link, start the server from any agent: one command serves the brain as MCP tools.
-
-```bash
-vant mcp
-```
-
-The Docker image starts MCP on 3457 and REST on 3456 by default. In a source checkout without `npm link`, run `node bin/vant.js mcp` instead. The server listens on `127.0.0.1:3457`. Full client setup lives in [MCP](/vant/runtime/mcp).
+`vant init` asks for an optional GitHub repo (for sync) and uses defaults when stdin is not a terminal. On a fresh install it writes `config.ini`, a 0600 `.env` with generated keys and the encryption posture, and the operator grant; existing plaintext installs stay plaintext until `vant init --encrypt-existing`. The Docker image starts MCP on 3457 and REST on 3456 by default. Full client setup lives in [MCP](/vant/runtime/mcp).
 
 ## The map
 

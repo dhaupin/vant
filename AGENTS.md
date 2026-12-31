@@ -4777,3 +4777,15 @@ The bridges door had two readings of one URL. `lib/bridges.js` `handle()` decode
 Laws:
 - **The gate and the door read one parsed path.** A percent-encoded verb is the same verb. Decode before you classify it, or %73end is a free write.
 - **A charge check fails closed.** When the path cannot be decoded for the write test, charge the write, never treat it as a read.
+
+## Discovery: 2026-12-31 - final 0.8.6 docs cleanup (T1261-VANT-PQGMY)
+
+The docs now match the 0.8.6 code for the `/bridges` door and its escrow rule, lock leaves, export/snapshot sidecars, restore verification, health writes, horcrux shard errors and release verifier flags. `vant <command> <verb> --help` routes to the command's help (exit 0) unless the bin handles its own sub-verb help (`config`), and `vant security audit`/`report` refuse extra arguments with exit 2.
+
+Laws:
+- **Help is not a side effect.** A `--help` anywhere after the command answers help and exits 0; it never runs the sub-verb's work.
+- **A check and its door decode one path.** `/bridges` escrow charges the decoded action (`%73end` is `send`) and fails closed on a segment it cannot decode.
+- **Release verifier examples carry the full ladder.** `verify-release.cjs` needs `--probe`, `--forbidden`, and `--allowed` or the served-set check fails; doc examples stay in sync with `.github/workflows/release.yml`.
+- **Docs tests cover release sheets.** `tests/docs-cli-command-coverage.test.js` scans `release/*.md` with docs/ and README, so a documented command or flag must exist there too.
+
+Still open: `lib/` module error codes (`E_BUNDLE*`, `E_HORCRUX_SHARD*`) remain outside `lib/error.js` `CODES` and map to HTTP 500; horcrux JSON fallback plaintext/password wording in `docs/memory/horcrux.md` belongs to the parallel security lane; 19 terse error rows, `vant docs-build` cwd stamping, and release tag/publish owner steps remain for later. Key `T1261-VANT-PQGMY` is landed.

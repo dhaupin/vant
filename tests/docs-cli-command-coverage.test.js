@@ -9,7 +9,7 @@
  * `flagsMentionedIn`). A documented flag no line of the command reads is a
  * false promise, and this suite fails on it.
  *
- * The scan reads two surfaces and nothing else:
+ * The scan reads docs/**, release/*.md and README.md, and nothing else:
  *   - fenced code blocks (with `$ ` prompts, leading `VAR=value` prefixes,
  *     `node bin/vant.js` forms, backslash continuations, `$(...)` command
  *     substitutions and shell separators);
@@ -327,6 +327,12 @@ function markdownFiles() {
         }
     })(DOCS);
     if (fs.existsSync(README)) files.push(README);
+    const RELEASE = path.join(ROOT, 'release');
+    if (fs.existsSync(RELEASE)) {
+        for (const entry of fs.readdirSync(RELEASE, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+            if (entry.isFile() && entry.name.endsWith('.md')) files.push(path.join(RELEASE, entry.name));
+        }
+    }
     return files;
 }
 

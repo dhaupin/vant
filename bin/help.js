@@ -62,7 +62,7 @@ const COMMANDS = {
     },
     tools: {
         desc: 'List or change the MCP tool tier (core, extended, admin)',
-        usage: 'vant tools [list [--tier] [--json] | enable [--grant] <name> | disable <name>]',
+        usage: 'vant tools [list [--tier] [--json] | status | enable [--grant] <name> | disable <name>]',
         detail: 'A fresh install exposes the core tier only. A hidden tool answers\nexactly as an unknown one (no existence oracle). See: docs/reference/mcp-tools'
     },
     key: {
@@ -122,7 +122,7 @@ const COMMANDS = {
     // Advanced
     lock: {
         desc: 'Brain write lock and install lock (multi-agent safety)',
-        usage: 'vant lock acquire|release|status|force|install [--agent <id>]',
+        usage: 'vant lock acquire|release|status|force|install [--force|--release] [--agent <id>]',
         detail: `Brain lock for multi-agent writes.
   acquire - Acquire lease (prints and saves the token)
   release - Release lease (token-verified)
@@ -234,8 +234,8 @@ See: vant node --help`
     },
     consensus: {
         desc: 'Voting & decision system',
-        usage: 'vant consensus status|propose|vote|leaders',
-        detail: 'Distributed decision making.\nSee: vant consensus --help'
+        usage: 'vant consensus status|propose|vote|leaders|history|legacy|recast',
+        detail: 'Distributed decision making. history, legacy and recast read and migrate stored ballots.\nSee: vant consensus --help'
     },
     escrow: {
         desc: 'Escrow quota management',
@@ -374,8 +374,8 @@ See: vant node --help`
     // Network
     network: {
         desc: 'Network utilities',
-        usage: 'vant network status|latency|ping <url>|domains',
-        detail: 'Network diagnostics.\nSee: vant network --help'
+        usage: 'vant network status|probe|latency|ping <url>|domains',
+        detail: 'Network diagnostics. status is instant; probe is the live outbound check.\nSee: vant network --help'
     },
     connector: {
         desc: 'Vector-DB connectors',
@@ -421,7 +421,7 @@ See: vant node --help`
     // Brain / Memory
     brain: {
         desc: 'Brain source mode switching and active-brain management',
-        usage: 'vant brain mode|modes|pipeline|current|list|stack|push|pop|switch|load|merge|geo|size|compact|restore|archives|import|imports|adopt|delete',
+        usage: 'vant brain mode|modes|pipeline|current|list|stack|push|pop|switch|load|merge|geo|set|get|size|compact|restore|archives|import|imports|adopt|delete',
         detail: `Switch brain source (dual|public|private|remote).
   mode             Show current mode
   mode <mode>      Set mode (dual|public|private|remote)
@@ -449,11 +449,13 @@ See: vant brain --help`
     // Advanced
     geometry: {
         desc: 'NSC9 Quasicrystal geometric storage',
-        usage: 'vant geometry store|retrieve|barcode|address|locate',
+        usage: 'vant geometry store|retrieve|barcode|generate|stats|address|locate',
         detail: `NSC9 Quasicrystal storage.
   store <key> <val>   Store in NSC9 (via memory)
   retrieve <key>       Retrieve from NSC9
   barcode <content>    Generate barcode
+  generate <name> <type> Generate pattern (spiral|barcode|tiling)
+  stats                Show geometry modules
   address <data>       Store at geometric address
   locate <barcode>     Locate by barcode
 See: vant geometry --help`,
@@ -485,7 +487,7 @@ See: vant geometry --help`,
     },
     horcrux: {
         desc: 'Backup/restore brain to images',
-        usage: 'vant horcrux inspect|restore|create|refresh|verify|drift|drill',
+        usage: 'vant horcrux inspect|restore|create|refresh|verify|drift|drill|anchor',
         detail: 'Encrypted brain-in-an-image backup, restore, and drill checks.\nSee: docs/reference/cli'
     },
     resume: {
@@ -495,8 +497,8 @@ See: vant geometry --help`,
     },
     msg: {
         desc: 'Message handling',
-        usage: 'vant msg send|read|list|channels|join',
-        detail: 'Messaging system.\nSee: vant msg --help'
+        usage: 'vant msg send|read|list|channels|join|leave|unread',
+        detail: 'Messaging system. leave is refused (no leave operation exists).\nSee: vant msg --help'
     },
     nodes: {
         desc: 'Peer discovery view of the node registry',
@@ -756,7 +758,7 @@ See: vant context --help`
     },
     memory: {
         desc: 'Memory & learning system',
-        usage: 'vant memory state|learn|address|resolve|list|clear',
+        usage: 'vant memory state|recall|learn|query|address|locate|resolve|recover|provenance|distrust|list|clear',
         detail: `Unified memory API (sandbox + RLS secured).
   state <key> <val>   Key-value state (TTL cache)
   recall <key>        Get state
@@ -765,6 +767,10 @@ See: vant context --help`
   address <data>      Store at geometric address
   locate <barcode>   Retrieve by barcode
   resolve <key>      List both sides, or keep one (--keep current|attempted|merged)
+  recover            Recover checked learn writes interrupted by process death
+  provenance <id|key> Show where a row came from (source, trust, session)
+  distrust <pattern> Quarantine rows by source (glob, * allowed)
+  list               Show stats
   clear              Clear semantic rows, state rows, learned documents and caches
 See: vant memory --help`
     },

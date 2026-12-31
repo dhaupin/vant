@@ -33,7 +33,7 @@ info:
       is NO JWT issuance anywhere in the tree; bearerFormat JWT is not a thing
       Vant serves.
     - QoS enforced via rate limiting (X-RateLimit-* headers)
-    - Live surface: /health, /call plus the registered REST
+    - Live surface: /health, /call, /bridges plus the registered REST
       routes (brain/streams/trust/market) from lib/api.js startREST -
       GET /tools answers 410 Gone (retired, issue #187; the MCP door is
       the tool surface and keeps its own /tools alias at 200)
@@ -300,6 +300,193 @@ paths:
       responses:
         '200':
           description: Tool result
+
+  # ============================================
+  # BRIDGES (built-in lane door on api + server faces)
+  # ============================================
+  /bridges:
+    x-face: api, server
+    get:
+      tags:
+        - System
+      summary: Lane roster (orgchart assignments) and the shared lane/traveller contract
+      description: |
+        Reads the orgchart assignments and the shared contract from
+        lib/bridges.js. It inherits the server chain (VAF, QoS, auth, escrow).
+        A read is not charged.
+      operationId: bridgesList
+      responses:
+        '200':
+          description: "{ face, lanes, contract }"
+        '403':
+          description: Capability refusal (canRead)
+
+  /bridges/capabilities:
+    x-face: api, server
+    get:
+      tags:
+        - System
+      summary: The lane and traveller contract alone
+      description: |
+        Returns `{ face, contract }`. The contract comes from lib/teams.js
+        (lane kinds) and lib/traveler.js (traveller envelope `tr/1`).
+      operationId: bridgesCapabilities
+      responses:
+        '200':
+          description: "{ face, contract }"
+        '403':
+          description: Capability refusal (canRead)
+
+  /bridges/{lane}:
+    x-face: api, server
+    get:
+      tags:
+        - System
+      summary: One lane - address, members, roles, and live agent state
+      description: |
+        `{lane}` is one to five `/`-separated segments in kind order
+        (`org`, `dept`, `team`, `role`, `agent`). Any prefix is a valid lane.
+        A well-formed address that names nothing answers 404 `NOT_FOUND`.
+      operationId: bridgesStatus
+      parameters:
+        - name: lane
+          in: path
+          required: true
+          description: "Lane segments separated by `/` (for example org_1/dept_1/team_1)"
+          schema:
+            type: string
+      responses:
+        '200':
+          description: "{ face, lane: { address, members, state } }"
+        '403':
+          description: Capability refusal (canRead)
+        '404':
+          description: No lane at this address
+
+  /bridges/{lane}/read:
+    x-face: api, server
+    get:
+      tags:
+        - System
+      summary: The lane transcript, oldest first
+      description: |
+        Collects messages for each assigned agent's lane channel and returns
+        the last `limit` messages. A read is not charged.
+      operationId: bridgesRead
+      parameters:
+        - name: lane
+          in: path
+          required: true
+          description: "Lane segments separated by `/`"
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          description: "Integer 1-1000 (default 50)"
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 50
+      responses:
+        '200':
+          description: "{ face, lane, messages }"
+        '403':
+          description: Capability refusal (canRead)
+        '404':
+          description: No lane at this address
+
+  /bridges/{lane}/send:
+    x-face: api, server
+    post:
+      tags:
+        - System
+      summary: Post a message into a lane
+      description: |
+        Creates the lane channel when it does not exist and posts `text`.
+        This is a write: the chain charges 10 from the request escrow budget
+        and refuses 429 `ESCROW_DENIED` when the budget cannot cover it. The
+        escrow check decodes the action segment the same way the handler
+        does, so an encoded action such as `%73end` is charged like `send`;
+        an undecodable segment is charged fail-closed.
+      operationId: bridgesSend
+      parameters:
+        - name: lane
+          in: path
+          required: true
+          description: "Lane segments separated by `/`"
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - text
+              properties:
+                text:
+                  type: string
+                author:
+                  type: string
+      responses:
+        '200':
+          description: "{ face, lane, channel, created, delivered, message }"
+        '400':
+          description: Missing text or invalid lane address
+        '403':
+          description: Capability or permission refusal
+        '404':
+          description: No lane at this address
+        '429':
+          description: Escrow budget refused (ESCROW_DENIED)
+
+  /bridges/{lane}/start:
+    x-face: api, server
+    post:
+      tags:
+        - System
+      summary: Spawn an agent in a lane and assign it
+      description: |
+        Calls `agents.spawn` with the lane's org, dept, team, and role, then
+        assigns the agent. Needs `canSpawn`. This is a write: the chain
+        charges 10 from the request escrow budget and refuses 429
+        `ESCROW_DENIED` before any capability check or spawn. The escrow
+        check decodes the action segment the same way the handler does, so an
+        encoded action such as `st%61rt` is charged like `start`; an
+        undecodable segment is charged fail-closed.
+      operationId: bridgesStart
+      parameters:
+        - name: lane
+          in: path
+          required: true
+          description: "Lane segments separated by `/`"
+          schema:
+            type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                parent:
+                  type: string
+                capabilities:
+                  description: "Capability request; the child gets parent and request intersected"
+      responses:
+        '200':
+          description: "{ face, lane, agent: { id, name, role, capabilities } }"
+        '400':
+          description: Invalid lane address
+        '403':
+          description: Capability refusal (canSpawn) or spawn refusal
+        '429':
+          description: Escrow budget refused (ESCROW_DENIED)
 
   # ============================================
   # BRAIN (REST routes from lib/api.js startREST)
