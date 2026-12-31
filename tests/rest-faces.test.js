@@ -160,7 +160,14 @@ const BUILTINS = [
     { path: '/tools', face: ['api', 'server', 'mcp'], method: 'GET' },
     { path: '/call', face: ['api', 'server'], method: 'POST' },
     { path: '/mcp', face: ['api', 'server'], method: 'GET' },
-    { path: '/islands', face: ['api', 'server'], method: 'GET' }
+    { path: '/islands', face: ['api', 'server'], method: 'GET' },
+    // The bridges door (lib/bridges.js) is a built-in on both lib/server.js faces.
+    { path: '/bridges', face: ['api', 'server'], method: 'GET' },
+    { path: '/bridges/capabilities', face: ['api', 'server'], method: 'GET' },
+    { path: '/bridges/{lane}', face: ['api', 'server'], method: 'GET' },
+    { path: '/bridges/{lane}/read', face: ['api', 'server'], method: 'GET' },
+    { path: '/bridges/{lane}/send', face: ['api', 'server'], method: 'POST' },
+    { path: '/bridges/{lane}/start', face: ['api', 'server'], method: 'POST' }
 ];
 
 const MCP_DOOR = ['/health', '/tools', '/mcp/tools', '/mcp/exec', '/mcp/events'];
@@ -190,6 +197,25 @@ const MCP_DOOR = ['/health', '/tools', '/mcp/tools', '/mcp/exec', '/mcp/events']
             if (!entry) { missing.push(`${b.path} (undocumented)`); continue; }
             const faces = faceList(entry);
             for (const f of b.face) if (!faces.includes(f)) missing.push(`${b.path} is served by ${f} but x-face=${faces.join(',')}`);
+        }
+        assert(missing.length === 0, missing.join('; '));
+        return true;
+    });
+
+    await check('spec: every bridges door route is documented on the api and server faces', () => {
+        const bridges = require(path.join(ROOT, 'lib', 'bridges'));
+        const canon = (p) => String(p)
+            .replace('<org>/<dept>/<team>/<role>/<agent>', '{lane}')
+            .replace(/<lane>/g, '{lane}');
+        const missing = [];
+        for (const r of bridges.ROUTES) {
+            const p = canon(r.pattern);
+            const entry = spec.get(p);
+            if (!entry) { missing.push(`${r.method} ${p} (undocumented)`); continue; }
+            const faces = faceList(entry);
+            if (!faces.includes('api') || !faces.includes('server')) {
+                missing.push(`${r.method} ${p} x-face=${entry.face || '(none)'}`);
+            }
         }
         assert(missing.length === 0, missing.join('; '));
         return true;
@@ -261,6 +287,19 @@ const MCP_DOOR = ['/health', '/tools', '/mcp/tools', '/mcp/exec', '/mcp/events']
                 assert(r.json && r.json.face === 'server', `${p} face=${r.json && r.json.face}`);
                 assert(r.json.version === version, `${p} version missing`);
             }
+            return true;
+        });
+
+        await check('server face: /bridges and /bridges/capabilities answer through the real door', async () => {
+            const roster = await request(serverPort, 'GET', '/bridges');
+            assert(roster.status === 200, `/bridges status ${roster.status}`);
+            assert(roster.json && roster.json.face === 'server', `face=${roster.json && roster.json.face}`);
+            assert(roster.json && Array.isArray(roster.json.lanes), 'lanes missing');
+            assert(roster.json.contract && roster.json.contract.lane && Array.isArray(roster.json.contract.lane.kinds), 'contract missing');
+            const caps = await request(serverPort, 'GET', '/bridges/capabilities');
+            assert(caps.status === 200, `/bridges/capabilities status ${caps.status}`);
+            assert(caps.json && caps.json.face === 'server', `face=${caps.json && caps.json.face}`);
+            assert(caps.json && caps.json.contract && Array.isArray(caps.json.contract.lane.kinds), 'capabilities contract missing');
             return true;
         });
 

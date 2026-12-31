@@ -65,14 +65,7 @@ For the full guest model, roles, trust, budgets, and pairing, see [Multi-Guest A
 
 ## Frame and navigation
 
-- The brand mark returns to the root sidebar. The sidebar lists categories first, then the modules in the chosen category. Depth stops at two levels.
-- The property switcher changes the active pod with `?p=<id>` and keeps the current page and filters. It shows only properties attached to the site.
-- **Search** (Ctrl K) opens the command palette. It searches pages, common actions, and door tools. Each result shows its route and required permission.
-- The account menu shows your account role, active pod, and seat state. It links to Settings and Connect. **Sign out** ends an account session; **Forget tab token** clears a tab-only guest seat. Both ask for confirmation first.
-- A skip link jumps to the main content on signed-in pages and the signed-out lander. On narrow screens, Escape closes the module drawer. Overlays keep Tab inside the panel, skip hidden or disabled controls, and return focus to the opener.
-- Body copy uses at least 7:1 contrast in both themes (WCAG AAA). Accent, status, and control colors use at least 4.5:1 (WCAG AA). Animations and transitions stop when the browser asks for reduced motion.
-- UI-state memory stores only positions per property: the last category, route, and per-module instance. It never stores tokens, payloads, or drafts. **Reset remembered view** in Settings clears it for the active pod.
-- Public pages include Terms, Privacy, and the 404 and error pages.
+The frame has a category-first sidebar, a property switcher (`?p=<id>`), the command palette (Ctrl K), the account menu, and a skip link. UI-state memory stores only positions per property; it never stores tokens, payloads, or drafts. Public pages include Terms, Privacy, and the 404 and error pages. The [Dashboard reference](/vant/reference/dashboard#top-bar-and-frame) lists the exact controls, keyboard behavior, contrast rules, and storage keys.
 
 ## Modules
 
@@ -84,13 +77,7 @@ All 47 modules come from one registry (`web/dashboard/src/frame/registry.ts`). T
 
 ## Help layer and tours
 
-Bolete has one help primitive. The `Help` component keeps the label or control it explains and places a small `?` button next to it, or shows only the button when there is no label. On hover, focus, or tap on touch screens, the button shows plain text from the same code that implements the feature. Every module page carries at least one marker, and pages add markers on fields, filters, action panels, review steps, and confirmation dialogs where the meaning is not obvious.
-
-The **Help markers** toggle in Settings shows or hides the markers. Turning it off changes nothing else: page copy, refusal messages, and confirmations stay. The preference is saved in browser storage as `bolete-help`.
-
-Each module page has a **Docs for this page** link at the top right of the main column. It opens the matching section in [Dashboard Modules](/vant/dashboard/modules).
-
-The **Help and tours** card in Settings can replay the live board tour or reset the remembered category, page, and per-module view for the active pod. The live board tour opens automatically on the first connected visit and is stored under `bolete-tour-live-board-v1`. It covers stream status, pause and resume, Pod today, filters, event rows, and next-step links. Use **Tour** in the board header, **Replay the live board tour** in Settings, or open `/?tour=1`.
+Every module page and most controls carry a `?` help marker whose text comes from the same code that implements the feature. The **Help markers** toggle in Settings changes only the markers, and the **Help and tours** card can replay the live board tour or reset the remembered view. The [Dashboard reference](/vant/reference/dashboard#help-and-accessibility) lists the marker rules, storage keys, and tour entry points.
 
 ## Related pages
 

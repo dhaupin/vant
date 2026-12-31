@@ -73,9 +73,12 @@ Usage:
                                          (path may be absolute - a mounted
                                          drive, $HOME or /tmp - while '..'
                                          and system dirs are refused)
-                                         A .svg path is encrypted; any other
-                                         suffix writes plaintext JSON and
-                                         ignores the password.
+                                         Every stone is encrypted. A .svg path
+                                         hides the payload in an image; any
+                                         other suffix writes an encrypted
+                                         JSON stone (AES-256-GCM) under the
+                                         same password. Legacy plaintext JSON
+                                         stones stay readable.
                                          Default path:
                                          models/public/<brain>/boot/<brain>-horcrux.svg
                                          Payload scope is explicit (#792):
@@ -372,8 +375,9 @@ Restores into the current project's models/ tree. -h/--help prints this text and
   path      where to write the stone (default: models/public/<brain>/boot/<brain>-horcrux.svg)
   password  the decryption key; or set VANT_BRAIN_PASSWORD
 
-A .svg path is encrypted. Any other suffix writes plaintext JSON and ignores the
-password, so use .svg for a secret stone. To be discovered by refresh and by
+Every stone is encrypted. A .svg path hides the payload in an image; any other
+suffix writes an encrypted JSON stone (AES-256-GCM) under the same password.
+Legacy plaintext JSON stones stay readable. To be discovered by refresh and by
 pathless restore/inspect, name the stone <agent>-p_<password>.svg inside a boot/
 directory and pass that path explicitly on create.
 

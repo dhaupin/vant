@@ -13,7 +13,7 @@ description: The steps every cut performs, the command that proves each one, and
 
 A release is cut once, and a skipped step leaves no trace until a consumer verifies the artefact. Each step below names the command that proves it and the gate that runs the command when nobody is watching.
 
-The npm tarball and the GitHub release asset are the same bytes. The tarball carries the pod (`index.js`, `bin/`, `lib/`), `CHANGELOG.md`, `NOTICE.md`, `README.md`, the dashboard, relay and shared kit sources (`web/dashboard/`, `web/relay/`, `web/kit/`, with the frontend lockfiles needed for `npm ci`), `packs/public/`, and the public brain template (`models/public/`). It also carries the example configs and `docs/security/known-gaps.md`. It excludes `models/private/`, `packs/control/`, `web/home/`, `labs/`, `scripts/` and `tests/`.
+Shared packaging facts (what the npm tarball and GitHub release asset contain and exclude) are listed once in [Release](/vant/operations/release#the-release-artefacts).
 
 ## The checklist
 
@@ -24,8 +24,8 @@ The npm tarball and the GitHub release asset are the same bytes. The tarball car
 | 3 | The release notes extract is not empty | `node scripts/release-notes.js 0.8.6` | `release.yml` release job (an empty extraction refuses the cut) |
 | 4 | The battery is green | `npm run check:battery` | `prepublishOnly`; a red battery cannot mint a tarball |
 | 5 | The SBOM matches the lockfile | `node scripts/sbom.js --check` | the `ci` job |
-| 6 | The registry serves these bytes under the version's dist-tag | `node scripts/verify-release.cjs --npm --version 0.8.6 --allow-missing-npm-attestation` | `release.yml` verify (dist-tag `latest`, or `next` for prereleases; the flag is 0.8.6 only; later cuts omit it) |
-| 7 | The release carries the publish job's tarball and provenance files | `node scripts/verify-release.cjs --gh --tag v0.8.6 --asset vant-os-0.8.6.tgz` | `release.yml` verify (also refuses drafts and prerelease flag drift) |
+| 6 | The registry serves these bytes under the version's dist-tag | `node scripts/verify-release.cjs --npm ...` (full command under [Verifier commands](#verifier-commands)) | `release.yml` verify (dist-tag `latest`, or `next` for prereleases; the flag is 0.8.6 only; later cuts omit it) |
+| 7 | The release carries the publish job's tarball and provenance files | `node scripts/verify-release.cjs --gh ...` (full command under [Verifier commands](#verifier-commands)) | `release.yml` verify (also refuses drafts and prerelease flag drift) |
 | 8 | The npm package installs and runs | `npm install -g vant-os@0.8.6` then `vant --version` prints `0.8.6` | **manual** - global install smoke; `release.yml` verify covers the served tarball in row 6 |
 | 9 | The Docker Hub image pulls and runs | `docker pull dhaupin/vant:0.8.6`; `docker run --rm dhaupin/vant:0.8.6 node bin/vant.js --version` prints `0.8.6`; `cosign verify dhaupin/vant@<digest>` against the `docker.yml` identity | `docker.yml` verifies the signature; the pull smoke is **manual** |
 | 10 | The docs build | `npm run lint:docs && npm run build:home` | the `ci` job runs the docs gates and home build; `docs.yml` builds the Jekyll/freestruct/Pagefind docs site |
@@ -34,6 +34,22 @@ The npm tarball and the GitHub release asset are the same bytes. The tarball car
 | 13 | Advisories are reconciled | read `docs/security/advisories.md` and the response targets in `.github/SECURITY.md` | **manual** - recorded in the release record |
 
 Rows 1-7, 10, and the provenance gate in row 12 fail the cut itself. A person runs the npm and Docker smoke commands in rows 8 and 9, the release-directory check in row 11, and the advisory review in row 13. They are written down here for that reason.
+
+## Verifier commands
+
+Rows 6 and 7 run in the `verify` job of `release.yml`. To repeat them locally for 0.8.6:
+
+```bash
+V=0.8.6
+node scripts/verify-release.cjs --npm --version "$V" \
+  --probe "const p=require('vant-os');if(p.getVersion()!=='$V')process.exit(1)" \
+  --forbidden 'models/,tmp/,labs/,tests/,packs/,web/' \
+  --allowed 'docs/security/known-gaps.md,web/dashboard/,web/relay/,web/kit/,packs/public/,models/public/,.env.example' \
+  --allow-missing-npm-attestation
+GITHUB_REPOSITORY=dhaupin/vant node scripts/verify-release.cjs --gh --tag "v$V" --asset "vant-os-$V.tgz"
+```
+
+`--probe`, `--forbidden`, and `--allowed` are the values the `verify` job passes. Omit `--allow-missing-npm-attestation` for cuts after 0.8.6. The `--gh` leg uses `gh`; set `GH_TOKEN` or log in first.
 
 ## The release directory
 

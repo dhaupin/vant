@@ -32,7 +32,7 @@ Every door error body is built by `errors.doorErrorBody()` and carries:
 | `error` | Historical alias of `message`, kept for older clients. |
 | `requestId` | Historical alias of `correlationId`. |
 
-The status still comes from the one table, `errors.httpStatusFor()`; a 4xx keeps its class (401, 403, 404, 409, 429, 400) and a 5xx answers `Internal error`. A coded error is classed by its CODE: the message text never overrides a code, and the word "Unauthorized" only picks 401 for an error that carries no code. To read the raw cause, grep the log for the correlation id - never the response body. The catalogue is total: every code in this reference answers a sentence, and `tests/error-surface.test.js` fails when a new code has none.
+The status still comes from the one table, `errors.httpStatusFor()`; a 4xx keeps its class (401, 403, 404, 409, 429, 400) and a 5xx answers `Internal error`. A coded error is classed by its CODE: the message text never overrides a code, and the word "Unauthorized" only picks 401 for an error that carries no code. To read the raw cause, grep the log for the correlation id - never the response body. The catalogue is total for `errors.CODES`: every code in this reference answers a sentence, and `tests/error-surface.test.js` fails when a new code has none. Some modules throw named codes outside `CODES`; they are listed under [Module Codes Outside CODES](#module-codes-outside-codes).
 
 ## Returned Refusals Keep Their 200
 
@@ -121,6 +121,28 @@ The `errors.RETRY_AFTER_RULES` rule for every code the status table maps to `429
 | `RATE_LIMIT_EXCEEDED` | limiter TTL |
 | `SANDBOX_BUDGET_EXCEEDED` | 60s |
 <!-- END generated: status-by-code -->
+
+## Module Codes Outside CODES
+
+Some modules throw named codes that are not in `errors.CODES`. `errors.httpStatusFor()` maps an unknown code to `500`, so these codes do not appear in the generated status tables above. Each code still names its cause:
+
+| Code | Source | Meaning |
+|------|--------|---------|
+| `E_BUNDLE` | `lib/export-bundle.js` | Bundle assembly or verification failed with an untyped error |
+| `E_BUNDLE_OUT` | `lib/export-bundle.js` | `--out` is missing, absolute, outside the working tree, escapes through a symlink, or is a non-empty directory that does not hold a bundle |
+| `E_BUNDLE_ABSENT` | `lib/export-bundle.js` | `bundle.json` is missing or is not a Vant bundle, or `content-manifest.json` is missing |
+| `E_BUNDLE_DENIED` | `lib/export-bundle.js` | `bundle.json` or `content-manifest.json` exists but cannot be read (permission denied) |
+| `E_BUNDLE_TAMPERED` | `lib/export-bundle.js` | A content entry differs, the content-manifest digest drifted, or `bundle.json` names a different chain |
+| `E_BUNDLE_PASSWORD` | `lib/export-bundle.js` | The bundle asks for an encrypted brain snapshot but no horcrux password was supplied |
+| `E_BUNDLE_HORCRUX` | `lib/export-bundle.js` | The horcrux embed step failed while assembling the bundle |
+| `E_HORCRUX_SHARD_CORRUPT` | `lib/horcrux-census.js` | A shard hash does not match (`strict` throws; otherwise census lists the shard in `corrupt[]`) |
+| `E_HORCRUX_SHARD_QUORUM` | `lib/horcrux-census.js` | Fewer valid shards than the threshold |
+| `E_HORCRUX_SHARD_PAYLOAD` | `lib/horcrux-census.js` | Rebuilt bytes do not match the payload hash |
+| `E_HORCRUX_SHARD_NO_VALID` | `lib/horcrux-census.js` | No valid shard carries the payload |
+| `E_HORCRUX_SHARD_SET_AMBIGUOUS` | `lib/horcrux-census.js` | Shards from more than one set are present |
+| `E_HORCRUX_SHARD_NOT_FOUND` | `lib/horcrux-census.js` | The shard directory cannot be read or does not exist |
+| `E_HORCRUX_SHARD_DIR_NOT_EMPTY` | `lib/horcrux-census.js` | The shard directory already holds shard files (pass `overwrite: true` to replace) |
+| `E_HORCRUX_SHARD_SHAPE` | `lib/horcrux-census.js` | Invalid total or threshold, empty payload, or shards that disagree on payload length |
 
 ## Error Codes
 

@@ -13,7 +13,7 @@ A backup directory is a timeline. `vant backup restore <file>` restores one arti
 
 ## Snapshots and content addresses
 
-A snapshot is a full horcrux (`.svg`) or json (`.json`) artifact whose name carries the creation time in epoch milliseconds, for example `backup-daily-1700000000000.json`. A `.delta.json` package is not a snapshot: it holds operations against a base and cannot be restored on its own. A `.svg` snapshot encrypts the outer payload with the stone password; a `.json` snapshot is a plain JSON envelope. On an at-rest encrypted install, both formats carry brain records sealed as `vant-enc:v1:` under the install's `VANT_STORAGE_KEY`; restore needs that same key.
+A snapshot is a full horcrux (`.svg`) or json (`.json`) artifact whose name carries the creation time in epoch milliseconds, for example `backup-daily-1700000000000.json`. A `.delta.json` package is not a snapshot: it holds operations against a base and cannot be restored on its own. A `.svg` snapshot encrypts the outer payload with the stone password; a `.json` snapshot from `vant backup create json` is a plain JSON envelope. On an at-rest encrypted install, both formats carry brain records sealed as `vant-enc:v1:` under the install's `VANT_STORAGE_KEY`; restore needs that same key.
 
 Every listed row carries a `digest`, the sha256 of the artifact's bytes. Two identical artifacts have the same address; one changed byte changes it. The digest is what an operator records in an incident note, not the file name alone.
 

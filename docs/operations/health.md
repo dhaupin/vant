@@ -134,4 +134,4 @@ vant health --sweep    # quarantine corrupt state or memory bytes, remove old te
 
 `--sweep` renames a corrupt semantic memory store to `experiences.md.corrupt-<ts>` and a corrupt live state row to `<row>.corrupt-<ts>`. The bytes stay on disk as evidence. `--sweep` also removes stranded write temps whose age passes the guard, so a fresh in-flight temp is untouched.
 
-Without `--sweep`, `vant health` reports debris and bad rows and changes neither. The human run can still write one thing: a first `.brain-anchor.jsonl` baseline when the tree has no failing check and no anchor yet. `--json` and the deep door never write.
+Without `--sweep`, `vant health` reports debris and bad rows and changes neither. The human run can still write one thing: a first `.brain-anchor.jsonl` baseline when the tree has no failing check and no anchor yet. `--json` alone and the deep door never write. `vant health --json --sweep` writes, because `--sweep` runs in both output modes.

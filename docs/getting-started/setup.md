@@ -55,7 +55,7 @@ Detection is content-based and idempotent, safe to run any time, no-op on alread
 
 This page lists the vars most installs touch. The full registry (every `VANT_*` var mapped to its config key, including RAG, prune, marking, webhook, and QoS knobs) lives in the [Config Reference](/vant/reference/config): `config.get` and the env registry are the same source of truth.
 
-The `vant` CLI loads `.env` from the current directory automatically before each command except `vant init`, which loads it after writing. The file must be a regular `0600` file, not a symlink; exported shell variables win. Direct `node bin/<cmd>.js` runs and library imports do not load it (except `vant start` and `vant health`). Docker's `--env-file` injects the file for a container.
+The `vant` CLI loads `.env` from the current directory automatically before each command except `vant init`, which loads it after writing. The file must be a regular non-symlink file with mode `0600` or `0400` (see [Environment](/vant/security/environment)); exported shell variables win. Direct `node bin/<cmd>.js` runs and library imports do not load it (except `vant start` and `vant health`). Docker's `--env-file` injects the file for a container.
 
 ### Required for sync
 

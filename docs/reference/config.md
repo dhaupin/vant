@@ -25,7 +25,7 @@ Vant has one runtime config layer, per-brain config files, and environment varia
 Rules that matter in practice:
 
 1. A runtime flag wins over everything else.
-2. The `vant` CLI loads a regular, non-symlink `0600` `.env` from the current directory before every command except `vant init`, which loads it after writing. Exported shell variables win over values in `.env`. Direct `node bin/<cmd>.js` runs and library imports do not load it (except `bin/health.js` and `bin/start.js`).
+2. The `vant` CLI loads a regular, non-symlink `.env` with mode `0600` or `0400` from the current directory before every command except `vant init`, which loads it after writing. Exported shell variables win over values in `.env`. Direct `node bin/<cmd>.js` runs and library imports do not load it (except `bin/health.js` and `bin/start.js`). See [Environment](/vant/security/environment).
 3. For a key registered in `ENV_REGISTRY`, an exported env var wins over the persisted brain config. An unset env var gets no vote.
 4. `get(key, defaultValue, { brain })` reads that named brain's config before falling through to global config.
 5. `vant.config.js` is read as data in a null-prototype VM context with code generation disabled. It cannot `require` modules or reach the host process.
