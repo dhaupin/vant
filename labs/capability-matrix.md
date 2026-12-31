@@ -166,7 +166,7 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canWrite` | gate.check | `lib/security.js:56` | `const verdict = require('./gate').checkCapability('canWrite', { scope: 'security' });` |
 | `canRead` | sandbox.method | `lib/server.js:163` | `if (!sb \|\| !sb.canRead()) {` |
 | `canWrite` | sandbox.method | `lib/server.js:170` | `if (!sb \|\| !sb.canWrite()) {` |
-| `canWrite (write tools)` | mcp.classifier | `lib/server.js:1302` | `try { return require('./mcp')._isMcpWriteMethod(toolName) ? 'write' : 'read'; } catch (e) { return 'write'; }` |
+| `canWrite (write tools)` | mcp.classifier | `lib/server.js:1349` | `try { return require('./mcp')._isMcpWriteMethod(toolName) ? 'write' : 'read'; } catch (e) { return 'write'; }` |
 | `canExec` | sandbox.can | `lib/shell.js:259` | `if (sb && typeof sb.can === 'function' && !sb.can('canExec')) {` |
 | `canExec` | sandbox.can | `lib/shell.js:420` | `if (sb && typeof sb.can === 'function' && !sb.can('canExec')) {` |
 | `canRead` | gate.check | `lib/stego.js:38` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'stego' });` |

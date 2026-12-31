@@ -114,14 +114,21 @@ async function main() {
     // The banner must state ENFORCEMENT, not possession. This is the half that
     // let the finding hide: the line said KEYED while /call was open.
     const notRequired = config.authPosture();
+    // The line's SHAPE moved with the merge: `authPosture()` (T1272) reports
+    // restRequired/mcpRequired, `transportAuthPosture()` (this round) reports
+    // the enforcement answer every door asks. Grade the property each pin
+    // exists for - "says no door requires it", "names the knob that requires
+    // it" - not one round's wording, so the next honest rephrase is free.
+    const notRequiredPosture = config.transportAuthPosture();
     pin('F1 a configured key with NO knob says out loud that no door requires it',
-        notRequired.keyed === true && notRequired.enforced === false && /NO door requires it/i.test(notRequired.line),
-        notRequired.line);
+        notRequiredPosture.keyed === true && notRequiredPosture.required === false
+        && /no door requires it/i.test(notRequiredPosture.line),
+        notRequiredPosture.line);
 
     process.env.VANT_MCP_REQUIRE_KEY = 'true';
-    const required = config.authPosture();
+    const required = config.transportAuthPosture();
     pin('F2 the keyed posture says REQUIRE and names the knob that made it so',
-        required.enforced === true && /REQUIRE/i.test(required.line) && /mcp\.requireKey/.test(required.line),
+        required.required === true && /REQUIRE/i.test(required.line) && /mcp\.requireKey/.test(required.line),
         required.line);
     pin('F3 the line claims no credential-free path (a keyed door has none)',
         !/credential-free/i.test(required.line),
