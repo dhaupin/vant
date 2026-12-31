@@ -10,6 +10,13 @@
       "title": "product links everywhere and typed relay edge errors",
       "sections": [
         {
+          "name": "Round 448: the operator grant init persists is read by sandbox health and gate advisory (#977)",
+          "items": [
+            "**Measured on a fresh `vant init` install.** `vant init` reported `✓ operator grant persisted` in `models/private/vant/config.json` and `vant doctor --security` read it, but `vant start` health and every CLI command still said `ALLOW-BY-DEFAULT — nothing configured, no durable grants` because `capabilityPosture()` and the untouched-sandbox gate advisory read only the in-memory default stub.",
+            "**The persisted grant is now read in both places.** `lib/sandbox.js` `capabilityPosture()` reports the `operator-grant` posture with the declared capabilities, `lib/health-report.js` and `lib/health-human.js` render `ENFORCING (configured) — allowed: read, write, spawn` sourced from `orgchart.operatorCapabilities`, and `lib/gate.js` skips the `Sandbox not configured` advisory when the persisted grant covers the capability. The sandbox default is unchanged; `lib/doctor-security.js` keeps its existing operator-grant message."
+          ]
+        },
+        {
           "name": "Round 446: a taken port is a refusal, an environment-shaped pin, and the exception census (T1284-VANT-X80ZQ) (#952)",
           "items": [
             "**`vant headless` answered a busy port with a lie.** `startFull` caught the MCP bind error in a `catch` that only logged under `--debug`, so a pod whose door never bound printed `✓ Headless pod up`, listed `Ports: {}`, and kept running with no door - exit 0, forever. Measured with a real socket holding the port: `vant headless --port <busy> --api-port <free>` exited 0 and printed the success banner. `vant mcp` did exit 1, but with the raw Node error (`listen EADDRINUSE: address already in use 127.0.0.1:3457`), which names neither the knob that moves the port nor one way to find the holder. Both faces now refuse through one builder, `lib/port-guard.js`: nothing is killed and no port is moved, the run exits 1 with `[PORT_IN_USE 409]` naming the port, the knob (`VANT_MCP_PORT` for the door, `VANT_SERVER_PORT` for the REST listener) and `vant network port <n>`. `PORT_IN_USE` is a `CODES` entry mapped to 409 with its own door sentence (a literal would answer the status-class sentence and lose the guidance).",
