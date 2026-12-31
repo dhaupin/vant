@@ -119,6 +119,7 @@
     "lint:home": "node scripts/check-home.js && node scripts/check-web-home-style.js && node web/home/scripts/gen-stats.mjs --check",
     "build:home": "cd web/home && node scripts/gen-stats.mjs && node scripts/parse-changelog.mjs && node ../../scripts/require-app-deps.js && npx prestruct build",
     "lint:changelog": "node scripts/check-changelog-parity.js",
+    "lint:release-coverage": "node scripts/release-coverage.js",
     "lint:surface": "node scripts/check-surface-consistency.js",
     "lint:task-ids": "node scripts/task-ids.js check",
     "lint:issue-refs": "node scripts/check-issue-refs.js",

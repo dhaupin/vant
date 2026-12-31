@@ -378,6 +378,24 @@ jobs:
       - name: changelog parity gate (site json vs CHANGELOG.md byte-compare, version truth)
         run: npm run lint:changelog
 
+      - name: release coverage gate (every identified change in the release range has an entry)
+        # The gate reads `v<last tag>..HEAD`, so the tags must be here even on a
+        # fork PR. A missing tag is a refusal with the fetch named, never a pass.
+        #
+        # A pull request grades what IT adds (`<base sha>..HEAD`): a lane that
+        # merges an unnamed commit into the base must not red an unrelated PR,
+        # and the push to `axolotl`/`main` grades the whole release range, which
+        # is where a base-branch gap belongs.
+        env:
+          COVERAGE_FROM: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --tags --quiet origin || true
+          if [ -n "$COVERAGE_FROM" ]; then
+            node scripts/release-coverage.js --from "$COVERAGE_FROM"
+          else
+            npm run lint:release-coverage
+          fi
+
       - name: prestruct pins gate (family floor ^1.3.0 + vendored islands.js freshness, vant#328)
         run: npm run lint:prestruct
 
