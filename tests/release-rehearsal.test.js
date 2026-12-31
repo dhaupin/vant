@@ -20,6 +20,9 @@
  *   R6  --help exits 0 and names every step
  *   R7  a work dir inside a checkout is refused (containment, not a name rule)
  *   R8  the page names every step the script prints (doc drift guard)
+ *   R9  the fresh-install step still drives every command a newcomer runs
+ *   R10 the fresh-install step still carries each of its laws
+ *   R11 --only fresh-install still packs the tree it is about to install
  *
  * Run: node tests/release-rehearsal.test.js
  */
@@ -222,7 +225,8 @@ function sheetsRun(dir, tgz, extra = []) {
         const r = rehearsal(['--help']);
         assert.strictEqual(r.status, 0, '--help must exit 0, got ' + r.status);
         for (const step of ['preflight', 'pack', 'sheets', 'install', 'doctor-before-init', 'init',
-            'doctor-after-init', 'health', 'qc', 'test-all', 'dashboard']) {
+            'doctor-after-init', 'health', 'qc', 'test-all', 'dashboard', 'fresh-install',
+            'fresh-install-restore']) {
             assert.ok(r.out.includes(step), '--help does not name the ' + step + ' step');
         }
     });
@@ -248,6 +252,59 @@ function sheetsRun(dir, tgz, extra = []) {
             assert.ok(page.includes('`' + step + '`'), 'docs/operations/release-rehearsal.md does not name the '
                 + step + ' step');
         }
+    });
+
+    // ------------------------------------------------- the fresh-install gate
+    // R9-R11 are shape guards, and they say so: the gate's own PASS line names
+    // every measurement it made, and the deliberate-break receipt in the PR
+    // proves it fails. What can rot silently is the list of commands and laws,
+    // so those are graded here.
+    const SCRIPT_TEXT = () => fs.readFileSync(SCRIPT, 'utf8');
+    const stepOf = (name) => {
+        const text = SCRIPT_TEXT();
+        const at = text.indexOf('step_' + name.replace(/-/g, '_') + '()');
+        assert.ok(at > 0, 'step_' + name + ' is gone from the script');
+        return text.slice(at, at + 6000);
+    };
+
+    await test('R9 the fresh-install step drives every command a newcomer runs', () => {
+        const step = stepOf('fresh-install');
+        for (const call of ['frun 01-boot boot', 'frun 02-layers tmp list', 'frun 03-brains brain list',
+            'frun 05-onboard-files onboard files', 'frun 06-onboard-read onboard read identity.md',
+            'frun 07-inspect horcrux inspect']) {
+            assert.ok(step.includes(call), 'the fresh-install step no longer runs `vant ' + call.split(' ').slice(2).join(' ') + '`');
+        }
+        assert.match(step, /fi_health 04-health/, 'the fresh install no longer probes GET /health');
+    });
+
+    await test('R10 the fresh-install step carries each of its laws', () => {
+        const step = stepOf('fresh-install');
+        assert.ok(step.includes('AMNESIA MODE'), 'boot is no longer required to name amnesia mode');
+        assert.ok(step.includes('Horcrux restore skipped:') && step.includes('EXPECT_FRESH_INSTALL_SKIPS'),
+            'the shipped stone is no longer required to be refused by name');
+        assert.ok(step.includes('restore deliberately with: vant horcrux restore'),
+            'the skip is no longer required to name the deliberate restore');
+        assert.ok(step.includes("! grep -q '\\[transform\\] Restored'"), 'an unasked restore is no longer refused');
+        assert.ok(step.includes('fi_code_brains') && step.includes('EXPECT_STONE_BRAINS'),
+            'the brain counts are no longer graded');
+        assert.ok(step.includes('EXPECT_FRESH_INSTALL_MODEL_FILES_MAX'), 'the models/ file bound is no longer graded');
+        assert.ok(step.includes("'File not found'"), 'the empty-brain refusal is no longer graded');
+        assert.ok(step.includes('(none yet'), 'the empty-brain listing is no longer graded');
+    });
+
+    await test('R11 --only fresh-install still packs the tree it installs', () => {
+        const text = SCRIPT_TEXT();
+        const at = text.indexOf('`sheets` needs the pack measurement');
+        assert.ok(at > 0, 'the pack-prerequisite comment is gone');
+        const wiring = text.slice(at, at + 600);
+        assert.match(wiring, /fresh-install/, 'the pack prerequisite no longer covers fresh-install');
+    });
+
+    await test('R12 the deliberate restore is its own step with its own timing', () => {
+        const step = stepOf('fresh-install-restore');
+        assert.ok(step.includes('timeout 900'), 'the slow restore has no bound of its own');
+        assert.ok(step.includes('secs=$(( $(date +%s) - started ))'), 'the restore step no longer reports its own timing');
+        assert.ok(step.includes('EXPECT_STONE_BRAINS'), 'the restore is no longer required to adopt the stone');
     });
 
     // ------------------------------------------------------------------ done
