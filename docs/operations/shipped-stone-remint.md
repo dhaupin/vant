@@ -111,7 +111,7 @@ Plain words, each claim measured with the file and line where it is enforced.
 
 The agent private keys in the older stone are the sharper half: a private key is an identity. A stranger holding `mesh-coordinator`'s key can sign a consensus ballot that verifies at any peer that pinned that public key (`lib/agent-keys.js`, `lib/record-alg.js`). Rotation of those keys is a mesh re-enrolment, not a config edit - which is why it is the owner's call.
 
-## The first-run paths disagree (a bug, tracked separately)
+## The first-run paths disagreed (fixed: `#957`, `98cd919a`)
 
 Measured on the same fresh install of `vant-os-0.8.6.tgz`:
 
@@ -120,7 +120,11 @@ Measured on the same fresh install of `vant-os-0.8.6.tgz`:
 | `vant start` | seeds a starter brain (`bin/start.js:268` -> `_seedStarterBrain`) and **never reaches the restore**: the seed makes `_checkPrivateBrain()` true, and the horcrux step is guarded on it (`lib/boot.js:410`) |
 | `vant headless` | boots through `lib/vant.js`, finds no private brain, and **restores the shipped stone**: 1001 files / 19 brains landed, including the two plaintext `config.json` files with the gate key |
 
-Two first-run commands, two different answers to "does this install adopt the maintainer's dev brain?" - that is a bug in its own right, and it is why the receipt for this finding names the command.
+Two first-run commands gave two different answers to "does this install adopt the maintainer's dev brain?".
+
+**Fixed in `#957` (`98cd919a`).** An AUTOMATIC restore now lands only brains the install already has: `_restoreScopeVerdict(payloadBrains, knownBrains)` (`lib/boot.js:624`) is the decision, the horcrux step consults it at `lib/boot.js:674`, and a payload naming a brain outside the stack is skipped by name with the explicit `vant horcrux restore <stone> <password>` command in the warning. On the same fresh install, patched: `vant headless` lands **6 files / 1 brain** instead of 1001 / 19, and says why. `vant start` still seeds and still never restores. Pins: `tests/boot-restore-scope.test.js` (B1-B6).
+
+The explicit command is unchanged on purpose: adopting a foreign tree is a deliberate act, never a side effect of starting a pod.
 
 ## What this runbook does not authorise
 
