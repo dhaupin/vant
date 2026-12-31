@@ -10,6 +10,18 @@
       "title": "product links everywhere and typed relay edge errors",
       "sections": [
         {
+          "name": "Round 430: the non-interactive path finishes without a hand edit (vant#902)",
+          "items": [
+            "`vant init --yes` wrote `GITHUB_REPO=` **empty**, and no flag could set it, so the documented non-interactive path ended in a hand edit of `config.ini`. `vant init --repo <owner/name>` (and `--repo=<owner/name>`) records the repo the wizard used to ask for, selects the non-interactive defaults, and on an existing `config.ini` rewrites only that line and leaves the rest of the file byte-identical. A bare word (`--repo nope`) and a missing value refuse with exit 2 and the expected shape; nothing is written.",
+            "`vant sync` outside a git checkout told an npm install to \"check out a branch\" - `getCurrentBranch()` answers null for \"not a repository\" and \"detached HEAD\" alike, and the pull refusal reported the second for the first. Both pull and push now name the real precondition (`REFUSED: not a git repository.`), name a remedy that exists (`vant export bundle --out <dir>`), and run the check before `git add -A`. Git's own `fatal: not a git repository` no longer leaks onto stderr beside it, and a genuine detached HEAD keeps its own message plus the `git switch -c` fix.",
+            "`vant sync`'s missing-config remedy said \"Run `vant init`\", which does not set the repo on an existing install - a loop. It now names `vant init --repo you/your-brain` and the token's home (`.env` or the environment, repo scope).",
+            "`vant setup` (no terminal) and `vant start` (unconfigured) name the same complete one-command path: `vant init --yes --repo you/your-brain`. `vant init`'s own non-terminal notice does too.",
+            "Interactive surfaces audited with stdin piped and closed: `init` without `--yes` (runs the defaults and says so), `config` reveal (guarded), `horcrux create` (refuses, exit 2, names `VANT_BRAIN_PASSWORD`), `node` (exits 1 naming `--mcp`), `start` (finishes and reports), `teams` (flags, never prompts). `vant login` and `vant vault` are not commands: both exit 1 naming `vant help`.",
+            "Docs trued: `docs/getting-started/quick-start.md`, `docs/getting-started/setup.md`, `docs/reference/cli.md`, and the `--help` of `init`, `setup` and `sync`.",
+            "Pins: `tests/noninteractive-path.test.js` N1-N12 (11 fail against the pre-fix bins; N12 is the control that `init --yes` alone still writes an empty repo)."
+          ]
+        },
+        {
           "name": "Round 429: `vant setup` refuses without a terminal instead of succeeding silently (vant#902)",
           "items": [
             "`vant setup < /dev/null` printed its first prompt, wrote nothing and exited **0**. readline emits `close` on EOF without ever calling the pending question's callback, so the promise never settled, the event loop drained and the process reported success: a CI step or a pipe read a no-op as a pass. A half-answered run (Ctrl-D, a short pipe) ended the same way, dropping the remaining questions with exit 0.",
