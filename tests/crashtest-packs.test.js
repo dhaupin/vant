@@ -1536,6 +1536,17 @@ const EXPECTED = {
         // census child, honest skip in-suite, live x2 in the fires.
         'kit-plate-census': 'skip',
     },
+    // The bridges door, attacked in-process: address bounds and the
+    // prototype-pollution refusal, a start refused before any spawner is
+    // reached, an unshadowed foreign url and a wrong method, a text-less send
+    // that writes nothing, and a roster plus contract with no credential.
+    'vant-bridges': {
+        'lane-address-bounds-refusals': 'REFUSED',
+        'start-refused-by-gate-never-spawns': 'REFUSED',
+        'foreign-url-and-method-confusion': 'REFUSED',
+        'send-with-no-text-writes-nothing': 'REFUSED',
+        'roster-and-contract-carry-no-credential': 'REFUSED',
+    },
     // (row-gap closure wave, 2026-12-26) self-contained rows for the remaining
     // sensitive lib modules that had no shipped pack row. Every row drives the
     // real lib module in-process (or an isolated child for the stateful

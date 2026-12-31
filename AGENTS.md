@@ -235,6 +235,7 @@ Parallel agent sessions share one repo, so a shared branch means a shared workin
 | `vant git-branch list/create/switch/delete` (`bin/branch.js`) | repo-CODE branches (unroutable as `vant branch` — that name is the brain manager) |
 | `lib/brain-lock.js` (`vant lock`) | the authorization lease: who may write the brain right now |
 | `lib/lock.js` | the cross-process mutex behind every state write |
+| `lib/bridges.js` (`/bridges`) | the lane door: the orgchart roster, a lane's transcript, a send and a start, served inside the request chain so it inherits VAF, QoS, auth and escrow rather than re-deriving them |
 
 Long-lived lanes (alpha/beta/gamma OpenHands sessions) are plain refs cut from `staging` (`agent-alpha`, `agent-beta`, `agent-gamma`): one lane per session, PRs back into `staging`. `vant branch auto` remains the per-write safety net inside a lane.
 

@@ -16,7 +16,7 @@ could not be seen because the checks were never listed.
 |---|---|
 | capabilities declared in `lib/sandbox.js` | 20 |
 | capabilities asked by name in `lib/` + `bin/` | 7 |
-| enforcement sites (scanned) | 104 |
+| enforcement sites (scanned) | 110 |
 | mechanisms (declared functions) | 5 |
 | declared capabilities no check reads | 10 |
 | capabilities asked but not declared | 1 |
@@ -47,8 +47,8 @@ work types whose static capability check reaches it through a variable;
 | `canDelete` | **deny** | 0 | `delete` | `delete` | gated by sandbox.execute as work type `delete` |
 | `canExec` | **deny** | 2 | - | `exec` | gated at 2 site(s) |
 | `canNetwork` | **deny** | 4 | `network` | `network` | gated at 4 site(s) |
-| `canRead` | allow | 42 | `read` | `read` | gated at 42 site(s) |
-| `canSpawn` | **deny** | 1 | `spawn` | `spawn` | gated at 1 site(s) |
+| `canRead` | allow | 46 | `read` | `read` | gated at 46 site(s) |
+| `canSpawn` | **deny** | 3 | `spawn` | `spawn` | gated at 3 site(s) |
 | `canTrade` | **deny** | 1 | - | - | gated at 1 site(s) |
 | `canWrite` | **deny** | 50 | `write` | `write` | gated at 50 site(s) |
 | `exists` | allow | 0 | - | - | **declared only** - no check reads it |
@@ -130,6 +130,12 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canWrite` | brain._requireCapability | `lib/brain.js:3082` | `_requireCapability('canWrite', 'brain.writeTo');` |
 | `canWrite` | brain._requireCapability | `lib/brain.js:4606` | `_requireCapability('canWrite', 'brain.write:other-brain');` |
 | `canWrite` | brain._requireCapability | `lib/brain.js:4789` | `_requireCapability('canWrite', 'brain.append');` |
+| `canSpawn` | brain._requireCapability | `lib/bridges.js:220` | `_requireCapability('canSpawn', injected);` |
+| `canSpawn` | sandbox.can | `lib/bridges.js:222` | `if (sandbox && typeof sandbox.can === 'function' && sandbox.can('canSpawn') === true) return;` |
+| `canRead` | brain._requireCapability | `lib/bridges.js:286` | `_requireCapability('canRead', sandbox);` |
+| `canRead` | brain._requireCapability | `lib/bridges.js:293` | `_requireCapability('canRead', sandbox);` |
+| `canRead` | brain._requireCapability | `lib/bridges.js:323` | `_requireCapability('canRead', sandbox);` |
+| `canRead` | brain._requireCapability | `lib/bridges.js:460` | `_requireCapability('canRead', sandbox);` |
 | `canRead` | gate.check | `lib/citations.js:32` | `gate.requireCapability('canRead', { scope: 'citations', operation: 'read' });` |
 | `canWrite` | gate.check | `lib/citations.js:36` | `gate.requireCapability('canWrite', { scope: 'citations', operation: 'write' });` |
 | `canRead` | gate.check | `lib/config.js:65` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'config' });` |
@@ -159,7 +165,7 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canWrite` | gate.check | `lib/security.js:56` | `const verdict = require('./gate').checkCapability('canWrite', { scope: 'security' });` |
 | `canRead` | sandbox.method | `lib/server.js:100` | `if (!sb \|\| !sb.canRead()) {` |
 | `canWrite` | sandbox.method | `lib/server.js:107` | `if (!sb \|\| !sb.canWrite()) {` |
-| `canWrite (write tools)` | mcp.classifier | `lib/server.js:1146` | `try { return require('./mcp')._isMcpWriteMethod(toolName) ? 'write' : 'read'; } catch (e) { return 'write'; }` |
+| `canWrite (write tools)` | mcp.classifier | `lib/server.js:1151` | `try { return require('./mcp')._isMcpWriteMethod(toolName) ? 'write' : 'read'; } catch (e) { return 'write'; }` |
 | `canExec` | sandbox.can | `lib/shell.js:259` | `if (sb && typeof sb.can === 'function' && !sb.can('canExec')) {` |
 | `canExec` | sandbox.can | `lib/shell.js:420` | `if (sb && typeof sb.can === 'function' && !sb.can('canExec')) {` |
 | `canRead` | gate.check | `lib/stego.js:38` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'stego' });` |

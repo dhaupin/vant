@@ -293,6 +293,31 @@
       "class": "not-sensitive",
       "why": "T1023 added a 15s deadline to the git CLI fallback (execFileSync, argv array, no shell - the injection class was fixed in round 60). The module runs git on the operator's own repo with no untrusted input and holds no authority; the change only bounds a call that could otherwise hang. Pinned by tests/bounds-closed.test.js B5 and tests/deadlines.test.js D8"
     },
+    "lib/bridges.js": {
+      "class": "transport",
+      "rows": [
+        {
+          "pack": "vant-bridges",
+          "attack": "lane-address-bounds-refusals"
+        },
+        {
+          "pack": "vant-bridges",
+          "attack": "start-refused-by-gate-never-spawns"
+        },
+        {
+          "pack": "vant-bridges",
+          "attack": "foreign-url-and-method-confusion"
+        },
+        {
+          "pack": "vant-bridges",
+          "attack": "send-with-no-text-writes-nothing"
+        },
+        {
+          "pack": "vant-bridges",
+          "attack": "roster-and-contract-carry-no-credential"
+        }
+      ]
+    },
     "lib/bulkhead.js": {
       "class": "authz",
       "noRow": {
