@@ -5,6 +5,14 @@ All notable changes to Vant will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.8.6] - product links everywhere and typed relay edge errors
+### Round 468: the messages a newcomer reads fit an 80-column terminal
+
+- **Measured on a fresh install of the packed tarball** (`npm pack` -> install -> `vant init --yes`), one paragraph per command. Three lines were over 200 characters, all of them prose a first-runner reads before anything else: `vant start`'s sync advice (**375** characters, one line), and `vant doctor`'s `brain-history` row (**233**) plus its remedy (**279**). The other three commands on the first-run path (`init`, `sync`, `health`) had none.
+- **The sync advice is one fact per line now** (what is missing, where to put it, what to run next), same words and same commands: `vant init --repo you/your-brain`, `GITHUB_REPO=owner/repo` in `config.ini`, `GITHUB_TOKEN=<pat>` in `.env` (chmod 600), the shell export, `vant init` writing the `.env` skeleton, and `Then run "vant sync"`. Longest line 69 columns.
+- **`vant doctor` wraps its printer, not its data.** `wrapText()` breaks a row's detail and remedy at 78 columns with a hanging indent, and the same helper covers the mycelium/sidecar lines and the legend at the bottom. `report.rows` still carries one string per field, so every pin that reads the report is untouched. Three bare URLs stay over 78: a URL is one unbreakable token, and the terminal wraps it without losing a character.
+- **Pins:** `tests/wave-v18-fresh-user.test.js` **F8** is the gate - a new line over 200 characters on `init`, `start`, `start --sync`, `sync`, `doctor` or `health` fails the suite, with a `WIDTH_ALLOW` list for anything that must stay long (empty today; a URL row is the shape it is for). **F9** pins the two messages this round changed at 80 columns. Both fail against the pre-fix tree (7 passed, 2 failed) and pass after it (9 passed).
+- **Why `start` keeps exit 0** on an unconfigured sync: the advice is a posture note and nothing later in `start` fails; `start --sync` and `vant sync` still exit 1 with the missing-half refusal. Round 463's shape, unchanged here.
+
 ### Round 467: the operator grant init persists is read by sandbox health and gate advisory (#977)
 
 - **Measured on a fresh `vant init` install.** `vant init` reported `✓ operator grant persisted` in `models/private/vant/config.json` and `vant doctor --security` read it, but `vant start` health and every CLI command still said `ALLOW-BY-DEFAULT — nothing configured, no durable grants` because `capabilityPosture()` and the untouched-sandbox gate advisory read only the in-memory default stub.

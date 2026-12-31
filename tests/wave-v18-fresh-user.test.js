@@ -102,6 +102,9 @@ steps.write = run(['remember', 'first-note', 'hello from a new user']);
 steps.recall = run(['remember', 'first-note']);
 steps.health = run(['health']);
 steps.restart = run(['start']);
+steps.startSync = run(['start', '--sync']);
+steps.sync = run(['sync']);
+steps.doctor = run(['doctor']);
 
 check('F1 init in a fresh folder succeeds and points later setup at vant setup', () => {
     const r = steps.init;
@@ -181,6 +184,66 @@ check('F7 health and a second start succeed after the encrypted audit append', (
     const s = steps.restart;
     assert.strictEqual(s.code, 0, 'second start exit ' + s.code + ': ' + tail(s));
     assert.ok(/Ready!/.test(s.stdout), 'second start did not reach Ready');
+});
+
+// ---------------------------------------------------------------- width pins
+// A message a newcomer reads is prose in an 80-column terminal. F8 is the gate:
+// a NEW line over 200 characters on the first-run commands fails the suite, so
+// the next 375-character paragraph cannot land unnoticed. F9 pins the two
+// messages this round rewrapped (the sync advice and the doctor rows) at 80
+// columns, allowing only a bare URL, which has no break point.
+const WIDTH_ALLOW = [
+    { re: /^ {14}https:\/\/\S+$/, why: 'a URL is one unbreakable token; the terminal wraps it and nothing is lost' }
+];
+
+// Built from a string, not written as a literal: the control character a
+// sanitiser has to match is exactly what no-control-regex forbids in a literal.
+const ANSI_RE = new RegExp('\\x1b\\[[0-9;]*m', 'g');
+function stripAnsi(text) {
+    return String(text || '').replace(ANSI_RE, '');
+}
+
+function overWidth(text, max) {
+    const out = [];
+    for (const line of stripAnsi(text).split('\n')) {
+        if (line.length <= max) continue;
+        if (WIDTH_ALLOW.some((a) => a.re.test(line))) continue;
+        out.push(line);
+    }
+    return out;
+}
+
+check('F8 no first-run message exceeds 200 characters on one line', () => {
+    const commands = {
+        init: steps.init,
+        start: steps.start,
+        'start --sync': steps.startSync,
+        sync: steps.sync,
+        doctor: steps.doctor,
+        health: steps.health
+    };
+    const long = [];
+    for (const [name, r] of Object.entries(commands)) {
+        for (const line of overWidth(r.out, 200)) {
+            long.push(name + ': ' + line.length + ' chars: ' + line.slice(0, 80) + '...');
+        }
+    }
+    assert.deepStrictEqual(long, [],
+        'a message over 200 characters needs wrapping (or a WIDTH_ALLOW row with a reason):\n' + long.join('\n'));
+});
+
+check('F9 the sync advice and the doctor rows fit an 80-column terminal', () => {
+    const advice = stripAnsi(steps.start.out).split('\n')
+        .filter((l) => /^\[Start\] Remote sync|^ {8}/.test(l) && /sync|GITHUB_|vant init|token/i.test(l));
+    assert.ok(advice.length >= 4, 'the sync advice is not multi-line: ' + JSON.stringify(advice));
+    for (const line of advice) {
+        assert.ok(line.length <= 78, 'sync advice line is ' + line.length + ' columns: ' + line);
+    }
+    const rows = stripAnsi(steps.doctor.out).split('\n').filter((l) => /^ {2}[\u2713!\u2717?] |^ {6}remedy: |^ {6}\S/.test(l));
+    assert.ok(rows.length > 0, 'doctor printed no rows to grade');
+    for (const line of overWidth(rows.join('\n'), 78)) {
+        assert.fail('doctor row is ' + line.length + ' columns: ' + line);
+    }
 });
 
 console.log(`\n=== T1232-VANT-173X3 fresh-user pins: ${passed} passed, ${failed} failed ===\n`);
