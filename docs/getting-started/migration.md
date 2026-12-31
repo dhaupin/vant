@@ -83,6 +83,70 @@ vant health             # no legacy warning
 
 MCP clients can ask the same question with the `brain_migration_status` tool, listed in [MCP Tools](/vant/reference/mcp-tools). The new layout itself, stack reads, and dual-mode reads are documented in [The Brain](/vant/memory/brain) and [Multi-brain](/vant/multi-agent/brains).
 
+## Upgrading from a published release (0.8.4 and earlier)
+
+Releases before the axolotl line keep the brain **inside the package**, not in `./models`:
+
+```text
+node_modules/vant/models/public/*.md        the shipped corpus, flat
+node_modules/vant/models/v0.5.0/            YOUR brain, by category
+  identity.yaml  learnings/  memories/  decisions/  todos/
+```
+
+Nothing outside the package is read, so an in-place upgrade (`npm i -g vant-os`, or a fresh
+install over the old one) starts a **new, empty brain**. The old one is still on disk, but only
+until `npm prune` or a clean reinstall removes the package that holds it.
+
+Copy it out **before** the old package goes away:
+
+```bash
+cd "$(npm root -g)"                 # or your project's node_modules
+cp -a vant/models ./models          # 0.8.4 ships as "vant"; 0.8.5+ ship as "vant-os"
+npm i vant-os@latest                # or -g
+vant migrate --status               # should report the legacy import pending
+vant migrate --apply                # or let `vant start` run it
+```
+
+What the import does with that tree:
+
+| Content | Result |
+|---|---|
+| flat `models/public/*.md` (the corpus) | imported into `models/public/<brain>/` |
+| flat `models/private/*.md` | imported into `models/private/<brain>/` |
+| `models/v<version>/` (identity.yaml, category dirs) | **left where it is, not imported** |
+| `models/latent/`, `models/backup/` | left where they are |
+
+The layout import only knows the flat shape, so the `models/v<version>/` tree stays on disk and
+is **not visible through the brain**  -  `vant onboard read learnings/notes` answers "File not
+found". Both surfaces name it so you are not left guessing:
+
+```text
+  ⚠  OLD BRAIN DIRECTORIES THE IMPORT CANNOT READ:
+     - models/v0.5.0 (5 files)
+```
+
+Copy what you need into `models/private/<brain>/` by hand (any `.md` there is read as brain
+content), then remove the directory. `vant start` prints the same list under its migration
+banner.
+
+If `vant migrate --apply` refuses with `STORAGE_BRAIN_PLAINTEXT_MIGRATION_REQUIRED`, the brain
+holds files written before encryption was on. Seal them first, then retry:
+
+```bash
+vant init --encrypt-existing        # calls brain.migrateAtRest() on the tree
+vant migrate --apply
+```
+
+An in-place reinstall over an already-current install is safe: the brain lives in `./models`,
+outside the package, and every file survives byte for byte.
+
+## Going back to an older release
+
+`docs/operations/downgrade` covers the layout gate a newer tree triggers. Releases before the
+layout system (0.8.4 and earlier) carry no gate: measured on 0.8.4 against a current tree, the
+old binary exits 0, prints `Ready!`, reads only its own package's `models/`, and changes
+nothing. Your brain is untouched but invisible  -  that release has no idea `./models` exists.
+
 ## Docker installs
 
 Pull the new image and start it as usual. The default container command is `node bin/vant.js all`, which does not run the layout migration. On a mounted `models/` volume from an older release, run the migration once inside the container:

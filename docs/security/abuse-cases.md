@@ -30,7 +30,7 @@ The surface registry and the module each surface names live in `scripts/abuse-ca
 
 ### mcp-door
 
-Surface: `lib/mcp.js` - the JSON-RPC tool door, its guest policy and the security chain every call passes.
+Surface: `lib/mcp.js` - the HTTP JSON tool door (not MCP JSON-RPC), its guest policy and the security chain every call passes.
 
 | STRIDE | Abuse case | Evidence |
 |---|---|---|

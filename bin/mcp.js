@@ -63,9 +63,20 @@ Usage:
 
 Options:
   -h, --help     Show this help
-  -s, --stdio    Read one JSON or YAML request from stdin (one-shot) or speak MCP stdio (initialize, tools/list, tools/call)
-  -S, --server   Run as HTTP server (default)
+  -s, --stdio    Speak MCP JSON-RPC 2.0 on stdio (initialize, tools/list,
+                 tools/call; stays open until stdin closes), or read one legacy
+                 JSON or YAML request and exit
+  -S, --server   Run the HTTP JSON tool door (default)
   -p, --port     Port for server mode (default: 3457)
+
+HTTP protocol (default server mode):
+  This is the Vant HTTP JSON tool door, NOT MCP JSON-RPC over HTTP.
+  POST /mcp and GET /mcp are not endpoints: both return HTTP 404 with
+  {"error":"not found","endpoints":["GET /mcp/tools","POST /mcp/exec","GET /mcp/events","GET /health"]}.
+  A client must call one of the endpoints below; POST /mcp/exec executes one
+  tool with {"tool":"<name>","args":{...}} or {"method":"<name>","params":{...}}
+  (method is the tool name, not a JSON-RPC method such as tools/call).
+  MCP JSON-RPC is only on the stdio transport (--stdio).
 
 Stdio protocol:
   -s/--stdio accepts either:
@@ -110,8 +121,8 @@ Authentication:
 Endpoints (server mode):
   GET  /mcp/tools   List the exposed tools with input schemas
   GET  /tools       Legacy alias; returns the tool array directly
-  POST /mcp/exec    Execute one tool ({tool, args} or {method, params})
-  GET  /mcp/events  Server-sent events stream (alias: /events)
+  POST /mcp/exec    Execute one tool ({tool, args} or {method, params}; method = tool name)
+  GET  /mcp/events  Server-sent events (SSE) stream (alias: GET /events)
   GET  /health      Liveness check
 
 Related:

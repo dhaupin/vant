@@ -14,7 +14,7 @@ Run Vant in containers. The image's default command is `node bin/vant.js all`, w
 | Port | Service | Where |
 |------|---------|-------|
 | 3456 | REST server and `/health` | `lib/server.js`, `VANT_SERVER_PORT` |
-| 3457 | MCP JSON-RPC over HTTP | `lib/mcp.js`, `VANT_MCP_PORT` |
+| 3457 | MCP HTTP JSON tool door (`GET /mcp/tools`, `POST /mcp/exec`); `GET /mcp` and `POST /mcp` return 404; MCP JSON-RPC is only on `--stdio` | `lib/mcp.js`, `VANT_MCP_PORT` |
 | 3467 | Webhook receiver when enabled | `lib/webhooks.js`, `VANT_WEBHOOK_PORT` |
 | 3468 | Metrics/health HTTP when started | `lib/health.js`, `VANT_HEALTH_PORT` |
 
