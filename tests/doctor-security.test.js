@@ -493,6 +493,58 @@ pin('D11 known-gaps resolves from the PACKAGE root, not the operator cwd', () =>
     } finally { fsx.rmSync(dir, { recursive: true, force: true }); }
 });
 
+pin('D12 remedies, footer and doctor help point at working public URLs, not unshipped repo docs paths', () => {
+    const fsx = require('fs');
+    const src = fsx.readFileSync(path.join(ROOT, 'lib', 'doctor-security.js'), 'utf8');
+    const unshippedLocal = [...src.matchAll(/(?<!blob\/axolotl\/)docs\/[A-Za-z0-9_./-]+\.md/g)]
+        .map((m) => m[0])
+        .filter((p) => p !== 'docs/security/known-gaps.md');
+    assert.deepStrictEqual(unshippedLocal, [],
+        'doctor remedies still name repo docs paths npm does not ship: ' + unshippedLocal.join(', '));
+    const urls = [...src.matchAll(/https:\/\/github\.com\/dhaupin\/vant\/blob\/axolotl\/(docs\/[A-Za-z0-9_./-]+\.md)/g)]
+        .map((m) => m[1]);
+    assert.ok(urls.length >= 5, 'doctor has no public docs URLs: ' + JSON.stringify(urls));
+    for (const rel of urls) {
+        assert.ok(fsx.existsSync(path.join(ROOT, rel)), 'doctor URL points at a missing doc: ' + rel);
+    }
+
+    const facts = healthyFacts();
+    facts.uncapped = { 'rest.headers': {} };
+    facts.brainEncryption = { enabled: false };
+    facts.brainHistory = { configured: false };
+    facts.strict = { auditHead: 'bogus', gate: '0', memory: 'bogus', modelGateway: '0' };
+    const result = doctor.evaluate(facts);
+    const rows = Array.isArray(result) ? result : result.rows;
+    const expected = {
+        'uncapped-surfaces': 'https://github.com/dhaupin/vant/blob/axolotl/docs/operations/limits.md',
+        'brain-at-rest': 'https://github.com/dhaupin/vant/blob/axolotl/docs/security/encryption.md',
+        'brain-history': 'https://github.com/dhaupin/vant/blob/axolotl/docs/security/brain-history.md',
+        'audit-head-strict': 'https://github.com/dhaupin/vant/blob/axolotl/docs/security/environment.md',
+        'model-gateway': 'https://github.com/dhaupin/vant/blob/axolotl/docs/security/model-output-law.md'
+    };
+    for (const [id, url] of Object.entries(expected)) {
+        const row = rows.find((r) => r.id === id);
+        assert.ok(row, 'missing row ' + id);
+        assert.ok(row.remedy.includes(url), id + ' remedy does not carry ' + url + ': ' + row.remedy);
+    }
+    for (const row of rows) {
+        const bad = [...row.remedy.matchAll(/(?<!blob\/axolotl\/)docs\/[A-Za-z0-9_./-]+\.md/g)]
+            .map((m) => m[0])
+            .filter((p) => p !== 'docs/security/known-gaps.md');
+        assert.deepStrictEqual(bad, [], row.id + ' remedy names unshipped local docs path: ' + bad.join(', '));
+    }
+
+    const doctorUrl = 'https://github.com/dhaupin/vant/blob/axolotl/docs/operations/doctor-security.md';
+    const footer = fsx.readFileSync(path.join(ROOT, 'bin', 'doctor.js'), 'utf8');
+    assert.ok(footer.includes('See ' + doctorUrl + ' for the list and the seams.'),
+        'bin/doctor.js footer is not the public doctor-security URL');
+    assert.ok(!/See docs\/operations\/doctor-security\.md/.test(footer),
+        'bin/doctor.js footer still names the unshipped local docs path');
+    const help = fsx.readFileSync(path.join(ROOT, 'bin', 'help.js'), 'utf8');
+    const helpDoctor = help.split('\n').find((l) => /Exit 0 = ok or warn/.test(l));
+    assert.ok(helpDoctor && helpDoctor.includes(doctorUrl), 'vant help doctor still points at an unshipped docs path');
+});
+
 console.log('\n=== doctor --security pins: ' + passed + ' passed, ' + failed + ' failed ===\n');
 if (failed) {
     console.log('Failures:');
