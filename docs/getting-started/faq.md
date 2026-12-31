@@ -24,7 +24,7 @@ Install from npm as `vant-os`. The package installs the `vant` command; the npm 
 npm install -g vant-os
 ```
 
-You can also pull the container image `dhaupin/vant:0.8.6` from Docker Hub or clone the repo for development. See [Install](/vant/getting-started/install) for every option.
+You can also pull the container image `dhaupin/vant:latest` (the current 0.8.6 build; see the [Docker tag table](/vant/integrations/docker#image-tags)) from Docker Hub, or clone the repo for development. See [Install](/vant/getting-started/install) for every option.
 
 ### Do I need GitHub?
 

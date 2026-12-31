@@ -151,7 +151,7 @@ docker run -d \
   -e TELEGRAM_BOT_TOKEN=xxx \
   -e GITHUB_TOKEN=xxx \
   -v vant-models:/app/models \
-  dhaupin/vant:0.8.6 \
+  dhaupin/vant:latest \
   node bin/bot.js
 ```
 

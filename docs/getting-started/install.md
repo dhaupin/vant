@@ -114,7 +114,7 @@ npm ci
 ### Quick Start
 ```bash
 # Pull the current release image (use :latest to follow main)
-docker pull dhaupin/vant:0.8.6
+docker pull dhaupin/vant:latest
 
 # Run the default all-mode image (MCP 3457 + REST 3456)
 # For sync, also mount config.ini with GITHUB_REPO set (see below).
@@ -122,7 +122,7 @@ docker run -d --name vant \
   -p 127.0.0.1:3456:3456 -p 127.0.0.1:3457:3457 \
   -e GITHUB_TOKEN=your_token \
   -v vant-models:/app/models \
-  dhaupin/vant:0.8.6
+  dhaupin/vant:latest
 ```
 
 `0.8.6` is built from the `v0.8.6` release tag. The Docker Hub repository is [dhaupin/vant](https://hub.docker.com/r/dhaupin/vant).
@@ -141,7 +141,7 @@ docker run -d --name vant \
   --env-file .env \
   -v $(pwd)/config.ini:/app/config.ini \
   -v $(pwd)/models:/app/models \
-  dhaupin/vant:0.8.6
+  dhaupin/vant:latest
 ```
 
 The `vant` CLI loads a regular non-symlink `.env` from the current directory when its mode is `0600` or `0400`, before each command except `vant init`; shell variables win. Docker's `--env-file` injects the file into the container. See [Setup](/vant/getting-started/setup#environment-variables) for the full loading rules and [Environment](/vant/security/environment) for the mode check.
@@ -166,7 +166,7 @@ volumes:
   vant-models:
 ```
 
-The repo compose file sets `build: .` and `image: dhaupin/vant:latest`, so `docker compose up` builds the current checkout and tags it `:latest`; pull or set `image: dhaupin/vant:0.8.6` to run the published release. For sync, create `config.ini` with `GITHUB_REPO=owner/repo` before starting; the repo compose file also includes an optional Telegram bot.
+The repo compose file sets `build: .` and `image: dhaupin/vant:latest`, so `docker compose up` builds the current checkout and tags it `:latest`; pull or set `image: dhaupin/vant:latest` to run the published release. For sync, create `config.ini` with `GITHUB_REPO=owner/repo` before starting; the repo compose file also includes an optional Telegram bot.
 
 ```bash
 # Start
@@ -319,10 +319,10 @@ nvm use 22
 ```bash
 # Clean up and retry
 docker system prune -a
-docker pull dhaupin/vant:0.8.6
+docker pull dhaupin/vant:latest
 
 # Check if container starts
-docker run --rm dhaupin/vant:0.8.6 node bin/vant.js health
+docker run --rm dhaupin/vant:latest node bin/vant.js health
 ```
 
 ---
