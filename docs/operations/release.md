@@ -114,6 +114,8 @@ node scripts/release-notes.js 0.8.6 --full      # the complete extraction
 
 The extractor collects the top-of-file run of undated `## [<package version>]` headings - the pass sections for this era. A DATED heading is a shipped release and ends the cut (this file carries four older `0.8.6` blocks), so an old release cannot ride into a new body. Prerelease versions such as `0.9.0-rc.1` are accepted as a version positional. The body is bounded to fit GitHub's 125,000-character cap while keeping every section heading; `--full` (or `--full-out=<file>`) preserves the whole thing. The workflow's `node scripts/release-notes.js "$BLOCK_VERSION" > "$RUNNER_TEMP/notes.md"` therefore yields a postable body. `CHANGELOG.md` also ships inside the npm tarball, and `lint:changelog` requires the top `## [<version>]` heading to match `package.json`.
 
+`lint:release-coverage` closes the other half: `node scripts/release-coverage.js` reads `v<last tag>..HEAD`, keeps the non-merge commits that touch a packaged tree, and fails when one carries a task key or a squash-merge PR number but no CHANGELOG entry. It runs in the `ci` job with the tags fetched. Changes that shipped earlier in the era without naming their PR or key in an entry are frozen by SHA in `scripts/release-coverage-baseline.json`; the list fails in both directions, so a new uncovered commit and an exemption that is no longer needed are both refusals. `--write` re-freezes it after review, `--json` reports, and an unresolvable range (a shallow clone) refuses with the fetch that fixes it rather than passing.
+
 ### 6. Tag the promoted `main` commit
 
 ```bash
