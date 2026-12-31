@@ -5,7 +5,6 @@ All notable changes to Vant will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.8.6] - product links everywhere and typed relay edge errors
-<<<<<<< HEAD
 ### Round 468: the cap cut a second file, and the restore left it behind (T1286-VANT-CAP2)
 
 - **The same cap, a second victim.** `#976` skipped a guest roster cut at 100000 bytes. The shipped large stone carries two files at that size: `vant/.guests.json` and `pairing-ride-pilot/.audit.json`. Restoring the second one left `vant health` FAIL (`audit trail unreadable`), `vant doctor` `? audit-chain [critical]` (`status=UNKNOWN`), `vant audit tamper-status` `recoverable: no`, and every later audit write in that brain refusing.
@@ -14,7 +13,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **`buffy/learnings.md` (100780 bytes) needs no change.** It lands intact because its declared size matches its content. An under-reported header cannot corrupt a restore either: the pre-existing check refuses a record whose content length differs from the declared size, so a wrong header produces a named refusal, never a silently short file.
 - Pins: `tests/restore-cut-json-guard.test.js` A1-A3 (A1 fails against the pre-fix `lib/transform.js`; A2/A3 are the narrowness controls), and `tests/guest-ledger-truncated-cap.test.js` G1 now asserts the generalised line.
 
-=======
 ### Round 448: the tamper door answered "clean" on a torn ledger (#974)
 
 ### Round 446: the census was red on a clean checkout, and the tag lane never ran it (T1281-VANT-VYW3K)
@@ -24,7 +22,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **The suite never touched a real stone.** S1-S5 graded the rules on fixtures, so the decoder/posture regression was invisible to the wall. S6/S6b now run the real scan in a child with `VANT_GATE_STRICT` deleted and assert `fresh 0 / stale 0 / known 7` plus the gate-key row; both fail when the posture line is removed (verified) and pass with it.
 - **The release lane now runs it too.** `release.yml`'s publish job runs `npm run lint:shipped-secrets` after `npm ci` and before `npm publish`, so a stone that changes between the last green PR and the tag cannot ship unnoticed.
 - **The runbook gained a plain-words blast-radius section** (167 words) above the scrub sequence: what the relay gate key protects, what a holder can and cannot do, whether it is live anywhere, and the same for the five agent private keys - the decision the owner makes before a midnight re-mint. The sequence itself is unchanged.
->>>>>>> origin/axolotl
 ### Round 467: the operator grant init persists is read by sandbox health and gate advisory (#977)
 
 - **Measured on a fresh `vant init` install.** `vant init` reported `✓ operator grant persisted` in `models/private/vant/config.json` and `vant doctor --security` read it, but `vant start` health and every CLI command still said `ALLOW-BY-DEFAULT — nothing configured, no durable grants` because `capabilityPosture()` and the untouched-sandbox gate advisory read only the in-memory default stub.
