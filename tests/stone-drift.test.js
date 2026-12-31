@@ -39,14 +39,21 @@ function run(args, env = {}) {
         cwd: ROOT,
         encoding: 'utf8',
         timeout: 120000,
-        env: Object.assign({}, process.env, { VANT_BRAIN: 'rb-stone-drift' }, env)
+        env: Object.assign({}, process.env, { VANT_BRAIN: 'rb-stone-drift', VANT_BRAIN_PASSWORD: 'pw' }, env)
     });
 }
 
+function wrapperOf() {
+    const verify = require('../lib/horcrux-verify');
+    const read = verify.readStone(OUT, { password: 'pw' });
+    assert.ok(read.ok, 'stone did not decode: ' + (read.error || ''));
+    return read.wrapper;
+}
+
 function patchStone(mutate) {
-    const wrapper = JSON.parse(fs.readFileSync(OUT, 'utf8'));
+    const wrapper = wrapperOf();
     mutate(wrapper);
-    fs.writeFileSync(OUT, JSON.stringify(wrapper, null, 2));
+    fs.writeFileSync(OUT, require('../lib/horcrux-verify').sealJsonStone(wrapper, 'pw'));
 }
 
 (async () => {
@@ -62,7 +69,7 @@ function patchStone(mutate) {
     await transform.toHorcrux(OUT, { password: 'pw', brains: ['rb-stone-drift'], trustedOutputPath: true });
 
     await test('D1 the wrapper records the state the stone describes', () => {
-        const wrapper = JSON.parse(fs.readFileSync(OUT, 'utf8'));
+        const wrapper = wrapperOf();
         assert.ok(wrapper.state, 'state present');
         assert.strictEqual(wrapper.state.commit, live.commit);
         assert.strictEqual(wrapper.state.version, live.version);

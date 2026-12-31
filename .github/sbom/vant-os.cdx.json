@@ -1,7 +1,7 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:b85cf7e5-cc56-5ed5-8769-767ef75f88b2",
+  "serialNumber": "urn:uuid:7ae0b450-9f78-5875-a2a1-bc21a37fc4b4",
   "version": 1,
   "metadata": {
     "tools": [
@@ -4445,10 +4445,10 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/ws@8.23.1",
+      "bom-ref": "pkg:npm/ws@8.23.4",
       "name": "ws",
-      "version": "8.23.1",
-      "purl": "pkg:npm/ws@8.23.1",
+      "version": "8.23.4",
+      "purl": "pkg:npm/ws@8.23.4",
       "scope": "excluded",
       "licenses": [
         {
@@ -5562,7 +5562,7 @@
         "pkg:npm/devtools-protocol@0.0.1724436",
         "pkg:npm/typed-query-selector@2.12.4",
         "pkg:npm/webdriver-bidi-protocol@1.0.2",
-        "pkg:npm/ws@8.23.1"
+        "pkg:npm/ws@8.23.4"
       ]
     },
     {
@@ -5675,7 +5675,7 @@
       ]
     },
     {
-      "ref": "pkg:npm/ws@8.23.1",
+      "ref": "pkg:npm/ws@8.23.4",
       "dependsOn": []
     },
     {
