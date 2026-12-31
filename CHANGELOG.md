@@ -5,6 +5,11 @@ All notable changes to Vant will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.8.6] - product links everywhere and typed relay edge errors
+### Round 467: the operator grant init persists is read by sandbox health and gate advisory (#977)
+
+- **Measured on a fresh `vant init` install.** `vant init` reported `✓ operator grant persisted` in `models/private/vant/config.json` and `vant doctor --security` read it, but `vant start` health and every CLI command still said `ALLOW-BY-DEFAULT — nothing configured, no durable grants` because `capabilityPosture()` and the untouched-sandbox gate advisory read only the in-memory default stub.
+- **The persisted grant is now read in both places.** `lib/sandbox.js` `capabilityPosture()` reports the `operator-grant` posture with the declared capabilities, `lib/health-report.js` and `lib/health-human.js` render `ENFORCING (configured) — allowed: read, write, spawn` sourced from `orgchart.operatorCapabilities`, and `lib/gate.js` skips the `Sandbox not configured` advisory when the persisted grant covers the capability. The sandbox default is unchanged; `lib/doctor-security.js` keeps its existing operator-grant message.
+
 ### Round 448: the tamper door answered "clean" on a torn ledger (fix/audit-tamper-detect) (#974)
 
 - **Measured on `axolotl` at `ae755f9b`, on a scratch brain.** Seed three audit rows, cut `.audit.json` to 300 of its 414 bytes mid-entry (the salvageable-tear shape), then run `vant audit tamper-status`: it printed `Audit tamper journal: clean (.audit-tamper.json, 0 tear(s) recorded)` and **exited 0**. The verb exists because three `lib/doctor-security.js` remedies name it, so the one surface an operator reaches for after a torn trail said the trail was fine.
@@ -13,7 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **The pin was masking it.** `tests/audit-tamper-status.test.js` S3 called `audit.getLedger()` before the CLI to prove the fixture tore, which is exactly the pre-read the door was missing: it graded the reader and left the door free to answer clean. S3 no longer pre-reads, and asserts no journal exists before the run. Pre-fix bin: S3/S4/S5 fail with `a torn trail must exit 1, got 0 (Audit tamper journal: clean ...)`. Post-fix: 10/10.
 - **Docs now say what to do next.** `docs/reference/cli.md` and `docs/reference/mcp-tools.md` described what happens (exit codes) and not what an operator does with exit 1: keep the `.corrupt-<stamp>` evidence copy, `--ack` once you have seen it, and let the next `vant audit` append rewrite a valid file (`recoverLedger()` refuses a salvageable tear by design; `force: true` is the override).
 
-### Round 464: a restored roster cut at the gather cap broke the first guest command (T1285-VANT-GST1)
+### Round 466: a restored roster cut at the gather cap broke the first guest command (T1285-VANT-GST1) (#976)
 
 - **Reproduced from a packed tarball in an empty folder.** `npm i` the tgz, `vant horcrux restore <stone> axolotl-os-2026`, then the command the docs name first - `vant guest issue --name dashboard`: `guests ledger at .../.guests.json is corrupt (invalid JSON); original bytes kept at ... - refusing to replace it with an empty roster (run "vant guest repair --yes" ...)`, exit 1, on a roster the user never wrote.
 - **Cause, measured: a capture cap, not encryption and not a shape change.** The landed file is exactly 100000 bytes and parses to `Expected double-quoted property name in JSON at position 100000` - cut mid-token - and its bytes are plaintext `{"guests": [`, with no `vant-enc:` seal. `lib/transform.js` caps a gathered body at 100000 bytes and still ships the file, so the stone carries a truncated roster; the same cap applies to any file of that size in any stone minted this way.
