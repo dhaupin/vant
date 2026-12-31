@@ -13,7 +13,8 @@
  * Pins:
  *   S1  a clean journal reads clean and exits 0 (CONTROL: no false alarm)
  *   S2  the same answer in --json is parseable on stdout alone
- *   S3  a torn trail exits 1 and names the tear plus the acknowledge command
+ *   S3  a torn trail exits 1 and names the tear plus the acknowledge command -
+ *       with NO prior ledger read, so the command's own read is what detects it
  *   S4  --json carries tampered:true with the record's facts, still exit 1
  *   S5  --ack exits 0, records the acknowledgement, and the read goes back to
  *       clean while the tear stays counted (the evidence is not erased)
@@ -123,8 +124,10 @@ async function main() {
     await test('S3 a torn trail exits 1 and names the acknowledge command', () => {
         resetBrain();
         fs.writeFileSync(ledgerPath(), tornLedger());
-        const led = audit.getLedger();
-        assert(led.entries.length === 2, 'fixture did not tear: ' + led.entries.length + ' rows');
+        // No pre-read: the CLI itself must DETECT the tear. The salvage and the
+        // journal write live in getLedger(), so a pin that reads the ledger first
+        // proved the reader and left the door answering "clean" (exit 0).
+        assert(!fs.existsSync(journalPath()), 'the fixture already carries a journal, so this grades nothing');
 
         const r = auditCli(['tamper-status']);
         assert(r.code === 1, 'a torn trail must exit 1, got ' + r.code + ' (' + (r.out + r.err).trim() + ')');
