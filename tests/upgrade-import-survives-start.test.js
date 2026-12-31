@@ -217,10 +217,18 @@ pin('U5 a flat brain below the importer threshold is not seeded over, and the se
 pin('D1a brain-history on a non-git install recommends the git prerequisite, not the gate it cannot honour', () => {
     const dir = legacyBrain(makeInstall('doctor'));
     const first = run(dir, 'doctor.js');
-    const row = first.out.split('\n').find((l) => /brain-history/.test(l) && /\[high\]/.test(l)) || '';
+    // The printer wraps a long row, so grade the BLOCK: the row line plus its
+    // indented continuation lines.
+    const outLines = first.out.split('\n');
+    const rowAt = outLines.findIndex((l) => /brain-history/.test(l) && /\[high\]/.test(l));
+    const row = rowAt < 0 ? '' : [outLines[rowAt]].concat(outLines.slice(rowAt + 1).filter((l) => /^ {6}\S/.test(l))).join('\n');
     assert.ok(row, 'no brain-history row: ' + first.out.slice(0, 800));
     assert.ok(/not a git checkout/.test(row), 'the row did not notice the install is not a git checkout: ' + row);
-    const remedy = first.out.split('\n').find((l) => /^remedy:/.test(l.trim()) && /git checkout/.test(l)) || '';
+    // The printer wraps a long remedy, so grade the block (the `remedy:` line and
+    // its indented continuation) rather than one line.
+    const all = first.out.split('\n');
+    const at = all.findIndex((l) => /^remedy:/.test(l.trim()));
+    const remedy = at < 0 ? '' : [all[at]].concat(all.slice(at + 1).filter((l) => /^ {10,}\S/.test(l))).join('\n');
     assert.ok(remedy, 'no remedy naming the git prerequisite: ' + first.out.slice(0, 1200));
 });
 

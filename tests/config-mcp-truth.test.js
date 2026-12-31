@@ -212,7 +212,11 @@ pin('S4 the real `vant start` prints the token-only advice when only the token i
             { cwd: dir, timeout: 180000, encoding: 'utf8',
               env: { ...process.env, VANT_BRAIN: SCRATCH, GITHUB_TOKEN: '', VANT_GITHUB_TOKEN: '' } });
         const out = String(r.stdout || '') + String(r.stderr || '');
-        const advice = out.split('\n').filter((l) => /Remote sync is not configured/.test(l)).pop() || '';
+        // The advice is one fact per line, so grade the BLOCK: the header plus
+        // the indented continuation lines that carry its facts.
+        const lines = out.split('\n');
+        const at = lines.map((l, i) => (/Remote sync is not configured/.test(l) ? i : -1)).filter((i) => i >= 0).pop();
+        const advice = at === undefined ? '' : [lines[at]].concat(lines.slice(at + 1).filter((l) => /^ {8}\S/.test(l))).join('\n');
         assert.ok(advice, 'start printed no sync advice: ' + out.slice(-400));
         assert.ok(/GITHUB_TOKEN is not set/.test(advice), 'start does not name the missing token: ' + advice);
         assert.ok(!/GITHUB_REPO is not set/.test(advice),

@@ -196,8 +196,11 @@ const WIDTH_ALLOW = [
     { re: /^ {14}https:\/\/\S+$/, why: 'a URL is one unbreakable token; the terminal wraps it and nothing is lost' }
 ];
 
+// Built from a string, not written as a literal: the control character a
+// sanitiser has to match is exactly what no-control-regex forbids in a literal.
+const ANSI_RE = new RegExp('\\x1b\\[[0-9;]*m', 'g');
 function stripAnsi(text) {
-    return String(text || '').replace(/\x1b\[[0-9;]*m/g, '');
+    return String(text || '').replace(ANSI_RE, '');
 }
 
 function overWidth(text, max) {
