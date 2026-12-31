@@ -396,6 +396,18 @@ jobs:
             npm run lint:release-coverage
           fi
 
+      - name: first-run gate (a stranger's first commands on the packed artifact)
+        # ~6s: packs THIS tree, installs the tarball in an empty directory
+        # outside the checkout, and grades what a newcomer's first run prints and
+        # leaves behind: boot must refuse the shipped stone by name (never adopt
+        # it), the install's brain count must equal what `vant brain list`
+        # reports, no models/public may appear, models/ stays under 8 files,
+        # GET /health answers 200, onboard refuses an empty brain, and the stone
+        # is still intact. release.yml runs the same step before a tag, because a
+        # tag cannot re-grade a first run afterwards. The deliberate restore is a
+        # separate step (`--only fresh-install-restore`), minutes on a loaded box.
+        run: ./scripts/release-rehearsal.sh --only fresh-install
+
       - name: prestruct pins gate (family floor ^1.3.0 + vendored islands.js freshness, vant#328)
         run: npm run lint:prestruct
 

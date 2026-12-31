@@ -205,6 +205,11 @@ jobs:
           echo "version=$V" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "dist-tag=$DIST_TAG" >> "$GITHUB_OUTPUT"
+      - name: first-run gate (before a tag - a first run cannot be re-graded after one)
+        # The same gate the `ci` job runs on every pull request. Here it guards
+        # the one irreversible step: a tag pins bytes nobody can re-run a
+        # newcomer's first run against. ~6s, read-only.
+        run: ./scripts/release-rehearsal.sh --only fresh-install
       - id: served
         name: already-served check (+ the bootstrap gate OIDC cannot pass)
         # Two different absences look identical to `npm publish` and only one
