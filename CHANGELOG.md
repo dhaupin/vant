@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.8.6] - product links everywhere and typed relay edge errors
 
+### Round 462: the token half of the sync advice named a command that cannot set a secret (vant#902)
+
+- **The surviving half of the T1051 defect.** The reported line (`[Start] sync: Config not set. Run "vant setup" first.`) is gone from the tip, but the token half still said "`vant setup` writes it in a terminal". It cannot: the command table calls `setup` an "Interactive config wizard (config.ini; no secrets)", its own output says "Set GITHUB_TOKEN as env var, NOT in config.ini", and with no TTY it exits 2 and writes nothing. A first-runner was sent to a wizard that cannot do the thing it was named for.
+- **The advice names the mechanism now**: `.env` (chmod 600) or the shell export, plus the one true fact about a command - `vant init` writes the `.env` skeleton, and no command stores a token for you.
+- **Exit codes were already right and are unchanged**: `vant start` exits 0 with an advice line (not a failure), and `vant start --sync` on an unconfigured install exits 1 with `[Start] Sync: FAILED`. Measured on a packed tarball in an empty folder, before and after.
+- Pins: `tests/sync-readiness.test.js` R5 (red before the fix - it reads the command table and refuses an advice that names a command that cannot set a secret) and `tests/wave-v18-fresh-user.test.js` F4 (its `/vant setup/` assertion was the pin asserting the defect; it now grades the mechanism).
+
 ### Round 446: a taken port is a refusal, an environment-shaped pin, and the exception census (T1284-VANT-X80ZQ) (#952)
 
 - **`vant headless` answered a busy port with a lie.** `startFull` caught the MCP bind error in a `catch` that only logged under `--debug`, so a pod whose door never bound printed `✓ Headless pod up`, listed `Ports: {}`, and kept running with no door - exit 0, forever. Measured with a real socket holding the port: `vant headless --port <busy> --api-port <free>` exited 0 and printed the success banner. `vant mcp` did exit 1, but with the raw Node error (`listen EADDRINUSE: address already in use 127.0.0.1:3457`), which names neither the knob that moves the port nor one way to find the holder. Both faces now refuse through one builder, `lib/port-guard.js`: nothing is killed and no port is moved, the run exits 1 with `[PORT_IN_USE 409]` naming the port, the knob (`VANT_MCP_PORT` for the door, `VANT_SERVER_PORT` for the REST listener) and `vant network port <n>`. `PORT_IN_USE` is a `CODES` entry mapped to 409 with its own door sentence (a literal would answer the status-class sentence and lose the guidance).

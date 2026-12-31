@@ -12,7 +12,8 @@
  *       next steps, not `Version: unknown` / `Status: unknown`.
  *   F3  `vant onboard files` on a fresh tree names the seed step.
  *   F4  `vant start` seeds the starter brain, says files are sealed at rest,
- *       and points sync setup at `vant setup`.
+ *       and points the token half at .env (never at `vant setup`, which sets no
+ *       secret).
  *   F5  bare `vant onboard` after start shows CURRENT + 4 files; `onboard
  *       read identity.md` prints one heading and the decrypted content.
  *   F6  `vant remember <key> <value>` then `vant remember <key>` round-trips
@@ -143,7 +144,8 @@ check('F4 start seeds the brain, reports sealed files, and points sync setup at 
     assert.ok(/vant onboard read identity\.md/.test(r.stdout), 'start did not name the read command');
     assert.ok(/Ready!/.test(r.stdout), 'start did not reach Ready');
     assert.ok(/Remote sync is not configured/.test(r.stdout), 'sync readiness line missing');
-    assert.ok(/vant setup/.test(r.stdout), 'sync advice does not point at vant setup');
+    assert.ok(/in \.env/.test(r.stdout), 'sync advice does not name the .env mechanism');
+    assert.ok(!/vant setup/.test(r.stdout), 'sync advice points at `vant setup`, which cannot set a secret');
     assert.ok(!/Run "vant init"/.test(r.stdout), 'sync advice still points at vant init');
 });
 
