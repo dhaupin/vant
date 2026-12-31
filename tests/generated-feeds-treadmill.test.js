@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * A generated feed must not need a restamp per branch (vant#933).
+ * A generated feed must not need a restamp per branch (vant#941).
  *
  * The measured problem: three committed feeds went stale on almost every pull
  * request, and a squash merge landed a tree one suite ahead of the branch that
@@ -122,7 +122,7 @@ function insertAboveSite() {
 }
 
 (async () => {
-    console.log('\n\u267b\ufe0f  GENERATED FEEDS: no restamp per branch (vant#933)\n');
+    console.log('\n\u267b\ufe0f  GENERATED FEEDS: no restamp per branch (vant#941)\n');
 
     // ------------------------------------------------- T1 a new suite ---
     await test('T1 a new suite leaves stats an ADVISORY, not a red gate', () => {

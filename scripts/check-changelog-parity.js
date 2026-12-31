@@ -10,7 +10,7 @@
  *     reader sees is always the parse of the changelog that shipped with it.
  *     The committed copy is therefore a convenience, not a contract: a stale
  *     one is REPORTED with the one command that refreshes it and does not
- *     fail the gate (vant#933 - demanding byte-parity made every branch that
+ *     fail the gate (vant#941 - demanding byte-parity made every branch that
  *     writes a changelog bullet restamp a generated file, and a squash merge
  *     then landed a tree whose copy was stale again). `--strict` restores the
  *     byte-equality refusal for a release lane.

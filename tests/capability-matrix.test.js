@@ -66,7 +66,7 @@ const rows = committed.split('\n').filter((line) =>
  * must still be in that file, and it must still name the capability. The row
  * carries NO line number on purpose: an insertion above a site moved the
  * number, so every lib/ or bin/ edit restamped this file and a squash merge
- * then landed a tree whose numbers had shifted again (vant#933). The text is
+ * then landed a tree whose numbers had shifted again (vant#941). The text is
  * the identity, which is what the check actually grades.
  * @returns {{ok: boolean, why?: string}}
  */

@@ -40,7 +40,7 @@ const pkg = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8'))
 // tree they ship with. Demanding the committed copy match byte-for-byte made
 // every branch that adds a bin, tool, doc page or suite restamp a generated
 // file - and a squash merge then landed a tree one suite ahead of the branch
-// that computed it, so the tip went red after the merge (vant#933, four
+// that computed it, so the tip went red after the merge (vant#941, four
 // rounds in a row). The gate now refuses a feed it cannot read, a feed whose
 // shape is wrong, and a feed whose `version` disagrees with package.json
 // (release truth), and REPORTS a stale count with the one command that fixes

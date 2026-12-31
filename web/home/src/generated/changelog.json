@@ -10,7 +10,7 @@
       "title": "product links everywhere and typed relay edge errors",
       "sections": [
         {
-          "name": "Round 433: the generated feeds stop needing a restamp per branch (vant#933)",
+          "name": "Round 433: the generated feeds stop needing a restamp per branch (vant#941)",
           "items": [
             "Measured the treadmill: a committed `stats.json` that must equal the tree means every pull request that adds a bin, tool, module, doc page or suite restamps a generated file, and a squash merge then lands a tree one suite ahead of the branch that computed it, so the tip goes red on `ci` and `sweep (1)` AFTER the merge. It cost four rounds in a row (T1278's log) and one redundant pull request today.",
             "`web/home/scripts/gen-stats.mjs --check` is a CONTRACT check now: a feed it cannot read, a feed of the wrong shape (missing key, non-numeric count, stray key) and a `version` that disagrees with `package.json` still fail; a stale COUNT prints the keys that moved plus the one command that refreshes them and exits 0. `--strict` restores exact equality for a lane that wants a frozen feed, and `build:home` regenerates the feed before it builds, so the numbers a reader sees are always computed from the tree that shipped.",

@@ -88,7 +88,7 @@ Every place the code asks a capability, in tree order. `site` is the
 trimmed source line and it IS the identity: a row resolves when that exact
 line is still in that file, so a renamed function or a dropped check is
 visible and an unrelated edit above it is not (a line number would move on
-every insertion and rot the moment it did - vant#933).
+every insertion and rot the moment it did - vant#941).
 
 | capability | mechanism | file | site |
 |---|---|---|---|

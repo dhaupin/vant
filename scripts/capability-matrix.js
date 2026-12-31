@@ -34,7 +34,7 @@
  *   ask and is not counted. Commented lines are skipped. The scan reads the
  *   tree, so a renamed function or a dropped check shows up here. A row's
  *   identity is its file plus its trimmed source line, NOT a line number:
- *   an insertion above a site must not restamp this file (vant#933), and the
+ *   an insertion above a site must not restamp this file (vant#941), and the
  *   check resolves each row by that text, which is the stronger property.
  */
 
@@ -441,7 +441,7 @@ function render(result) {
     lines.push('trimmed source line and it IS the identity: a row resolves when that exact');
     lines.push('line is still in that file, so a renamed function or a dropped check is');
     lines.push('visible and an unrelated edit above it is not (a line number would move on');
-    lines.push('every insertion and rot the moment it did - vant#933).');
+    lines.push('every insertion and rot the moment it did - vant#941).');
     lines.push('');
     lines.push('| capability | mechanism | file | site |');
     lines.push('|---|---|---|---|');

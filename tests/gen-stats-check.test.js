@@ -5,7 +5,7 @@
  * `web/home/scripts/gen-stats.mjs` bakes cli/mcp/lib/docs/tests counts into a
  * committed feed, and `npm run build:home` runs it BEFORE it builds - so the
  * numbers a reader sees are computed from the tree they ship with. The check
- * is a CONTRACT check, not an equality check (vant#933): a stale count is
+ * is a CONTRACT check, not an equality check (vant#941): a stale count is
  * REPORTED with the one command that refreshes it, a wrong shape or a wrong
  * `version` still fails, and `--strict` restores exact equality.
  *

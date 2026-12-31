@@ -9,7 +9,7 @@ nav_order: 140
 
 # Generated feeds
 
-Four committed feeds are generated from the tree. Each one is graded, and each one used to be restamped by hand. The cost was not the restamp: a squash merge lands a tree the branch did not compute against, so the feed was stale again the moment the pull request merged. The `axolotl` tip went red on `ci` and `sweep (1)` four rounds in a row that way (vant#933, and the round that hit it is recorded in `AGENTS.md`).
+Four committed feeds are generated from the tree. Each one is graded, and each one used to be restamped by hand. The cost was not the restamp: a squash merge lands a tree the branch did not compute against, so the feed was stale again the moment the pull request merged. The `axolotl` tip went red on `ci` and `sweep (1)` four rounds in a row that way (vant#941, and the round that hit it is recorded in `AGENTS.md`).
 
 The fix is per feed, and the question for each is the same: **is this file a copy of a fact the build can compute, or is it the fact?**
 
