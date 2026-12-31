@@ -198,7 +198,8 @@ const WIDTH_ALLOW = [
 
 // Built from a string, not written as a literal: the control character a
 // sanitiser has to match is exactly what no-control-regex forbids in a literal.
-const ANSI_RE = new RegExp('\\x1b\\[[0-9;]*m', 'g');
+const ESC = String.fromCharCode(27);
+const ANSI_RE = new RegExp(ESC + '\\[[0-9;]*m', 'g');
 function stripAnsi(text) {
     return String(text || '').replace(ANSI_RE, '');
 }
