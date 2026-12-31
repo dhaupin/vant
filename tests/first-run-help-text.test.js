@@ -291,5 +291,48 @@ test('F20 mcp --help names the installed .mcp.json path first, checkout second',
     assert(!mcpHelpNamesInstalledPathFirst('"args":["bin/mcp.js","--stdio"]'), 'negative control: the old checkout-only help must fail');
 });
 
+// F21: `vant qc` help and banner must match the documented first-user
+// self-check battery: all nine checks, the git-checkout skip for sync, and no
+// promise that a passing run proves the whole install works.
+const qcCopyNamesSelfCheck = (text) => {
+    const flat = text.replace(/\s+/g, ' ').toLowerCase();
+    const required = [
+        'first-user self-check battery',
+        'sync status',
+        'governance',
+        'forum',
+        'encrypt',
+        'horcrux',
+        'universe',
+        'escrow',
+        'config',
+        'skipped outside a git checkout',
+    ];
+    const forbidden = ['full first-user battery', '9 end-to-end', 'no failures = ready', 'no failures = the install works', 'end-to-end round-trips'];
+    return required.every((s) => flat.includes(s)) && forbidden.every((s) => !flat.includes(s));
+};
+
+test('F21 qc: help and banner match the nine-check self-check battery', () => {
+    const helpQc = runBin('help.js', ['qc']);
+    assert(helpQc.code === 0, `vant help qc exit ${helpQc.code}`);
+    assert(qcCopyNamesSelfCheck(helpQc.out), 'help qc copy omits a check, the skip, or keeps an old promise:\n' + helpQc.out);
+
+    const qcHelp = runBin('qc.js', ['--help']);
+    assert(qcHelp.code === 0, `vant qc --help exit ${qcHelp.code}`);
+    assert(qcCopyNamesSelfCheck(qcHelp.out), 'qc --help copy omits a check, the skip, or keeps an old promise:\n' + qcHelp.out);
+
+    const banner = runBin('vant.js', []);
+    assert(/vant qc\s+First-user self-check battery: 9 round-trips/.test(banner.out), 'banner qc row no longer names the self-check battery');
+    assert(!/no failures = ready/.test(banner.out), 'banner still promises ready on no failures');
+    assert(!/9 end-to-end round-trips/.test(banner.out), 'banner still says 9 end-to-end round-trips');
+
+    const qcSrc = fs.readFileSync(path.join(ROOT, 'bin', 'qc.js'), 'utf8');
+    assert(/Vant QC — first-user self-check battery/.test(qcSrc), 'runtime qc banner lost the self-check name');
+    assert(!/Vant QC — first-user battery/.test(qcSrc), 'runtime qc banner kept the old name');
+
+    const oldBanner = '  vant qc           First-user battery: 9 end-to-end round-trips, no failures = ready';
+    assert(!qcCopyNamesSelfCheck(oldBanner), 'negative control: the old banner must fail the checker');
+});
+
 console.log(`\n${results.passed} passed, ${results.failed} failed`);
 process.exitCode = results.failed ? 1 : 0;

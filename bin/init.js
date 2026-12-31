@@ -171,7 +171,7 @@ const CHEATSHEET = [
     '  2. WORK   vant load / teams   # do things; every write audited',
     '  3. SLEEP  vant sync --push "message"   # commit + push the brain',
     '',
-    '  Reality check: vant health, then vant qc (the first-user battery).',
+    '  Reality check: vant health, then vant qc (the first-user self-check battery).',
     '═══════════════════════════════════════════════',
 ];
 
