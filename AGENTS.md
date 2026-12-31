@@ -5098,3 +5098,14 @@ On `86a92551` the six sweep shards show `cancelled` because another PR merged to
 later and cancelled the concurrency group. `ci`, `crashtest (1..4)`, `ceiling`, `verify`, the web
 apps and the Pages builds were all `success` on that commit. Read a `cancelled` shard as
 supersession, and grade the gate you actually changed.
+
+## Discovery: 2026-12-31 - the changelog was merged with its markers, and a bodyless heading is the receipt
+
+`axolotl` shipped `CHANGELOG.md` with three unresolved conflict markers (`<<<<<<< HEAD`, `=======`, `>>>>>>> fix/generated-feeds-treadmill`) and two rounds numbered twice. `#940` resolved a conflict in the top of the file by keeping both sides in place and pushing with the markers still in it, so the release body's source opened with a conflict, `Round 432` (the `vant sync` round) lost its bullets to a heading with nothing under it, and the CI run on that commit was `cancelled` - which is how it reached the base ungated.
+
+The repair is a reconstruction, not a strip: rebuild the top from the last clean commit (`beb3ab212`), re-apply the merged lane's own sections with unique numbers in merge order (newest = highest), and drop an orphan heading only when the identities it named are already named in a neighbouring entry. Two pre-existing duplicate round numbers (431 twice, 432 again deeper) are prose labels, not keys - report them, do not renumber an era.
+
+Laws:
+- After resolving a conflict in a CONTENDED append point (`CHANGELOG.md`, `AGENTS.md`, `labs/TASKS.md`), grep the file for `<<<<<<<` before committing. `tests/release-sheet-truth.test.js` R7 grades it, but only if the lane's CI actually ran - a `cancelled` run gates nothing.
+- A `cancelled` CI run on a base commit is a merge that shipped ungated. Read the run list of the branch you are about to build on, not only your own PR's checks.
+- Keep BOTH sides of a prose conflict, then fix the numbering; never keep both HEADINGS of the same round, which is how one entry loses its body and another gets written twice.
