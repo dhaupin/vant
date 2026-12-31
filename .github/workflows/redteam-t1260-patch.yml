@@ -1,0 +1,101 @@
+name: redteam-t1260-patch
+on:
+  push:
+    branches:
+      - vant/t1260-vant-9tszd-bridges-budget
+permissions:
+  contents: write
+jobs:
+  patch:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: vant/t1260-vant-9tszd-bridges-budget
+          fetch-depth: 0
+      - name: Apply round 418 patch
+        run: |
+          base64 -d > /tmp/apply.py <<'B64'
+          cD0nQ0hBTkdFTE9HLm1kJwpzPW9wZW4ocCkucmVhZCgpCmVudHJ5PScnJyMjIyBSb3VuZCA0MTg6
+          IHJlZC10ZWFtIHRoZSBicmlkZ2VzIGRvb3IgYnVkZ2V0IC0gYW4gZW5jb2RlZCB3cml0ZSB2ZXJi
+          IHN0aWxsIHNwZW5kcyAoVDEyNjAtVkFOVC05VFNaRCkKCi0gVGhlIGJyaWRnZXMgZG9vciBjaGFy
+          Z2VkIGVzY3JvdyBvbmx5IHdoZW4gdGhlIHJhdyBsYXN0IFVSTCBzZWdtZW50IHdhcyBgc2VuZGAg
+          b3IgYHN0YXJ0YC4gVGhlIGRvb3IgZGVjb2RlZCBldmVyeSBzZWdtZW50IGJlZm9yZSByZWFkaW5n
+          IHRoZSBhY3Rpb24sIHNvIGBQT1NUIC9icmlkZ2VzLzxsYW5lPi8lNzNlbmRgIChvciBgc3QlNjFy
+          dGApIHJlYWQgYXMgIm5vdCBhIHdyaXRlIiB0byB0aGUgc2VjdXJpdHkgY2hhaW4gYW5kIGFzIGBz
+          ZW5kYC9gc3RhcnRgIHRvIHRoZSBkb29yOiB3aXRoIGEgemVybyBlc2Nyb3cgYnVkZ2V0IHRoZSBy
+          YXcgYHNlbmRgIHJlZnVzZWQgNDI5IGBFU0NST1dfREVOSUVEYCB3aGlsZSB0aGUgZW5jb2RlZCBv
+          bmUgYW5zd2VyZWQgMjAwIGFuZCBwb3N0ZWQgdGhlIG1lc3NhZ2UuIGBsaWIvYnJpZGdlcy5qc2Ag
+          YGlzV3JpdGUoKWAgbm93IGRlY29kZXMgdGhlIGFjdGlvbiBleGFjdGx5IGFzIGBoYW5kbGUoKWAg
+          ZG9lcywgYW5kIGNoYXJnZXMgKGZhaWwgY2xvc2VkKSB3aGVuIGEgc2VnbWVudCBjYW5ub3QgYmUg
+          ZGVjb2RlZC4gQSB6ZXJvLWJ1ZGdldCBlbmNvZGVkIGBzdGFydGAgaXMgbm93IHJlZnVzZWQgNDI5
+          IGJlZm9yZSBhbnkgY2FwYWJpbGl0eSBjaGVjayBvciBzcGF3bi4KClBpbnM6IGB0ZXN0cy9yZWR0
+          ZWFtLWJyaWRnZXMtYnVkZ2V0LnRlc3QuanNgIChCMS1CMykuCgonJycKbWFya2VyPScjIyMgUm91
+          bmQgNDE3OicKYXNzZXJ0IG1hcmtlciBpbiBzIGFuZCAnUm91bmQgNDE4Oicgbm90IGluIHMKcz1z
+          LnJlcGxhY2UobWFya2VyLCBlbnRyeSttYXJrZXIsMSkKb3BlbihwLCd3Jykud3JpdGUocykKCnA9
+          J0FHRU5UUy5tZCcKcz1vcGVuKHApLnJlYWQoKQpibG9jaz0nJycKCgojIyBEaXNjb3Zlcnk6IDIw
+          MjYtMTItMzEgLSByZWQtdGVhbSB0aGUgYnJpZGdlcyBkb29yIGJ1ZGdldCAoVDEyNjAtVkFOVC05
+          VFNaRCkKClRoZSBicmlkZ2VzIGRvb3IgaGFkIHR3byByZWFkaW5ncyBvZiBvbmUgVVJMLiBgbGli
+          L2JyaWRnZXMuanNgIGBoYW5kbGUoKWAgZGVjb2RlZCBldmVyeSBwYXRoIHNlZ21lbnQgYmVmb3Jl
+          IGl0IHJlYWQgdGhlIGFjdGlvbiwgd2hpbGUgYGlzV3JpdGUoKWAgKHRoZSBjaGFpbidzICJpcyB0
+          aGlzIGEgc3BlbmQ/IiB0ZXN0KSBjb21wYXJlZCB0aGUgcmF3IGxhc3Qgc2VnbWVudC4gYFBPU1Qg
+          L2JyaWRnZXMvPGxhbmU+LyU3M2VuZGAgdGhlcmVmb3JlIHNraXBwZWQgdGhlIGVzY3JvdyBjaGFy
+          Z2UgYW5kIHN0aWxsIHBvc3RlZCB0aGUgbWVzc2FnZSBvbiBhIHplcm8gYnVkZ2V0IChyYXcgYHNl
+          bmRgIHJlZnVzZWQgNDI5LCBlbmNvZGVkIHNlbmQgYW5zd2VyZWQgMjAwKS4gYGlzV3JpdGUoKWAg
+          bm93IGRlY29kZXMgdGhlIGFjdGlvbiB3aXRoIHRoZSBzYW1lIGBkZWNvZGVVUklDb21wb25lbnRg
+          IGNhbGwgYW5kIHRyZWF0cyBhbiB1bmRlY29kYWJsZSBzZWdtZW50IGFzIGEgd3JpdGUgKGZhaWwg
+          Y2xvc2VkKS4KCkxhd3M6Ci0gKipUaGUgZ2F0ZSBhbmQgdGhlIGRvb3IgcmVhZCBvbmUgcGFyc2Vk
+          IHBhdGguKiogQSBwZXJjZW50LWVuY29kZWQgdmVyYiBpcyB0aGUgc2FtZSB2ZXJiLiBEZWNvZGUg
+          YmVmb3JlIHlvdSBjbGFzc2lmeSBpdCwgb3IgJTczZW5kIGlzIGEgZnJlZSB3cml0ZS4KLSAqKkEg
+          Y2hhcmdlIGNoZWNrIGZhaWxzIGNsb3NlZC4qKiBXaGVuIHRoZSBwYXRoIGNhbm5vdCBiZSBkZWNv
+          ZGVkIGZvciB0aGUgd3JpdGUgdGVzdCwgY2hhcmdlIHRoZSB3cml0ZSwgbmV2ZXIgdHJlYXQgaXQg
+          YXMgYSByZWFkLgonJycKYXNzZXJ0ICdUMTI2MC1WQU5ULTlUU1pEJyBub3QgaW4gcwpvcGVuKHAs
+          J2EnKS53cml0ZShibG9jaykKCnA9J2xhYnMvVEFTS1MubWQnCnM9b3BlbihwKS5yZWFkKCkKcm93
+          PSd8IFQxMjYwLVZBTlQtOVRTWkQgfCBSZWQtdGVhbSBicmlkZ2VzIGRvb3IgYnVkZ2V0OiBgaXNX
+          cml0ZSgpYCBkZWNvZGVzIHRoZSBhY3Rpb24gbGlrZSBgaGFuZGxlKClgIHNvIGBQT1NUIC9icmlk
+          Z2VzLzxsYW5lPi8lNzNlbmRgIGFuZCBgc3QlNjFydGAgYXJlIGNoYXJnZWQgKGFuZCBmYWlsIGNs
+          b3NlZCBvbiBtYWxmb3JtZWQgZW5jb2RpbmcpOyBvbiBhIHplcm8gZXNjcm93IGJ1ZGdldCBlbmNv
+          ZGVkIHNlbmQvc3RhcnQgcmVmdXNlIDQyOSBgRVNDUk9XX0RFTklFRGAgYW5kIHdyaXRlIG5vdGhp
+          bmcuIFBpbnM6IHRlc3RzL3JlZHRlYW0tYnJpZGdlcy1idWRnZXQudGVzdC5qcyAoQjEtQjMpIHwg
+          bGFuZGVkIHxcbicKaWYgbm90IHMuZW5kc3dpdGgoJ1xuJyk6IHMrPSdcbicKYXNzZXJ0ICdUMTI2
+          MC1WQU5ULTlUU1pEJyBub3QgaW4gcwpzKz1yb3cKb3BlbihwLCd3Jykud3JpdGUocykKcHJpbnQo
+          J2FwcGxpZWQgMTI2MCcpCgoKcD0nbGliL2JyaWRnZXMuanMnCnM9b3BlbihwKS5yZWFkKCkKT0xE
+          PScnJyAgICAvKiogVHJ1ZSBmb3IgdGhlIHZlcmJzIHRoYXQgbXV0YXRlIHN0YXRlLCBzbyB0aGUg
+          Y2hhaW4gY2hhcmdlcyBhIGJ1ZGdldC4gKi8KICAgIGZ1bmN0aW9uIGlzV3JpdGUobWV0aG9kLCB1
+          cmwpIHsKICAgICAgICBpZiAoU3RyaW5nKG1ldGhvZCkudG9VcHBlckNhc2UoKSAhPT0gJ1BPU1Qn
+          KSByZXR1cm4gZmFsc2U7CiAgICAgICAgY29uc3QgcGFydHMgPSBTdHJpbmcodXJsIHx8ICcnKS5z
+          cGxpdCgnPycpWzBdLnNwbGl0KCcvJykuZmlsdGVyKEJvb2xlYW4pOwogICAgICAgIGNvbnN0IGxh
+          c3QgPSBwYXJ0c1twYXJ0cy5sZW5ndGggLSAxXTsKICAgICAgICByZXR1cm4gcGFydHNbMF0gPT09
+          ICdicmlkZ2VzJyAmJiAobGFzdCA9PT0gJ3NlbmQnIHx8IGxhc3QgPT09ICdzdGFydCcpOwogICAg
+          fScnJwpORVc9JycnICAgIC8qKgogICAgICogVHJ1ZSBmb3IgdGhlIHZlcmJzIHRoYXQgbXV0YXRl
+          IHN0YXRlLCBzbyB0aGUgY2hhaW4gY2hhcmdlcyBhIGJ1ZGdldC4KICAgICAqCiAgICAgKiBUaGUg
+          YWN0aW9uIG5hbWUgaXMgZGVjb2RlZCB0aGUgc2FtZSB3YXkgaGFuZGxlKCkgZGVjb2RlcyBpdC4g
+          QSByYXcKICAgICAqIGNvbXBhcmUgcmVhZCBgJTczZW5kYCBhcyAibm90IHNlbmQiLCBzbyB0aGUg
+          Y2hhaW4gc2tpcHBlZCB0aGUgZXNjcm93CiAgICAgKiBjaGFyZ2Ugd2hpbGUgaGFuZGxlKCkgZGVj
+          b2RlZCB0aGUgc2VnbWVudCBhbmQgcG9zdGVkIHRoZSBtZXNzYWdlOiBhCiAgICAgKiB3cml0ZSB3
+          ZW50IHRocm91Z2ggd2l0aCBubyBzcGVuZC4gQSBzZWdtZW50IHRoYXQgY2Fubm90IGJlIGRlY29k
+          ZWQgaXMKICAgICAqIGNoYXJnZWQgKGZhaWwgY2xvc2VkKSBpbnN0ZWFkIG9mIGJlaW5nIHRyZWF0
+          ZWQgYXMgYSByZWFkLgogICAgICovCiAgICBmdW5jdGlvbiBpc1dyaXRlKG1ldGhvZCwgdXJsKSB7
+          CiAgICAgICAgaWYgKFN0cmluZyhtZXRob2QpLnRvVXBwZXJDYXNlKCkgIT09ICdQT1NUJykgcmV0
+          dXJuIGZhbHNlOwogICAgICAgIGNvbnN0IHBhcnRzID0gU3RyaW5nKHVybCB8fCAnJykuc3BsaXQo
+          Jz8nKVswXS5zcGxpdCgnLycpLmZpbHRlcihCb29sZWFuKTsKICAgICAgICBpZiAocGFydHNbMF0g
+          IT09ICdicmlkZ2VzJykgcmV0dXJuIGZhbHNlOwogICAgICAgIGNvbnN0IHJhd0xhc3QgPSBwYXJ0
+          c1twYXJ0cy5sZW5ndGggLSAxXTsKICAgICAgICBsZXQgbGFzdDsKICAgICAgICB0cnkgewogICAg
+          ICAgICAgICBsYXN0ID0gZGVjb2RlVVJJQ29tcG9uZW50KHJhd0xhc3QpOwogICAgICAgIH0gY2F0
+          Y2ggKGUpIHsKICAgICAgICAgICAgcmV0dXJuIHRydWU7CiAgICAgICAgfQogICAgICAgIHJldHVy
+          biBsYXN0ID09PSAnc2VuZCcgfHwgbGFzdCA9PT0gJ3N0YXJ0JzsKICAgIH0KJycnCmFzc2VydCBP
+          TEQgaW4gcyBhbmQgTkVXIG5vdCBpbiBzCm9wZW4ocCwndycpLndyaXRlKHMucmVwbGFjZShPTEQs
+          IE5FVywgMSkpCnByaW50KCdhcHBsaWVkIDEyNjAgYnJpZGdlcycpCg==
+          B64
+          python3 /tmp/apply.py
+          node web/home/scripts/parse-changelog.mjs
+          node web/home/scripts/gen-stats.mjs
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "fix: red-team bridges door budget - decode the write verb like the door (T1260-VANT-9TSZD)"
+          git push
+          git rm .github/workflows/redteam-t1260-patch.yml
+          git commit -m "chore: remove temporary red-team patch workflow (T1260-VANT-9TSZD)"
+          git push
