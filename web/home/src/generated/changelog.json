@@ -16,6 +16,12 @@
           ]
         },
         {
+          "name": "Round 420: backups seal their module state on encrypted installs (T1262-VANT-7QK2M)",
+          "items": [
+            "`vant backup create json` and `vant backup create incremental` wrote live module state in clear into the artifact on an at-rest encrypted install: msg conversations, teams org charts and consensus ledgers landed in plaintext inside `models/backup/backup-json-*.json` and `backup-incremental-*.delta.json` while the same records on disk were sealed as `vant-enc:v1:`. `lib/transform.js` now seals a JSON backup payload and a delta body as `vant-enc:v1:` under the install storage key (`sealArtifactPayload` / `unsealArtifactPayload`), and every decode seam (`fromHorcrux`, `restore`, `validateHorcruxFile`, `inspectHorcrux`) opens it again before validation or restore. A stock install keeps the plain envelope."
+          ]
+        },
+        {
           "name": "Round 418: red-team the bridges door budget - an encoded write verb still spends (T1260-VANT-9TSZD)",
           "items": [
             "The bridges door charged escrow only when the raw last URL segment was `send` or `start`. The door decoded every segment before reading the action, so `POST /bridges/<lane>/%73end` (or `st%61rt`) read as \"not a write\" to the security chain and as `send`/`start` to the door: with a zero escrow budget the raw `send` refused 429 `ESCROW_DENIED` while the encoded one answered 200 and posted the message. `lib/bridges.js` `isWrite()` now decodes the action exactly as `handle()` does, and charges (fail closed) when a segment cannot be decoded. A zero-budget encoded `start` is now refused 429 before any capability check or spawn."
