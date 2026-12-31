@@ -10,6 +10,17 @@
       "title": "product links everywhere and typed relay edge errors",
       "sections": [
         {
+          "name": "Round 434: the live-fire lane declares its posture, and the gate stops failing for its own reasons (T1279-VANT-RY3DM)",
+          "items": [
+            "**`slow-timers` was red for three dispatches and nobody could see why.** The job ran four live-fire suites under `bash -e`, and the second one (`livefire-lease`) died at gate B with `[brain-lock] Force release refused: STORAGE_READ_DENIED` / `forced=false` - so `livefire-kill9` and `livefire-lease2` never ran at all. The red was not the runner and not node 22 vs 24: `lib/gate.js` is strict by default for a non-CLI entry, and a strict gate denies an UNCONFIGURED sandbox, so the lease force-release (a `FileStorage.delete`, which asks `canRead`) was refused by the same default-deny an operator gets on a locked install.",
+            "**It could not be reproduced locally because a shell exported `VANT_GATE_STRICT=0`** - the radioactive-env law, in the one lane that runs real timers. With a clean environment the two suites fail on node 22 and 24 alike, and the pre-fix tree fails exactly where CI did.",
+            "**Two of the four suites declared their posture and two did not.** `livefire-lease2` configured its sandbox in its child prelude from the start; `livefire-kill9` configured `runChild` children but not `runChildKilledAfterMarker` children (two spawn helpers, one forgot) and not its own parent process; `livefire-lease` configured nothing.",
+            "**`tests/_posture.js` is the one declaration**: `allowStorage()` for the suite's own process and `PRELUDE` for a child (a child is a separate process with its own gate). `livefire-lease` and `livefire-kill9` use it in both places, and the force-release pin now reads `forceReleaseBrainLockResult` so a future refusal prints its `state` and `reason` instead of a bare `forced=false`.",
+            "**The lane states the posture instead of relaxing it.** `slow-timers` now sets `VANT_GATE_STRICT: '1'`, so the strict default-deny stays visible where real timers and real kills run; a suite that forgets its declaration fails there instead of on the operator's box.",
+            "**`tests/livefire-posture.test.js`** pins the class: strict plus a declared posture forces the lease; strict without one refuses with `STORAGE_READ_DENIED` (the CI shape, kept as a receipt); the legacy posture still forces; every storage-touching live-fire suite declares a posture; and the job sets `'1'` and never `'0'`. Three of the five flip against the pre-fix tree; the two that hold are the controls."
+          ]
+        },
+        {
           "name": "Round 433: release coverage is measured per commit, and the notes stop claiming what nothing checked (T1275-VANT-C0VR1)",
           "items": [
             "**The release notes claimed per-commit coverage and nothing measured it.** They said \"every shipped behaviour change since `v0.8.4` has a Round entry under `## [0.8.6]`\". Measured: ~3,300 non-merge commits in `v0.8.4..HEAD`, ~200 touching a packaged tree with a task key or a squash-merge PR number, and 70 named nowhere in this file. The claim is replaced by the measurement.",

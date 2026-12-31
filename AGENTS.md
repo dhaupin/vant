@@ -5098,3 +5098,19 @@ On `86a92551` the six sweep shards show `cancelled` because another PR merged to
 later and cancelled the concurrency group. `ci`, `crashtest (1..4)`, `ceiling`, `verify`, the web
 apps and the Pages builds were all `success` on that commit. Read a `cancelled` shard as
 supersession, and grade the gate you actually changed.
+
+## Discovery: 2026-12-31 - the live-fire lane failed for the gate's own reason, and my shell hid it (T1279-VANT-RY3DM)
+
+`slow-timers` had been red for three dispatches with `[brain-lock] Force release refused: STORAGE_READ_DENIED` / `forced=false` in `livefire-lease` gate B, and because the job runs its four suites under `bash -e`, `livefire-kill9` and `livefire-lease2` never ran at all - one refusal hid two suites.
+
+**The cause was a missing declaration, not the runner.** `lib/gate.js` `_strictPolicy()` returns `enabled: !_isCliEntry()` when `VANT_GATE_STRICT` is unset, and a strict gate denies an UNCONFIGURED sandbox, so the lease force-release (a `FileStorage.delete`, which asks `canRead`) and the kill9 `FileStorage` writes were refused by exactly the default-deny an operator gets on a locked install. Two of the four suites declared their posture (`livefire-lease2` in its child prelude) and two did not (`livefire-lease` nowhere; `livefire-kill9` in `runChild` children but not in `runChildKilledAfterMarker` children - two spawn helpers, one forgot - and not in its own parent process).
+
+**Why it looked green locally:** this shell exported `VANT_GATE_STRICT=0` from an earlier probe. `env | grep VANT_` is the first command to run before believing any gate result; with a clean env the pre-fix tree fails on node 22 and node 24 alike, which also settles "is it the runner's node".
+
+**The fix shape:** `tests/_posture.js` - `allowStorage()` for the suite's own process, `PRELUDE` for a child (a child has its own gate). The lane now STATES its posture (`VANT_GATE_STRICT: '1'` in the `slow-timers` job) instead of relaxing it: relaxing would hide the strict path from the one place that runs real timers and real kills. A pin that reads a boolean (`forceReleaseBrainLock`) instead of the result (`forceReleaseBrainLockResult`) is what turned a named refusal into `forced=false`; grade the result so a future refusal prints its `state` and `reason`.
+
+**Laws:**
+- A suite is a LIBRARY caller, so it inherits the strict default-deny. Any suite that reads or writes through `FileStorage` must declare its posture, in its own process AND in every child it spawns.
+- Two spawn helpers in one suite is a trap: the second one will forget whatever the first one learned. One helper, or the prelude goes into both.
+- `bash -e` in a CI job means the FIRST failing suite ends the lane - so a lane that fails early reports nothing about the suites behind it. Run the lane locally in full before believing a green/red.
+- A refusal that is correct still needs a declaration somewhere, or the lane trains people to ignore it. State the requirement (posture) in the harness; never relax the gate to make a suite pass.

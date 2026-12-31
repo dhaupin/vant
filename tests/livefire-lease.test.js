@@ -22,6 +22,12 @@ const path = require('path');
 // scenario needs an expiry INSIDE the contender's polling window, not a
 // 2000ms one. T() scales them for the wall; SLOW=1 or
 // VANT_TEST_CLOCK_SCALE=1 runs the real ones (see tests/_clock.js).
+// (T1279-VANT-RY3DM) A suite is a LIBRARY caller: the gate is strict by default
+// for a non-CLI entry and denies an unconfigured sandbox, so the lease
+// force-release below (a storage delete) is refused STORAGE_READ_DENIED unless
+// this process declares its posture. See tests/_posture.js.
+const posture = require('./_posture');
+posture.allowStorage();
 const clock = require('./_clock');
 const T = clock.ms;
 
@@ -45,7 +51,7 @@ function runChild(script, opts = {}) {
     let out = '', err = '';
     let waiter = null;
     const done = new Promise((resolve) => {
-        const r = spawn(process.execPath, ['-e', script], {
+        const r = spawn(process.execPath, ['-e', posture.PRELUDE + script], {
             cwd: ROOT,
             env: { ...process.env, VANT_BRAIN: BRAIN },
             stdio: ['ignore', 'pipe', 'pipe']
@@ -177,7 +183,10 @@ wipe();
     `);
     await a.waitFor(/A:holding/, 20000); // A is mid-write-loop now
     const brainLock = require(path.join(ROOT, 'lib', 'brain-lock'));
-    const forced = brainLock.forceReleaseBrainLock({ brain: BRAIN });
+    // The RESULT, not the boolean: a refusal that cannot say why is what made
+    // this pin read "forced=false" on CI for three dispatches.
+    const forceResult = brainLock.forceReleaseBrainLockResult({ brain: BRAIN });
+    const forced = forceResult.removed;
     // child B takes the freed lease immediately and does its own guarded writes
     const b = runChild(PRELUDE + `
         const lock = require("./lib/lock");
@@ -210,7 +219,9 @@ wipe();
     report('gate B: force-release mid-write; lease changed hands, mutex writes all landed whole',
         forced === true && bOut.out.includes('B:writes=') && aOut.out.includes('A:writes=')
         && aRows > 10 && bRows > 10 && !interleavedCorruption,
-        'forced=' + forced + ' A=' + aOut.out.trim() + ' B=' + bOut.out.trim()
+        'forced=' + forced + ' state=' + forceResult.state
+        + (forceResult.reason ? ' reason=' + forceResult.reason : '')
+        + ' A=' + aOut.out.trim() + ' B=' + bOut.out.trim()
         + ' rows=' + rows.length + ' (A=' + aRows + ' B=' + bRows + ')');
 
     console.log('\n--- RESULTS ---\n');
