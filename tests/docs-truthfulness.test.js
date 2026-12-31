@@ -7,6 +7,7 @@
  *   1. PASS on the real tree (clean state)
  *   2. FAIL on a fixture that promises a lib module that does not exist
  *   3. FAIL on a fixture that promises an unroutable vant verb
+ *   3b. FAIL when a bin file exists but the dispatcher does not route the verb
  *   4. Exemption honored (TRUTHFULNESS-OK comment suppresses one line)
  *
  * Run: node tests/docs-truthfulness.test.js
@@ -235,6 +236,19 @@ async function main() {
             code === 1 && /fly-to-moon/.test(out), `exit=${code} ${out.slice(0, 160)}`);
     }
     fs.unlinkSync(badVerb); fixtures.pop();
+
+    // 3b) Negative control: an unrouted bin file is not a reachable command
+    const unroutedBin = path.join(__dirname, '..', 'bin', 'truth-fixture-unrouted.js');
+    fs.writeFileSync(unroutedBin, '// truthfulness fixture - not routed\n');
+    const unroutedDoc = stageFixture('docs/_truth-fixture-unrouted.md',
+        '```bash\nvant truth-fixture-unrouted --json\n```\n');
+    {
+        const { code, out } = runChecker();
+        report('unrouted bin file named by docs fails the gate',
+            code === 1 && /truth-fixture-unrouted/.test(out), `exit=${code} ${out.slice(0, 160)}`);
+    }
+    fs.unlinkSync(unroutedBin);
+    dropFixture(unroutedDoc);
 
     // 4) Exemption comment honored on the NEXT line
     const exempt = stageFixture('docs/_truth-fixture-exempt.md',
