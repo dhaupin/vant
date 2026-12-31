@@ -135,7 +135,7 @@ Every module page carries a **Docs for this page** link in the main column. It o
 
 The **Help markers** toggle in Settings shows or hides the markers. Turning it off changes nothing else and does not remove page copy or refusal messages. The preference is saved in browser storage as `bolete-help`. The **Help and tours** card in Settings can replay the live board tour or reset the remembered category, page, and per-module view for the active pod. The live board tour opens on the first connected visit; its completion is stored under `bolete-tour-live-board-v1`.
 
-A skip link jumps to the main content. On narrow screens, Escape closes the module drawer. Overlays keep Tab inside the panel and return focus to the opener. Public pages include Terms, Privacy, and the 404 and error pages. They use the same skip link and footer as the main frame.
+A skip link jumps to the main content. On narrow screens, Escape closes the module drawer. Overlays keep Tab inside the panel and return focus to the opener. Public pages include Terms, Privacy, Status, and the 404 and error pages. They use the same skip link and footer as the main frame.
 
 ## Operations and deployment
 

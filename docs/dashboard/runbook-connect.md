@@ -14,7 +14,7 @@ Use this runbook when the Bolete dashboard cannot reach a pod, when a page says 
 The dashboard has three connection paths:
 
 1. **Edge bridge (default):** the browser calls same-origin `/api/*`; Pages Functions forward to the origin in `VANT_PROPERTY_<ID>_ORIGIN` and attach the seat token server-side.
-2. **Direct pod address:** a user enters a pod origin in Onboarding or Settings. The browser calls that origin's `/mcp/exec` and `/mcp/events` directly. The pod's own CORS and TLS rules apply.
+2. **Direct pod address:** a user enters a pod origin in Onboarding or Settings. The browser calls that origin's `/mcp/exec` and `/mcp/events` directly. The pod's `VANT_MCP_CORS_ORIGINS` must list the dashboard's exact origin, and the pod's TLS rules still apply.
 3. **Sealed relay or pod webhook lane:** when relay usage is on and a channel key is bound, the browser seals the call and may fail over to the direct bridge. See [Relay runbook](/vant/dashboard/runbook-relay).
 
 ## Quick triage table
@@ -31,11 +31,11 @@ The dashboard has three connection paths:
 | `This identity is not allowed to do that` | Token works, but the role or operator seat lacks permission | Role, tool class, or operator seat check |
 | `Too many requests just now` (429) | Edge rate limit or pod guest budget tripped | `Retry-After`, then check traffic |
 | Live board says the stream is down | SSE blocked, property missing, breaker open, or tap revoked | Stream request in devtools or curl |
-| Onboarding direct check says the pod is not reachable or not allowed | Wrong origin, mixed content, CORS, or pod down | Browser network tab and pod allowed origins |
+| Onboarding direct check says the pod is not reachable or not allowed | Wrong origin, mixed content, CORS, or pod down | Browser network tab and pod `VANT_MCP_CORS_ORIGINS` |
 
 ## Step 1: Confirm signed-in state and seat binding
 
-Signed out, most pages render the lander. Only `/onboarding`, `/terms`, and `/privacy` are readable without a session. A restored tab token or a valid account session opens the frame.
+Signed out, most pages render the lander. Only `/onboarding`, `/terms`, `/privacy`, and `/status` are readable without a session. A restored tab token or a valid account session opens the frame.
 
 In the browser, open a signed-in tab and request the session probe for the active property:
 
@@ -53,7 +53,7 @@ Expected answers from `functions/api/auth/session.ts`:
 
 If the response is `E_STORE_UNCONFIGURED`, the account layer is not configured. The sign-in panel falls back to a pasted guest token when email or store setup is missing. The browser also treats a pasted token in tab session storage as enough to open modules.
 
-If the response is `401 E_NO_SESSION`, sign in again. If email sign-in is configured, request a code. If `POST /api/auth/request-otp` returns `E_EMAIL_UNCONFIGURED` (503) or `E_STORE_UNCONFIGURED` (503), the UI switches to the pod token option. See [Auth runbook](/vant/dashboard/runbook-auth).
+If the response is `401 E_NO_SESSION`, sign in again. If email sign-in is configured, request a code. If `POST /api/auth/request-otp` returns `E_EMAIL_UNCONFIGURED` (503) or `E_STORE_UNCONFIGURED` (503), the UI switches to the pod token option. If this site has no dashboard API (a static-only Pages deploy), `GET /api/auth/session` answers an HTML page or `404`/`405`/`501` and `POST /api/auth/request-otp` answers `405` with no body; the panel shows a standing notice that this site is serving the dashboard without its API and points to the pod token option. See [Auth runbook](/vant/dashboard/runbook-auth).
 
 If `role` is set but `bound` is `false`, the account session is live but has no pod seat for this property. Modules show "Not connected". Open `/onboarding` or `/settings` and bind a guest token or operator seat.
 
@@ -128,13 +128,13 @@ When the direct lane fails, read the exact message from Onboarding or Settings:
 - `Enter a valid URL with http:// or https://` or `Use an http:// or https:// address.`: the text is not a valid HTTP origin. Enter the origin only, with no path, query, or fragment.
 - `Plain http:// only works for a pod on your local network. Use https:// for any other address.`: a plain `http://` address must be a loopback or private-LAN host. Use `https://` for any public address. Nothing is saved.
 - `Something answered, but it is not a Vant pod.`: `/health` did not return `status: "ok"`. The address points at another service or the pod is unhealthy.
-- `The pod health check passed, but its action list did not load from this browser.`: `/mcp/tools` failed or did not return a tools array. CORS may block the read, or the pod may not expose that route. `mcp.requireKey` does not block this read; it gates `/mcp/exec` and `/mcp/events`.
+- `The pod health check passed, but its action list did not load from this browser.`: `/mcp/tools` failed or did not return a tools array. The pod's `VANT_MCP_CORS_ORIGINS` must list this page's exact origin so the browser can read the tool list; Settings gives the same cause with the knob named. `mcp.requireKey` does not block this read; it gates `/mcp/exec` and `/mcp/events`.
 - `This browser cannot reach that address.`: no answer arrived. The pod is down, the address is wrong, or the browser blocked the request.
 
 Two browser rules explain most direct-lane failures:
 
 1. **Mixed content.** An HTTPS dashboard can call `http://localhost` and `http://127.0.0.1`, but it cannot call plain HTTP on another host or LAN address. Use HTTPS for any non-loopback pod, or terminate TLS in front of it.
-2. **CORS.** The dashboard is on a different origin from the pod. The pod must allow the dashboard origin for browser-direct calls, including `Authorization` and JSON content types. The Settings door probe distinguishes a refused CORS read from a dead host: if the host answers an opaque probe, the copy says the pod answered but does not allow this site; if nothing answers, the copy says it is not reachable. The message names the fix: use the site's shared connection, or add the dashboard origin to the pod's allowed sites.
+2. **CORS.** The dashboard is on a different origin from the pod. The pod door allows browser calls only from exact origins listed in `VANT_MCP_CORS_ORIGINS`, comma-separated; an unset or empty list means no browser origin may call the door. Set it on the pod host before starting `vant mcp` or `vant headless`, for example `export VANT_MCP_CORS_ORIGINS=https://brain.creadev.org`, or add the same line to `.env` or persist `mcp.corsOrigins` with `vant config set mcp.corsOrigins https://brain.creadev.org`. A listed origin gets a `204` preflight with `Access-Control-Allow-Origin`; any other origin gets `403 PERMISSION_DENIED` with a hint naming `VANT_MCP_CORS_ORIGINS`; an `OPTIONS` request with no `Origin` gets `405` with `Allow: GET, POST`. `mcp.requireKey` and the guest ledger still gate `/mcp/exec` and `/mcp/events`. The Settings door probe distinguishes a refused CORS read from a dead host: if the host answers an opaque probe, the copy says the pod answered but does not allow this site and names `VANT_MCP_CORS_ORIGINS`; if nothing answers, the copy says it is not reachable.
 
 To clear a direct address, empty the field and run the check. The UI reports `Address cleared. The dashboard will use this site's connection again.` The event stream then returns to the edge bridge at `/api/mcp/events?p=<id>`.
 
@@ -223,7 +223,7 @@ Other stream causes:
 - Switching the active property clears old events, paused rows, pins, and the open drawer, then reconnects.
 - When the pod revokes a guest token mid-stream, it sends a named `tap.revoked` frame. The board marks the stream down and closes the connection. Issue a new token and reconnect.
 - If the browser or a proxy blocks EventSource, the board shows the stream as down. Use a network that permits long-lived SSE responses and avoid a proxy that buffers or times out streams.
-- Behind a direct pod address, the pod's CORS posture must allow the dashboard origin for the stream request.
+- Behind a direct pod address, `VANT_MCP_CORS_ORIGINS` must list the dashboard's exact origin for the stream request.
 
 ## Step 9: Confirm recovery
 
