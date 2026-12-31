@@ -663,3 +663,4 @@ jobs:
             --forbidden 'models/,tmp/,labs/,tests/,packs/,web/' \
             --allowed 'docs/security/known-gaps.md,web/dashboard/,web/relay/,web/kit/,packs/public/,models/public/,.env.example' "${EXTRA[@]}"
           node scripts/verify-release.cjs --gh --tag "v$V" --asset "vant-os-$V.tgz"
+          node scripts/verify-release.cjs --docker --tag "v$V"

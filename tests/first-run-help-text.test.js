@@ -235,5 +235,21 @@ test('F16 health: the backup hint is a command, not a stray separator', () => {
     assert(/`vant backup create`/.test(src), 'the backup hint no longer names the command');
 });
 
+// F17: `vant mcp --help` must name the installed path first and keep the
+// checkout form as the second line. The pre-fix checkout-only text fails the
+// same checker, so a stale path cannot return silently.
+const mcpHelpNamesInstalledPathFirst = (text) => {
+    const installed = text.indexOf('"args":["node_modules/vant-os/bin/mcp.js","--stdio"]');
+    const checkout = text.indexOf('"args":["bin/mcp.js","--stdio"]');
+    return installed !== -1 && checkout !== -1 && checkout > installed;
+};
+
+test('F17 mcp --help names the installed .mcp.json path first, checkout second', () => {
+    const r = runBin('vant.js', ['mcp', '--help']);
+    assert(r.code === 0, `vant mcp --help exit ${r.code}: ${r.out.slice(0, 200)}`);
+    assert(mcpHelpNamesInstalledPathFirst(r.out), 'help lacks the installed node_modules/vant-os/bin/mcp.js entry before the checkout entry:\n' + r.out);
+    assert(!mcpHelpNamesInstalledPathFirst('"args":["bin/mcp.js","--stdio"]'), 'negative control: the old checkout-only help must fail');
+});
+
 console.log(`\n${results.passed} passed, ${results.failed} failed`);
 process.exitCode = results.failed ? 1 : 0;

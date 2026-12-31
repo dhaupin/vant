@@ -31,6 +31,16 @@
 //                         and sees zero behavior change); a repo whose
 //                         release carries the tarball passes it and makes
 //                         the identity a hard requirement.
+//   --docker [--tag vX.Y.Z]
+//                         docker ladder: read .github/workflows/docker.yml's
+//                         push tag trigger and image name, derive the tag the
+//                         release cuts (refs/tags/v* with the leading v
+//                         stripped), and assert README.md and
+//                         docs/operations/release.md name that same image
+//                         reference. A mismatch fails with both strings named.
+//                         Then probe Docker Hub for the tag; when Docker Hub
+//                         cannot be reached (or the tag is not published yet)
+//                         print a named SKIP instead of a silent pass.
 //
 // The battery leg (tests/release-verify.test.js) runs the same script over
 // `npm pack` output - THE PACK LADDER EVERY PUSH, offline-first:
@@ -341,20 +351,31 @@ function packLadder(tgz, expectedVersion, cfg) {
 
 // Protocol-aware so the propagation retry can be exercised against a local
 // lagging server (the test seam); https in production.
-function httpGetJson(url) {
+function httpGetJson(url, timeoutMs) {
   return new Promise((resolve, reject) => {
+    let settled = false
+    const finish = (fn, value) => { if (!settled) { settled = true; fn(value) } }
     const mod = url.startsWith('http://') ? require('http') : require('https')
-    mod.get(url, (res) => {
+    const req = mod.get(url, (res) => {
       if (res.statusCode !== 200) {
         res.resume()
         const err = new Error(`HTTP ${res.statusCode}`)
         err.status = res.statusCode
-        return reject(err)
+        return finish(reject, err)
       }
       let d = ''
       res.on('data', (c) => { d += c })
-      res.on('end', () => { try { resolve(JSON.parse(d)) } catch (e) { reject(e) } })
-    }).on('error', reject)
+      res.on('end', () => { try { finish(resolve, JSON.parse(d)) } catch (e) { finish(reject, e) } })
+    })
+    if (timeoutMs && timeoutMs > 0) {
+      req.setTimeout(timeoutMs, () => {
+        const err = new Error(`timeout after ${timeoutMs}ms`)
+        err.code = 'ETIMEDOUT'
+        finish(reject, err)
+        req.destroy()
+      })
+    }
+    req.on('error', (e) => finish(reject, e))
   })
 }
 
@@ -566,6 +587,176 @@ function ghLadder(tag, cfg, version, assetName) {
   fs.rmSync(path.dirname(src), { recursive: true, force: true })
 }
 
+// --- the docker ladder ---------------------------------------------------
+
+function _escapeRegex(text) {
+  return String(text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+function _globMatch(pattern, value) {
+  const re = new RegExp('^' + String(pattern).split('*').map(_escapeRegex).join('.*') + '$')
+  return re.test(String(value))
+}
+
+// Read the two facts the release cut depends on from docker.yml: the image
+// name in the metadata step and the `v*` push trigger. The workflow's build
+// and push arms state which ref prefix they strip. Pure so the battery can
+// pin the parse without a network or a spawned child.
+function _parseDockerWorkflow(src) {
+  const text = String(src)
+  const imageMatch = text.match(/^\s*images:\s*([A-Za-z0-9][A-Za-z0-9._/-]*)\s*$/m)
+  if (!imageMatch) throw new Error('docker.yml carries no metadata image name (images: owner/name)')
+  let tags = null
+  try {
+    const YAML = require('yaml')
+    const wf = YAML.parse(text)
+    const push = wf && ((wf.on && wf.on.push) || (wf[true] && wf[true].push))
+    if (push && push.tags) tags = Array.isArray(push.tags) ? push.tags : [push.tags]
+  } catch (e) { /* fall through to the line scan */ }
+  if (!tags) {
+    tags = []
+    const lines = text.split(/\r?\n/)
+    let inPush = false
+    let inTags = false
+    let tagIndent = 0
+    for (const line of lines) {
+      if (/^  push:\s*$/.test(line)) { inPush = true; inTags = false; continue }
+      if (inPush && /^  \S/.test(line)) { inPush = false; inTags = false }
+      if (inPush && /^\s+tags:\s*$/.test(line)) { inTags = true; tagIndent = line.match(/^\s*/)[0].length; continue }
+      if (!inTags) continue
+      const ind = line.match(/^\s*/)[0].length
+      const m = line.match(/^\s*-\s*['"]?([^'"\s#]+)['"]?\s*$/)
+      if (m && ind > tagIndent) { tags.push(m[1]); continue }
+      if (line.trim() && ind <= tagIndent) inTags = false
+    }
+  }
+  tags = (tags || []).map((t) => String(t).trim()).filter(Boolean)
+  if (!tags.length) throw new Error('docker.yml has no push tag trigger list')
+  const buildStrips = [...text.matchAll(/TAG_VERSION="\$\{REF#refs\/tags\/([^}]*)\}"/g)].map((m) => m[1])
+  const pushStrips = [...text.matchAll(/^\s*VERSION="\$\{REF#refs\/tags\/([^}]*)\}"/gm)].map((m) => m[1])
+  const buildImages = [...text.matchAll(/docker build[^\n]*-t "?([A-Za-z0-9][A-Za-z0-9._/-]*):\$TAG_VERSION"?/g)].map((m) => m[1])
+  const pushImages = [...text.matchAll(/docker push "?([A-Za-z0-9][A-Za-z0-9._/-]*):\$VERSION"?/g)].map((m) => m[1])
+  return { image: imageMatch[1], tags, buildStrips, pushStrips, buildImages, pushImages }
+}
+
+function _dockerExpectation(src, releaseTag) {
+  const tag = String(releaseTag || '')
+  const spec = _parseDockerWorkflow(src)
+  const trigger = spec.tags.find((p) => _globMatch(p, tag))
+  if (!trigger) {
+    throw new Error(`docker tag mismatch: release tag "${tag}" does not match docker.yml push tag trigger ${JSON.stringify(spec.tags)}`)
+  }
+  if (!spec.buildStrips.length || !spec.pushStrips.length) {
+    throw new Error('docker tag mismatch: docker.yml tag arm does not state how it strips the release ref (TAG_VERSION/VERSION derivation missing)')
+  }
+  const strips = [...new Set([...spec.buildStrips, ...spec.pushStrips])]
+  if (strips.length !== 1) {
+    throw new Error(`docker tag mismatch: docker.yml build/push arms strip different ref prefixes ${JSON.stringify(strips)}`)
+  }
+  const fullRef = 'refs/tags/' + tag
+  const strip = 'refs/tags/' + strips[0]
+  if (!fullRef.startsWith(strip) || fullRef.length <= strip.length) {
+    throw new Error(`docker tag mismatch: docker.yml strips "${strip}" from "${fullRef}", which does not start with it`)
+  }
+  const dockerTag = fullRef.slice(strip.length)
+  const ref = `${spec.image}:${dockerTag}`
+  for (const img of spec.buildImages) {
+    if (img !== spec.image) {
+      throw new Error(`docker tag mismatch: docker.yml metadata image cuts "${ref}" but the build step names "${img}:${dockerTag}"`)
+    }
+  }
+  for (const img of spec.pushImages) {
+    if (img !== spec.image) {
+      throw new Error(`docker tag mismatch: docker.yml metadata image cuts "${ref}" but the push step names "${img}:${dockerTag}"`)
+    }
+  }
+  return { image: spec.image, trigger, releaseTag: tag, releaseRef: fullRef, dockerTag, ref }
+}
+
+// Every image reference for the target version, with either leading-v spelling
+// (README's older published tag is allowed; only this release's tag must agree).
+function _targetVersionRefs(text, image, releaseTag) {
+  const version = releaseTag.startsWith('v') ? releaseTag.slice(1) : releaseTag
+  const re = new RegExp(_escapeRegex(image) + ':([A-Za-z0-9][A-Za-z0-9._-]*)', 'g')
+  const refs = []
+  let m
+  while ((m = re.exec(String(text)))) {
+    const tag = m[1]
+    if (tag === version || tag === 'v' + version) refs.push(`${image}:${tag}`)
+  }
+  return refs
+}
+
+function dockerHubTimeout() {
+  const n = Number(process.env.VERIFY_RELEASE_DOCKER_TIMEOUT_MS)
+  return Number.isFinite(n) && n > 0 ? n : 8000
+}
+
+function dockerHubBase() {
+  return (process.env.VERIFY_RELEASE_DOCKER_HUB || 'https://hub.docker.com').replace(/\/$/, '')
+}
+
+async function dockerLadder(releaseTag) {
+  say(`[verify-release] docker ladder: ${releaseTag}`)
+  let src
+  try {
+    src = fs.readFileSync(path.join(REPO_ROOT, '.github', 'workflows', 'docker.yml'), 'utf8')
+  } catch (e) {
+    fail(`docker ladder cannot read .github/workflows/docker.yml: ${e.message}`)
+  }
+  let spec
+  try {
+    spec = _dockerExpectation(src, releaseTag)
+  } catch (e) {
+    fail(e.message)
+  }
+  say(`[verify-release] PASS docker.yml tag trigger ${spec.trigger} cuts ${spec.ref} from ${spec.releaseRef}`)
+
+  const checks = [
+    { rel: 'README.md', pullRequired: false },
+    { rel: 'docs/operations/release.md', pullRequired: true },
+  ]
+  for (const { rel, pullRequired } of checks) {
+    let text
+    try {
+      text = fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8')
+    } catch (e) {
+      fail(`docker tag mismatch: docker.yml cuts "${spec.ref}" but ${rel} cannot be read (${e.message})`)
+    }
+    const refs = _targetVersionRefs(text, spec.image, releaseTag)
+    const wrong = refs.find((r) => r !== spec.ref)
+    const hasExpected = refs.includes(spec.ref)
+    const hasPull = new RegExp('docker pull\\s+' + _escapeRegex(spec.ref) + '(?:\\s|$|`)').test(text)
+    if (!hasExpected || wrong || (pullRequired && !hasPull)) {
+      const version = releaseTag.startsWith('v') ? releaseTag.slice(1) : releaseTag
+      const anyVersionRefs = [...text.matchAll(new RegExp('([A-Za-z0-9][A-Za-z0-9._/-]*):((?:v)?' + _escapeRegex(version) + ')(?![0-9.])', 'g'))]
+        .map((m) => `${m[1]}:${m[2]}`)
+      const pullMatch = text.match(/docker pull\s+([^\s`'"]+)/)
+      const actual = wrong || refs.find((r) => r !== spec.ref) || anyVersionRefs.find((r) => r !== spec.ref)
+        || (pullMatch && pullMatch[1]) || refs[0] || '(no reference)'
+      fail(`docker tag mismatch: docker.yml cuts "${spec.ref}" for ${spec.releaseRef}, but ${rel} tells a user to pull "${actual}"`)
+    }
+  }
+  say(`[verify-release] PASS Docker tag ${spec.ref} matches README.md and docs/operations/release.md`)
+
+  const url = `${dockerHubBase()}/v2/repositories/${spec.image}/tags/${encodeURIComponent(spec.dockerTag)}`
+  let meta
+  try {
+    meta = await httpGetJson(url, dockerHubTimeout())
+  } catch (e) {
+    const why = e && e.status === 404
+      ? 'tag not published yet (HTTP 404)'
+      : (e && e.status ? `HTTP ${e.status}` : (e && e.code ? e.code : (e && e.message) || 'unreachable'))
+    say(`[verify-release] SKIP Docker Hub check: cannot verify ${spec.ref} at ${url} (${why}); workflow and docs agree on ${spec.ref}`)
+    return
+  }
+  const hubName = meta && (meta.name || meta.tag)
+  if (hubName && String(hubName) !== spec.dockerTag) {
+    fail(`docker tag mismatch: workflow and docs expect "${spec.ref}" but Docker Hub tag is "${spec.image}:${hubName}"`)
+  }
+  say(`[verify-release] PASS Docker Hub serves ${spec.ref}`)
+}
+
 // ------------------------------------------------------------------------- 
 
 function main() {
@@ -595,16 +786,18 @@ function main() {
   const wantPack = a.includes('--pack')
   const wantNpm = a.includes('--npm')
   const wantGh = a.includes('--gh')
+  const wantDocker = a.includes('--docker')
   if (cfg.allowMissingNpmAttestation && !wantNpm) cap('--allow-missing-npm-attestation is a --npm modifier; pass --npm')
-  if (!wantPack && !wantNpm && !wantGh) {
-    say('usage: verify-release [--pack <tgz>] [--npm] [--gh --tag vX.Y.Z] [--asset <name>] [--version X.Y.Z] [--exports k1,k2,...] [--probe "<js>"] [--forbidden p1/,p2/] [--allowed p1/,p2/] [--allow-missing-npm-attestation]')
+  if (!wantPack && !wantNpm && !wantGh && !wantDocker) {
+    say('usage: verify-release [--pack <tgz>] [--npm] [--gh --tag vX.Y.Z] [--asset <name>] [--docker [--tag vX.Y.Z]] [--version X.Y.Z] [--exports k1,k2,...] [--probe "<js>"] [--forbidden p1/,p2/] [--allowed p1/,p2/] [--allow-missing-npm-attestation]')
     process.exit(2)
   }
   const versionArgIdx = a.indexOf('--version')
   const version = versionArgIdx !== -1 ? a[versionArgIdx + 1] : checkout.version
 
   const tagIdx = a.indexOf('--tag')
-  if (wantGh && (tagIdx === -1 || !a[tagIdx + 1])) cap('--gh needs --tag vX.Y.Z')
+  if (tagIdx !== -1 && !a[tagIdx + 1]) cap('--tag needs vX.Y.Z')
+  if (wantGh && tagIdx === -1) cap('--gh needs --tag vX.Y.Z')
   const assetIdx = a.indexOf('--asset')
   const assetName = assetIdx !== -1 ? a[assetIdx + 1] : null
   if (assetIdx !== -1 && !assetName) cap('--asset needs an asset file name')
@@ -635,6 +828,10 @@ function main() {
       if (gitOk.status !== 0) cap('not a git worktree; the gh ladder needs the release commit')
       ghLadder(a[tagIdx + 1], cfg, version, assetName)
     }
+    if (wantDocker) {
+      const releaseTag = tagIdx !== -1 ? a[tagIdx + 1] : `v${version}`
+      await dockerLadder(releaseTag)
+    }
     say('[verify-release] VERIFIED: everything it checked is checked.')
   })().catch((e) => cap(e.message))
 }
@@ -642,6 +839,6 @@ function main() {
 // The pure helpers are exported for the battery (the family release-verify
 // test pins releaseTargetMatches + registryHasVersion). main() runs only when
 // the file is executed as the CLI, never on a require() from a test.
-module.exports = { releaseTargetMatches, registryHasVersion, distTagFor, _isFetchFailure }
+module.exports = { releaseTargetMatches, registryHasVersion, distTagFor, _isFetchFailure, _parseDockerWorkflow, _dockerExpectation, _targetVersionRefs, dockerLadder }
 
 if (require.main === module) main()
