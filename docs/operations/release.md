@@ -131,7 +131,7 @@ Gate: `release.yml` refuses a pushed tag that is not `v` plus the packaged versi
 
 `verify` runs the post-publish ladder. The version's dist-tag (`latest`, or `next` for prereleases) must equal the tree version. The served tarball's sha512 must equal the registry integrity. The release's SLSA provenance, SBOM and cosign bundle must pass `vant verify`. The npm registry attestation must exist for lane-published cuts; the 0.8.6 manual-first hand publish is the one explicit exception. The package's `getVersion()` must equal the release version (`--probe`), and the served file set must match `npm pack` of this tree with `--allowed docs/security/known-gaps.md,web/dashboard/,web/relay/,web/kit/,packs/public/,models/public/,.env.example` and `--forbidden models/,tmp/,labs/,tests/,packs/,web/`. The GitHub release object must not be a draft, and its prerelease flag must match the version. The GitHub source tarball's file list must match `git archive` of the release commit: same entries, zero missing or extra.
 
-Gate: all three jobs are green and the release job attaches the same bytes the registry serves. The publish job packs and attests the hand-published 0.8.6 tarball; `verify` checks those files with `vant verify` and passes `--allow-missing-npm-attestation` only for 0.8.6. Later cuts require the npm registry attestation.
+Gate: all three jobs are green and the release job attaches the same bytes the registry serves. The publish job packs and attests the hand-published 0.8.6 tarball; the `verify` job checks those files with `vant verify` and its npm ladder passes `--allow-missing-npm-attestation` to `scripts/verify-release.cjs` only for 0.8.6. Later cuts require the npm registry attestation.
 
 ### 8. Confirm the Docker Hub image
 

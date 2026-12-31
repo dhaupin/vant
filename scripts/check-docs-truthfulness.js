@@ -11,10 +11,10 @@
  *    must resolve to a real file (lib/x.js, lib/x/index.js, lib/x.mjs).
  *
  * 2. CLI VERBS - every `vant <verb> [sub...]` fenced/inline in docs must
- *    route to something real: bin/vant.js COMMANDS table, or a routed
- *    bin/<verb>.js with a matching subcommand in its sample, or a
- *    known dispatcher built-in. Only flags verbs whose FIRST token is
- *    entirely unknown (proven-absent class).
+ *    route to something real: the bin/vant.js COMMANDS table, an inline
+ *    dispatcher handler, or a built-in. A bin/<verb>.js file that is not
+ *    routed does not count: a command must be reachable from `vant`. Only
+ *    flags verbs whose FIRST token is entirely unknown (proven-absent class).
  *
  * 3. LIB MODULE EXPORTS - for `require('./lib/x')` mentions, named
  *    method call docs (lib/x.method(` or `x.method(` right after an
@@ -23,8 +23,9 @@
  *    existence. Deeper export checking stays with the round process.
  *
  * Fenced code blocks and inline code spans are the scan targets (the
- * same data-domain check-docs-style.js uses). Prose without code is not
- * parsed.
+ * same data-domain check-docs-style.js uses). Plain command lines that
+ * start with `vant` are also scanned, so an unformatted example cannot
+ * slip past. Other prose without code is not parsed.
  *
  * Escape hatch: `<!-- TRUTHFULNESS-OK: reason -->` line exempts the
  * single line after it.
@@ -56,15 +57,16 @@ const README = path.join(ROOT, 'README.md');
 function vantCommands() {
     const src = fs.readFileSync(path.join(ROOT, 'bin', 'vant.js'), 'utf8');
     const names = new Set();
-    // COMMANDS maps like: `name: 'bin/foo.js',` - keep loose. Values may be
-    // 'foo.js' (relative), 'bin/foo.js', null (inline handler), or comment-suffixed.
-    const re = /(['"]?)([a-z][a-z0-9-]*)\1\s*:\s*(?:'[^']*'|null)\s*,?/g;
+    // Read only the real COMMANDS table slice. Earlier versions scanned raw
+    // keys and any `case 'x':` in the dispatcher, which let unrelated object
+    // keys and unparsed branches count as commands.
     let m;
-    while ((m = re.exec(src)) !== null) {
-        // Only take keys that appear inside the COMMANDS object slice (first
-        // ~250 lines), otherwise random object keys in handlers drip in.
-        if (m.index > 12000) break;
-        names.add(m[2]);
+    const start = src.indexOf('const COMMANDS = {');
+    const end = start === -1 ? -1 : src.indexOf('\n};', start);
+    if (start !== -1 && end !== -1) {
+        const block = src.slice(start, end);
+        const re = /^\s*['"]?([a-z][a-z0-9-]*)['"]?\s*:\s*(?:'[^']*'|null)\s*,?/gm;
+        while ((m = re.exec(block)) !== null) names.add(m[1]);
     }
     // Inline commands handled by the dispatcher without a COMMANDS entry
     // (learn, remember, address, locate, headless).
@@ -73,27 +75,10 @@ function vantCommands() {
         const inlineRe = /['"]([a-z][a-z0-9-]*)['"]/g;
         while ((m = inlineRe.exec(inline[1])) !== null) names.add(m[1]);
     }
-    // Dispatcher built-ins seen in help/routing code ("case 'xxx'" anywhere)
-    const caseRe = /case\s+'([a-z][a-z0-9-]*)'\s*:/g;
-    while ((m = caseRe.exec(src)) !== null) names.add(m[1]);
-    // Cross-tool verbs advertised in bin/help.js (help-cards - the secondary
-    // truth source the dispatcher delegates to)
-    try {
-        const help = fs.readFileSync(path.join(ROOT, 'bin', 'help.js'), 'utf8');
-        const cardRe = /name\s*:\s*'([a-z][a-z0-9-]*)'/g;
-        while ((m = cardRe.exec(help)) !== null) names.add(m[1]);
-    } catch (e) { /* help.js unavailable - first source only */ }
+    // Static dispatcher built-ins (`vant help`, `vant version`).
+    names.add('help');
+    names.add('version');
     return names;
-}
-
-function routedBinVerbs() {
-    const dir = path.join(ROOT, 'bin');
-    const set = new Set();
-    for (const f of fs.readdirSync(dir)) {
-        if (!f.endsWith('.js')) continue;
-        set.add(f.replace(/\.js$/, ''));
-    }
-    return set;
 }
 
 const BIN_ALLOW = new Set(['vant', 'all', 'help', 'version', '-h', '--help',
@@ -174,7 +159,7 @@ function checkFile(file, ctx) {
             const verb = m[1];
             const sub = m[2] ? m[2].trim() : null;
             if (BIN_ALLOW.has(verb)) continue;
-            if (ctx.commands.has(verb) || ctx.bins.has(verb)) continue;
+            if (ctx.commands.has(verb)) continue;
             // m[0] is relative to scannable - backtrack via verb occurrence in span
             const verbIdx = span.indexOf('vant ' + verb);
             const line = verbIdx === -1 ? 0 : raw.substr(0, raw.indexOf(span.slice(0, verbIdx + 12))).split('\n').length;
@@ -185,6 +170,28 @@ function checkFile(file, ctx) {
                 message: `unknown vant verb in docs: ${verb}${sub ? ' ' + sub : ''}`
             });
         }
+    }
+
+    // Plain command lines (outside fenced blocks): catch an unformatted
+    // `vant <missing>` example that is not written as a code span.
+    const rawLines = raw.split('\n');
+    const textLines = text.split('\n');
+    let inFence = false;
+    for (let i = 0; i < rawLines.length; i++) {
+        const line = rawLines[i];
+        if (/^\s*(?:```|~~~)/.test(line)) { inFence = !inFence; continue; }
+        if (inFence) continue;
+        if ((textLines[i] || '').trim() === '') continue; // blank or exempted line
+        const m = /^\s*(?:\$\s+)?(?:vant|node\s+bin\/vant\.js)\s+([a-z][a-z0-9-]*)\b/.exec(line);
+        if (!m) continue;
+        const verb = m[1];
+        if (BIN_ALLOW.has(verb) || ctx.commands.has(verb)) continue;
+        findings.push({
+            code: 'unknown-verb',
+            file: rel,
+            line: i + 1,
+            message: `unknown vant verb in docs: ${verb}`
+        });
     }
 
     return findings;
@@ -208,7 +215,7 @@ function main() {
     walk(DOCS_DIR, files);
     files.push(README);
 
-    const ctx = { commands: vantCommands(), bins: routedBinVerbs() };
+    const ctx = { commands: vantCommands() };
 
     const findings = [];
     for (const f of files) {

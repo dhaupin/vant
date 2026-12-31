@@ -7,6 +7,7 @@
  *   1. PASS on the real tree (clean state)
  *   2. FAIL on a fixture that promises a lib module that does not exist
  *   3. FAIL on a fixture that promises an unroutable vant verb
+ *   3b. FAIL when a bin file exists but the dispatcher does not route the verb
  *   4. Exemption honored (TRUTHFULNESS-OK comment suppresses one line)
  *
  * Run: node tests/docs-truthfulness.test.js
@@ -134,6 +135,17 @@ async function main() {
             /--ttl <ms>/.test(cliDoc) && !/there is no `--ttl` CLI flag/.test(cliDoc) &&
             /--ttl <ms>/.test(storeDoc) && !/there is no CLI flag/.test(storeDoc),
             'TTL CLI docs drifted');
+
+        const helpSrc = read('bin/help.js');
+        const threatModel = read('docs/security/threat-model.md');
+        report('help cards and docs do not advertise rejected flags or removed subcommands',
+            !/vant run \[-p\|--prompt/.test(helpSrc) &&
+            !/flags accepted, not wired/.test(helpSrc) &&
+            !/vant start --distributed/.test(helpSrc) &&
+            !/-p`\/`-m` in the usage line/.test(cliDoc) &&
+            /vant validate --check/.test(threatModel) &&
+            !/vant audit verify` grades/.test(threatModel),
+            'stale run/distributed/audit-verify docs returned');
     }
 
     // 1e) Docs-wins wave 2 pins: surface check, imports, stream, examples, gates, security
@@ -235,6 +247,19 @@ async function main() {
             code === 1 && /fly-to-moon/.test(out), `exit=${code} ${out.slice(0, 160)}`);
     }
     fs.unlinkSync(badVerb); fixtures.pop();
+
+    // 3b) Negative control: an unrouted bin file is not a reachable command
+    const unroutedBin = path.join(__dirname, '..', 'bin', 'truth-fixture-unrouted.js');
+    fs.writeFileSync(unroutedBin, '// truthfulness fixture - not routed\n');
+    const unroutedDoc = stageFixture('docs/_truth-fixture-unrouted.md',
+        '```bash\nvant truth-fixture-unrouted --json\n```\n');
+    {
+        const { code, out } = runChecker();
+        report('unrouted bin file named by docs fails the gate',
+            code === 1 && /truth-fixture-unrouted/.test(out), `exit=${code} ${out.slice(0, 160)}`);
+    }
+    fs.unlinkSync(unroutedBin);
+    dropFixture(unroutedDoc);
 
     // 4) Exemption comment honored on the NEXT line
     const exempt = stageFixture('docs/_truth-fixture-exempt.md',

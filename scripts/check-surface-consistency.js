@@ -250,7 +250,15 @@ for (const tool of new Set(mcpToolClaims)) {
 const helpSource = read('bin/help.js');
 const helpEntries = new Set([...helpSource.matchAll(/^\s{4}['"]?([a-zA-Z0-9-]+)['"]?\s*:\s*\{/gm)].map((m) => m[1]));
 const routerCommands = vantRouter.slice(vantRouter.indexOf('const COMMANDS'), vantRouter.indexOf('};', vantRouter.indexOf('const COMMANDS')));
-for (const verb of new Set([...routerCommands.matchAll(/^\s+['"]?([a-z][a-z0-9-]*)['"]?\s*:/gm)].map((m) => m[1]))) {
+const inlineMatch = vantRouter.match(/const _inlineCommands = new Set\(\[([^\]]*)\]\)/);
+const inlineHelpVerbs = inlineMatch ? [...inlineMatch[1].matchAll(/'([a-z][a-z0-9-]*)'/g)].map((m) => m[1]) : [];
+const helpIndexVerbs = new Set([
+    ...[...routerCommands.matchAll(/^\s+['"]?([a-z][a-z0-9-]*)['"]?\s*:/gm)].map((m) => m[1]),
+    ...inlineHelpVerbs,
+    ...INLINE_HANDLERS,
+    'help', 'version'
+]);
+for (const verb of helpIndexVerbs) {
     check('help row exists for routed verb: vant ' + verb, helpEntries.has(verb),
         'bin/vant.js routes it but bin/help.js has no row — `vant help ' + verb + '` prints the whole list');
 }
@@ -276,7 +284,8 @@ function walkDocs(dir, acc) {
 }
 
 let flagRefs = 0;
-for (const file of walkDocs(path.join(ROOT, 'docs'), [])) {
+const flagFiles = [path.join(ROOT, 'README.md'), ...walkDocs(path.join(ROOT, 'docs'), [])];
+for (const file of flagFiles) {
     const rel = path.relative(ROOT, file).split(path.sep).join('/');
     const lines = fs.readFileSync(file, 'utf8').split('\n');
     for (let i = 0; i < lines.length; i++) {
@@ -300,6 +309,52 @@ for (const file of walkDocs(path.join(ROOT, 'docs'), [])) {
     }
 }
 check('flag registry scanned the docs', flagRefs > 50, flagRefs + ' command-shaped flag references found (expected the full CLI reference)');
+
+// Help cards are also a user-facing command surface. Validate every
+// `vant <verb> --flag` named in bin/help.js (cards and banner examples)
+// against that verb's real source, plus command names in usage lines.
+function binText(file) {
+    try { return fs.readFileSync(path.join(ROOT, 'bin', file), 'utf8'); } catch { return ''; }
+}
+let helpFlagRefs = 0;
+const helpLines = helpSource.split('\n');
+for (let i = 0; i < helpLines.length; i++) {
+    const line = helpLines[i];
+    if (/^\s*(?:\/\/|\*)/.test(line)) continue;
+    const text = line.replace(/\\n/g, ' ');
+    for (const ref of text.matchAll(/\bvant\s+([a-z][a-z0-9-]*)\b/g)) {
+        const verb = ref[1];
+        if (!helpIndexVerbs.has(verb)) continue;
+        const tail = text.slice(ref.index + ref[0].length);
+        const next = tail.search(/\bvant\s+[a-z][a-z0-9-]*\b/);
+        const rest = next === -1 ? tail : tail.slice(0, next);
+        const segment = rest.split(/[`'"]/)[0];
+        let src;
+        if (routeTargets.has(verb)) src = binText(routeTargets.get(verb));
+        else if (verb === 'version' || verb === 'help') src = vantRouter;
+        else {
+            src = vantRouter + '\n' + binText(verb + '.js');
+        }
+        for (const fm of segment.matchAll(/(?<![\w-])--([a-z][a-z0-9-]*)/g)) {
+            const flag = fm[1];
+            helpFlagRefs++;
+            if (GLOBAL_FLAGS.has(flag)) continue;
+            if (src.includes('--' + flag)) continue;
+            check('help-card flag exists: bin/help.js:' + (i + 1) + ' vant ' + verb + ' --' + flag, false,
+                'bin/help.js names --' + flag + ' for vant ' + verb + ' but the command source never mentions it');
+        }
+    }
+    if (/^\s*usage:\s*/.test(line)) {
+        for (const um of text.matchAll(/\bvant\s+([a-z][a-z0-9-]*)\b/g)) {
+            const verb = um[1];
+            if (!helpIndexVerbs.has(verb)) {
+                check('help-card usage command exists: bin/help.js:' + (i + 1) + ' vant ' + verb, false,
+                    'bin/help.js usage names a command bin/vant.js does not route');
+            }
+        }
+    }
+}
+check('help-card flag registry scanned bin/help.js', helpFlagRefs > 20, helpFlagRefs + ' help-card flag references found');
 
 // ---------- verdict ----------
 console.log('');

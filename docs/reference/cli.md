@@ -94,7 +94,7 @@ vant lineage trace doc-1    # rc 1 until this process records a trace
 
 `vant migrate` notes:
 
-- `vant start` runs migration automatically before health, with `--apply`; `--no-migrate` skips it.
+- `vant start` runs migration automatically before health (it invokes `vant migrate --apply`); `--no-migrate` skips it.
 - A migration writes nothing without `--apply`. Before the first write it takes a verified snapshot under `models/.snapshots/migrations/<id>/`; a snapshot that cannot be written or verified blocks the migration, and `--rollback` restores it byte for byte. The audit ledger and the lock/WAL families are evidence and runtime state, so a rollback never rewrites them.
 - Detection is content-based, so it is safe to run at any time.
 - Every step is idempotent; a second run is a no-op.
@@ -211,7 +211,7 @@ State entries are TTL-cached. Set `ttl` or `expiresAt` through the memory lib AP
 
 | Command | Description |
 |---------|-------------|
-| `vant run` | Banner + quickstart pointing to `vant start`/`vant node` (a stub by design; `-p`/`-m` in the usage line are accepted but not wired) |
+| `vant run` | Banner + quickstart pointing to `vant start`/`vant node` (a stub by design; takes no task or server flags) |
 | `vant node` | Persistent node (continuous run with brain loaded) |
 | `vant agents` | Multi-agent management (list, spawn, kill, info, status, prune - real, persisted) |
 | `vant keys` | Vote-signing identity (list, show, rotate - rotation is signed by the key it replaces, so peers follow the chain) |
@@ -808,7 +808,7 @@ Experimental social, governance, and meta surfaces. Each is a real module with i
 |---------|-------------|
 | `vant teams` | Organization and team management (create, list, get, dept, team, role, assign, perms) |
 | `vant governance` | Governance decision making (unknown subcommand is usage 2) |
-| `vant market` | Knowledge trading (list, bid, trade, search, stats; `get`/`list` answer an `{error}` object and exit 1 when the lookup fails) + paid skills (Wave U6.5/6.6 productized: `skill-list/buy/deliver/settle/status/sweep/gate` - delivery-confirmed settlement over real escrow, TTL evidence sweep for stale holds, shill-resistant pre-trade reputation; `skill-list --supply N|Infinity` opts a skill into scarcity (default unlimited labor, enforced `E_SKILL_SOLD_OUT`); settlement identity: only the buyer of record settles; gated by `market.skillsEnabled`, env alias `VANT_MARKET_SKILLS_ENABLED`, sweep TTL `VANT_MARKET_SKILLS_TRADE_TTL_MS`) ([reference](/vant/reference/escrow), [playbook](/vant/operations/skills-marketplace)) |
+| `vant market` | Knowledge trading (list, bid, trade, search, stats; `get`/`list` answer an `{error}` object and exit 1 when the lookup fails) + paid skills (Wave U6.5/6.6 productized: `skill-list`, `skill-buy`, `skill-deliver`, `skill-settle`, `skill-status`, `skill-sweep`, `skill-gate` - delivery-confirmed settlement over real escrow, TTL evidence sweep for stale holds, shill-resistant pre-trade reputation; `skill-list --supply N|Infinity` opts a skill into scarcity (default unlimited labor, enforced `E_SKILL_SOLD_OUT`); settlement identity: only the buyer of record settles; gated by `market.skillsEnabled`, env alias `VANT_MARKET_SKILLS_ENABLED`, sweep TTL `VANT_MARKET_SKILLS_TRADE_TTL_MS`) ([reference](/vant/reference/escrow), [playbook](/vant/operations/skills-marketplace)) |
 | `vant forum` | Forum and discussion (list, post, view, message, decisions, links) - tenancy-aware: anonymous sees the global commons only; votes ride consensus; `decisions <barcode>` inspects a thread's deliberation->decision trail (link, ballots, escrow holds, voted outcome - Wave U4) |
 | `vant consensus` | Consensus ledger operations (status, propose, vote, leaders, `history`, `legacy [--json]`, `recast <topic> <agentId> [--json]`, `recast --all [--json]`) |
 | `vant context` | Prompt caching and context engine |

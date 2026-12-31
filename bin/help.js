@@ -46,7 +46,7 @@ const COMMANDS = {
     },
     run: {
         desc: 'Quickstart stub - use vant start or vant node',
-        usage: 'vant run [-p|--prompt <task>] [-m|--mcp]  (flags accepted, not wired)'
+        usage: 'vant run'
     },
     
     // Info
@@ -607,7 +607,7 @@ See: vant s3 --help`
     distributed: {
         desc: 'Start as a distributed agent node',
         usage: 'vant distributed',
-        detail: 'Registers this node with the registry and enables\nconsensus layers. See: vant start --distributed'
+        detail: 'Registers this node with the registry and enables\nconsensus layers.'
     },
     all: {
         desc: 'Legacy name for the combined server (prefer: vant headless)',

@@ -49,7 +49,7 @@ vant migrate --apply                        # apply the import
 vant start --no-migrate                     # start without the auto-import (advanced)
 ```
 
-`vant start` runs the same migration automatically with `--apply`; `--no-migrate` skips it. The full flag list is in the [CLI Reference](/vant/reference/cli).
+`vant start` runs the same migration automatically (it invokes `vant migrate --apply`); `--no-migrate` skips it. The full flag list is in the [CLI Reference](/vant/reference/cli).
 
 ## How your brain gets named
 
