@@ -170,6 +170,34 @@ async function main() {
             !/\(reality, brain, membrane, doors/.test(cliDoc),
             'README or qc row drifted');
 
+        // Release-truth pass: the 0.8.6 release notes must match the measured
+        // head, not the pre-fix measurements older pass sections recorded.
+        {
+            const changelog = read('CHANGELOG.md');
+            report('release notes state the measured first boot and deliberate restore',
+                /automatic first boot now lands \*\*6 files \/ 1 brain\*\*/.test(changelog) &&
+                /992\/994 landed, 18 brains/.test(changelog) &&
+                !/the boot stone restores \*\*1001 files across 19 brains\*\* into the user's project/.test(changelog) &&
+                !/then `vant headless`[^.]*restores the shipped `models\/public\/vant\/boot\/\*\.svg` stone/.test(changelog),
+                'fresh-install or restore numbers drifted');
+
+            const transform = read('lib/transform.js');
+            report('release notes and gather agree that stones chunk files over 100 KB',
+                /MAX_GATHER_FILE_BYTES = 100000/.test(transform) &&
+                /GATHER_CHUNK_BYTES = 48000/.test(transform) &&
+                /content\.length > MAX_GATHER_FILE_BYTES/.test(transform) &&
+                /_chunkContent\(content, GATHER_CHUNK_BYTES\)/.test(transform) &&
+                /chunks files over 100 KB instead of clipping them/.test(changelog) &&
+                !/`lib\/transform\.js` caps a gathered body at 100000 bytes and still ships the file/.test(changelog) &&
+                !/100 000-byte truncated `\.guests\.json`/.test(changelog),
+                'stone chunk wording drifted');
+
+            report('release notes do not advertise a nonexistent --raw CLI flag',
+                /no CLI `--raw` flag/.test(changelog) &&
+                !/`--raw` is the explicit opt-out/.test(changelog),
+                '--raw CLI flag claim returned');
+        }
+
         // First-contact follow-ups: packed dashboard, upgrade init step, and the
         // no-seed start sentence pinned to tests/upgrade-import-survives-start.test.js.
         const setupDoc = read('docs/getting-started/setup.md');
