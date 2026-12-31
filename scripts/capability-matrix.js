@@ -32,8 +32,10 @@
  *   helper, not once per caller. A capability name assembled from variables
  *   (`op === 'delete' ? 'canDelete' : null` in lib/tmp.js) is not a literal
  *   ask and is not counted. Commented lines are skipped. The scan reads the
- *   tree, so the matrix must be regenerated when a gate line moves; that is
- *   the point - a renamed function or a dropped check must show up here.
+ *   tree, so a renamed function or a dropped check shows up here. A row's
+ *   identity is its file plus its trimmed source line, NOT a line number:
+ *   an insertion above a site must not restamp this file (vant#933), and the
+ *   check resolves each row by that text, which is the stronger property.
  */
 
 'use strict';
@@ -387,7 +389,7 @@ function render(result) {
     lines.push('| mechanism | answers | site |');
     lines.push('|---|---|---|');
     for (const m of result.mechanisms) {
-        lines.push(`| \`${m.name}\` | ${renderCell(m.answers)} | \`${m.file}:${m.line || '?'}\` |`);
+        lines.push(`| \`${m.name}\` | ${renderCell(m.answers)} | \`${m.file}\` |`);
     }
     lines.push('');
     lines.push('## Capability coverage');
@@ -428,7 +430,7 @@ function render(result) {
         lines.push('Asked but not declared:');
         lines.push('');
         for (const row of a.undeclared) {
-            const where = (a.byCapability[row.capability] || []).map((s) => `\`${s.file}:${s.line}\``).join(', ');
+            const where = [...new Set((a.byCapability[row.capability] || []).map((s) => '`' + s.file + '`'))].join(', ');
             lines.push(`- \`${row.capability}\` at ${where} - not in DEFAULT_CAPABILITIES, so a configured sandbox refuses it and no supported grant can turn it on.`);
         }
         lines.push('');
@@ -436,12 +438,15 @@ function render(result) {
     lines.push('## Sites');
     lines.push('');
     lines.push('Every place the code asks a capability, in tree order. `site` is the');
-    lines.push('trimmed source line, so a renamed function or a dropped check is visible.');
+    lines.push('trimmed source line and it IS the identity: a row resolves when that exact');
+    lines.push('line is still in that file, so a renamed function or a dropped check is');
+    lines.push('visible and an unrelated edit above it is not (a line number would move on');
+    lines.push('every insertion and rot the moment it did - vant#933).');
     lines.push('');
-    lines.push('| capability | mechanism | file:line | site |');
+    lines.push('| capability | mechanism | file | site |');
     lines.push('|---|---|---|---|');
     for (const site of a.sorted) {
-        lines.push(`| \`${site.capability}\` | ${site.mechanism} | \`${site.file}:${site.line}\` | \`${renderCell(site.text)}\` |`);
+        lines.push(`| \`${site.capability}\` | ${site.mechanism} | \`${site.file}\` | \`${renderCell(site.text)}\` |`);
     }
     lines.push('');
     lines.push('## What this table does not cover');

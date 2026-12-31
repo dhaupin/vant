@@ -10,6 +10,17 @@
       "title": "product links everywhere and typed relay edge errors",
       "sections": [
         {
+          "name": "Round 433: the generated feeds stop needing a restamp per branch (vant#933)",
+          "items": [
+            "Measured the treadmill: a committed `stats.json` that must equal the tree means every pull request that adds a bin, tool, module, doc page or suite restamps a generated file, and a squash merge then lands a tree one suite ahead of the branch that computed it, so the tip goes red on `ci` and `sweep (1)` AFTER the merge. It cost four rounds in a row (T1278's log) and one redundant pull request today.",
+            "`web/home/scripts/gen-stats.mjs --check` is a CONTRACT check now: a feed it cannot read, a feed of the wrong shape (missing key, non-numeric count, stray key) and a `version` that disagrees with `package.json` still fail; a stale COUNT prints the keys that moved plus the one command that refreshes them and exits 0. `--strict` restores exact equality for a lane that wants a frozen feed, and `build:home` regenerates the feed before it builds, so the numbers a reader sees are always computed from the tree that shipped.",
+            "`scripts/check-changelog-parity.js` treats the committed `changelog.json` the same way: a stale parse is an advisory naming `parse-changelog.mjs`, while version truth (the top release heading) and the Keep a Changelog plus Semantic Versioning statements stay fatal. `--strict` restores byte-parity.",
+            "`labs/capability-matrix.md` no longer carries `file:line`. The row identity is the file plus the trimmed site text, which is what the check resolved against anyway, so an unrelated insertion above a site no longer restamps the census while a renamed, changed or dropped site still fails. `tests/capability-matrix.test.js` resolves by that text and pins that the row format carries no line number to drift.",
+            "The struct feeds were never per-pull-request: `struct:check` grades each `.sha256` pin and the byte identity between flavors, it does not re-measure the dist. The page says so, so the next agent does not restamp them for nothing.",
+            "`docs/operations/generated-feeds.md` is the survey: every feed, what regenerates it, what makes it stale, and the posture chosen for it and why. `tests/generated-feeds-treadmill.test.js` pins the property - add a suite, add a changelog bullet, insert a line above a capability site, and every gate still passes - with controls proving each check still bites when something real moves."
+          ]
+        },
+        {
           "name": "Round 432: `vant sync` published `.env`, and its counts were not true (vant#902)",
           "items": [
             "Reported and reproduced: a fresh `vant init` then `vant sync --push` to an empty remote published 1273 files - `.env` with `VANT_TOKEN_SECRET`, `VANT_STORAGE_KEY` and `VANT_AUDIT_HEAD_SECRET` among them, plus `node_modules/`. The `.env` template said \"it is gitignored by default\" and nothing wrote a `.gitignore`.",

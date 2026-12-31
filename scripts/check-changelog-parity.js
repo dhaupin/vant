@@ -4,11 +4,16 @@
  * =============================================
  * The /changelog route's parity law, plus the npm-compat pins.
  *
- *  1. PARITY — web/home/src/generated/changelog.json must be byte-identical
- *     to a fresh parse of CHANGELOG.md (web/home/scripts/parse-changelog.mjs).
- *     The site page renders ONLY that JSON, so this gate makes hand-drift on
- *     /changelog impossible: edit CHANGELOG.md, regenerate (npm run
- *     build:home does it), commit both. A stale committed copy fails.
+ *  1. PARITY — web/home/src/generated/changelog.json is a fresh parse of
+ *     CHANGELOG.md (web/home/scripts/parse-changelog.mjs). `npm run
+ *     build:home` re-parses it BEFORE it builds, so the /changelog page a
+ *     reader sees is always the parse of the changelog that shipped with it.
+ *     The committed copy is therefore a convenience, not a contract: a stale
+ *     one is REPORTED with the one command that refreshes it and does not
+ *     fail the gate (vant#933 - demanding byte-parity made every branch that
+ *     writes a changelog bullet restamp a generated file, and a squash merge
+ *     then landed a tree whose copy was stale again). `--strict` restores the
+ *     byte-equality refusal for a release lane.
  *  2. NPM COMPAT:
  *     a. package.json "version" must exist as a release heading in
  *        CHANGELOG.md (## [x.y.z] ...) and be the TOP release heading —
@@ -19,8 +24,9 @@
  *        SemVer 2.0.0, so that link is the EXPECTED shape - only its
  *        absence is a failure.)
  *
- * Exit 1 on any failure, evidence inline. Wired as `npm run lint:changelog`
- * and stepped into test.yml next to the web/home gate.
+ * Exit 1 on a version-truth or format failure; exit 0 with an advisory when
+ * only the committed parse is behind. Wired as `npm run lint:changelog` and
+ * stepped into test.yml next to the web/home gate.
  */
 const fs = require('fs');
 const path = require('path');
@@ -33,7 +39,9 @@ const PKG = require(path.join(ROOT, 'package.json'));
 const PARSER = path.join(ROOT, 'web', 'home', 'scripts', 'parse-changelog.mjs');
 const COMMITTED = path.join(ROOT, 'web', 'home', 'src', 'generated', 'changelog.json');
 
+const STRICT = process.argv.slice(2).includes('--strict');
 const problems = [];
+const advisories = [];
 
 // ---- 1. parity: fresh parse vs committed generated file ----
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cl-parity-'));
@@ -73,11 +81,11 @@ if (parseFailure) {
     const b = freshBytes.split('\n');
     let line = 0;
     while (line < Math.min(a.length, b.length) && a[line] === b[line]) line++;
-    problems.push(
-        `web/home/src/generated/changelog.json is STALE vs CHANGELOG.md (first drift at generated line ${line + 1}).`,
+    (STRICT ? problems : advisories).push(
+        `web/home/src/generated/changelog.json is behind CHANGELOG.md (first drift at generated line ${line + 1}).`,
         `  committed: ${JSON.stringify((a[line] || '').slice(0, 90))}`,
         `  fresh:     ${JSON.stringify((b[line] || '').slice(0, 90))}`,
-        `  fix: run "npm run build:home" (parses + rebuilds), commit the regenerated json.`
+        `  refresh: node web/home/scripts/parse-changelog.mjs (build:home runs it before every build)`
     );
 }
 
@@ -116,4 +124,9 @@ if (problems.length) {
     for (const p of problems) console.error('  ' + p);
     process.exit(1);
 }
-console.log('CHANGELOG PARITY: PASS (generated json in sync, version truth pinned, format statements intact)');
+if (advisories.length) {
+    console.error('CHANGELOG PARITY: ADVISORY - the committed parse is behind (the build regenerates it):');
+    for (const a of advisories) console.error('  ' + a);
+}
+console.log('CHANGELOG PARITY: PASS (version truth pinned, format statements intact'
+    + (advisories.length ? '; committed parse behind, see the advisory above' : ', generated json in sync') + ')');
