@@ -164,6 +164,24 @@ async function main() {
     ok('S6 the shipped stones decode under the default gate posture (fresh 0, stale 0)',
         realRun.status === 0 && real && real.fresh.length === 0 && real.stale.length === 0 && real.known.length > 0,
         (realRun.stdout || '').slice(0, 300) + (realRun.stderr || '').slice(0, 300));
+    ok('S6c a stone the scan cannot decode is a named failure, never a baseline row',
+        (() => {
+            const blindTree = fixtureTree({
+                'models/public/vant/boot/x-p_pw.svg': '<svg><rect/></svg>\n',
+                'labs/x.txt': 'nothing to see\n',
+            });
+            const blindBaseline = path.join(os.tmpdir(), 'vant-blind-baseline-' + process.pid + '.json');
+            const blind = spawnSync(process.execPath, [SCRIPT, '--root', blindTree, '--baseline', blindBaseline, '--write'], {
+                encoding: 'utf8', timeout: 60000,
+            });
+            const refused = blind.status === 2
+                && /refusing --write/.test(blind.stderr || '')
+                && /undecodable/i.test(blind.stderr || '')
+                && !fs.existsSync(blindBaseline);
+            fs.rmSync(blindTree, { recursive: true, force: true });
+            fs.rmSync(blindBaseline, { force: true });
+            return refused;
+        })(), 'a blind scan must refuse to record; see stderr');
     ok('S6b the decoded stone still names the relay gate key it carries',
         !!(real && real.findings || []).some && (real.findings || []).some((f) => f.rule === 'stone-gatekey'),
         JSON.stringify((real && real.findings || []).map((f) => f.rule)));

@@ -351,6 +351,16 @@ async function main(argv) {
   const verdict = compare(findings, baseline);
 
   if (write) {
+    // A refused read is not a finding. `undecodable` means the scan never saw
+    // the payload, so recording it would replace seven real rows with "we could
+    // not look" and the next run would call that clean. Refuse by name instead.
+    const blind = findings.filter((f) => f.rule === 'undecodable');
+    if (blind.length) {
+      console.error('shipped-secret-census: refusing --write - ' + blind.length + ' stone(s) could not be decoded, so nothing was scanned inside them:');
+      for (const f of blind) console.error('  ' + f.file + ' - ' + f.note);
+      console.error('  Fix the read (the scan declares canRead itself), then re-run. An undecodable stone is never a baseline row.');
+      return 2;
+    }
     const rows = findings.map((f) => ({
       id: f.id,
       file: f.file,
