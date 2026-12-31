@@ -135,6 +135,17 @@ async function main() {
             /--ttl <ms>/.test(cliDoc) && !/there is no `--ttl` CLI flag/.test(cliDoc) &&
             /--ttl <ms>/.test(storeDoc) && !/there is no CLI flag/.test(storeDoc),
             'TTL CLI docs drifted');
+
+        const helpSrc = read('bin/help.js');
+        const threatModel = read('docs/security/threat-model.md');
+        report('help cards and docs do not advertise rejected flags or removed subcommands',
+            !/vant run \[-p\|--prompt/.test(helpSrc) &&
+            !/flags accepted, not wired/.test(helpSrc) &&
+            !/vant start --distributed/.test(helpSrc) &&
+            !/-p`\/`-m` in the usage line/.test(cliDoc) &&
+            /vant validate --check/.test(threatModel) &&
+            !/vant audit verify` grades/.test(threatModel),
+            'stale run/distributed/audit-verify docs returned');
     }
 
     // 1e) Docs-wins wave 2 pins: surface check, imports, stream, examples, gates, security
