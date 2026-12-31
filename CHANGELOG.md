@@ -5,6 +5,11 @@ All notable changes to Vant will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.8.6] - product links everywhere and typed relay edge errors
+### Round 464: the operator grant init persists is read by sandbox health and gate advisory (#977)
+
+- **Measured on a fresh `vant init` install.** `vant init` reported `✓ operator grant persisted` in `models/private/vant/config.json` and `vant doctor --security` read it, but `vant start` health and every CLI command still said `ALLOW-BY-DEFAULT — nothing configured, no durable grants` because `capabilityPosture()` and the untouched-sandbox gate advisory read only the in-memory default stub.
+- **The persisted grant is now read in both places.** `lib/sandbox.js` `capabilityPosture()` reports the `operator-grant` posture with the declared capabilities, `lib/health-report.js` and `lib/health-human.js` render `ENFORCING (configured) — allowed: read, write, spawn` sourced from `orgchart.operatorCapabilities`, and `lib/gate.js` skips the `Sandbox not configured` advisory when the persisted grant covers the capability. The sandbox default is unchanged; `lib/doctor-security.js` keeps its existing operator-grant message.
+
 ### Round 448: the tamper door answered "clean" on a torn ledger (fix/audit-tamper-detect) (#974)
 
 - **Measured on `axolotl` at `ae755f9b`, on a scratch brain.** Seed three audit rows, cut `.audit.json` to 300 of its 414 bytes mid-entry (the salvageable-tear shape), then run `vant audit tamper-status`: it printed `Audit tamper journal: clean (.audit-tamper.json, 0 tear(s) recorded)` and **exited 0**. The verb exists because three `lib/doctor-security.js` remedies name it, so the one surface an operator reaches for after a torn trail said the trail was fine.
