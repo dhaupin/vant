@@ -20,6 +20,13 @@
 
 'use strict';
 
+// A direct `node tests/bulkhead-wiring.test.js` must behave like the sweep. The runner
+// mints a scratch brain and sets VANT_GATE_STRICT=0 for every child; a bare
+// run got neither, so the shed fixture configures a sandbox without every capability, which strict denies first
+// and the default-deny gate refused before a pin could grade anything.
+// Requiring this helper pins the brain AND the posture in one line.
+const SCRATCH_BRAIN = require('./scratch-brain').scratchBrain('ag-bulkhead-wiring-' + process.pid);
+
 const bulkheads = require('../lib/bulkhead');
 const webhooks = require('../lib/webhooks');
 

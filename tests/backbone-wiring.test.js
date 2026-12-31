@@ -16,6 +16,13 @@
  * Exit code is the verdict, per house test conventions.
  */
 
+// A direct `node tests/backbone-wiring.test.js` must behave like the sweep. The runner
+// mints a scratch brain and sets VANT_GATE_STRICT=0 for every child; a bare
+// run got neither, so the state-store persist/hydrate rows this suite grades write brain state
+// and the default-deny gate refused before a pin could grade anything.
+// Requiring this helper pins the brain AND the posture in one line.
+const SCRATCH_BRAIN = require('./scratch-brain').scratchBrain('ag-backbone-wiring-' + process.pid);
+
 const fs = require('fs');
 const path = require('path');
 const _assert = require('assert');
