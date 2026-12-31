@@ -102,7 +102,7 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canWrite` | gate.check | `bin/compress.js:37` | `require('../lib/gate').requireCapability('canWrite', { scope: 'compress-cli', operation: 'compress' });` |
 | `canRead` | gate.check | `bin/health.js:78` | `function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'health-cli' }); }` |
 | `canWrite` | sandbox.method | `bin/init.js:620` | `if (!sandbox.canWrite() && !NON_INTERACTIVE) warn('sandbox: allowing-by-default this run — the persisted grant above fixes the NEXT process');` |
-| `canRead` | gate.check | `bin/load.js:53` | `function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'load-cli' }); }` |
+| `canRead` | gate.check | `bin/load.js:57` | `function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'load-cli' }); }` |
 | `canRead` | gate.check | `bin/lock.js:51` | `function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'lock-cli' }); }` |
 | `canWrite` | gate.check | `bin/lock.js:52` | `function _checkWrite() { require('../lib/gate').requireCapability('canWrite', { scope: 'lock-cli' }); }` |
 | `canWrite` | gate.check | `bin/msg.js:102` | `require('../lib/gate').requireCapability('canWrite', { scope: 'msg-cli', operation: 'msg send' });` |
