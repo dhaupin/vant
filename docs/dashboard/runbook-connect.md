@@ -100,7 +100,7 @@ curl -s "http://127.0.0.1:3457/health"
 vant health
 ```
 
-Expected from the pod's `/health`: JSON with `status: "ok"` or `ok: true`. Port 3457 is the MCP door default, set by `VANT_MCP_PORT`; bind is `VANT_MCP_BIND` and defaults to loopback. `vant mcp` serves the door. `vant headless` serves the MCP door on 3457 and a health-only REST listener on 3456.
+Expected from the pod's `/health`: JSON with `status: "ok"` or `ok: true`. Port 3457 is the MCP door default, set by `VANT_MCP_PORT`; bind is `VANT_MCP_BIND` and defaults to loopback. `vant mcp` serves the door. `vant headless` serves the MCP door on 3457 and the REST sidecar on 3456 (`/health` plus `POST /call`, which runs tools).
 
 If the pod answers locally but the dashboard bridge fails, the edge cannot reach the origin. A failed edge fetch returns `502` with `E_BRIDGE_UNREACHABLE` and logs `bridge.unreachable` in the app audit ledger. Check:
 

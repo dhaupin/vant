@@ -25,7 +25,7 @@ The dashboard talks to the pod's MCP door. Start it from your Vant install:
 vant mcp
 ```
 
-The default door is `http://localhost:3457` (`127.0.0.1:3457`). The `vant headless` command starts the combined pod: the MCP door and a health-only REST listener on port 3456. Use whichever fits your install. For door authentication, limits, and TLS guidance, see [MCP Server](/vant/runtime/mcp).
+The default door is `http://localhost:3457` (`127.0.0.1:3457`). The `vant headless` command starts the combined pod: the MCP door and the REST sidecar on port 3456 (`/health` and `POST /call`, which runs registered tools; `/tools` and `/brain` are retired). Use whichever fits your install. For door authentication, limits, and TLS guidance, see [MCP Server](/vant/runtime/mcp).
 
 Check that the door is up before you open the dashboard:
 
