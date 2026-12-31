@@ -138,6 +138,35 @@ test('S4 a different key does NOT verify it (the positive is not a tautology)', 
     assert.strictEqual(r.stdout, 'null', 'a token verified under the WRONG key: ' + r.stdout);
 });
 
+test('S5 the ephemeral-token warning names `vant init` and what to export, not `vant encrypt key`', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-auth-warn-'));
+    try {
+        const env = { ...process.env, HOME: dir, VANT_GATE_QUIET: '1' };
+        for (const k of ['VANT_TOKEN_SECRET', 'VANT_BRAIN', 'VANT_BRAIN_PATH', 'MODEL_PATH',
+            'VANT_STORAGE_PATH', 'VANT_STORAGE_KEY', 'VANT_STORAGE_ENCRYPT', 'VANT_AUDIT_HEAD_SECRET']) {
+            delete env[k];
+        }
+        const r = spawnSync(process.execPath, ['-e',
+            "const { Auth } = require(process.argv[1]); new Auth();",
+            path.join(ROOT, 'lib', 'auth')
+        ], { cwd: dir, env, encoding: 'utf8', timeout: 60000 });
+        const out = (r.stdout || '') + (r.stderr || '');
+        assert.ok(/No VANT_TOKEN_SECRET configured/.test(out),
+            'no ephemeral-token warning was emitted: ' + out.slice(0, 300));
+        assert.ok(/vant init/.test(out), 'warning does not name `vant init`: ' + out);
+        assert.ok(/export VANT_TOKEN_SECRET=/.test(out),
+            'warning does not say what to export: ' + out);
+        assert.ok(/openssl rand -hex 32/.test(out),
+            'warning gives no command to make a 32-byte key: ' + out);
+        assert.ok(!/vant encrypt key/.test(out),
+            'warning still points at `vant encrypt key`: ' + out);
+        assert.ok(!/ENCRYPT_KEY=/.test(out),
+            'warning confuses VANT_TOKEN_SECRET with ENCRYPT_KEY: ' + out);
+    } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
+});
+
 try { fs.rmSync(RUN, { recursive: true, force: true }); } catch (e) { /* best effort */ }
 try { fs.rmSync(HOME, { recursive: true, force: true }); } catch (e) { /* best effort */ }
 
