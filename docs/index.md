@@ -40,7 +40,7 @@ vant start      # layout check, health checks, ready
 vant mcp        # serve the brain as MCP tools on 127.0.0.1:3457
 ```
 
-Or pull the container image `dhaupin/vant:0.8.6` from Docker Hub (see [Docker](/vant/integrations/docker) for the run command and volumes). Or clone the repo for development: `git clone https://github.com/dhaupin/vant.git && cd vant && npm ci && npm link` puts the `vant` command on your PATH; skip `npm link` and use `node bin/vant.js` instead. [Quick start](/vant/getting-started/quick-start) walks the first session. [Setup](/vant/getting-started/setup#quick-setup) lists the generated keys, the `.env` loading rules, and environment variables.
+Or pull the container image `dhaupin/vant:latest` from Docker Hub (see [Docker](/vant/integrations/docker) for the run command and volumes). Or clone the repo for development: `git clone https://github.com/dhaupin/vant.git && cd vant && npm ci && npm link` puts the `vant` command on your PATH; skip `npm link` and use `node bin/vant.js` instead. [Quick start](/vant/getting-started/quick-start) walks the first session. [Setup](/vant/getting-started/setup#quick-setup) lists the generated keys, the `.env` loading rules, and environment variables.
 
 `vant init` asks for an optional GitHub repo (for sync) and uses defaults when stdin is not a terminal. On a fresh install it writes `config.ini`, a 0600 `.env` with generated keys and the encryption posture, and the operator grant; existing plaintext installs stay plaintext until `vant init --encrypt-existing`. The Docker image starts MCP on 3457 and REST on 3456 by default. Full client setup lives in [MCP](/vant/runtime/mcp).
 

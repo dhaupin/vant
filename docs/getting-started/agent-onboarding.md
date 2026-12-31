@@ -38,7 +38,7 @@ Mnemonic that saves a lost afternoon: **don't confuse the roster for the head.**
 
 ## Step 0: Fresh install? Make the first five minutes work
 
-If the `vant` command is missing, install it from npm with `npm install -g vant-os`, run commands inside the container image `dhaupin/vant:0.8.6`, or clone the repo and run `npm ci` plus `npm link`. The npm package named `vant` is an unrelated Vue UI library.
+If the `vant` command is missing, install it from npm with `npm install -g vant-os`, run commands inside the container image `dhaupin/vant:latest`, or clone the repo and run `npm ci` plus `npm link`. The npm package named `vant` is an unrelated Vue UI library.
 
 A fresh install that has never been booted has no `config.ini`, no `.env`, and no operator grant, so every write bounces. One command fixes all three, and it never waits on a prompt when there is no terminal to answer on:
 

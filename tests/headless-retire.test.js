@@ -5,7 +5,8 @@
  * 1. detectMode: "headless" is NO LONGER the ambient import fallback - an
  *    imported module claims no serving origin; explicit VANT_MODE (incl.
  *    'headless') and real doors still resolve.
- * 2. The REST sidecar is health-only: GET /tools and GET /brain answer
+ * 2. The REST sidecar keeps /health and POST /call and retires the dups:
+ *    GET /tools and GET /brain answer
  *    410 Gone with honest pointers (the MCP door is the API); /health
  *    stays 200.
  * 3. The pod door: `vant headless` boots the combined runtime (MCP door as
@@ -80,7 +81,7 @@ withEnv({ VANT_MODE: undefined, VANT_MCP_PORT: '3999' }, () => {
     ok('detectMode: the MCP door env resolves mcp', api.detectMode() === 'mcp');
 });
 
-// ---- 2. REST sidecar: health-only (/tools + /brain 410 Gone) -------------
+// ---- 2. REST sidecar: /health + POST /call live, /tools + /brain 410 Gone -
 
 (async () => {
     const scratch = await getFreePort();
@@ -136,7 +137,7 @@ withEnv({ VANT_MODE: undefined, VANT_MCP_PORT: '3999' }, () => {
 
         ok('pod door: `vant headless` boots and reports "Headless pod up"', up, out.slice(-200));
         ok('pod door: MCP door serves the tool surface (200 /tools)', doorOk);
-        ok('pod door: REST sidecar is health-only (200 /health)', healthOk);
+        ok('pod door: REST sidecar answers /health (its /tools and /brain are 410)', healthOk);
         ok('pod door: REST /tools retired in the pod too (410)', sidecarRetired);
         ok('pod door: the ONE auth posture prints', posture, out.slice(-200));
         ok('pod door: a pairing code is handed out', pairing, out.slice(-200));
