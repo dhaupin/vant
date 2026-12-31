@@ -21,6 +21,7 @@ const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const admission = require(path.join(ROOT, 'scripts', 'audit-deps'));
+const { LEDGER_BASELINE } = admission;
 
 let passed = 0;
 let failed = 0;
@@ -43,6 +44,19 @@ function run(args) {
         encoding: 'utf8',
         timeout: 60000
     });
+}
+
+/**
+ * The live manifest minus every dependency the ledger does not grandfather: the
+ * "only baseline deps" shape. Derived, never frozen - a dependency added to the
+ * tree after this pin was written must not turn it red (T1265 added one).
+ */
+function baselineOnlyPkg() {
+    const pkg = JSON.parse(JSON.stringify(live));
+    const keep = (obj) => Object.fromEntries(Object.entries(obj || {}).filter(([name]) => LEDGER_BASELINE.has(name)));
+    pkg.dependencies = keep(pkg.dependencies);
+    pkg.devDependencies = keep(pkg.devDependencies);
+    return pkg;
 }
 
 function candidate(extra = {}) {
@@ -137,7 +151,9 @@ test('the synthetic failure is JSON-shaped for a stamp consumer', () => {
 });
 
 test('a candidate manifest that only carries baseline deps passes', () => {
-    const file = candidate();
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-dep-baseline-'));
+    const file = path.join(dir, 'package.json');
+    fs.writeFileSync(file, JSON.stringify(baselineOnlyPkg(), null, 2) + '\n');
     const out = run(['--require-new', '--manifest', file]);
     assert.strictEqual(out.status, 0, out.stdout + out.stderr);
     assert.match(out.stdout, /new deps: 0/);

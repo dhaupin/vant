@@ -33,7 +33,19 @@ const path = require('path');
 const { spawn } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const SCRIPT = path.join(ROOT, 'scripts', 'audit-deps.js');
+// The provenance lane's zero-dep shape. The script resolves its manifest from
+// its OWN directory, so a copy in a throwaway tree measures that tree - the
+// checkout carries a post-baseline dependency since T1265, and these pins mean
+// "zero new deps, no registry call".
+const SCRIPT_TREE = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-dep-tuf-'));
+fs.mkdirSync(path.join(SCRIPT_TREE, 'scripts'), { recursive: true });
+fs.copyFileSync(path.join(ROOT, 'scripts', 'audit-deps.js'), path.join(SCRIPT_TREE, 'scripts', 'audit-deps.js'));
+fs.writeFileSync(path.join(SCRIPT_TREE, 'package.json'), JSON.stringify({ name: 'fixture', version: '1.0.0', dependencies: {} }, null, 2) + '\n');
+fs.writeFileSync(path.join(SCRIPT_TREE, 'package-lock.json'), JSON.stringify({
+    lockfileVersion: 3, packages: { '': { name: 'fixture', version: '1.0.0' } },
+}, null, 2) + '\n');
+const SCRIPT = path.join(SCRIPT_TREE, 'scripts', 'audit-deps.js');
+
 const depstruct = require(SCRIPT);
 
 const UPDATE_TUF_ROOT_PATH = path.join(ROOT, 'tests', 'fixtures', 'depstruct-tuf-root-update.json');
@@ -86,7 +98,7 @@ function runProvenance(env, extraArgs = [], opts = {}) {
     const args = ['--provenance-check', ...(opts.json === false ? [] : ['--json']), ...extraArgs];
     return new Promise((resolve) => {
         const child = spawn(process.execPath, [SCRIPT, ...args], {
-            cwd: ROOT,
+            cwd: SCRIPT_TREE,
             env: cleanEnv(env),
             stdio: ['ignore', 'pipe', 'pipe'],
         });

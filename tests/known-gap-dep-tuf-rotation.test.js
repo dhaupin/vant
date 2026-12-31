@@ -40,8 +40,19 @@ const path = require('path');
 const { spawn } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const SCRIPT = path.join(ROOT, 'scripts', 'audit-deps.js');
-const depstruct = require(SCRIPT);
+// The provenance lane's zero-dep shape: the script resolves its manifest from
+// its OWN directory, so the spawned copy measures a throwaway tree. The checkout
+// carries a post-baseline dependency since T1265 and these pins mean "no
+// registry call". The in-process require stays on the real file for its exports.
+const SCRIPT_TREE = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-dep-tuf-rot-'));
+fs.mkdirSync(path.join(SCRIPT_TREE, 'scripts'), { recursive: true });
+fs.copyFileSync(path.join(ROOT, 'scripts', 'audit-deps.js'), path.join(SCRIPT_TREE, 'scripts', 'audit-deps.js'));
+fs.writeFileSync(path.join(SCRIPT_TREE, 'package.json'), JSON.stringify({ name: 'fixture', version: '1.0.0', dependencies: {} }, null, 2) + '\n');
+fs.writeFileSync(path.join(SCRIPT_TREE, 'package-lock.json'), JSON.stringify({
+    lockfileVersion: 3, packages: { '': { name: 'fixture', version: '1.0.0' } },
+}, null, 2) + '\n');
+const SCRIPT = path.join(SCRIPT_TREE, 'scripts', 'audit-deps.js');
+const depstruct = require(path.join(ROOT, 'scripts', 'audit-deps.js'));
 const DEAD_REGISTRY = 'http://127.0.0.1:1';
 
 const results = { passed: 0, failed: 0 };
@@ -270,7 +281,7 @@ function runProvenance(env, extraArgs = []) {
     const args = ['--provenance-check', '--json', ...NOW, ...extraArgs];
     return new Promise((resolve) => {
         const child = spawn(process.execPath, [SCRIPT, ...args], {
-            cwd: ROOT,
+            cwd: SCRIPT_TREE,
             env: cleanEnv(env),
             stdio: ['ignore', 'pipe', 'pipe'],
         });
