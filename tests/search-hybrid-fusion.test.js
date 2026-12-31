@@ -1,4 +1,11 @@
 'use strict';
+
+// A direct `node tests/search-hybrid-fusion.test.js` must behave like the sweep. The runner
+// mints a scratch brain and sets VANT_GATE_STRICT=0 for every child; a bare
+// run got neither, so the read gate refuses without a posture, and the index lives in the brain
+// and the default-deny gate refused before a pin could grade anything.
+// Requiring this helper pins the brain AND the posture in one line.
+const SCRATCH_BRAIN = require('./scratch-brain').scratchBrain('ag-search-hybrid-fusion-' + process.pid);
 /**
  * tests/search-hybrid-fusion.test.js — `git` and `vector` are equal modes at
  * RETRIEVAL, not only in the resolver (vant#712).

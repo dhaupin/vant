@@ -1,5 +1,11 @@
 #!/usr/bin/env node
 'use strict';
+
+// A direct `node tests/audit-round12-memory.test.js` must behave like the sweep:
+// the runner sets VANT_GATE_STRICT=0 for every child. This suite builds its own
+// temp tree and deletes VANT_BRAIN on purpose (the fresh-install shape), so it
+// takes the posture without the scratch-brain helper.
+if (process.env.VANT_GATE_STRICT === undefined) process.env.VANT_GATE_STRICT = '0';
 /**
  * Audit round 12 - the AUTONOMY CONTROL lived on the wrong side.
  *

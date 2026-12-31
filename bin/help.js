@@ -40,9 +40,9 @@ const COMMANDS = {
         detail: 'Exit 0 when every check is ok or warn; --strict treats warn as fatal.\nSee: vant health --help'
     },
     load: {
-        desc: 'Load brain files (md, json, yaml, yml, txt)',
+        desc: 'Load top-level brain files (md, json, yaml, yml, txt)',
         usage: 'vant load [name]',
-        detail: 'Pass a name such as public or private to load models/<name>.\nSee: vant load --help'
+        detail: 'Maps immediate files only: each file is one top-level key = basename\nwithout extension. .md/.txt values are strings; .json/.yaml/.yml values are\nparsed and kept whole (nested keys stay nested, not flattened). Subdirectories\nare ignored. Pass public or private to load models/<name>; no name loads the\nactive brain (or CONFIG MODEL_PATH).\nSee: vant load --help'
     },
     run: {
         desc: 'Quickstart stub - use vant start or vant node',
@@ -157,14 +157,17 @@ Clients send the key in the x-api-key header.
 See: vant server --help`,
     },
     mcp: {
-        desc: 'Run MCP server for AI tools (use --help for auth)',
+        desc: 'Run the HTTP JSON tool door or MCP stdio transport',
         usage: 'vant mcp [--server] [--stdio] [-p|--port <port>]',
-        detail: `Run MCP server for AI tool access.
+        detail: `Run the HTTP JSON tool door on port 3457 (default): GET /mcp/tools,
+POST /mcp/exec ({tool,args} or {method,params}), GET /mcp/events, GET /health.
+It is not MCP JSON-RPC over HTTP: GET /mcp and POST /mcp return 404. Use --stdio
+for the MCP JSON-RPC 2.0 stdio transport (newline-delimited initialize/tools/list/
+tools/call; legacy one-shot JSON/YAML still accepted).
 Require auth with mcp.requireKey / VANT_MCP_REQUIRE_KEY (or server.authRequired /
-VANT_SERVER_AUTH_REQUIRED): the posture is the pod's, so it keys the tool surface
-on both doors, POST /call included. Set the key with mcp.apiKey or VANT_AUTH_KEY
-(VANT_API_KEY and VANT_MCP_API_KEY are deprecated aliases).
---stdio reads one request and exits. See: docs/runtime/mcp`
+VANT_SERVER_AUTH_REQUIRED - one posture keys both doors, POST /call included); set the key with
+mcp.apiKey or VANT_AUTH_KEY (VANT_API_KEY and VANT_MCP_API_KEY are deprecated aliases).
+See: docs/runtime/mcp`
     },
     node: {
         desc: 'Run as persistent node (MCP door and/or opt-in polling)',
@@ -617,14 +620,18 @@ See: vant s3 --help`
         detail: 'Legacy (#187 retire list): same as the serving pod. Prefer:\n  vant headless - MCP door as THE API, a REST sidecar that keeps /health and\n  POST /call (any registered tool) and retires only /tools and /brain, node\n  registration, pairing code, one honest auth posture.'
     },
     headless: {
-        desc: 'Start the headless serving pod (MCP door as THE API)',
+        desc: 'Start the headless serving pod (HTTP MCP door as THE API)',
         usage: 'vant headless [--port <mcp>] [--api-port <rest>] [--bind <addr>]',
         detail: `The pod, not "REST without MCP" (issue #187).
   --port <n>        MCP door port (default VANT_MCP_PORT || 3457)
   --api-port <n>    REST sidecar port (default VANT_SERVER_PORT || 3456)
   --bind <addr>     Bind address (default VANT_SERVER_BIND || 127.0.0.1)
 Registers the node, prints the one auth posture, hands out a pairing
-code. See: vant headless --help (tracked: per-identity H1 in #185)`
+code. A busy --port or --api-port is not a startup failure: the bind error is
+logged, the other listener starts, the pod still prints "Headless pod up" and
+never exits by itself. Exit codes: --help 0, usage errors 2, SIGINT/SIGTERM
+stop 0; a busy port gives no non-zero exit - check the port and /health.
+See: vant headless --help`
     },
 
     org: {

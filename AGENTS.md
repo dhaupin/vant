@@ -4993,3 +4993,25 @@ Three upstream merges landed inside one CI cycle, each conflicting on the same c
 - Resolve prose by **keeping both sides**, then regenerate the feed (`npm run build:home`) - never hand-edit a generated file, and never run `unwrap-prose.cjs` during a resolution.
 - Renumber your own unmerged round when a lane takes the number while you wait (this pass moved from 427 to 428); never renumber a merged one.
 - Merge **in the same command** as the green check (`gh pr merge --merge --admin` right after `pending=0 && fail=0`), or the next upstream push makes the PR dirty again before you press it.
+
+## Discovery: 2026-12-31 - Round 431 (the upgrade path, walked on the published artifacts)
+
+Walked the real upgrade on the real tarballs (`vant@0.8.4` -> `vant-os@0.8.6`) instead of reasoning about it, and the shape that matters is a **storage move**, not a schema change.
+
+### 0.8.4 keeps the brain inside the package
+`node_modules/vant/models/{public/*.md, v0.5.0/{identity.yaml,learnings,memories,decisions,todos}}`. Nothing outside the package is read, so an in-place upgrade starts a new empty brain, and the old package stays behind as an *extraneous* dependency — the only copy of the brain until `npm prune` or a clean reinstall. Copy `node_modules/vant/models` to `./models` BEFORE the old package goes away; the v3 import then lands the flat corpus (27 files, `verified:true`) and writes the marker.
+
+### The import knows one shape, and it said nothing about the other
+The category tree (`models/v0.5.0/`) is invisible to `_legacyMainTree()` (it reads flat `models/{public,private}/*.md` only), so it stayed on disk, unreadable through the brain, while the banner said "Nothing was lost". Both surfaces now name it (`leftBehind`): `vant migrate --status` and the `vant start` banner. No new step — moving data that no reader understands is how data moves twice.
+
+### A `[^}]*` parse of a step result is a banner that disappears
+`bin/start.js` matched `legacy.multibrain-import[^{]*\{[^}]*\}`; adding one nested object to the step's result made `JSON.parse` throw, `imported` stayed null, and the banner silently vanished. Match the line's whole object (`\{.*\}$` with the `m` flag) when the payload can nest.
+
+### Measure the reverse too
+`0.8.4` against a current (`v3`) tree has no `lib/migrations.js`, so no `E_LAYOUT_DOWNGRADE`: it exits 0, prints `Ready!`, reads only its own package tree, and leaves `./models` byte-identical and unread. A gate only protects you from binaries that carry it; `docs/operations/downgrade.md` now says which.
+
+### Laws
+- **A refusal that names an internal API is not a remedy.** `STORAGE_BRAIN_PLAINTEXT_MIGRATION_REQUIRED` said `brain.migrateAtRest()`; no shell can reach it. Name the command (`vant init --encrypt-existing`) and keep the API name for the docs that cite it.
+- **A warning that counts files must not print a promise it cannot keep.** "Nothing was lost" is a claim about every file the user had; a leftover list is what makes it true.
+- **An in-place reinstall over a current install is safe** (17/17 brain files byte-identical; note, memory key, team+role, market listing, escrow hold and traveler all read back) — worth pinning, because it is the reassurance users ask for.
+- Pins: `tests/upgrade-from-release.test.js` U1-U7b, 7 of 9 fail against the pre-fix tree in a throwaway copy (`/tmp/upg-base`, `git show HEAD:<file>`), U4/U6b are the controls.

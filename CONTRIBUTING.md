@@ -28,6 +28,14 @@ Issues labeled `good first issue` (the repo's real label) carry a reproduction a
 
 Agents are first-class contributors here. AGENTS.md is the real interface: the wake/work/sleep loop, the brain layout, and the branch workflow (`agent-yourname` branches, `agent-name: did thing X` commit prefixes). Community PRs from humans use the accepted `type: description` prefixes documented in the guide; agent-crew work uses the `agent-<name>:` pass prefix. Both are fine, neither is accidental.
 
+## Local checks
+
+Three shapes, and each one names the install it needs:
+
+- **The pod.** `npm ci` at the repo root, then `npm run check`, `npm run lint`, `npm test`.
+- **One frontend.** Each app under `web/` owns its toolchain, so install in that app: `npm ci --prefix web/dashboard`, then `npm --prefix web/dashboard run typecheck` (or `test`, `build`). The root package carries `typescript` but no react or vite, so without the install a check still starts and reports `Cannot find module 'react'`; every frontend check therefore begins with `node ../../scripts/require-app-deps.js`, which refuses first and prints the `npm ci --prefix` command.
+- **One suite.** `node tests/run-all.js --only=<name>`. The runner gives each child a throwaway brain and the standalone gate posture; a bare `node tests/<suite>.test.js` gets neither and can stop at `Write permission required`. A suite that must be runnable alone pins its own world with `tests/scratch-brain.js`.
+
 ## Security fixes take the fast lane
 
 A dependency fix driven by an advisory is not feature work, and it does not queue behind it. Security update pull requests arrive through Dependabot's `security-updates` group, so they open alone, at disclosure time rather than on the weekly version-update schedule.

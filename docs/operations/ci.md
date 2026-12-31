@@ -44,8 +44,8 @@ Vant uses GitHub Actions for CI. Files under `.github/workflows/` are the source
 | Job | What it does |
 |-----|--------------|
 | `ci` | Runs the main gate set: secret scan, dependency and structural scans, quarantine and mutation gates, coverage floor, property invariants, action pin and workflow checks, upgrade paths, smoke doors, eyes gate, packs lint and audit, surface consistency, home and dashboard checks, govstruct, dependency ledger, changelog parity, prestruct pins, fiction and language gates, docs truthfulness, version truth, lint, docs style/links/frontmatter/nav, coverage gates, and the open-items gate |
-| `web-dashboard` | Installs and checks `web/dashboard`: typecheck, tests, and build |
-| `web-relay` | Installs and checks `web/relay`: typecheck, tests, and build |
+| `web-dashboard` | Installs and checks `web/dashboard`: typecheck, tests, and build. The install is per app (`npm ci --prefix web/dashboard`), never the root |
+| `web-relay` | Installs and checks `web/relay`: typecheck, tests, and build. Same per-app install |
 | `sweep` | Runs the suite wall (`tests/run-all.js`) as a sharded matrix. Observed suite baselines are restored per shard; failures and timeouts fail the job |
 | `floor` | Runs the full wall on the oldest supported Node version on `main` pushes and the weekly schedule |
 | `ceiling` | Runs the fast version-sensitive lane on the newest supported Node version on every push and PR |
@@ -84,7 +84,10 @@ npm test
 node tests/runner.js
 node tests/run-all.js
 node tests/ci.js
+node tests/run-all.js --only=succession   # one suite, through the harness
 ```
+
+Run a single suite through the runner rather than with a bare `node tests/<suite>.test.js`. The runner gives every child a throwaway brain (`VANT_BRAIN`) and the standalone gate posture (`VANT_GATE_STRICT=0`); a bare run gets neither, so a suite that writes brain state either edits your own brain or stops at `Write permission required` with no cause. A suite that has to be runnable on its own pins its world itself, with `tests/scratch-brain.js`.
 
 The full CI gate set is long. The short local pre-commit set is `npm run check`, `npm run lint`, and `npm test`. For the docs and coverage gates:
 
@@ -96,13 +99,15 @@ npm run lint:helpers
 npm run lint:locks
 ```
 
-The Node pod has no build step. Each frontend has its own build:
+The Node pod has no build step. Each frontend has its own build, and each frontend owns its toolchain: install its dependencies first, in its own directory.
 
 ```bash
-npm run build:home
-npm --prefix web/dashboard run build
-npm --prefix web/relay run build
+npm ci --prefix web/home        # then: npm run build:home
+npm ci --prefix web/dashboard   # then: npm --prefix web/dashboard run build
+npm ci --prefix web/relay       # then: npm --prefix web/relay run build
 ```
+
+Every frontend check (`typecheck`, `test`, `build`) starts with `node ../../scripts/require-app-deps.js`, so a missing install stops with the exact `npm ci --prefix` command instead of a wall of `Cannot find module 'react'` errors. The root package carries `typescript`, so without that guard `tsc` still runs and the report reads as broken code rather than a missing install.
 
 ## Pre-commit checks
 
