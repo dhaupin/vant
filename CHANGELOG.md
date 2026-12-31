@@ -5,7 +5,7 @@ All notable changes to Vant will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.8.6] - product links everywhere and typed relay edge errors
-### Round 448: the tamper door answered "clean" on a torn ledger (fix/audit-tamper-detect)
+### Round 448: the tamper door answered "clean" on a torn ledger (#974)
 
 ### Round 446: the census was red on a clean checkout, and the tag lane never ran it (T1281-VANT-VYW3K)
 
