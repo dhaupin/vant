@@ -36,6 +36,8 @@
  * 41-column box, the node banner 42 inside 41). `boxTitle()` derives every row
  * from one width; F17 measures the rendered frame, F18 pins the property that
  * a longer version cannot break it, and F19 keeps a hardcoded box row out.
+ * F20 pins `vant mcp --help` to name the installed path before the checkout
+ * path, with the old checkout-only text as a negative control.
  *
  * Run: node tests/first-run-help-text.test.js
  */
@@ -269,6 +271,24 @@ test('F19 banner: no box row is hardcoded in the dispatcher', () => {
         .filter((l) => /[\u2551\u2554\u255a]/.test(l) && !/^\s*\*/.test(l))
         .filter((l) => !/boxTitle/.test(l));
     assert(hardcoded.length === 0, `hardcoded box row(s): ${hardcoded.slice(0, 2).join(' | ')}`);
+});
+
+// ------------------------------------------------------- 8. mcp help path ---
+
+// F20: `vant mcp --help` must name the installed path first and keep the
+// checkout form as the second line. The pre-fix checkout-only text fails the
+// same checker, so a stale path cannot return silently.
+const mcpHelpNamesInstalledPathFirst = (text) => {
+    const installed = text.indexOf('"args":["node_modules/vant-os/bin/mcp.js","--stdio"]');
+    const checkout = text.indexOf('"args":["bin/mcp.js","--stdio"]');
+    return installed !== -1 && checkout !== -1 && checkout > installed;
+};
+
+test('F20 mcp --help names the installed .mcp.json path first, checkout second', () => {
+    const r = runBin('vant.js', ['mcp', '--help']);
+    assert(r.code === 0, `vant mcp --help exit ${r.code}: ${r.out.slice(0, 200)}`);
+    assert(mcpHelpNamesInstalledPathFirst(r.out), 'help lacks the installed node_modules/vant-os/bin/mcp.js entry before the checkout entry:\n' + r.out);
+    assert(!mcpHelpNamesInstalledPathFirst('"args":["bin/mcp.js","--stdio"]'), 'negative control: the old checkout-only help must fail');
 });
 
 console.log(`\n${results.passed} passed, ${results.failed} failed`);

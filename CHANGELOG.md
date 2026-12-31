@@ -6,13 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.8.6] - product links everywhere and typed relay edge errors
 
-### Round 428: `vant setup` refuses without a terminal instead of succeeding silently (vant#902)
+### Round 429: `vant setup` refuses without a terminal instead of succeeding silently (vant#902)
 
 - `vant setup < /dev/null` printed its first prompt, wrote nothing and exited **0**. readline emits `close` on EOF without ever calling the pending question's callback, so the promise never settled, the event loop drained and the process reported success: a CI step or a pipe read a no-op as a pass. A half-answered run (Ctrl-D, a short pipe) ended the same way, dropping the remaining questions with exit 0.
-- Without a TTY the wizard now refuses before it opens readline: exit 2 and one screen naming `vant init --yes` (which writes config.ini, .env, the operator grant and a cheat sheet) plus the one thing it leaves for you (`GITHUB_REPO` in config.ini). It prints no prompt it cannot read. `--help` still exits 0 and says the same.
+- Without a TTY the wizard now refuses before it opens readline: exit 2 and one screen naming `vant init --yes` (which writes config.ini, .env, the operator grant and a cheat sheet) plus the one thing it leaves for you (`GITHUB_REPO` in config.ini). It prints no prompt it cannot read. The capability gate still answers first, so a locked sandbox keeps its typed refusal. `--help` still exits 0 and says the same.
 - A TTY whose input ends mid-wizard now aborts with exit 1 and names what happened, instead of exiting 0 on a half-written answer set.
 - Fixed in the same file: the repo answer landed in `STEGOFRAME_ROOM` - a bare `.replace('REPLACE_ME', repo)` hit the first slot, not the repo one - so a run that typed no room wrote the repo into the transport room field.
+- `tests/ci.js` gains a `POSTURE_NONZERO` row for `setup`: the 39-bin smoke batch reads the refusal as a named posture, not a failed door.
 - Pins: `tests/setup-nontty.test.js` S1-S7 (S1/S2/S6 plus the help and room-slot halves fail against the pre-fix bin; S4/S7 are the controls).
+
+### Round 428: the docs promised a write would be seen, and the measurement said otherwise (vant#902)
+
+- Nothing in the docs, the banner, `vant doctor` or the CLI help stated the actual law, and one public page promised the opposite: a memory write is **durable at once** and **visible to a running reader only after that reader restarts**. Measured on `32a85931`: a process that had read a key served the old value after another process wrote it, and `recall(key, { fresh: true })` served the new one; the disk file held the new one the whole time. The event bus is per process too - a CLI write produced 0 events on the pod's `GET /mcp/events` tap.
+- `docs/memory/memory-store.md` loses "read later by anything with access" and gains a **Who sees a write, and when** section: the bytes land immediately, a process that already read the key answers from its own cache for the rest of its life, a new process reads the file (so `vant memory recall` is the check), and `{ fresh: true }` re-reads a state row.
+- The live board is scoped wherever a reader meets it: `docs/index.md` ("watched live" -> the board streams the events the pod itself produces), `docs/dashboard/modules.md`, `docs/dashboard/hobbyist.md`, `docs/dashboard/agent.md`, `docs/getting-started/setup.md` step 3, and the dashboard's own copy - the lander no longer promises "See agent work as it happens" for every process, and the note panel says "as this pod last read them".
+- `docs/multi-agent/agents.md` says what branching and the lease actually coordinate: writes. A peer that is already running reads its cached copy until it restarts, so a shared brain needs a fresh process for the read half.
+- The learned-document half is asymmetric and is now written down: `recall(key, { fresh: true })` re-reads a state row, and `query()` has no `fresh` option, so a new process is the only way to see another writer's change. `vant memory learn` also accepts a bare key (`notes` -> `notes/default.md`), which the page had not said. The code-side items are in `labs/reports/memory-visibility-2026-12-31.md` for the memory and dashboard lanes.
+- Pins: `tests/memory-visibility-truth.test.js` (V1-V3 measure the cache law with a real second process; V4-V6 grade the sentences, so a future cross-process invalidation fails here and forces the docs to be trued in the same change).
 
 ### Round 427: the guests roster obeys the at-rest posture it is graded by (vant#902)
 
@@ -21,6 +31,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Both halves of the printed remedy were also wrong, and one was worse than unreachable: `brain.migrateAtRest()` had no CLI verb, and following it sealed the ledger into a shape the raw reader called CORRUPT, so the remedy took every guest operation down with `E_GUESTS_LEDGER_CORRUPT`. Doctor's remedy now names the shipped command (`vant init --encrypt-existing`, which runs the migration), and after this pass that command is safe for the roster: measured plaintext -> `vant init --encrypt-existing` -> `vant guest list` lists the same guest, and `guests.verify` still authenticates the token it issued.
 
 Pins: `tests/guests-at-rest.test.js` (G1-G7). G1/G3/G4/G5 fail against the pre-fix `lib/guests.js` (G3 reproduces the reported `E_GUESTS_LEDGER_CORRUPT`); G2/G6/G7 are the controls, including doctor still failing a plaintext tree.
+### Round 428: the release sheets tell the truth about the task store (T0G0FT-VANT-DXVVM)
+
+- The sheets in `release/` were re-read against the store and re-measured at the head they describe. No sheet presented `labs/TASKS.md` as the list, so nothing was repointed; the owner sheet now says where the ledger lives (a store under `labs/tasks/`, the pointer is not the list) and its pre-check list carries `npm run tasks:check` beside `lint:task-ids`, because the store gate is part of CI.
+- The tarball measurement follows the packaged tree, and the task store added one packaged file (`lib/pass-ledger.js`): at `1bb9a549` it is 943 entries, 6,639,164 bytes packed (6.33 MiB), 19,446,548 bytes unpacked (18.55 MiB), SHA-256 `d4b395c2...`, reproducible across two clean builds. The rc sheet's per-head table gained that row, and its `7d572be4` row carried a 40-character value labelled SHA-256 - a rebuild of that commit answers the full digest (`92eba525...`) with the same sizes, so the row is corrected and the toolchain is named, because a tarball digest only compares to a build made the same way.
+- The release notes gained a "Since this notes pass" section naming the changes merged after #894, because a notes sheet that claims "every change merged after v0.8.4" has to name them or stop claiming it.
+- `CHANGELOG.md` on `axolotl` carried two leftover merge markers (`=======` and `>>>>>>> 173ddd17 ...`) from a botched conflict resolution, and every gate passed because nothing reads the file for that shape. They are removed here, and R7 grades the changelog, the generated feed, the sheets and the store for a marker.
+- Three merged keys share a base with another merged key (`T1268-VANT-9E9P5` with `T1268-VANT-0Q0XN`, `T1271-VANT-Q7X3K` with `T1271-VANT-KY8WD`, `T1273-VANT-Y565F` with `T1273-VANT-R7Y22`), because two lanes allocated serial numbers by hand in the same window - the race the slot family removes. No merged key moves, so the store keeps one row per base and records the other key in the dated log with the reason.
+- Pins: `tests/release-sheet-truth.test.js` R1-R7. R3 failed on four keys that had no record anywhere before this pass, R5/R5c fail against the pre-pass sheets, R4c3-R4c5 fail when the two sheets disagree for one head, and R7 fails on the markers `axolotl` was carrying.
 
 ### Round 425: both banner boxes derive their frame from one width (T1273-VANT-R7Y22)
 
@@ -6164,7 +6182,6 @@ The pass-191 coverage crosschecks were one-off node snippets. Now durable gates 
 - `T1259-VANT-EV2Q7`: the home-site fix that shows the burger menu at every width (#883) shipped without an entry in this log. It is recorded here rather than left out of the release notes, which already name it.
 - Re-measured twice, because the head moved: at `de5867da` the tarball was 942 entries / 6,623,352 B / `2203101b...` (still byte-identical to `33c05380`), and at the current head `7d572be4` it is 942 entries / 6,629,500 B packed / 19,416,937 B unpacked / `fdac93d9...`, because #896, #898 and #901 changed `lib/`, which is packaged. Both clean builds (a detached worktree and a `git archive` extraction) answer the same digest, so the number is a property of the tree. The rc sheet now carries a per-head table, and both sheets say plainly that a FINAL measure is required at the final head before the tag.
 - `tests/wave-v21-package-docker.test.js` P1 graded the Docker line by requiring the words "blocked / not run", which was true when the sheet had no engine and false once the sheet carried real measurements - a pin that would have refused the better answer. It now requires the sheet to STATE its Docker status (either the unavailable wording or a measured build), and the rc sheet's entry-count line keeps the `Entries: <n> files` form the pin reads.
-=======
 ## [0.8.6] - a configured key is not a closed door
 
 ### Round 426: `vant doctor` grades auth enforcement, not key presence (T1272-VANT-M5XBJ)
@@ -6172,7 +6189,6 @@ The pass-191 coverage crosschecks were one-off node snippets. Now durable gates 
 - `config.authPosture()` returned key presence and nothing else, so three surfaces reported a closed door on an install that had none: its `line` said "transport doors accept x-api-key / Bearer with this key", `vant server`/`vant mcp`/`vant headless` printed that line at boot, and `vant doctor`'s `auth-door` row answered `ok "doors require a key (source: VANT_AUTH_KEY)"`. `lib/server.js` authenticates only when `server.authRequired` (`VANT_SERVER_AUTH_REQUIRED=1`) is set and the MCP door only when `mcp.requireKey` (`VANT_MCP_REQUIRE_KEY=1`) is; measured on the 0.8.6 image with only `VANT_AUTH_KEY` set, `POST /call` answered `200` with no credential and `200` with a wrong one.
 - The posture now carries `restRequired`/`mcpRequired`, its line names which door actually requires the key (or says plainly that none does), and `auth-door` answers `ok` only when a key resolves *and* a door requires it, `warn` naming the flags otherwise. The remedy no longer claims `vant init` mints an auth key (it does not; it mints the storage, audit-head and token secrets). `docs/operations/doctor-security.md` states the distinction; `docs/reference/rest-api.md` and `docs/openapi.yaml` already documented the flag, which is why this was a doctor over-report rather than a wire change.
 - Pins: `tests/doctor-security.test.js` D7b/D7c (both fail against the pre-fix `lib/`, pass after; the D7 controls and the other 32 pins hold on both trees).
->>>>>>> 173ddd17 (fix: vant doctor grades auth enforcement, not key presence (T1272-VANT-M5XBJ))
 
 ## [0.8.6] - product links everywhere and typed relay edge errors
 

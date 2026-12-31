@@ -29,7 +29,7 @@ For setup paths by audience, start with [Dashboard](/vant/dashboard/), [Dashboar
 ### Live board
 
 - Route: `/`
-- Reads: live events from the frame's single `GET /mcp/events` stream, grouped by family. **Pod today** cards call `era_current`, `agent_list`, `consensus_list`, `escrow_status`, and `vant_audit_list` only when the seat can use each tool.
+- Reads: live events from the frame's single `GET /mcp/events` stream, grouped by family. The tap carries the events this pod produces: work another process does (a CLI command, a second pod, another agent's write) never appears here, so check a fresh read (`vant memory recall <key>`) or the audit ledger when you need to know what landed. **Pod today** cards call `era_current`, `agent_list`, `consensus_list`, `escrow_status`, and `vant_audit_list` only when the seat can use each tool.
 - Controls: pause and resume, unread count in the browser tab title, event family filter (`?event=`), status filter (`?status=`), search (`?q=`), copy link, saved views in browser storage for this property and seat (up to 12), event detail drawer with raw data, pinning, and reconnect when the stream stops.
 - First run: the tour opens on the first connected visit and is stored under `bolete-tour-live-board-v1`. Use **Tour**, **Replay the live board tour** in Settings, or open `/?tour=1`.
 - Seat: guest seats read events and only the Pod today cards whose tools are read-class for them. A card that needs an operator seat says so and does not call the pod.

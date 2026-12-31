@@ -9,8 +9,9 @@ description: Key-value state and document memory with TTL, sandbox gating, and g
 
 # Memory Store
 
-> Key-value state and documents, written during the session, read later by
-> anything with access.
+> Key-value state and documents, written during the session and read back by
+> the next process that asks. A write lands on disk at once; a process that
+> already read the key keeps its cached copy until it restarts.
 
 The brain files are for the things every session must know. The memory store is for everything else: intermediate state, cached facts, documents worth keeping, values with a shelf life.
 
@@ -22,7 +23,7 @@ All store operations run through the memory command:
 vant memory state <key> <value>
 ```
 
-Sets a key-value pair. The value is cached in memory and written to the brain as `state/<key>.json.md`, so it survives a restart. The default TTL is 7 days; durable rows never expire.
+Sets a key-value pair. The value is cached in memory and written to the brain as `state/<key>.json.md`, so it survives a restart. The default TTL is 7 days; durable rows never expire. The cache is per process: another process's write to the same key stays invisible to this one until it restarts or writes that key itself (see [Who sees a write, and when](#who-sees-a-write-and-when)).
 
 ```bash
 vant memory recall <key>
@@ -35,7 +36,7 @@ vant memory learn <category>/<name> <content>
 vant memory query <category>/<name>
 ```
 
-The key is a `category/name` pair. It writes `<category>/<name>.md` under the active brain root, not the core root brain files.
+The key is a `category/name` pair, and it writes `<category>/<name>.md` under the active brain root, not the core root brain files. A bare key works too: `vant memory learn notes "text"` writes `notes/default.md` and `vant memory query notes` reads it back.
 
 Show memory statistics:
 
@@ -56,6 +57,15 @@ the counts it cleared and exits 1 if any store could not be persisted. System
 brain folders such as `boot/`, `skills/` and `geometry/` stay untouched.
 `clearType('state')` in code is narrower: it drops the state cache only and
 keeps the persisted state row; `clearType('semantic')` drops the semantic rows.
+
+## Who sees a write, and when
+
+A memory write is durable at once and visible to a running reader only after that reader restarts.
+
+- The bytes land on disk immediately, as `state/<key>.json.md` or `<category>/<name>.md`.
+- A process that has already read the key answers from its own cache for the rest of its life. Nothing invalidates that cache when another writer changes the file.
+- A new process reads the file, so `vant memory recall <key>` (or any fresh `vant` command) is the reliable check.
+- In code, the process that wrote the key sees its own write, and `recall(key, { fresh: true })` re-reads a state row from disk. A learned document has no in-process re-read: `query()` has no `fresh` option, so a new process is the only way to see another writer's change.
 
 ## Code
 

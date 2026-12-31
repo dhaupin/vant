@@ -68,7 +68,7 @@ Every module renders the door's answer. It does not cache a policy or guess miss
 
 The main module families for agent operators are:
 
-- **Live board** (`/`): the single SSE stream, grouped by event family. Pod today cards cover era, agents, open votes, budgets, and recent audit. Cards a seat cannot read say so instead of calling the pod. Use filters, pins, saved views, and Details to trace a run.
+- **Live board** (`/`): the single SSE stream, grouped by event family, carrying the events this pod produces (another process's work shows up in the records, not on the board). Pod today cards cover era, agents, open votes, budgets, and recent audit. Cards a seat cannot read say so instead of calling the pod. Use filters, pins, saved views, and Details to trace a run.
 - **Agents** (`/agents`): the pod's `agent_list` roster with state, role, and MCP readiness. Agent details come from `agent_get` when the seat can read it. Managing agents (spawn, kill, proto list, proto load) needs an operator seat and the matching tool tier.
 - **Work** (`/work`): assign one work order to an agent and read the result. The door classifies the spawn leg; the dashboard shows the typed refusal when a seat lacks `canSpawn`.
 - **Workbench** (`/workbench`): task trees built from `work:assigned` and `work:refused` audit rows, agent seats joined to the roster, run logs and refusal logs from the audit ledger, live session events matched by work or task ID, workspace branch and diff cards, sync status, and human approval cards. Missing or locked tools stay shown as unavailable instead of invented data.

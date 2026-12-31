@@ -72,7 +72,9 @@ Stdio protocol:
     1. the legacy one-shot JSON or YAML request (method = exposed tool name), or
     2. a standard MCP stdio client: newline-delimited JSON-RPC 2.0 with
        initialize, notifications/initialized, tools/list and tools/call.
-  A Claude Code-style .mcp.json entry looks like:
+  A Claude Code-style .mcp.json entry for an installed package looks like:
+    {"mcpServers":{"vant":{"command":"node","args":["node_modules/vant-os/bin/mcp.js","--stdio"],"env":{"VANT_TOOL_TIER":"extended"}}}}
+  From a source checkout, use the checkout form instead:
     {"mcpServers":{"vant":{"command":"node","args":["bin/mcp.js","--stdio"],"env":{"VANT_TOOL_TIER":"extended"}}}}
 
 Environment:
