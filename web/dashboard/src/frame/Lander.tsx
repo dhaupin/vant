@@ -177,7 +177,8 @@ function BuiltInGloss() {
         <div className="rounded-lg border border-line bg-surface p-4">
           <p className="text-sm font-semibold">Live sessions</p>
           <p className="mt-1 text-xs text-ink-soft">
-            See agent work as it happens: actions, budgets, and blocked calls.
+            See the work this pod does as it happens: actions, budgets, and blocked
+            calls. Work another process does appears in the records, not on the live board.
           </p>
         </div>
         <div className="rounded-lg border border-line bg-surface p-4">

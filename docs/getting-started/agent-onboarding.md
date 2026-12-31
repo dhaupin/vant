@@ -128,7 +128,7 @@ const { memory } = require('./lib/memory');
 await memory.learn('deploy-gotcha', 'Never run migrations before a backup.');
 ```
 
-Read it back later with:
+Read it back later with (a write is visible to a process that already read the key only after that process restarts, so a fresh `vant` command is the check):
 
 ```javascript
 const content = await memory.query('deploy-gotcha');

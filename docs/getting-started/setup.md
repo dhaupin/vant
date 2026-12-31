@@ -32,7 +32,7 @@ Open the dashboard and follow its `/onboarding` page to connect a pod:
 
 1. Choose **This site's connection** when the hosting project already attaches a pod, or choose **Direct pod address** and enter `http://localhost:3457` after running `vant mcp`.
 2. Add a guest seat. Create one with `vant guest issue --name dashboard` and paste the `vguest_` token. Admins can bind a short-lived operator seat in `/settings` with `vant guest seat --name dashboard`.
-3. Open the live board.
+3. Open the live board. It streams the events your pod produces; a write from another process shows up in the records, not on the board.
 
 The onboarding page works signed out too. If another device shows a pairing code, redeem it on `/pairing`. `/status` checks the site connection, pod health, and pod actions. The [Dashboard guide](/vant/dashboard/) covers the account menu, seats, live board filters, tours, saved views, and audit exports; the [connect](/vant/dashboard/runbook-connect) and [auth](/vant/dashboard/runbook-auth) runbooks cover the errors.
 
