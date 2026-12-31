@@ -101,7 +101,7 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canWrite` | gate.check | `bin/clean.js:34` | `require('../lib/gate').requireCapability('canWrite', { scope: 'clean-cli', operation: 'clean' });` |
 | `canWrite` | gate.check | `bin/compress.js:37` | `require('../lib/gate').requireCapability('canWrite', { scope: 'compress-cli', operation: 'compress' });` |
 | `canRead` | gate.check | `bin/health.js:78` | `function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'health-cli' }); }` |
-| `canWrite` | sandbox.method | `bin/init.js:620` | `if (!sandbox.canWrite() && !NON_INTERACTIVE) warn('sandbox: allowing-by-default this run — the persisted grant above fixes the NEXT process');` |
+| `canWrite` | sandbox.method | `bin/init.js:621` | `if (!sandbox.canWrite() && !NON_INTERACTIVE) warn('sandbox: allowing-by-default this run — the persisted grant above fixes the NEXT process');` |
 | `canRead` | gate.check | `bin/load.js:57` | `function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'load-cli' }); }` |
 | `canRead` | gate.check | `bin/lock.js:51` | `function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'lock-cli' }); }` |
 | `canWrite` | gate.check | `bin/lock.js:52` | `function _checkWrite() { require('../lib/gate').requireCapability('canWrite', { scope: 'lock-cli' }); }` |
@@ -116,7 +116,7 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canRead` | gate.check | `bin/stego.js:36` | `function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'stego-cli' }); }` |
 | `canWrite` | gate.check | `bin/stego.js:37` | `function _checkWrite() { require('../lib/gate').requireCapability('canWrite', { scope: 'stego-cli' }); }` |
 | `canWrite` | gate.check | `bin/succession.js:26` | `require('../lib/gate').requireCapability('canWrite', { scope: 'succession-cli', operation: 'succession log' });` |
-| `canRead` | gate.check | `bin/sync.js:83` | `function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'sync-cli' }); }` |
+| `canRead` | gate.check | `bin/sync.js:86` | `function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'sync-cli' }); }` |
 | `canRead` | gate.check | `bin/watch.js:43` | `function _checkRead() { require('../lib/gate').requireCapability('canRead', { scope: 'watch-cli' }); }` |
 | `canWrite` | gate.check | `bin/watch.js:44` | `function _checkWrite() { require('../lib/gate').requireCapability('canWrite', { scope: 'watch-cli' }); }` |
 | `canSpawn` | sandbox.can | `lib/agents/core.js:92` | `if (sb && typeof sb.can === 'function' && !sb.can('canSpawn')) {` |
@@ -127,9 +127,9 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canWrite` | gate.check | `lib/boot.js:592` | `const check = gate.checkCapability('canWrite', { scope: 'boot' }) \|\| {};` |
 | `canWrite` | gate.check | `lib/brain-lock.js:195` | `verdict = require('./gate').checkCapability('canWrite', { scope: 'brain-lock' });` |
 | `canRead` | brain._requireCapability | `lib/brain.js:727` | `_requireCapability('canRead', 'brain.get');` |
-| `canWrite` | brain._requireCapability | `lib/brain.js:3082` | `_requireCapability('canWrite', 'brain.writeTo');` |
-| `canWrite` | brain._requireCapability | `lib/brain.js:4606` | `_requireCapability('canWrite', 'brain.write:other-brain');` |
-| `canWrite` | brain._requireCapability | `lib/brain.js:4839` | `_requireCapability('canWrite', 'brain.append');` |
+| `canWrite` | brain._requireCapability | `lib/brain.js:3238` | `_requireCapability('canWrite', 'brain.writeTo');` |
+| `canWrite` | brain._requireCapability | `lib/brain.js:4752` | `_requireCapability('canWrite', 'brain.write:other-brain');` |
+| `canWrite` | brain._requireCapability | `lib/brain.js:4985` | `_requireCapability('canWrite', 'brain.append');` |
 | `canSpawn` | brain._requireCapability | `lib/bridges.js:220` | `_requireCapability('canSpawn', injected);` |
 | `canSpawn` | sandbox.can | `lib/bridges.js:222` | `if (sandbox && typeof sandbox.can === 'function' && sandbox.can('canSpawn') === true) return;` |
 | `canRead` | brain._requireCapability | `lib/bridges.js:286` | `_requireCapability('canRead', sandbox);` |

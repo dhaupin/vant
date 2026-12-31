@@ -93,6 +93,15 @@
           ]
         },
         {
+          "name": "Round 429: a memory read answers the row that is on disk, not the one this process cached",
+          "items": [
+            "Two 0.8.6 processes on one brain never agreed on a read. Measured (two ports, 50 rounds of the same key written from both at once): all 100 writes landed, the ledger held 214 rows with unique seqs and no duplicates, and one value sat on disk - yet 0 of 50 rounds did either door read back the value its peer had just written. Each answered its own copy.",
+            "Cause is two in-process caches that never look at the file. `lib/memory.js` serves a parsed state/document record from `_cache` for its TTL, and `lib/brain.js` caches a whole read for 60s and dropped it only on a LOCAL write (`invalidateCache`), so even a cache-cold memory read answered this process's view.",
+            "Both now carry the file's change signature (mtime, size and inode of every candidate path the read can resolve to, private and public) and re-stat before serving a hit. A changed signature is a miss, so the next read goes to disk; an unchanged one still answers from cache. `brain.stampOf(name, { brain })` is the exported door the memory memo validates through, and `_resolveRels` is the one name resolver both the read and the check use (a second copy would let the cache check a different file than the read used).",
+            "No lock was added: the writes were already safe (last writer wins, and the tombstone/revocation paths were already correct). Cost measured on the cached read path: 9us to 22us per read (one stat of the winning side; the public root is only resolved when the private side has no row), against ~300us for the disk read it replaces."
+          ]
+        },
+        {
           "name": "Round 425: both banner boxes derive their frame from one width (T1273-VANT-R7Y22)",
           "items": [
             "The CLI banner's box was hardcoded and off by one: the top and bottom borders were 41 columns while the title row was 40, so the closing `║` sat one column inside the frame. The `vant distributed` node banner was off the other way (42 inside 41). Round 424 aligned the command rows under the box and left the frame itself alone, which is why the first thing a new install prints still read as a mis-drawn box.",

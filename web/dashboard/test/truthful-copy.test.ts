@@ -36,18 +36,25 @@ describe("truthful UI copy pins", () => {
     expect(text).not.toMatch(/live events/i);
   });
 
-  it("brains and memory panels state the pod's cached copy and restart law", () => {
+  it("brains and memory panels state the read-freshness law", () => {
+    // The panels used to say another process's write "stays invisible until the
+    // pod restarts". That was the read-cache defect (two 0.8.6 processes on one
+    // brain never agreed on a read), fixed by validating the cache against the
+    // file's change signature, so the copy now promises the opposite.
     const index = copy("src/modules/brains/index.tsx");
     const notes = copy("src/modules/brains/note-actions.tsx");
     const memory = copy("src/modules/brains/memory-actions.tsx");
-    expect(index).toContain("as this pod last read them");
-    expect(index).toContain("does not appear until the pod restarts or writes that note itself");
-    expect(notes).toContain("as this pod last read them");
-    expect(notes).toContain("does not appear here until the pod restarts or writes that note itself");
-    expect(memory).toContain("stays invisible until the pod restarts or writes that key itself");
+    expect(index).toContain("as the pod reads them now");
+    expect(index).toContain("appears on the next read");
+    expect(notes).toContain("as the pod reads them now");
+    expect(notes).toContain("appears on the next read; this panel does");
+    expect(memory).toContain("visible on the next read");
     expect(index).not.toContain("Read and search the notes on this pod");
     expect(notes).not.toContain("Read, list, and load notes from this pod's brain. Saving notes");
-    expect(memory).toContain("state value written by another process stays invisible until the pod restarts or writes that key itself.");
+    expect(index).not.toContain("this pod last read them");
+    expect(notes).not.toContain("this pod last read");
+    expect(memory).not.toContain("stays invisible until the pod restarts");
+    expect(index).not.toContain("does not appear until the pod restarts");
   });
 
   it("remaining dashboard copy scopes events and reads to what the pod returns", () => {
