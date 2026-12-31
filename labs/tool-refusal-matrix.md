@@ -20,10 +20,10 @@ Limits: the class is one hop of static reading, not a proof of what a tool retur
 | RETURNS | 59 |
 | THROWS | 17 |
 | BOTH | 4 |
-| UNKNOWN | 274 |
-| **Total** | **354** |
+| UNKNOWN | 275 |
+| **Total** | **355** |
 
-Digest (sha256 of `name<TAB>class` lines, sorted by name): `bb201b273e68a9699c35db7d519e15daca8ddc6244d5565fe3bb290c754cc561`
+Digest (sha256 of `name<TAB>class` lines, sorted by name): `4c032ac09ba7c99ddb7cf4ff245bcbcd02e757e2536d0342588300668a8cb9f5`
 
 ## Matrix
 
@@ -237,6 +237,7 @@ Digest (sha256 of `name<TAB>class` lines, sorted by name): `bb201b273e68a9699c35
 | `vant_agents_delegate_mcp` | UNKNOWN | `agents` |
 | `vant_audit_list` | UNKNOWN | `audit` |
 | `vant_audit_log` | UNKNOWN | `audit` |
+| `vant_audit_tamper` | UNKNOWN | `audit` |
 | `vant_boot_init` | UNKNOWN | `boot` |
 | `vant_boot_layers` | UNKNOWN | `boot` |
 | `vant_boot_reset` | UNKNOWN | `boot` |

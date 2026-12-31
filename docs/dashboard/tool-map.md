@@ -17,7 +17,7 @@ Every tool registered in the pod MCP door has one classification:
 - **explorer-only**: the tool is available through the Tools page (`/tools`) only, with review and confirm for writes.
 - **cli-only**: the dashboard does not expose the tool. Use the pod host CLI.
 
-Current totals: 354 tools, with 242 guided, 106 explorer-only, and 6 cli-only. The coverage snapshot date is 2026-12-16.
+Current totals: 355 tools, with 242 guided, 107 explorer-only, and 6 cli-only. The coverage snapshot date is 2026-12-16.
 
 ## Guided tools by module
 
@@ -121,6 +121,7 @@ These tools have no dedicated module control. Open the Tools page (`/tools`) to 
 | `traveler_replay` | Traveler replay helper not wired to a guided form; /tools only. |
 | `vant_agents_broadcast` | Agent broadcast; /tools only. |
 | `vant_agents_delegate_mcp` | Agent MCP delegation; /tools only. |
+| `vant_audit_tamper` | Tamper-journal read/acknowledge; /tools only (the /audit page shows ledger rows, not the journal). |
 | `vant_boot_init` | Boot lifecycle internal; /tools only. |
 | `vant_boot_layers` | Boot layer read; /tools only. |
 | `vant_boot_reset` | Boot lifecycle internal; /tools only. |

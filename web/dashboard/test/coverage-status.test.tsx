@@ -26,15 +26,15 @@ describe("coverage status card", () => {
     expect(summary).toMatchObject({
       schema: 1,
       guided: 242,
-      explorerOnly: 106,
+      explorerOnly: 107,
       cliOnly: 6,
-      total: 354,
+      total: 355,
       lastPreviewWalk: "2026-12-16",
     });
     const html = plain(renderToString(<CoverageStatusCard />));
     expect(html).toContain('data-testid="status-coverage-card"');
-    expect(html).toContain("354 pod tools");
-    expect(html).toContain("242 guided · 106 explorer-only · 6 CLI-only");
+    expect(html).toContain("355 pod tools");
+    expect(html).toContain("242 guided · 107 explorer-only · 6 CLI-only");
     expect(html).toContain("Last preview walk: 2026-12-16");
     expect(html).toContain('href="/tools"');
     expect(html).toContain('href="/workbench"');
