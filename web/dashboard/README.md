@@ -56,6 +56,8 @@ npm run typecheck
 npm run test       # Vitest run
 ```
 
+`build`, `typecheck`, and `test` each start with `node ../../scripts/require-app-deps.js`. Without `npm ci` that guard stops and names the command, instead of letting a root-resolved `tsc` report `Cannot find module 'react'` - a missing install that reads as broken code. The other apps (`web/relay`, `web/home`) carry the same guard.
+
 Use Node 22 (the repo `.nvmrc`). The root package accepts Node 20.19 or newer, below 27; the Cloudflare Pages build uses Node 22.
 
 ## Deploy

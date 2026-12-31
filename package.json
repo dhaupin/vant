@@ -117,7 +117,7 @@
     "fuzz": "node scripts/fuzz-parsers.js --check",
     "lint:action-pins": "node scripts/action-pin-audit.js",
     "lint:home": "node scripts/check-home.js && node scripts/check-web-home-style.js && node web/home/scripts/gen-stats.mjs --check",
-    "build:home": "cd web/home && node scripts/gen-stats.mjs && node scripts/parse-changelog.mjs && npx prestruct build",
+    "build:home": "cd web/home && node scripts/gen-stats.mjs && node scripts/parse-changelog.mjs && node ../../scripts/require-app-deps.js && npx prestruct build",
     "lint:changelog": "node scripts/check-changelog-parity.js",
     "lint:surface": "node scripts/check-surface-consistency.js",
     "lint:task-ids": "node scripts/task-ids.js check",
