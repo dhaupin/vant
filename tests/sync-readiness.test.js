@@ -108,5 +108,23 @@ pin('R4 start still advises sync once both halves exist', () => {
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
+pin('R5 the token half names the file and the shell, never a command that cannot set a secret', () => {
+    // The command table says it plainly: `setup` is an "Interactive config
+    // wizard (config.ini; no secrets)" and "Secrets stay in environment
+    // variables". The advice named it for the token half anyway, so a
+    // first-runner was sent to a wizard that prints "Set GITHUB_TOKEN as env
+    // var, NOT in config.ini" and exits 2 with no terminal.
+    const table = fs.readFileSync(path.join(ROOT, 'bin', 'help.js'), 'utf8');
+    assert.ok(table.includes('Interactive config wizard (config.ini; no secrets)'),
+        'the command table no longer says setup takes no secrets - re-check this pin');
+    assert.ok(table.includes('Secrets stay in environment variables.'),
+        'the command table no longer says setup leaves secrets in the environment');
+    const { syncAdvice } = require('../lib/sync-readiness');
+    const advice = syncAdvice({ ready: false, missing: ['GITHUB_TOKEN'], repo: 'owner/brain', hasToken: false, configPath: 'x.ini' });
+    assert.ok(/in \.env/.test(advice), 'the token fix does not name .env: ' + advice);
+    assert.ok(/export it in the shell/.test(advice), 'the token fix does not name the shell export: ' + advice);
+    assert.ok(!/vant setup/.test(advice), 'the token fix names `vant setup`, which cannot set a secret: ' + advice);
+});
+
 console.log('\n=== sync readiness pins: ' + passed + ' passed, ' + failed + ' failed ===');
 process.exitCode = failed ? 1 : 0;

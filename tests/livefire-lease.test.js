@@ -185,8 +185,27 @@ wipe();
     const brainLock = require(path.join(ROOT, 'lib', 'brain-lock'));
     // The RESULT, not the boolean: a refusal that cannot say why is what made
     // this pin read "forced=false" on CI for three dispatches.
-    const forceResult = brainLock.forceReleaseBrainLockResult({ brain: BRAIN });
-    const forced = forceResult.removed;
+    //
+    // The admin path promises "delete the lease if it is there, and answer what
+    // happened" - NOT "a single call always removes". Measured against a holder
+    // that re-acquires in a loop, `forceReleaseBrainLockResult` answers
+    // `absent` on ~30% of calls (the lease is between writes at that instant),
+    // so a one-sample `removed === true` asserts a race outcome the lock never
+    // promises. The pin asks the question the code answers: after a BOUNDED
+    // retry the lease must be GONE, and every attempt must answer with a state.
+    // A lease that genuinely refuses still fails - the loop exhausts and the
+    // collected states name the refusal.
+    const forceAttempts = [];
+    let forceResult = { removed: false, state: 'unattempted', reason: null };
+    for (let attempt = 0; attempt < 25; attempt++) {
+        forceResult = brainLock.forceReleaseBrainLockResult({ brain: BRAIN });
+        forceAttempts.push(forceResult.state);
+        if (forceResult.removed || forceResult.state === 'absent') break;
+        await new Promise(res => setTimeout(res, 20));
+    }
+    const released = forceResult.removed || forceResult.state === 'absent';
+    const leaseAfterForce = readJson(LEASE_FILE);
+    const forced = released && !leaseAfterForce;
     // child B takes the freed lease immediately and does its own guarded writes
     const b = runChild(PRELUDE + `
         const lock = require("./lib/lock");
@@ -219,7 +238,8 @@ wipe();
     report('gate B: force-release mid-write; lease changed hands, mutex writes all landed whole',
         forced === true && bOut.out.includes('B:writes=') && aOut.out.includes('A:writes=')
         && aRows > 10 && bRows > 10 && !interleavedCorruption,
-        'forced=' + forced + ' state=' + forceResult.state
+        'released=' + released + ' forced=' + forced + ' attempts=' + forceAttempts.join(',')
+        + ' state=' + forceResult.state
         + (forceResult.reason ? ' reason=' + forceResult.reason : '')
         + ' A=' + aOut.out.trim() + ' B=' + bOut.out.trim()
         + ' rows=' + rows.length + ' (A=' + aRows + ' B=' + bRows + ')');

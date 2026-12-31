@@ -92,6 +92,13 @@ function runTamperStatus(argv) {
     }
 
     _checkRead();
+    // Reading the LEDGER is what detects a tear: the salvage, the evidence copy and
+    // the journal write all live in getLedger(), while tamperStatus() only reads the
+    // journal. Without this read the command answered "clean, 0 tear(s)" and exited 0
+    // on a torn trail until something else happened to read the ledger first - the
+    // dead end the verb exists to close. An unrecoverable tear journals itself and
+    // then throws, so the refusal is caught and the journal is read either way.
+    try { audit.getLedger(); } catch (e) { /* journaled before the refusal */ }
     const st = audit.tamperStatus();
     const journal = audit.TAMPER_JOURNAL_FILE;
     // Exit codes: 0 clean, 1 the trail is not clean (a tear, or a journal that
