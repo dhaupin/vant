@@ -49,12 +49,12 @@ An output is untrusted because an earlier step wrote it. A step that echoed a pu
 
 ## What was measured
 
-The current scan reads 7 workflows and 130 `run:` blocks. Six expressions sit inside a `run:` block:
+The current scan reads 7 workflows and 132 `run:` blocks. Six expressions sit inside a `run:` block:
 
 | Site | Expression | Class |
 |---|---|---|
-| `.github/workflows/test.yml:966` | `${{ github.base_ref }}` | review |
-| `.github/workflows/test.yml:696`, `742`, `816`, `913`, `1162` | `${{ matrix.shard }}` | safe, the matrix is literal |
+| `.github/workflows/test.yml:978` | `${{ github.base_ref }}` | review |
+| `.github/workflows/test.yml:708`, `754`, `828`, `925`, `1174` | `${{ matrix.shard }}` | safe, the matrix is literal |
 
 The remaining expressions are metadata, `env:` values, and job paths, not script text. The tree carries no untrusted interpolation today and one review note. `github.base_ref` is the pull request base branch, which a pull request author cannot set, so it is not author text. It is still listed: `env:` is the better route for every value a collaborator can name.
 
