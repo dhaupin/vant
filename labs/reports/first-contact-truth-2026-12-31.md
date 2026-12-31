@@ -195,3 +195,20 @@ push lane and went green (25 jobs, 0 failures).
 The durable fix belongs to the CI lane, not this one: add `'agent-*/*'` to the push
 branches, or keep heads slash-free. Recorded here because the symptom (a PR with no
 checks at all) reads like a broken workflow rather than a glob.
+
+### 3. A shipped path arrived without its shipping decision
+
+`tests/npm-tarball.test.js` T5b refuses a `web/` path that ships with no written
+reason: every class needs either a `SHIPPING_ROWS` entry or a negation in
+`package.json files`. `e137873e` (the packaging-guard lane) moved the app build guard to
+`web/kit/scripts/require-app-deps.js` and added `web/kit/` to `files`, so the tarball
+grew a class the table had never heard of:
+
+```
+✗ T5b every shipped web/ path has a written shipping row: 1 web/ path(s) ship with no decision: 1x web/kit/scripts
+```
+
+The `web-kit` row now covers `scripts/` with its reason (the shipped frontends' own
+npm scripts run that guard, so an installed `web/dashboard` dies on MODULE_NOT_FOUND
+without it). Worth remembering on this lane: a path that ships is a claim, and the
+claim lives in the table a gate reads - `package.json files` alone is half of it.

@@ -71,8 +71,11 @@ const SHIPPING_ROWS = [
         // lib/api.js and lib/traveler.js both cite the kit as the plain-copy
         // source of the r/2 and tr/1 wire contracts; a consumer reading the
         // contract needs the copy that lib mirrors, not a doc about it.
-        match: (p) => /^web\/kit\/(contracts|components)\//.test(p),
-        why: 'the shared wire contracts (r/2, tr/1) live here and lib mirrors them; the mirror needs its source to be checkable',
+        // scripts/ travels for the same reason in the other direction: the
+        // shipped apps' own npm scripts run require-app-deps.js, so an
+        // installed web/dashboard dies on MODULE_NOT_FOUND without it (vant#902).
+        match: (p) => /^web\/kit\/(contracts|components|scripts)\//.test(p),
+        why: 'the shared wire contracts (r/2, tr/1) live here and lib mirrors them, and scripts/ is the app build guard the shipped frontends run from their own npm scripts',
     },
     {
         id: 'web-source-files',
