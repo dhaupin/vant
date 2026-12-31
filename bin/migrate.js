@@ -209,6 +209,17 @@ Layout target: v${migrations.LAYOUT_VERSION}
                 console.log('     Name it: `vant migrate --apply --brain-name <name>` (default: vant).');
             }
         }
+        if (Array.isArray(status.leftBehind) && status.leftBehind.length) {
+            console.log('');
+            console.log('  ⚠  OLD BRAIN DIRECTORIES THE IMPORT CANNOT READ:');
+            for (const row of status.leftBehind) {
+                console.log('     - ' + row.dir + ' (' + row.files + ' file' + (row.files === 1 ? '' : 's') + ')');
+            }
+            console.log('     That is the pre-0.8.5 shape (models/v<version>/ with category dirs). The');
+            console.log('     layout import only knows the flat public/private shape, so these stay on');
+            console.log('     disk and are not visible through the brain. Copy what you need into');
+            console.log('     models/private/<brain>/ by hand, then remove the directory.');
+        }
         if (markerBroken) {
             console.log('');
             console.log('  ❌ Layout marker is ' + status.markerState + ' — this tree is NOT verified current.');
