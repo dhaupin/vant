@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.8.6] - product links everywhere and typed relay edge errors
 
+### Round 438: the live-fire lane declares its posture, and the gate stops failing for its own reasons (T1279-VANT-RY3DM)
+
+- **`slow-timers` was red for three dispatches and nobody could see why.** The job ran four live-fire suites under `bash -e`, and the second one (`livefire-lease`) died at gate B with `[brain-lock] Force release refused: STORAGE_READ_DENIED` / `forced=false` - so `livefire-kill9` and `livefire-lease2` never ran at all. The red was not the runner and not node 22 vs 24: `lib/gate.js` is strict by default for a non-CLI entry, and a strict gate denies an UNCONFIGURED sandbox, so the lease force-release (a `FileStorage.delete`, which asks `canRead`) was refused by the same default-deny an operator gets on a locked install.
+- **It could not be reproduced locally because a shell exported `VANT_GATE_STRICT=0`** - the radioactive-env law, in the one lane that runs real timers. With a clean environment the two suites fail on node 22 and 24 alike, and the pre-fix tree fails exactly where CI did.
+- **Two of the four suites declared their posture and two did not.** `livefire-lease2` configured its sandbox in its child prelude from the start; `livefire-kill9` configured `runChild` children but not `runChildKilledAfterMarker` children (two spawn helpers, one forgot) and not its own parent process; `livefire-lease` configured nothing.
+- **`tests/_posture.js` is the one declaration**: `allowStorage()` for the suite's own process and `PRELUDE` for a child (a child is a separate process with its own gate). `livefire-lease` and `livefire-kill9` use it in both places, and the force-release pin now reads `forceReleaseBrainLockResult` so a future refusal prints its `state` and `reason` instead of a bare `forced=false`.
+- **The lane states the posture instead of relaxing it.** `slow-timers` now sets `VANT_GATE_STRICT: '1'`, so the strict default-deny stays visible where real timers and real kills run; a suite that forgets its declaration fails there instead of on the operator's box.
+- **`tests/livefire-posture.test.js`** pins the class: strict plus a declared posture forces the lease; strict without one refuses with `STORAGE_READ_DENIED` (the CI shape, kept as a receipt); the legacy posture still forces; every storage-touching live-fire suite declares a posture; and the job sets `'1'` and never `'0'`. Three of the five flip against the pre-fix tree; the two that hold are the controls.
 ### Round 436: a corrupt guest roster refused every change and named no way out (T1280-VANT-HDNQN)
 
 - **Measured on the packed artifact, on the first boot.** A fresh install of the published tarball (`npm i vant-os-0.8.6.tgz` in an empty directory, then `vant headless`) restores the shipped `models/public/vant/boot/*.svg` stone, and that payload carries a **100 000-byte truncated `.guests.json`** (222 `pin-*` rows from an old test run, cut mid-object). Every guest command then answered `guests ledger at ... is corrupt (invalid JSON); original bytes kept at ... — refusing to replace it with an empty roster` and stopped. The pod-token lane the dashboard's own no-API notice recommends was unreachable until a human deleted a file by hand, and nothing on any surface named a command that would fix it.
@@ -31,7 +39,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Pins: `tests/config-mcp-truth.test.js` C1-C7, S1-S5, E1-E6 (15 of 19 fail against the pre-fix tree; C6, E1, E2 and E6 are the controls), the `vant-spine/config-ini-parser-is-data` crashtest row, and the census in C5 that refuses a declared key answering absent while its env channel is set.
 
 
-### Round 436: a brain at the models root was claimed by nothing, so the seed wrote over it (vant#902)
+### Round 436: a brain at the models root was claimed by nothing, so the seed wrote over it (vant#902) (#948)
 
 - **Measured on the packed 0.8.6 artifact:** `models/identity.md` and `models/goals.md` at the models root, then `vant start` printed `Seeded starter brain: models/private/vant/` and `vant onboard read identity` answered `NAME: vant`. The importer wanted the flat `models/public|private/*.md` shape, so a root-level brain was invisible to it and nothing claimed those files.
 - **One measurement answers both decisions.** `lib/migrations.js brainPresence()` reports where brain content lives — the brain dirs on either side, the flat pre-multibrain sides, and the models root — and both the v3 import (`detect()`/`plan()`) and `vant start`'s seed guard read it. The guard used to carry three predicates of its own and the root was in none of them.
