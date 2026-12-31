@@ -6,16 +6,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.8.6] - product links everywhere and typed relay edge errors
 
-<<<<<<< HEAD
-### Round 438: two identities landed without an entry (#943, #948)
-
-Named here so the release covers what the tree already carries - both commits were merged on `axolotl` without a changelog block naming their identity, and `tests/release-coverage.test.js` R7 refused the tree until they were named.
-
-- **#943 - the tamper door.** `vant audit tamper-status [--json] [--ack] [--by NAME]` (exit 0 clean, 1 not clean, 2 usage) and the `vant_audit_tamper` MCP tool read the tamper journal that three doctor remedies name; `--ack` records the acknowledgement as its own chained journal row. Admin-class at the guest door and write-class, so a locked sandbox gates the ack. Pins: `tests/audit-tamper-status.test.js` (10).
-- **#948 - a brain at the models root is brain content.** Measured on the packed artifact: a root-level `models/identity.md` was invisible to the v3 importer and `vant start` seeded a starter brain over it. `lib/migrations.js brainPresence()` is the one measurement the import and `vant start`'s seed guard both read, the import claims root-level `.md` files onto the public side (existing-wins), and `vant start` says what it found and did not do.
-
-### Round 437: the tamper door - the advice names a command that now runs
-=======
 ### Round 441: the packaging scanner refused the one script the package ships on purpose (vant#902)
 
 - **Measured on `axolotl` at `5792647`.** `sweep (3)` failed on `G4: nothing forbidden is packed: the tarball carries a path it must not: scripts/require-app-deps.js`, while two other gates demanded exactly that file: `package.json files` lists it, `package-integrity` asserts it is in the tarball, and `release-verify`'s `ALLOWED_SHIP` exempts it by name (the shipped apps' build scripts run it, so without it `npm run build` in an installed `web/dashboard` dies on MODULE_NOT_FOUND).
@@ -30,7 +20,6 @@ Named here so the release covers what the tree already carries - both commits we
 - Pins: `tests/upgrade-import-survives-start.test.js` R1-R5. R1 (the seed refuses and names the files), R2 (`migrate --status` reports them as importable) and R3 (the import round trip lands them where `onboard read` looks) fail against the pre-fix tree; R4 (an empty install still seeds) and R5 (a non-`.md` file at the root does not block the seed) are the controls that hold both ways.
 
 ### Round 437: the tamper door - the advice names a command that now runs (#943)
->>>>>>> origin/axolotl
 
 - **`vant audit tamper-status [--json] [--ack] [--by NAME]`** (`bin/audit.js`). Three remedies in `lib/doctor-security.js` tell the operator to run it when the trail is suspect, torn or tampered, and nothing implemented it: `lib/audit.js` has kept the journal (`.audit-tamper.json`) with `tamperStatus()` / `acknowledgeTamper()` since round 54, and no bin and no MCP tool called either one, so the advice dead-ended in the one scenario it exists for. Exit codes are the verdict: 0 clean, 1 the trail is not clean (a tear, or a journal that cannot be read), 2 usage. `--ack` records the acknowledgement as its own chained journal row, so the tear stays counted and "someone looked" is evidence too.
 - **The same pair on the door**: `vant_audit_tamper` answers `tamperStatus()` and writes the acknowledgement with `ack: true` (write-class, so a locked sandbox gates it). Audit facts already had a door (`vant_audit_log` / `vant_audit_list`); the tamper journal had none.
