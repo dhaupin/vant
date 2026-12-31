@@ -10,6 +10,16 @@
       "title": "product links everywhere and typed relay edge errors",
       "sections": [
         {
+          "name": "Round 437: the tamper door - the advice names a command that now runs",
+          "items": [
+            "**`vant audit tamper-status [--json] [--ack] [--by NAME]`** (`bin/audit.js`). Three remedies in `lib/doctor-security.js` tell the operator to run it when the trail is suspect, torn or tampered, and nothing implemented it: `lib/audit.js` has kept the journal (`.audit-tamper.json`) with `tamperStatus()` / `acknowledgeTamper()` since round 54, and no bin and no MCP tool called either one, so the advice dead-ended in the one scenario it exists for. Exit codes are the verdict: 0 clean, 1 the trail is not clean (a tear, or a journal that cannot be read), 2 usage. `--ack` records the acknowledgement as its own chained journal row, so the tear stays counted and \"someone looked\" is evidence too.",
+            "**The same pair on the door**: `vant_audit_tamper` answers `tamperStatus()` and writes the acknowledgement with `ack: true` (write-class, so a locked sandbox gates it). Audit facts already had a door (`vant_audit_log` / `vant_audit_list`); the tamper journal had none.",
+            "**The refusal names the accepted set.** `vant audit <unknown>` exits 2 with `Accepted: --out FILE | --out=FILE | --json | tamper-status [--json] [--ack] [--by NAME]` plus both usage lines, instead of a bare `Unknown argument(s)`.",
+            "**Correction to the first-contact report.** Its claim that the refusal \"exits 0\" was a measurement error on my side - `node bin/audit.js ... | head` reports `head`'s status. Measured without the pipe, the pre-fix refusal exited 2. The missing verb was the whole defect; `labs/reports/first-contact-truth-2026-12-31.md` now carries the corrected receipt and the post-fix re-run.",
+            "Pins: `tests/audit-tamper-status.test.js` (10; all ten fail on the pre-fix tree, because the verb does not exist), including S8, which reads every `vant audit ...` command a doctor remedy names and asserts the CLI accepts it, so the sentences cannot drift back into dead ends."
+          ]
+        },
+        {
           "name": "Round 436: a corrupt guest roster refused every change and named no way out (T1280-VANT-HDNQN)",
           "items": [
             "**Measured on the packed artifact, on the first boot.** A fresh install of the published tarball (`npm i vant-os-0.8.6.tgz` in an empty directory, then `vant headless`) restores the shipped `models/public/vant/boot/*.svg` stone, and that payload carries a **100 000-byte truncated `.guests.json`** (222 `pin-*` rows from an old test run, cut mid-object). Every guest command then answered `guests ledger at ... is corrupt (invalid JSON); original bytes kept at ... — refusing to replace it with an empty roster` and stopped. The pod-token lane the dashboard's own no-API notice recommends was unreachable until a human deleted a file by hand, and nothing on any surface named a command that would fix it.",

@@ -1,11 +1,11 @@
 {
   "schema": 1,
-  "note": "Dashboard tool coverage map for PRD §12.2. Every registered lib/mcp.js tool has one classification: guided, explorer-only, or cli-only. Check with node scripts/check-dashboard-coverage.js.",
+  "note": "Dashboard tool coverage map for PRD \u00a712.2. Every registered lib/mcp.js tool has one classification: guided, explorer-only, or cli-only. Check with node scripts/check-dashboard-coverage.js.",
   "generatedFrom": "lib/mcp.js listTools()",
   "lastPreviewWalk": "2026-12-16",
   "counts": {
     "guided": 242,
-    "explorer-only": 106,
+    "explorer-only": 107,
     "cli-only": 6
   },
   "classifications": {
@@ -1174,6 +1174,10 @@
       "module": "audit",
       "page": "/audit",
       "reason": "More audit actions ToolCall panel on /audit (audit module)."
+    },
+    "vant_audit_tamper": {
+      "class": "explorer-only",
+      "reason": "Tamper-journal read/acknowledge; /tools only (the /audit page shows ledger rows, not the journal)."
     },
     "vant_boot_init": {
       "class": "explorer-only",

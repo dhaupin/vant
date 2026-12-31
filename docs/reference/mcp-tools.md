@@ -9,7 +9,7 @@ nav_order: 113
 
 # MCP Tools Reference
 
-Reference for the registered MCP tools. The live registry can grow as core libraries are auto-wired; the tables below track the registry as of 0.8.6 (354 tools). A running server exposes the current list via `GET /mcp/tools` or the legacy `GET /tools`; the MCP stdio server supports `initialize` and `tools/list`, and its legacy one-shot form also takes a tool name directly. Since 0.8.6 the exposed list is the **exposed tier**, not the whole registry (see [Tool tiers](#tool-tiers) below).
+Reference for the registered MCP tools. The live registry can grow as core libraries are auto-wired; the tables below track the registry as of 0.8.6 (355 tools). A running server exposes the current list via `GET /mcp/tools` or the legacy `GET /tools`; the MCP stdio server supports `initialize` and `tools/list`, and its legacy one-shot form also takes a tool name directly. Since 0.8.6 the exposed list is the **exposed tier**, not the whole registry (see [Tool tiers](#tool-tiers) below).
 
 Cross-org surfaces have their own sections below: [Agora and Mesh Tools](#agora-and-mesh-tools-13) (remote votes, ledger sync, consensus), [Market and Msg Tools](#market-and-msg-tools-8), and [Escrow Tools](#escrow-tools-5) (budgets, holds, ledger status). Escrow semantics in depth: [Escrow API](/vant/reference/escrow). Task-first usage: [Federation Playbooks](/vant/operations/federation-playbooks).
 
@@ -870,6 +870,34 @@ List audit log.
 ```bash
 vant_audit_list(limit=10)
 ```
+
+---
+
+### vant_audit_tamper
+
+Read the tamper journal, or acknowledge the latest tear.
+
+The journal (`.audit-tamper.json`) is the durable record of every torn or
+tampered audit trail: the salvage path heals the ledger and writes a chained
+row here, so "the trail was cut" survives the healing. Read it with no
+arguments; pass `ack: true` to record that an operator has seen the tear (the
+acknowledgement is itself a chained row, and the tear stays counted).
+
+**Params:**
+
+| Param | Type | What |
+|-------|------|------|
+| ack | boolean | Write the acknowledgement for the latest tear |
+| by | string | Who acknowledged it (default `operator`) |
+
+**Example:**
+```bash
+vant_audit_tamper()                        # {tampered: false, count: 0} on a clean trail
+vant_audit_tamper(ack=True, by="dhaupin")   # records the acknowledgement, keeps the evidence
+```
+
+The CLI answers the same pair: `vant audit tamper-status [--json] [--ack] [--by NAME]`,
+exit 1 while the trail is not clean.
 
 ---
 

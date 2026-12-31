@@ -140,8 +140,9 @@ async function post(port, body) {
             const coreNames = [...mcp.TOOL_TIER_CORE].sort();
             const liveCore = surface.tools.filter((t) => t.tier === 'core').map((t) => t.name).sort();
             assert.deepStrictEqual(liveCore, coreNames, 'surface core tools differ from TOOL_TIER_CORE');
-            assert.strictEqual(surface.total, 354, 'live tool count drifted from docs: ' + surface.total);
-            assert.deepStrictEqual(surface.counts, { core: 15, extended: 246, admin: 93 },
+            // Round 434 added vant_audit_tamper (admin): 354 -> 355, admin 93 -> 94.
+            assert.strictEqual(surface.total, 355, 'live tool count drifted from docs: ' + surface.total);
+            assert.deepStrictEqual(surface.counts, { core: 15, extended: 246, admin: 94 },
                 'live tier counts drifted from docs: ' + JSON.stringify(surface.counts));
 
             const runtimeDoc = fs.readFileSync(path.join(ROOT, 'docs/runtime/mcp.md'), 'utf8');
