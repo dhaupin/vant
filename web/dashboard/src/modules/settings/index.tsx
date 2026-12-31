@@ -184,7 +184,10 @@ function PodEndpointCard() {
           setState({ kind: "ok", origin, tools: n });
         } catch {
           if (checkSeq.current !== seq) return;
-          setState({ kind: "bad", why: "The pod health check worked, but this browser cannot reach its actions list. Check the pod's cross-origin rules." });
+          setState({
+            kind: "bad",
+            why: "The pod answered its health check, so it is up, but this browser cannot read its actions list: the pod does not allow this page's origin. Set the pod's VANT_MCP_CORS_ORIGINS to this page's exact origin, or use This site's connection. Nothing was saved.",
+          });
         }
       })
       .catch(async () => {

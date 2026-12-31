@@ -23,7 +23,7 @@ export type DoorFailure = "denied" | "down";
 
 /** The pod answered and refused this site (a browser permission rule, not an outage). */
 export const DOOR_DENIED_COPY =
-  "The pod answered, but it does not allow this site to call it. The reply did not include permission for this site. Reach the pod through this site's shared connection, or add this site's address to the pod's allowed sites.";
+  "The pod answered, but it does not allow this site to call it: the reply carried no permission for this page's origin. Set the pod's VANT_MCP_CORS_ORIGINS to this page's exact origin, or reach the pod through this site's shared connection.";
 
 /** No answer at all. */
 export const DOOR_DOWN_COPY =

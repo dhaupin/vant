@@ -4,6 +4,13 @@ import { Help } from "./Tooltip";
 import { Lander } from "./Lander";
 import { AppLink } from "./AppLink";
 import { timeoutSignal } from "../api";
+import {
+  NO_API_NOTICE,
+  type AuthApiProbe,
+  probeAuthApiStatus,
+  shouldShowNoApiNotice,
+  signInFailureMessage,
+} from "./signin-failure";
 
 /**
  * Login gate (prd-web.md 3.5, P2): email + one-time code is THE
@@ -152,7 +159,23 @@ export function SignInPanel() {
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [err, setErr] = useState<string | null>(null);
+  // null = not probed yet, -1 = answered, else the probe's status. Only a
+  // definite "no handler" status raises the notice (see signin-failure.ts).
+  const [apiProbe, setApiProbe] = useState<AuthApiProbe | null>(null);
   const resendTimer = useRef<number | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    void probeAuthApiStatus(
+      (input, init) => fetch(input, init),
+      timeoutSignal(8_000),
+    ).then((probe) => {
+      if (alive && probe !== null) setApiProbe(probe);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (step.s !== "sent") return;
@@ -190,10 +213,10 @@ export function SignInPanel() {
       } else if (data.error === "E_OTP_COOLDOWN") {
         setErr("A code was sent to that address recently. Wait a minute, then try again.");
       } else {
-        setErr(data.detail ?? "The sign-in service did not accept this request.");
+        setErr(signInFailureMessage({ status: res.status, body: data }));
       }
     } catch {
-      setErr("Could not reach the sign-in service. It may be offline or not set up yet.");
+      setErr(signInFailureMessage({ status: 0, body: null }));
     }
   };
 
@@ -225,11 +248,11 @@ export function SignInPanel() {
             ? "Too many wrong attempts; the code was burned. Request a fresh one."
             : data.error === "E_OTP_EXPIRED"
               ? "No active code for that address. Request a new one."
-              : (data.detail ?? "The sign-in service said no. Check the message from the pod.");
+              : signInFailureMessage({ status: res.status, body: data });
       setErr(shaped);
       if (data.error === "E_OTP_BURNED" || data.error === "E_OTP_EXPIRED") setStep({ s: "email" });
     } catch {
-      setErr("Could not reach the sign-in service. It may be offline or not set up yet.");
+      setErr(signInFailureMessage({ status: 0, body: null }));
     }
   };
 
@@ -244,6 +267,7 @@ export function SignInPanel() {
       request={request}
       verify={verify}
       onResetEmail={() => setStep({ s: "email" })}
+      noApiNotice={shouldShowNoApiNotice(apiProbe) ? NO_API_NOTICE : null}
     />
   ) : (
     <TokenMode err={err} setErr={setErr} />
@@ -291,6 +315,8 @@ type EmailModeProps = {
   request: () => Promise<void>;
   verify: () => Promise<void>;
   onResetEmail: () => void;
+  /** Set when the site serves the app without its API at all. */
+  noApiNotice?: string | null;
 };
 
 function EmailMode({
@@ -303,6 +329,7 @@ function EmailMode({
   request,
   verify,
   onResetEmail,
+  noApiNotice,
 }: EmailModeProps) {
     const sent = step.s === "sent";
     return (
@@ -312,6 +339,15 @@ function EmailMode({
             Sign in with a one-time code
           </Help>
         </p>
+        {noApiNotice ? (
+          <p
+            role="status"
+            data-testid="signin-no-api-notice"
+            className="mt-3 rounded-md border border-line bg-paper px-3 py-2 text-xs text-ink-soft"
+          >
+            {noApiNotice}
+          </p>
+        ) : null}
         {!sent ? (
           <>
             <p className="mt-1 text-xs text-ink-soft">
