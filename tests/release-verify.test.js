@@ -463,8 +463,8 @@ const BOOTSTRAP = [
 
     // 5a. the docker ladder: docker.yml's v* trigger/image, the tag it cuts
     //     with the leading v stripped, and README + release.md must agree on
-    //     that image reference. Docker Hub unreachable/unpublished is a named
-    //     SKIP; a wrong tag fails with both strings in the message.
+    //     that image reference. Docker Hub unreachable/unpublished prints a
+    //     named skip; a wrong tag fails with both strings in the message.
     {
         const dockerSrc = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'docker.yml'), 'utf8');
         const readmeSrc = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
@@ -550,8 +550,8 @@ const BOOTSTRAP = [
         // spawned child cannot reach a sibling listener in this sandbox).
         const http = require('http');
         for (const c of [
-            { code: 200, body: { name: VERSION }, want: /PASS Docker Hub serves /, skip: false, label: 'docker Hub 200 matching tag -> PASS' },
-            { code: 404, body: { message: 'not found' }, want: /SKIP Docker Hub check:.*tag not published yet \(HTTP 404\)/, skip: true, label: 'docker Hub 404 unpublished tag -> named SKIP' },
+            { code: 200, body: { name: VERSION }, want: /PASS Docker Hub serves /, expectSkip: false, label: 'docker Hub 200 matching tag -> PASS' },
+            { code: 404, body: { message: 'not found' }, want: /SKIP Docker Hub check:.*tag not published yet \(HTTP 404\)/, expectSkip: true, label: 'docker Hub 404 unpublished tag -> named SKIP' },
         ]) {
             const name = `docker ladder: ${c.label}`;
             const srv = http.createServer((req, res) => {
@@ -572,7 +572,7 @@ const BOOTSTRAP = [
                     try { await ladder.dockerLadder(`v${VERSION}`); } finally { process.stdout.write = origWrite; }
                     const out = chunks.join('');
                     if (!c.want.test(out)) throw new Error(`expected ${c.want} in: ${out.trim()}`);
-                    if (!c.skip && !out.includes(`PASS Docker Hub serves ${expectedRef}`)) throw new Error(`pass line missing: ${out.trim()}`);
+                    if (!c.expectSkip && !out.includes(`PASS Docker Hub serves ${expectedRef}`)) throw new Error(`pass line missing: ${out.trim()}`);
                     pass(name);
                 } finally {
                     if (oldBase === undefined) delete process.env.VERIFY_RELEASE_DOCKER_HUB; else process.env.VERIFY_RELEASE_DOCKER_HUB = oldBase;
