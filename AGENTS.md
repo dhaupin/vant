@@ -5048,3 +5048,53 @@ The operator's only line was `[Traveler] RLS refused: [REDACTED:high-entropy-tok
 - Grade the CONTROL on both trees and say which pins cannot be clean controls: measured 16 of 20 fail pre-fix and 4 (M5/R4/T1/L4) hold both ways. M4/M6/M7 fail pre-fix only because the `context` field they pass was undeclared - a shape failure, not a behaviour flip - and R3/T5/L3 fail because the vocabulary, the typed refusal and the withheld-marker did not exist yet.
 - `spawnSync` is how a pin reads a child's STDERR; `execFileSync` with `stdio:['ignore','pipe','pipe']` returns stdout only, which made an assertion on the emitted line silently grade `''`.
 - A suite run BARE is not a suite the runner ran. Five suites looked red in this tree (`audit-round68-traveler` 3/10, `audit` 22/2, `tool-tiers` 3/3, `guest-policy` 5/1, `market` 10/13) and every one is **green** under the posture the runner gives it: `VANT_GATE_STRICT=0 VANT_BRAIN=<scratch> node tests/<suite>.test.js` -> 10/0, 24/0, 6/0, 6/0, 23/0. The tell is the message (`Read permission required`, `sandbox write capability required`), never the count - a bare run inherits the library's default-deny gate and grades the posture, not the branch.
+
+## Discovery: 2026-12-31 - Round 430 (the freshness law landed, and the base moved under it three times)
+
+`vant#918` merged as `86a92551` (squash): a memory read now answers the row on disk instead of
+this process's memo. The interesting part is not the fix - it is what the last two hours cost, and
+what would have cost the next agent the same time.
+
+### The base reworked the read path while the PR was open
+Hours after this branch was written, `vant#911` (memory keys are opaque) landed on the same
+module and replaced the learn query's `brain.load(category + '/' + key)` with
+`_readStored(category, key)` -> `brain.readRow(category, key)`. The conflict is a trap if you
+resolve it by side: my side was the OLDER read (`load`), so "keep mine" would have silently
+reverted an upstream fix. **Resolve a conflict in a shared seam toward the code that landed later,
+then re-prove the property** - the freshness suite passed 7/7 on the merged tree because
+`brain.stampOf('state/<key>.json')` and `brain.readRow('state', '<key>.json')` resolve through the
+same `_resolveRels` mapping (keymap + `~hash` names), so the change signature still describes the
+file the row is read from. If `readRow` had grown its own path builder, the memo would have
+stamped a file that never exists and every read would have gone to disk - correct, but silent
+perf loss.
+
+### The cache-hit pin had to change with the read path
+`memory-cross-process-freshness` F5 originally counted `brain.getMetrics().loads`. After the
+opaque-key pass memory reads rows through `brain.readRow` -> `store.get`, which that counter does
+not see, so the pin would have passed for ANY implementation - a pin that cannot fail. F5 now
+wraps `brain.readRow` on a COLD `Memory` instance and demands the first read reach the store and
+the second not. **When the seam a pin counts changes, recount at the new seam or the pin grades
+nothing** (the same lesson as round 300's fake clock: a pin is only as good as what it observes).
+The writer caches its own row, so the cold reader has to be a SECOND instance - `state()` then
+`recall()` on one instance never leaves the memo.
+
+### The squash-merge stats treadmill (four rounds, one cause)
+`web/home/src/generated/stats.json` counts the checkout, so every squash merge lands a tree with
+one more suite than the branch computed from, and `ci`/`sweep` go red on `gen-stats --check` after
+the merge. Measured four times in a row: rebase -> restamp -> 13 minutes of CI -> base moved ->
+repeat. Three things shorten it:
+- **Merge the base and restamp in the SAME commit as the push**, then watch only the required set
+  (`ci` + `crashtest-base` + the sweeps) instead of all 32 checks - `ci` is where the stats gate
+  lives, so a green `ci` on the branch predicts a green axolotl push.
+- **Right before merging, compare suite counts** (`git ls-tree -r --name-only origin/axolotl tests
+  | grep -c '\.test\.js$'`); a mismatch means the merge would drift, so merge the base first.
+- `git rebase --continue` can refuse with "You must edit all merge conflicts" while
+  `git ls-files -u` is EMPTY (stuck rebase-merge state after a generated-file conflict). Do not
+  fight it: `git rebase --abort`, `git merge origin/axolotl`, resolve the one generated file, and
+  squash-merge flattens the merge commit anyway.
+
+### Post-merge push CI can be CANCELLED, and that is not a failure
+On `86a92551` the six sweep shards show `cancelled` because another PR merged to `axolotl` seconds
+later and cancelled the concurrency group. `ci`, `crashtest (1..4)`, `ceiling`, `verify`, the web
+apps and the Pages builds were all `success` on that commit. Read a `cancelled` shard as
+supersession, and grade the gate you actually changed.
