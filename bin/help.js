@@ -16,9 +16,9 @@ const COMMANDS = {
         detail: 'Non-interactive by default when stdin is not a terminal (agents).\n--encrypt-existing seals a plaintext install; --reanchor-audit-head\nmigrates a legacy audit-head anchor. See: docs/getting-started/quick-start'
     },
     qc: {
-        desc: 'First-user battery - 9 end-to-end round-trips',
+        desc: 'First-user self-check battery - 9 round-trips',
         usage: 'vant qc',
-        detail: 'memory, sync --status, governance, forum, encrypt, horcrux, universe,\nescrow and config, each in a fresh process. No failures = the install works\n(a check that cannot run here is a skip with a reason, never a silent pass).'
+        detail: 'memory, sync status, governance, forum, encrypt, horcrux, universe,\nescrow and config round-trips in fresh processes (the sync check is skipped\noutside a git checkout). A check that cannot run here is a skip with a reason,\nnever a silent pass.'
     },
     doctor: {
         desc: 'Hardening self-check - 17 checks, unknown is not a pass',
@@ -961,7 +961,7 @@ function showHelp(command) {
     
     console.log('\n' + theme.section('Examples:'));
     console.log('   vant init               # First five minutes (add --yes for agents)');
-    console.log('   vant qc                 # First-user battery: 9 round-trips');
+    console.log('   vant qc                 # First-user self-check battery: 9 round-trips');
     console.log('   vant start              # Full startup');
     console.log('   vant health             # Check system');
     console.log('   vant sync push          # Push brain to GitHub');
