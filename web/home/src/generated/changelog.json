@@ -10,7 +10,7 @@
       "title": "product links everywhere and typed relay edge errors",
       "sections": [
         {
-          "name": "Round 464: the operator grant init persists is read by sandbox health and gate advisory (#977)",
+          "name": "Round 467: the operator grant init persists is read by sandbox health and gate advisory (#977)",
           "items": [
             "**Measured on a fresh `vant init` install.** `vant init` reported `✓ operator grant persisted` in `models/private/vant/config.json` and `vant doctor --security` read it, but `vant start` health and every CLI command still said `ALLOW-BY-DEFAULT — nothing configured, no durable grants` because `capabilityPosture()` and the untouched-sandbox gate advisory read only the in-memory default stub.",
             "**The persisted grant is now read in both places.** `lib/sandbox.js` `capabilityPosture()` reports the `operator-grant` posture with the declared capabilities, `lib/health-report.js` and `lib/health-human.js` render `ENFORCING (configured) — allowed: read, write, spawn` sourced from `orgchart.operatorCapabilities`, and `lib/gate.js` skips the `Sandbox not configured` advisory when the persisted grant covers the capability. The sandbox default is unchanged; `lib/doctor-security.js` keeps its existing operator-grant message."
@@ -27,7 +27,7 @@
           ]
         },
         {
-          "name": "Round 464: a restored roster cut at the gather cap broke the first guest command (T1285-VANT-GST1)",
+          "name": "Round 466: a restored roster cut at the gather cap broke the first guest command (T1285-VANT-GST1) (#976)",
           "items": [
             "**Reproduced from a packed tarball in an empty folder.** `npm i` the tgz, `vant horcrux restore <stone> axolotl-os-2026`, then the command the docs name first - `vant guest issue --name dashboard`: `guests ledger at .../.guests.json is corrupt (invalid JSON); original bytes kept at ... - refusing to replace it with an empty roster (run \"vant guest repair --yes\" ...)`, exit 1, on a roster the user never wrote.",
             "**Cause, measured: a capture cap, not encryption and not a shape change.** The landed file is exactly 100000 bytes and parses to `Expected double-quoted property name in JSON at position 100000` - cut mid-token - and its bytes are plaintext `{\"guests\": [`, with no `vant-enc:` seal. `lib/transform.js` caps a gathered body at 100000 bytes and still ships the file, so the stone carries a truncated roster; the same cap applies to any file of that size in any stone minted this way.",
