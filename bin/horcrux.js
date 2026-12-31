@@ -220,6 +220,37 @@ function brainHasContent(dir) {
     return false;
 }
 
+// A usage error exits 2 BEFORE any brain/state refusal. `create --brains` with no
+// value reached the guessed-brain guard first and exited 1, so a typo read as an
+// ambiguous install (T1275-VANT-DVBHY, caught by the wave-v22 bad-input audit on a
+// tree with no models/state.json).
+function _requireFlagValues(args, flags, usage) {
+    for (const flag of flags) {
+        const i = args.indexOf(flag);
+        if (i < 0) continue;
+        const next = args[i + 1];
+        if (!next || next.startsWith('-')) {
+            console.error('\u274c ' + flag + ' needs a value');
+            console.error('Usage: ' + usage);
+            process.exit(2);
+        }
+    }
+}
+
+// An unknown flag is a usage error, not a password: `create --brins` fell through to
+// the brain guard and exited 1 (T1275-VANT-DVBHY).
+function _rejectUnknownFlags(args, known, usage) {
+    const allowed = new Set(known);
+    for (const a of args.slice(1)) {
+        if (!a.startsWith('-') || a === '-' || a === '-h' || a === '--help') continue;
+        const name = a.includes('=') ? a.slice(0, a.indexOf('=')) : a;
+        if (allowed.has(name)) continue;
+        console.error('\u274c unknown option: ' + name);
+        console.error('Usage: ' + usage);
+        process.exit(2);
+    }
+}
+
 async function run() {
     const path = require('path');
     // Brain and boot artifacts live in the CALLER'S project (cwd-anchored),
@@ -392,6 +423,8 @@ Non-interactive: pass the password as the second argument or set VANT_BRAIN_PASS
 When stdin is not a terminal and no password is given, create refuses instead of waiting.`);
             process.exit(0);
         }
+        _requireFlagValues(args, ['--brains', '--art'], 'vant horcrux create [path] [password] [--brains <names>|all]');
+        _rejectUnknownFlags(args, ['--brains', '--art', '--force', '--overwrite', '--allow-secrets', '--add-to-ignore'], 'vant horcrux create [path] [password] [--brains <names>|all]');
         // (pass 21) Default lands in the CURRENT BRAIN's boot dir with the
         // p_<password> naming convention, so boot-time discovery can find it.
         // The old default (models/public/boot/brain-<ts>.svg) was outside
@@ -537,7 +570,7 @@ When stdin is not a terminal and no password is given, create refuses instead of
         const scopeArg = _brainsIdx >= 0 ? args[_brainsIdx + 1] : null;
         if (_brainsIdx >= 0 && (!scopeArg || scopeArg.startsWith('-'))) {
             console.error('❌ --brains needs a value: <names> or all');
-            process.exit(1);
+            process.exit(2);
         }
         let scope;
         try {
@@ -650,6 +683,8 @@ Password order: positional arg, VANT_BRAIN_PASSWORD, interactive prompt, then a
 boot-convention p_<password> filename. -h/--help prints this text and exits 0.`);
             process.exit(0);
         }
+        _requireFlagValues(args, ['--brains', '--art'], 'vant horcrux refresh [password] [--brains <names>|all]');
+        _rejectUnknownFlags(args, ['--brains', '--art', '--allow-secrets'], 'vant horcrux refresh [password] [--brains <names>|all]');
         // (pass 21) Boot horcruxes are point-in-time snapshots that ONLY ever
         // get restored, never regenerated — the backup drifts further from the
         // live brain every session. refresh regenerates the discovered boot
@@ -716,7 +751,7 @@ boot-convention p_<password> filename. -h/--help prints this text and exits 0.`)
         const _scopeArg2 = _brainsIdx2 >= 0 ? args[_brainsIdx2 + 1] : null;
         if (_brainsIdx2 >= 0 && (!_scopeArg2 || _scopeArg2.startsWith('-'))) {
             console.error('❌ --brains needs a value: <names> or all');
-            process.exit(1);
+            process.exit(2);
         }
         let scope2;
         try {
