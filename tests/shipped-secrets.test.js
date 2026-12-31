@@ -150,6 +150,36 @@ async function main() {
     fs.rmSync(tree, { recursive: true, force: true });
     fs.rmSync(cliBaseline, { force: true });
 
+    // ---- R: the owner runbook is a receipt, and its citations resolve -----
+    const RUNBOOK = path.join(ROOT, 'docs', 'operations', 'shipped-stone-remint.md');
+    const runbook = fs.existsSync(RUNBOOK) ? fs.readFileSync(RUNBOOK, 'utf8') : '';
+    ok('R1 the re-mint runbook ships with frontmatter', /^---\nversion: [0-9.]+\npermalink: /m.test(runbook), runbook.slice(0, 60));
+    ok('R2 it names every baseline row it exists to close',
+        baseline.findings.every((f) => {
+            const cls = f.rule;
+            return new RegExp(cls.replace(/[-]/g, '\\-')).test(runbook);
+        }), JSON.stringify(baseline.findings.map((f) => f.rule)));
+    ok('R3 it carries the mint, the proof and the forbidden shortcut',
+        /horcrux create .*--brains/.test(runbook) &&
+        /shipped-secret-census\.js --write/.test(runbook) &&
+        /[Dd]o not pass `--allow-secrets`/.test(runbook));
+    ok('R4 it states which first-run path restores and which seeds',
+        /vant start/.test(runbook) && /vant headless/.test(runbook) &&
+        /seeds a starter brain/.test(runbook) && /restores the shipped stone/.test(runbook));
+    // Every `file.ext:LINE` citation must land on a real, non-blank line - a
+    // doc that cites the wrong line is the class the threat-model pin exists for.
+    const cites = [...runbook.matchAll(/`?((?:lib|bin|scripts|web)\/[A-Za-z0-9_./-]+\.(?:js|ts|cjs|mjs)):(\d+)(?:-(\d+))?`?/g)];
+    const bad = [];
+    for (const m of cites) {
+        const abs = path.join(ROOT, m[1]);
+        if (!fs.existsSync(abs)) { bad.push(m[1] + ' (missing)'); continue; }
+        const lines = fs.readFileSync(abs, 'utf8').split('\n');
+        const from = Number(m[2]), to = Number(m[3] || m[2]);
+        if (!lines[from - 1] || !lines[from - 1].trim() || !lines[to - 1]) bad.push(m[1] + ':' + m[2]);
+    }
+    ok('R5 every file:line citation in the runbook resolves to a real line', cites.length >= 8 && bad.length === 0,
+        cites.length + ' cites, bad=' + JSON.stringify(bad));
+
     console.log(`\n  Passed:  ${pass}`);
     console.log(`  Failed:  ${fail}`);
     process.exitCode = fail === 0 ? 0 : 1;
