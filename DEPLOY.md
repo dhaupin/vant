@@ -386,7 +386,7 @@ node -e "console.log(require('./lib/sandbox').canRead())"   # Direct sandbox pro
 | Sudo system | [labs/prd-sudo.md](labs/prd-sudo.md) |
 | Org and teams | [labs/prd-org-teams.md](labs/prd-org-teams.md) |
 | Audit findings | [labs/archives/audits/AUDIT_FINDINGS.md](labs/archives/audits/AUDIT_FINDINGS.md) |
-| Task tracker | [labs/TASKS.md](labs/TASKS.md) |
+| Task tracker | [labs/tasks/](labs/tasks/) (the store; `labs/TASKS.md` is the pointer) |
 | Web frontend PRD | [labs/prd-web.md](labs/prd-web.md) |
 | Vant home | https://vant.creadev.org |
 | Docs site | https://docs.creadev.org/vant |

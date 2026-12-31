@@ -155,9 +155,22 @@ const attacks = [
             const os = await import('node:os');
             const pathMod = await import('node:path');
             let probePath = null, restorePath = null, synthesized = false;
+            // A ledger is a FILE (labs/MEM.md) or the task store's dated log
+            // DIRECTORY (labs/tasks/log). The byte-identity proof hashes one
+            // real file either way; only a foreign run root synthesizes one.
+            const ledgerTarget = mod.LEDGERS && mod.LEDGERS.tasks ? mod.LEDGERS.tasks : null;
+            let ledgerFile = null;
             try {
-                if (mod.LEDGERS && mod.LEDGERS.tasks && fs.existsSync(mod.LEDGERS.tasks)) {
-                    probePath = mod.LEDGERS.tasks;
+                if (ledgerTarget && fs.statSync(ledgerTarget).isDirectory()) {
+                    const dated = fs.readdirSync(ledgerTarget).filter((n) => /^\d{4}-\d{2}-\d{2}\.md$/.test(n)).sort();
+                    ledgerFile = dated.length ? pathMod.default.join(ledgerTarget, dated[dated.length - 1]) : null;
+                } else if (ledgerTarget && fs.existsSync(ledgerTarget)) {
+                    ledgerFile = ledgerTarget;
+                }
+            } catch (_e) { ledgerFile = null; }
+            try {
+                if (ledgerFile) {
+                    probePath = ledgerFile;
                 } else {
                     probePath = pathMod.default.join(os.default.tmpdir(), `pass-ledger-pack-probe-TASKS-${process.pid}.md`);
                     fs.writeFileSync(probePath, '# probe ledger\n## Pass P0 (2026-01-01) - seed\n\nOwner queue: probe line\n');
