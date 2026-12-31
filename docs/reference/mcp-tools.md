@@ -1057,7 +1057,10 @@ List knowledge for trade.
 | summary | string | Optional listing summary |
 | tags | string[] | Optional tags |
 | price | string | Optional price |
-| context | object | Optional; carries consentGiven. The door states `consentGiven: true` when absent; an explicit `false` is refused with `E_MARKET_CONSENT`, and the message names the flag |
+| scope | object | Optional; `{ owner, visibility }`. `owner` is `org:<id>`, `dept:<id>`, `team:<id>`, `agent:<id>` or `null` (public); `visibility` is `private` (the owner entity only), `scope` (the owner and its members) or `public`. Omit it for a public listing |
+| context | object | Optional; `{ agentId }` is the caller identity the scope gate and the seller of record read (a verified request subject fills it when absent). Also carries `consentGiven`: the door states `true` when absent, an explicit `false` is refused with `E_MARKET_CONSENT`, and the message names the flag |
+
+A malformed `scope` is refused with `E_SCOPE` and the refusal names the **field**, the **value** and the **accepted forms** (`{ field, value, accepted, error }`) - a bad `visibility` and a nested `owner` used to answer the same `{"error":"Invalid scope"}`, which named neither.
 
 ### market_bid
 
@@ -1079,7 +1082,7 @@ Market statistics.
 
 ### market_get
 
-Fetch one listing. Scope-aware: a scoped listing is visible to its member set (pass the viewer context).
+Fetch one listing (`listingId`, optional `context`). Scope-aware, and the door now passes the caller's identity: a `team:<id>` listing answers its owner and members and `NOT_FOUND` to everyone else (an outsider and a missing id answer byte-identically, so a scope is not a discovery oracle). The identity is the verified request subject, or `context.agentId` when the door has none; a caller with no identity sees public listings only. Before this, the handler called `market.get(id)` with no identity, so **every** scoped listing was `NOT_FOUND` - including to its own owner.
 
 ### msg_send
 
