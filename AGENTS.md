@@ -4767,3 +4767,13 @@ Measured findings and fixes:
 - **Facts that stay duplicated on purpose:** the owner release sheet carries exact copy-paste commands/rollback while `docs/operations/release.md` carries the narrative; `package.json` and `MANUAL_FIRST_VERSION` are independent gates on 0.8.6; README ships alone in the npm tarball so it cannot omit its short env/key notes (it links to `docs/getting-started/setup.md`).
 
 Still open: 103 subcommand `--help` pairs still refuse or ignore `--help` (top-level help is complete); `vant horcrux drill` fails on a fresh encrypted scratch (restore child capability/landed comparison); a JSON horcrux fallback is plaintext and ignores the password; `vant docs-build` stamps the checkout docs even from another cwd; the 19 terse error rows pinned by old tests; release tag and publish remain owner steps. Key `T1258-VANT-KCQ36` is landed.
+
+
+
+## Discovery: 2026-12-31 - red-team the bridges door budget (T1260-VANT-9TSZD)
+
+The bridges door had two readings of one URL. `lib/bridges.js` `handle()` decoded every path segment before it read the action, while `isWrite()` (the chain's "is this a spend?" test) compared the raw last segment. `POST /bridges/<lane>/%73end` therefore skipped the escrow charge and still posted the message on a zero budget (raw `send` refused 429, encoded send answered 200). `isWrite()` now decodes the action with the same `decodeURIComponent` call and treats an undecodable segment as a write (fail closed).
+
+Laws:
+- **The gate and the door read one parsed path.** A percent-encoded verb is the same verb. Decode before you classify it, or %73end is a free write.
+- **A charge check fails closed.** When the path cannot be decoded for the write test, charge the write, never treat it as a read.
