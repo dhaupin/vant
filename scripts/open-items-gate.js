@@ -5,8 +5,9 @@
  * open-items-gate — machine-visible open-item drift for the pass-ledger
  * (labs/prd-kernel.md §3 wiring map row 9 + pass-354 arc).
  *
- * The pass-ledger's openItems() census reads labs/TASKS.md + labs/MEM.md
- * on disk; this gate pins the census to a committed snapshot
+ * The pass-ledger's openItems() census reads the task store's dated log
+ * (labs/tasks/log/*.md, since T1265) + labs/MEM.md on disk; this gate pins
+ * the census to a committed snapshot
  * (labs/open-items.snapshot.json) so open-item drift cannot be silent:
  *
  *   - census changes  →  the snapshot must be updated in the SAME commit

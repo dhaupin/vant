@@ -3,7 +3,7 @@
 require('./scratch-brain').scratchBrain('rb-sudo-integration');
 
 /**
- * Sudo Integration Tests (referenced by labs/TASKS.md handoff - previously missing)
+ * Sudo Integration Tests (referenced by the labs/tasks/log/ handoff - previously missing)
  *
  * Verifies the prd-sudo.md contract end-to-end:
  * - Whitelist governance (allowedScopes / autoApprove / requiresCallback per service)

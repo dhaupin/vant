@@ -88,7 +88,7 @@
     "compliance:lint": "packstruct lint compliance-packs/ --deep",
     "compliance:sync": "node compliance-packs/sync.mjs",
     "packs:audit": "node scripts/audit-packs-gate.js",
-    "ledger:snapshot": "node -e \"const l=require('./lib/pass-ledger.js'),fs=require('fs');const vis=l.ledgersReadable();if(!vis.tasks||!vis.mem){console.error('ledger docs unreadable at run root - refusing to stamp a snapshot from invisible bytes');process.exit(1)}const items=l.openItems();const s={schema:1,note:'Machine-visible open-item baseline for labs/TASKS.md + labs/MEM.md (pass-ledger lib/pass-ledger.js). ANY change to the census must update this file in the SAME commit as the ledger edit - a conscious act, never silent drift. Regenerate: npm run ledger:snapshot',stamped:new Date().toISOString().slice(0,10),count:items.length,items:items.map((i)=>({id:i.id,marker:i.marker,source:i.source,at:i.at}))};fs.writeFileSync('labs/open-items.snapshot.json',JSON.stringify(s,null,2)+'\\n');console.log('snapshot stamped:',s.count,'open items')\"",
+    "ledger:snapshot": "node -e \"const l=require('./lib/pass-ledger.js'),fs=require('fs');const vis=l.ledgersReadable();if(!vis.tasks||!vis.mem){console.error('ledger docs unreadable at run root - refusing to stamp a snapshot from invisible bytes');process.exit(1)}const items=l.openItems();const s={schema:1,note:'Machine-visible open-item baseline for the task-store log (labs/tasks/log) + labs/MEM.md (pass-ledger lib/pass-ledger.js). ANY change to the census must update this file in the SAME commit as the ledger edit - a conscious act, never silent drift. Regenerate: npm run ledger:snapshot',stamped:new Date().toISOString().slice(0,10),count:items.length,items:items.map((i)=>({id:i.id,marker:i.marker,source:i.source,at:i.at}))};fs.writeFileSync('labs/open-items.snapshot.json',JSON.stringify(s,null,2)+'\\n');console.log('snapshot stamped:',s.count,'open items')\"",
     "ledger:gate": "node scripts/open-items-gate.js",
     "adversarial:gate": "node scripts/adversarial-row-gate.js",
     "security:clock": "node scripts/security-intake-clock.js",
@@ -124,6 +124,8 @@
     "lint:issue-refs": "node scripts/check-issue-refs.js",
     "lint:separation": "node scripts/agent-separation.js",
     "task-ids": "node scripts/task-ids.js",
+    "tasks": "node node_modules/@creadev.org/tasks/dist/cli.js",
+    "tasks:check": "node node_modules/@creadev.org/tasks/dist/cli.js check labs/tasks --strict",
     "lint:helpers": "node scripts/check-stateful-helpers.js && node scripts/check-bin-truthfulness.js",
     "lint:locks": "node scripts/audit-locks.js",
     "lint:pins": "node scripts/check-action-pins.cjs",
@@ -159,6 +161,7 @@
     "security:gate": "node scripts/security-update-gate.js"
   },
   "devDependencies": {
+    "@creadev.org/tasks": "0.5.0",
     "@eslint/js": "^10.0.1",
     "@typescript-eslint/eslint-plugin": "8.77.0",
     "@typescript-eslint/parser": "8.77.0",
