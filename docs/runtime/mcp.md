@@ -28,6 +28,12 @@ The default port is **3457** and the default bind address is `127.0.0.1`.
 
 A port that is already taken is a refusal, not a fallback: `vant mcp` and `vant headless` never kill the holder and never hop to another port. They exit 1 with one typed line (`[PORT_IN_USE 409]`) that names the port, the knob that moves it (`VANT_MCP_PORT` for the door, `VANT_SERVER_PORT` for the REST listener) and `vant network port <n>` - the command that shows what holds it (it binds, and on Linux names the holder pid from `ss`).
 
+That is the whole line, so the refusal is recognisable when it is met:
+
+```text
+[PORT_IN_USE 409] port 4599 (MCP door on 127.0.0.1) is already in use: set VANT_MCP_PORT (or --port) to a free port, or run `vant network port 4599` to see what holds it. Nothing was killed and nothing moved.
+```
+
 ## HTTP Endpoints
 
 | Method | Path | What it does |
