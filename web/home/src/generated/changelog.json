@@ -22,7 +22,7 @@
           ]
         },
         {
-          "name": "Round 432: `vant sync` published `.env`, and its counts were not true (vant#902)",
+          "name": "Round 432: `vant sync` published `.env`, and its counts were not true (vant#902) (#931, #932, #918, #928)",
           "items": [
             "Reported and reproduced: a fresh `vant init` then `vant sync --push` to an empty remote published 1273 files - `.env` with `VANT_TOKEN_SECRET`, `VANT_STORAGE_KEY` and `VANT_AUDIT_HEAD_SECRET` among them, plus `node_modules/`. The `.env` template said \"it is gitignored by default\" and nothing wrote a `.gitignore`.",
             "`vant init` (both modes) now writes `.gitignore` - `.env`, `.env.*` (keeping `!.env.example`), `node_modules/`, `logs/`, `*.log`, `.agent_tmp/`, `tmp/`, `secrets/`, `*.pem`, `*.key` - and never clobbers an existing one: it appends only what is missing and says which rules it added, while a file that already ignores `.env` and `node_modules/` is left byte-identical (the smoke batch runs `init` inside the checkout, so a rewrite there would dirty the project's own file). A `.env` that is already tracked gets a warning naming `git rm --cached` and the three values to rotate.",
