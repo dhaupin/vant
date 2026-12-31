@@ -143,6 +143,15 @@ async function main() {
         if (parsed.scopes === undefined && parsed.caps === undefined) {
             failUsage('config needs --set-operator-scopes or --set-operator-caps');
         }
+        // The command that WRITES the grant is the one command that must be
+        // able to write it. A declared canWrite:false is enforced by the gate
+        // in this process too, so without this the operator could declare a
+        // deny and never lift it (measured: "Could not persist operator grant
+        // (brain config write failed)"). This widens THIS process only, which
+        // exists to persist the grant and then exits.
+        try {
+            require('../lib/sandbox').defaultSandbox.setCapabilities({ canWrite: true, canRead: true });
+        } catch (e) { /* a broken sandbox fails closed at the save below */ }
         const brain = activeBrain();
         const existing = config.loadBrainConfig(brain) || {};
         const orgchart = { ...(existing.orgchart || {}) };
@@ -154,18 +163,45 @@ async function main() {
         if (parsed.caps !== undefined) {
             const capNames = parseList(parsed.caps);
             if (!capNames.length) failUsage('No capabilities given');
+            // `name` grants, `name=false` DECLARES A DENY (enforced by the
+            // capability gate in every process, not only this one). A list
+            // that omits a capability says nothing about it - it does not deny
+            // it - so a read-only install has to say `canWrite=false`.
             const capObj = {};
-            for (const c of capNames) capObj[c] = true;
+            for (const entry of capNames) {
+                const eq = String(entry).indexOf('=');
+                const name = eq === -1 ? String(entry) : String(entry).slice(0, eq);
+                const raw = eq === -1 ? null : String(entry).slice(eq + 1);
+                if (!name) failUsage('Empty capability name in ' + JSON.stringify(entry));
+                if (raw === null) { capObj[name] = true; continue; }
+                if (raw !== 'true' && raw !== 'false') {
+                    failUsage('Capability values are true|false (got ' + JSON.stringify(entry) + ')');
+                }
+                capObj[name] = raw === 'true';
+            }
             orgchart.operatorCapabilities = capObj;
         }
         const merged = { ...existing, orgchart };
         const saved = config.saveBrainConfig(brain, merged);
+        // The declaration changed in THIS process too: drop the gate's cache
+        // so a later gate call in the same invocation reads what we wrote.
+        try { require('../lib/sandbox').resetDeclaredCapabilities(); } catch (e) { /* best effort */ }
         if (!saved) {
             console.error('Could not persist operator grant (brain config write failed).');
             process.exit(1);
         }
         if (orgchart.operatorScopes) console.log('Saved orgchart.operatorScopes =', JSON.stringify(orgchart.operatorScopes));
-        if (orgchart.operatorCapabilities) console.log('Saved orgchart.operatorCapabilities =', JSON.stringify(orgchart.operatorCapabilities));
+        if (orgchart.operatorCapabilities) {
+            console.log('Saved orgchart.operatorCapabilities =', JSON.stringify(orgchart.operatorCapabilities));
+            const denied = Object.keys(orgchart.operatorCapabilities).filter((k) => orgchart.operatorCapabilities[k] === false);
+            if (denied.length) {
+                console.log('  declared DENY (enforced by the capability gate in every process): ' + denied.join(', '));
+                console.log('  a gated CLI write refuses with the grant named; lift it by granting the capability here.');
+            } else {
+                console.log('  note: a grant list grants only what it names; it does not deny the rest.');
+                console.log('  for a read-only install declare it: vant org config --set-operator-caps canRead,canWrite=false');
+            }
+        }
         console.log('  (persisted in brain config for: ' + brain + '; boot widens fresh processes)');
         return;
     }
@@ -329,6 +365,11 @@ async function main() {
         // capabilities, so `vant org grant` once = every future process
         // inherits it. Opt out for a throwaway session: --session-only.
         if (!sessionOnly) {
+            // Same hatch as `org config`: the granting verb must be able to
+            // write the grant it was asked to write.
+            try {
+                sandbox.defaultSandbox.setCapabilities({ canWrite: true, canRead: true });
+            } catch (e) { /* fails closed at the save below */ }
             const brain = activeBrain();
             const existing = config.loadBrainConfig(brain) || {};
             const merged = {
