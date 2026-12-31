@@ -51,6 +51,7 @@ const fs = require('fs');
 const path = require('path');
 const readline = require('readline');
 const version = require('../lib/version');
+const { syncCheatSheetLines } = require('../lib/cli-text');
 
 const CONFIG_FILE = 'config.ini';
 const ENV_FILE = '.env';
@@ -195,7 +196,7 @@ const CHEATSHEET = [
     '═══════════════════════════════════════════════',
     '  1. WAKE   vant start          # load brain + health check',
     '  2. WORK   vant load / teams   # do things; every write audited',
-    '  3. SLEEP  vant sync --push "message"   # commit + push the brain',
+    ...syncCheatSheetLines(),
     '',
     '  Reality check: vant health, then vant qc (the first-user self-check battery).',
     '═══════════════════════════════════════════════',
@@ -203,6 +204,70 @@ const CHEATSHEET = [
 
 const summary = [];
 const warnings = [];
+/**
+ * (2026-12-31, measured) `vant init` then `vant sync --push` pushed 1273 files,
+ * `.env` (with VANT_TOKEN_SECRET, VANT_STORAGE_KEY, VANT_AUDIT_HEAD_SECRET) and
+ * `node_modules/` among them: the ENV template said "it is gitignored by
+ * default" and nothing wrote a .gitignore. A sync commits the brain, so this
+ * file decides what leaves the machine.
+ */
+const GITIGNORE_ENTRIES = [
+    '# Written by `vant init` - local secrets and build residue stay out of the brain repo.',
+    '.env',
+    '.env.*',
+    '!.env.example',
+    'node_modules/',
+    'logs/',
+    '*.log',
+    '.agent_tmp/',
+    'tmp/',
+    'secrets/',
+    '*.pem',
+    '*.key'
+];
+
+// The two rules that decide whether the leak can happen at all. A tree that
+// already ignores both is not churned: the smoke batch runs `init` inside the
+// checkout, and rewriting the project's own .gitignore would dirty it.
+const GITIGNORE_REQUIRED = ['.env', 'node_modules/'];
+
+function ensureGitignore() {
+    const file = '.gitignore';
+    let existing = null;
+    try { existing = fs.readFileSync(file, 'utf8'); } catch (e) { existing = null; }
+    const have = new Set((existing || '').split(/\r?\n/).map(l => l.trim()));
+    if (existing !== null && GITIGNORE_REQUIRED.every(r => have.has(r))) {
+        ok(file + ' already keeps .env and node_modules/ out of the repo - kept unchanged');
+        return { written: false, added: 0 };
+    }
+    const missing = GITIGNORE_ENTRIES.filter(l => !have.has(l));
+    if (existing === null) {
+        fs.writeFileSync(file, GITIGNORE_ENTRIES.join('\n') + '\n');
+        ok(file + ' written (' + (GITIGNORE_ENTRIES.length - 1) + ' rules: .env*, node_modules/, logs, secrets) - a sync will not publish them');
+        return { written: true, added: GITIGNORE_ENTRIES.length - 1 };
+    }
+    if (missing.length === 0) {
+        ok(file + ' already keeps .env, node_modules/ and logs out of the repo - kept unchanged');
+        return { written: false, added: 0 };
+    }
+    const lead = existing.endsWith('\n') || existing === '' ? existing : existing + '\n';
+    fs.writeFileSync(file, lead + missing.join('\n') + '\n');
+    const named = missing.filter(l => !l.startsWith('#'));
+    ok(file + ' updated - added ' + named.length + ' rule(s): ' + named.join(', ') + ' (existing lines kept)');
+    return { written: true, added: named.length };
+}
+
+/** A .env already in the index has been published; init cannot unpublish it. */
+function warnIfEnvTracked() {
+    let tracked = [];
+    try {
+        tracked = require('child_process').execFileSync('git', ['ls-files', '.env', '.env.*'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+            .split('\n').map(l => l.trim()).filter(Boolean);
+    } catch (e) { return; } // not a git checkout: nothing to warn about
+    if (!tracked.length) return;
+    warn(tracked.join(', ') + ' is already tracked by git - it was published. Run `git rm --cached ' + tracked[0] + '` and rotate VANT_TOKEN_SECRET, VANT_STORAGE_KEY, VANT_AUDIT_HEAD_SECRET');
+}
+
 function ok(line) { summary.push('  ✓ ' + line); }
 function warn(line) { warnings.push(line); summary.push('  ⚠ ' + line); }
 
@@ -498,6 +563,10 @@ async function main() {
         fs.writeFileSync(ENV_FILE, ENV_TEMPLATE, { mode: 0o600 });
         ok(ENV_FILE + ' skeleton written (keys minted below; add other secrets in the environment or here, never in config.ini)');
     }
+
+    // c. .gitignore - the file that decides what a sync publishes ----------
+    ensureGitignore();
+    warnIfEnvTracked();
     // Keys are minted once and never rotated by a rerun. The strict default
     // posture is written only for a truly fresh install (no existing model
     // files), so legacy plaintext installs are not broken by an init rerun.

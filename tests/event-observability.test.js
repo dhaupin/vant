@@ -15,6 +15,13 @@
  * Run: node tests/event-observability.test.js
  */
 
+// A direct `node tests/event-observability.test.js` must behave like the sweep. The runner
+// mints a scratch brain and sets VANT_GATE_STRICT=0 for every child; a bare
+// run got neither, so the audit rows it reads come from the brain
+// and the default-deny gate refused before a pin could grade anything.
+// Requiring this helper pins the brain AND the posture in one line.
+const SCRATCH_BRAIN = require('./scratch-brain').scratchBrain('ag-event-observability-' + process.pid);
+
 const path = require('path');
 const { execFileSync: _execFileSync } = require('child_process');
 

@@ -10,8 +10,8 @@ description: Key-value state and document memory with TTL, sandbox gating, and g
 # Memory Store
 
 > Key-value state and documents, written during the session and read back by
-> the next process that asks. A write lands on disk at once; a process that
-> already read the key keeps its cached copy until it restarts.
+> the next process that asks. A write lands on disk at once and is visible to
+> every reader on its next read, including a process that already read the key.
 
 The brain files are for the things every session must know. The memory store is for everything else: intermediate state, cached facts, documents worth keeping, values with a shelf life.
 
@@ -23,7 +23,7 @@ All store operations run through the memory command:
 vant memory state <key> <value>
 ```
 
-Sets a key-value pair. The value is cached in memory and written to the brain as `state/<key>.json.md`, so it survives a restart. The default TTL is 7 days; durable rows never expire. The cache is per process: another process's write to the same key stays invisible to this one until it restarts or writes that key itself (see [Who sees a write, and when](#who-sees-a-write-and-when)).
+Sets a key-value pair. The value is cached in memory and written to the brain as `state/<key>.json.md`, so it survives a restart. The default TTL is 7 days; durable rows never expire. The cache is per process, and it validates itself against the file's change signature, so another process's write to the same key is visible on the next read (see [Who sees a write, and when](#who-sees-a-write-and-when)).
 A state key is opaque. It is stored as one file name derived from the key: a plain key keeps `state/<key>.json.md`, and a key with other characters, or one longer than 100 characters, keeps a readable prefix plus `~<hash>` (for example `shift/status` becomes `state/shiftstatus.json~223f…md`). The slash is part of the key, not a directory, and `vant memory recall` reads the same name back.
 
 ```bash
@@ -68,12 +68,13 @@ keeps the persisted state row; `clearType('semantic')` drops the semantic rows.
 
 ## Who sees a write, and when
 
-A memory write is durable at once and visible to a running reader only after that reader restarts.
+A memory write is durable at once and visible to every reader on its next read, whichever process made it.
 
 - The bytes land on disk immediately, as `state/<key>.json.md` or `<category>/<name>.md`.
-- A process that has already read the key answers from its own cache for the rest of its life. Nothing invalidates that cache when another writer changes the file.
-- A new process reads the file, so `vant memory recall <key>` (or any fresh `vant` command) is the reliable check.
-- In code, the process that wrote the key sees its own write, and `recall(key, { fresh: true })` re-reads a state row from disk. A learned document has no in-process re-read: `query()` has no `fresh` option, so a new process is the only way to see another writer's change.
+- A read is served from this process's cache only while the file is unchanged. The cache carries the file's change signature (mtime in nanoseconds, size, inode) and re-checks it before serving a hit, so another process's write is a miss and the next read goes to disk. `recall`, `query` and `state` all follow this rule.
+- Concurrent writers still race: the last completed write wins, and a reader always sees one whole row, never a mixture. No lock is taken on the read path, so a read that starts before a write lands can still answer the previous row - it never answers a row that was never written.
+- `recall(key, { fresh: true })` still forces a state re-read; it is no longer required to see another process's change.
+- A row that cannot be stat-checked (a `remote`-mode brain) keeps the older TTL-only behaviour, where this process does not see a peer's write until the row is written here or the process restarts.
 
 ## Code
 

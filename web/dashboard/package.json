@@ -6,9 +6,9 @@
     "description": "Vant dashboard (codename Bolete) - a guest identity with a browser. See labs/prd-web.md.",
     "scripts": {
         "dev": "vite",
-        "build": "tsc -b --noEmit && vite build",
-        "typecheck": "tsc -b --noEmit",
-        "test": "vitest run"
+        "build": "node ../../scripts/require-app-deps.js && tsc -b --noEmit && vite build",
+        "typecheck": "node ../../scripts/require-app-deps.js && tsc -b --noEmit",
+        "test": "node ../../scripts/require-app-deps.js && vitest run"
     },
     "dependencies": {
         "@base-ui/react": "1.10.0",

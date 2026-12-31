@@ -36,6 +36,22 @@ Open the dashboard and follow its `/onboarding` page to connect a pod:
 
 The onboarding page works signed out too. If another device shows a pairing code, redeem it on `/pairing`. `/status` checks the site connection, pod health, and pod actions. The [Dashboard guide](/vant/dashboard/) covers the account menu, seats, live board filters, tours, saved views, and audit exports; the [connect](/vant/dashboard/runbook-connect) and [auth](/vant/dashboard/runbook-auth) runbooks cover the errors.
 
+### Run the dashboard from a checkout
+
+The dashboard is not a Vant CLI command: `dashboard` and `web` are unknown `vant` verbs, and `vant server` is the HTTP API server: its `/` answers a JSON 404 (`{"error":"Not Found"}`), not the dashboard.
+
+From a repository checkout, use Node 22 and run these commands inside `web/dashboard`:
+
+```bash
+cd web/dashboard
+npm ci
+npm run dev
+```
+
+Vite serves the dashboard at `http://localhost:5173/`.
+
+A packed install does not include a built dashboard or a `vant` command for it. The package carries the `web/dashboard` source files only, with no `node_modules` or `dist`.
+
 ## Upgrading an old (single-brain) install
 
 Vant (the axolotl line, v0.8.6) stores brains in per-brain directories (`models/public/<brain>/`, `models/private/<brain>/`) plus a brain stack in `models/state.json`. If your install predates this (files sitting flat in `models/public/`), **`vant start` migrates you automatically** on first run and shows a confirmation banner, your brain name defaults to `vant`.

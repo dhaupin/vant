@@ -87,7 +87,7 @@ const branches = await provider.listBranches();
 
 ## Coordination in code
 
-When multiple agents can write the same brain, isolate their work on branches and take the brain lease before a shared write. The lease orders writes; it does not push a change into a peer that is already running - that peer keeps its cached copy until it restarts:
+When multiple agents can write the same brain, isolate their work on branches and take the brain lease before a shared write. The lease orders writes. A peer that is already running sees the change on its next read (a memory read validates its cache against the file's change signature), but it is not told that the change happened - the lease is ordering, not notification:
 
 ```javascript
 const branch = require('./lib/branch');

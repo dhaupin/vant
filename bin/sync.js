@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 const vaf = require("../lib/vaf");
 const { rejectUnknownFlags, refuseUsage } = require('../lib/cli-args');
+const { syncHelpLines } = require('../lib/cli-text');
 
 /**
  * Vant Sync
@@ -21,6 +22,8 @@ const { rejectUnknownFlags, refuseUsage } = require('../lib/cli-args');
 const args = process.argv.slice(2);
 if (args.some((a) => a === '-h' || a === '--help') || args[0] === 'help') {
     console.log('Usage: vant sync [-h|--help] [-p|-r|-s] [message]');
+    console.log('');
+    for (const line of syncHelpLines()) console.log(line);
     console.log('');
     console.log('  -h, --help    Show this help');
     console.log('  -p, --push   Push to GitHub');
@@ -84,6 +87,7 @@ function _checkRead() { require('../lib/gate').requireCapability('canRead', { sc
 const path = require('path');
 
 const CONFIG_PATH = process.env.CONFIG_PATH || 'config.ini';
+const ENV_FILE_LOCAL = '.env';
 const DEFAULT_BRANCH = 'main';
 
 /**
@@ -98,7 +102,15 @@ const DEFAULT_BRANCH = 'main';
 const PROTECTED_BRANCHES = ['main', 'master'];
 function getCurrentBranch() {
     try {
-        return execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+        const name = execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+        if (name && name !== 'HEAD') return name;
+    } catch (e) { /* unborn or detached: ask the symbolic ref below */ }
+    try {
+        // An UNBORN branch (`git init` with no commit yet) answers "HEAD" above,
+        // which read as "not on main" and refused the very first sync with
+        // "cannot push 'main' (protected) unless you are ON it".
+        const sym = execFileSync('git', ['symbolic-ref', '--short', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+        return sym || null;
     } catch (e) {
         return null;
     }
@@ -112,16 +124,190 @@ function remoteRefExists(branch) {
     }
 }
 
+/** Commits on origin/<branch> that HEAD does not have (0 when the ref is absent). */
+function remoteOnlyCommits(branch) {
+    if (!remoteRefExists(branch)) return 0;
+    try {
+        const out = execFileSync('git', ['rev-list', '--count', `HEAD..origin/${branch}`], { encoding: 'utf8', stdio: 'pipe' }).trim();
+        const n = parseInt(out, 10);
+        return Number.isFinite(n) ? n : 0;
+    } catch (e) { return 0; }
+}
+
+/** Best-effort refresh of the remote-tracking ref so ahead/behind are real. */
+function fetchQuiet(branch) {
+    try { execFileSync('git', ['fetch', 'origin', branch], { stdio: 'pipe', timeout: 60000 }); return true; }
+    catch (e) { return false; }
+}
+
+// ---------- secret gate: a sync must never publish what it was told to keep ----------
+//
+// Measured before this pass: `vant init` then `vant sync --push` against an
+// empty remote pushed 1273 files, `.env` among them, carrying the three keys
+// init mints. `init` wrote no .gitignore, and sync staged the tree blind.
+const SECRET_VARS = [
+    'VANT_TOKEN_SECRET', 'VANT_STORAGE_KEY', 'VANT_AUDIT_HEAD_SECRET',
+    'GITHUB_TOKEN', 'TELEGRAM_BOT_TOKEN', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY'
+];
+const ENV_LIKE = /^\.env(\.|$)/;
+
+/** Parse KEY=VALUE lines out of .env without loading it into the process. */
+function readEnvFile(file) {
+    const out = {};
+    let text = '';
+    try { text = fs.readFileSync(file, 'utf8'); } catch (e) { return out; }
+    for (const line of text.split(/\r?\n/)) {
+        const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/);
+        if (!m) continue;
+        const v = m[2].trim().replace(/^["']|["']$/g, '');
+        if (v) out[m[1]] = v;
+    }
+    return out;
+}
+
+/** The secret values this install knows, longest first (a short value matches noise). */
+function knownSecrets() {
+    const fromFile = readEnvFile(ENV_FILE_LOCAL);
+    const found = [];
+    for (const name of SECRET_VARS) {
+        const value = fromFile[name] || process.env[name];
+        if (typeof value !== 'string' || value.length < 16) continue;
+        if (value.includes('REPLACE_ME') || /^\$\{/.test(value)) continue;
+        found.push({ name, value });
+    }
+    return found.sort((a, b) => b.value.length - a.value.length);
+}
+
+function isBinaryish(buf) {
+    const n = Math.min(buf.length, 4096);
+    for (let i = 0; i < n; i++) if (buf[i] === 0) return true;
+    return false;
+}
+
+/**
+ * Findings for a set of repo-relative paths: a `.env`-shaped file, or a file
+ * whose bytes carry a known secret value. Names the FILE and the VARIABLE.
+ */
+function secretFindings(paths) {
+    const secrets = knownSecrets();
+    const trackedSet = new Set(trackedEnvFiles());
+    const findings = [];
+    const seen = new Set();
+    for (const rel of paths) {
+        if (!rel || seen.has(rel)) continue;
+        seen.add(rel);
+        const base = path.basename(rel);
+        if (ENV_LIKE.test(base) && base !== '.env.example') {
+            const vars = Object.keys(readEnvFile(rel)).filter(k => SECRET_VARS.includes(k));
+            findings.push({ file: rel, variable: vars[0] || null, variables: vars, kind: 'env-file', tracked: trackedSet.has(rel) });
+            continue;
+        }
+        if (!secrets.length) continue;
+        let buf;
+        try {
+            const st = fs.statSync(rel);
+            if (!st.isFile() || st.size > 4 * 1024 * 1024) continue;
+            buf = fs.readFileSync(rel);
+        } catch (e) { continue; }
+        if (isBinaryish(buf)) continue;
+        const text = buf.toString('utf8');
+        for (const s of secrets) {
+            if (text.includes(s.value)) {
+                findings.push({ file: rel, variable: s.name, variables: [s.name], kind: 'secret-value', tracked: isTracked(rel) });
+                break;
+            }
+        }
+    }
+    return findings;
+}
+
+/** Is this path in the git index already (published on the next push)? */
+function isTracked(rel) {
+    try {
+        execFileSync('git', ['ls-files', '--error-unmatch', '--', rel], { stdio: 'ignore' });
+        return true;
+    } catch (e) { return false; }
+}
+
+/**
+ * The one command that fixes a staged secret without deleting the local file.
+ * A path that was never committed needs no `git rm --cached` - it would fail
+ * with "pathspec did not match" and send the operator in a circle.
+ */
+function secretRemedy(f) {
+    if (f.tracked === false) return `printf '${f.file}\\n' >> .gitignore   # never committed; git will ignore it from now on`;
+    return `git rm --cached ${f.file} && printf '${f.file}\\n' >> .gitignore`;
+}
+
+function describeSecretFindings(findings, { staged = true } = {}) {
+    const lines = [];
+    lines.push(`[Sync] REFUSED: ${staged ? 'refusing to push a secret' : 'this tree carries secrets that must not be pushed'}.`);
+    for (const f of findings.slice(0, 5)) {
+        const what = f.kind === 'env-file'
+            ? `${f.file} (an .env file${f.variables.length ? ' carrying ' + f.variables.join(', ') : ''})`
+            : `${f.file} contains the value of ${f.variable}`;
+        lines.push('        - ' + what);
+    }
+    if (findings.length > 5) lines.push(`        ... and ${findings.length - 5} more`);
+    lines.push('        Fix: ' + secretRemedy(findings[0]));
+    lines.push('        The local file stays; git just stops publishing it. Then re-run `vant sync --push`.');
+    if (findings.some(f => f.tracked)) {
+        lines.push('        One of these is already committed: rotate VANT_TOKEN_SECRET, VANT_STORAGE_KEY and');
+        lines.push('        VANT_AUDIT_HEAD_SECRET (docs/getting-started/migration.md, "If a secret was pushed").');
+    }
+    return lines.join('\n');
+}
+
+/** Repo-relative paths a push would publish right now (dirty + unpushed). */
+function pathsToPublish(branch) {
+    const set = new Set(dirtyPathList());
+    try {
+        const range = remoteRefExists(branch) ? [`origin/${branch}..HEAD`] : [];
+        const tracked = range.length
+            ? execFileSync('git', ['diff', '--name-only', ...range], { encoding: 'utf8', stdio: 'pipe' })
+            : execFileSync('git', ['ls-files'], { encoding: 'utf8', stdio: 'pipe' });
+        for (const f of tracked.split('\n')) if (f.trim()) set.add(f.trim());
+    } catch (e) { /* no git index: the dirty set is all we know */ }
+    return [...set];
+}
+
+/** Tracked .env-shaped files: already published, so the remedy is rotation. */
+function trackedEnvFiles() {
+    try {
+        return execFileSync('git', ['ls-files'], { encoding: 'utf8', stdio: 'pipe' })
+            .split('\n').map(l => l.trim())
+            .filter(f => f && ENV_LIKE.test(path.basename(f)) && path.basename(f) !== '.env.example');
+    } catch (e) { return []; }
+}
+
+/** Paths git would publish: the index (after `git add -A`) or the dirty set. */
+function stagedPaths() {
+    try {
+        return execFileSync('git', ['diff', '--cached', '--name-only', '-z'], { encoding: 'utf8', stdio: 'pipe' })
+            .split('\0').filter(Boolean);
+    } catch (e) { return []; }
+}
+
+function dirtyPathList() {
+    return dirtyPaths().map(l => l.slice(3).trim()).filter(Boolean);
+}
+
 /** Commits on HEAD that origin/<branch> does not have. */
 function localOnlyCommits(branch) {
-    const out = execFileSync('git', ['rev-list', '--count', `origin/${branch}..HEAD`], { encoding: 'utf8', stdio: 'pipe' }).trim();
-    const n = parseInt(out, 10);
-    return Number.isFinite(n) ? n : 0;
+    try {
+        // No remote ref yet (a brand-new remote): every commit is local-only.
+        const range = remoteRefExists(branch) ? `origin/${branch}..HEAD` : 'HEAD';
+        const out = execFileSync('git', ['rev-list', '--count', range], { encoding: 'utf8', stdio: 'pipe' }).trim();
+        const n = parseInt(out, 10);
+        return Number.isFinite(n) ? n : 0;
+    } catch (e) { return 0; }
 }
 
 /** Paths git reports as modified/staged/untracked — unpublished work. */
 function dirtyPaths() {
-    const out = execFileSync('git', ['status', '--porcelain'], { encoding: 'utf8', stdio: 'pipe' });
+    // -uall: an untracked DIRECTORY collapses to one entry otherwise, and a
+    // secret scanner that stats a directory finds nothing to scan.
+    const out = execFileSync('git', ['status', '--porcelain', '-uall'], { encoding: 'utf8', stdio: 'pipe' });
     return out.split('\n').filter(l => l.trim().length > 0);
 }
 
@@ -345,19 +531,30 @@ function push(message = 'Vant update') {
     }
     
     try {
+        const branch = resolveTargetBranch({ branch: branchFlag });
+        const current = getCurrentBranch();
+        if (PROTECTED_BRANCHES.includes(branch) && branch !== current) {
+            console.log(`[Sync] REFUSED: cannot push '${branch}' (protected) unless you are ON it.`);
+            return { success: false, error: 'protected branch push refused' };
+        }
+
+        // The secret gate runs on what a push WOULD publish, before anything is
+        // staged: refusing after `git add -A` would leave the secret in the index.
+        const publish = pathsToPublish(branch);
+        const findings = secretFindings(publish);
+        if (findings.length) {
+            console.log(describeSecretFindings(findings, { staged: true }));
+            return { success: false, error: 'secret in the push set', findings };
+        }
+
         execFileSync('git', ['add', '-A'], { stdio: 'pipe' });
         const status = execFileSync('git', ['status', '--porcelain'], { encoding: 'utf8' });
-
-        if (!status.trim()) {
-            console.log('[Sync] No changes to push');
-            return { success: true, changes: false };
-        }
 
         // (pass 30) execFileSync with argv-passed message — data, never
         // shell. The old execSync(`git commit -m "${message}"`) let
         // brain-file content execute (the P0 pattern
         // git-injection.test.js hunts).
-        execFileSync('git', ['commit', '-m', message], { stdio: 'pipe' });
+        if (status.trim()) execFileSync('git', ['commit', '-m', message], { stdio: 'pipe' });
         // (pass 30) credential handling removed: the old block persisted the
         // token PLAINTEXT to /tmp/vant-*/git-credentials and left
         // credential.helper=store configured in the repo (the store helper
@@ -372,18 +569,33 @@ function push(message = 'Vant update') {
             console.log(GIT_BACKED_REMEDY);
             return { success: false, error: repoProblem };
         }
-        const branch = resolveTargetBranch({ branch: branchFlag });
-        const current = getCurrentBranch();
-        if (PROTECTED_BRANCHES.includes(branch) && branch !== current) {
-            console.log(`[Sync] REFUSED: cannot push '${branch}' (protected) unless you are ON it.`);
-            return { success: false, error: 'protected branch push refused' };
+        // (sync truth, 2026-12-31) The old code decided on `git status` alone, so a
+        // clean tree with commits ahead of a diverged remote printed "No changes to
+        // push" and exited 0 without pushing. The counts decide now.
+        fetchQuiet(branch);
+        const ahead = localOnlyCommits(branch);
+        const behind = remoteOnlyCommits(branch);
+        if (ahead === 0 && behind === 0) {
+            console.log(`[Sync] Already up to date with origin/${branch} (0 ahead, 0 behind) - nothing to push.`);
+            return { success: true, changes: false, branch, ahead, behind };
+        }
+        if (ahead > 0 && behind > 0) {
+            console.log(`[Sync] REFUSED: '${branch}' has diverged from origin/${branch} (${ahead} ahead, ${behind} behind).`);
+            console.log('        A push would be rejected. Merge or rebase first:');
+            console.log(`        git pull --rebase origin ${branch}   # then re-run \`vant sync --push\``);
+            return { success: false, error: 'diverged', ahead, behind };
+        }
+        if (ahead === 0) {
+            console.log(`[Sync] REFUSED: 0 commit(s) to push, ${behind} behind origin/${branch}.`);
+            console.log(`        Pull first (\`vant sync --pull --branch ${branch}\`), then push.`);
+            return { success: false, error: 'nothing to push, behind remote', ahead, behind };
         }
         // (pass 246, issue #200) argv-routed push: branch is a data string,
         // never shell-interpolated (the PoC branch name injected a redirect
         // out of `git push origin poc;>.agent_tmp/pwn-marker;`).
         execFileSync('git', ['push', 'origin', branch], { stdio: 'pipe' });
-        console.log(`[Sync] Pushed ${branch} successfully`);
-        return { success: true, changes: true, branch };
+        console.log(`[Sync] Pushed ${branch} successfully (${ahead} commit(s), ${behind} behind)`);
+        return { success: true, changes: true, branch, ahead, behind };
     } catch (e) {
         console.log('[Sync] Push failed:', e.message);
         return { success: false, error: e.message };
@@ -407,6 +619,27 @@ function main() { _checkRead();
         // swallowed error message string printed as "output" with exit 0.
         try {
             console.log(git(['status']));
+            // (sync truth) `--status` showed no ahead/behind and no secret check,
+            // so a tree whose push would be refused read as clean.
+            const branch = resolveTargetBranch({ branch: branchFlag });
+            fetchQuiet(branch);
+            const ahead = localOnlyCommits(branch);
+            const behind = remoteOnlyCommits(branch);
+            const refNote = remoteRefExists(branch) ? '' : ` (origin/${branch} does not exist yet)`;
+            console.log(`[Sync] ${branch}: ${ahead} ahead, ${behind} behind origin/${branch}${refNote}`);
+            const findings = secretFindings(pathsToPublish(branch));
+            if (findings.length) {
+                console.log(describeSecretFindings(findings, { staged: false }));
+                process.exitCode = 1;
+            } else {
+                console.log('[Sync] No secret material in the push set.');
+            }
+            const trackedEnv = trackedEnvFiles();
+            if (trackedEnv.length) {
+                console.log('[Sync] WARNING: ' + trackedEnv.join(', ') + ' is tracked in git - it was published. Rotate the keys it holds:');
+                console.log('        VANT_TOKEN_SECRET, VANT_STORAGE_KEY, VANT_AUDIT_HEAD_SECRET.');
+                process.exitCode = 1;
+            }
         } catch (e) {
             // (0.8.6 memo §7 residual) On a non-git tree git's own diagnosis is
             // `fatal: not a git repository…`, but execFileSync's message keeps

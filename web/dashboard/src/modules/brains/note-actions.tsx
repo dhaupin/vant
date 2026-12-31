@@ -329,13 +329,13 @@ export function NoteFilesPanel({
       className="mt-2 rounded-lg border border-line bg-surface p-4"
       data-testid="note-files-panel"
     >
-      <Help text="Read, list, and load notes from this pod's brain, as this pod last read them. A note written by another process does not appear here until the pod restarts or writes that note itself. Saving notes, reading the full corpus, and removing a brain from the stack need an operator seat.">
+      <Help text="Read, list, and load notes from this pod's brain, as the pod reads them now. A note saved by another process appears on the next read; this panel does not update itself. Saving notes, reading the full corpus, and removing a brain from the stack need an operator seat.">
         <h2 className="text-sm font-semibold">Note files</h2>
       </Help>
       <p className="mt-1 text-xs text-ink-soft">
-        Read, list, and load notes from this pod&apos;s brain, as this pod last read
-        them. A note written by another process does not appear here until the pod
-        restarts or writes that note itself. Saved notes are markdown files; JSON
+        Read, list, and load notes from this pod&apos;s brain, as the pod reads them
+        now. A note saved by another process appears on the next read; this panel does
+        not update itself. Saved notes are markdown files; JSON
         files can be read here, and the pod redacts secrets when it returns them.
         Saving notes, reading the full corpus, or removing a brain from the stack
         needs an operator seat.

@@ -1,28 +1,30 @@
 'use strict';
 
 /**
- * A memory write is durable at once and visible to a RUNNING reader only after
- * that reader restarts (vant#902, comment 8252802959 section (a)).
+ * A memory write is durable at once and visible to EVERY reader on its next
+ * read, whichever process made it.
  *
- * The docs claimed the opposite ("read later by anything with access", a live
- * board that shows work "as it happens"), so this suite pins BOTH halves: the
- * measured behaviour of the cache, and the sentences a reader meets first.
+ * CONTRACT CHANGE (round 429, and why this suite reads the other way now). Lands
+ * first as vant#902: a write was durable at once and visible to a running reader
+ * only after that reader restarts, because two in-process caches (memory's row
+ * memo and brain's 60-second read cache, dropped only by a LOCAL write) never
+ * looked at the file. That was measured as a defect - two 0.8.6 processes on one
+ * brain never agreed on a read, 0 of 50 interleaved rounds - and fixed: a cached
+ * record now carries the file's change signature and re-checks it before serving
+ * a hit. So V1-V3 pin the FRESH behaviour, and V4/V6 grade the sentences that
+ * have to move with it. The V1 assertion message names this suite, because a
+ * future lane that finds a peer's write invisible again must land here first and
+ * re-true the pages in the same pass.
  *
- * Behaviour pins (V1-V3) grade the law itself, so a future change that starts
- * invalidating the cache from another writer's change fails here and forces the
- * docs to be trued in the same pass. Text pins (V4-V6) grade the wording: the
- * flagged phrases must stay gone, and the law must be stated where a new reader
- * meets it.
+ * WHICH PINS DISCRIMINATE: V1 and V2 fail against the pre-fix `lib/` (the reader
+ * answers the row it cached); V3 (an explicit `{ fresh: true }` re-read) holds on
+ * both trees and is the control that the row is on disk at all. V4/V6 fail
+ * against the pre-fix PAGES, which stated the old law.
  *
- * WHICH PINS DISCRIMINATE: V4, V5 and V6 fail against the pre-fix tree (all eight
- * of their assertions flip on `git show HEAD:<page>`), because the pages said the
- * opposite. V1-V3 hold on both trees by design - this pass changed no code - and
- * they are the guard that keeps the wording honest if the cache ever does learn to
- * invalidate across processes.
- *
- * Measured 2026-12-31 on `32a85931`: a CLI `memory state` write answered the OLD
- * value in a process that had already read the key, at 300 s; `recall(key,
- * { fresh: true })` answered the new one; the disk file held the new one.
+ * Measured 2026-12-31 on `32a85931` (pre-fix): a CLI `memory state` write
+ * answered the OLD value in a process that had already read the key, at 300 s;
+ * `recall(key, { fresh: true })` answered the new one; the disk file held the
+ * new one. Measured after the fix: the plain `recall(key)` answers the new one.
  */
 
 const assert = require('assert');
@@ -65,32 +67,42 @@ const cliWrite = (key, value) => runBin(path.join(ROOT, 'bin/vant.js'), ['memory
     await cliWrite(key, 'from-a-child');
     const first = await recall(key);
 
-    await pin('V1 a running reader keeps its cached copy after another process writes the key', async () => {
+    await pin('V1 a running reader sees another process\'s write on its next read', async () => {
         assert.strictEqual(String(first), 'from-a-child', 'the first read did not see the child write');
         await cliWrite(key, 'from-a-second-child');
         const second = await recall(key);
-        assert.strictEqual(String(second), 'from-a-child',
-            'the running reader saw another process\'s write: if the cache now invalidates cross-process, true docs/memory/memory-store.md and delete this pin');
+        assert.strictEqual(String(second), 'from-a-second-child',
+            'the running reader answered its cached copy after another process wrote the key: the read cache stopped validating against the file (re-measure with tests/memory-cross-process-freshness.test.js)');
     });
 
-    await pin('V2 the write DID land on disk (the stale read is a cache, not a lost write)', async () => {
+    await pin('V2 the write landed on disk AND the read came from it (not a lost write, not a stale cache)', async () => {
         const onDisk = JSON.parse(fs.readFileSync(diskFile, 'utf8'));
         assert.strictEqual(onDisk.value, 'from-a-second-child');
+        // A third writer, read straight after: the row on disk and the answer
+        // must agree, which is the whole contract in one assertion.
+        await cliWrite(key, 'from-a-third-child');
+        assert.strictEqual(String(await recall(key)), 'from-a-third-child');
     });
 
-    await pin('V3 { fresh: true } re-reads the row from disk in the same process', async () => {
+    await pin('V3 { fresh: true } still re-reads the row from disk (the explicit escape keeps working)', async () => {
         const fresh = await recall(key, { fresh: true });
-        assert.strictEqual(String(fresh), 'from-a-second-child');
+        assert.strictEqual(String(fresh), 'from-a-third-child');
     });
 
     await pin('V4 docs/memory/memory-store.md states the law', async () => {
         const page = read('docs/memory/memory-store.md');
-        assert.ok(/visible to a running reader only after that reader restarts/.test(page),
-            'the page no longer states the visibility law');
-        assert.ok(/Nothing invalidates that cache when another writer changes the file/.test(page),
-            'the page no longer says the cache survives another writer');
-        assert.ok(/has no `fresh` option/.test(page),
-            'the page no longer names the learned-document asymmetry');
+        assert.ok(/visible to every reader on its next read, whichever process made it/.test(page),
+            'the page does not state the read-freshness law');
+        assert.ok(/re-checks it before serving a hit/.test(page),
+            'the page does not say how a read stays fresh');
+        assert.ok(/last completed write wins/.test(page),
+            'the page does not state the concurrent-writer rule');
+        assert.ok(/still forces a state re-read/.test(page),
+            'the page does not say the explicit re-read still works');
+        assert.ok(!/visible to a running reader only after that reader restarts/.test(page),
+            'the old restart-only law is back');
+        assert.ok(!/Nothing invalidates that cache when another writer changes the file/.test(page),
+            'the page says the cache survives another writer again');
         assert.ok(!/read later by\s+>?\s*anything with access/.test(page),
             'the "read later by anything with access" phrase is back');
     });
@@ -108,7 +120,13 @@ const cliWrite = (key, value) => runBin(path.join(ROOT, 'bin/vant.js'), ['memory
         assert.ok(!/See agent work as it happens/.test(lander), 'the lander promises every process\'s work again');
         assert.ok(/Work another process does appears in the records/.test(lander), 'the lander lost the caveat');
         const notes = read('web/dashboard/src/modules/brains/note-actions.tsx');
-        assert.ok(/as this pod last read/.test(notes), 'the note panel no longer says whose copy it shows');
+        assert.ok(/as the pod reads them now/.test(notes), 'the note panel no longer says whose copy it shows');
+        assert.ok(!/does not appear here until the pod restarts/.test(notes),
+            'the note panel promises the old restart-only law again');
+        const memory = read('web/dashboard/src/modules/brains/memory-actions.tsx');
+        assert.ok(/visible on the next read/.test(memory), 'the memory panel does not state the read-freshness law');
+        assert.ok(!/stays invisible until the pod restarts/.test(memory),
+            'the memory panel promises the old restart-only law again');
     });
 
     console.log('');

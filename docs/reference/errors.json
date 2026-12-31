@@ -966,6 +966,9 @@
       "status": 429,
       "retryAfter": 60
     },
+    "E_TRAVELER_SCOPE": {
+      "status": 403
+    },
     "E_TRAVELER_STEP": {
       "status": 400
     },

@@ -3789,7 +3789,7 @@ const REMOTE_CHILD = `${CHILD_STDOUT_GUARD}
     const http = require('http');
     const out = { family: 'remote-watch-cache', urlRt: null, urlRestore: null, remoteModeLoad: null,
         remoteSource: null, remoteRestore: null, cacheStatsShape: null, cacheHitLaw: null,
-        cacheStale: null, cacheInvalidated: null, cacheDisabled: null, corpusInvalidate: null,
+        diskChangeVisible: null, cacheInvalidated: null, cacheDisabled: null, corpusInvalidate: null,
         watchOn: null, watchOff: null, ok: true };
     try {
         // 1. the remote URL pair
@@ -3821,11 +3821,13 @@ const REMOTE_CHILD = `${CHILD_STDOUT_GUARD}
         const a = await brain.load('cache-census');
         const b = await brain.load('cache-census');
         out.cacheHitLaw = !!(a && a.content === 'V1' && b && b.content === 'V1' && brain.getMetrics().cacheHits > 0);
-        // disk truth changed under the cache: the read still serves the
-        // cached V1 inside the TTL window (the cached read is the law)
+        // disk truth changed under the cache: the next read follows the FILE.
+        // (Before the cross-process freshness fix this served the cached V1 for
+        // the whole TTL, so a peer process's write was invisible - measured with
+        // two 0.8.6 processes on one brain, 0 of 50 rounds agreed.)
         fsMod.writeFileSync(brain.getBrainPath() + '/cache-census.md', 'V2');
         const c = await brain.load('cache-census');
-        out.cacheStale = !!(c && c.content === 'V1');
+        out.diskChangeVisible = !!(c && c.content === 'V2');
         out.cacheInvalidated = null;
         brain.invalidateCache('cache-census');
         const d = await brain.load('cache-census');

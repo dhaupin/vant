@@ -61,10 +61,17 @@ vant version            # Print the installed version
 ```bash
 vant sync               # Pull from GitHub (the default direction); needs a git checkout
 vant sync --push <msg>  # Push only (with an optional commit message)
+vant sync --status      # Counts (ahead/behind) plus a secret scan of what a push would publish
 vant sync --reset       # DESTRUCTIVE: hard-reset current branch (alias: --force)
 
 vant hybrid --public    # Push public brain only
 vant hybrid --private   # Push private brain only
+
+`vant sync --push` refuses to publish a secret: it scans what a push would publish
+for a `.env` file and for the values of `VANT_TOKEN_SECRET`, `VANT_STORAGE_KEY`,
+`VANT_AUDIT_HEAD_SECRET`, `GITHUB_TOKEN` and the provider keys, and stops naming the
+file, the variable and the one command that fixes it. It also reports real counts, so a
+clean tree with commits ahead pushes them instead of answering "No changes to push".
 
 vant load               # Load brain files from the active brain (models/private/<brain>)
 vant load public        # Load top-level models/public
