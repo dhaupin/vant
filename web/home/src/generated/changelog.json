@@ -16,6 +16,12 @@
           ]
         },
         {
+          "name": "Round 421: a stego snapshot on an encrypted install refuses to carry the brain in clear (T1263-VANT-ST4G7)",
+          "items": [
+            "`vant stego snapshot` without `--encrypt` wrote the whole gathered brain (msg conversations, teams, consensus ledgers) as plaintext LSB bits into the image on an at-rest encrypted install, and `vant stego recover` read those markers back with no password. `bin/stego.js` now refuses a plain snapshot when the install encrypts its state at rest and names `--encrypt=<password>` in the message. `--encrypt` still seals the image, and a stock install keeps the plain snapshot."
+          ]
+        },
+        {
           "name": "Round 420: backups seal their module state on encrypted installs (T1262-VANT-7QK2M)",
           "items": [
             "`vant backup create json` and `vant backup create incremental` wrote live module state in clear into the artifact on an at-rest encrypted install: msg conversations, teams org charts and consensus ledgers landed in plaintext inside `models/backup/backup-json-*.json` and `backup-incremental-*.delta.json` while the same records on disk were sealed as `vant-enc:v1:`. `lib/transform.js` now seals a JSON backup payload and a delta body as `vant-enc:v1:` under the install storage key (`sealArtifactPayload` / `unsealArtifactPayload`), and every decode seam (`fromHorcrux`, `restore`, `validateHorcruxFile`, `inspectHorcrux`) opens it again before validation or restore. A stock install keeps the plain envelope."

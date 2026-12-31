@@ -102,7 +102,19 @@ async function snapshot(opts) {
     const output = opts.output || 'brain.png';
     const encrypt = opts.encrypt;
     const input = opts.input || 'avatar.png';
-    
+
+    // (round 421) On an at-rest encrypted install a snapshot without
+    // --encrypt would carry the whole gathered brain in clear inside the
+    // image. Refuse it and name the flag that seals the payload.
+    if (!encrypt) {
+        const shared = require('../lib/storage/shared');
+        const cfg = shared.brainEncryptionConfig();
+        if (cfg && cfg.enabled === true && cfg.key) {
+            console.error('[Stego] This install encrypts its state at rest. Pass --encrypt=<password> so the image does not carry the brain in clear.');
+            process.exit(1);
+        }
+    }
+
     if (!fs.existsSync(input)) {
         console.error(`Input image not found: ${input}`);
         console.error('Usage: vant stego snapshot --input=avatar.png --output=brain.png [--encrypt=password]');
