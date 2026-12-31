@@ -23,8 +23,9 @@ The image declares `EXPOSE 3456 3457`. Publish only the ports you need.
 ## Quick start
 
 ```bash
-# Pull the current release image (use :latest to follow main)
-docker pull dhaupin/vant:0.8.6
+# Pull the current image (`latest` tracks main; a pinned `0.8.6` appears at the
+# 0.8.6 release cut - see Image tags below)
+docker pull dhaupin/vant:latest
 
 # For sync, create config.ini with GITHUB_REPO=owner/repo first.
 # Basic run: REST on host loopback 3456, MCP on host loopback 3457
@@ -34,7 +35,7 @@ docker run -d --name vant \
   -e GITHUB_TOKEN=xxx \
   -v "$(pwd)/config.ini:/app/config.ini:ro" \
   -v vant-models:/app/models \
-  dhaupin/vant:0.8.6
+  dhaupin/vant:latest
 ```
 
 The Docker Hub repository is [dhaupin/vant](https://hub.docker.com/r/dhaupin/vant).
@@ -87,13 +88,12 @@ docker buildx build --platform linux/amd64,linux/arm64 -t dhaupin/vant --push .
 
 | Tag | Built from | Use for |
 |-----|------------|---------|
-| `latest` | current `main` (and the legacy `release/v0.8.2` branch) | Local use or a moving deployment |
-| `0.8.6` | the `v0.8.6` release tag | Current pinned production version |
-| `X.Y.Z` | any `vX.Y.Z` release tag | Pinned production version (no leading `v`) |
+| `latest` | current `main`, and the legacy `release/v0.8.2` branch | Local use or a moving deployment (today: the 0.8.6 build) |
+| `X.Y.Z` | any `vX.Y.Z` release tag | Pinned production version (no leading `v`; `0.8.6` appears at the 0.8.6 cut) |
 | `checkpoint-<label>` | a `checkpoint-*` tag | Mid-flight snapshot |
 | `v0.8.2`, `v0.8.4` | the corresponding release branch | Legacy release lines (`v0.8.2` also updates `:latest`) |
 
-The Docker workflow (`docker.yml`) pushes signed images on eligible refs. A `v0.8.6` tag builds and pushes `dhaupin/vant:0.8.6`, signs the image digest with cosign, and writes SLSA provenance. A push to `main` updates `dhaupin/vant:latest`; a push to the legacy `release/v0.8.2` branch also updates `:latest`. See [Release Signing](/vant/operations/release-signing).
+The Docker workflow (`docker.yml`) pushes signed images on eligible refs. A `v0.8.6` tag builds and pushes `dhaupin/vant:0.8.6`, signs the image digest with cosign, and writes SLSA provenance. A push to `main` updates `dhaupin/vant:latest`, and a push to the legacy `release/v0.8.2` branch also updates `:latest`. The names come from the workflow's own `if/elif` chain on the exact ref (`refs/tags/v*` strips the `v`, so the cut publishes `0.8.6`, while the two legacy release branches keep `v0.8.4` and `v0.8.2`). Measured on the Hub 2026-12-31: three tags exist, `latest` (version label `0.8.6`), `v0.8.4` and `v0.8.2`, all `linux/amd64`; `0.8.6` appears when the release tag is cut. See [Release Signing](/vant/operations/release-signing).
 
 ## Volumes
 

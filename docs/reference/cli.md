@@ -218,7 +218,7 @@ State entries are TTL-cached. Set `ttl` or `expiresAt` through the memory lib AP
 | `vant islands` | Island component boot |
 | `vant mcp` | HTTP tool door on 3457 (`GET /mcp/tools`, `POST /mcp/exec`, `GET /mcp/events`, `GET /health`); `--stdio` runs the MCP JSON-RPC stdio transport |
 | `vant play` | Drive a world through the gamestruct lane (`--door`, `--steps`, `--want`): observe -> act -> wait -> events, one act per turn, a JSONL session log; a gated verb (trade/drop/destroy/spend/purchase/sell) is refused locally until the world's gate covers its act path; a recovered transport drop reconnects at the cursor and still exits 0, while a door never reached exits 1 |
-| `vant headless` | Serving pod front door (#187): MCP door as THE API, REST sidecar (`/health`, `POST /call`), node registration, pairing code, one honest auth posture |
+| `vant headless` | Serving pod front door (#187): MCP door as THE API, a REST sidecar that keeps `/health`, `POST /call` (any registered tool), `/bridges` and the registered routes while `/tools` and `/brain` answer 410, node registration, pairing code, one honest auth posture |
 | `vant api` | Bare `vant api` starts the bare server face via `startFull({ mode: 'api' })`; `vant api status|routes|tools|call|docs` runs the utility CLI in `bin/api.js` |
 | `vant all` | Legacy combined server name: MCP door plus the bare server face (built-ins only); prefer `vant headless` |
 | `vant distributed` | Start as a distributed agent node (registry and consensus layers; inline handler) |
@@ -328,7 +328,8 @@ vant error explain <code>
 vant error stats
 vant error recent
 
-vant headless --port 3457 --api-port 3456  # Start the serving pod (MCP door + REST sidecar: /health, POST /call)
+vant headless --port 3457 --api-port 3456  # Start the serving pod (MCP door + REST sidecar:
+                                          #   /health, POST /call, /tools and /brain 410)
 vant distributed                  # Start as a distributed agent node
 vant compute list                 # List available compute connectors
 vant compute run node "console.log(1 + 1)"  # Run code in a language (node, python, ...)
@@ -608,7 +609,11 @@ vant secret clear --all
 export VANT_AUTH_KEY="$(openssl rand -hex 32)"   # or set it in .env / mcp.apiKey
 CIPHERTEXT=$(vant encrypt encrypt "secret text") # data rides the argument; there is no file flag
 vant encrypt decrypt "$CIPHERTEXT"
-vant encrypt key                                 # prints ENCRYPT_KEY=<32 bytes of material>
+# `vant encrypt key` prints exactly one line: ENCRYPT_KEY=<64 hex chars>, which is
+# 32 bytes of material for VANT_AUTH_KEY, VANT_TOKEN_SECRET or VANT_STORAGE_KEY.
+# Copy the value only (the ENCRYPT_KEY label is not a variable Vant reads) and save
+# it somewhere safe: the command stores nothing and prints no reminder before exit.
+vant encrypt key
 
 vant rls init
 vant rls workspace <name>
