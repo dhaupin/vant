@@ -10,7 +10,15 @@
       "title": "product links everywhere and typed relay edge errors",
       "sections": [
         {
-          "name": "Round 427: the release sheets tell the truth about the task store (T0G0FT-VANT-DXVVM)",
+          "name": "Round 427: the guests roster obeys the at-rest posture it is graded by (vant#902)",
+          "items": [
+            "On a packed 0.8.6 install, following the documented first run (`vant init --yes`, then `vant headless`, then `vant doctor`), doctor FAILed `brain-at-rest`: `models/private/vant/.guests.json` was plaintext at mode 0644 while the install ran `VANT_STORAGE_ENCRYPT=required`. The install was healthy; the ledger was not. `lib/guests.js` wrote it with raw `fs` + `atomicWriteFile`, bypassing the seal its own header promises (\"the .audit.json precedent\" — and `.audit.json` is sealed).",
+            "`_writeLedger` now seals through `storage/shared.sealBrainContent` when the posture is on, and writes `0600` (the roster names guests and holds pairing vouchers; 0644 let any local user read it). `_readLedger` opens both at-rest layers through one helper (`_openLedgerText`): the seal, then the gzip the store applies inside it, so a sealed or compressed ledger reads back. A ledger that predates this pass stays readable and is sealed by its next write, so an upgrade does not lose its roster.",
+            "Both halves of the printed remedy were also wrong, and one was worse than unreachable: `brain.migrateAtRest()` had no CLI verb, and following it sealed the ledger into a shape the raw reader called CORRUPT, so the remedy took every guest operation down with `E_GUESTS_LEDGER_CORRUPT`. Doctor's remedy now names the shipped command (`vant init --encrypt-existing`, which runs the migration), and after this pass that command is safe for the roster: measured plaintext -> `vant init --encrypt-existing` -> `vant guest list` lists the same guest, and `guests.verify` still authenticates the token it issued."
+          ]
+        },
+        {
+          "name": "Round 428: the release sheets tell the truth about the task store (T0G0FT-VANT-DXVVM)",
           "items": [
             "The sheets in `release/` were re-read against the store and re-measured at the head they describe. No sheet presented `labs/TASKS.md` as the list, so nothing was repointed; the owner sheet now says where the ledger lives (a store under `labs/tasks/`, the pointer is not the list) and its pre-check list carries `npm run tasks:check` beside `lint:task-ids`, because the store gate is part of CI.",
             "The tarball measurement follows the packaged tree, and the task store added one packaged file (`lib/pass-ledger.js`): at `1bb9a549` it is 943 entries, 6,639,164 bytes packed (6.33 MiB), 19,446,548 bytes unpacked (18.55 MiB), SHA-256 `d4b395c2...`, reproducible across two clean builds. The rc sheet's per-head table gained that row, and its `7d572be4` row carried a 40-character value labelled SHA-256 - a rebuild of that commit answers the full digest (`92eba525...`) with the same sizes, so the row is corrected and the toolchain is named, because a tarball digest only compares to a build made the same way.",

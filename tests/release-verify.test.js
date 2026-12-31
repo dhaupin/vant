@@ -442,8 +442,11 @@ const BOOTSTRAP = [
     //    canon gates main() behind require.main, so requiring the file is
     //    side-effect free and the pins can run against the tree copy).
     {
-        const { releaseTargetMatches, registryHasVersion, distTagFor } = require(LADDER);
+        const { releaseTargetMatches, registryHasVersion, distTagFor, _dockerExpectation } = require(LADDER);
+        const dockerSrc = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'docker.yml'), 'utf8');
+        const spec = _dockerExpectation(dockerSrc, `v${VERSION}`);
         const ok =
+            spec.image === 'dhaupin/vant' && spec.trigger === 'v*' && spec.ref === `dhaupin/vant:${VERSION}` &&
             releaseTargetMatches('main', 'd84d13a') === true &&          // branch name is not a commit claim
             releaseTargetMatches('d84d13a0', 'd84d13a') === true &&      // 40-hex branch-length 8 < 40: still not a commit claim
             releaseTargetMatches('a'.repeat(40), 'b'.repeat(40)) === false && // a REAL SHA that disagrees refuses
@@ -456,6 +459,128 @@ const BOOTSTRAP = [
             registryHasVersion({ 'dist-tags': { latest: '1.3.0-rc.1' }, versions: { '1.3.0-rc.1': {} } }, '1.3.0-rc.1') === false;
         if (ok) pass('pure helpers: releaseTargetMatches + registryHasVersion + distTagFor pin propagation/target/prerelease fixes');
         else flunk('pure helpers: releaseTargetMatches + registryHasVersion + distTagFor', 'a helper answered a case it must not');
+    }
+
+    // 5a. the docker ladder: docker.yml's v* trigger/image, the tag it cuts
+    //     with the leading v stripped, and README + release.md must agree on
+    //     that image reference. Docker Hub unreachable/unpublished prints a
+    //     named skip; a wrong tag fails with both strings in the message.
+    {
+        const dockerSrc = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'docker.yml'), 'utf8');
+        const readmeSrc = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+        const releaseSrc = fs.readFileSync(path.join(ROOT, 'docs', 'operations', 'release.md'), 'utf8');
+        const DOCKER_IMAGE = 'dhaupin/vant';
+        const expectedRef = `${DOCKER_IMAGE}:${VERSION}`;
+        const wrongRef = `${DOCKER_IMAGE}:v${VERSION}`;
+        const makeFixture = (mutate) => {
+            const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'release-verify-docker-'));
+            fs.mkdirSync(path.join(dir, '.github', 'workflows'), { recursive: true });
+            fs.mkdirSync(path.join(dir, 'docs', 'operations'), { recursive: true });
+            fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: NAME, version: VERSION }));
+            const files = {
+                '.github/workflows/docker.yml': dockerSrc,
+                'README.md': readmeSrc,
+                'docs/operations/release.md': releaseSrc,
+            };
+            if (mutate) mutate(files);
+            for (const [rel, body] of Object.entries(files)) fs.writeFileSync(path.join(dir, rel), body);
+            return dir;
+        };
+        const runDocker = (dir, extraEnv) => spawnSync(process.execPath, [LADDER, '--docker', '--tag', `v${VERSION}`], {
+            cwd: dir, encoding: 'utf8', timeout: 30000,
+            env: {
+                ...process.env,
+                VERIFY_RELEASE_DOCKER_HUB: 'http://127.0.0.1:1',
+                VERIFY_RELEASE_DOCKER_TIMEOUT_MS: '200',
+                ...(extraEnv || {})
+            }
+        });
+        try {
+            const ok = makeFixture();
+            const r = runDocker(ok);
+            if (r.status !== 0
+                || !new RegExp(`PASS docker\\.yml tag trigger v\\* cuts ${expectedRef.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(r.stdout)
+                || !r.stdout.includes(`PASS Docker tag ${expectedRef} matches README.md and docs/operations/release.md`)
+                || !/SKIP Docker Hub check:/.test(r.stdout)
+                || !r.stdout.includes('workflow and docs agree on ' + expectedRef)) {
+                throw new Error(`honest docker fixture failed: exit ${r.status}: ${(r.stderr || r.stdout).trim().slice(-300)}`);
+            }
+            pass('docker ladder: workflow/docs tag agrees; unreachable Docker Hub prints a named SKIP (exit 0)');
+            fs.rmSync(ok, { recursive: true, force: true });
+        } catch (e) { flunk('docker ladder: workflow/docs tag agrees; unreachable Docker Hub prints a named SKIP (exit 0)', e.message); }
+
+        const wrongDocs = [
+            { label: 'README.md wrong tag', rel: 'README.md', mutate: (f) => { f['README.md'] = f['README.md'].replace(expectedRef, wrongRef); } },
+            { label: 'docs/operations/release.md wrong pull tag', rel: 'docs/operations/release.md', mutate: (f) => { f['docs/operations/release.md'] = f['docs/operations/release.md'].replace(`docker pull ${expectedRef}`, `docker pull ${wrongRef}`); } },
+        ];
+        for (const c of wrongDocs) {
+            const name = `docker ladder: ${c.label} -> exit 1 with both tag strings`;
+            try {
+                const dir = makeFixture(c.mutate);
+                const r = runDocker(dir);
+                fs.rmSync(dir, { recursive: true, force: true });
+                if (r.status !== 1) throw new Error(`exit ${r.status}, wanted 1`);
+                if (!/docker tag mismatch/.test(r.stderr)) throw new Error(`wrong refusal: ${r.stderr.trim()}`);
+                if (!r.stderr.includes(expectedRef) || !r.stderr.includes(wrongRef)) {
+                    throw new Error(`both strings not in message: ${r.stderr.trim()}`);
+                }
+                pass(name);
+            } catch (e) { flunk(name, e.message); }
+        }
+
+        {
+            const name = 'docker ladder: docker.yml stripping the wrong prefix -> exit 1 with both tag strings';
+            try {
+                const dir = makeFixture((f) => {
+                    f['.github/workflows/docker.yml'] = f['.github/workflows/docker.yml']
+                        .replace('TAG_VERSION="${REF#refs/tags/v}"', 'TAG_VERSION="${REF#refs/tags/}"')
+                        .replace('VERSION="${REF#refs/tags/v}"', 'VERSION="${REF#refs/tags/}"');
+                });
+                const r = runDocker(dir);
+                fs.rmSync(dir, { recursive: true, force: true });
+                if (r.status !== 1) throw new Error(`exit ${r.status}, wanted 1`);
+                if (!r.stderr.includes(expectedRef) || !r.stderr.includes(wrongRef)) {
+                    throw new Error(`both strings not in message: ${r.stderr.trim()}`);
+                }
+                pass(name);
+            } catch (e) { flunk(name, e.message); }
+        }
+
+        // Live Docker Hub response branch: an in-process loopback fixture (a
+        // spawned child cannot reach a sibling listener in this sandbox).
+        const http = require('http');
+        for (const c of [
+            { code: 200, body: { name: VERSION }, want: /PASS Docker Hub serves /, expectSkip: false, label: 'docker Hub 200 matching tag -> PASS' },
+            { code: 404, body: { message: 'not found' }, want: /SKIP Docker Hub check:.*tag not published yet \(HTTP 404\)/, expectSkip: true, label: 'docker Hub 404 unpublished tag -> named SKIP' },
+        ]) {
+            const name = `docker ladder: ${c.label}`;
+            const srv = http.createServer((req, res) => {
+                res.writeHead(c.code, { 'content-type': 'application/json' });
+                res.end(JSON.stringify(c.body));
+            });
+            try {
+                await new Promise((resolve) => srv.listen(0, '127.0.0.1', resolve));
+                const oldBase = process.env.VERIFY_RELEASE_DOCKER_HUB;
+                const oldTimeout = process.env.VERIFY_RELEASE_DOCKER_TIMEOUT_MS;
+                process.env.VERIFY_RELEASE_DOCKER_HUB = `http://127.0.0.1:${srv.address().port}`;
+                process.env.VERIFY_RELEASE_DOCKER_TIMEOUT_MS = '2000';
+                try {
+                    const ladder = require(LADDER);
+                    const chunks = [];
+                    const origWrite = process.stdout.write;
+                    process.stdout.write = (chunk) => { chunks.push(String(chunk)); return true; };
+                    try { await ladder.dockerLadder(`v${VERSION}`); } finally { process.stdout.write = origWrite; }
+                    const out = chunks.join('');
+                    if (!c.want.test(out)) throw new Error(`expected ${c.want} in: ${out.trim()}`);
+                    if (!c.expectSkip && !out.includes(`PASS Docker Hub serves ${expectedRef}`)) throw new Error(`pass line missing: ${out.trim()}`);
+                    pass(name);
+                } finally {
+                    if (oldBase === undefined) delete process.env.VERIFY_RELEASE_DOCKER_HUB; else process.env.VERIFY_RELEASE_DOCKER_HUB = oldBase;
+                    if (oldTimeout === undefined) delete process.env.VERIFY_RELEASE_DOCKER_TIMEOUT_MS; else process.env.VERIFY_RELEASE_DOCKER_TIMEOUT_MS = oldTimeout;
+                    await new Promise((resolve) => srv.close(resolve));
+                }
+            } catch (e) { flunk(name, e.message); }
+        }
     }
 
     // 5b. the release (GH) ladder's runtime guards: draft publication,

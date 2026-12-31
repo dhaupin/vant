@@ -26,7 +26,7 @@ Guest tokens give external clients their own identity.
 
 ## The record
 
-The guest ledger is `models/private/<brain>/.guests.json`. It is brain-scoped, written atomically, and gitignored with the private tree. The brain segment is the canonical brain name with case and dots preserved (`TeamA`, `my.brain`), so two valid brains never share a roster; an invalid brain name refuses typed. The ledger allows at most 100 guest identities by default (`VANT_GUESTS_MAX`).
+The guest ledger is `models/private/<brain>/.guests.json`. It is brain-scoped, written atomically at mode 0600, and sealed (AES-256-GCM) whenever the install encrypts at rest, like the audit ledger beside it. It is gitignored with the private tree. The brain segment is the canonical brain name with case and dots preserved (`TeamA`, `my.brain`), so two valid brains never share a roster; an invalid brain name refuses typed. The ledger allows at most 100 guest identities by default (`VANT_GUESTS_MAX`).
 
 ```json
 {
