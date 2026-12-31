@@ -49,7 +49,7 @@ An output is untrusted because an earlier step wrote it. A step that echoed a pu
 
 ## What was measured
 
-The current scan reads 7 workflows and 132 `run:` blocks. Six expressions sit inside a `run:` block:
+The current scan reads 7 workflows and 133 `run:` blocks. Six expressions sit inside a `run:` block:
 
 | Site | Expression | Class |
 |---|---|---|
