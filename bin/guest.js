@@ -9,6 +9,7 @@
  *   vant guest list                              Roster (no secrets, ever)
  *   vant guest revoke <id|name>                  Denylist: dead at once, forever
  *   vant guest pair --code <code>                Redeem `vant headless`'s pairing code
+ *   vant guest repair [--yes]                   Keep a corrupt roster as evidence, start empty
  *   vant guest seat --name <name> [--expires 1h]  Mint a short-lived operator seat token
  *
  * Tokens are `vguest_<id>_<secret>` randoms, hashed at rest (SHA-256); the
@@ -34,6 +35,10 @@ Usage:
   vant guest list                       Roster (raw tokens never shown)
   vant guest revoke <id|name>           Revoke (denylist: dead now + forever)
   vant guest pair --code <code>         Redeem the headless pairing code
+  vant guest repair [--yes] [--brain <name>]
+      A corrupt roster refuses every change (the bytes are kept beside it).
+      Without --yes this prints the plan; with --yes it keeps the evidence
+      copy and starts an empty roster.
   vant guest seat --name <name> [--expires 1h] [--brain <name>]
       Mint a short-lived operator seat token (vopcap_..., default 1h, max 24h).
       NOT a guest identity: it allows only the admin dashboard tools and the
@@ -49,7 +54,7 @@ manage guests (guest_issue/list/revoke are admin-only).
 
 function failUsage(msg) {
     console.error('vant guest: ' + msg);
-    console.error('Usage: vant guest <issue|list|revoke|pair|seat> — run `vant guest --help` for the full surface.');
+    console.error('Usage: vant guest <issue|list|revoke|pair|seat|repair> — run `vant guest --help` for the full surface.');
     process.exit(2);
 }
 
@@ -162,6 +167,48 @@ if (subcmd === 'revoke' || subcmd === 'rm') {
     process.exit(0);
 }
 
+if (subcmd === 'repair') {
+    // --yes is a boolean: strip it before the strict option parser, which
+    // refuses any '-'-prefixed token it does not know.
+    let confirmed = false;
+    for (let i = args.length - 1; i >= 1; i--) {
+        if (args[i] === '--yes') { confirmed = true; args.splice(i, 1); }
+    }
+    const parsed = parseOptions(new Set(['--brain']));
+    if (parsed.positionals.length) failUsage('unexpected argument ' + parsed.positionals[0]);
+    let plan;
+    try {
+        // Without --yes this only inspects: a plan that performs the repair is
+        // indistinguishable from the real thing to whoever asked for the plan.
+        plan = guests.repairLedger({ brain: parsed.options['--brain'], dryRun: !confirmed });
+    } catch (e) {
+        console.error('❌ ' + e.message);
+        process.exit(1);
+    }
+    if (!plan.repaired && plan.wouldRepair) {
+        console.log('PLAN (nothing changed yet):');
+        console.log('  roster:   ' + plan.path);
+        console.log('  problem:  ' + plan.reason);
+        console.log('  keep:     the current bytes as a .corrupt-<stamp>-<digest> copy beside it');
+        console.log('  replace:  an empty roster (every guest token stops working)');
+        console.log('Re-run with --yes to repair.');
+        process.exit(0);
+    }
+    if (!plan.repaired) {
+        if (plan.reason === 'intact') {
+            console.log('✓ Roster is valid (' + plan.guests + ' guest' + (plan.guests === 1 ? '' : 's') + ' in ' + plan.path + ') — nothing to repair.');
+            process.exit(0);
+        }
+        console.log('✓ No roster at ' + plan.path + ' — nothing to repair.');
+        process.exit(0);
+    }
+    console.log('🔧 Repaired the guest roster (' + plan.reason + ').');
+    if (plan.evidence) console.log('   Original bytes kept at ' + plan.evidence);
+    else console.error('   WARNING: the evidence copy failed; the corrupt bytes are gone.');
+    console.log('   The roster is empty: issue a guest with `vant guest issue --name <name>`.');
+    process.exit(plan.evidence ? 0 : 1);
+}
+
 if (subcmd === 'pair') {
     const parsed = parseOptions(new Set(['--code', '--brain']));
     if (parsed.positionals.length) failUsage('unexpected argument ' + parsed.positionals[0]);
@@ -181,5 +228,5 @@ if (subcmd === 'pair') {
     process.exit(1);
 }
 
-console.error('Usage: vant guest <issue|list|revoke|pair|seat> — run `vant guest --help` for the full surface.');
+console.error('Usage: vant guest <issue|list|revoke|pair|seat|repair> — run `vant guest --help` for the full surface.');
 process.exit(2);

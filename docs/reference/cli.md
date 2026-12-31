@@ -595,6 +595,7 @@ vant guest list
 vant guest revoke <id>
 vant guest pair --code <code-from-vant-headless>
 vant guest seat --name <name> [--expires 1h]
+vant guest repair [--yes]   # keep a corrupt roster as evidence, then start empty
 ```
 
 Guest tokens are `vguest_<id>_<secret>` randoms, hashed at rest; roles ride the sandbox capability vocabulary (observer read-only, human +write+spawn, agent +exec), never a fourth permission system.
