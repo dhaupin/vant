@@ -10,6 +10,15 @@
       "title": "product links everywhere and typed relay edge errors",
       "sections": [
         {
+          "name": "Round 442: the loose-config warning was printed twice per command (T1283-VANT-WARN1)",
+          "items": [
+            "**Measured on a packed install, every command.** A fresh tarball install boots the shipped stone, whose `models/private/vant/config.json` is mode 0644 and hidden from nobody, so `bin/vant.js` loaded the config and warned, then dispatched `bin/<cmd>.js`, which loaded the same config in its own process and warned again: two identical `[config] config.json (vant) carries secrets but is mode 0644` lines before the command's own output.",
+            "**The latch existed and was per-process; the key ignored the mode.** `lib/config.js` already kept a `_secretFileWarned` set, but it was keyed by path alone (a mode change inside one process was therefore silent) and it could not cross a process boundary, which is where the duplicate came from.",
+            "**The fix is at the source, keyed by path AND mode.** `warnLooseSecretFile` now keys on `<resolved path>|<octal mode>`, and records each key it reported in `VANT_SECRET_MODE_WARNED` (bounded at the same 32 entries). `bin/vant.js` builds its child env per spawn (`childEnv()`) instead of snapshotting `process.env` at module load, so a dispatched child is muted per reported key - never wholesale: another file, a changed mode and every other warning still print.",
+            "Pins: `tests/config-mode-warn-once.test.js` W1-W5 (a dispatched command warns once; a changed mode warns again with the new mode; an owner-only 0600 file warns nothing, control; a second file still warns; a repeat of the same key is silent but its verdict still reports `loose:true` and `suppressed:'already-warned'`). Pre-fix, four of the five fail (W1 with `expected 1 warning line, got 2`); W3 is the control that holds both ways."
+          ]
+        },
+        {
           "name": "Round 439: an automatic boot restore adopted a foreign tree (`T1282-VANT-JTVBG`)",
           "items": [
             "**Measured on a fresh `npm pack` install.** `vant start` seeds a starter brain and never reaches the restore (the seed makes `_checkPrivateBrain()` true, and boot's horcrux step is guarded on it); `vant headless` boots with no private brain and restored the shipped stone WHOLE - **1001 files across 19 brain directories**, including two plaintext `config.json` files carrying the dev relay gate key. Two first-run commands, two different answers to \"does this install adopt the maintainer's dev brain?\".",

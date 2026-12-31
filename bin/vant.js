@@ -459,7 +459,13 @@ if (cmd && !_staticBuiltin) {
 // dispatcher loads the brain before it spawns, so the child printed the same
 // line and one command looked like two problems (round 325's latch is
 // per-process; this is the cross-process half).
-const CHILD_ENV = { ...process.env, VANT_GATE_QUIET: '1', VANT_FRESH_STATE_QUIET: '1' };
+// Built per spawn, not cached at module load: lib/config.js records the loose-mode
+// warnings it already printed in process.env, and a snapshot taken before config
+// loads would hand the child a stale list - which is exactly the duplicate WARN a
+// fresh install printed twice per command.
+function childEnv() {
+    return { ...process.env, VANT_GATE_QUIET: '1', VANT_FRESH_STATE_QUIET: '1' };
+}
 
 // Handle: vant help <cmd>
 if (cmd === 'help' && args[1]) {
@@ -1187,7 +1193,7 @@ if (!script) {
                 process.exit(2);
             }
             const sub = args[1].replace(/[^a-zA-Z0-9_-]/g, '');
-            const child = spawn(process.execPath, [path.join(BIN_DIR, 'api.js'), sub, ...args.slice(2)], { stdio: 'inherit', env: CHILD_ENV });
+            const child = spawn(process.execPath, [path.join(BIN_DIR, 'api.js'), sub, ...args.slice(2)], { stdio: 'inherit', env: childEnv() });
             child.on('exit', (code, signal) => process.exit(_childExitCode(code, signal)));
             return;
         }
@@ -1213,7 +1219,7 @@ if (!script) {
                     if (!e || e.code !== 'ENOENT') throw e;
                 }
             }
-            const mcpChild = spawn(process.execPath, [path.join(BIN_DIR, 'mcp.js'), ...args.slice(1)], { stdio: 'inherit', env: CHILD_ENV });
+            const mcpChild = spawn(process.execPath, [path.join(BIN_DIR, 'mcp.js'), ...args.slice(1)], { stdio: 'inherit', env: childEnv() });
             mcpChild.on('exit', (code, signal) => process.exit(_childExitCode(code, signal)));
             return;
         }
@@ -1351,7 +1357,7 @@ const childArgs = wantsHelp && routedArgs.length > 0 && !keepsSubHelp ? ['--help
 const child = spawn(process.execPath, [scriptPath, ...childArgs], {
     stdio: 'inherit',
     env: {
-        ...CHILD_ENV,
+        ...childEnv(),
         // Spawned subcommand (start/health/sync/migrate...) read and wrote the
         // cwd stays the user's project (see below); libs that need the
         // install tree (horcrux targets, templates, boot dirs) resolve it
