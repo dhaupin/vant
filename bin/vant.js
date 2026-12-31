@@ -1025,14 +1025,20 @@ Security posture (EW8, #190):
 // routed fallback so the message, suggestions and exit code stay one shape.
 function _unknownCommandExit(name, code) {
     console.error('Unknown command:', name.length > 60 ? name.slice(0, 60) + '…' : name);
-    const candidates = Object.keys(COMMANDS)
-        .filter(k => k !== name)
-        .map(k => ({ k, d: _editDistance(name, k) }))
-        .filter(x => x.d <= Math.max(2, Math.floor(name.length / 3)))
-        .sort((a, b) => a.d - b.d)
-        .slice(0, 3);
-    if (candidates.length) {
-        console.error('Did you mean: ' + candidates.map(x => x.k).join(', ') + '?');
+    if (name === 'dashboard' || name === 'web') {
+        console.error('The dashboard is not a vant command. Run it from a repo checkout:');
+        console.error('  cd web/dashboard && npm ci && npm run dev   # http://localhost:5173/');
+        console.error('A packed install has no built dashboard. See docs/getting-started/setup.md.');
+    } else {
+        const candidates = Object.keys(COMMANDS)
+            .filter(k => k !== name)
+            .map(k => ({ k, d: _editDistance(name, k) }))
+            .filter(x => x.d <= Math.max(2, Math.floor(name.length / 3)))
+            .sort((a, b) => a.d - b.d)
+            .slice(0, 3);
+        if (candidates.length) {
+            console.error('Did you mean: ' + candidates.map(x => x.k).join(', ') + '?');
+        }
     }
     console.error('Run `vant help` to see all commands.');
     process.exit(code);

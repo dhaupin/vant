@@ -61,6 +61,8 @@ vant load              # Load active brain files from models/private/<brain>
 
 `vant start` seeds the starter brain on a fresh install: `identity.md`, `start.md`, `goals.md`, and `lessons.md`.
 
+To open the dashboard, use a repository checkout, not a CLI command: run `cd web/dashboard && npm ci && npm run dev`, then open `http://localhost:5173/`. A packed install does not include a built dashboard or a `vant` command for it. See [Setup](/vant/getting-started/setup#run-the-dashboard-from-a-checkout) for details.
+
 ## 4. Prove it works
 
 ```bash
