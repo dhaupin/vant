@@ -152,3 +152,63 @@ command never emits. Nothing to fix.
 | README Docker tag vs workflow | agrees (`{{version}}` -> `0.8.6`, pull line uses `v0.8.4`) |
 | `/call` security statement | agrees (runs tools) |
 | `vant encrypt key` guidance | agrees (one line, stores nothing, doc says so) |
+
+## Aftermath: what the merge itself found (round 437)
+
+Two failures appeared only AFTER the round's work landed, and neither is about the
+words a new user reads. They are recorded here because the next lane pays them
+otherwise.
+
+### 1. The release-coverage gate grades a commit against this file
+
+`scripts/release-coverage.js` (round 433, `npm run lint:release-coverage`) reads
+`v<last tag>..HEAD`, takes every non-merge commit that touches a packaged tree and
+carries an identity (a task key or a squash-merge PR number), and fails when this
+file never names that identity. The first post-merge run named two:
+
+```
+RELEASE COVERAGE: FAIL - 2 commit(s) in v0.8.4..HEAD carry an identity but no CHANGELOG entry:
+  06a501401 #943 - fix: the tamper door ...
+  72868df1b #948 - fix: a brain at the models root is brain content, never seeded over
+```
+
+`#948` was already on `axolotl` before this round merged, so the tip was red on
+`ci` and `sweep (4)` for a reason no branch owned. Both identities are on the tip
+now (Round 440 for `#948`, and the Round 437 heading for `#943`), and neither was
+added by the branch that caused it - which is the cost of a gate that grades a
+squash-merge number the branch could not know. The lesson for a docs lane: **a round entry that does not carry the
+squash-merge number is a release-coverage failure**, and a squash merge mints a
+number nobody knew while the branch was open - the number a PR gets is not the
+number the branch's own commits can cite.
+
+### 2. A PR head with a slash in it gets no push coverage
+
+`.github/workflows/test.yml` triggers `push` on `branches: [main, staging, 'agent-*',
+axolotl]`, and `agent-*` does not match `agent-docs/tamper-door` (a glob does not
+cross `/`). So a head named the way this lane names heads is graded ONLY by the
+`pull_request` event - and on this queue that event went missing for a pushed head:
+`GET /actions/runs?head_sha=<sha>` answered `total_count: 0` for a branch whose PR
+was open, twice, across a reopen. The workaround used here was to push the identical
+commit to a second branch that does match (`agent-tamper-door`), which fired the
+push lane and went green (25 jobs, 0 failures).
+
+The durable fix belongs to the CI lane, not this one: add `'agent-*/*'` to the push
+branches, or keep heads slash-free. Recorded here because the symptom (a PR with no
+checks at all) reads like a broken workflow rather than a glob.
+
+### 3. A shipped path arrived without its shipping decision
+
+`tests/npm-tarball.test.js` T5b refuses a `web/` path that ships with no written
+reason: every class needs either a `SHIPPING_ROWS` entry or a negation in
+`package.json files`. `e137873e` (the packaging-guard lane) moved the app build guard to
+`web/kit/scripts/require-app-deps.js` and added `web/kit/` to `files`, so the tarball
+grew a class the table had never heard of:
+
+```
+✗ T5b every shipped web/ path has a written shipping row: 1 web/ path(s) ship with no decision: 1x web/kit/scripts
+```
+
+The `web-kit` row now covers `scripts/` with its reason (the shipped frontends' own
+npm scripts run that guard, so an installed `web/dashboard` dies on MODULE_NOT_FOUND
+without it). Worth remembering on this lane: a path that ships is a claim, and the
+claim lives in the table a gate reads - `package.json files` alone is half of it.
