@@ -18,6 +18,17 @@
           ]
         },
         {
+          "name": "Round 428: the release sheets tell the truth about the task store (T0G0FT-VANT-DXVVM)",
+          "items": [
+            "The sheets in `release/` were re-read against the store and re-measured at the head they describe. No sheet presented `labs/TASKS.md` as the list, so nothing was repointed; the owner sheet now says where the ledger lives (a store under `labs/tasks/`, the pointer is not the list) and its pre-check list carries `npm run tasks:check` beside `lint:task-ids`, because the store gate is part of CI.",
+            "The tarball measurement follows the packaged tree, and the task store added one packaged file (`lib/pass-ledger.js`): at `1bb9a549` it is 943 entries, 6,639,164 bytes packed (6.33 MiB), 19,446,548 bytes unpacked (18.55 MiB), SHA-256 `d4b395c2...`, reproducible across two clean builds. The rc sheet's per-head table gained that row, and its `7d572be4` row carried a 40-character value labelled SHA-256 - a rebuild of that commit answers the full digest (`92eba525...`) with the same sizes, so the row is corrected and the toolchain is named, because a tarball digest only compares to a build made the same way.",
+            "The release notes gained a \"Since this notes pass\" section naming the changes merged after #894, because a notes sheet that claims \"every change merged after v0.8.4\" has to name them or stop claiming it.",
+            "`CHANGELOG.md` on `axolotl` carried two leftover merge markers (`=======` and `>>>>>>> 173ddd17 ...`) from a botched conflict resolution, and every gate passed because nothing reads the file for that shape. They are removed here, and R7 grades the changelog, the generated feed, the sheets and the store for a marker.",
+            "Three merged keys share a base with another merged key (`T1268-VANT-9E9P5` with `T1268-VANT-0Q0XN`, `T1271-VANT-Q7X3K` with `T1271-VANT-KY8WD`, `T1273-VANT-Y565F` with `T1273-VANT-R7Y22`), because two lanes allocated serial numbers by hand in the same window - the race the slot family removes. No merged key moves, so the store keeps one row per base and records the other key in the dated log with the reason.",
+            "Pins: `tests/release-sheet-truth.test.js` R1-R7. R3 failed on four keys that had no record anywhere before this pass, R5/R5c fail against the pre-pass sheets, R4c3-R4c5 fail when the two sheets disagree for one head, and R7 fails on the markers `axolotl` was carrying."
+          ]
+        },
+        {
           "name": "Round 425: both banner boxes derive their frame from one width (T1273-VANT-R7Y22)",
           "items": [
             "The CLI banner's box was hardcoded and off by one: the top and bottom borders were 41 columns while the title row was 40, so the closing `║` sat one column inside the frame. The `vant distributed` node banner was off the other way (42 inside 41). Round 424 aligned the command rows under the box and left the frame itself alone, which is why the first thing a new install prints still read as a mis-drawn box.",
