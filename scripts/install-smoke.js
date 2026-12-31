@@ -216,7 +216,8 @@ function graphReport() {
 
     const forbidden = packed.files
         .map((f) => f.path)
-        .filter((p) => /^(models\/private|packs\/control|web\/home|tests|labs|scripts|\.git|\.wt)\//.test(p)
+        .filter((p) => /^(models\/private|packs\/control|web\/home|tests|labs|\.git|\.wt)\//.test(p)
+            || (/^scripts\//.test(p) && p !== 'scripts/require-app-deps.js')
             || /(^|\/)\.env$/.test(p) || /(^|\/)node_modules\//.test(p) || /\.tgz$/.test(p));
 
     return { packed, shipped, missing, knownAbsent, undeclared, binMissing, forbidden, calls, dynamic, runtimeFiles: runtimeFiles().length };
