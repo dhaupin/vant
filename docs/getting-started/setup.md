@@ -34,13 +34,13 @@ Open the dashboard and follow its `/onboarding` page to connect a pod:
 2. Add a guest seat. Create one with `vant guest issue --name dashboard` and paste the `vguest_` token. Admins can bind a short-lived operator seat in `/settings` with `vant guest seat --name dashboard`.
 3. Open the live board. It streams the events your pod produces; a write from another process shows up in the records, not on the board.
 
-The onboarding and `/status` pages work signed out too. If another device shows a pairing code, redeem it on `/pairing`. `/status` checks the site connection, pod health, and pod actions. The [Dashboard guide](/vant/dashboard/) covers the account menu, seats, live board filters, tours, saved views, and audit exports; the [connect](/vant/dashboard/runbook-connect) and [auth](/vant/dashboard/runbook-auth) runbooks cover the errors.
+The onboarding, Terms, Privacy, Status, and the 404 and error pages work signed out too. If another device shows a pairing code, redeem it on `/pairing`. `/status` checks the site connection, pod health, and pod actions. The [Dashboard guide](/vant/dashboard/) covers the account menu, seats, live board filters, tours, saved views, and audit exports; the [connect](/vant/dashboard/runbook-connect) and [auth](/vant/dashboard/runbook-auth) runbooks cover the errors.
 
 ### Run the dashboard from a checkout
 
 The dashboard is not a Vant CLI command: `dashboard` and `web` are unknown `vant` verbs, and `vant server` is the HTTP API server: its `/` answers a JSON 404 (`{"error":"Not Found"}`), not the dashboard.
 
-From a repository checkout, use Node 22 and run these commands inside `web/dashboard`:
+From a repository checkout, use Node 20.19 or newer, below 27 (`engines.node` is `>=20.19.0 <27.0.0`), and run these commands inside `web/dashboard`:
 
 ```bash
 cd web/dashboard

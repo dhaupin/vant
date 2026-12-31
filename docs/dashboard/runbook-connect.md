@@ -35,7 +35,7 @@ The dashboard has three connection paths:
 
 ## Step 1: Confirm signed-in state and seat binding
 
-Signed out, most pages render the lander. Only `/onboarding`, `/terms`, `/privacy`, and `/status` are readable without a session. A restored tab token or a valid account session opens the frame.
+Signed out, most pages render the lander. Only `/onboarding`, `/terms`, `/privacy`, `/status`, and the 404 and error pages are readable without a session. A restored tab token or a valid account session opens the frame.
 
 In the browser, open a signed-in tab and request the session probe for the active property:
 

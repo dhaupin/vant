@@ -20,6 +20,10 @@ describe("the lander (the signed-out page, wave 19.28)", () => {
     expect(html).toContain(">Sign in</button>");
     // the built-in gloss is the default until custom content exists
     expect(html).toContain("Your agent OS, as this pod reports it.");
+    expect(html).toContain(
+      "When signed out, you can read this page, the Connect page, Terms, Privacy, Status, and the 404 and error pages, plus any text you add in settings.",
+    );
+    expect(html).not.toContain("the legal pages");
     expect(html).not.toContain("watched live");
     expect(html).toContain('href="/onboarding"');
   });

@@ -174,7 +174,7 @@ function BuiltInGloss() {
         so a change written by another process stays invisible until the pod
         restarts or writes that key or note itself. Its event stream carries only
         events the pod emits itself. When signed out, you can read this page, the Connect page,
-        and the legal pages, plus any text you add in settings.
+        Terms, Privacy, Status, and the 404 and error pages, plus any text you add in settings.
       </p>
       <div className="mt-8 grid gap-3 sm:grid-cols-3">
         <div className="rounded-lg border border-line bg-surface p-4">
