@@ -32,6 +32,16 @@ describe("public pages", () => {
     expect(isPublicPage("")).toBe(false);
   });
 
+  it("P4: /status is public - the page that explains an outage cannot need a session", () => {
+    // Measured before this pin: a signed-out visitor asking "is this site up"
+    // got the sign-in lander, which is the one answer that cannot help them.
+    expect(PUBLIC_PAGES).toContain("/status");
+    expect(isPublicPage("/status")).toBe(true);
+    expect(isPublicPage("/status/")).toBe(true);
+    // a child path of a public page is still a private route
+    expect(isPublicPage("/status/deep")).toBe(false);
+  });
+
   it("P3: Frame branches on isPublicPage before it mounts AuthGate", () => {
     const src = readFileSync(fileURLToPath(new URL("../src/frame/Frame.tsx", import.meta.url)), "utf8");
     const branch = src.indexOf("isPublicPage(location.pathname)");
