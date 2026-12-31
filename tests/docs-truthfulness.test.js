@@ -188,6 +188,88 @@ async function main() {
             /a flat brain below the importer threshold is not seeded over/.test(upgradeStartTest),
             'upgrade init or no-seed wording drifted from tests/upgrade-import-survives-start.test.js');
 
+        // Browser-direct lane: docs name the real CORS knob and the exact-origin
+        // rule pinned by tests/mcp-door-cors-browser-lane.test.js.
+        const dashConnectDoc = read('docs/dashboard/runbook-connect.md');
+        const dashHobbyDoc = read('docs/dashboard/hobbyist.md');
+        const dashConfigDoc = read('docs/reference/config.md');
+        const configSrc = read('lib/config.js');
+        const mcpSrc = read('lib/mcp.js');
+        const corsTest = read('tests/mcp-door-cors-browser-lane.test.js');
+        const exampleIni = read('config.example.ini');
+        const doorProbeSrc = read('web/dashboard/src/modules/settings/door-probe.ts');
+        const settingsSrc = read('web/dashboard/src/modules/settings/index.tsx');
+        const browserConfig = require('../lib/config');
+        const envCount = browserConfig.envRegistry().length;
+        report('browser-direct docs name VANT_MCP_CORS_ORIGINS and its exact-origin rule',
+            dashConnectDoc.includes('exact origins listed in `VANT_MCP_CORS_ORIGINS`, comma-separated; an unset or empty list means no browser origin may call the door') &&
+            dashConnectDoc.includes('Set it on the pod host before starting `vant mcp` or `vant headless`') &&
+            dashConnectDoc.includes('A listed origin gets a `204` preflight with `Access-Control-Allow-Origin`') &&
+            dashConnectDoc.includes('any other origin gets `403 PERMISSION_DENIED` with a hint naming `VANT_MCP_CORS_ORIGINS`') &&
+            dashConnectDoc.includes('an `OPTIONS` request with no `Origin` gets `405` with `Allow: GET, POST`') &&
+            dashConnectDoc.includes('`mcp.requireKey` and the guest ledger still gate `/mcp/exec` and `/mcp/events`') &&
+            dashConnectDoc.includes('the copy says the pod answered but does not allow this site and names `VANT_MCP_CORS_ORIGINS`') &&
+            dashHobbyDoc.includes("set `VANT_MCP_CORS_ORIGINS` on the pod host to this dashboard's exact origin") &&
+            dashHobbyDoc.includes('comma-separated for more than one origin; unset or empty means no browser origin may call the door') &&
+            dashHobbyDoc.includes('export VANT_MCP_CORS_ORIGINS=http://localhost:5173') &&
+            dashConfigDoc.includes('| `VANT_MCP_CORS_ORIGINS` | No | Comma-separated exact origins allowed to call the pod door from a browser; unset or empty means no browser origin may call the door.') &&
+            dashConfigDoc.includes('vant config set mcp.corsOrigins <origin>') &&
+            ![dashConnectDoc, dashHobbyDoc, dashConfigDoc].some((doc) => /pod's allowed origins|pod allowed origins|allowed sites/i.test(doc)) &&
+            configSrc.includes('VANT_MCP_CORS_ORIGINS') &&
+            configSrc.includes('mcp.corsOrigins') &&
+            typeof browserConfig.mcpCorsOrigins === 'function' &&
+            mcpSrc.includes('VANT_MCP_CORS_ORIGINS') &&
+            mcpSrc.includes('Access-Control-Allow-Origin') &&
+            exampleIni.includes('VANT_MCP_CORS_ORIGINS=') &&
+            corsTest.includes('D1 an allow-listed origin gets a real preflight (204 + ACAO), not 404 not-found') &&
+            corsTest.includes('D5 the matcher tolerates case and a trailing slash, and echoes the origin the caller sent') &&
+            corsTest.includes('D6 a non-listed origin gets a typed refusal that NAMES the knob (never a 404, never an ACAO)') &&
+            corsTest.includes('D8 an origin-less OPTIONS answers 405 + Allow (the route is known; the method is not served)') &&
+            corsTest.includes('D9 with no allow-list, a browser preflight gets a typed 403 and no ACAO (default unchanged)') &&
+            /assert\.match\(body\.hint, \/VANT_MCP_CORS_ORIGINS\//.test(corsTest) &&
+            doorProbeSrc.includes('VANT_MCP_CORS_ORIGINS') &&
+            !/allowed sites/i.test(doorProbeSrc) &&
+            settingsSrc.includes('VANT_MCP_CORS_ORIGINS') &&
+            settingsSrc.includes('cannot read its actions list') &&
+            envCount === 96 &&
+            dashConfigDoc.includes('`ENV_REGISTRY`: ' + envCount + ' general runtime env vars'),
+            'browser-direct CORS docs drifted from lib/config.js, lib/mcp.js, or the CORS tests');
+
+        // Public status page: docs match PUBLIC_PAGES and its P4 test.
+        const publicPagesSrc = read('web/dashboard/src/frame/public-pages.ts');
+        const publicPagesTest = read('web/dashboard/test/public-pages.test.ts');
+        report('public /status docs match the public-page allowlist',
+            publicPagesSrc.includes('["/terms", "/privacy", "/status"]') &&
+            publicPagesTest.includes('P4: /status is public') &&
+            dashConnectDoc.includes('Only `/onboarding`, `/terms`, `/privacy`, and `/status` are readable without a session.') &&
+            read('docs/dashboard/index.md').includes('Public pages include Terms, Privacy, Status, and the 404 and error pages.') &&
+            read('docs/reference/dashboard.md').includes('Public pages include Terms, Privacy, Status, and the 404 and error pages.') &&
+            read('docs/dashboard/modules.md').includes('the page is public and opens signed out') &&
+            read('docs/dashboard/enterprise.md').includes('The `/status` page is public, works signed out') &&
+            read('docs/getting-started/setup.md').includes('The onboarding and `/status` pages work signed out too.'),
+            'public /status docs drifted from web/dashboard/src/frame/public-pages.ts');
+
+        // Static-only no-API notices: docs match signin-failure.ts, status/model.ts,
+        // and their tests.
+        const signinSrc = read('web/dashboard/src/frame/signin-failure.ts');
+        const signinTest = read('web/dashboard/test/signin-failure.test.ts');
+        const statusModelSrc = read('web/dashboard/src/modules/status/model.ts');
+        const statusNoApiTest = read('web/dashboard/test/status-no-api-cards.test.ts');
+        report('no-API sign-in and status docs match the shipped failure copy',
+            signinSrc.includes('const MISSING_API_STATUSES = new Set([404, 405, 501]);') &&
+            signinSrc.includes('This site has no sign-in service deployed') &&
+            signinSrc.includes('NO_API_NOTICE') &&
+            statusModelSrc.includes('const NO_API_STATUSES = new Set([404, 405, 501]);') &&
+            statusModelSrc.includes('This site is serving the dashboard without its API, so this check cannot run here') &&
+            signinTest.includes('no sign-in service deployed') &&
+            signinTest.includes('shouldShowNoApiNotice({ status: 405, contentType: "" })') &&
+            statusNoApiTest.includes('for (const status of [404, 405, 501])') &&
+            dashConnectDoc.includes('the panel shows a standing notice that this site is serving the dashboard without its API and points to the pod token option') &&
+            read('docs/dashboard/runbook-auth.md').includes('the sign-in panel shows a standing notice that the site is serving the dashboard without its API and points to the pod token option') &&
+            read('docs/dashboard/enterprise.md').includes('the sign-in panel shows the standing no-API notice and points to the pod token option') &&
+            read('docs/dashboard/modules.md').includes('a red row says the site has no API instead of blaming the pod'),
+            'no-API sign-in or status docs drifted from web/dashboard/src and its tests');
+
         const storeDoc = read('docs/memory/memory-store.md');
         report('TTL docs match the learn and remember flags',
             /--ttl <ms>/.test(cliDoc) && !/there is no `--ttl` CLI flag/.test(cliDoc) &&

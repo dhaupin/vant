@@ -79,7 +79,7 @@ Make the pod reachable from Cloudflare. The deployment guide describes two paths
 | `BOLETE_ADMIN_ACCOUNT` | Secret or Text | Pins one email as the deterministic admin. The address is hashed server-side and never returned to the browser. |
 | `EMAIL_SUPPORT` | Text | Optional support mailbox. Some refusals and the provider capability line include it as a mailto link. |
 
-Create a KV namespace and bind it to the Pages project as `BOLETE_KV`. When neither email sender is configured, `POST /api/auth/request-otp` returns `E_EMAIL_UNCONFIGURED` (503) and the sign-in panel falls back to a pasted guest token. When `BOLETE_KV` is absent, the same route returns `E_STORE_UNCONFIGURED` (503) and the panel also falls back to the token path.
+Create a KV namespace and bind it to the Pages project as `BOLETE_KV`. When neither email sender is configured, `POST /api/auth/request-otp` returns `E_EMAIL_UNCONFIGURED` (503) and the sign-in panel falls back to a pasted guest token. When `BOLETE_KV` is absent, the same route returns `E_STORE_UNCONFIGURED` (503) and the panel also falls back to the token path. If the project serves only static assets without Pages Functions, `POST /api/auth/request-otp` answers `405` with no body; the sign-in panel shows the standing no-API notice and points to the pod token option.
 
 ### Edge, seats, and deploy stamp
 
@@ -146,7 +146,7 @@ Operator surfaces:
 - `GET /api/properties` is public and lists property ids and labels.
 - `GET /api/breakers` is public and reports this edge Worker's per-property breaker state and failure counts.
 - `GET /api/health?p=<id>` forwards the pod's `/health` through the bridge.
-- The `/status` page checks frontend, edge, and pod checks and fails a card unless its check succeeds.
+- The `/status` page is public, works signed out, and checks frontend, edge, and pod checks; a card fails unless its check succeeds.
 - On the pod host, run `vant health` for the pod's own checks. See [Health](/vant/operations/health).
 
 ## Deploy stamp and stale deploy state
