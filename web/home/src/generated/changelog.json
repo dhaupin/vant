@@ -23,7 +23,9 @@
             "**The reader was correct; the door never asked it.** The salvage, the `.corrupt-<stamp>` evidence copy and the journal write all live in `getLedger()`; `tamperStatus()` reads only the journal. `bin/audit.js` called `tamperStatus()` and nothing else, so the tear was recorded by whichever command happened to read the ledger first - never by the status check. The door now reads the ledger before it answers (a read that is itself the detector), catching the unrecoverable branch's typed throw so the journal is read either way. Same command, same exit codes, same output shape; the first run now exits 1 with `TAMPERED`, the tear facts and `acknowledge with: vant audit tamper-status --ack`.",
             "**A status check must be repeatable, so a repeated tear is not a new tear.** With the door reading on every invocation, the same torn bytes appended a journal row per check (`count` 1 -> 2 on a file nobody touched) and left a second `.corrupt-*` copy. `_tearAlreadyRecorded()` suppresses the record when the journal's latest entry already names this exact (reason, file, bytes) - the idiom `_alarmOffsiteDisagreement` uses - and looks past a trailing `ack` so an acknowledged tear stays acknowledged instead of re-alarming on the next read. A different cut carries a different reason (the JSON position is in it), so a new tear still alarms.",
             "**The pin was masking it.** `tests/audit-tamper-status.test.js` S3 called `audit.getLedger()` before the CLI to prove the fixture tore, which is exactly the pre-read the door was missing: it graded the reader and left the door free to answer clean. S3 no longer pre-reads, and asserts no journal exists before the run. Pre-fix bin: S3/S4/S5 fail with `a torn trail must exit 1, got 0 (Audit tamper journal: clean ...)`. Post-fix: 10/10.",
-            "**Docs now say what to do next.** `docs/reference/cli.md` and `docs/reference/mcp-tools.md` described what happens (exit codes) and not what an operator does with exit 1: keep the `.corrupt-<stamp>` evidence copy, `--ack` once you have seen it, and let the next `vant audit` append rewrite a valid file (`recoverLedger()` refuses a salvageable tear by design; `force: true` is the override)."
+            "**Docs now say what to do next.** `docs/reference/cli.md` and `docs/reference/mcp-tools.md` described what happens (exit codes) and not what an operator does with exit 1: keep the `.corrupt-<stamp>` evidence copy, `--ack` once you have seen it, and let the next `vant audit` append rewrite a valid file (`recoverLedger()` refuses a salvageable tear by design; `force: true` is the override).",
+            "**Housekeeping recorded here because it carried no entry of its own:** #979 renumbered the round headings so each has its own number and reattached four orphan headings (CHANGELOG only, no behaviour change).",
+            "**Also named here because it merged without an entry:** #976 a restore no longer lands a roster cut at the gather cap (T1285-VANT-GST1)."
           ]
         },
         {
@@ -6360,7 +6362,6 @@
         {
           "name": "Changed",
           "items": [
-            "**Search Consolidation** (2026-05-08)",
             "**HTTP Server Consolidation**"
           ]
         }
