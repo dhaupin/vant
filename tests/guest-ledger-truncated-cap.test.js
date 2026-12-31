@@ -72,7 +72,7 @@ pin('G1 a stone whose roster was cut at the cap does not land a corrupt roster',
     try {
         const r = run([VANT, 'horcrux', 'restore', cutStone, 'pw-test'], d);
         assert(r.code === 0, 'restore exit ' + r.code + ': ' + r.text.slice(-300));
-        assert(/Skipped .*\.guests\.json/.test(r.text), 'the restore must say it skipped the cut copy');
+        assert(/Left out \.guests\.json \(wb\)/.test(r.text), 'the restore must say it skipped the cut copy');
         assert(/exactly 100000 bytes/.test(r.text), 'and name the cap that cut it');
         assert(!fs.existsSync(path.join(d, 'models', 'private', 'wb', '.guests.json')),
             'a cut roster must not be written at all');
@@ -95,7 +95,7 @@ pin('G3 an intact roster in the payload still lands (no over-reach)', () => {
     try {
         const r = run([VANT, 'horcrux', 'restore', wholeStone, 'pw-test'], d);
         assert(r.code === 0, 'restore exit ' + r.code);
-        assert(!/Skipped .*\.guests\.json/.test(r.text), 'an intact roster must not be skipped');
+        assert(!/Left out \.guests\.json \(wb\)/.test(r.text), 'an intact roster must not be skipped');
         const roster = path.join(d, 'models', 'private', 'wb', '.guests.json');
         assert(fs.existsSync(roster), 'the intact roster must land');
         assert(Array.isArray(JSON.parse(fs.readFileSync(roster, 'utf8')).guests), 'and parse');
