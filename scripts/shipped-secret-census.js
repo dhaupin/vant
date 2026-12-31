@@ -50,6 +50,13 @@ const BASELINE = path.join(ROOT, 'labs', 'shipped-secrets-baseline.json');
 
 const BINARY = /\.(png|jpe?g|gif|ico|woff2?|ttf|eot|map|gz|tgz|zip|pdf|webp|avif|mp4)$/i;
 
+// The scan only READS this install's own tree, so it declares that posture
+// instead of asking the operator to export VANT_GATE_STRICT=0. Without it an
+// untouched sandbox default-denies the read, the refusal surfaces as
+// "stone-undecodable", and a clean checkout reports two NEW findings that are
+// really one refused read.
+require(path.join(ROOT, 'lib', 'sandbox')).defaultSandbox.setCapabilities({ canRead: true, canWrite: false });
+
 // A value that claims to be a credential, by shape.
 const TEXT_RULES = [
   { id: 'pem-private-key', re: /-----BEGIN [A-Z ]*PRIVATE KEY-----[\r\n]+[A-Za-z0-9+/=\s]{32,}-----END/ },
@@ -344,6 +351,16 @@ async function main(argv) {
   const verdict = compare(findings, baseline);
 
   if (write) {
+    // A refused read is not a finding. `undecodable` means the scan never saw
+    // the payload, so recording it would replace seven real rows with "we could
+    // not look" and the next run would call that clean. Refuse by name instead.
+    const blind = findings.filter((f) => f.rule === 'undecodable');
+    if (blind.length) {
+      console.error('shipped-secret-census: refusing --write - ' + blind.length + ' stone(s) could not be decoded, so nothing was scanned inside them:');
+      for (const f of blind) console.error('  ' + f.file + ' - ' + f.note);
+      console.error('  Fix the read (the scan declares canRead itself), then re-run. An undecodable stone is never a baseline row.');
+      return 2;
+    }
     const rows = findings.map((f) => ({
       id: f.id,
       file: f.file,

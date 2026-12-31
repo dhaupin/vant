@@ -5,6 +5,7 @@ All notable changes to Vant will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.8.6] - product links everywhere and typed relay edge errors
+<<<<<<< HEAD
 ### Round 468: the cap cut a second file, and the restore left it behind (T1286-VANT-CAP2)
 
 - **The same cap, a second victim.** `#976` skipped a guest roster cut at 100000 bytes. The shipped large stone carries two files at that size: `vant/.guests.json` and `pairing-ride-pilot/.audit.json`. Restoring the second one left `vant health` FAIL (`audit trail unreadable`), `vant doctor` `? audit-chain [critical]` (`status=UNKNOWN`), `vant audit tamper-status` `recoverable: no`, and every later audit write in that brain refusing.
@@ -13,6 +14,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **`buffy/learnings.md` (100780 bytes) needs no change.** It lands intact because its declared size matches its content. An under-reported header cannot corrupt a restore either: the pre-existing check refuses a record whose content length differs from the declared size, so a wrong header produces a named refusal, never a silently short file.
 - Pins: `tests/restore-cut-json-guard.test.js` A1-A3 (A1 fails against the pre-fix `lib/transform.js`; A2/A3 are the narrowness controls), and `tests/guest-ledger-truncated-cap.test.js` G1 now asserts the generalised line.
 
+=======
+### Round 448: the tamper door answered "clean" on a torn ledger (#974)
+
+### Round 446: the census was red on a clean checkout, and the tag lane never ran it (T1281-VANT-VYW3K)
+
+- **Measured on the merged tip (`e46c45e1`) after today's merges.** `node scripts/shipped-secret-census.js` reported **2 NEW / 7 STALE, exit 1** on a tree where no stone had changed: `git diff` against `HEAD` was empty for both SVGs and their blob sizes were byte-identical. The cause was the gate posture, not a secret - an untouched sandbox default-denies the read, `transform.fromHorcrux` refused `CAPABILITY_NOT_ALLOWED (GATE_SANDBOX_NOT_CONFIGURED)`, and the refusal was reported as `stone-undecodable`. So the tool that exists to be trusted about the stones was crying wolf, in the direction that trains everyone to pass `VANT_GATE_STRICT=0` and stop reading it.
+- **The scan now declares its own posture** (`canRead: true, canWrite: false`) instead of inheriting one, so a bare `node scripts/shipped-secret-census.js` is green on a fresh checkout with no env: **7 findings, 0 new, 0 stale**, the same seven fingerprints as the baseline.
+- **The suite never touched a real stone.** S1-S5 graded the rules on fixtures, so the decoder/posture regression was invisible to the wall. S6/S6b now run the real scan in a child with `VANT_GATE_STRICT` deleted and assert `fresh 0 / stale 0 / known 7` plus the gate-key row; both fail when the posture line is removed (verified) and pass with it.
+- **The release lane now runs it too.** `release.yml`'s publish job runs `npm run lint:shipped-secrets` after `npm ci` and before `npm publish`, so a stone that changes between the last green PR and the tag cannot ship unnoticed.
+- **The runbook gained a plain-words blast-radius section** (167 words) above the scrub sequence: what the relay gate key protects, what a holder can and cannot do, whether it is live anywhere, and the same for the five agent private keys - the decision the owner makes before a midnight re-mint. The sequence itself is unchanged.
+>>>>>>> origin/axolotl
 ### Round 467: the operator grant init persists is read by sandbox health and gate advisory (#977)
 
 - **Measured on a fresh `vant init` install.** `vant init` reported `✓ operator grant persisted` in `models/private/vant/config.json` and `vant doctor --security` read it, but `vant start` health and every CLI command still said `ALLOW-BY-DEFAULT — nothing configured, no durable grants` because `capabilityPosture()` and the untouched-sandbox gate advisory read only the in-memory default stub.
@@ -29,6 +41,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **And the pass that recorded all of this:** #983 measured the five first-contact claims and filed the one doctor remedy that is wrong (`labs/reports/first-contact-truth-pass.md`).
 - **Identities that merged without an entry while this pass was open:** #984 the mcp help derives the busy-port clause from the one builder; #980 gate B asks the lease the question the lease answers. Named here so `release-coverage` grades the tree rather than the merge order (see `labs/reports/first-contact-truth-pass.md`, "the squash-merge identity").
 
+- **A blind scan can no longer become the baseline.** `--write` refuses (exit 2, naming each stone and the read error) when any stone is `undecodable`, because recording "we could not look" would replace the seven real rows and the next run would call that clean. Pin S6c fails without the guard (21/21 with it).
 ### Round 466: a restored roster cut at the gather cap broke the first guest command (T1285-VANT-GST1) (#976)
 
 - **Reproduced from a packed tarball in an empty folder.** `npm i` the tgz, `vant horcrux restore <stone> axolotl-os-2026`, then the command the docs name first - `vant guest issue --name dashboard`: `guests ledger at .../.guests.json is corrupt (invalid JSON); original bytes kept at ... - refusing to replace it with an empty roster (run "vant guest repair --yes" ...)`, exit 1, on a roster the user never wrote.
@@ -47,7 +60,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - The tip carried duplicate headings (two `### Round 443`, two `### Round 446`) because two lanes renumbered independently as the base moved, and four headings had lost the body they described. Each heading now carries its own number and its own body. No behaviour change: `CHANGELOG.md` is the source of the release body.
 
-### Round 466: a newcomer's first install is a gate now (T1285-VANT-GXJ1H)
+### Round 480: a newcomer's first install is a gate now (T1285-VANT-GXJ1H)
 
 - **The gap.** Every step in `scripts/release-rehearsal.sh` started from a brain that already existed (`init` had run, or a stone had booted). Nothing graded the first install: that the boot refuses the 18-brain stone shipped inside the package instead of quietly adopting it, that the tree stays an install and not a copy of the OS template, or that the empty-brain doors answer honestly.
 - **The gate.** `--only fresh-install` packs the tree, installs the tarball in an empty directory outside every checkout, and grades what prints and what lands: `vant boot` lands in amnesia mode (exit non-zero, nothing restored); the boot sequence a first write-scoped command runs prints exactly **two** `Horcrux restore skipped:` lines - one per shipped stone - and names the deliberate restore (`restore deliberately with: vant horcrux restore`); no `[transform] Restored` line appears; the install's brain count equals the count `vant brain list` reports; `models/public` is absent and `models/` holds at most 8 files; `GET /health` answers 200; `vant onboard files` says `(none yet` and `vant onboard read identity.md` refuses with `File not found`; `vant horcrux inspect <stone> axolotl-os-2026` still reports `Brains: 18` and changes nothing.
