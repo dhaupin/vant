@@ -456,6 +456,15 @@ jobs:
         # `node scripts/check-issue-refs.js --update` (needs the API).
         run: npm run lint:issue-refs
 
+      - name: Shipped-secret census (what a `npm pack` install carries that anyone can read)
+        # (round 438) The boot stones are public by design - the password is in
+        # the filename and the shipped README prints it - and the payload still
+        # held the dev tree's relay gate key and agent private keys. This reads
+        # the REAL pack file list, decodes every shipped stone, and fails on a
+        # NEW credential; `labs/shipped-secrets-baseline.json` records the seven
+        # findings the maintainer still has to decide on.
+        run: npm run lint:shipped-secrets
+
       - name: Surface census gates (doc coverage, stateful helpers, locks, struct feeds)
         # The rest of `check:battery`'s local half: an MCP tool or bin with no
         # docs, a throwaway helper on a stateful class, a lock path that bypasses
