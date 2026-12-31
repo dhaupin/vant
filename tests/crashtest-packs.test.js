@@ -2184,6 +2184,7 @@ const EXPECTED = {
         // defaultBudget: 0 (the leisure token-play gate) granted 1000, a
         // per-agent 0 freeze granted 1000, maxHolds: 0 granted 100. Pure lib
         // row, strict REFUSED.
+        'config-ini-parser-is-data': 'REFUSED',
         'escrow-zero-budget-freeze': 'REFUSED',
         // (T1013/T1015) a stone recorded no state and nothing graded a resume:
         // a foreign stone must answer foreign (not current), an unclaimed one

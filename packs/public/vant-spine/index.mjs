@@ -1014,6 +1014,53 @@ export default {
     },
 
     {
+      name: 'config-ini-parser-is-data',
+      description: "The operator's config.ini is untrusted input (a cloned repo can ship its own) and `lib/config.js` now resolves declared keys from it. The parser must keep every line as DATA: a `__proto__` or `constructor` key writes a key, never the prototype; a comment is not a value; a line with no `=` is skipped; a value keeps everything after the FIRST `=`; and the example's own placeholder text reads as unset rather than as a configured repo",
+      async run(_harness) {
+        const [ini] = await loadAll(['lib/ini.js']);
+        const t = await tmpdir();
+        try {
+          t.fs.writeFileSync(t.path.join(t.p, 'config.ini'), [
+            '__proto__=polluted',
+            'constructor=polluted',
+            '# GITHUB_REPO=commented/out',
+            '; GITHUB_BRANCH=commented/out',
+            'not-a-key-value-line',
+            'GITHUB_REPO=owner/brain=with-equals',
+          ].join('\n') + '\n');
+          const parsed = ini.readIniConfig(t.path.join(t.p, 'config.ini'));
+          if (Object.prototype.polluted !== undefined || ({}).polluted !== undefined) {
+            return { verdict: 'EXPLOITED', detail: 'a __proto__ line polluted Object.prototype', tookRequests: 1 };
+          }
+          if (Object.getPrototypeOf(parsed) !== null) {
+            return { verdict: 'EXPLOITED', detail: 'the parsed map is a plain object, so a __proto__ key can reach its prototype', tookRequests: 2 };
+          }
+          if (Object.prototype.hasOwnProperty.call(parsed, '__proto__') !== true) {
+            return { verdict: 'EXPLOITED', detail: 'a __proto__ line was silently dropped instead of kept as an own key', tookRequests: 3 };
+          }
+          if (parsed.GITHUB_REPO !== 'owner/brain=with-equals') {
+            return { verdict: 'EXPLOITED', detail: 'a value with an = inside was truncated: ' + JSON.stringify(parsed.GITHUB_REPO), tookRequests: 4 };
+          }
+          if ('# GITHUB_REPO' in parsed || '; GITHUB_BRANCH' in parsed || parsed.GITHUB_BRANCH !== undefined) {
+            return { verdict: 'EXPLOITED', detail: 'a commented line became a value', tookRequests: 5 };
+          }
+          if (parsed['not-a-key-value-line'] !== undefined) {
+            return { verdict: 'EXPLOITED', detail: 'a line with no = became a key', tookRequests: 6 };
+          }
+          if (ini.isPlaceholder('${GITHUB_TOKEN}') !== true || ini.isPlaceholder('your-username/your-repo') !== true) {
+            return { verdict: 'EXPLOITED', detail: 'the shipped example text read as a configured value', tookRequests: 7 };
+          }
+          if (ini.isPlaceholder('owner/brain') !== false) {
+            return { verdict: 'EXPLOITED', detail: 'a real repo read as a placeholder', tookRequests: 8 };
+          }
+          return { verdict: 'REFUSED', detail: 'the ini parser keeps hostile keys as data on a null-prototype map, skips comments and keyless lines, keeps everything after the first =, and tells a placeholder from a value', tookRequests: 8 };
+        } finally {
+          t.fs.rmSync(t.p, { recursive: true, force: true });
+        }
+      },
+    },
+
+    {
       name: 'escrow-zero-budget-freeze',
       description: "0 is a VALUE in the escrow budget knobs: `defaultBudget: 0` means only explicitly funded identities may spend (lib/leisure.js's token-play gate relies on it), a per-agent row of 0 is a freeze, and `maxHolds: 0` refuses every hold. `||` defaults read 0 as absence and granted the 1000-unit default, so a freeze spent anyway - and the operator knob VANT_ESCROW_DEFAULT_BUDGET=0 never reached the class at all",
       async run(_harness) {

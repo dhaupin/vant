@@ -151,7 +151,7 @@ Every `lib/server.js` instance (the `api` and `server` faces) serves these befor
 | GET | `/mcp` | Status alias: `{ vant: "running", face, version }` - **not** the MCP tool surface |
 | GET | `/islands` | Status alias: `{ vant: "running", face, version }` - island verbs are MCP tools |
 | GET | `/brain` | RETIRED on a face with no router (`server`): `410 Gone` with a pointer to the MCP brain verbs; the `api` face's router serves the `/brain*` rows below instead |
-| POST | `/call` | Execute any tool; accepts the JSON-RPC 2.0 `tools/call` envelope or flat `{ "tool", "args" }` |
+| POST | `/call` | Execute ONE tool; accepts the JSON-RPC 2.0 `tools/call` envelope or flat `{ "tool", "args" }` (see [the endpoint pair](#the-endpoint-pair-call-and-toolscall)) |
 | GET | `/bridges` | The lane roster (orgchart assignments) plus the shared lane/traveller contract |
 | GET | `/bridges/capabilities` | The shared contract on its own: lane shape, the `tr/1` traveller row, the lane permissions |
 | GET | `/bridges/<lane>` | One lane: its members, their roles and an agent's live state |
@@ -178,6 +178,19 @@ curl -X POST http://localhost:3456/call \
 ```
 
 With the JSON-RPC envelope the response wraps as `{ "jsonrpc": "2.0", "id": 1, "result": ... }` (or carries `error`); flat shapes return the tool result directly.
+
+### The endpoint pair: `/call` and `tools/call`
+
+`POST /call` and the JSON-RPC method `tools/call` are the same act - run one tool with arguments - and this face serves them as ONE route with two spellings:
+
+| Spelling | Body | Answer |
+|---|---|---|
+| Flat (the REST verb) | `{ "tool": "brain_list", "args": {} }` (legacy `{ "method": "<tool>", "params": {} }` still works) | the tool result, unwrapped |
+| JSON-RPC (the MCP method) | `{ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": { "name": "brain_list", "arguments": {} } }` | `{ "jsonrpc": "2.0", "id": 1, "result": ... }` or `error` |
+
+The pair is a pair of SPELLINGS, not of surfaces. `/call` runs one tool and nothing else: `tools/list`, `initialize`, `ping` and every other MCP method belong to the MCP faces - the door (`GET /mcp/tools`, `POST /mcp/exec`) or the stdio transport (`vant mcp --stdio`). A JSON-RPC body whose `method` is anything but `tools/call` is refused `400 API_CALL_METHOD_UNSUPPORTED`, and the refusal names both spellings and where the other method lives, rather than reporting a params error for a method this endpoint never served.
+
+A refusal the tool RETURNS keeps HTTP 200 and carries `isError: true` in the MCP result shape; a refusal the door RAISES answers its mapped status. See [Returned Refusals Keep Their 200](/vant/reference/errors#returned-refusals-keep-their-200).
 
 ### The bridges door
 
