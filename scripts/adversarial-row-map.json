@@ -1275,6 +1275,15 @@
       "class": "not-sensitive",
       "why": "interactive brain browser; prints files the sandbox already allowed"
     },
+    "lib/port-guard.js": {
+      "class": "not-sensitive",
+      "why": "it builds one refusal sentence from a Node bind error; it reads no record, holds no key and gates nothing - the gates are the doors that call it",
+      "noRow": {
+        "reviewedBy": "agent-config-mcp",
+        "at": "2026-12-31",
+        "why": "one refusal sentence for a port that could not be bound: the input is the Node bind error, the output is a typed PORT_IN_USE (409) VantError naming the port, the knob and `vant network port <n>`. No pack attacks it; the pins are behavioural and live - tests/mcp-port-in-use.test.js P1-P6 hold a real socket, run `vant mcp` and `vant headless` against it, and assert exit 1 plus the typed line (P5 is the control that a free port still starts). T1281"
+      }
+    },
     "lib/op-vocab.js": {
       "class": "authz",
       "noRow": {

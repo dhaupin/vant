@@ -17,9 +17,10 @@
  */
 
 const { rejectUnknownFlags, refuseUsage } = require('../lib/cli-args');
+const { spawnSync } = require('child_process');
 const args = process.argv.slice(2);
 const subcmd = args[0] || 'status';
-const USAGE = 'Usage: vant network <status|probe|latency|ping <url>|domains>';
+const USAGE = 'Usage: vant network <status|probe|latency|ping <url>|domains|port <n>>';
 const HINT = 'Run `vant network --help` for usage.';
 
 if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
@@ -32,6 +33,8 @@ Usage:
   vant network latency         Recorded latency stats
   vant network ping <url>      Measure real latency to a whitelisted host
   vant network domains         Allowed domains
+  vant network port <n>        Who holds a port (the command a busy-port
+                               refusal names), or that it is free
 
 Note: this module is the HTTP fetch/whitelist/latency layer. Peer/mesh
 transport lives elsewhere: vant nodes, vant node-registry, crew-bus.
@@ -82,6 +85,43 @@ async function run() {
             console.error('✗ Latency measure failed: ' + e.message);
             process.exit(1);
         }
+    } else if (subcmd === 'port') {
+        // (T1281-VANT-X80ZQ) THE HATCH THE PORT REFUSAL NAMES. `vant mcp`/`vant headless`
+        // refuse a taken port with `run \`vant network port <n>\` to see what
+        // holds it`, so that command has to exist and answer. It binds the same
+        // address the doors bind: free means the port is bindable right now,
+        // busy means something holds it (and `ss` names the holder when the
+        // platform has it).
+        const raw = args[1];
+        if (raw === undefined) refuseUsage('Missing port number.', 'Usage: vant network port <n>', HINT);
+        if (args.length > 2) refuseUsage('Unexpected argument: ' + args[2], 'Usage: vant network port <n>', HINT);
+        const n = Number(raw);
+        if (!Number.isInteger(n) || n < 1 || n > 65535) {
+            refuseUsage('Needs a port number 1-65535 (got ' + JSON.stringify(raw) + ').', 'Usage: vant network port <n>', HINT);
+        }
+        const bind = process.env.VANT_MCP_BIND || '127.0.0.1';
+        const net = require('net');
+        const free = await new Promise((resolve) => {
+            const srv = net.createServer();
+            srv.once('error', (e) => resolve({ free: false, code: e.code || 'UNKNOWN' }));
+            srv.listen(n, bind, () => srv.close(() => resolve({ free: true })));
+        });
+        if (free.free) {
+            console.log('✓ port ' + n + ' is free on ' + bind + ' (bindable now)');
+            return;
+        }
+        console.log('✗ port ' + n + ' is in use on ' + bind + ' (' + free.code + ')');
+        console.log('  Knobs: VANT_MCP_PORT (MCP door) · VANT_SERVER_PORT (REST listener)');
+        // `ss` names the holder on Linux; on a platform without it, say which
+        // command to run instead of pretending to know.
+        const ss = spawnSync('ss', ['-ltnp', 'sport = :' + n], { timeout: 5000, encoding: 'utf8' });
+        if (!ss.error && typeof ss.stdout === 'string' && ss.stdout.trim()) {
+            console.log('  Holder (ss):');
+            for (const line of ss.stdout.trim().split('\n').slice(1)) console.log('    ' + line.trim());
+        } else {
+            console.log('  Holder: run `lsof -nP -iTCP:' + n + ' -sTCP:LISTEN` (ss is not available here)');
+        }
+        process.exit(1);
     } else if (subcmd === 'domains') {
         if (args.length > 1) refuseUsage('Unexpected argument: ' + args[1], 'Usage: vant network domains', HINT);
         console.log('Allowed domains (' + network.getAllowedDomains().length + '):');
@@ -92,7 +132,7 @@ async function run() {
         console.log('Peer transport lives in: vant nodes, vant node-registry, crew-bus.');
         process.exit(1);
     } else {
-        refuseUsage('Unknown network command: ' + subcmd + ' (commands: status | probe | latency | ping <url> | domains)', USAGE, HINT);
+        refuseUsage('Unknown network command: ' + subcmd + ' (commands: status | probe | latency | ping <url> | domains | port <n>)', USAGE, HINT);
     }
 }
 
