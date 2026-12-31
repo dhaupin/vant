@@ -16,7 +16,7 @@ could not be seen because the checks were never listed.
 |---|---|
 | capabilities declared in `lib/sandbox.js` | 20 |
 | capabilities asked by name in `lib/` + `bin/` | 7 |
-| enforcement sites (scanned) | 110 |
+| enforcement sites (scanned) | 111 |
 | mechanisms (declared functions) | 5 |
 | declared capabilities no check reads | 10 |
 | capabilities asked but not declared | 1 |
@@ -47,7 +47,7 @@ work types whose static capability check reaches it through a variable;
 | `canDelete` | **deny** | 0 | `delete` | `delete` | gated by sandbox.execute as work type `delete` |
 | `canExec` | **deny** | 2 | - | `exec` | gated at 2 site(s) |
 | `canNetwork` | **deny** | 4 | `network` | `network` | gated at 4 site(s) |
-| `canRead` | allow | 46 | `read` | `read` | gated at 46 site(s) |
+| `canRead` | allow | 47 | `read` | `read` | gated at 47 site(s) |
 | `canSpawn` | **deny** | 3 | `spawn` | `spawn` | gated at 3 site(s) |
 | `canTrade` | **deny** | 1 | - | - | gated at 1 site(s) |
 | `canWrite` | **deny** | 50 | `write` | `write` | gated at 50 site(s) |
@@ -135,7 +135,7 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canRead` | brain._requireCapability | `lib/bridges.js:286` | `_requireCapability('canRead', sandbox);` |
 | `canRead` | brain._requireCapability | `lib/bridges.js:293` | `_requireCapability('canRead', sandbox);` |
 | `canRead` | brain._requireCapability | `lib/bridges.js:323` | `_requireCapability('canRead', sandbox);` |
-| `canRead` | brain._requireCapability | `lib/bridges.js:460` | `_requireCapability('canRead', sandbox);` |
+| `canRead` | brain._requireCapability | `lib/bridges.js:476` | `_requireCapability('canRead', sandbox);` |
 | `canRead` | gate.check | `lib/citations.js:32` | `gate.requireCapability('canRead', { scope: 'citations', operation: 'read' });` |
 | `canWrite` | gate.check | `lib/citations.js:36` | `gate.requireCapability('canWrite', { scope: 'citations', operation: 'write' });` |
 | `canRead` | gate.check | `lib/config.js:65` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'config' });` |
@@ -143,6 +143,7 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canRead` | gate.check | `lib/context.js:111` | `const verdict = gate.checkCapability('canRead', { scope: 'context' });` |
 | `canWrite` | gate.check | `lib/forum.js:1190` | `? gate.checkCapability('canWrite', { scope: 'forum' })` |
 | `canRead` | gate.check | `lib/health.js:57` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'health' });` |
+| `canRead` | gate.check | `lib/horcrux-verify.js:131` | `verdict = require('./gate').checkCapability('canRead', { scope: 'horcrux-verify' });` |
 | `canRead` | gate.check | `lib/islands.js:71` | `if (!gate.checkCapability('canRead', { scope: 'islands' }).allowed) {` |
 | `canWrite` | gate.check | `lib/lineage.js:34` | `if (!gate.checkCapability('canWrite', { scope: 'lineage' }).allowed) {` |
 | `canRead` | gate.check | `lib/lineage.js:72` | `if (!gate.checkCapability('canRead', { scope: 'lineage' }).allowed) {` |

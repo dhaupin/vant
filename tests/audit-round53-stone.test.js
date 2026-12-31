@@ -117,9 +117,16 @@ function restoreStone(dstDir, stonePath) {
     `);
 }
 
+function wrapperOf(stonePath) {
+    const verify = require('../lib/horcrux-verify');
+    const read = verify.readStone(stonePath, { password: 'round53-pw' });
+    assert(read.ok, 'stone did not decode: ' + (read.error || ''));
+    return read.wrapper;
+}
+
 function payloadOf(stonePath) {
-    const raw = JSON.parse(fs.readFileSync(stonePath, 'utf8'));
-    return raw.payload || raw;
+    const wrapper = wrapperOf(stonePath);
+    return wrapper.payload || wrapper;
 }
 
 function sha256(text) {
@@ -182,13 +189,13 @@ async function main() {
     // ------------------------------------------------------------------ S3
     await test('S3 a missing chunk is a named refusal, not a truncated file', () => {
         const stone = path.join(SCRATCH, 'src-big', 'stone.json');
-        const broken = JSON.parse(fs.readFileSync(stone, 'utf8'));
+        const broken = wrapperOf(stone);
         const files = broken.payload.brainStorage.brains.vant.files;
         const idx = files.findIndex((f) => f.chunk && f.chunk.of === 'state/big.json' && f.chunk.index === 1);
         assert(idx !== -1, 'fixture is missing chunk 1');
         files.splice(idx, 1);
         const brokenPath = path.join(SCRATCH, 'broken-stone.json');
-        fs.writeFileSync(brokenPath, JSON.stringify(broken));
+        fs.writeFileSync(brokenPath, require('../lib/horcrux-verify').sealJsonStone(broken, 'round53-pw'));
 
         const dst = freshTree('dst-broken');
         const result = restoreStone(dst, brokenPath);
@@ -203,13 +210,13 @@ async function main() {
     // ------------------------------------------------------------------ S4
     await test('S4 a tampered chunk fails the digest and writes nothing', () => {
         const stone = path.join(SCRATCH, 'src-big', 'stone.json');
-        const tampered = JSON.parse(fs.readFileSync(stone, 'utf8'));
+        const tampered = wrapperOf(stone);
         const files = tampered.payload.brainStorage.brains.vant.files;
         const chunk = files.find((f) => f.chunk && f.chunk.of === 'state/big.json' && f.chunk.index === 2);
         assert(chunk, 'fixture is missing chunk 2');
         chunk.content = chunk.content.slice(0, -1) + (chunk.content.slice(-1) === 'x' ? 'y' : 'x');
         const tamperedPath = path.join(SCRATCH, 'tampered-stone.json');
-        fs.writeFileSync(tamperedPath, JSON.stringify(tampered));
+        fs.writeFileSync(tamperedPath, require('../lib/horcrux-verify').sealJsonStone(tampered, 'round53-pw'));
 
         const dst = freshTree('dst-tampered');
         const result = restoreStone(dst, tamperedPath);

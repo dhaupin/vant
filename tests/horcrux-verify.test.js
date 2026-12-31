@@ -68,8 +68,14 @@ function mint(target) {
     return transform.toHorcrux(target, { password: PASSWORD, brains: [SCRATCH] });
 }
 
-function readJson(file) { return JSON.parse(fs.readFileSync(file, 'utf8')); }
-function writeJson(file, data) { fs.writeFileSync(file, JSON.stringify(data, null, 2)); }
+function readJson(file) {
+    const read = verify.readStone(file, { password: PASSWORD });
+    assert(read.ok, 'stone did not decode: ' + (read.error || ''));
+    return read.wrapper;
+}
+function writeJson(file, data) {
+    fs.writeFileSync(file, verify.sealJsonStone(data, PASSWORD));
+}
 
 function cliVerify(stonePath) {
     return spawnSync(process.execPath, [path.join(ROOT, 'bin', 'vant.js'), 'horcrux', 'verify', stonePath], {

@@ -40,11 +40,20 @@ const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
 
-const DOCS_DIR = path.join(__dirname, '..', 'docs');
+// Anchor to the caller's project, not the package checkout: running this from
+// another directory must never stamp the installed tree's docs or git index.
+const PROJECT_ROOT = path.resolve(process.cwd());
+const DOCS_DIR = path.join(PROJECT_ROOT, 'docs');
 
 // Get version from package.json
 function getVersion() {
-  const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
+  const pkgPath = path.join(PROJECT_ROOT, 'package.json');
+  if (!fs.existsSync(pkgPath)) {
+    console.error('vant docs-build: package.json not found in ' + PROJECT_ROOT + '.');
+    console.error('Run this command from a Vant checkout, then retry.');
+    process.exit(1);
+  }
+  const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
   return pkg.version;
 }
 
@@ -65,7 +74,7 @@ function updateDocsVersion(version) {
 
   let updated = 0;
   for (const file of files) {
-    const filePath = path.join(__dirname, '..', file);
+    const filePath = path.join(PROJECT_ROOT, file);
     if (!fs.existsSync(filePath)) {
       console.log(`Skipping: ${file} not found`);
       continue;
@@ -110,8 +119,8 @@ if (process.argv.includes('--commit')) {
   // data — the interpolated `git commit -m "…v${version}"` shell string
   // was the same pattern the sync.js PoC exploited.
   try {
-    execFileSync('git', ['add', '-A'], { stdio: 'pipe', cwd: path.join(__dirname, '..') });
-    execFileSync('git', ['commit', '-m', `docs: build v${version}`], { stdio: 'pipe', cwd: path.join(__dirname, '..') });
+    execFileSync('git', ['add', '-A'], { stdio: 'pipe', cwd: PROJECT_ROOT });
+    execFileSync('git', ['commit', '-m', `docs: build v${version}`], { stdio: 'pipe', cwd: PROJECT_ROOT });
   } catch (e) {
     const detail = String((e && (e.stderr || e.message)) || e).trim().split('\n')[0].slice(0, 300);
     console.error('vant docs-build: git commit failed: ' + detail);

@@ -200,7 +200,7 @@ the test wall, and their obligations apply to this repository, not to the consum
 | which | 2.0.2 | ISC |
 | word-wrap | 1.2.5 | MIT |
 | wrap-ansi | 9.0.2 | MIT |
-| ws | 8.23.1 | MIT |
+| ws | 8.23.4 | MIT |
 | y18n | 5.0.8 | ISC |
 | yallist | 3.1.1 | ISC |
 | yargs | 18.2.0 | MIT |

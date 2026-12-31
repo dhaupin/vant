@@ -4777,3 +4777,23 @@ The bridges door had two readings of one URL. `lib/bridges.js` `handle()` decode
 Laws:
 - **The gate and the door read one parsed path.** A percent-encoded verb is the same verb. Decode before you classify it, or %73end is a free write.
 - **A charge check fails closed.** When the path cannot be decoded for the write test, charge the write, never treat it as a read.
+
+## Discovery: 2026-12-31 - 0.8.6 security pass (T1261-VANT-Q2EP0)
+
+A proof-first security pass on axolotl (0.8.6) closed the open docs-lane security items and the findings measured on current code. Each new pin in `tests/wave-v25-security.test.js` (S1-S9) was run against a detached `origin/axolotl` worktree at 1ba6aebf and failed there (0/9 pass pre-fix), then passed after the fixes. No tag, publish, version bump or release workflow ran.
+
+Measured findings and fixes:
+- **JSON horcrux fallback was plaintext and ignored the password.** `toHorcrux` now seals `.json` stones with AES-256-GCM under the stone password; `fromHorcrux`, `inspectHorcrux`, `validateHorcruxFile`, `horcrux-verify.readStone`/`verifyStone` and `restore-verify` decrypt or refuse with a typed error; legacy plaintext JSON stones stay readable; `resume.looksLikeStone` discovers the encrypted envelope. `safeWriteHorcrux` keeps the target extension on its tmp path, so replacing an existing `.json` backup no longer writes SVG bytes into it.
+- **Drill broke on fresh CLI/encrypted scratches and exposed its password.** `drill` labels the pinned brain via the env-aware `getBrainPath()` (the `vant --brain` dispatcher strips the flag and sets `VANT_BRAIN`, so the mint scope was the default brain), gives the restore child `VANT_GATE_STRICT=0` only when the parent env is unset, compares sealed/landed brain files as logical plaintext (brain-checksums decode hook), honors a supplied password, passes it in child env not argv, and defaults to a CSPRNG secret rather than a runId written into the stone filename.
+- **docs-build stamped the checkout docs from another cwd.** It now resolves `package.json`, `docs/` and the `--commit` git cwd from `process.cwd()` and refuses a missing `package.json`.
+- **inspectHorcrux and horcrux-verify bypassed `canRead:false`.** Both now gate via `checkCapability('canRead')`; `readStone`/`verifyStone` return `CAPABILITY_NOT_ALLOWED` with no payload/carrier and `inspectHorcrux` throws typed. Its missing/wrong-password returns carry typed codes (`VAF_REQUIRED_FIELD`, `CONFIG_INVALID`), so the returned-refusal census stays at 47 and the status census stays green.
+- **Audit files were 0644 and same-ms cap rotations overwrote archives.** Ledger, head, tamper journal, corrupt evidence, archives and prune receipt write with mode 0600; the offsite anchor file appends with 0600; `_capLedger` and `rotate` share `_nextArchiveName()` so a same-millisecond cap steps to a free archive name; offsite anchor rotation adds a random suffix so two same-millisecond rotations keep both rotated files.
+- **Docs/help left to the docs lane:** `bin/horcrux.js` create help and `docs/memory/horcrux.md` still describe a non-`.svg` output as plaintext JSON; the docs lane owns those files and can update them to say encrypted JSON.
+- **CI baseline:** the dev-only `ws` lock pin moved to 8.23.4 to clear the current high advisories, and the SBOM and NOTICE regenerated.
+
+Laws:
+- **A JSON stone is encrypted, not "plaintext with a mode".** The password protects the payload; legacy plaintext JSON files stay readable for compatibility, never written.
+- **A child that is not a CLI entry gets the operator's gate posture, not a silent bypass.** Drill defaults the restore child to legacy only when the parent has no override, and preserves strict when set.
+- **A write is contained to the caller's project and a private mode.** docs-build anchors on cwd; audit evidence/archives and anchors are 0600; rotation never overwrites an archive.
+
+Still open: 103 subcommand `--help` pairs still refuse or ignore `--help` (top-level help is complete); legacy plaintext JSON horcrux stones remain readable by design (operators should re-mint them with `horcrux create`); tag and publish remain owner steps. Key `T1261-VANT-Q2EP0` is landed.
