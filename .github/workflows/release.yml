@@ -288,6 +288,13 @@ jobs:
             fi
           fi
       - run: npm ci --no-fund --no-audit
+      - name: shipped-secret census (a cut never ships a NEW credential)
+        # (round 438) The boot stones are public by design and their payload is
+        # not. This reads the REAL pack list, decodes every shipped stone with
+        # the password its filename carries, and fails on a NEW credential or a
+        # baseline row that stopped reproducing - so a stone that changes between
+        # the last green PR and the tag cannot ship unnoticed.
+        run: npm run lint:shipped-secrets
       - name: npm publish --provenance (OIDC trusted publishing)
         if: steps.gate.outputs.publishable == 'true' && steps.served.outputs.served == 'false'
         env:

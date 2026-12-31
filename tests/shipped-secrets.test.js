@@ -148,6 +148,43 @@ async function main() {
         wrote.status === 0 && reWrite.status === 0 && staleRun.status === 1 && /STALE/.test(staleRun.stdout),
         staleRun.stdout + staleRun.stderr);
     fs.rmSync(tree, { recursive: true, force: true });
+
+    // ---- S6: the REAL stones decode with the default gate posture --------
+    // S1-S5 grade the rules on fixtures. None of them touches a shipped stone,
+    // so a decoder or gate-posture change made the real scan report both stones
+    // as "undecodable" while this suite stayed green (measured 2026-12-31: two
+    // NEW findings, seven STALE, on a clean checkout). The child runs with
+    // VANT_GATE_STRICT deleted, which is the posture an operator has: the scan
+    // must declare its own read-only posture, not inherit one from the harness.
+    const realEnv = { ...process.env };
+    delete realEnv.VANT_GATE_STRICT;
+    const realRun = spawnSync(process.execPath, [SCRIPT, '--json'], { encoding: 'utf8', timeout: 240000, env: realEnv });
+    let real = null;
+    try { real = JSON.parse(realRun.stdout); } catch (e) { /* reported below */ }
+    ok('S6 the shipped stones decode under the default gate posture (fresh 0, stale 0)',
+        realRun.status === 0 && real && real.fresh.length === 0 && real.stale.length === 0 && real.known.length > 0,
+        (realRun.stdout || '').slice(0, 300) + (realRun.stderr || '').slice(0, 300));
+    ok('S6c a stone the scan cannot decode is a named failure, never a baseline row',
+        (() => {
+            const blindTree = fixtureTree({
+                'models/public/vant/boot/x-p_pw.svg': '<svg><rect/></svg>\n',
+                'labs/x.txt': 'nothing to see\n',
+            });
+            const blindBaseline = path.join(os.tmpdir(), 'vant-blind-baseline-' + process.pid + '.json');
+            const blind = spawnSync(process.execPath, [SCRIPT, '--root', blindTree, '--baseline', blindBaseline, '--write'], {
+                encoding: 'utf8', timeout: 60000,
+            });
+            const refused = blind.status === 2
+                && /refusing --write/.test(blind.stderr || '')
+                && /undecodable/i.test(blind.stderr || '')
+                && !fs.existsSync(blindBaseline);
+            fs.rmSync(blindTree, { recursive: true, force: true });
+            fs.rmSync(blindBaseline, { force: true });
+            return refused;
+        })(), 'a blind scan must refuse to record; see stderr');
+    ok('S6b the decoded stone still names the relay gate key it carries',
+        !!(real && real.findings || []).some && (real.findings || []).some((f) => f.rule === 'stone-gatekey'),
+        JSON.stringify((real && real.findings || []).map((f) => f.rule)));
     fs.rmSync(cliBaseline, { force: true });
 
     // ---- R: the owner runbook is a receipt, and its citations resolve -----

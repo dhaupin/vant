@@ -32,6 +32,14 @@ Seven baseline rows, and the class each one belongs to:
 | `…axolotl2026.svg:stone-seed` | material | `state/universe-manifests.json` seeds |
 | `…axolotl2026.svg:stone-universeseed` | material | `config.json.universeSeed` |
 
+## Blast radius, in plain words (the decision in front of you)
+
+**The relay gate key.** It is a shared secret that proves to a pod that a request came from its relay. Someone holding it can post signed relay envelopes (`hop`, `lost`, `call`) that the pod accepts, and can replay a captured envelope until its freshness window closes. It cannot decrypt anything, read a brain, or sign in as a person or an agent: it is a signing key, not an encryption key. It is the dev tree's key. Whether a deployment ever reused it cannot be shown from the artifact; if none did, it opens nothing live.
+
+**The five agent private keys.** Each is one agent's identity (`mesh-coord`, `mesh-coordinator`, `ring-host`, `wire-member-a`). Someone holding one can sign as that agent wherever that principal is trusted: mesh envelopes, consensus ballots, traveler steps. It cannot read data, and a peer that never enrolled the principal, or that holds a rotated key, refuses it.
+
+**So:** re-minting stops a new install from inheriting them. Rotating replaces them everywhere they are still trusted.
+
 ## The scrub (once per source brain, before any mint)
 
 Run this in a **throwaway copy** of the tree, never in the live checkout. `$BRAIN` is the brain the stone is named for.
