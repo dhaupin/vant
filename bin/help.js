@@ -18,12 +18,12 @@ const COMMANDS = {
     qc: {
         desc: 'First-user battery - 9 end-to-end round-trips',
         usage: 'vant qc',
-        detail: 'memory, sync --status, governance, forum, encrypt, horcrux, universe,\nescrow and config, each in a fresh process. All green = the install works.'
+        detail: 'memory, sync --status, governance, forum, encrypt, horcrux, universe,\nescrow and config, each in a fresh process. No failures = the install works\n(a check that cannot run here is a skip with a reason, never a silent pass).'
     },
     doctor: {
         desc: 'Hardening self-check - 17 checks, unknown is not a pass',
-        usage: 'vant doctor --security [--json]',
-        detail: 'Exit 0 = ok or warn, 1 = fail, 2 = unknown (a check could not\nread its input), 3 = usage. See: https://github.com/dhaupin/vant/blob/axolotl/docs/operations/doctor-security.md'
+        usage: 'vant doctor [--security] [--json]',
+        detail: '--security is optional: a bare `vant doctor` runs the same checks.\nExit 0 = ok or warn, 1 = fail, 2 = unknown (a check could not\nread its input), 3 = usage. See: https://github.com/dhaupin/vant/blob/axolotl/docs/operations/doctor-security.md'
     },
     start: {
         desc: 'Startup - migrate, seed, then health (sync opt-in with --sync)',

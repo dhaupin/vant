@@ -193,7 +193,7 @@ Usage: vant qc [--json] [-h|--help|help]\n
     if (cfgFile) configFileSnapshot(cfgFile);
 
     if (!asJson) {
-        console.log('\n\uD83E\uDDED VANt QC — first-user battery (issue #181)\n');
+        console.log('\n\uD83E\uDDED Vant QC — first-user battery\n');
     }
 
     // 1. memory: learn(key) → fresh process → query(key) round-trips (#174)
