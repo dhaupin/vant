@@ -5,10 +5,10 @@
     "description": "The Vant home site (vant.creadev.org): React + prestruct build-time SEO prerender. Static artifact lands in dist/; the retired hand-written lander lives on in git history.",
     "type": "module",
     "scripts": {
-        "build": "prestruct build",
+        "build": "node ../../scripts/require-app-deps.js && prestruct build",
         "dev": "vite",
-        "test": "vitest",
-        "test:run": "vitest run",
+        "test": "node ../../scripts/require-app-deps.js && vitest",
+        "test:run": "node ../../scripts/require-app-deps.js && vitest run",
         "lint": "eslint ."
     },
     "engines": {

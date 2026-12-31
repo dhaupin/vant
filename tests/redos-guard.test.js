@@ -22,6 +22,13 @@
  */
 'use strict';
 
+// A direct `node tests/redos-guard.test.js` must behave like the sweep. The runner
+// mints a scratch brain and sets VANT_GATE_STRICT=0 for every child; a bare
+// run got neither, so webhooks.addFilter writes routes into the brain
+// and the default-deny gate refused before a pin could grade anything.
+// Requiring this helper pins the brain AND the posture in one line.
+const SCRATCH_BRAIN = require('./scratch-brain').scratchBrain('ag-redos-guard-' + process.pid);
+
 const safety = require('../lib/regex-safety');
 const webhooks = require('../lib/webhooks');
 const errors = require('../lib/error');
