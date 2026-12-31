@@ -4,6 +4,17 @@ All notable changes to Vant will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.8.6] - the release notes had no coverage gate, and the claim they made was false
+
+### Round 430: release coverage is measured per commit, and the ten newest gaps now name themselves (T1275-VANT-C0VR1)
+
+- **The notes claimed per-commit coverage and nothing measured it.** `release/v0.8.6-release-notes.md` said "every shipped behaviour change since `v0.8.4` has a Round entry under `## [0.8.6]`". Measured at `b5bd622f`: 3,301 non-merge commits in `v0.8.4..HEAD`, 194 of them touching a packaged tree with a task key or a squash-merge PR number, and **70 named nowhere** in this file. The claim is replaced by the measurement.
+- **`npm run lint:release-coverage`** (`scripts/release-coverage.js`) reads `v<last tag>..HEAD`, grades the non-merge commits that touch a packaged tree and carry an identity, and fails when the identity is absent from this file. A keyless commit is not graded - it is written up through its round, which names the round's key. An unresolvable range (a shallow clone) refuses with the fetch that fixes it instead of passing, and the step runs in the `ci` job.
+- **The debt is frozen by SHA, in both directions.** `scripts/release-coverage-baseline.json` holds the 70 historical gaps; a new uncovered commit fails, and a frozen entry that is now covered (or has left the range) also fails, so the list cannot rot into an excuse.
+- **Ten of the 70 now name themselves** in the entry that already described them: `#900`, `#903`, `#908`, `#913`, `T1200-VANT-FTZ79`, `T1191-VANT-RC518`, `T1269-VANT-K7QW4`, `T1065-VANT-28CM4`, and the `#800`/`#802`/`#803`/`#804` dependency bumps.
+- **The release notes gained the five user-facing changes that were missing** (guest roster seal `#908`, layout verdict `#903`, banner width `#913`, the typed error surfaces, `vant load`'s identity), and the dev-only `ws` pin moved out of Security into a bookkeeping line because it does not ship.
+- **The owner sheet's commands were re-checked against the repo** - annotated tag `v0.8.6`, `npm publish --access public` with the `check:battery` hook, the `dhaupin/vant:0.8.6` image tag `docker.yml` derives by stripping the `v`, the `npm-release`/`docker-release` environments, and the release asset names - and the two `verify-release.cjs` legs the workflow runs (`--gh`, `--docker`) were added to the local check.
+
 ## [0.8.6] - product links everywhere and typed relay edge errors
 
 ### Round 427: the guests roster obeys the at-rest posture it is graded by (vant#902, #908)
