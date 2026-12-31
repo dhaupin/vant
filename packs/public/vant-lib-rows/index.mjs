@@ -822,6 +822,37 @@ export default {
       },
     },
     {
+      name: 'tenant-trace-never-carries-a-credential',
+      description: 'lib/tenant-trace redacts every token-shaped field before the operator line, the audit row and the bus event, so a refusal can be shipped as evidence (#902)',
+      async run(_harness) {
+        const trace = await loadLib('lib/tenant-trace.js');
+        const token = 'vguest_' + 'a'.repeat(16) + '_' + 'b'.repeat(64);
+        const seat = 'vopcap_' + 'c'.repeat(16) + '_' + 'd'.repeat(64);
+        const out = trace.traceTenantRefusal({
+          rule: 'tenant-channel-write',
+          actor: 'guest:' + token,
+          container: 'org:' + seat,
+          tool: 'msg_send',
+          code: 'E_TENANT_CHANNEL',
+          detail: 'channel "' + token + '" belongs to another tenant (' + seat + ')'
+        });
+        const line = String(out && out.line ? out.line : '');
+        const leaks = /vguest_|vopcap_|vant_[a-z0-9]{8}/i.test(line);
+        const redacted = /\[REDACTED\]/.test(line);
+        // The line still has to be USEFUL: a trace that redacts everything
+        // names neither the rule nor the tool and cannot be acted on.
+        const useful = line.includes('tenant-channel-write') && line.includes('tool=msg_send');
+        return (redacted && !leaks && useful)
+          ? refused('tenant-trace', 'a token in any field is redacted before the operator line, and the line still names the rule and the tool')
+          : exploited('tenant-trace', 'a credential reached the operator line, or the redaction erased the facts the trace exists to carry', {
+            line,
+            leaks,
+            redacted,
+            useful
+          });
+      }
+    },
+    {
       name: 'door-auth-posture-shapes',
       description: 'lib/door-auth refuses to invent a credential, keeps one refusal shape per face, and holds an empty frozen public-path table (#902)',
       async run(_harness) {
@@ -840,7 +871,7 @@ export default {
         const mcp = doorAuth.refusalFor({ face: 'mcp', attempt: { valid: false, reason: 'invalid_api_key' }, presented: 'nope' });
         const rest = doorAuth.refusalFor({ face: 'server', attempt: { valid: false, reason: 'invalid_api_key' }, presented: undefined });
         const identity = doorAuth.refusalFor({ face: 'mcp', attempt: { valid: false, reason: 'invalid_api_key' }, presented: 'vguest_abc' });
-        const blocked = doorAuth.refusalFor({ face: 'server', attempt: { valid: false, reason: 'ip_blocked', until: Date.now() + 5000 }, presented: 'nope' });
+        const blocked = doorAuth.refusalFor({ face: 'server', attempt: { valid: false, reason: 'ip_blocked', until: 4102444800000 }, presented: 'nope' });
         // No path is public by omission: the table is empty and frozen.
         const publicKeys = Object.keys(doorAuth.PUBLIC_PATHS);
         const frozen = Object.isFrozen(doorAuth.PUBLIC_PATHS);

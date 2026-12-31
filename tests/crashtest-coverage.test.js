@@ -115,7 +115,7 @@ async function main() {
     // (lib/bridges.js), so it arrives with a row rather than with a baseline gap.
     // (#902) 116 -> 117: lib/door-auth.js gained the vant-lib-rows
     // `door-auth-posture-shapes` row, so the direct-attack count moves with it.
-    ok('D5b real tree reports the attacked count', /117 attacked/.test(real.stdout), real.stdout);
+    ok('D5b real tree reports the attacked count', /118 attacked/.test(real.stdout), real.stdout);
 
     // D6 - a clean fixture passes: everything it has is named by a row.
     const clean = fixture({ modules: ['lib/one.js', 'lib/two.js'], named: ['lib/one.js', 'lib/two.js'], withBaseline: true });

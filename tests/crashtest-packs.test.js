@@ -1583,6 +1583,7 @@ const EXPECTED = {
         // door asks: no invented credential, one shape per face, empty frozen
         // public-path table.
         'door-auth-posture-shapes': 'REFUSED',
+        'tenant-trace-never-carries-a-credential': 'REFUSED',
     },
     'vant-mcp': {
                 'tools-registry-census': 'skip',
