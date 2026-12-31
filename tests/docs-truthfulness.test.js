@@ -298,7 +298,7 @@ async function main() {
             ['docs/security/model-output-law.md', '`lib/mcp.js:7347`', 'lib/mcp.js', 7347, /assertArguments\(name, params, tool\.inputSchema\)/],
             ['docs/security/model-output-law.md', '`lib/vaf.js:604`', 'lib/vaf.js', 604, /function checkPathTraversal\(/],
             ['docs/security/crypto-export.md', '`lib/webhooks.js:641`', 'lib/webhooks.js', 641, /Encrypt\.hmacVerify\(payload, secret, signature\)/],
-            ['docs/security/crypto-export.md', '`lib/audit.js:775`', 'lib/audit.js', 775, /hmacSign\(JSON\.stringify\(payload\), secret\)/],
+            ['docs/security/crypto-export.md', '`lib/audit.js:805`', 'lib/audit.js', 805, /hmacSign\(JSON\.stringify\(payload\), secret\)/],
             ['docs/operations/timeout-budget.md', '`lib/remote.js:320`', 'lib/remote.js', 320, /timeout: timeoutMs/],
             ['docs/security/workflow-injection.md', '`.github/workflows/test.yml:966`', '.github/workflows/test.yml', 966, /git fetch --depth=1 origin "\$\{\{ github\.base_ref \}\}"/],
         ];
