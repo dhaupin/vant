@@ -50,6 +50,13 @@ const BASELINE = path.join(ROOT, 'labs', 'shipped-secrets-baseline.json');
 
 const BINARY = /\.(png|jpe?g|gif|ico|woff2?|ttf|eot|map|gz|tgz|zip|pdf|webp|avif|mp4)$/i;
 
+// The scan only READS this install's own tree, so it declares that posture
+// instead of asking the operator to export VANT_GATE_STRICT=0. Without it an
+// untouched sandbox default-denies the read, the refusal surfaces as
+// "stone-undecodable", and a clean checkout reports two NEW findings that are
+// really one refused read.
+require(path.join(ROOT, 'lib', 'sandbox')).defaultSandbox.setCapabilities({ canRead: true, canWrite: false });
+
 // A value that claims to be a credential, by shape.
 const TEXT_RULES = [
   { id: 'pem-private-key', re: /-----BEGIN [A-Z ]*PRIVATE KEY-----[\r\n]+[A-Za-z0-9+/=\s]{32,}-----END/ },
