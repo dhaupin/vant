@@ -5,7 +5,7 @@ All notable changes to Vant will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.8.6] - product links everywhere and typed relay edge errors
-### Round 448: the tamper door answered "clean" on a torn ledger (fix/audit-tamper-detect, #974)
+### Round 448: the tamper door answered "clean" on a torn ledger (fix/audit-tamper-detect)
 
 - **Measured on `axolotl` at `ae755f9b`, on a scratch brain.** Seed three audit rows, cut `.audit.json` to 300 of its 414 bytes mid-entry (the salvageable-tear shape), then run `vant audit tamper-status`: it printed `Audit tamper journal: clean (.audit-tamper.json, 0 tear(s) recorded)` and **exited 0**. The verb exists because three `lib/doctor-security.js` remedies name it, so the one surface an operator reaches for after a torn trail said the trail was fine.
 - **The reader was correct; the door never asked it.** The salvage, the `.corrupt-<stamp>` evidence copy and the journal write all live in `getLedger()`; `tamperStatus()` reads only the journal. `bin/audit.js` called `tamperStatus()` and nothing else, so the tear was recorded by whichever command happened to read the ledger first - never by the status check. The door now reads the ledger before it answers (a read that is itself the detector), catching the unrecoverable branch's typed throw so the journal is read either way. Same command, same exit codes, same output shape; the first run now exits 1 with `TAMPERED`, the tear facts and `acknowledge with: vant audit tamper-status --ack`.
@@ -24,7 +24,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - The tip carried duplicate headings (two `### Round 443`, two `### Round 446`) because two lanes renumbered independently as the base moved, and four headings had lost the body they described. Each heading now carries its own number and its own body. No behaviour change: `CHANGELOG.md` is the source of the release body.
 
-### Round 464: a newcomer's first install is a gate now (T1285-VANT-GXJ1H)
+### Round 448: a newcomer's first install is a gate now (T1285-VANT-GXJ1H)
 
 - **The gap.** Every step in `scripts/release-rehearsal.sh` started from a brain that already existed (`init` had run, or a stone had booted). Nothing graded the first install: that the boot refuses the 18-brain stone shipped inside the package instead of quietly adopting it, that the tree stays an install and not a copy of the OS template, or that the empty-brain doors answer honestly.
 - **The gate.** `--only fresh-install` packs the tree, installs the tarball in an empty directory outside every checkout, and grades what prints and what lands: `vant boot` lands in amnesia mode (exit non-zero, nothing restored); the boot sequence a first write-scoped command runs prints exactly **two** `Horcrux restore skipped:` lines - one per shipped stone - and names the deliberate restore (`restore deliberately with: vant horcrux restore`); no `[transform] Restored` line appears; the install's brain count equals the count `vant brain list` reports; `models/public` is absent and `models/` holds at most 8 files; `GET /health` answers 200; `vant onboard files` says `(none yet` and `vant onboard read identity.md` refuses with `File not found`; `vant horcrux inspect <stone> axolotl-os-2026` still reports `Brains: 18` and changes nothing.
