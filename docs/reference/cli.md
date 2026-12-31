@@ -272,10 +272,15 @@ vant org grant --session-only                   # Throwaway session: don't persi
 vant org status
 vant org config --set-operator-scopes read,write,spawn   # Persist grant scopes
 vant org config --set-operator-caps canRead,canWrite,canSpawn    # Persist grant caps
+vant org config --set-operator-caps canRead,canWrite=false       # DECLARE a deny (enforced)
 vant org demo                                   # Run the demo org flow
 
 # (pass 88) Boot hydrates persisted orgchart.operatorCapabilities in every
 # fresh process - `vant org grant` once, then CLI spawn/kill just work.
+# A `name=false` entry is a DECLARED DENY: the capability gate enforces it in
+# every process (a gated CLI write exits 1 naming the grant and this command),
+# while a capability the list omits is NOT denied and keeps the standalone
+# allow-with-advisory posture. Re-grant the name to lift it.
 
 vant trust score <entity>
 vant trust record <entity> <type> <delta>   # signed delta -> positive + |value|

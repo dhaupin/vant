@@ -27,10 +27,10 @@ The functions that answer. Each row is resolved against its source text.
 
 | mechanism | answers | site |
 |---|---|---|
-| `gate.checkCapability` | sandbox.can(capability); default-denies an untouched or absent standalone library sandbox, enforces a configured sandbox, and explicit VANT_GATE_STRICT=0 allows the legacy advisory posture | `lib/gate.js:227` |
-| `gate.requireCapability` | the same verdict, thrown as CAPABILITY_NOT_ALLOWED | `lib/gate.js:300` |
-| `sandbox.can` | true only for capabilities[cap] === true, a sudo task scope, or an active durable grant | `lib/sandbox.js:768` |
-| `sandbox._canExecute` | the static capability for a work type, then the quota and concurrency limits | `lib/sandbox.js:446` |
+| `gate.checkCapability` | sandbox.can(capability); default-denies an untouched or absent standalone library sandbox, enforces a configured sandbox, and explicit VANT_GATE_STRICT=0 allows the legacy advisory posture | `lib/gate.js:265` |
+| `gate.requireCapability` | the same verdict, thrown as CAPABILITY_NOT_ALLOWED | `lib/gate.js:349` |
+| `sandbox.can` | true only for capabilities[cap] === true, a sudo task scope, or an active durable grant | `lib/sandbox.js:771` |
+| `sandbox._canExecute` | the static capability for a work type, then the quota and concurrency limits | `lib/sandbox.js:449` |
 | `mcp._isMcpWriteMethod` | write (fail closed) or read; picks the pipeline, and the write pipeline asks canWrite | `lib/mcp.js:331` |
 
 ## Capability coverage

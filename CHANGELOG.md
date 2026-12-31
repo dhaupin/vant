@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.8.6] - product links everywhere and typed relay edge errors
 
+### Round 433: a capability the operator declared was a claim, not a gate (vant#902 follow-up)
+
+- Measured in an install whose brain config held `orgchart.operatorCapabilities = {canRead:true, canWrite:false}`: `vant sandbox status` printed `canWrite: denied`, `vant org status` printed `canWrite: false`, and `vant succession log me x` exited 0 and wrote `_succession.json` and `.ledger.json`. The posture was reported and the write went through.
+- Cause: the shape of the grant, not the sandbox. Boot hydrates the persisted capabilities **widen-only** (a grant can never narrow a host's authority), so a declared `false` never reaches the sandbox; the capability gate then saw an untouched stub and took the standalone "allow with one advisory" branch that exists so a fresh install works.
+- The rule now: **a capability the operator DECLARES is enforced; a capability they do not mention is not a declaration.** `lib/sandbox.js` gains `declaredCapability(cap)` (reads `orgchart.operatorCapabilities` for the active brain; an absent key answers `undefined`, an unreadable config answers `undefined` too - it reports what was written), and `lib/gate.js` refuses a gated write when that answer is `false`, with `CAPABILITY_NOT_ALLOWED` (403) and a message naming the capability, the brain, the grant and the command that lifts it. `requireCapability` now carries that reason into the thrown `ECAP:` text instead of a bare `not allowed`.
+- The deny is declarable and liftable: `vant org config --set-operator-caps canRead,canWrite=false` writes the explicit false, and the grant-writing commands (`org config`, `org grant`) widen their own process just enough to persist the grant - without that hatch a declared deny was a lockout (`Could not persist operator grant (brain config write failed)`).
+- A read-only brain is a cost, and it is stated where it happens: `vant start` prints `Read-only grant: canWrite declared false ...` and names what it costs (no `models/state.json`, no brain seeding, every gated write refusing) plus the lift command; `vant health`'s `sandbox` row and `vant doctor`'s `sandbox-posture` row report the deny and its remedy instead of a generic allow-by-default line.
+- Docs corrected where they described the grant: `docs/getting-started/agent-onboarding.md`, `docs/reference/cli.md`, `docs/reference/rls.md`, `docs/essential/sudo.md` and `docs/security/sandbox.md` now say that a grant list grants only what it names, that an explicit `false` is enforced, and how to lift it.
+- Pins: `tests/canwrite-grant-refusal.test.js` D1-D7 (13 pins; 7 fail against the pre-fix bins, the six controls - refused write leaves nothing behind, an allowed write works, a read is never blocked, an absent declaration is unchanged, the lift path - hold both ways).
+
 ### Round 432: `vant sync` published `.env`, and its counts were not true (vant#902)
 
 - Reported and reproduced: a fresh `vant init` then `vant sync --push` to an empty remote published 1273 files - `.env` with `VANT_TOKEN_SECRET`, `VANT_STORAGE_KEY` and `VANT_AUDIT_HEAD_SECRET` among them, plus `node_modules/`. The `.env` template said "it is gitignored by default" and nothing wrote a `.gitignore`.

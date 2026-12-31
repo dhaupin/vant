@@ -188,6 +188,8 @@ vant org grant --scopes read,write,spawn,execute --capabilities canWrite,canSpaw
 vant org status   # verify what is persisted for this brain
 ```
 
+**A declared deny is enforced.** A grant list grants only what it names - it does not deny the rest - so a read-only install has to say so. `vant org config --set-operator-caps canRead,canWrite=false` writes an explicit `false`, and from then on every gated CLI write refuses with the grant named and the command that lifts it (`vant org config --set-operator-caps canRead,canWrite`). `vant doctor` and `vant health` report the deny, and `vant start` states its cost: a read-only brain cannot record its state or seed brain files, so the install boots with no `models/state.json` until the grant changes. A capability you do not mention is not a declaration and keeps the standalone allow-with-advisory posture, so a fresh install is unaffected.
+
 The grant lands in the VANT_BRAIN-active brain (a scoped agent's own brain), not a shared default. Use `--session-only` for a throwaway session so nothing outlives the process.
 
 **In-process grant (library code).** For code running inside your own process, grant the sandbox directly (no CLI, nothing persisted):

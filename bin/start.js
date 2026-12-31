@@ -415,6 +415,20 @@ function main() {
             if (!said || said.status !== 'ok') {
                 console.log('[Start] Health reported warnings above; "vant health --strict" fails on them.');
             }
+            // A read-only brain is a WARN, never a silent success: the install
+            // could not record its state, so name the consequence here, where
+            // the boot that would have written it just finished.
+            try {
+                const posture = require('../lib/sandbox').capabilityPosture();
+                const denied = Array.isArray(posture.declaredDeny) ? posture.declaredDeny : [];
+                if (denied.length) {
+                    console.log('\n[Start] Read-only grant: ' + denied.join(', ')
+                        + ' declared false in this brain\'s operator grant (orgchart.operatorCapabilities).');
+                    console.log('[Start] This install cannot record its brain state or seed brain files, and every');
+                    console.log('[Start] gated CLI write refuses until the grant changes. Lift it with:');
+                    console.log('[Start]   vant org config --set-operator-caps canRead,' + denied.join(','));
+                }
+            } catch (e) { /* a posture read that fails is health's to report, not start's to invent */ }
 
             if (doSync) {
                 console.log('\n[Start] Syncing...');
