@@ -45,13 +45,15 @@ The commit comes from `lib/vendor/mycelium/VENDOR.json`. The wire contract is `M
 
 Doctor does not call the sidecar: this door opens no sockets by design. A vector search reads a live sidecar version, not doctor. A vendor manifest that cannot be read prints `mycelium: pin unreadable - <reason>` rather than an empty pass.
 
+**A key is not a closed door.** `auth-door` answers `ok` only when a key resolves *and* a door requires it: `lib/server.js` authenticates only when `VANT_SERVER_AUTH_REQUIRED=1` (or `server.authRequired`) is set, and the MCP door only when `VANT_MCP_REQUIRE_KEY=1` (or `mcp.requireKey`) is. A resolvable key with neither flag answers `warn` and names the flags to set, because that install accepts unauthenticated requests on `POST /call` (measured on the 0.8.6 image). The REST door reads the key from `x-api-key`.
+
 ## The checks
 
 | Check | Severity | What it reads | A fail means |
 |-------|----------|---------------|--------------|
 | `rest-bind-exposure` | critical | `config.serverBind()`, `config.serverCert()` | The REST door is reachable from another host with no TLS |
 | `rest-plaintext` | high | bind, cert, `VANT_SERVER_INSECURE` | Plaintext HTTP on a non-loopback bind |
-| `auth-door` | high | `config.authPosture()` | No auth key and a wide bind: the door answers anyone |
+| `auth-door` | high | `config.authPosture()` (key presence AND the enforcement flags `server.authRequired` / `mcp.requireKey`) | No auth key and a wide bind: the door answers anyone |
 | `secret-file-permissions` | high | mode of `.env` and `config.ini`, whether each holds a secret-shaped line | A secret file is readable by group or other |
 | `operator-grant` | high | `config.loadBrainConfig().orgchart.operatorScopes` | Not a fail: a missing `write` scope warns that a fresh write process can bounce |
 | `audit-chain` | critical | `audit.verify()` | The ledger does not match its own digests, or was torn and salvaged |

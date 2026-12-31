@@ -129,7 +129,43 @@ async function main() {
             /npm link/.test(home) && /vant init/.test(home) && /\/vant\/security\/claims/.test(home),
             'first-run guidance drifted');
 
+        // First-run page truth pins (issue #902 comment 8250587310)
         const cliDoc = read('docs/reference/cli.md');
+        const readme = read('README.md');
+        const hobby = read('docs/dashboard/hobbyist.md');
+        const release = read('docs/operations/release.md');
+        report('first-run install docs are honest about npm 404 and Docker tags',
+            /not published on npm yet/.test(readme) && /answers 404 today/.test(readme) &&
+            /not published on npm yet/.test(quick) && /answers 404 today/.test(quick) &&
+            /Docker Hub currently serves `latest`, `v0\.8\.4`, and `v0\.8\.2`/.test(quick) &&
+            /publishes dhaupin\/vant:0\.8\.6 \(no leading "v"\)/.test(readme) &&
+            /strips the leading `v` from `refs\/tags\/v\*`/.test(release) &&
+            !/docker pull dhaupin\/vant:0\.8\.6/.test(readme),
+            'npm or Docker install wording drifted');
+        report('first-run setup, load and sync steps state interactive and git preconditions',
+            /interactive-only wizard/.test(quick) && /writes nothing, and exits 0/.test(quick) &&
+            /`vant load` with no name loads `models\/private\/<brain>`/.test(cliDoc) &&
+            /not a multi-brain name/.test(cliDoc) &&
+            /`vant sync` is git-backed/.test(readme) && /`vant sync` is git-backed/.test(quick) &&
+            /exits 1 when the pull fails/.test(cliDoc) &&
+            /--no-migrate` only skips layout migration/.test(cliDoc),
+            'setup/load/sync preconditions drifted');
+        report('hobbyist page gives the door key and the guest-ledger recovery commands',
+            /VANT_AUTH_KEY/.test(hobby) && /no_key_configured/.test(hobby) &&
+            /vant init --encrypt-existing/.test(hobby) && /vant horcrux anchor/.test(hobby) &&
+            /\.guests\.json/.test(hobby) && /operator-seats\.json/.test(hobby),
+            'hobbyist auth or recovery steps drifted');
+        report('README MCP, package API, links and CLI qc row are truthful',
+            /does not serve MCP JSON-RPC at `\/mcp`/.test(readme) &&
+            /vant mcp --stdio/.test(readme) &&
+            /node_modules\/vant-os\/bin\/mcp\.js --stdio/.test(readme) &&
+            /const pkg = require\('vant-os'\)/.test(readme) &&
+            /VANT_GATE_STRICT=0/.test(readme) &&
+            !/\]\((docs|labs|\.github)\//.test(readme) &&
+            /memory, sync status, governance, forum, encrypt, horcrux, universe, escrow, and config round-trips/.test(cliDoc) &&
+            !/\(reality, brain, membrane, doors/.test(cliDoc),
+            'README or qc row drifted');
+
         const storeDoc = read('docs/memory/memory-store.md');
         report('TTL docs match the learn and remember flags',
             /--ttl <ms>/.test(cliDoc) && !/there is no `--ttl` CLI flag/.test(cliDoc) &&

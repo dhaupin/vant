@@ -31,6 +31,12 @@
  * F15 (the "VANt QC" header), F16 (the stray separator). F3-F7 grade the new
  * aligner against fixtures and F8/F9 are guards, so they hold on both trees.
  *
+ * T1273-VANT-R7Y22 adds the frame itself: both banner boxes hardcoded their
+ * middle row and both were off by one column (the title row 40 inside a
+ * 41-column box, the node banner 42 inside 41). `boxTitle()` derives every row
+ * from one width; F17 measures the rendered frame, F18 pins the property that
+ * a longer version cannot break it, and F19 keeps a hardcoded box row out.
+ *
  * Run: node tests/first-run-help-text.test.js
  */
 
@@ -39,7 +45,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const { alignCommandRows } = require('../lib/cli-text');
+const { alignCommandRows, boxTitle } = require('../lib/cli-text');
 
 const results = { passed: 0, failed: 0 };
 function test(name, fn) {
@@ -233,6 +239,36 @@ test('F16 health: the backup hint is a command, not a stray separator', () => {
     const src = fs.readFileSync(path.join(ROOT, 'lib', 'health-human.js'), 'utf8');
     assert(!/· vant backup create/.test(src), 'the "run · vant backup create" separator is back');
     assert(/`vant backup create`/.test(src), 'the backup hint no longer names the command');
+});
+
+// ------------------------------------------------------- 7. the banner frame ---
+
+test('F17 banner: the box frame is one width on every row', () => {
+    const lines = runBin('vant.js', []).out.split('\n');
+    const box = lines.filter((l) => /^[\u2551\u2554\u255a]/.test(l));
+    assert(box.length === 3, `expected a three-row box, saw ${box.length}`);
+    const widths = [...new Set(box.map((l) => l.length))];
+    assert(widths.length === 1, `box rows disagree: ${box.map((l) => l.length).join('/')}`);
+});
+
+test('F18 banner: a longer version keeps the frame (the width is derived)', () => {
+    const rows = (title, opts) => boxTitle(title, opts).map((l) => l.length);
+    for (const title of ['vant CLI v0.8.6', 'vant CLI v0.8.6-rc.1', 'vant CLI v10.11.12']) {
+        const w = new Set(rows(title));
+        assert(w.size === 1, `${title}: ${rows(title).join('/')}`);
+    }
+    const node = new Set(rows('Vant Distributed Agent Node', { leftPad: 4 }));
+    assert(node.size === 1, `node banner: ${[...node].join('/')}`);
+    const wide = new Set(rows('vant CLI v0.8.6-with-a-very-long-suffix-name'));
+    assert(wide.size === 1, `a title wider than the box: ${[...wide].join('/')}`);
+});
+
+test('F19 banner: no box row is hardcoded in the dispatcher', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'bin', 'vant.js'), 'utf8');
+    const hardcoded = src.split('\n')
+        .filter((l) => /[\u2551\u2554\u255a]/.test(l) && !/^\s*\*/.test(l))
+        .filter((l) => !/boxTitle/.test(l));
+    assert(hardcoded.length === 0, `hardcoded box row(s): ${hardcoded.slice(0, 2).join(' | ')}`);
 });
 
 console.log(`\n${results.passed} passed, ${results.failed} failed`);

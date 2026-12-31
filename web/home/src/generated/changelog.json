@@ -1,7 +1,7 @@
 {
   "_source": "CHANGELOG.md (root), parsed, never hand-copied; regenerate with npm run build:home",
   "_generatedBy": "web/home/scripts/parse-changelog.mjs",
-  "_headingCount": 243,
+  "_headingCount": 245,
   "entries": [
     {
       "kind": "release",
@@ -9,6 +9,24 @@
       "date": null,
       "title": "product links everywhere and typed relay edge errors",
       "sections": [
+        {
+          "name": "Round 427: the release sheets tell the truth about the task store (T0G0FT-VANT-DXVVM)",
+          "items": [
+            "The sheets in `release/` were re-read against the store and re-measured at the head they describe. No sheet presented `labs/TASKS.md` as the list, so nothing was repointed; the owner sheet now says where the ledger lives (a store under `labs/tasks/`, the pointer is not the list) and its pre-check list carries `npm run tasks:check` beside `lint:task-ids`, because the store gate is part of CI.",
+            "The tarball measurement follows the packaged tree, and the task store added one packaged file (`lib/pass-ledger.js`): at `1bb9a549` it is 943 entries, 6,639,164 bytes packed (6.33 MiB), 19,446,548 bytes unpacked (18.55 MiB), SHA-256 `d4b395c2...`, reproducible across two clean builds. The rc sheet's per-head table gained that row, and its `7d572be4` row carried a 40-character value labelled SHA-256 - a rebuild of that commit answers the full digest (`92eba525...`) with the same sizes, so the row is corrected and the toolchain is named, because a tarball digest only compares to a build made the same way.",
+            "The release notes gained a \"Since this notes pass\" section naming the changes merged after #894, because a notes sheet that claims \"every change merged after v0.8.4\" has to name them or stop claiming it.",
+            "`CHANGELOG.md` on `axolotl` carried two leftover merge markers (`=======` and `>>>>>>> 173ddd17 ...`) from a botched conflict resolution, and every gate passed because nothing reads the file for that shape. They are removed here, and R7 grades the changelog, the generated feed, the sheets and the store for a marker.",
+            "Three merged keys share a base with another merged key (`T1268-VANT-9E9P5` with `T1268-VANT-0Q0XN`, `T1271-VANT-Q7X3K` with `T1271-VANT-KY8WD`, `T1273-VANT-Y565F` with `T1273-VANT-R7Y22`), because two lanes allocated serial numbers by hand in the same window - the race the slot family removes. No merged key moves, so the store keeps one row per base and records the other key in the dated log with the reason.",
+            "Pins: `tests/release-sheet-truth.test.js` R1-R7. R3 failed on four keys that had no record anywhere before this pass, R5/R5c fail against the pre-pass sheets, R4c3-R4c5 fail when the two sheets disagree for one head, and R7 fails on the markers `axolotl` was carrying."
+          ]
+        },
+        {
+          "name": "Round 425: both banner boxes derive their frame from one width (T1273-VANT-R7Y22)",
+          "items": [
+            "The CLI banner's box was hardcoded and off by one: the top and bottom borders were 41 columns while the title row was 40, so the closing `║` sat one column inside the frame. The `vant distributed` node banner was off the other way (42 inside 41). Round 424 aligned the command rows under the box and left the frame itself alone, which is why the first thing a new install prints still read as a mis-drawn box.",
+            "`lib/cli-text.js` gains `boxTitle(title, { width, leftPad })`, which derives all three rows from one width, and `bin/vant.js` uses it for both banners instead of the two hardcoded literals. The title keeps its authored left offset, so the look is unchanged; a longer version (`0.8.6-rc.1`) or a reworded node title can no longer break the frame."
+          ]
+        },
         {
           "name": "Round 424: first-run help text names real commands and stops printing a ragged table (T1268-VANT-9E9P5)",
           "items": [
@@ -24,16 +42,6 @@
           "items": [
             "`lib/migrations.js` `_projectRoot()` now defaults to `process.cwd()` instead of the module root, matching every other brain path in Vant (`lib/brain.js` and `lib/audit.js` both resolve `path.resolve(process.cwd(), 'models')`). From an npm install, `vant start`, `vant onboard status`, `vant doctor` and health's `migration` row read the PACKAGE checkout's `models/` - which ships only the `models/public` template and no `.layout-version.json` - so the content detector read the template as a pre-multibrain brain and labelled a freshly migrated v3 install LEGACY: `start` printed \"Layout at v3\" and \"[Start] Install: legacy\" in the same run, `onboard status` said the brain was \"invisible to the loader\", and `doctor` said \"no marker (fresh tree)\", while `vant migrate --status` (the one caller that pinned the caller cwd) correctly said marker v3 / target v3. One root, one answer; fixtures that load a copied tree pin theirs with `setProjectRoot()` (`tests/audit-round59-healthmarker.test.js`).",
             "Pins: `tests/layout-verdict-agreement.test.js` P0-P6 run ONE fresh tree through `init`, `start`, `onboard status`, `migrate --status` and `doctor` in an installed-posture fixture (copied `bin`+`lib`, `models/public` only, no marker). P1/P2/P4 fail against the pre-fix module; P3 (`migrate`, already cwd-pinned) and P6 (a genuinely pre-multibrain tree still reads LEGACY) hold both ways."
-          ]
-        },
-        {
-          "name": "Round 427: the release sheets tell the truth about the task store (T0G0FT-VANT-DXVVM)",
-          "items": [
-            "The sheets in `release/` were written before the task list moved, so they were re-read against the store and re-measured at the merged head. No sheet ever presented `labs/TASKS.md` as the list, so nothing was repointed; the owner sheet now says where the ledger lives (a store under `labs/tasks/`, the pointer is not the list) and its pre-check list carries `npm run tasks:check` beside `lint:task-ids`, because the store gate is part of CI.",
-            "The measured numbers described a tree nine merges old. The task-store migration added one packaged file (`lib/pass-ledger.js`), so at `1bb9a549` the tarball is 943 entries, 6,639,164 bytes packed (6.33 MiB), 19,446,548 bytes unpacked (18.55 MiB), SHA-256 `d4b395c2...`. `npm pack`, `repro-build.js` (both clean builds agree), `tests/npm-tarball.test.js` and `tests/package-integrity.test.js` were re-run at that head and both measurement sheets carry the new figures.",
-            "The release notes gained a \"Since this notes pass\" section naming the seven changes merged after #894, because a notes sheet that claims \"every change merged after v0.8.4\" has to name them or stop claiming it.",
-            "Two merged keys share a base with another merged key (`T1268-VANT-9E9P5` with `T1268-VANT-0Q0XN`, `T1271-VANT-Q7X3K` with `T1271-VANT-KY8WD`), because two lanes allocated serial numbers by hand in the same window - the race the slot family removes. No merged key moves, so the store keeps one row per base and records the other key in the dated log, with the reason.",
-            "Pins: `tests/release-sheet-truth.test.js` R1-R6. R5/R5c fail against the pre-pass sheets, R4c fails when the two sheets disagree by one entry, and R3 failed on the three keys that had no record anywhere before this pass."
           ]
         },
         {
@@ -5912,8 +5920,42 @@
             "framework.js: _configFlag not defined",
             "test/coverage.js: horcrux require → stego"
           ]
+        },
+        {
+          "name": "Round 425: release sheets measured again at the current head, the Docker image measured for real, and the missing burger-menu entry (T1273-VANT-Y565F, T1259-VANT-EV2Q7)",
+          "items": [
+            "Release sheets (`T1273-VANT-Y565F`): `release/v0.8.6-owner-steps.md`, `release/v0.8.6-rc-package-docker.md` and `release/v0.8.6-release-notes.md` were re-measured at `axolotl` head `de5867da37cbf19ca1205b7c0e0b9eb907de0fcc`. `npm pack` answers `942` entries, `6,623,352` bytes packed, `19,397,423` bytes unpacked and SHA-256 `2203101bcd4367cde3500a3ba2f20232748702aaae0863d7012f646175019e36` - byte-identical to the `33c05380` measure, because `labs/TASKS.md` and `release/` are the only paths that moved and neither is packaged. `scripts/repro-build.js` agrees on the same digest for both clean builds. Both sheets now state that a final `npm pack` measure must be run at the final head before the hand publish.",
+            "Docker, measured rather than simulated: the image builds on `node:26-alpine` (`0.8.6` in `VANT_VERSION`, `vant --version` and the OCI label), `models/state.json` ships as a file, the container boots `all` mode, `GET /health` answers `{\"version\":\"0.8.6\",\"status\":\"ok\"}` and reports `healthy`, and the `docker.yml` hardened boot (read-only root, `--cap-drop=ALL`, `no-new-privileges`, noexec `/tmp`, seeded `models/` volume) passes locally. The sheets' older \"blocked, no engine\" section is replaced by those commands and results.",
+            "Two things the measurement corrected in the sheets, not in the code: a bare-image `vant doctor` exits `1` (three posture FAILs from the container's own `0.0.0.0` binds and missing auth key - the loopback form exits `0` with WARN), and `VANT_AUTH_KEY` alone does not close the REST door (it needs `VANT_SERVER_AUTH_REQUIRED=1`; the REST door reads `x-api-key`, not `Authorization: Bearer`) while `doctor`'s `auth-door` row reports `ok` on key presence alone. Both are recorded as pre-publish caveats for the owner.",
+            "`T1259-VANT-EV2Q7`: the home-site fix that shows the burger menu at every width (#883) shipped without an entry in this log. It is recorded here rather than left out of the release notes, which already name it.",
+            "Re-measured twice, because the head moved: at `de5867da` the tarball was 942 entries / 6,623,352 B / `2203101b...` (still byte-identical to `33c05380`), and at the current head `7d572be4` it is 942 entries / 6,629,500 B packed / 19,416,937 B unpacked / `fdac93d9...`, because #896, #898 and #901 changed `lib/`, which is packaged. Both clean builds (a detached worktree and a `git archive` extraction) answer the same digest, so the number is a property of the tree. The rc sheet now carries a per-head table, and both sheets say plainly that a FINAL measure is required at the final head before the tag.",
+            "`tests/wave-v21-package-docker.test.js` P1 graded the Docker line by requiring the words \"blocked / not run\", which was true when the sheet had no engine and false once the sheet carried real measurements - a pin that would have refused the better answer. It now requires the sheet to STATE its Docker status (either the unavailable wording or a measured build), and the rc sheet's entry-count line keeps the `Entries: <n> files` form the pin reads."
+          ]
         }
       ]
+    },
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "a configured key is not a closed door",
+      "sections": [
+        {
+          "name": "Round 426: `vant doctor` grades auth enforcement, not key presence (T1272-VANT-M5XBJ)",
+          "items": [
+            "`config.authPosture()` returned key presence and nothing else, so three surfaces reported a closed door on an install that had none: its `line` said \"transport doors accept x-api-key / Bearer with this key\", `vant server`/`vant mcp`/`vant headless` printed that line at boot, and `vant doctor`'s `auth-door` row answered `ok \"doors require a key (source: VANT_AUTH_KEY)\"`. `lib/server.js` authenticates only when `server.authRequired` (`VANT_SERVER_AUTH_REQUIRED=1`) is set and the MCP door only when `mcp.requireKey` (`VANT_MCP_REQUIRE_KEY=1`) is; measured on the 0.8.6 image with only `VANT_AUTH_KEY` set, `POST /call` answered `200` with no credential and `200` with a wrong one.",
+            "The posture now carries `restRequired`/`mcpRequired`, its line names which door actually requires the key (or says plainly that none does), and `auth-door` answers `ok` only when a key resolves *and* a door requires it, `warn` naming the flags otherwise. The remedy no longer claims `vant init` mints an auth key (it does not; it mints the storage, audit-head and token secrets). `docs/operations/doctor-security.md` states the distinction; `docs/reference/rest-api.md` and `docs/openapi.yaml` already documented the flag, which is why this was a doctor over-report rather than a wire change.",
+            "Pins: `tests/doctor-security.test.js` D7b/D7c (both fail against the pre-fix `lib/`, pass after; the D7 controls and the other 32 pins hold on both trees)."
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "release",
+      "version": "0.8.6",
+      "date": null,
+      "title": "product links everywhere and typed relay edge errors",
+      "sections": []
     },
     {
       "kind": "release",

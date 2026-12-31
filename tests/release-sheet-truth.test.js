@@ -21,6 +21,7 @@
  *       the digest, and the owner sheet keeps the re-measure instruction
  *   R5  the owner sheet's pre-check list carries the store gate and the key gate
  *   R6  every `release/` and `tests/` path a sheet names exists
+ *   R7  no changelog, sheet or store file carries a leftover merge marker
  *
  * What was measured, so nobody has to trust the header:
  *
@@ -79,7 +80,8 @@ const pointerMisuse = [];
 const ledgerLines = [];
 for (const [file, body] of text) {
     body.split('\n').forEach((line) => {
-        if (/labs\/TASKS\.md/.test(line) && !/pointer/i.test(line)) pointerMisuse.push(`${file}: ${line.trim().slice(0, 90)}`);
+        const claimsTheList = /(task (list|ledger)|TASK KEYS|the list\b)/i.test(line);
+        if (/labs\/TASKS\.md/.test(line) && claimsTheList && !/pointer/i.test(line)) pointerMisuse.push(`${file}: ${line.trim().slice(0, 90)}`);
         if (/(task (list|ledger)|TASK KEYS)/i.test(line) && /labs\//.test(line) && !/labs\/tasks\//.test(line)) ledgerLines.push(`${file}: ${line.trim().slice(0, 90)}`);
     });
 }
@@ -105,17 +107,27 @@ const rcDigest = digests(rc);
 ok('R4 both measurement sheets exist', Boolean(owner) && Boolean(rc), `owner=${owner.length} rc=${rc.length}`);
 ok('R4b the sheets carry the same tarball digest', ownerDigest.length > 0 && rcDigest.length > 0 && ownerDigest.some((d) => rcDigest.includes(d)), `owner=${ownerDigest} rc=${rcDigest}`);
 
-// Each sheet words the same three numbers differently, so each is read with its
-// own pattern rather than one loose search that can latch onto a MiB figure.
-const MEASURES = {
-    entries: [/\*\*(\d[\d,]*) entries\*\*/, /Entries: `([\d,]+)`/],
-    packed: [/([\d,]{7,}) bytes packed/, /`([\d,]{7,})` bytes packed/],
-    unpacked: [/([\d,]{7,}) bytes unpacked/, /`([\d,]{7,})` bytes unpacked/]
-};
-for (const [label, [ownerRe, rcRe]] of Object.entries(MEASURES)) {
-    const a = (owner.match(ownerRe) || [])[1];
-    const b = (rc.match(rcRe) || [])[1];
-    ok(`R4c the sheets agree on the ${label}`, Boolean(a) && a === b, `owner=${a} rc=${b}`);
+// The head moves while a release pass runs, so a sheet may carry several
+// measurements. The property is therefore agreement FOR ONE HEAD: the head the
+// owner sheet measures must appear in the rc sheet's per-head table with the same
+// entries, sizes and digest. Two sheets drifting apart is the failure mode; two
+// sheets describing different heads is not.
+const ownerHead = (owner.match(/Measured head: `axolotl` `([0-9a-f]{7,40})`/) || [])[1];
+const ownerPack = owner.match(/`([\d,]{7,})` bytes packed/) || owner.match(/([\d,]{7,}) bytes packed/);
+const ownerUnpack = owner.match(/`([\d,]{7,})` bytes unpacked/) || owner.match(/([\d,]{7,}) bytes unpacked/);
+const ownerEntries = owner.match(/\*\*(\d[\d,]*) entries\*\*/) || owner.match(/(\d[\d,]*) entries/);
+const rows = new Map();
+for (const line of rc.split('\n')) {
+    const m = line.match(/^\| `([0-9a-f]{7,40})` \| ([\d,]+) \| ([\d,]+) \| ([\d,]+) \| `([0-9a-f]{40,64})` \|/);
+    if (m) rows.set(m[1], { entries: m[2], packed: m[3], unpacked: m[4], digest: m[5] });
+}
+ok('R4c the owner sheet names the head it measured', Boolean(ownerHead), String(ownerHead));
+const ownerRow = ownerHead ? rows.get(ownerHead.slice(0, 8)) || rows.get(ownerHead) : null;
+ok('R4c2 the rc table carries the head the owner sheet measured', Boolean(ownerRow), `head=${ownerHead} rows=${[...rows.keys()].join(',')}`);
+if (ownerRow) {
+    ok('R4c3 the sheets agree on the entries', ownerEntries && ownerEntries[1] === ownerRow.entries, `owner=${ownerEntries && ownerEntries[1]} rc=${ownerRow.entries}`);
+    ok('R4c4 the sheets agree on the packed bytes', ownerPack && ownerPack[1] === ownerRow.packed, `owner=${ownerPack && ownerPack[1]} rc=${ownerRow.packed}`);
+    ok('R4c5 the sheets agree on the unpacked bytes', ownerUnpack && ownerUnpack[1] === ownerRow.unpacked, `owner=${ownerUnpack && ownerUnpack[1]} rc=${ownerRow.unpacked}`);
 }
 ok('R4d the owner sheet keeps the re-measure instruction', /If more PRs land on `axolotl` before the tag, the measure must be run once more at the final head/.test(owner));
 
@@ -134,6 +146,28 @@ for (const [file, body] of text) {
     }
 }
 ok('R6 every release/ and tests/ path a sheet names exists', deadPaths.length === 0, deadPaths.join(', '));
+
+// R7 - a merge marker is a resolution nobody finished. axolotl shipped two of them
+// in CHANGELOG.md (from a release-sheet lane, of all places) and every gate passed,
+// because nothing reads the file for that shape. The files this suite owns are
+// graded here: the changelog, the feed generated from it, the sheets, and the store.
+const MARKED = ['CHANGELOG.md', 'web/home/src/generated/changelog.json',
+    ...sheets.map((f) => path.join('release', f)),
+    ...storeFiles(STORE).map((f) => path.relative(ROOT, f))];
+const marked = [];
+for (const rel of MARKED) {
+    const full = path.join(ROOT, rel);
+    if (!fs.existsSync(full)) continue;
+    const body = fs.readFileSync(full, 'utf8');
+    const hasRef = /^(<<<<<<< |>>>>>>> )/m.test(body);
+    body.split('\n').forEach((line, n) => {
+        // A bare '=======' is a legal setext heading underline; it is a marker only
+        // when the same file also carries a '<' or '>' marker line with a ref.
+        if (/^(<<<<<<< |>>>>>>> )/.test(line) || (hasRef && line === '=======')) marked.push(`${rel}:${n + 1}`);
+    });
+}
+ok('R7 no changelog, sheet or store file carries a merge marker', marked.length === 0, marked.join(', '));
+ok('R7b the marker scan reads the changelog (control)', MARKED.includes('CHANGELOG.md') && fs.existsSync(path.join(ROOT, 'CHANGELOG.md')));
 
 console.log(`\nRESULTS: ${pass} passed, ${fail} failed`);
 if (fail > 0) {

@@ -39,15 +39,13 @@ const _rawVerb = _rawArgs[0] === '--brain' ? _rawArgs[2]
     : (_rawArgs[0] && _rawArgs[0].startsWith('--brain=') ? _rawArgs[1] : _rawArgs[0]);
 if (_rawVerb !== 'init') require('../lib/primitives').loadEnvFile();
 
-const { alignCommandRows } = require('../lib/cli-text');
+const { alignCommandRows, boxTitle } = require('../lib/cli-text');
 
 const BIN_DIR = __dirname;
 
 // DISTRIBUTED: Start as distributed agent node
 async function distributed(args) {
-    console.log(`╔═══════════════════════════════════════╗`);
-    console.log(`║    Vant Distributed Agent Node        ║`);
-    console.log(`╚═══════════════════════════════════════╝`);
+    console.log(boxTitle('Vant Distributed Agent Node', { leftPad: 4 }).join('\n'));
     
     const vant = require('../lib/vant');
     
@@ -775,9 +773,7 @@ if (cmd === 'address' || cmd === 'locate') {
 
 if (!cmd || cmd === 'help' || cmd === 'vant') {
     const _banner = `
-╔═══════════════════════════════════════╗
-║         vant CLI v${version}              ║
-╚═══════════════════════════════════════╝
+${boxTitle(`vant CLI v${version}`).join('\n')}
 
 Usage: vant <command> [options]
 
