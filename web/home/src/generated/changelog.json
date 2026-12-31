@@ -16,6 +16,15 @@
           ]
         },
         {
+          "name": "Round 423: `vant qc` before `vant init` no longer leaves a MAC-less audit-head anchor (T1267-VANT-XJP6T)",
+          "items": [
+            "A fresh checkout has no `VANT_AUDIT_HEAD_SECRET`, and an audited write still writes the ledger AND its head anchor — with no MAC, because there is nothing to sign with. `vant qc` is the write the CLI banner advertises (\"Start here\"), so running the battery before `vant init` was the ordinary way in. `init` then minted the key, and from that moment an unsigned anchor correctly reads as a DOWNGRADE (an attacker could otherwise swap a signed head for a lower unsigned one and hide a tail cut) — so `verify()` reported `anchorForged`, `vant doctor` failed `audit-chain` at CRITICAL, and `vant init --reanchor-audit-head` could not help: it proves a head by its old MAC and this one had none. The reported reason (\"the ledger does not match its digests\") was wrong as well; every row still matched.",
+            "`vant init` now adopts such an anchor in the run that mints the key (`audit.adoptKeylessHead()`, one `audit:head-keyless-adopted` row). That run is the only process that can tell \"written before the copy existed\" from \"forged\", and adoption checks all of it: a usable dedicated key, an anchor carrying NO mac at all, an anchor equal to the current ledger head (seq/hash/count), and every row digest plus chain link verifying. Anything else is refused and nothing is written — a present-but-wrong MAC is never adopted.",
+            "The same pre-key write can also be plaintext while `init` turns encryption at rest on, which makes the whole trail unreadable; `init` seals it (`brain.migrateAtRest()`, the remedy the refusal names) and then adopts. A keyless anchor is now also reported by name by `--reanchor-audit-head`, which points at `vant init` instead of the generic refusal, and `doctor`'s `audit-chain` row names the cause that failed (`anchorForged`, a cut tail, a missing anchor, broken digests) instead of always blaming the row digests.",
+            "Fail-closed is untouched: a forged anchor still fails `verify()`, still fails `doctor` at critical, and `--reanchor-audit-head` still refuses to bless it. Pins: `tests/audit-anchor-keyless-adopt.test.js` A1-A12 (8 fail on the pre-fix tree; the three enforcement seams — forged-anchor, anchor↔ledger binding, row verification — each flip their own pin when removed)."
+          ]
+        },
+        {
           "name": "Round 422: a stego snapshot on an encrypted install refuses to carry the brain in clear (T1264-VANT-ST4G7)",
           "items": [
             "`vant stego snapshot` without `--encrypt` wrote the whole gathered brain (msg conversations, teams, consensus ledgers) as plaintext LSB bits into the image on an at-rest encrypted install, and `vant stego recover` read those markers back with no password. `bin/stego.js` now refuses a plain snapshot when the install encrypts its state at rest and names `--encrypt=<password>` in the message. `--encrypt` still seals the image, and a stock install keeps the plain snapshot."
