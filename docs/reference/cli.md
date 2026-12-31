@@ -23,7 +23,7 @@ A routed command's status is the status of what it reported: `0` success (and `-
 
 | Command | Description |
 |---------|-------------|
-| `vant setup` | Interactive config wizard (use `vant init` for the full first-run wizard) |
+| `vant setup` | Interactive config wizard; needs a terminal (without one it refuses with exit 2 and names `vant init --yes`). Use `vant init` for the full first-run wizard |
 | `vant start` | Startup: migrate + seed + health (pull with `--sync`; exits 1 when health or sync fails) |
 | `vant health` | System diagnostics (`-q`/`--quiet` = minimal output, `--json` = the structured report, `--sweep` = clear write debris; exits 1 on a failed or unknown check and 0 when every check is ok or warn; `--strict` makes a warn row exit 1) |
 | `vant help` | Show all commands and examples (`vant help <verb>` shows one command card when present) |

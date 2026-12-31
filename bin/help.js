@@ -103,7 +103,7 @@ const COMMANDS = {
     setup: {
         desc: 'Interactive config wizard (config.ini; no secrets)',
         usage: 'vant setup',
-        detail: 'Writes config.ini with the GitHub repo and optional transport.\nSecrets stay in environment variables. See: vant setup --help'
+        detail: 'Writes config.ini with the GitHub repo and optional transport.\nSecrets stay in environment variables. Needs a terminal; without one it\nrefuses with exit 2 and names `vant init --yes`. See: vant setup --help'
     },
     update: {
         desc: 'Check for new Vant releases',
