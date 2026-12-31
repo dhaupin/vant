@@ -56,6 +56,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **`vant mcp --help` named the flag and the default, then stopped.** A user who met `[PORT_IN_USE 409]` read the help and still had to find `docs/runtime/mcp.md` to learn what it meant. The `-p, --port` item now carries the refusal's own clause - `set VANT_MCP_PORT (or --port) to a free port, or run \`vant network port <n>\` to see what holds it` - word for word, one item in the flag table rather than a new section, and `tests/help-docs-claims.test.js` compares it against `lib/port-guard.js`'s refusal so the two cannot drift apart.
 
 - Housekeeping (#979): every round heading in this block now carries its own number, and four headings that had lost their round were reattached to the round they describe (the renumbering moved 437 to 448 and 439 to 449). A renumbered round keeps its key.
+- **A restore no longer lands a roster cut at the gather cap (T1285-VANT-GST1, #976).** Named here as a release-record receipt: the entry for that round was never written, and `scripts/release-coverage.js` refuses a commit whose identity this file does not name.
 
 ### Round 447: a brain directory at the models root was the same blind spot one level up (vant#902)
 
