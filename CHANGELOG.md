@@ -5,6 +5,11 @@ All notable changes to Vant will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.8.6] - product links everywhere and typed relay edge errors
+### Round 464: the operator grant init persists is read by sandbox health and gate advisory (#977)
+
+- **Measured on a fresh `vant init` install.** `vant init` reported `✓ operator grant persisted` in `models/private/vant/config.json` and `vant doctor --security` read it, but `vant start` health and every CLI command still said `ALLOW-BY-DEFAULT — nothing configured, no durable grants` because `capabilityPosture()` and the untouched-sandbox gate advisory read only the in-memory default stub.
+- **The persisted grant is now read in both places.** `lib/sandbox.js` `capabilityPosture()` reports the `operator-grant` posture with the declared capabilities, `lib/health-report.js` and `lib/health-human.js` render `ENFORCING (configured) — allowed: read, write, spawn` sourced from `orgchart.operatorCapabilities`, and `lib/gate.js` skips the `Sandbox not configured` advisory when the persisted grant covers the capability. The sandbox default is unchanged; `lib/doctor-security.js` keeps its existing operator-grant message.
+
 ### Round 448: the tamper door answered "clean" on a torn ledger (fix/audit-tamper-detect)
 
 - **Measured on `axolotl` at `ae755f9b`, on a scratch brain.** Seed three audit rows, cut `.audit.json` to 300 of its 414 bytes mid-entry (the salvageable-tear shape), then run `vant audit tamper-status`: it printed `Audit tamper journal: clean (.audit-tamper.json, 0 tear(s) recorded)` and **exited 0**. The verb exists because three `lib/doctor-security.js` remedies name it, so the one surface an operator reaches for after a torn trail said the trail was fine.
@@ -13,10 +18,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **The pin was masking it.** `tests/audit-tamper-status.test.js` S3 called `audit.getLedger()` before the CLI to prove the fixture tore, which is exactly the pre-read the door was missing: it graded the reader and left the door free to answer clean. S3 no longer pre-reads, and asserts no journal exists before the run. Pre-fix bin: S3/S4/S5 fail with `a torn trail must exit 1, got 0 (Audit tamper journal: clean ...)`. Post-fix: 10/10.
 - **Docs now say what to do next.** `docs/reference/cli.md` and `docs/reference/mcp-tools.md` described what happens (exit codes) and not what an operator does with exit 1: keep the `.corrupt-<stamp>` evidence copy, `--ack` once you have seen it, and let the next `vant audit` append rewrite a valid file (`recoverLedger()` refuses a salvageable tear by design; `force: true` is the override).
 
-### Round 449: the operator grant init persists is read by sandbox health and gate advisory (#977)
+### Round 463: the token half of the sync advice named a command that cannot set a secret (vant#902)
 
-- **Measured on a fresh `vant init` install.** `vant init` reported `✓ operator grant persisted` in `models/private/vant/config.json` and `vant doctor --security` read it, but `vant start` health and every CLI command still said `ALLOW-BY-DEFAULT — nothing configured, no durable grants` because `capabilityPosture()` and the untouched-sandbox gate advisory read only the in-memory default stub.
-- **The persisted grant is now read in both places.** `lib/sandbox.js` `capabilityPosture()` reports the `operator-grant` posture with the declared capabilities, `lib/health-report.js` and `lib/health-human.js` render `ENFORCING (configured) — allowed: read, write, spawn` sourced from `orgchart.operatorCapabilities`, and `lib/gate.js` skips the `Sandbox not configured` advisory when the persisted grant covers the capability. The sandbox default is unchanged; `lib/doctor-security.js` keeps its existing operator-grant message.
+- **The surviving half of the T1051 defect.** The reported line (`[Start] sync: Config not set. Run "vant setup" first.`) is gone from the tip, but the token half still said "`vant setup` writes it in a terminal". It cannot: the command table calls `setup` an "Interactive config wizard (config.ini; no secrets)", its own output says "Set GITHUB_TOKEN as env var, NOT in config.ini", and with no TTY it exits 2 and writes nothing. A first-runner was sent to a wizard that cannot do the thing it was named for.
+- **The advice names the mechanism now**: `.env` (chmod 600) or the shell export, plus the one true fact about a command - `vant init` writes the `.env` skeleton, and no command stores a token for you.
+- **Exit codes were already right and are unchanged**: `vant start` exits 0 with an advice line (not a failure), and `vant start --sync` on an unconfigured install exits 1 with `[Start] Sync: FAILED`. Measured on a packed tarball in an empty folder, before and after.
+- Pins: `tests/sync-readiness.test.js` R5 (red before the fix - it reads the command table and refuses an advice that names a command that cannot set a secret) and `tests/wave-v18-fresh-user.test.js` F4 (its `/vant setup/` assertion was the pin asserting the defect; it now grades the mechanism).
+
+### Round 462: every round heading carries its own number (vant#979)
+
+- The tip carried duplicate headings (two `### Round 443`, two `### Round 446`) because two lanes renumbered independently as the base moved, and four headings had lost the body they described. Each heading now carries its own number and its own body. No behaviour change: `CHANGELOG.md` is the source of the release body.
 
 ### Round 446: a taken port is a refusal, an environment-shaped pin, and the exception census (T1284-VANT-X80ZQ) (#952)
 
