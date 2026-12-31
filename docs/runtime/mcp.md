@@ -36,11 +36,13 @@ The default port is **3457** and the default bind address is `127.0.0.1`.
 | GET | `/mcp/events` | Server-sent event stream (alias: `/events`) |
 | GET | `/health` | Liveness check with `face`, `version`, `status`, and `timestamp` |
 
+`GET /mcp` and `POST /mcp` are not endpoints: both answer HTTP 404 with `{"error":"not found","endpoints":["GET /mcp/tools","POST /mcp/exec","GET /mcp/events","GET /health"]}`. This HTTP door is a Vant JSON tool surface, not MCP JSON-RPC over HTTP. A client runs one tool with `POST /mcp/exec`; MCP JSON-RPC is only on `vant mcp --stdio`.
+
 `GET /mcp/tools` returns `{ "tools": [...] }`. The legacy `GET /tools` returns the array directly. Each tool row carries `name`, `description`, `inputSchema`, and `guestClass` (`read`, `write`, or `admin`). A valid operator seat token in the `Authorization: Bearer` header adds an `allowed` flag for each tool. `GET /mcp/tools`, `GET /tools`, and `GET /health` stay readable when `mcp.requireKey` is on; they expose only the exposed tier and liveness fields.
 
 ### Execute a tool
 
-`POST /mcp/exec` accepts the flat shape or a JSON-RPC-style shape:
+`POST /mcp/exec` accepts the flat shape or a JSON-RPC-style shape (`method` is the tool name, not a JSON-RPC method such as `tools/call`):
 
 ```bash
 curl -s -X POST http://127.0.0.1:3457/mcp/exec \
