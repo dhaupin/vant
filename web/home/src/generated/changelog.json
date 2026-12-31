@@ -10,6 +10,13 @@
       "title": "product links everywhere and typed relay edge errors",
       "sections": [
         {
+          "name": "Round 443: three derived artifacts lagged the tip, and the release-identity gate has no floor (#965)",
+          "items": [
+            "**Measured on `axolotl` at `1ac7de45`, where `ci` and two sweep shards were red on drift rather than defects.** `docs/reference/cli.md` said the sweep runs 1071 suites (the tree had 1072), `web/home/src/generated/stats.json` said 1069 (the tree had 1072), and `docs/security/threat-model.md` cited `lib/config.js:1246` for `tokenSecret()`, which sits at 1275. The doc, its pin and the feed are true again; `tests/doc-count-truth.test.js` 5/5 and `tests/docs-truthfulness.test.js` 0 failed.",
+            "**The release-coverage gate grades a squash-merge number the branch cannot know.** `scripts/release-coverage.js` reads `v<tag>..HEAD` and refuses any commit carrying an identity this file never names, so every merge into `axolotl` mints a number that reds the tip until a follow-up commit names it - `#938` and `#965` both did. The number is a property of the merge, not of the branch; a fix belongs in the gate (grade the round entry, or exempt the merge commit itself), not in one more trailing edit. Named here so the next lane budgets for it rather than re-diagnosing it."
+          ]
+        },
+        {
           "name": "Round 442: the loose-config warning was printed twice per command (T1283-VANT-WARN1)",
           "items": [
             "**Measured on a packed install, every command.** A fresh tarball install boots the shipped stone, whose `models/private/vant/config.json` is mode 0644 and hidden from nobody, so `bin/vant.js` loaded the config and warned, then dispatched `bin/<cmd>.js`, which loaded the same config in its own process and warned again: two identical `[config] config.json (vant) carries secrets but is mode 0644` lines before the command's own output.",
