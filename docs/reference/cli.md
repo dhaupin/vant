@@ -595,6 +595,7 @@ vant guest list
 vant guest revoke <id>
 vant guest pair --code <code-from-vant-headless>
 vant guest seat --name <name> [--expires 1h]
+vant guest repair [--yes]   # keep a corrupt roster as evidence, then start empty
 ```
 
 Guest tokens are `vguest_<id>_<secret>` randoms, hashed at rest; roles ride the sandbox capability vocabulary (observer read-only, human +write+spawn, agent +exec), never a fourth permission system.
@@ -951,7 +952,7 @@ vant build-test    # Build verification (cwd-independent)
 vant format-test   # format.js test suite (cwd-independent)
 ```
 
-`bin/test-core.js` resolves the repo's `tests/` directory, so `vant test` runs its five smoke suites, `vant test core` runs the core set, and `vant test full` runs every `tests/*.test.js` file. The maintained sweep is `node tests/run-all.js` (`npm run sweep`), which runs every `tests/*.test.js` suite (1063 today) with a per-suite timeout.
+`bin/test-core.js` resolves the repo's `tests/` directory, so `vant test` runs its five smoke suites, `vant test core` runs the core set, and `vant test full` runs every `tests/*.test.js` file. The maintained sweep is `node tests/run-all.js` (`npm run sweep`), which runs every `tests/*.test.js` suite (1066 today) with a per-suite timeout.
 
 Some dev tools are invoked with node directly rather than through the `vant` dispatcher:
 

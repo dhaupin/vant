@@ -303,6 +303,9 @@
     "E_COLLISION": {
       "status": 409
     },
+    "E_CONFLICTING_CREDENTIALS": {
+      "status": 401
+    },
     "E_CRON_AUTHORITY_DENIED": {
       "status": 403
     },
@@ -435,6 +438,9 @@
     },
     "E_GUEST_RESPONSE_CAPPED": {
       "status": 413
+    },
+    "E_GUEST_SCOPE": {
+      "status": 403
     },
     "E_HASH_INPUT": {
       "status": 400
@@ -629,6 +635,9 @@
     },
     "E_NOT_REGISTRY": {
       "status": 403
+    },
+    "E_NO_CREDENTIAL": {
+      "status": 401
     },
     "E_NO_PARTICIPATION": {
       "status": 400
@@ -1004,6 +1013,9 @@
     },
     "E_WATCH_ONE_SHOT": {
       "status": 400
+    },
+    "E_WRONG_CREDENTIAL_HEADER": {
+      "status": 401
     },
     "FILE_NOT_FOUND": {
       "status": 404

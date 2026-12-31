@@ -113,7 +113,9 @@ async function main() {
     // lib/bus-durable.js and lib/telegram.js, removing them from the baseline.
     // 116, up from 115: the vant-bridges pack attacks the new lane door
     // (lib/bridges.js), so it arrives with a row rather than with a baseline gap.
-    ok('D5b real tree reports the attacked count', /117 attacked/.test(real.stdout), real.stdout);
+    // 119 attacked: 117 from the base (vant-bridges lane door) plus two from this
+    // branch (#902 door-auth-posture-shapes, T1275 tenant-trace-never-carries-a-credential).
+    ok('D5b real tree reports the attacked count', /119 attacked/.test(real.stdout), real.stdout);
 
     // D6 - a clean fixture passes: everything it has is named by a row.
     const clean = fixture({ modules: ['lib/one.js', 'lib/two.js'], named: ['lib/one.js', 'lib/two.js'], withBaseline: true });
