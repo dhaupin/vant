@@ -5,6 +5,12 @@ All notable changes to Vant will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.8.6] - product links everywhere and typed relay edge errors
+### Round 481: the tarball census learns `web/kit/`, and the merge-minted identities are written down (#961)
+
+- **`npm-tarball` T5b refused the shipped artifact.** `e137873e7` moved the app-install guard from the pod's `scripts/` into `web/kit/scripts/` and added `web/kit/` to `package.json` `files`, so the packing check met a build script its shipping-row census had never seen. The row is declared now and the check passes against the real `npm pack` list.
+- **Two reds appeared only after the merge, and neither was the branch's.** `scripts/release-coverage.js` named the squash identities `#943` and `#948`, which a branch cannot know before it lands, and a slash-named PR head (`agent-docs/tamper-door`) never fired the `agent-*` push lane (`total_count: 0` twice across a reopen). Both are recorded in `labs/reports/first-contact-truth-2026-12-31.md` so the next lane does not pay them again.
+- Pins: `tests/npm-tarball.test.js` T5b.
+
 ### Round 467: the operator grant init persists is read by sandbox health and gate advisory (#977)
 
 - **Measured on a fresh `vant init` install.** `vant init` reported `✓ operator grant persisted` in `models/private/vant/config.json` and `vant doctor --security` read it, but `vant start` health and every CLI command still said `ALLOW-BY-DEFAULT — nothing configured, no durable grants` because `capabilityPosture()` and the untouched-sandbox gate advisory read only the in-memory default stub.
@@ -35,7 +41,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Exit codes were already right and are unchanged**: `vant start` exits 0 with an advice line (not a failure), and `vant start --sync` on an unconfigured install exits 1 with `[Start] Sync: FAILED`. Measured on a packed tarball in an empty folder, before and after.
 - Pins: `tests/sync-readiness.test.js` R5 (red before the fix - it reads the command table and refuses an advice that names a command that cannot set a secret) and `tests/wave-v18-fresh-user.test.js` F4 (its `/vant setup/` assertion was the pin asserting the defect; it now grades the mechanism).
 
-### Round 462: every round heading carries its own number (vant#979)
+### Round 462: every round heading carries its own number (vant#979, #981, #986, #989)
 
 - The tip carried duplicate headings (two `### Round 443`, two `### Round 446`) because two lanes renumbered independently as the base moved, and four headings had lost the body they described. Each heading now carries its own number and its own body. No behaviour change: `CHANGELOG.md` is the source of the release body.
 
