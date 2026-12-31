@@ -176,10 +176,7 @@ async function main() {
             'web/kit/contracts/relay-contract.js',
             'packs/public/vant-brain/pack.json', 'packs/public/vant-relay/index.mjs',
             'models/public/vant/identity.md', 'models/public/vant/agents/templates.json',
-            'config.example.ini', 'settings.example.ini', 'mood.example.ini', '.env.example',
-            // (rehearsal) every shipped app's build script runs this guard; without
-            // it `npm run build` in an installed web/dashboard dies on MODULE_NOT_FOUND.
-            'scripts/require-app-deps.js'
+            'config.example.ini', 'settings.example.ini', 'mood.example.ini', '.env.example'
         ]) {
             assert(files.includes(must), 'tarball is missing ' + must);
         }

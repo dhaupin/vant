@@ -214,6 +214,9 @@ function graphReport() {
         if (!shipped.has(rel)) binMissing.push({ name, target });
     }
 
+    // `scripts/` is dev rig and does not ship. The frontends' build preflight
+    // lives in the shipped kit (`web/kit/scripts/require-app-deps.js`), so no
+    // exception to this rule is needed.
     const forbidden = packed.files
         .map((f) => f.path)
         .filter((p) => /^(models\/private|packs\/control|web\/home|tests|labs|\.git|\.wt)\//.test(p)

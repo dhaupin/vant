@@ -107,7 +107,7 @@ npm ci --prefix web/dashboard   # then: npm --prefix web/dashboard run build
 npm ci --prefix web/relay       # then: npm --prefix web/relay run build
 ```
 
-Every frontend check (`typecheck`, `test`, `build`) starts with `node ../../scripts/require-app-deps.js`, so a missing install stops with the exact `npm ci --prefix` command instead of a wall of `Cannot find module 'react'` errors. The root package carries `typescript`, so without that guard `tsc` still runs and the report reads as broken code rather than a missing install.
+Every frontend check (`typecheck`, `test`, `build`) starts with `node ../kit/scripts/require-app-deps.js`, so a missing install stops with the exact `npm ci --prefix` command instead of a wall of `Cannot find module 'react'` errors. The root package carries `typescript`, so without that guard `tsc` still runs and the report reads as broken code rather than a missing install.
 
 ## Pre-commit checks
 

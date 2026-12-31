@@ -413,8 +413,14 @@ step_dashboard() {
     ( cd "$app" && npm ci --no-audit --no-fund ) >"$STEP_LOG" 2>&1 || fail "npm ci in the tarball's dashboard failed"
     ( cd "$app" && npm run build ) >>"$STEP_LOG" 2>&1 || fail "the tarball's dashboard did not build"
     [ -f "$app/dist/index.html" ] || fail "the build produced no dist/index.html"
-    if grep -q 'require-app-deps' "$app/package.json" && [ ! -f "$PKG/scripts/require-app-deps.js" ]; then
-        fail "the dashboard build needs scripts/require-app-deps.js and the tarball does not ship it"
+    # Whatever guard the app's own build script names must resolve INSIDE the
+    # artifact: a shipped app cannot reach outside the package. Read the command,
+    # do not hardcode the path (the guard moved once already).
+    local guard
+    guard="$(node -e 'try{const s=require(process.argv[1]).scripts||{};const m=Object.values(s).join(" ").match(/node\s+(\S*require-app-deps\.js)/);if(m)process.stdout.write(m[1]);}catch(e){}' "$app/package.json")"
+    if [ -n "$guard" ]; then
+        ( cd "$app" && [ -f "$guard" ] ) \
+            || fail "the app's build names $guard and the artifact does not carry it"
     fi
 
     local port
