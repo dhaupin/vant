@@ -223,3 +223,46 @@ function insertAboveSite() {
     console.log(`\n  ${passed} passed, ${failed} failed\n`);
     process.exit(failed > 0 ? 1 : 0);
 })();
+
+// T7. A contended prose file is where a conflict marker lands, and nothing else
+// looked: `parse-changelog.mjs` read the marked file happily and the parity gate
+// passed, so the markers shipped on `axolotl` twice - once at 173ddd17 and once
+// in this very merge, where the changelog conflicted beside the stats feed and
+// only the feed was noticed. A start-of-line marker in a committed file is never
+// content.
+function scanMarkers(list) {
+  const bad = [];
+  for (const rel of list) {
+    const full = path.isAbsolute(rel) ? rel : path.join(ROOT, rel);
+    if (!fs.existsSync(full)) continue;
+    fs.readFileSync(full, 'utf8').split('\n').forEach((line, i) => {
+      // prose may NAME a marker ("... carried two leftover merge markers"); only
+      // a line that IS one counts.
+      if (line.startsWith('<<<<<<< ') || line.startsWith('>>>>>>> ') || line.trimEnd() === '=======') {
+        bad.push(rel + ':' + (i + 1));
+      }
+    });
+  }
+  return bad;
+}
+
+test('T7 no committed feed or prose file carries a leftover conflict marker', () => {
+  const bad = scanMarkers(['CHANGELOG.md', 'AGENTS.md', 'labs/TASKS.md',
+    'web/home/src/generated/changelog.json', 'web/home/src/generated/stats.json',
+    'labs/capability-matrix.md', 'docs/operations/generated-feeds.md']);
+  assert.deepStrictEqual(bad, [], 'conflict markers committed in: ' + bad.join(', '));
+});
+
+test('T7b control: the scan finds a marker, and ignores prose that names one', () => {
+  const dir = fs.mkdtempSync(path.join(ROOT, 'models', 'private', 'treadmill-markers-'));
+  try {
+    const marked = path.join(dir, 'marked.md');
+    fs.writeFileSync(marked, ['# title', '<<<<<<< HEAD', 'a', '=======', 'b', '>>>>>>> branch', ''].join('\n'));
+    assert.deepStrictEqual(scanMarkers([marked]).length, 3, 'a real marker block is three lines');
+    const prose = path.join(dir, 'prose.md');
+    fs.writeFileSync(prose, '- a previous round carried two leftover merge markers (`=======` and `>>>>>>> 173ddd17 ...`) in prose\n');
+    assert.deepStrictEqual(scanMarkers([prose]), [], 'prose that names a marker is not a marker');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -8,7 +8,7 @@ nav_order: 112
 ---
 # Configuration
 
-Vant has one runtime config layer, per-brain config files, and environment variables. `config.ini` is not a settings file for the runtime.
+Vant has one runtime config layer, per-brain config files, environment variables, and the operator's flat `config.ini`. `lib/config.js` reads the ini too, so `vant config get` and the runtime answer the same question about a key the operator set there.
 
 ## Config precedence
 
@@ -20,7 +20,9 @@ Vant has one runtime config layer, per-brain config files, and environment varia
 | 2 | **Exported env var** | `process.env` for a key in `ENV_REGISTRY` | process | `.env`, shell, container env |
 | 3 | **Brain config** | `models/private/<brain>/config.json` | persists, per brain | `vant config set <key> <val>` |
 | 4 | **Global config** | env-derived defaults plus `vant.config.js` | process | `vant.config.js` (path override: `VANT_CONFIG`) |
-| 5 | **Built-in defaults** | the literals in `load()` and domain getters | - | - |
+| 5 | **Declared env channel** | `process.env` for the key's own `ENV_REGISTRY` row | process | shell, container env |
+| 6 | **`config.ini`** | the flat `KEY=VALUE` file in the project root | persists, per install | `vant init`, `vant setup`, by hand; path override `CONFIG_PATH` |
+| 7 | **Built-in defaults** | the literals in `load()` and domain getters | - | - |
 
 Rules that matter in practice:
 
@@ -30,16 +32,20 @@ Rules that matter in practice:
 4. `get(key, defaultValue, { brain })` reads that named brain's config before falling through to global config.
 5. `vant.config.js` is read as data in a null-prototype VM context with code generation disabled. It cannot `require` modules or reach the host process.
 6. `vant config set` persists to the current brain's `config.json` and keeps the in-process flag round-trip. Dedicated accessors such as `mcpRequireKey()` follow the same ladder.
+7. A domain getter (the clamped knobs: `rag.*`, `vector.*`, `sync.*TimeoutMs`, `wal.enabled`, `nature.*`) answers before the raw channels, because the getter owns the clamp: `vant config get rag.limitMax` reports the value the runtime enforces, not the raw env text.
+8. A declared key reads back whichever spelling the operator used. `github.repo` resolves `VANT_GITHUB_REPO`, then `GITHUB_REPO` in `config.ini`; `vant config get GITHUB_REPO` answers the same value, and `vant config get github` shows the section with the same leaves filled in.
 
 ## Config files and the `.ini` question
 
-`lib/config.js` reads no `.ini` file. There is no ini parser in the config layer.
+`lib/ini.js` is the one flat-ini reader. `lib/config.js`, `lib/sync-readiness.js` and `bin/sync.js` all read through it, so a key set in `config.ini` has one meaning.
+
+The dialect is flat `KEY=VALUE` lines, `#` or `;` comments, blank lines skipped, the first `=` splits. Sections are not part of it. A value that is only a placeholder (`${VAR}`, or the example's `your-username/your-repo`) reads as NOT SET to the sync readiness check, while `vant config get` still prints the literal, because that is what the file says.
 
 | Path | Owner | What it does |
 |------|-------|--------------|
 | `models/private/<brain>/config.json` | `lib/config.js` | Per-brain persisted settings, mode `0600` when written by Vant. `vant config get/set` reads and writes this file. |
 | `vant.config.js` | `lib/config.js` | Optional JS object exported as data; path override `VANT_CONFIG`. |
-| `config.ini` | `bin/sync.js`, `bin/setup.js`, `bin/init.js` | `vant setup` and `vant init` write it as an install record. `bin/sync.js` reads `GITHUB_REPO` from it (override path with `CONFIG_PATH`). |
+| `config.ini` | `lib/ini.js` via `lib/config.js`, `bin/sync.js`, `bin/setup.js`, `bin/init.js` | `vant setup` and `vant init` write it as an install record. `vant config get <key>` reads the declared keys from it, and `bin/sync.js` reads `GITHUB_REPO` from it (override path with `CONFIG_PATH`). |
 | `config.example.ini`, `settings.example.ini` | - | Reference cards for key names. No runtime module reads `settings.ini` or `mood.ini`. |
 
 Persist runtime settings with `vant config set <key> <value>` or an environment variable. Do not put secrets in `config.ini`; `GITHUB_TOKEN` is read from the environment, and the auth resolver reads `VANT_AUTH_KEY`, the optional OS keychain (`VANT_KEYCHAIN`), its deprecated aliases (`VANT_API_KEY`, `VANT_MCP_API_KEY`), or persisted `mcp.apiKey`.
@@ -60,7 +66,7 @@ Persist runtime settings with `vant config set <key> <value>` or an environment 
 | Variable | Required | Description |
 |----------|----------|-------------|
 | `GITHUB_TOKEN` | For sync | GitHub PAT with repo scope. Read from env only; never written to `config.ini`. |
-| `GITHUB_REPO` | For sync | `owner/repo` read by `bin/sync.js` from `config.ini`. `vant config` also recognizes `VANT_GITHUB_REPO`. |
+| `GITHUB_REPO` | For sync | `owner/repo` read from `config.ini` by `bin/sync.js`, and by `vant config get github.repo` / `vant config get GITHUB_REPO`. The `VANT_GITHUB_REPO` env var is the same key's declared channel. |
 | `GITHUB_BRANCH` | No | Template field in `config.ini` only; `vant sync` does not read it. Use `--branch <name>` or the current git branch. |
 | `CONFIG_PATH` | No | Path `bin/sync.js` reads for `GITHUB_REPO` (default `config.ini`). |
 | `VANT_GITHUB_TOKEN` | No | Registered alias for the GitHub token getter. `GITHUB_TOKEN` is the usual value. |
