@@ -54,7 +54,7 @@
           ]
         },
         {
-          "name": "Round 464: a newcomer's first install is a gate now (T1285-VANT-GXJ1H)",
+          "name": "Round 466: a newcomer's first install is a gate now (T1285-VANT-GXJ1H)",
           "items": [
             "**The gap.** Every step in `scripts/release-rehearsal.sh` started from a brain that already existed (`init` had run, or a stone had booted). Nothing graded the first install: that the boot refuses the 18-brain stone shipped inside the package instead of quietly adopting it, that the tree stays an install and not a copy of the OS template, or that the empty-brain doors answer honestly.",
             "**The gate.** `--only fresh-install` packs the tree, installs the tarball in an empty directory outside every checkout, and grades what prints and what lands: `vant boot` lands in amnesia mode (exit non-zero, nothing restored); the boot sequence a first write-scoped command runs prints exactly **two** `Horcrux restore skipped:` lines - one per shipped stone - and names the deliberate restore (`restore deliberately with: vant horcrux restore`); no `[transform] Restored` line appears; the install's brain count equals the count `vant brain list` reports; `models/public` is absent and `models/` holds at most 8 files; `GET /health` answers 200; `vant onboard files` says `(none yet` and `vant onboard read identity.md` refuses with `File not found`; `vant horcrux inspect <stone> axolotl-os-2026` still reports `Brains: 18` and changes nothing.",
