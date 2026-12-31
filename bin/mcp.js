@@ -113,7 +113,7 @@ Endpoints (server mode):
   GET  /health      Liveness check
 
 Related:
-  vant headless   Boot the combined pod (MCP door plus health-only REST)
+  vant headless   Boot the combined pod (MCP door plus REST sidecar: /health, POST /call)
   Docs:           docs/runtime/mcp.md
 `);
 }

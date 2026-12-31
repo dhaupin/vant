@@ -218,7 +218,7 @@ State entries are TTL-cached. Set `ttl` or `expiresAt` through the memory lib AP
 | `vant islands` | Island component boot |
 | `vant mcp` | MCP server for AI tools |
 | `vant play` | Drive a world through the gamestruct lane (`--door`, `--steps`, `--want`): observe -> act -> wait -> events, one act per turn, a JSONL session log; a gated verb (trade/drop/destroy/spend/purchase/sell) is refused locally until the world's gate covers its act path; a recovered transport drop reconnects at the cursor and still exits 0, while a door never reached exits 1 |
-| `vant headless` | Serving pod front door (#187): MCP door as THE API, REST health-only, node registration, pairing code, one honest auth posture |
+| `vant headless` | Serving pod front door (#187): MCP door as THE API, REST sidecar (`/health`, `POST /call`), node registration, pairing code, one honest auth posture |
 | `vant api` | Bare `vant api` starts the bare server face via `startFull({ mode: 'api' })`; `vant api status|routes|tools|call|docs` runs the utility CLI in `bin/api.js` |
 | `vant all` | Legacy combined server name: MCP door plus the bare server face (built-ins only); prefer `vant headless` |
 | `vant distributed` | Start as a distributed agent node (registry and consensus layers; inline handler) |
@@ -328,7 +328,7 @@ vant error explain <code>
 vant error stats
 vant error recent
 
-vant headless --port 3457 --api-port 3456  # Start the serving pod (MCP door + health-only REST)
+vant headless --port 3457 --api-port 3456  # Start the serving pod (MCP door + REST sidecar: /health, POST /call)
 vant distributed                  # Start as a distributed agent node
 vant compute list                 # List available compute connectors
 vant compute run node "console.log(1 + 1)"  # Run code in a language (node, python, ...)

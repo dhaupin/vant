@@ -612,7 +612,7 @@ See: vant s3 --help`
     all: {
         desc: 'Legacy name for the combined server (prefer: vant headless)',
         usage: 'vant all',
-        detail: 'Legacy (#187 retire list): same as the serving pod. Prefer:\n  vant headless - MCP door as THE API, REST health-only, node\n  registration, pairing code, one honest auth posture.'
+        detail: 'Legacy (#187 retire list): same as the serving pod. Prefer:\n  vant headless - MCP door as THE API, REST sidecar (/health, POST /call), node\n  registration, pairing code, one honest auth posture.'
     },
     headless: {
         desc: 'Start the headless serving pod (MCP door as THE API)',

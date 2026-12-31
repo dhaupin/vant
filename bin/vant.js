@@ -953,7 +953,7 @@ Headless (the serving pod):
   vant headless [--port <n>] [--api-port <n>] [--bind <addr>]
   vant all        Legacy combined server name (prefer vant headless)
     Boots the combined pod: the MCP door IS the headless API (Rook's prime
-    directive, #185/#187); the REST listener drops to health-only. The node
+    directive, #185/#187); the REST listener keeps /health and POST /call (/tools and /brain retired). The node
     registers for discovery; the ONE auth posture prints; a pairing code
     is handed out for a dashboard session. Programmatic door:
     await require('../lib/vant').startHeadless();
@@ -1237,15 +1237,15 @@ if (!script) {
         // audit retired the trifecta framing. Keep it working (honest
         // pointer; no removal), but the front door is `vant headless`.
         if (cmd === 'all') {
-            console.log('Note: `vant all` is the legacy name. Prefer `vant headless` - the serving pod\n  with the MCP door as THE API (REST drops to health-only), node registration,\n  and a pairing code. (Issue #187 retire list.)\n');
+            console.log('Note: `vant all` is the legacy name. Prefer `vant headless` - the serving pod\n  with the MCP door as THE API (REST keeps /health and POST /call), node registration,\n  and a pairing code. (Issue #187 retire list.)\n');
         }
         // (#187, H6) `vant headless` = the pod's front door: MCP door as THE
-        // API, REST health-only, node registration, pairing code, ONE honest
+        // API, REST sidecar (/health, POST /call), node registration, pairing code, ONE honest
         // auth posture. Runs STARTUP ONLY here - the long-lived pod keeps
         // the event loop alive through the same leash below.
         if (cmd === 'headless') {
             if (args.slice(1).some((a) => a === '-h' || a === '--help')) {
-                console.log(`\nHeadless serving pod (issue #187): the pod, not "REST without MCP".\n\nUsage: vant headless [--port <mcp>] [--api-port <rest>] [--bind <addr>]\n\nBoots the combined pod:\n\n  - the MCP door IS the headless API (the same 300+ tools any client gets -\n    no privileged dashboard surface exists)\n  - the REST listener drops to health-only (/tools and /brain retired)\n  - the node registers for discovery\n  - the ONE auth posture prints, and a pairing code is handed out\n\nPer-identity multi-guest auth (H1) is LIVE: guest tokens gate the door by\nrole (observer/human/agent), revoke is denylist-backed, and the pairing\ncode redeems single-use via 'vant guest pair --code ...'.\n\nPorts: VANT_MCP_PORT (default 3457), VANT_SERVER_PORT (default 3456),\nbind: VANT_SERVER_BIND (default 127.0.0.1).\n`);
+                console.log(`\nHeadless serving pod (issue #187): the pod, not "REST without MCP".\n\nUsage: vant headless [--port <mcp>] [--api-port <rest>] [--bind <addr>]\n\nBoots the combined pod:\n\n  - the MCP door IS the headless API (the same 300+ tools any client gets -\n    no privileged dashboard surface exists)\n  - the REST sidecar keeps /health and POST /call (/tools and /brain retired)\n  - the node registers for discovery\n  - the ONE auth posture prints, and a pairing code is handed out\n\nPer-identity multi-guest auth (H1) is LIVE: guest tokens gate the door by\nrole (observer/human/agent), revoke is denylist-backed, and the pairing\ncode redeems single-use via 'vant guest pair --code ...'.\n\nPorts: VANT_MCP_PORT (default 3457), VANT_SERVER_PORT (default 3456),\nbind: VANT_SERVER_BIND (default 127.0.0.1).\n`);
                 process.exit(0);
             }
             const opts = { debug: true };
