@@ -18,8 +18,7 @@
  *     substitutions and shell separators);
  *   - inline code spans whose whole text starts with the invocation;
  *   - standalone backticked flags (external tool/script flags are separated
- *     from CLI flags; the one documented CLI flag missing from every routed
- *     command, `--raw`, carries an explicit recorded disposition).
+ *     from CLI flags; a flag missing from every routed command is a finding).
  * Runtime message scanning reads string literals from bin/*.js and lib/*.js;
  * a minimal JS tokenizer ignores comments and keeps prose quotes distinct from
  * code, so flags named only in error/help text cannot vouch for themselves.
@@ -949,7 +948,7 @@ function scanRuntimeSource(rel, src) {
     return { findings, commandRefs, flagMentions };
 }
 
-/** Standalone backticked flags in docs prose (e.g. `--raw`) must exist somewhere in the CLI. */
+/** Standalone backticked flags in docs prose must exist somewhere in the CLI. */
 const NON_CLI_DOC_FLAG_MENTIONS = new Set([
     '--allow-admin-bypass', '--allow-code', '--allow-missing-npm-attestation', '--allowed',
     '--anchor', '--clean', '--clobber', '--deep', '--dir', '--env-file', '--forbidden', '--full',
@@ -958,17 +957,15 @@ const NON_CLI_DOC_FLAG_MENTIONS = new Set([
     '--prerelease', '--probe', '--provenance-check', '--read-only', '--require', '--require-new',
     '--stamp-fs', '--write'
 ]);
-const DOCUMENTED_MISSING_FLAGS = new Map([
-    ['--raw', {
-        docs: ['docs/security/index.md', 'docs/security/threat-model.md'],
-        runtime: ['lib/term.js'],
-        owner: 'lib/term.js + bin/vant.js dispatcher gate; terminal-hygiene slice #604 (VANT lane)'
-    }]
+// Flags implemented by a library helper but rejected by the CLI flag gate.
+// The runtime scanner excludes their warning text in that library only; docs
+// must not advertise them.
+const LIBRARY_ONLY_FLAGS = new Map([
+    ['--raw', { runtime: ['lib/term.js'] }]
 ]);
 
 function scanDocStandaloneFlags() {
     const findings = [];
-    const knownMissing = [];
     let checked = 0;
     for (const file of files) {
         const rel = path.relative(ROOT, file).split(path.sep).join('/');
@@ -984,17 +981,12 @@ function scanDocStandaloneFlags() {
                 if (!/^--[A-Za-z][A-Za-z0-9_-]*$/.test(tok)) continue;
                 checked++;
                 if (GLOBAL_FLAGS.has(tok) || NON_CLI_DOC_FLAG_MENTIONS.has(tok)) continue;
-                const known = DOCUMENTED_MISSING_FLAGS.get(tok);
-                if (known && known.docs.includes(rel)) {
-                    knownMissing.push({ flag: tok, file: rel, line: i + 1 });
-                    continue;
-                }
                 findings.push({ code: 'unknown-doc-flag', file: rel, line: i + 1,
                     message: 'documented standalone flag `' + tok + '` does not exist in any CLI command' });
             }
         }
     }
-    return { findings, knownMissing, checked };
+    return { findings, checked };
 }
 
 /** Flags backticked next to a command-shaped inline span (table rows, prose). */
@@ -1060,7 +1052,7 @@ const standaloneDocs = scanDocStandaloneFlags();
 const proseRefs = scanDocRefFlags();
 
 const knownRuntimeMissing = runtime.findings.filter((f) => {
-    const known = f.flag && DOCUMENTED_MISSING_FLAGS.get(f.flag);
+    const known = f.flag && LIBRARY_ONLY_FLAGS.get(f.flag);
     return f.code === 'unknown-runtime-flag' && known && known.runtime.includes(f.file);
 });
 const runtimeIssues = runtime.findings.filter((f) => !knownRuntimeMissing.includes(f));
@@ -1130,11 +1122,9 @@ check('runtime help and error messages name only flags their command accepts', (
         'stale flags in runtime messages:\n' + bad.slice(0, 30).map((f) => '  ' + f.file + ':' + f.line + ' ' + f.message).join('\n'));
 });
 
-check('standalone documented flags exist in the CLI (with one recorded missing flag)', () => {
+check('standalone documented flags exist in the CLI', () => {
     assert.deepStrictEqual(standaloneDocs.findings.map((f) => f.file + ':' + f.line + ' ' + f.message), [],
         'unknown standalone documented flags:\n' + standaloneDocs.findings.slice(0, 30).map((f) => '  ' + f.file + ':' + f.line + ' ' + f.message).join('\n'));
-    assert.ok(standaloneDocs.knownMissing.some((x) => x.flag === '--raw'),
-        'the documented missing --raw flag was not recorded; update DOCUMENTED_MISSING_FLAGS if it was fixed');
 });
 
 check('flags named beside command refs in docs prose/table rows exist for that command', () => {
@@ -1227,7 +1217,7 @@ console.log(`Names checked: ${totalNames} (docs invocations ${allInvocations.len
     `help refs ${helpCards.commandRefs}, help flags ${helpCards.flagRefs}, ` +
     `runtime refs ${runtime.commandRefs}, runtime flags ${runtime.flagMentions}, ` +
     `standalone docs flags ${standaloneDocs.checked}, prose/table flags ${proseRefs.checked}); ` +
-    `documented missing flag dispositions: ${DOCUMENTED_MISSING_FLAGS.size} (--raw).`);
+    `library-only runtime flags not exposed by the CLI: ${LIBRARY_ONLY_FLAGS.size} (--raw).`);
 console.log('\n=== docs CLI command coverage: ' + passed + ' passed, ' + failed + ' failed ===\n');
 if (failed) {
     console.log('Files scanned: ' + files.length + ', invocations: ' + allInvocations.length);

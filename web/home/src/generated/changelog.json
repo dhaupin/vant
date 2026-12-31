@@ -10,7 +10,7 @@
       "title": "product links everywhere and typed relay edge errors",
       "sections": [
         {
-          "name": "Round 444: a taken port is a refusal, an environment-shaped pin, and the exception census (T1284-VANT-X80ZQ) (#952)",
+          "name": "Round 446: a taken port is a refusal, an environment-shaped pin, and the exception census (T1284-VANT-X80ZQ) (#952)",
           "items": [
             "**`vant headless` answered a busy port with a lie.** `startFull` caught the MCP bind error in a `catch` that only logged under `--debug`, so a pod whose door never bound printed `✓ Headless pod up`, listed `Ports: {}`, and kept running with no door - exit 0, forever. Measured with a real socket holding the port: `vant headless --port <busy> --api-port <free>` exited 0 and printed the success banner. `vant mcp` did exit 1, but with the raw Node error (`listen EADDRINUSE: address already in use 127.0.0.1:3457`), which names neither the knob that moves the port nor one way to find the holder. Both faces now refuse through one builder, `lib/port-guard.js`: nothing is killed and no port is moved, the run exits 1 with `[PORT_IN_USE 409]` naming the port, the knob (`VANT_MCP_PORT` for the door, `VANT_SERVER_PORT` for the REST listener) and `vant network port <n>`. `PORT_IN_USE` is a `CODES` entry mapped to 409 with its own door sentence (a literal would answer the status-class sentence and lose the guidance).",
             "**The hatch the refusal names had to exist**, so `vant network port <n>` is new: it binds the address the doors bind and answers `✓ port <n> is free` (exit 0) or `✗ port <n> is in use` with the knobs and the holder pid from `ss` (exit 1), and says which command to run on a platform without `ss` rather than pretending to know.",
@@ -21,10 +21,33 @@
           ]
         },
         {
-          "name": "Round 443: three derived artifacts lagged the tip, and the release-identity gate has no floor (#965)",
+          "name": "Round 445: three derived artifacts lagged the tip, and the release-identity gate has no floor (#965)",
           "items": [
             "**Measured on `axolotl` at `1ac7de45`, where `ci` and two sweep shards were red on drift rather than defects.** `docs/reference/cli.md` said the sweep runs 1071 suites (the tree had 1072), `web/home/src/generated/stats.json` said 1069 (the tree had 1072), and `docs/security/threat-model.md` cited `lib/config.js:1246` for `tokenSecret()`, which sits at 1275. The doc, its pin and the feed are true again; `tests/doc-count-truth.test.js` 5/5 and `tests/docs-truthfulness.test.js` 0 failed.",
             "**The release-coverage gate grades a squash-merge number the branch cannot know.** `scripts/release-coverage.js` reads `v<tag>..HEAD` and refuses any commit carrying an identity this file never names, so every merge into `axolotl` mints a number that reds the tip until a follow-up commit names it - `#938` and `#965` both did. The number is a property of the merge, not of the branch; a fix belongs in the gate (grade the round entry, or exempt the merge commit itself), not in one more trailing edit. Named here so the next lane budgets for it rather than re-diagnosing it."
+          ]
+        },
+        {
+          "name": "Round 444: a declared capability is enforced, not reported (#938)",
+          "items": [
+            "**Measured on an install whose brain config held `orgchart.operatorCapabilities = {canRead:true, canWrite:false}`**: `vant sandbox status` printed `canWrite: denied` and `vant org status` printed `canWrite: false`, yet `vant succession log me x` exited 0 and wrote `_succession.json` and `.ledger.json`. The cause was the shape of the grant, not the sandbox: boot hydrates the persisted capabilities widen-only, so a declared `false` never reached the sandbox and the capability gate took the standalone \"allow with one advisory\" branch.",
+            "**The rule is now: a capability the operator DECLARES is enforced; one they do not mention is not a declaration**, so a fresh install is unchanged. `lib/sandbox.js` `declaredCapability()` reports what the active brain's grant says (`absent`/`unreadable` -> `undefined`), `capabilityPosture()` carries `declared`/`declaredDeny`, and `lib/gate.js` refuses a declared deny with `CAPABILITY_NOT_ALLOWED` naming the capability, the brain, the grant and the command that lifts it.",
+            "`bin/org.js --set-operator-caps canRead,canWrite=false` declares a deny, and the grant-writing commands widen their own process so a deny is never a lockout; `bin/start.js`, `lib/health-report.js` and `lib/doctor-security.js` state a read-only brain where it happens (no `state.json`, no seeding) with the lift command."
+          ]
+        },
+        {
+          "name": "Round 443: the live-fire lane declares its sandbox posture, so the strict gate stops failing it for its own reasons (T1279-VANT-RY3DM)",
+          "items": [
+            "**`slow-timers` was red for three dispatches and the first refusal hid two suites.** `livefire-lease` gate B answered `[INFO] [brain-lock] Force release refused: STORAGE_READ_DENIED` (`forced=false`), and the job runs its four suites under `bash -e`, so `livefire-kill9` and `livefire-lease2` never ran at all.",
+            "**The cause is not the runner and not node 22 versus 24.** `lib/gate.js` `_strictPolicy()` answers `enabled: !_isCliEntry()` when `VANT_GATE_STRICT` is unset, and a strict gate denies an **unconfigured** sandbox - the lease force-release is a `FileStorage.delete` (it asks `canRead`), so a suite, which is a library caller, is refused by the same default-deny an operator gets on a locked install. It reproduced on node 22.20.0 and 24.22.3 in a clean worktree; it looked green in a shell only because that shell had `VANT_GATE_STRICT=0` exported from an earlier probe.",
+            "**Two of the four suites declared their posture and two did not.** `livefire-lease2` did, `livefire-kill9` did for `runChild` children but not for `runChildKilledAfterMarker` children (two spawn helpers, one forgot) nor its own process, and `livefire-lease` declared nothing.",
+            "**`tests/_posture.js` is the one declaration**: `allowStorage()` for the suite's own process and `PRELUDE` for a child, because a child has its own gate. Both suites use it in both places, and the force-release pin reads `forceReleaseBrainLockResult` so a future refusal prints its `state` and `reason` instead of a bare `forced=false`.",
+            "**The lane states the posture instead of relaxing it.** The `slow-timers` job now sets `VANT_GATE_STRICT: '1'`, so the strict path stays visible in the one lane that runs real timers and real kills.",
+            "**`tests/livefire-posture.test.js`** pins the class in five pins: strict plus a declared posture forces the lease; strict with no posture refuses `STORAGE_READ_DENIED` (the CI shape, kept as a receipt); the legacy posture still forces; every storage-touching live-fire suite declares a posture; the job sets `'1'` and never `'0'`. Three of the five flip against the pre-fix tree, and the other two are the controls.",
+            "Measured with `VANT_GATE_STRICT=1 SLOW=1` on node 22.20.0 and 24.22.3: stress 4/0, lease 2/0, kill9 6/0, lease2 10/0, posture 5/0.",
+            "**A second base red rides with this round**: `e137873e7` moved the app-install guard from the pod's `scripts/` into `web/kit/scripts/`, so the tarball ships a `web/` class with no shipping decision and `npm-tarball` T5b refused every PR. The guard belongs with the kit it guards, so the row records that reason rather than negating the path out of the artifact.",
+            "**Three citation/census reds on the base tip ride with this round, because they block every PR**: `docs/security/workflow-injection.md` pointed at `test.yml:949` (the fetch moved to 957) and at the shard lines `896`/`1145` (now `904`/`1153`, both moved by the `slow-timers` env line this round adds); `docs/security/threat-model.md` pointed at `lib/config.js:1246` for `tokenSecret()` (now 1275); and the suite census is 1073 with `#938` carrying an identity but no entry, so the missing round is written above from that commit's own message.",
+            "Gates after all of it: `npm-tarball` 12/0, `package-integrity` 12/0, `doc-count-truth` 5/0, `docs-truthfulness` 40/0, `threat-model` 20/0, `release-sheet-truth` 18/0, `lint:changelog` PASS, `release-coverage` PASS (224 graded)."
           ]
         },
         {

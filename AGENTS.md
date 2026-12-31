@@ -5169,9 +5169,18 @@ The release had been rehearsed in pieces and never in sequence. `scripts/release
 - **A new shipped path owes the artifact ledger a decision.** `web/kit/scripts` needed its own `SHIPPING_ROWS` row in `tests/npm-tarball.test.js`; the shard said so in one line.
 
 Laws: a rehearsal is worth more than a wall, because it grades the ARTIFACT and the wall grades the tree - and the two disagree exactly where a `files` allowlist is involved. When a pin refuses a fix, read which contract it defends before relaxing it (`G4` defended `scripts/` and was right; the fix belonged in the file's home). And on a branch four sessions push to, `cancel-in-progress` means a per-sha CI receipt is unobtainable - grade the shards locally (`node tests/run-all.js --shard=N/6`, 255s each) and say so rather than claiming a lane you could not observe.
+## Discovery: 2026-12-31 - a strict gate denies an UNCONFIGURED sandbox, and a suite is a library caller
 
+`slow-timers` was red for three dispatches with `[brain-lock] Force release refused: STORAGE_READ_DENIED` and `bash -e` ended the job, so two of its four suites never ran. The cause was not the runner and not node 22 vs 24: `lib/gate.js` `_strictPolicy()` answers `enabled: !_isCliEntry()` when `VANT_GATE_STRICT` is unset, and a strict gate denies an unconfigured sandbox - so the `FileStorage.delete` inside the lease force-release was refused by the operator default-deny, and a suite is a library caller, not a CLI entry.
 
-## Discovery: 2026-12-31 - Round 444 (a busy port, an environment-shaped pin, and a census of the exceptions) (T1284-VANT-X80ZQ)
+Laws:
+- A live-fire suite that touches storage must declare its posture (`tests/_posture.js`: `allowStorage()` in-process, `PRELUDE` in a child - a child has its own gate). A lane that sets `VANT_GATE_STRICT` must state it for the suites, never weaken it.
+- Two spawn helpers in one suite is one posture declaration too few: `livefire-kill9` declared it for `runChild` and forgot `runChildKilledAfterMarker`, so half its children ran under a different policy.
+- A refusal that prints only `forced=false` costs a round. Read `forceReleaseBrainLockResult` so the `state` and `reason` reach the log.
+- A shell with `VANT_GATE_STRICT=0` exported from an earlier probe makes the strict path look green; grade in a clean environment or in a worktree.
+- A new suite moves `doc-count-truth` C5 (`docs/reference/cli.md` names the count) and a base that moves under your branch moves it again: rebase, then re-read the number, never copy the one you measured.
+
+## Discovery: 2026-12-31 - Round 446 (a busy port, an environment-shaped pin, and a census of the exceptions) (T1284-VANT-X80ZQ)
 
 - **A start failure swallowed in a `catch` is a lie with a success banner.** `lib/vant.js startFull` wrapped `mcp.start()` in `try/catch` that only logged under `debug`, so `vant headless` printed `✓ Headless pod up`, `Ports: {}`, and kept running with no door - exit 0, forever. Measured by holding a real socket: `vant headless --port <busy> --api-port <free>` exited 0. The catch now records a bind failure and `startFull` throws one typed refusal; the CLI prints `[PORT_IN_USE 409]` and exits 1. Law: **if a start path can fail, the failure must reach the exit code** - a `catch` that logs is a `catch` that reports success.
 - **A refusal that names a command has to ship the command.** `vant mcp` exited 1 with the raw `listen EADDRINUSE`, which names neither the knob nor a way to find the holder, so the message points at `vant network port <n>` - and that verb did not exist until this round. Law (round 85's, applied again): **the escape hatch goes in the same change as the refusal.**

@@ -300,7 +300,7 @@ async function main() {
             ['docs/security/crypto-export.md', '`lib/webhooks.js:641`', 'lib/webhooks.js', 641, /Encrypt\.hmacVerify\(payload, secret, signature\)/],
             ['docs/security/crypto-export.md', '`lib/audit.js:775`', 'lib/audit.js', 775, /hmacSign\(JSON\.stringify\(payload\), secret\)/],
             ['docs/operations/timeout-budget.md', '`lib/remote.js:320`', 'lib/remote.js', 320, /timeout: timeoutMs/],
-            ['docs/security/workflow-injection.md', '`.github/workflows/test.yml:958`', '.github/workflows/test.yml', 958, /git fetch --depth=1 origin "\$\{\{ github\.base_ref \}\}"/],
+            ['docs/security/workflow-injection.md', '`.github/workflows/test.yml:966`', '.github/workflows/test.yml', 966, /git fetch --depth=1 origin "\$\{\{ github\.base_ref \}\}"/],
         ];
         report('last prose sweep re-points stale citations to the current tree',
             citeChecks.every(([doc, cite, file, line, re]) => read(doc).includes(cite) && re.test(lineOf(file, line))),
@@ -315,8 +315,8 @@ async function main() {
             timeoutDoc.includes('**`lib/remote.js:320`** passes `timeout: timeoutMs` to `network.fetch` inside a `Promise.race` whose arm is `setTimeout(..., timeoutMs)`.') &&
             workflowDoc.includes('The current scan reads ' + workflowScan.workflows + ' workflows and ' + workflowScan.runBlocks + ' `run:` blocks. Six expressions sit inside a `run:` block:') &&
             workflowDoc.includes('| `.github/workflows/test.yml:' + workflowScan.review[0].line + '` | `${{ github.base_ref }}` | review |') &&
-            workflowDoc.includes('| `.github/workflows/test.yml:696`, `742`, `816`, `905`, `1154` | `${{ matrix.shard }}` | safe, the matrix is literal |') &&
-            [696, 742, 816, 905, 1154].every((n) => /matrix\.shard/.test(lineOf('.github/workflows/test.yml', n))) &&
+            workflowDoc.includes('| `.github/workflows/test.yml:696`, `742`, `816`, `913`, `1162` | `${{ matrix.shard }}` | safe, the matrix is literal |') &&
+            [696, 742, 816, 913, 1162].every((n) => /matrix\.shard/.test(lineOf('.github/workflows/test.yml', n))) &&
             /github\.base_ref/.test(lineOf('.github/workflows/test.yml', workflowScan.review[0].line)),
             'measured timeout or workflow-injection counts drifted');
 
