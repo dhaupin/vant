@@ -147,8 +147,8 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canRead` | gate.check | `lib/islands.js:71` | `if (!gate.checkCapability('canRead', { scope: 'islands' }).allowed) {` |
 | `canWrite` | gate.check | `lib/lineage.js:34` | `if (!gate.checkCapability('canWrite', { scope: 'lineage' }).allowed) {` |
 | `canRead` | gate.check | `lib/lineage.js:72` | `if (!gate.checkCapability('canRead', { scope: 'lineage' }).allowed) {` |
-| `canTrade` | module.gate | `lib/market.js:908` | `const capability = _checkCapability('canTrade');` |
-| `canWrite (write tools)` | mcp.classifier | `lib/mcp.js:7290` | `const isWrite = _isMcpWriteMethod(name);` |
+| `canTrade` | module.gate | `lib/market.js:917` | `const capability = _checkCapability('canTrade');` |
+| `canWrite (write tools)` | mcp.classifier | `lib/mcp.js:7354` | `const isWrite = _isMcpWriteMethod(name);` |
 | `canWrite` | gate.check | `lib/memory.js:220` | `gate.requireCapability('canWrite', { scope: 'memory', operation: 'write' });` |
 | `canRead` | gate.check | `lib/memory.js:224` | `gate.requireCapability('canRead', { scope: 'memory', operation: 'read' });` |
 | `canNetwork` | sandbox.can | `lib/network.js:1006` | `if (!system && sb && typeof sb.can === 'function' && !sb.can('canNetwork')) {` |
@@ -190,12 +190,12 @@ trimmed source line, so a renamed function or a dropped check is visible.
 | `canWrite` | module.gate | `lib/teams.js:1196` | `if (!_checkCapability('canWrite')) {` |
 | `canWrite` | module.gate | `lib/teams.js:1321` | `if (!_checkCapability('canWrite')) {` |
 | `canRead` | gate.check | `lib/transform.js:327` | `const verdict = require('./gate').checkCapability('canRead', { scope: 'transform' });` |
-| `canWrite` | traveler._can | `lib/traveler.js:1184` | `if (!_can('write')) {` |
-| `canWrite` | traveler._can | `lib/traveler.js:1302` | `if (!_can('write')) throw coded(CODES.STEP, 'sandbox write capability required to resolve a fork.');` |
-| `canRead` | traveler._can | `lib/traveler.js:1496` | `if (!_can('read')) throw coded(CODES.STEP, 'sandbox read capability required to check the traveler ledger.');` |
-| `canWrite` | traveler._can | `lib/traveler.js:2086` | `if (!_can('write')) {` |
-| `canRead` | traveler._can | `lib/traveler.js:2155` | `if (!_can('read')) throw coded(CODES.STEP, 'sandbox read capability required to status a traveler.');` |
-| `canRead` | traveler._can | `lib/traveler.js:2213` | `if (!_can('read')) throw coded(CODES.STEP, 'sandbox read capability required to read the traveler ledger.');` |
+| `canWrite` | traveler._can | `lib/traveler.js:1188` | `if (!_can('write')) {` |
+| `canWrite` | traveler._can | `lib/traveler.js:1306` | `if (!_can('write')) throw coded(CODES.STEP, 'sandbox write capability required to resolve a fork.');` |
+| `canRead` | traveler._can | `lib/traveler.js:1535` | `if (!_can('read')) throw coded(CODES.STEP, 'sandbox read capability required to check the traveler ledger.');` |
+| `canWrite` | traveler._can | `lib/traveler.js:2125` | `if (!_can('write')) {` |
+| `canRead` | traveler._can | `lib/traveler.js:2194` | `if (!_can('read')) throw coded(CODES.STEP, 'sandbox read capability required to status a traveler.');` |
+| `canRead` | traveler._can | `lib/traveler.js:2252` | `if (!_can('read')) throw coded(CODES.STEP, 'sandbox read capability required to read the traveler ledger.');` |
 | `canRead` | gate.check | `lib/vaf.js:54` | `const verdict = gate.checkCapability('canRead', { scope: 'vaf' });` |
 | `canWrite` | gate.check | `lib/vaf.js:62` | `const verdict = gate.checkCapability('canWrite', { scope: 'vaf' });` |
 | `canNetwork` | gate.check | `lib/webhooks.js:56` | `const verdict = gate.checkCapability('canNetwork', { scope: 'webhooks' });` |

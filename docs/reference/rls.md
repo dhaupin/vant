@@ -99,6 +99,55 @@ The RLS subject for an agent is built by `habitat.agentContext(agentId)` (also `
 - **MCP tools**: `vant_habitat_status`, `vant_habitat_listWorkspaces`, `vant_habitat_createWorkspace`, `vant_habitat_setWorkspace`, `vant_habitat_addRole`, `vant_habitat_getUserRoles`, `vant_habitat_setPolicy`, `vant_habitat_getBoundaries`, `vant_habitat_can`, `vant_habitat_check`, `vant_habitat_agentContext`, `vant_habitat_mintToken`, `vant_habitat_verifyToken`, `vant_habitat_revokeToken` (see [MCP tools](/vant/reference/mcp-tools)).
 - **CLI**: `vant habitat status|list|init|use|roles|grant|policy|boundaries|can|identity|token` and `vant rls init|workspace|get-workspace|context|allow|habitats` (see [CLI](/vant/reference/cli)).
 
+## Resource scopes at the doors (vant#902 review)
+
+A **scope** is the who-can-see-this stamp a resource carries. The rule lives in `lib/scope.js` (`canAccess`, `explain`, `assertOwner`), and a gate that never receives an identity cannot apply it - so the two doors that read a scope (the market tools and the traveler landing) were where the rule actually broke.
+
+### The object and its vocabulary
+
+```json
+{ "owner": "team:team_ab12", "visibility": "scope" }
+```
+
+| Field | Accepted |
+|-------|----------|
+| `owner` | `org:<id>`, `dept:<id>`, `team:<id>`, `agent:<id>`, or `null` (public). One `kind:id`, id characters `A-Za-z0-9_-` up to 64, no nested `/` path |
+| `visibility` | `private` (the owner entity only), `scope` (the owner and its members), `public` (every agent) |
+
+A malformed scope is **refused, not widened** (`scope.refusal(input)`), and the refusal names the facts:
+
+```json
+{ "code": "E_SCOPE", "field": "scope.visibility", "value": "owner",
+  "accepted": "private|scope|public",
+  "error": "scope.visibility \"owner\" is not a visibility: accepted values are private|scope|public (private = the owner entity only, scope = the owner and its members, public = every agent)" }
+```
+
+The vocabulary comes from the module (`VISIBILITIES`, `OWNER_FORMS`), never from a copy at the caller: a second "accepted forms" table drifts the first time the canon moves.
+
+### The identity shapes a gate accepts
+
+`scope.resolveActor(actor)` resolves, in the org model's own order:
+
+1. an **assignment id** (the id `teams.assign` recorded),
+2. an **agent id** (the roster),
+3. a **unique agent name**.
+
+An ambiguous name refuses with the candidate ids rather than picking one, and an unresolved value refuses saying so. `matchedBy` reports which dialect matched, so a caller that passed a name can see the id it resolved to.
+
+### Market: the door passes the caller's identity
+
+- `market_get` reads the caller as the **verified request subject** (habitat/RLS `verifiedCtx`), or `context.agentId` when the door has none. A scoped listing answers its owner and members, and `NOT_FOUND` to everyone else - byte-identically to a missing id, so a scope is not a discovery oracle. A caller with no identity sees public listings only.
+- `market_list` declares `scope` and carries the same identity into the seller of record.
+- A **guest seat never inherits a declared id**. A guest has an identity of its own (`guest:<id>`) and no `agentId`, so the declared path is refused for that seat: otherwise the seat with the least authority could read any tenant's scoped listing by naming its agent. A keyed/operator request or an in-process caller may state who it acts as (the door's existing `_requestCtx` posture); an unauthenticated request gets no identity and sees public listings only.
+
+### Traveler: an access denial is a permission verdict
+
+The landing gate (`traveler.scopeCheck`, applied by `advance`) refuses with **`E_SCOPE_FORBIDDEN`** (403), the library's own scope code - not `E_TRAVELER_SHAPE`, which told a client the packet was malformed. The refusal names the actor, the scope, the visibility and the rule (`scope.explain`'s reason), plus the identity shapes that would be accepted.
+
+### The operator's line keeps its identifiers
+
+A refusal line is the operator's only diagnostic, so it names what it must: `lib/redact.line(level, msg, data, { identifiers })` restores identifiers the calling module vouches for, and it **scans each one first** - a value that matches a credential shape is not restored, stays masked, and the line says `identifier withheld`. The entropy heuristic alone does not disqualify an identifier: a 32+ character team or agent id is exactly that shape, and the ledger row path already made this call.
+
 ## Island boundaries (enforced at load)
 
 Islands are RLS subjects under the resource key `_island:<name>` (the same convention lib/rls.js always documented). Enforcement lives in `lib/islands.js`:

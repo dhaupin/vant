@@ -11,3 +11,4 @@ Each lane is a file with its own table and its own diff. Session notes go in
 | --- | --- | --- | --- | --- | --- |
 | DOCS | 2 | 0 | 0 | 0 | 2 |
 | VANT | 95 | 1 | 0 | 180 | 96 |
+| VANT | 95 | 1 | 0 | 178 | 96 |
