@@ -71,7 +71,11 @@ const readLib = p => fs.readFileSync(path.join(ROOT, p), 'utf8');
 // (vant#587) `share`, `shares` and `unshare` are a DECLARED addition: the crew
 // share registry needs a public grant/list/revoke door, and the isolation row
 // in the threat model grades that door. Named here, not silently drifted.
-const PRE_SPLIT_EXPORTS = ["Agents","agentContext","approve","budget","clearCache","completeWork","delegate","delegateAsync","emit","escalate","flush","fork","gatherState","get","getCurrentAgentId","getLayerStatus","getMaxAgents","getMetrics","getStatus","isOperationAllowed","join","kill","list","listFolders","listProtos","loadChain","loadFolder","loadProto","on","pause","pollWork","prune","reject","restoreState","resume","retry","setCurrentAgentId","setDeadline","setPriority","share","shares","signOff","spawn","startMCP","terminate","unshare"];
+// (vant#902 review, round 430) `roster` is a DECLARED addition: the RLS gate
+// needs the roster SYNCHRONOUSLY (a scope check cannot await), and `list()` has
+// always answered a plain array - this names that shape instead of making every
+// caller `await` a value that was never a promise.
+const PRE_SPLIT_EXPORTS = ["Agents","agentContext","approve","budget","clearCache","completeWork","delegate","delegateAsync","emit","escalate","flush","fork","gatherState","get","getCurrentAgentId","getLayerStatus","getMaxAgents","getMetrics","getStatus","isOperationAllowed","join","kill","list","listFolders","listProtos","loadChain","loadFolder","loadProto","on","pause","pollWork","prune","reject","restoreState","resume","retry","roster","setCurrentAgentId","setDeadline","setPriority","share","shares","signOff","spawn","startMCP","terminate","unshare"];
 
 // ---------- 1. Facade contract ----------
 
