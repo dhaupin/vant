@@ -469,6 +469,16 @@ if (mode === 'stdio') {
         console.log(`[MCP] Server running on port ${port}`);
         console.log(`[MCP] Tools: ${mcp.listTools().length} available`);
     }).catch(err => {
+        // (T1281-VANT-X80ZQ) A taken port is the one start failure an operator can fix in
+        // one step, and the raw `listen EADDRINUSE` named neither the knob nor
+        // a way to find the holder. The typed refusal names all three.
+        const portGuard = require('../lib/port-guard');
+        if (portGuard.isBindError(err)) {
+            const port = options.port !== undefined ? options.port : (require('../lib/config').mcpPort() || 3457);
+            const typed = portGuard.refusal('mcp', port, err, require('../lib/config').mcpBindAddress() || '127.0.0.1');
+            console.error('[PORT_IN_USE 409] ' + typed.message);
+            process.exit(1);
+        }
         console.error('[MCP] Failed to start:', err.message);
         process.exit(1);
     });

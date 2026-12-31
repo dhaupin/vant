@@ -1164,6 +1164,9 @@
     "PERMISSION_DENIED": {
       "status": 403
     },
+    "PORT_IN_USE": {
+      "status": 409
+    },
     "PROVIDER_CAPABILITY_MISSING": {
       "status": 500
     },

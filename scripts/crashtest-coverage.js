@@ -67,6 +67,11 @@ const BASELINE_UNREACHED = [
     // Nothing to attack: the value IS the list, and the pins that matter are
     // shape guards (tests/vocabulary-drift.test.js V1-V6).
     'lib/op-vocab.js',
+    // T1281: one refusal sentence for a taken port. The input is the bind error
+    // Node hands back, the output is a VantError; the attack surface is the
+    // message, and the pins that grade it are behavioural
+    // (tests/mcp-port-in-use.test.js P1-P6, including the live EADDRINUSE runs).
+    'lib/port-guard.js',
     'lib/audit-report.js',
     'lib/boost.js',
     'lib/brain-checksums.js',

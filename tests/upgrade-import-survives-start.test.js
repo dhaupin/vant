@@ -34,6 +34,17 @@
  *             it printed.
  * T6/U2a+U2b: `onboard read learnings/notes` serves the left-behind file on
  *             stdout, and names the path plus the copy on stderr.
+ * T8/R6-R10:  a brain DIRECTORY at the models root (`models/mybrain/identity.md`)
+ *             is the same claim one level up: R6 (the seed refuses and names the
+ *             directory), R7 (`migrate --status` reports it as importable) and R8
+ *             (the round trip lands its files where `onboard read` looks) fail
+ *             against the pre-fix tree. R9 is the other half of the rule - a
+ *             root directory holding .md but none of the brain's own files is
+ *             never claimed, so it must be NAMED (start and `migrate --status`
+ *             both say where it is); it fails pre-fix because nothing named it.
+ *             R10 is the CONTROL: a runtime directory (`models/backup/`) that
+ *             happens to hold a brain-looking file is not claimed, and the seed
+ *             still fires.
  * T7/R1-R5:   a brain at the models ROOT (`models/identity.md`) is brain content
  *             too. It used to be claimed by nothing: the importer wanted the
  *             flat `models/public|private/*.md` shape, so the tree read as
@@ -373,6 +384,88 @@ pin('R5 CONTROL a non-brain file at the models root does not block the seed', ()
     const r = run(dir, 'start.js');
     assert.strictEqual(r.code, 0, 'start failed: ' + r.out.slice(-300));
     assert.ok(/Seeded starter brain/.test(r.out), 'a non-.md file at the models root blocked the seed: ' + r.out.slice(0, 900));
+});
+
+/** A brain DIRECTORY at the models root: the location `_rootBrainFiles` cannot
+ *  see, because it only lists loose files. */
+function rootBrainDir(dir, name = 'mybrain') {
+    const d = path.join(dir, 'models', name);
+    fs.mkdirSync(d, { recursive: true });
+    fs.writeFileSync(path.join(d, 'identity.md'), '# identity.md\n\n' + MARK + '\nPURPOSE: run my homelab\n');
+    fs.writeFileSync(path.join(d, 'lessons.md'), '# lessons.md\n\n## Learned\n- raid is not a backup\n');
+    return dir;
+}
+
+pin('R6 a brain DIRECTORY at the models root is never seeded over, and start names it', () => {
+    const dir = rootBrainDir(makeInstall('dir-seed'));
+    // A multi-brain install, so the import defers and the directory is exactly
+    // what the seed guard must see - on the path a real user runs.
+    fs.mkdirSync(path.join(dir, 'models', 'private', 'work'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'models', 'private', 'work', 'identity.md'), '# identity.md\n\nNAME: WorkBrain\n');
+    fs.writeFileSync(path.join(dir, 'models', 'state.json'),
+        JSON.stringify({ stack: ['work', 'vant'], currentBrain: 'work', mode: 'dual' }) + '\n');
+    const r = run(dir, 'start.js');
+    assert.strictEqual(r.code, 0, 'start failed: ' + r.out.slice(-400) + r.err.slice(-300));
+    assert.ok(/Found 1 brain directory at the models root \(models\/mybrain\)/.test(r.out),
+        'start did not name the brain directory it found: ' + r.out.slice(0, 900));
+    assert.ok(/not seeding a starter brain/.test(r.out), 'start did not say what it did NOT do: ' + r.out.slice(0, 900));
+    assert.ok(/vant migrate --apply/.test(r.out), 'start did not name the command that imports it: ' + r.out.slice(0, 900));
+    assert.ok(!/Seeded starter brain/.test(r.out), 'start SEEDED over a brain directory: ' + r.out.slice(0, 900));
+    assert.ok(!fs.existsSync(path.join(dir, 'models', 'private', 'vant')),
+        'a starter brain was written into models/private/vant next to the brain directory');
+});
+
+pin('R7 vant migrate --status reports a models-root brain DIRECTORY as importable', () => {
+    const dir = rootBrainDir(makeInstall('dir-status'));
+    const r = run(dir, 'migrate.js', ['--status']);
+    assert.strictEqual(r.code, 0, 'migrate --status failed: ' + r.err.slice(-300));
+    assert.ok(/legacy\.multibrain-import/.test(r.out), 'the import step is not pending for a brain directory: ' + r.out.slice(0, 900));
+    assert.ok(/models root: brain directory models\/mybrain/.test(r.out),
+        'the evidence does not name the brain directory: ' + r.out.slice(0, 900));
+});
+
+pin('R8 round trip: start imports the brain DIRECTORY, and onboard read identity is the user value', () => {
+    const dir = rootBrainDir(makeInstall('dir-import'));
+    const r = run(dir, 'start.js');
+    assert.strictEqual(r.code, 0, 'start failed: ' + r.out.slice(-400) + r.err.slice(-300));
+    assert.ok(/legacy\.multibrain-import \{"imported":2/.test(r.out), 'the directory was not imported: ' + r.out.slice(0, 900));
+    assert.ok(!/Seeded starter brain/.test(r.out), 'start seeded anyway: ' + r.out.slice(0, 900));
+    assert.ok(fs.existsSync(path.join(dir, 'models', 'public', 'vant', 'identity.md')),
+        'the import did not land identity.md on the side the loader reads');
+    assert.ok(!fs.existsSync(path.join(dir, 'models', 'mybrain')), 'the brain directory source was not moved');
+    const read = run(dir, 'onboard.js', ['read', 'identity']);
+    assert.strictEqual(read.code, 0, 'onboard read identity failed: ' + read.err.slice(-300));
+    assert.ok(read.out.includes(MARK), 'the imported identity did not come back: ' + read.out.slice(0, 300));
+    assert.ok(!read.out.includes(SEEDED), 'the starter text shadowed the imported identity: ' + read.out.slice(0, 300));
+});
+
+pin('R9 an ambiguous models-root directory is never claimed, but it is NAMED', () => {
+    const dir = makeInstall('dir-ambiguous');
+    const d = path.join(dir, 'models', 'learnings');
+    fs.mkdirSync(d, { recursive: true });
+    fs.writeFileSync(path.join(d, 'notes.md'), '# notes\n\nshipping the thing\n');
+    const r = run(dir, 'start.js');
+    assert.strictEqual(r.code, 0, 'start failed: ' + r.out.slice(-300));
+    assert.ok(/Seeded starter brain/.test(r.out),
+        'an ambiguous directory (no brain file) blocked the seed: ' + r.out.slice(0, 900));
+    assert.ok(/Left in place \(not a brain\): models\/learnings \(1 \.md\)/.test(r.out),
+        'start did not name the directory it left alone: ' + r.out.slice(0, 900));
+    assert.ok(fs.existsSync(path.join(d, 'notes.md')), 'the ambiguous directory was moved or deleted');
+    const st = run(dir, 'migrate.js', ['--status']);
+    assert.strictEqual(st.code, 0, 'migrate --status failed: ' + st.err.slice(-300));
+    assert.ok(/DIRECTORIES AT THE MODELS ROOT THE IMPORT DOES NOT READ:/.test(st.out) && /- models\/learnings \(1 file\)/.test(st.out),
+        'migrate --status does not name the left-behind directory: ' + st.out.slice(0, 1200));
+});
+
+pin('R10 CONTROL a runtime directory holding a brain-looking file is not claimed', () => {
+    const dir = makeInstall('dir-runtime');
+    const d = path.join(dir, 'models', 'backup');
+    fs.mkdirSync(d, { recursive: true });
+    fs.writeFileSync(path.join(d, 'identity.md'), '# identity.md\n\nNAME: NotABrain\n');
+    const r = run(dir, 'start.js');
+    assert.strictEqual(r.code, 0, 'start failed: ' + r.out.slice(-300));
+    assert.ok(/Seeded starter brain/.test(r.out), 'models/backup/ blocked the seed: ' + r.out.slice(0, 900));
+    assert.ok(!/Left in place/.test(r.out), 'models/backup/ was reported as a brain directory: ' + r.out.slice(0, 900));
 });
 
 // ------------------------------------------------------------------ report ---

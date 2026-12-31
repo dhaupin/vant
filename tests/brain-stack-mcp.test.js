@@ -363,6 +363,36 @@ async function main() {
             'attention must be an object: ' + JSON.stringify(state));
     });
 
+    await test('migration_status answers the null-marker shape when the marker is absent on purpose', async () => {
+        // The property the door pin cannot see on a machine that HAS a marker:
+        // a tree with no `models/private/.layout-version.json` must answer
+        // markerVersion null WITH pendingKnown true - never version 0, never a
+        // crash. Owned fixture, restored in the finally.
+        const os = require('os');
+        const migrations = require(path.join(ROOT, 'lib', 'migrations'));
+        const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-nomarker-'));
+        try {
+            migrations.setProjectRoot(tmp);
+            const direct = migrations.status();
+            assert(direct.markerVersion === null,
+                'an absent marker answered version ' + JSON.stringify(direct.markerVersion));
+            assert(direct.pendingKnown === true,
+                'an absent marker did not run the content walk: ' + JSON.stringify(direct));
+            assert(typeof direct.targetVersion === 'number', 'targetVersion is not a number');
+            assert(Array.isArray(direct.pending), 'pending is not an array');
+            const viaDoor = await mcp.execute('brain_migration_status', {});
+            assert(viaDoor.markerVersion === null,
+                'the door answered version ' + JSON.stringify(viaDoor.markerVersion) + ' for an absent marker');
+            assert(viaDoor.pendingKnown === true,
+                'the door did not explain the null version: ' + JSON.stringify(viaDoor));
+            assert(Array.isArray(viaDoor.pending), 'the door answered no pending array');
+            assert(typeof viaDoor.guidance === 'string', 'the door answered no guidance line');
+        } finally {
+            migrations.setProjectRoot(ROOT);
+            fs.rmSync(tmp, { recursive: true, force: true });
+        }
+    });
+
     console.log(`\n${results.passed} passed, ${results.failed} failed\n`);
     process.exit(results.failed ? 1 : 0);
 }

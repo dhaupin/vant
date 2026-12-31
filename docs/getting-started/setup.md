@@ -50,7 +50,7 @@ npm run dev
 
 Vite serves the dashboard at `http://localhost:5173/`.
 
-A packed install has no built dashboard copy and no `vant` command for it, but it carries the `web/dashboard` source files, so from the unpacked package you can run `npm ci` and `npm run dev` in `web/dashboard` and open `http://localhost:5173/`.
+A packed install has no built dashboard copy and no `vant` command for it, but it carries the `web/dashboard` source files, so from the project that installed it you can run `npm ci` and `npm run dev` in `node_modules/vant-os/web/dashboard` and open `http://localhost:5173/`.
 
 ## Upgrading an old (single-brain) install
 

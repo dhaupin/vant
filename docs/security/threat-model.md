@@ -165,7 +165,7 @@ The compute connector runs untrusted snippets in a worker thread with `resourceL
 | STRIDE | Threat | Answer |
 |---|---|---|
 | S | Agent text prints a forged verdict line. | Control sequences are stripped at the print site (`lib/term.js:49`). |
-| T | A printed value is altered by a bare carriage return. | C0, C1, CSI, OSC, DCS, PM and APC are removed; `--raw` is a warned opt-out. |
+| T | A printed value is altered by a bare carriage return. | C0, C1, CSI, OSC, DCS, PM and APC are removed; no CLI flag or environment variable disables stripping (read the stored file directly for exact bytes). |
 | R | A sanitised print is not recorded. | The audit row carries the event, not the sanitised text. |
 | I | A note from another brain is printed as this brain's. | The print site names the source it read. |
 | D | A very long value floods the terminal. | The value is capped by the caller; a stream cap is not in this control (F4). |
