@@ -198,7 +198,7 @@ test('#190 EW8 mcp help names the requireKey config, canonical key, + header sha
     if (!out.includes('VANT_MCP_BIND')) throw new Error('mcp help does not name VANT_MCP_BIND');
     if (!out.includes('VANT_TOOL_TIER')) throw new Error('mcp help does not name VANT_TOOL_TIER');
     if (!out.includes('X-API-Key')) throw new Error('mcp help does not show the header shape');
-    if (!out.includes('Read one JSON or YAML request')) throw new Error('mcp help does not describe one-shot stdio');
+    if (!/read one legacy\s+JSON or YAML request and exit/i.test(out)) throw new Error('mcp help does not describe one-shot stdio');
     if (!out.includes('/mcp/exec') || !out.includes('/mcp/events')) {
         throw new Error('mcp help does not name the exec and events endpoints');
     }
