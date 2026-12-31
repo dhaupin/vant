@@ -51,7 +51,7 @@ vant config set agents.maxAgents 6
 vant snapshot --password mypass
 ```
 
-The stone carries the brain tree, shared state, and the gathered non-secret config. Sync settings are the exception: `GITHUB_REPO` is read from `config.ini`, not from brain config (see [Install](/vant/getting-started/install)). On boot the stone is decoded and restored whole; tokens are not included - set credentials by hand after boot (see Caveats).
+The stone carries the brain tree, shared state, and the gathered non-secret config. Sync settings are the exception: `GITHUB_REPO` is read from `config.ini`, not from brain config (see [Install](/vant/getting-started/install)). On boot the stone is decoded and restored only into brains this install already has: a stone naming a brain outside the stack is skipped by name, with a warning that names `vant horcrux restore <stone> <password>` - the deliberate full restore. Tokens are not included - set credentials by hand after boot (see Caveats).
 
 ## Use Cases
 
