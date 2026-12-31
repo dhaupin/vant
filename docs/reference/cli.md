@@ -135,7 +135,7 @@ The unified memory surface: key-value state, documents, geometric addressing. Se
 
 | Command | Description |
 |---------|-------------|
-| `vant memory` | Full memory CLI (state, learn, query, address, locate, resolve, recover, provenance, distrust, clear); `clear` removes semantic rows, persisted state rows, learned documents and caches, `recover [--all] [--json]` clears interrupted checked writes, `resolve <key> --keep current|attempted|merged` applies a refused write's resolution, `provenance <id|key>` shows a row's source and trust, and `distrust <pattern>` quarantines rows by source |
+| `vant memory` | Full memory CLI (state, recall, learn, query, address, locate, resolve, recover, provenance, distrust, list, clear); `clear` removes semantic rows, persisted state rows, learned documents and caches, `recover [--all] [--json]` clears interrupted checked writes, `resolve <key> --keep current|attempted|merged` applies a refused write's resolution, `provenance <id|key>` shows a row's source and trust, and `distrust <pattern>` quarantines rows by source |
 | `vant learn` | Inline shortcut: store a durable document (`<key> [content] [--ttl <ms>]`) |
 | `vant remember` | Inline shortcut: store a TTL state value, or recall it when content is omitted (`<key> [content] [--ttl <ms>]`) |
 | `vant address` | Inline shortcut: store data at a geometric address and print its barcode |
@@ -144,7 +144,7 @@ The unified memory surface: key-value state, documents, geometric addressing. Se
 | `vant rerank` | Rerank and compress brain memories for LLM context |
 | `vant embed` | Embedding provider management |
 | `vant citations` | Record, verify, search, and export commit citation records |
-| `vant geometry` | NSC9 quasicrystal storage (barcode addressing) |
+| `vant geometry` | NSC9 quasicrystal storage (barcode addressing): `store`, `retrieve`, `barcode`, `generate <name> <type>`, `stats`, `address`, `locate` |
 
 ```bash
 vant memory state <key> <value>    # Store state (TTL cache)
@@ -192,6 +192,9 @@ vant citations export             # Print citations as JSON
 
 vant geometry store <key> <val>    # Store in quasicrystal
 vant geometry retrieve <key>       # Retrieve by key
+vant geometry barcode "hello"      # Generate a quasicrystal barcode
+vant geometry generate demo spiral # Generate a pattern (spiral|barcode|tiling)
+vant geometry stats                # Show geometry modules
 vant geometry address <data>       # Store at random barcode
 vant geometry locate <barcode>     # Retrieve by barcode
 
@@ -314,8 +317,10 @@ vant snapshot --no-verify        # Skip the round-trip verification
 
 # Note: snapshot checks canWrite. An untouched default sandbox allows with
 # one advisory; a host that has explicitly locked the sandbox down must
-# grant canWrite first (CAPABILITY_NOT_ALLOWED). Sidecars (.manifest.json,
-# .sha256) are gitignored. All paths resolve against the caller project (cwd).
+# grant canWrite first (CAPABILITY_NOT_ALLOWED). A verified snapshot writes
+# <output>.sha256 beside the .svg; --no-verify writes <output>.manifest.json
+# instead. Under models/public/vant/boot/, both sidecars are gitignored. All
+# paths resolve against the caller project (cwd).
 
 vant error list
 vant error code <code>
@@ -344,7 +349,7 @@ vant config set mcp.apiKey "your-secret-key"   # or: export VANT_AUTH_KEY=...
 
 | Command | Description |
 |---------|-------------|
-| `vant storage` | Storage status and stats |
+| `vant storage` | Storage status and snapshots (`status`/`stats`, `list` backends, `snapshot <label>`, `snapshots`, `restore <id>`, `unsnapshot <id>`; key-value verbs are not exposed by the CLI) |
 | `vant cache` | Read, write, clear, compress, and inspect the in-process cache |
 | `vant tmp` | Temp file management |
 | `vant stream` | Stream operations (`list`, `create`, `push`, `delete` call the lib; `pull` PEEKS - an empty stream is reported empty, never as a completed pull; `push` exits 1 with the reason and code on stderr when the persist verdict is `persisted: false`, and `delete` exits 1 when the stream could not be removed) |
@@ -352,7 +357,7 @@ vant config set mcp.apiKey "your-secret-key"   # or: export VANT_AUTH_KEY=...
 | `vant mirror` | Replicate storage to mirror paths and verify drift |
 | `vant s3` | S3-compatible remote storage (S3, R2, MinIO, B2) |
 | `vant backup` | Brain backup and restore (`create`, `restore`, `list`, `validate`, `info`, `schedule`) |
-| `vant horcrux` | Backup/restore brain to images; `verify`/`drift`/`drill` check stones and rehearse restores |
+| `vant horcrux` | Backup/restore brain to images; `verify`/`drift`/`drill` check stones and rehearse restores, and `anchor` records a brain anchor |
 | `vant resume` | The resume contract: what to read first, what to re-derive |
 | `vant transform` | Data gather and horcrux packaging |
 | `vant compress` | Entropy encoder for brain files (.vpatch) |
@@ -362,13 +367,15 @@ vant config set mcp.apiKey "your-secret-key"   # or: export VANT_AUTH_KEY=...
 | `vant schema` | Brain-storage schema validation (`validate`/`lint`, rc 1 when invalid); a schema-vs-data check and schema generation are refused - lib/schema.js has neither |
 | `vant universe` | Genesis snapshots + stored scenario manifests: derive/fork a world's deterministic identity; record/diff/resume content-addressed manifests; resume `--materialize` restores recorded cell values escrow-gated (Wave U3) (`bin/universe.js`) |
 | `vant scenario` | Governance playbook (Wave U3): scenario crew over one shared escrow pool, delegated task under quarantine+escrow+consensus gates, roster/pool status (`bin/scenario.js`) |
-| `vant export` | Provenance/compliance bundle (Wave U5): `bundle --out <dir>` assembles a self-verifying bundle (registry manifest, citations, audit excerpt, model provenance, encrypted horcrux, L-hashed running content manifest); `verify <dir>` recomputes the chain and FAILS CLOSED on tamper (`E_BUNDLE_TAMPERED`) (`bin/export.js`) |
+| `vant export` | Provenance/compliance bundle (Wave U5): `bundle --out <dir> [--label <text>] [--no-horcrux] [--password <pw>] [--json]` assembles a self-verifying bundle (`manifest.json`, `citations.json`, `audit-excerpt.json`, `provenance.json`, `horcrux.svg` unless `--no-horcrux`, `content-manifest.json`, `bundle.json`). `--out` must be a relative path inside the current working tree; absolute paths, traversal and symlink escapes refuse with `E_BUNDLE_OUT`. Files write mode 0600 inside a 0700 directory. `verify <dir> [--json]` recomputes the chain and FAILS CLOSED on tamper (`E_BUNDLE_TAMPERED`) (`bin/export.js`) |
 | `vant model` | Model provenance (vant#631): `pin <provider> <model> [--version <v>] [--template <id>] [--by <who>]` records the pin and one audit row (a changed version appends `model:drift` naming both); `list` shows the pins in `<brain>/state/model-pins.json`; `verify` compares the declared model with its pin and exits 1 on drift or a malformed declaration; `verify --response-file <path> --attestation-file <path> [--json]` verifies an offline signed response row against pinned provider/gateway keys or the gateway secret, requires `responseSha256` to match the exact response bytes, and exits 0 verified / 1 refused / 2 usage or unreadable input. A caller or declared pin is a record, not proof: it says who claimed which model and when, never what the provider served. A `source: "gateway"` audit row is different: its HMAC-SHA256 or Ed25519 attestation is verified against pinned gateway keys before it lands, so it is as strong as trust in that gateway key (`bin/model.js`) |
 
 ```bash
 vant model verify --response-file response.txt --attestation-file attestation.json --json
 vant model sign --response-file response.txt --provider openai --model gpt-4o --key-file key.pem --json
 vant storage                # Show storage status
+vant storage list           # Backends lib/storage actually exports
+vant storage snapshots      # List snapshots
 vant cache clear            # Clear cache
 vant universe snapshot my-world   # Derive (seed, cells, fingerprint) from (universe, name)
 vant universe fork my-world child # Prefix-folded child world (fork = filename)
@@ -381,7 +388,8 @@ vant scenario crew audit-world --agents 3 --budget 500   # Crew over one shared 
 vant scenario task audit-world "Verify the pinned ledger" --cost 250  # Quarantine->escrow->consensus gates
 vant scenario status audit-world  # Roster + live pool headroom
 vant scenario task audit-world "Verify the pinned ledger" --json  # JSON body + the run's own exit code
-vant export bundle --out compliance-2026 --password <pw>  # Self-verifying bundle (Wave U5)
+vant export bundle --out compliance-2026 --label "2026 audit" --password <pw>  # Self-verifying bundle (Wave U5)
+vant export bundle --out compliance-2026 --no-horcrux --json  # Chain without a brain snapshot
 vant export verify compliance-2026        # Recompute the hash chain (fail-closed on tamper)
 vant tmp list               # List temp files (workspace space)
 vant tmp create "text"      # Create a temp file
@@ -417,7 +425,7 @@ vant backup schedule [start|stop|status]  # in-process backup scheduler
 
 vant horcrux inspect [path] [password]
 vant horcrux restore [path] [password]
-vant horcrux create [path] [password] [--brains <a,b>|all] [--allow-secrets]
+vant horcrux create [path] [password] [--brains <a,b>|all] [--allow-secrets] [--force|--overwrite] [--art <pack>] [--add-to-ignore]
                                          # payload scope is REQUIRED in a tree
                                          # with more than one brain (#792):
                                          # <a,b> seals those, all seals the
@@ -425,20 +433,24 @@ vant horcrux create [path] [password] [--brains <a,b>|all] [--allow-secrets]
                                          # a live credential refuses the seal;
                                          # --allow-secrets is the private-stone
                                          # override
-vant horcrux refresh [password] [--brains <a,b>|all] [--allow-secrets]
+vant horcrux refresh [password] [--brains <a,b>|all] [--allow-secrets] [--art <pack>]
                                          # regenerate boot horcrux in place;
                                          # same scope law and same scan as create
 vant horcrux verify <stone>              # carrier digest + plaintext brain
                                          # digest + brain count, against the
                                          # claim recorded at create (#792)
                                          # exit 0 verified, 1 mismatch, 2 unclaimed
+vant horcrux verify                     # with no stone: verify the CURRENT
+                                         # brain against the last anchor
+                                         # exit 0 verified, 1 divergence, 2 no anchor
+vant horcrux anchor [cause]             # record a new anchor after an intentional change
 vant horcrux drift <stone> [--max-behind N] [--json]
                                          # the state the stone records (repo,
                                          # commit, branch, version) vs this tree
                                          # exit 0 current, 1 drifted, 2 foreign/
                                          # unclaimed/unreadable
 
-vant horcrux drill [stone] [--brain <name>] [--allow-secrets] [--keep]
+vant horcrux drill [stone] [--brain <name>] [--allow-secrets] [--keep] [--json]
                                          # rehearse a restore: mint (or take) a
                                          # stone, verify both digests, compare
                                          # the payload, restore into a throwaway
@@ -511,10 +523,10 @@ Guard rails, all fail-closed:
 | `vant server` | HTTP/HTTPS server with security chain |
 | `vant relay` | Relay posture and key generation (`status`, `gate`, `channel`; the route mounts from `relay.enabled`) |
 | `vant carrier` | The carrier lanes (roster/plates/encode/decode - the ops surface for the certified letter's transport lanes; passes 262-270) |
-| `vant network` | Peer network operations |
+| `vant network` | Network diagnostics (`status`, `probe`, `latency`, `ping <url>`, `domains`) |
 | `vant nodes` | Peer discovery view of the node registry (list/discover, ping, info, register, revoke, status, metrics) |
 | `vant remote` | Git provider posture (`list`/`status`). Host add/remove and remote exec/ssh/copy are REFUSED: lib/remote.js is the git-provider module (GitProvider/GitHub/GitLab/Bitbucket/Gitea/SelfHosted), with no host registry and no remote-exec transport |
-| `vant msg` | Send, list, and read messages and channels |
+| `vant msg` | Messaging: `send`, `list`, `read <id>`, `channels`, `join <channel>`, `unread`; `leave` is refused (no leave operation exists) |
 | `vant event` | Event bus (emit, listen, list, history, clear) |
 | `vant telegram` | Telegram CLI placeholder wrapper (bin/telegram.js: `status`, `send`, `list`, and `hook` print placeholders; does not control a running bot) |
 | `vant bot` | Telegram polling bot runner (bin/bot.js; needs TELEGRAM_BOT_TOKEN) |
@@ -529,7 +541,9 @@ vant server --auth                       # Require API key in x-api-key
 VANT_SERVER_AUTH_REQUIRED=1 VANT_AUTH_KEY=your-secret-key vant server
 
 vant msg send <user> <msg>
-vant msg read            # positional verbs: send / read (aliases show, view)
+vant msg read <id>                  # read one message (aliases show, view)
+vant msg channels                   # list channels
+vant msg unread                     # unread count; `vant msg leave` is refused
 
 vant event emit <name> <data>   # positional verbs (flags would be an unknown command)
 vant event listen <name>
@@ -537,7 +551,8 @@ vant event listen <name>
 TELEGRAM_BOT_TOKEN=xxx vant bot   # polling bot
 
 vant carrier list                 # List the carrier lanes
-vant network status               # Show connectivity posture
+vant network status               # Show connectivity posture (instant)
+vant network probe                # Live outbound HTTP probe (5s)
 vant remote list                  # Show configured git providers
 vant telegram status              # Placeholder Telegram status (use vant bot for the bot)
 ```
@@ -554,7 +569,7 @@ vant telegram status              # Placeholder Telegram status (use vant bot fo
 | `vant secret` | List, get, info, and clear per-process secret types and their env vars (`set` refuses because the store is per-process memory only; `clear` drops this process's cache) |
 | `vant encrypt` | Generate IDs, hash data, and encrypt or decrypt argument text |
 | `vant rls` | Row-level security context |
-| `vant security` | Security utilities: `audit` runs the lib self-test suite (rc 1 if any test fails), `report` prints layer/capability status; `scan` is REFUSED - lib/security.js has no filesystem scanner |
+| `vant security` | Security utilities: `audit` runs the lib self-test suite (rc 1 if any test fails), `report` prints layer/capability status, `signals` lists anomaly rows, and `metrics` summarizes audit counts; extra arguments are usage 2; `scan` is REFUSED - lib/security.js has no filesystem scanner |
 | `vant legal` | Legal module status, gate checks (`use`, `distribute`, `commercial`, `compliant`), license reference, compliance audit, status report, and LEGAL.md text; enforcement is dormant by default |
 | `vant escrow` | Escrow service for operations: budgets and holds (status, hold, release, list, pool, cap, pools, daily, reconcile) ([reference](/vant/reference/escrow)) |
 | `vant audit` | Generate an audit report |
@@ -632,7 +647,7 @@ vant traveler status                 # Traveler status (rc 1 when there is no cu
 | `vant cron` | Cron job scheduler |
 | `vant clean` | Unified cleanup (logs, tmp, cache, prune, marked scratch brains) |
 | `vant config` | Configuration get/set/list and `egress` model-provider filter |
-| `vant tools` | MCP tool tiers: `list [--tier]`, `enable [--grant] <name>`, `disable <name>` (enable and disable for non-core tools are audited) |
+| `vant tools` | MCP tool tiers: `list [--tier]`, `status`, `enable [--grant] <name>`, `disable <name>` (enable and disable for non-core tools are audited) |
 | `vant validate` | Validation: `--check` prints schema, audit, and circuit results but exits 0/1 from the schema verdict only; `--schema` prints only the schema verdict; `--ledger` prints the last 10 audit entries (a torn ledger names `audit.recoverLedger()`); `--circuits` prints circuit breakers as JSON |
 | `vant auth` | Show the configured GitHub session; login, logout, token, verify, and refresh print placeholder lines only |
 | `vant update` | Check for new releases (any non-help argument is usage 2) |
@@ -699,6 +714,7 @@ vant config get <key>
 vant config set <key> <value>
 vant config list
 vant tools list --tier          # the effective external MCP surface, grouped
+vant tools status               # MCP tool tier status
 vant tools enable brain_write   # opt one extended tool in (audited)
 vant config egress redact openai   # allow|redact|block, per provider (default redact)
 vant config egress block           # global mode: egress.mode
@@ -794,7 +810,7 @@ Experimental social, governance, and meta surfaces. Each is a real module with i
 | `vant governance` | Governance decision making (unknown subcommand is usage 2) |
 | `vant market` | Knowledge trading (list, bid, trade, search, stats; `get`/`list` answer an `{error}` object and exit 1 when the lookup fails) + paid skills (Wave U6.5/6.6 productized: `skill-list/buy/deliver/settle/status/sweep/gate` - delivery-confirmed settlement over real escrow, TTL evidence sweep for stale holds, shill-resistant pre-trade reputation; `skill-list --supply N|Infinity` opts a skill into scarcity (default unlimited labor, enforced `E_SKILL_SOLD_OUT`); settlement identity: only the buyer of record settles; gated by `market.skillsEnabled`, env alias `VANT_MARKET_SKILLS_ENABLED`, sweep TTL `VANT_MARKET_SKILLS_TRADE_TTL_MS`) ([reference](/vant/reference/escrow), [playbook](/vant/operations/skills-marketplace)) |
 | `vant forum` | Forum and discussion (list, post, view, message, decisions, links) - tenancy-aware: anonymous sees the global commons only; votes ride consensus; `decisions <barcode>` inspects a thread's deliberation->decision trail (link, ballots, escrow holds, voted outcome - Wave U4) |
-| `vant consensus` | Consensus ledger operations (status, propose, vote, leaders, `legacy [--json]`, `recast <topic> <agentId> [--json]`, `recast --all [--json]`) |
+| `vant consensus` | Consensus ledger operations (status, propose, vote, leaders, `history`, `legacy [--json]`, `recast <topic> <agentId> [--json]`, `recast --all [--json]`) |
 | `vant context` | Prompt caching and context engine |
 | `vant recursion` | Recursion engine (run, unwind, status, list) |
 | `vant registry` | Agent registry (trust-gated: list, get, register, remove, count, summary) |
@@ -831,6 +847,7 @@ vant forum links                            # every thread with a linked vote
 vant mesh status --peers --json
 
 # Consensus migration
+vant consensus history
 vant consensus legacy --json
 vant consensus recast <topic> <agentId> --json
 vant consensus recast --all --json

@@ -15,7 +15,7 @@ description: The disaster runbook for a corrupted brain - name the damage, grade
 
 Run this when any of these is true:
 
-- `vant health` reports the `brain-integrity` check as `fail` or `warn` with `DIVERGED` against `.brain-anchor.jsonl`.
+- `vant health` reports the `brain-integrity` check as `fail` with `DIVERGED` against `.brain-anchor.jsonl`. A `warn` on that check means no anchor is recorded yet.
 - A brain file fails to parse, or `vant validate --check` refuses.
 - `node scripts/brain-checksums.js verify` answers `changed`, `missing`, `extra` or `unchecked`.
 - `vant health` reports `memory-integrity` as `fail` (corrupt or unreadable semantic memory store) or `state` as `fail` (a corrupt or unreadable live state row).

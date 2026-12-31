@@ -41,9 +41,18 @@ Usage:
 
 Exit codes: 0 ok · 1 refusal or failed check · 2 usage error`;
 
-if (subcmd === '-h' || subcmd === '--help' || subcmd === 'help') {
+if (args.includes('-h') || args.includes('--help') || subcmd === 'help') {
     console.log(USAGE);
     process.exit(0);
+}
+
+function refuseExtraArgs(verb, call) {
+    const extra = args.slice(1);
+    if (extra.length === 0) return;
+    console.error('vant security ' + verb + ': unexpected argument' + (extra.length === 1 ? '' : 's') + ': ' + extra.join(' '));
+    console.error('Usage: vant security ' + call);
+    console.error('Run `vant security --help` for usage.');
+    process.exit(2);
 }
 
 function refuse(verb, why) {
@@ -159,6 +168,7 @@ function signals(rest) {
     const security = require('../lib/security');
 
     if (subcmd === 'audit' || subcmd === 'review') {
+        refuseExtraArgs(subcmd, 'audit');
         const r = await security.runSelfTests();
         const tests = Array.isArray(r && r.tests) ? r.tests : [];
         const failed = tests.filter(t => !t || t.passed !== true);
@@ -177,6 +187,7 @@ function signals(rest) {
     }
 
     if (subcmd === 'report' || subcmd === 'summary') {
+        refuseExtraArgs(subcmd, 'report');
         console.log(JSON.stringify(security.getStatus(), null, 2));
         process.exit(0);
     }

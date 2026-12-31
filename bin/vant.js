@@ -1327,7 +1327,16 @@ const scriptPath = path.join(BIN_DIR, script);
 // version manager shim) crashed on an unhandled spawn ENOENT, and a
 // different `node` earlier on PATH silently ran the child on another
 // runtime than the dispatcher's.
-const child = spawn(process.execPath, [scriptPath, ...process.argv.slice(3)], {
+// `vant <command> <verb> --help` must answer that command's help, not a
+// sub-verb error or a surprise write: many bins print help only when `--help`
+// is the first argument, so ask for that bin's top-level help directly.
+// `config` prints its own sub-verb help, so it keeps its arguments.
+const SELF_SUBHELP_BINS = new Set(['config']);
+const routedArgs = process.argv.slice(3);
+const wantsHelp = routedArgs.includes('-h') || routedArgs.includes('--help');
+const keepsSubHelp = SELF_SUBHELP_BINS.has(path.basename(scriptPath, '.js'));
+const childArgs = wantsHelp && routedArgs.length > 0 && !keepsSubHelp ? ['--help'] : routedArgs;
+const child = spawn(process.execPath, [scriptPath, ...childArgs], {
     stdio: 'inherit',
     env: {
         ...CHILD_ENV,

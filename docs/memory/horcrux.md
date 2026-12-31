@@ -11,7 +11,7 @@ description: Embed a whole brain in an image, encrypted. Transport memory as a f
 
 > A whole brain, hidden in an image, encrypted with a password.
 
-Horcrux takes the gathered brain state and embeds it into an SVG using steganography. The result is one portable file that carries the brain, and any Vant install can restore it on a plaintext tree. On an at-rest encrypted install the stone carries the brain records sealed as `vant-enc:v1:`, so the target install needs the same `VANT_STORAGE_KEY` to open them. The SVG stone is encrypted: nothing about the brain is readable without the password. Any output path without a `.svg` extension takes a plaintext JSON fallback instead: the wrapper is readable JSON, the password is ignored, and the file is only protected by its `0600` mode. Use `.svg` for a secret stone.
+Horcrux takes the gathered brain state and embeds it into an SVG using steganography. The result is one portable file that carries the brain, and any Vant install can restore it on a plaintext tree. On an at-rest encrypted install the stone carries the brain records sealed as `vant-enc:v1:`, so the target install needs the same `VANT_STORAGE_KEY` to open them. Every stone is encrypted with AES-256-GCM under its password: a `.svg` path hides the payload in the carrier image, and any other suffix writes an encrypted JSON stone wrapped in a `vant-horcrux-encrypted` envelope. Legacy plaintext JSON stones from earlier releases stay readable. Nothing about the brain is readable without the password. The file is written with mode `0600`.
 
 ## Create one
 
@@ -21,7 +21,7 @@ From the CLI, embedding the current brain into an image:
 vant horcrux create [path] [password]
 ```
 
-The command gathers brain state and writes the stone: for a `.svg` path it encrypts the payload and embeds it into the carrier image, and for any other suffix it writes plaintext JSON and ignores the password. Output lands as a file you can copy, commit, or attach. Without a path it writes `models/public/<currentBrain>/boot/<currentBrain>-horcrux.svg` under the current project directory; pass an explicit path such as `./brain.svg` when your brain lives elsewhere. To use the self-describing `<agent>-p_<password>.svg` boot convention, pass that filename explicitly: pathless `restore` and `inspect`, and `refresh`, discover only `<agent>-p_*.svg` files inside a `boot/` directory. The default `vant-horcrux.svg` name is not discovered by them.
+The command gathers brain state and writes the stone: a `.svg` path encrypts the payload and embeds it into the carrier image; any other suffix writes an encrypted JSON stone (`vant-horcrux-encrypted`, AES-256-GCM) under the same password. Output lands as a file you can copy, commit, or attach. Without a path it writes `models/public/<currentBrain>/boot/<currentBrain>-horcrux.svg` under the current project directory; pass an explicit path such as `./brain.svg` when your brain lives elsewhere. To use the self-describing `<agent>-p_<password>.svg` boot convention, pass that filename explicitly: pathless `restore` and `inspect`, and `refresh`, discover only `<agent>-p_*.svg` files inside a `boot/` directory. The default `vant-horcrux.svg` name is not discovered by them.
 
 **Re-seal with `refresh`; `create` refuses to replace a stone that already exists.** The existing target may be the only copy of a brain, so the refusal names `refresh`, and `--force` (or `--overwrite`) is the deliberate override for a true re-mint. A new path is always allowed, with or without a live brain and with or without another stone on disk: it writes a new file, and a fresh install has no brain yet. The overwrite verdict still names any discovered stone, so an operator can choose `refresh` on it.
 
@@ -149,7 +149,7 @@ Check a carrier without extracting:
 vant horcrux inspect [path] [password]
 ```
 
-Prints the format, version, timestamp and a contents preview (brain count, roster, islands, corpus, config). A JSON carrier needs no password.
+Prints the format, version, timestamp and a contents preview (brain count, roster, islands, corpus, config). An encrypted stone needs its password (resolution above); a legacy plaintext JSON stone needs none.
 
 ## Verify a stone
 

@@ -115,7 +115,7 @@ const v = stateStore.verifyStateRoot('state/trust.json');
 // loud `anchored:false`, never a silent bless.
 ```
 
-Health's brain-integrity pass and the ledger tooling use this. It is deliberately NOT run inside `hydrate()` - every restart would re-bless whatever is on disk.
+`verifyStateRoot` is the direct check for the tree tier. `vant health`'s `brain-integrity` check uses `BrainVerifier` from `lib/state/brain-verify.js` with the brain anchor ledger instead. Neither check runs inside `hydrate()` - every restart would re-bless whatever is on disk.
 
 ### The seed chain - replace Math.random with a clock
 

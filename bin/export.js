@@ -8,6 +8,7 @@
  *         manifest.json        registry export (point-in-time who-is-who)
  *         citations.json       citation ledger (provenance of knowledge)
  *         audit-excerpt.json   audit ledger excerpt (scoped, default last 100)
+ *         provenance.json      model pins + drift rows and prompt template digests
  *         horcrux.svg          encrypted brain snapshot (password-gated)
  *         content-manifest.json — L-hashed running hash chain over the files
  *         bundle.json          one-file handle (names the chain digest)

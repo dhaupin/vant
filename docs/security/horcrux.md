@@ -33,7 +33,7 @@ Any three of the five shards rebuild the payload. Fewer than three reveals nothi
 ```js
 const census = shards.censusShards('/mnt/backup/brain-shards');
 
-census.valid;            // number of shards whose hash matched
+census.valid;            // number of unique valid shards (duplicates are corrupt)
 census.corrupt;          // [{ file, index, reason }] - named, never counted
 census.reconstructable;  // true when every set still has its threshold
 ```
@@ -59,6 +59,8 @@ The rebuilt bytes must match the payload hash. A mismatch throws `E_HORCRUX_SHAR
 | No valid shard at all | `E_HORCRUX_SHARD_NO_VALID` |
 | Shards from more than one set in one call | `E_HORCRUX_SHARD_SET_AMBIGUOUS` |
 | Duplicate index, or fields out of range | named in `corrupt[]` |
+| Shard directory cannot be read | `E_HORCRUX_SHARD_NOT_FOUND` |
+| Invalid total or threshold, empty payload, or length mismatch | `E_HORCRUX_SHARD_SHAPE` |
 | Shard directory already holds shard files | `E_HORCRUX_SHARD_DIR_NOT_EMPTY` (unless `overwrite: true`) |
 
 ## Strict mode

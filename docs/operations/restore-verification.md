@@ -17,7 +17,7 @@ A backup used to be graded by two things: the file exists, and it decodes. Both 
 
 | Check | What a pass means |
 |---|---|
-| decode | the artifact opens: svg stone with its password, or plain json |
+| decode | the artifact opens: an svg or encrypted json stone with its password, or a legacy plain json backup |
 | validation | the payload passes `transform.validateHorcruxData` |
 | reassembly | every chunked file joins to the bytes its own `sha256` names, in order |
 | JSON parse | every `.json` file it holds parses (the reader that would fail later) |
@@ -56,7 +56,7 @@ Exit 0 only for `restorable`. Exit 1 refuses, and every `failures[]` entry names
 ## What this does not cover
 
 - **Applying the restore.** `transform.restore` is the applier. This answers whether it has anything whole to apply; it does not prove the applier's own behaviour, which `tests/backup-restore.test.js` covers on a real round trip.
-- **An encrypted artifact with no password.** A wrong or missing password is a refusal (`E_ARTIFACT_UNDECODABLE`), never a pass. The verifier cannot say "corrupt" and "wrong password" apart for an svg stone, and it says so.
+- **An encrypted artifact with no password.** A wrong or missing password is a refusal (`E_ARTIFACT_UNDECODABLE`), never a pass. The verifier cannot say "corrupt" and "wrong password" apart for an encrypted stone, and it says so.
 - **The head anchor's signature.** `.audit-head.json` is checked for existence and shape only when held; its HMAC needs `VANT_TOKEN_SECRET`, which a backup never carries. A ledger that was cut BEFORE the backup is a question for `vant audit`, not for a restore.
 - **`.keep` markers.** Empty directories are held as zero-byte `.keep` records; the verifier counts and writes them, and does not prove the directory came back empty.
-- **Files the stone omitted.** `brainStorage.omitted` is reported as a warning, not a failure: a stone that says what it could not hold is honest. A stone that claims `complete` while holding less is a `E_FILE_COUNT_MISMATCH`.
+- **The stone's `complete` and `omitted` flags.** The verifier checks the per-brain `count` and `totalFiles` against the files it holds. A count mismatch is `E_FILE_COUNT_MISMATCH`. The verifier does not read `omitted` or `complete`. Only `transform.restore()` reports an incomplete stone, as `stone incomplete: N file(s), X bytes not held` in `errors[]`.

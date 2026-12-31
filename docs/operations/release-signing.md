@@ -99,12 +99,19 @@ Trigger: a compromised collaborator account, a lost laptop with a live GitHub se
 
 Every recovery path starts with the same measurement and never with deleting a tag. A tag keys the release object and its asset, and `verify-release.cjs` judges the tag's commit.
 
-For 0.8.6, add `--allow-missing-npm-attestation` to the npm leg; omit it for later versions.
+For 0.8.6, add `--allow-missing-npm-attestation` to the npm leg; omit it for later versions. The full ladder flags match the `verify` job in `.github/workflows/release.yml` (also listed under [Verifier commands](/vant/operations/release-checklist#verifier-commands)):
 
 ```bash
-node scripts/verify-release.cjs --npm --version 0.8.6 --allow-missing-npm-attestation
-node scripts/verify-release.cjs --gh --tag v0.8.6 --asset vant-os-0.8.6.tgz
+V=0.8.6
+node scripts/verify-release.cjs --npm --version "$V" \
+  --probe "const p=require('vant-os');if(p.getVersion()!=='$V')process.exit(1)" \
+  --forbidden 'models/,tmp/,labs/,tests/,packs/,web/' \
+  --allowed 'docs/security/known-gaps.md,web/dashboard/,web/relay/,web/kit/,packs/public/,models/public/,.env.example' \
+  --allow-missing-npm-attestation
+GITHUB_REPOSITORY=dhaupin/vant node scripts/verify-release.cjs --gh --tag "v$V" --asset "vant-os-$V.tgz"
 ```
+
+The `--gh` leg uses `gh`; set `GH_TOKEN` or log in first.
 
 ### Lost second factor, account still yours
 
