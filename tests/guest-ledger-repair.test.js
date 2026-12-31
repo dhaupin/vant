@@ -120,6 +120,21 @@ function cli(argv) {
     assert.deepStrictEqual(JSON.parse(fs.readFileSync(ledgerPath(), 'utf8')).guests, []);
   });
 
+  await pin('R7 repeated refusals and repairs share ONE evidence copy', () => {
+    wipe();
+    const bytes = writeTruncatedRoster();
+    const first = (() => { try { guests.list({ brain: BRAIN }); } catch (e) { return e; } })();
+    const second = (() => { try { guests.list({ brain: BRAIN }); } catch (e) { return e; } })();
+    const repaired = guests.repairLedger({ brain: BRAIN });
+    const copies = fs.readdirSync(brainDir()).filter((n) => n.includes('.corrupt-'));
+    assert.strictEqual(copies.length, 1, 'one corrupt roster earns one evidence copy, not one per attempt');
+    assert.ok(first && /kept at (\S+)/.test(first.message));
+    const named = first.message.match(/kept at (\S+)/)[1];
+    assert.strictEqual(second.message.match(/kept at (\S+)/)[1], named, 'a repeat refusal names the same copy');
+    assert.strictEqual(repaired.evidence, named, 'the repair reuses the copy the reader wrote');
+    assert.strictEqual(fs.readFileSync(named, 'utf8'), bytes);
+  });
+
   await pin('R6 the CLI on a healthy roster exits 0 and keeps the guests (control)', () => {
     wipe();
     const ok = cli(['issue', '--name', 'cli-keeper-' + process.pid, '--role', 'human']);
