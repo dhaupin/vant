@@ -24,7 +24,7 @@ Create one Cloudflare Pages project connected to this repository. The frontend i
 | Install command | `npm ci` |
 | Build command | `npm run build` |
 | Build output directory | `dist` |
-| Node version | 22 (`NODE_VERSION=22` if the panel asks) |
+| Node version | 20.19 or newer, below 27 (`engines.node` is `>=20.19.0 <27.0.0`); set `NODE_VERSION=22` if the panel asks |
 
 The build runs `tsc -b --noEmit` and then `vite build`. Pages Functions under `web/dashboard/functions` deploy with the project automatically. The repository ships no Wrangler config, and all bindings and variables live in Pages project settings for both Production and Preview.
 

@@ -241,13 +241,41 @@ async function main() {
         report('public /status docs match the public-page allowlist',
             publicPagesSrc.includes('["/terms", "/privacy", "/status"]') &&
             publicPagesTest.includes('P4: /status is public') &&
-            dashConnectDoc.includes('Only `/onboarding`, `/terms`, `/privacy`, and `/status` are readable without a session.') &&
+            dashConnectDoc.includes('Only `/onboarding`, `/terms`, `/privacy`, `/status`, and the 404 and error pages are readable without a session.') &&
             read('docs/dashboard/index.md').includes('Public pages include Terms, Privacy, Status, and the 404 and error pages.') &&
             read('docs/reference/dashboard.md').includes('Public pages include Terms, Privacy, Status, and the 404 and error pages.') &&
             read('docs/dashboard/modules.md').includes('the page is public and opens signed out') &&
             read('docs/dashboard/enterprise.md').includes('The `/status` page is public, works signed out') &&
-            read('docs/getting-started/setup.md').includes('The onboarding and `/status` pages work signed out too.'),
+            read('docs/getting-started/setup.md').includes('The onboarding, Terms, Privacy, Status, and the 404 and error pages work signed out too.'),
             'public /status docs drifted from web/dashboard/src/frame/public-pages.ts');
+
+        // Signed-out page copy: the lander and docs name the same public page
+        // set that PUBLIC_PAGES and the lander test pin.
+        const landerSrc = read('web/dashboard/src/frame/Lander.tsx');
+        const landerTest = read('web/dashboard/test/lander.test.tsx');
+        report('signed-out page copy matches the public-page set',
+            landerSrc.includes('Terms, Privacy, Status, and the 404 and error pages') &&
+            !/the legal pages/.test(landerSrc) &&
+            landerTest.includes('When signed out, you can read this page, the Connect page, Terms, Privacy, Status, and the 404 and error pages, plus any text you add in settings.') &&
+            dashConnectDoc.includes('Only `/onboarding`, `/terms`, `/privacy`, `/status`, and the 404 and error pages are readable without a session.') &&
+            read('docs/getting-started/setup.md').includes('The onboarding, Terms, Privacy, Status, and the 404 and error pages work signed out too.'),
+            'signed-out page copy drifted from web/dashboard/src/frame/public-pages.ts and Lander.tsx');
+
+        // Dashboard Node range: the shipped root package.json carries the
+        // engines range; web/dashboard/package.json has no engines field.
+        const rootPackage = JSON.parse(read('package.json'));
+        const dashboardPackage = JSON.parse(read('web/dashboard/package.json'));
+        const shippedNodeRange = rootPackage.engines && rootPackage.engines.node;
+        const dashboardNodeRange = dashboardPackage.engines && dashboardPackage.engines.node;
+        report('dashboard Node docs match the shipped engines range',
+            shippedNodeRange === '>=20.19.0 <27.0.0' &&
+            (!dashboardNodeRange || dashboardNodeRange === shippedNodeRange) &&
+            dashHobbyDoc.includes('Node 20.19 or newer, below 27 (`engines.node` is `' + shippedNodeRange + '`)') &&
+            read('docs/getting-started/setup.md').includes('use Node 20.19 or newer, below 27 (`engines.node` is `' + shippedNodeRange + '`)') &&
+            read('docs/dashboard/enterprise.md').includes('20.19 or newer, below 27 (`engines.node` is `' + shippedNodeRange + '`)') &&
+            !/dashboard build uses Node 22/.test(dashHobbyDoc) &&
+            !/use Node 22 and run these commands inside `web\/dashboard`/.test(read('docs/getting-started/setup.md')),
+            'dashboard Node docs drifted from package.json engines.node or web/dashboard/package.json');
 
         // Static-only no-API notices: docs match signin-failure.ts, status/model.ts,
         // and their tests.

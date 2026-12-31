@@ -13,7 +13,7 @@ This guide takes you from a local Vant install to a working Bolete board. It ass
 
 ## What you need
 
-- Node 20.19 or newer, below 27. The dashboard build uses Node 22.
+- Node 20.19 or newer, below 27 (`engines.node` is `>=20.19.0 <27.0.0`).
 - A Vant install with the pod files. See [Installation](/vant/getting-started/install).
 - A browser on the same machine, or on the same local network if you bind the pod door to that network.
 
