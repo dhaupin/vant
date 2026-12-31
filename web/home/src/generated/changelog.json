@@ -43,7 +43,7 @@
           ]
         },
         {
-          "name": "Round 432: the scope rules reach the door (T1274-VANT-BWKTE, vant#902 review)",
+          "name": "Round 432: the scope rules reach the door (T1277-VANT-WJ968, vant#902 review)",
           "items": [
             "The library gate was right in every case the review drove; nothing between it and a caller was. Measured in a scratch org (`acme > eng/platform` with Alice, a `team:T1` listing created in-process): `market_get {listingId}` answered `{\"error\":\"Listing not found\",\"code\":\"NOT_FOUND\"}` **to Alice, the listing's own owner**, because the handler called `market.get(id)` with no identity and `canSee` is `!scope || (agentId && canAccess(...))`. The same call in-process (`market.get(id, {agentId})`) answered the listing. `market_get {listingId, context:{agentId}}` and `market_list {... , scope}` answered `E_TOOL_ARGUMENT_UNKNOWN` - the door declared neither field, so the feature could not be reached through it at all.",
             "`market_get` now passes the caller's identity into `market.get`: the **verified request subject** (`_requestAls` `verifiedCtx`, what a habitat/RLS door fills), else `context.agentId`. An outsider and a missing id answer byte-identically, so a scope stays non-disclosing, and a caller with no identity sees public listings only. `market_list` declares `scope` and carries the same identity into the seller of record (`_marketCallerId`).",
