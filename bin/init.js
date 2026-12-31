@@ -366,7 +366,7 @@ function mintInstallSecrets(options = {}) {
         if (auditHead.length < 16) warn('VANT_AUDIT_HEAD_SECRET in .env is shorter than 16 characters — audit anchor signing fails closed; set a 32-byte key');
         if (auditHead === token) warn('VANT_AUDIT_HEAD_SECRET equals VANT_TOKEN_SECRET — key separation refuses boot; set a distinct audit-head key');
         if (auditHead === storage) warn('VANT_AUDIT_HEAD_SECRET equals VANT_STORAGE_KEY — key separation refuses boot; set a distinct audit-head key');
-        return { ok: true, refused: false };
+        return { ok: true, refused: false, auditHeadMinted };
     } catch (e) {
         const message = e.message.split('\n')[0];
         warn('install secrets NOT minted (' + message + ') — tokens, encryption and audit-head signing stay unconfigured until you set VANT_TOKEN_SECRET, VANT_STORAGE_KEY and VANT_AUDIT_HEAD_SECRET');
@@ -470,6 +470,47 @@ async function main() {
     // Load what init just wrote (after the write) so its own config write and
     // health child see the fresh install's real encryption posture.
     try { require('../lib/primitives').loadEnvFile(); } catch (e) { /* loader is best-effort and warns itself */ }
+
+    // b2. (T1266-VANT-SS3YZ) ADOPT A HEAD ANCHOR THAT PREDATES THE KEY.
+    // On a fresh checkout there is no VANT_AUDIT_HEAD_SECRET, and an audited
+    // write still writes the ledger AND its head anchor - with no MAC. `vant qc`
+    // is the write the banner advertises, so running the battery before
+    // `vant init` is the ordinary way in. The key minted a moment ago now makes
+    // that unsigned anchor read as FORGED (correctly: an unsigned head could
+    // hide a tail cut), which failed doctor's audit-chain row at critical and
+    // left `--reanchor-audit-head` unable to help.
+    //
+    // THIS RUN IS THE ONLY PROCESS THAT CAN TELL "written before the key" FROM
+    // "forged", because it is the process that introduced the key. So the
+    // adoption happens here and only when THIS run minted the key: a rerun on an
+    // install that already had one adopts nothing, and every later unsigned head
+    // still fails closed.
+    if (secretsResult && secretsResult.auditHeadMinted) {
+        try {
+            const audit = require('../lib/audit');
+            let adopted = audit.adoptKeylessHead();
+            // The same pre-key write can also be PLAINTEXT while this run turned
+            // encryption at rest on, which makes the whole trail unreadable. That
+            // is the one case where sealing is not optional: the install would
+            // otherwise boot with an audit trail nobody can read. migrateAtRest()
+            // is the remedy the refusal itself names, and it is idempotent.
+            if (adopted && adopted.blocked === 'plaintext-at-rest') {
+                const report = require('../lib/brain').migrateAtRest();
+                if (report && Array.isArray(report.errors) && report.errors.length > 0) {
+                    warn('audit trail could not be sealed (' + report.errors[0] + ') — run `vant init --encrypt-existing` then `vant doctor`');
+                } else {
+                    adopted = audit.adoptKeylessHead();
+                }
+            }
+            if (adopted && adopted.adopted) {
+                ok('audit head anchor adopted and signed (it carried no MAC — it was written before VANT_AUDIT_HEAD_SECRET existed; seq ' + adopted.seq + ')');
+            } else if (adopted && !adopted.skip) {
+                warn('audit head anchor not adopted (' + adopted.reason + ') — run `vant doctor` to see the audit rows');
+            }
+        } catch (e) {
+            warn('audit head anchor could not be adopted (' + e.message.split('\n')[0] + ') — run `vant doctor` to see the audit rows');
+        }
+    }
 
     // c. persisted operator grant (the #119-cousin bounce killer) -----------
     try {
