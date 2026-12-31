@@ -897,7 +897,8 @@ vant_audit_tamper(ack=True, by="dhaupin")   # records the acknowledgement, keeps
 ```
 
 The CLI answers the same pair: `vant audit tamper-status [--json] [--ack] [--by NAME]`,
-exit 1 while the trail is not clean.
+exit 1 while the trail is not clean. Both read the ledger first, so a tear is detected on the first run;
+after you have kept the evidence copy, `--ack` answers for that exact tear and the next append heals the file.
 
 ---
 
