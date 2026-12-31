@@ -134,7 +134,7 @@ function run() {
             } else {
                 by = numericValue(arg);
                 if (!Number.isFinite(by)) {
-                    console.error(`metrics inc: --by must be a finite number (got ${JSON.stringify(arg)})`);
+                    console.error(`metrics inc: by must be a finite number (got ${JSON.stringify(arg)})`);
                     console.error('Usage: vant metrics inc <name> [by] [labels]');
                     process.exit(2);
                 }

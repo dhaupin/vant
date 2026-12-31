@@ -456,6 +456,15 @@ jobs:
         # `node scripts/check-issue-refs.js --update` (needs the API).
         run: npm run lint:issue-refs
 
+      - name: Shipped-secret census (what a `npm pack` install carries that anyone can read)
+        # (round 438) The boot stones are public by design - the password is in
+        # the filename and the shipped README prints it - and the payload still
+        # held the dev tree's relay gate key and agent private keys. This reads
+        # the REAL pack file list, decodes every shipped stone, and fails on a
+        # NEW credential; `labs/shipped-secrets-baseline.json` records the seven
+        # findings the maintainer still has to decide on.
+        run: npm run lint:shipped-secrets
+
       - name: Surface census gates (doc coverage, stateful helpers, locks, struct feeds)
         # The rest of `check:battery`'s local half: an MCP tool or bin with no
         # docs, a throwaway helper on a stateful class, a lock path that bypasses
@@ -815,6 +824,14 @@ jobs:
   slow-timers:
     if: (github.event_name == 'schedule' && github.event.schedule == '0 0 * * 0') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    env:
+      # The live-fire lanes run REAL timers and REAL kills, so they are the one
+      # place the strict default-deny must stay visible. A suite that performs a
+      # storage read/write declares its posture (tests/_posture.js) instead of
+      # the lane relaxing the gate - measured: without the declaration the lease
+      # force-release is refused STORAGE_READ_DENIED and the job stops at its
+      # second suite (T1279-VANT-RY3DM).
+      VANT_GATE_STRICT: '1'
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

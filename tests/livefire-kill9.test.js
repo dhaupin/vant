@@ -30,6 +30,12 @@ const path = require('path');
 // the wall; SLOW=1 or VANT_TEST_CLOCK_SCALE=1 runs the real ones (see
 // tests/_clock.js). Killers stay real: their deadline is measured from
 // spawn, so it must cover a child's real startup.
+// (T1279-VANT-RY3DM) The storage atomicity gates write through the REAL
+// FileStorage, and the gate is strict by default for a non-CLI entry with an
+// unconfigured sandbox: declare the posture here and in every child (a child is
+// a separate process with its own gate). See tests/_posture.js.
+const posture = require('./_posture');
+posture.allowStorage();
 const clock = require('./_clock');
 const T = clock.ms;
 
@@ -50,7 +56,7 @@ function runChild(script, opts = {}) {
     let out = '', err = '';
     let waiter = null;
     const done = new Promise((resolve) => {
-        const r = spawn(process.execPath, ['-e', script], {
+        const r = spawn(process.execPath, ['-e', posture.PRELUDE + script], {
             cwd: ROOT,
             env: { ...process.env, VANT_BRAIN: BRAIN },
             stdio: ['ignore', 'pipe', 'pipe']
@@ -100,7 +106,7 @@ wipe();
 // useless here: module load eats the first hundreds of ms.)
 function runChildKilledAfterMarker(script, markerPath, staggerMs) {
     return new Promise((resolve) => {
-        const r = spawn(process.execPath, ['-e', script], {
+        const r = spawn(process.execPath, ['-e', posture.PRELUDE + script], {
             cwd: ROOT,
             env: { ...process.env, VANT_BRAIN: BRAIN },
             stdio: ['ignore', 'pipe', 'pipe']
