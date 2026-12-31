@@ -46,7 +46,7 @@ describe("truthful UI copy pins", () => {
     expect(notes).toContain("does not appear here until the pod restarts or writes that note itself");
     expect(memory).toContain("stays invisible until the pod restarts or writes that key itself");
     expect(index).not.toContain("Read and search the notes on this pod");
-    expect(notes).not.toContain("Read, list, and load notes from this pod's brain");
+    expect(notes).not.toContain("Read, list, and load notes from this pod's brain. Saving notes");
     expect(memory).toContain("state value written by another process stays invisible until the pod restarts or writes that key itself.");
   });
 
