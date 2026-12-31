@@ -1,0 +1,158 @@
+#!/usr/bin/env node
+/**
+ * Shipped-secret census pins - `node tests/shipped-secrets.test.js`
+ *
+ * THE FINDING this suite exists for (measured on a `npm pack` install, not on
+ * the checkout): the boot stones are public BY DESIGN - the password is in the
+ * filename and the shipped README prints it in a table - and their PAYLOAD
+ * still carries values the dev tree used:
+ *
+ *   models/public/vant/boot/axolotl-p_axolotl-os-2026.svg   (18 brains, 993 files)
+ *     axolotl/config.json               relay.gateKey  64 hex
+ *     pairing-ride-pilot/config.json    relay.gateKey  64 hex  (the SAME value)
+ *   models/public/vant/boot/axolotl-p_axolotl2026.svg       (20 brains, 258 files)
+ *     vant/state/agent-keys.json        mesh-coord, mesh-coordinator PRIVATE keys
+ *     meshid-debug-<n>/state/agent-keys.json  ring-host, wire-member-a private keys
+ *     config.json.universeSeed + 23 universe-manifests seeds
+ *
+ * `relay.gateKey` is the relay's inbound HMAC secret and the "shared at pairing"
+ * gate (`lib/api.js` reads it as `secret` and as a `sealKeys` entry), so a
+ * stranger who opens the stone holds the key that gates that deployment's rides.
+ * The agent private keys sign as those principals on any peer that pinned them.
+ *
+ * WHAT THIS SUITE DOES NOT DO: it does not delete the stones or rotate anything.
+ * A stone is a shipped artifact and its contents are the maintainer's call, so
+ * the census records today's findings in `labs/shipped-secrets-baseline.json`
+ * with the decision each one waits on, and fails on a NEW one.
+ *
+ * DISCRIMINATION: the census script is new, so a pin calling it cannot fail
+ * against a pre-fix tree - there is nothing to fail against. What S2-S5 prove is
+ * that each verdict can FLIP in a real tree: a fake provider token in a fixture
+ * is a finding, a redacted one is not, a PEM header constant is not a secret but
+ * a PEM block is, and a baseline entry that stops reproducing fails as stale.
+ * S1 grades the tree's own receipt: the baseline equals what the tree produces.
+ */
+
+'use strict';
+
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawnSync } = require('child_process');
+const census = require('../scripts/shipped-secret-census');
+
+const ROOT = path.resolve(__dirname, '..');
+const SCRIPT = path.join(ROOT, 'scripts', 'shipped-secret-census.js');
+const BASELINE = path.join(ROOT, 'labs', 'shipped-secrets-baseline.json');
+
+let pass = 0, fail = 0;
+function ok(name, cond, extra) {
+    if (cond) { pass++; console.log('  \u2713 ' + name); }
+    else { fail++; console.log('  \u2717 ' + name + (extra ? ' :: ' + String(extra).slice(0, 400) : '')); }
+}
+
+function fixtureTree(files) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vant-shipped-'));
+    for (const [rel, content] of Object.entries(files)) {
+        const abs = path.join(dir, rel);
+        fs.mkdirSync(path.dirname(abs), { recursive: true });
+        fs.writeFileSync(abs, content);
+    }
+    return dir;
+}
+
+async function main() {
+    // ---- S1: the tree's own receipt -------------------------------------
+    const baseline = JSON.parse(fs.readFileSync(BASELINE, 'utf8'));
+    const ids = baseline.findings.map((f) => f.id).sort();
+    ok('S1 baseline records the stone findings by name',
+        ids.includes('models/public/vant/boot/axolotl-p_axolotl-os-2026.svg:stone-gatekey') &&
+        ids.includes('models/public/vant/boot/axolotl-p_axolotl2026.svg:stone-privatekey'),
+        JSON.stringify(ids));
+    ok('S1b every baseline row names the decision it waits on',
+        baseline.findings.every((f) => typeof f.decision === 'string' && f.decision.length > 20));
+    ok('S1c the gate-key finding is a 64-hex value in two brains',
+        baseline.findings.some((f) => f.rule === 'stone-gatekey' && f.shape === 'hex64' && f.count >= 2),
+        JSON.stringify(baseline.findings.find((f) => f.rule === 'stone-gatekey')));
+
+    // ---- S2: a real credential in shipped text is a finding --------------
+    const dirty = fixtureTree({
+        'lib/leak.js': 'const cfg = { apiKey: "9f8e7d6c5b4a39281706f5e4d3c2b1a0" };\n',
+        'README.md': 'token = "ghp_' + 'B'.repeat(30) + '"\n',
+    });
+    const dirtyFindings = await census.census({ root: dirty, usePackList: false });
+    fs.rmSync(dirty, { recursive: true, force: true });
+    ok('S2 a provider token in a shipped file is a finding',
+        dirtyFindings.some((f) => f.rule === 'github-token' && f.file === 'README.md'),
+        JSON.stringify(dirtyFindings.map((f) => f.rule + ':' + f.file)));
+    ok('S2b an assignment of a hex value to a secret-named key is a finding',
+        dirtyFindings.some((f) => f.rule === 'secret-assignment' && f.file === 'lib/leak.js'),
+        JSON.stringify(dirtyFindings.map((f) => f.rule)));
+
+    // ---- S3: the exemptions are shape-specific, not file-wide ------------
+    const clean = fixtureTree({
+        'lib/env-ref.js': 'const cfg = { token: "VANT_TOKEN_SECRET" };\n',
+        'lib/placeholder.js': 'apiKey = "${VANT_API_KEY}"\n',
+        'lib/pem-constant.js': "const HEADER = '-----BEGIN PRIVATE KEY-----';\n",
+        'docs/note.md': 'Set `VANT_RELAY_GATE_KEY` in the environment.\n',
+    });
+    const cleanFindings = await census.census({ root: clean, usePackList: false });
+    fs.rmSync(clean, { recursive: true, force: true });
+    ok('S3 an env var NAME is a reference, not a credential', cleanFindings.length === 0,
+        JSON.stringify(cleanFindings.map((f) => f.rule + ':' + f.file)));
+    const pemBlock = census.scanText('lib/k.pem', '-----BEGIN PRIVATE KEY-----\n' + 'MIIEvQIBADANBgkqhkiG9w0BAQEFAASC' + '\n-----END PRIVATE KEY-----\n');
+    ok('S3b a PEM BLOCK with a body is still a finding', pemBlock.some((f) => f.rule === 'pem-private-key'),
+        JSON.stringify(pemBlock.map((f) => f.rule)));
+
+    // ---- S4: the payload scanner reaches into a file-shaped string -------
+    const payload = {
+        brainStorage: {
+            brains: {
+                demo: {
+                    files: [
+                        { path: 'config.json', content: JSON.stringify({ relay: { gateKey: 'a'.repeat(64) } }) },
+                        { path: 'state/agent-keys.json', content: JSON.stringify({ keys: { me: { privateKey: '-----BEGIN PRIVATE KEY-----\nMIIB\n-----END PRIVATE KEY-----' } } }) },
+                        { path: 'state/quiet.json', content: JSON.stringify({ relay: { gateKey: '${VANT_RELAY_GATE_KEY}' } }) },
+                    ],
+                },
+            },
+        },
+    };
+    const payloadFindings = census.scanPayload(payload, 'demo.svg');
+    ok('S4 a gate key inside a brain file is a finding, labelled by that file',
+        payloadFindings.some((f) => f.rule === 'stone-gatekey' && /config\.json\.relay\.gateKey$/.test(f.where)),
+        JSON.stringify(payloadFindings.map((f) => f.where)));
+    ok('S4b a private key inside a brain file is a finding',
+        payloadFindings.some((f) => f.rule === 'stone-privatekey'), JSON.stringify(payloadFindings.map((f) => f.rule)));
+    ok('S4c a placeholder in the same shape is not a finding',
+        !payloadFindings.some((f) => /quiet\.json/.test(f.where || '')),
+        JSON.stringify(payloadFindings.map((f) => f.where)));
+
+    // ---- S5: the CLI verdict flips on new and on stale -------------------
+    const cliBaseline = path.join(os.tmpdir(), 'vant-shipped-baseline-' + process.pid + '.json');
+    const tree = fixtureTree({ 'lib/ok.js': 'module.exports = 1;\n' });
+    const run = (extra) => spawnSync(process.execPath, [SCRIPT, '--root', tree, '--baseline', cliBaseline, ...extra], {
+        encoding: 'utf8', timeout: 60000,
+    });
+    const wrote = run(['--write']);
+    const cleanRun = run([]);
+    ok('S5 a clean tree passes against its own baseline', cleanRun.status === 0, cleanRun.stdout + cleanRun.stderr);
+    fs.writeFileSync(path.join(tree, 'lib', 'leak.js'), 'secret = "abcdef0123456789abcdef0123456789"\n');
+    const dirtyRun = run([]);
+    ok('S5b a NEW credential fails the check and names the file',
+        dirtyRun.status === 1 && /lib\/leak\.js/.test(dirtyRun.stdout), dirtyRun.stdout + dirtyRun.stderr);
+    const reWrite = run(['--write']);
+    fs.rmSync(path.join(tree, 'lib', 'leak.js'));
+    const staleRun = run([]);
+    ok('S5c a baseline entry that no longer reproduces fails as STALE (both directions)',
+        wrote.status === 0 && reWrite.status === 0 && staleRun.status === 1 && /STALE/.test(staleRun.stdout),
+        staleRun.stdout + staleRun.stderr);
+    fs.rmSync(tree, { recursive: true, force: true });
+    fs.rmSync(cliBaseline, { force: true });
+
+    console.log(`\n  Passed:  ${pass}`);
+    console.log(`  Failed:  ${fail}`);
+    process.exitCode = fail === 0 ? 0 : 1;
+}
+
+main().catch((e) => { console.error(e); process.exitCode = 1; });

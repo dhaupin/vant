@@ -4974,8 +4974,7 @@ The release sheets in `release/` were verified against the tree after the task l
 
 ### `origin/axolotl` was carrying committed merge markers, and every gate passed
 `CHANGELOG.md` held `=======` and `>>>>>>> 173ddd17 (fix: vant doctor grades auth enforcement ...)` from a botched conflict resolution in the #914 merge. `lint:changelog`, the parity check, the feed generator and the whole wall were green: nothing reads the changelog for that shape. Two laws:
-- **A marker is a resolution nobody finished**, and it is invisible to every gate that parses the file for structure. Grep `^(<<<<<<< |>>>>>>> )` when you touch a contended append point, and grade it: R7 in `tests/release-sheet-truth.test.js` now scans the changelog, the generated feed, `release/*.md` and the store.
-- A bare `=======` is also a legal markdown setext underline, so the detector must require a `<`/`>` line with a ref, or a `=======` in a file that already carries one. The first version flagged every sheet with a setext heading.
+- **A marker is a resolution nobody finished**, and it is invisible to every gate that parses the file for structure. Grep `^(- A bare `=======` is also a legal markdown setext underline, so the detector must require a `<`/`>` line with a ref, or a `=======` in a file that already carries one. The first version flagged every sheet with a setext heading.
 
 ### A digest is a claim about a toolchain, and a 40-character value is not a SHA-256
 The rc sheet's `7d572be4` row carried `fdac93d9...` (40 chars) labelled SHA-256. A rebuild of that commit answered the same sizes and `92eba525...` (64), so the row was corrected and the toolchain named (`node v24.22.3`, `npm 12.2.2`). A tarball digest only compares to a build made the same way - a different npm major can answer different bytes for one tree, which is why the sizes agreeing is not proof the digest should.
@@ -5141,3 +5140,22 @@ Testing laws learned this round: **a pin that sets 95 env vars in-process poison
 - **A restore is not a scope.** A stone is a full capture of the tree that minted it; "restore the stone" and "adopt someone else's 18 brains" were one code path. An automatic path lands what the install already has, or nothing, and names the explicit command for the rest.
 - **Name the branch of a first-run decision.** Two commands that both "start" the product answering one question differently is not a preference; it is a bug that only shows on a fresh install of the ARTIFACT.
 - **Verify the fix on the artifact.** Patched `lib/boot.js` in the installed package, wiped `models/`, re-ran `vant headless`: 6 files / 1 brain instead of 1001 / 19, with the skip named in the log. A unit pin on the decision table cannot show that.
+## Discovery: 2026-12-31 - Round 442 (T1281-VANT-VYW3K: the stone is public by design; its payload was not)
+
+Asked to investigate "credential exposure in horcrux-embedded boot SVGs", the honest first move was to decode the shipped stones and read what is inside them, then measure which first-run command actually restores them. Both answers changed the framing.
+
+### Measured on the packed artifact, on the documented first-run paths
+- `models/public/vant/boot/axolotl-p_axolotl-os-2026.svg` - 3,481,762 bytes, **18 brains / 993 files**, password in the filename AND printed in the shipped `boot/README.md`.
+- `models/public/vant/boot/axolotl-p_axolotl2026.svg` - 1,520,262 bytes, **20 brains / 258 files**, same convention.
+- `npm i vant-os-0.8.6.tgz` in an empty dir, then **`vant headless`**: 1001 files / 19 brains land in the project, and `models/private/{axolotl,pairing-ride-pilot}/config.json` hold the SAME 64-hex `relay.gateKey` in plaintext. **`vant start` seeds a starter brain and never restores** - the two first-run paths disagree, so "a fresh install restores the stone" is true of one and false of the other.
+- Stone A's `state/agent-keys.json` carries five agent PRIVATE keys (`mesh-coord`, `mesh-coordinator`, `ring-host`, `wire-member-a` x2) plus 26 universe seeds.
+
+### The class: a container being public is a decision; the credentials inside it are an oversight
+The stones exist so a fresh agent inherits a brain, and the `-p_` convention says "loadable by anyone" on purpose. That decision does not extend to `relay.gateKey` - which `lib/api.js` uses as the relay's inbound HMAC `secret` and a `sealKeys` entry - or to a principal's private key. Rotating is the owner's call (it invalidates a deployment's pairings), so the round landed a **gate plus a baseline**, not a rewrite of a public artifact.
+
+### Laws
+- **Grade the artifact, not the checkout.** Nothing in the repo reads as a credential; the finding only exists after `npm pack` + install + the documented first command.
+- **Name the command you measured.** `vant start` and `vant headless` disagree about the restore, and a receipt that says "a fresh install" without the verb is the kind of claim that survives review and fails a user.
+- **A public artifact needs a payload census, not a password.** The password is not the vulnerability; what the payload carries is. A census that decodes with the filename password is the only way to see it.
+- **Exemptions are shape-specific and must expire.** A PEM header CONSTANT, a placeholder, an env var NAME and a pack fixture are not credentials - each is exempted by (file, rule, fingerprint) with a reason, and a stale exemption FAILS, or the blind spot outlives the reason.
+- **A machine mode carries the document alone.** `--json` captured `process.stdout` while the census ran, because `lib/` modules print load-time notices on stdout (round 186h/308) and the first run truncated at 64 KiB.
