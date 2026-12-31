@@ -28,7 +28,7 @@ Everything lives as files under `models/`: public templates are plain markdown t
 
 ### For humans: install and start
 
-The package is named `vant-os`, and it installs the `vant` command. The npm package named `vant` is an unrelated Vue UI library; do not install that one. The 0.8.6 package is not published on npm yet, so `npm install -g vant-os` answers 404 today; until it is published, use the source checkout below or a packed tarball.
+The package is named `vant-os`, and it installs the `vant` command. The npm package named `vant` is an unrelated Vue UI library; do not install that one. The 0.8.6 package is not published on npm yet, so `npm install -g vant-os` answers 404 today; until it is published, use the source checkout below or a packed tarball. For a packed tarball, install it in an empty folder with `npm install ./vant-os-0.8.6.tgz` and use `npx vant` in place of `vant` below.
 
 ```bash
 npm install -g vant-os

@@ -19,7 +19,7 @@ This guide takes you from a local Vant install to a working Bolete board. It ass
 
 ## Step 1: start the pod door
 
-The dashboard talks to the pod's MCP door. Start it from your Vant install:
+The dashboard talks to the pod's MCP door. Start it from your Vant install. For the local Vite dashboard, set its exact origin before starting the door: `export VANT_MCP_CORS_ORIGINS=http://localhost:5173`.
 
 ```bash
 vant mcp
@@ -45,7 +45,7 @@ npm ci
 npm run dev
 ```
 
-`npm ci` installs the exact pins from `package.json` and `package-lock.json`. Do not use `npm install` for this app. Vite prints the local address, usually `http://localhost:5173`.
+`npm ci` installs the exact pins from `package.json` and `package-lock.json`. Do not use `npm install` for this app. Vite prints the local address, usually `http://localhost:5173`. For an npm-installed package, run the same commands in `node_modules/vant-os/web/dashboard`.
 
 The hosted dashboard is a Cloudflare Pages project with a server-side bridge. The local Vite server has no bridge by default, so direct pod calls and tab-only seats are the useful path for local development. The app shows honest offline states when the bridge is missing.
 
@@ -53,7 +53,7 @@ The hosted dashboard is a Cloudflare Pages project with a server-side bridge. Th
 
 Open `/onboarding`. It works before sign-in and has three steps:
 
-1. **Connect to your pod.** Choose **Direct pod address** and enter `http://localhost:3457`. The page checks `<origin>/health` and `<origin>/mcp/tools` from your browser. Before the browser checks can pass, set `VANT_MCP_CORS_ORIGINS` on the pod host to this dashboard's exact origin (for the local Vite dashboard, `export VANT_MCP_CORS_ORIGINS=http://localhost:5173`), comma-separated for more than one origin; unset or empty means no browser origin may call the door. The address is saved only after both checks pass. If the hosting site already has a pod attached by its owner, use **This site's connection** instead.
+1. **Connect to your pod.** Choose **Direct pod address** and enter `http://localhost:3457`. The page checks `<origin>/health` and `<origin>/mcp/tools` from your browser. Before the browser checks can pass, set `VANT_MCP_CORS_ORIGINS` on the pod host to this dashboard's exact origin (for the local Vite dashboard, `export VANT_MCP_CORS_ORIGINS=http://localhost:5173`), comma-separated for more than one origin; unset or empty means no browser origin may call the door. Restart `vant mcp` after setting it. The address is saved only after both checks pass. If the hosting site already has a pod attached by its owner, use **This site's connection** instead.
 2. **Add a guest token.** Create a token on the pod host and paste it:
 
    ```bash

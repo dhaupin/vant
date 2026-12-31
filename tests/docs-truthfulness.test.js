@@ -176,7 +176,7 @@ async function main() {
         const migrationDoc = read('docs/getting-started/migration.md');
         const upgradeStartTest = read('tests/upgrade-import-survives-start.test.js');
         report('dashboard docs say a packed install can run the dashboard source',
-            setupDoc.includes('A packed install has no built dashboard copy and no `vant` command for it, but it carries the `web/dashboard` source files, so from the unpacked package you can run `npm ci` and `npm run dev` in `web/dashboard` and open `http://localhost:5173/`.'),
+            setupDoc.includes('A packed install has no built dashboard copy and no `vant` command for it, but it carries the `web/dashboard` source files, so from the project that installed it you can run `npm ci` and `npm run dev` in `node_modules/vant-os/web/dashboard` and open `http://localhost:5173/`.'),
             'packed-install dashboard paragraph drifted');
         report('upgrade docs add vant init and pin no-seed start to the upgrade test',
             migrationDoc.includes('vant init                           # writes config.ini, .env, .gitignore and the operator grant') &&
