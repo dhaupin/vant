@@ -43,6 +43,11 @@ process.once('exit', cleanup);
 for (const dir of ['bin', 'lib', 'models']) {
     fs.cpSync(path.join(ROOT, dir), path.join(TMP, dir), { recursive: true });
 }
+// A COLD tree on purpose: `models/state.json` is the operator's, and its presence
+// changes which refusal a command reaches first. With a warm one this audit passed
+// while CI (cold) failed - `horcrux create --brains` answered the guessed-brain
+// refusal (exit 1) before the missing value (exit 2) (T1275-VANT-DVBHY).
+fs.rmSync(path.join(TMP, 'models', 'state.json'), { force: true });
 fs.mkdirSync(path.join(TMP, 'docs', 'security'), { recursive: true });
 fs.copyFileSync(path.join(ROOT, 'docs', 'security', 'known-gaps.md'), path.join(TMP, 'docs', 'security', 'known-gaps.md'));
 fs.copyFileSync(path.join(ROOT, 'package.json'), path.join(TMP, 'package.json'));
