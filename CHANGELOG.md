@@ -16,6 +16,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Pins: `tests/mcp-port-in-use.test.js` P1-P6 (5 of 6 fail against the pre-fix tree; P5 is the control that a free port still starts), `tests/config-mcp-truth.test.js` C8a-C8c, and the absent-marker case in `tests/brain-stack-mcp.test.js`.
 - **`vant mcp --help` named the flag and the default, then stopped.** A user who met `[PORT_IN_USE 409]` read the help and still had to find `docs/runtime/mcp.md` to learn what it meant. The `-p, --port` item now carries the refusal's own clause - `set VANT_MCP_PORT (or --port) to a free port, or run \`vant network port <n>\` to see what holds it` - word for word, one item in the flag table rather than a new section, and `tests/help-docs-claims.test.js` compares it against `lib/port-guard.js`'s refusal so the two cannot drift apart.
 
+- Housekeeping (#979): every round heading in this block now carries its own number, and four headings that had lost their round were reattached to the round they describe (the renumbering moved 437 to 448 and 439 to 449). A renumbered round keeps its key.
+
 ### Round 447: a brain directory at the models root was the same blind spot one level up (vant#902)
 
 - **Measured on the packed 0.8.6 tarball.** With `models/mybrain/identity.md` on disk, `vant migrate --status` reported only `marker.write`, `vant start` seeded a starter brain, and `vant onboard read identity` answered `NAME: vant` — the user's `NAME: DirBrain` sat in a directory nothing claimed and nothing named. The root-file measurement lists loose files only, so the directory twin of round 440's bug was invisible.
