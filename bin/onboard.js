@@ -28,6 +28,7 @@ const audit = require("../lib/audit");
 audit.quietUnlessDetailed(verbose || jsonMode);
 const vaf = require("../lib/vaf");
 const onboard = require("../lib/onboard");
+const nodePath = require("path");
 // (#604) brain content is agent-authored: sanitise at print, never the pipe.
 const term = require("../lib/term");
 const STATE_ICONS = { fresh: '🌱', legacy: '⏳', current: '🧠' };
@@ -184,8 +185,29 @@ async function main() {
         // getFile is async in lib (pipeline-wrapped)
         const file = await onboard.getFile(filename)
         if (!file) {
-            console.error(`File not found: ${filename}. Run \`vant onboard files\` to list available brain files.`)
-            process.exitCode = 1
+            // A legacy import leaves `models/v<version>/` on disk. A read of a
+            // name that lives there answered "File not found" with no hint the
+            // file exists one directory away; serve it and name where it came
+            // from instead.
+            const legacy = onboard.readLegacyFile(filename)
+            if (!legacy) {
+                console.error(`File not found: ${filename}. Run \`vant onboard files\` to list available brain files.`)
+                process.exitCode = 1
+                return
+            }
+            const brainDir = nodePath.relative(process.cwd(), require('../lib/brain').getBrainPath())
+            const target = nodePath.join(brainDir, filename.replace(/\.(md|markdown|json|yaml|yml|txt|ini)$/i, '') + '.md')
+            const note = `[onboard] read from ${legacy.path} (not imported: \`vant migrate\` leaves the pre-0.8.5 models/v<version>/ tree where it is). Copy it into the brain to make it permanent: cp ${legacy.path} ${target}`
+            if (jsonMode) {
+                console.log(JSON.stringify({
+                    command: 'read',
+                    file: { filename, title: filename, content: legacy.content, source: 'legacy', legacyPath: legacy.path, copyTo: target }
+                }))
+                console.error(note)
+            } else {
+                console.log(term.output(legacy.content || ''))
+                console.error(note)
+            }
             return
         }
         if (jsonMode) {
