@@ -10,6 +10,18 @@
       "title": "product links everywhere and typed relay edge errors",
       "sections": [
         {
+          "name": "Round 441: the live-fire lane declares its sandbox posture, so the strict gate stops failing it for its own reasons (T1279-VANT-RY3DM)",
+          "items": [
+            "**`slow-timers` was red for three dispatches and the first refusal hid two suites.** `livefire-lease` gate B answered `[INFO] [brain-lock] Force release refused: STORAGE_READ_DENIED` (`forced=false`), and the job runs its four suites under `bash -e`, so `livefire-kill9` and `livefire-lease2` never ran at all.",
+            "**The cause is not the runner and not node 22 versus 24.** `lib/gate.js` `_strictPolicy()` answers `enabled: !_isCliEntry()` when `VANT_GATE_STRICT` is unset, and a strict gate denies an **unconfigured** sandbox - the lease force-release is a `FileStorage.delete` (it asks `canRead`), so a suite, which is a library caller, is refused by the same default-deny an operator gets on a locked install. It reproduced on node 22.20.0 and 24.22.3 in a clean worktree; it looked green in a shell only because that shell had `VANT_GATE_STRICT=0` exported from an earlier probe.",
+            "**Two of the four suites declared their posture and two did not.** `livefire-lease2` did, `livefire-kill9` did for `runChild` children but not for `runChildKilledAfterMarker` children (two spawn helpers, one forgot) nor its own process, and `livefire-lease` declared nothing.",
+            "**`tests/_posture.js` is the one declaration**: `allowStorage()` for the suite's own process and `PRELUDE` for a child, because a child has its own gate. Both suites use it in both places, and the force-release pin reads `forceReleaseBrainLockResult` so a future refusal prints its `state` and `reason` instead of a bare `forced=false`.",
+            "**The lane states the posture instead of relaxing it.** The `slow-timers` job now sets `VANT_GATE_STRICT: '1'`, so the strict path stays visible in the one lane that runs real timers and real kills.",
+            "**`tests/livefire-posture.test.js`** pins the class in five pins: strict plus a declared posture forces the lease; strict with no posture refuses `STORAGE_READ_DENIED` (the CI shape, kept as a receipt); the legacy posture still forces; every storage-touching live-fire suite declares a posture; the job sets `'1'` and never `'0'`. Three of the five flip against the pre-fix tree, and the other two are the controls.",
+            "Measured with `VANT_GATE_STRICT=1 SLOW=1` on node 22.20.0 and 24.22.3: stress 4/0, lease 2/0, kill9 6/0, lease2 10/0, posture 5/0."
+          ]
+        },
+        {
           "name": "Round 440: a brain at the models root was claimed by nothing, so the seed wrote over it (vant#902) (#948)",
           "items": [
             "**Measured on the packed 0.8.6 artifact:** `models/identity.md` and `models/goals.md` at the models root, then `vant start` printed `Seeded starter brain: models/private/vant/` and `vant onboard read identity` answered `NAME: vant`. The importer wanted the flat `models/public|private/*.md` shape, so a root-level brain was invisible to it and nothing claimed those files.",
