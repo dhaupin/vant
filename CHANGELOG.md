@@ -162,7 +162,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Docs: `docs/reference/cli.md` documents `--status` and the secret gate; `docs/getting-started/migration.md` gains **If a secret was pushed** (the three values to rotate, and what rotating each one costs). No migration: credentials cannot be un-published by a rewrite.
 - Pins: `tests/sync-secret-gate.test.js` S1-S9 (8 of 9 fail against the pre-fix bins; S6 is the control that an ordinary note still pushes).
 
-### Round 450: release coverage is measured per commit, and the notes stop claiming what nothing checked (T1275-VANT-C0VR1)
+### Round 450: release coverage is measured per commit, and the notes stop claiming what nothing checked (T1275-VANT-C0VR1) (#979)
 
 - **The release notes claimed per-commit coverage and nothing measured it.** They said "every shipped behaviour change since `v0.8.4` has a Round entry under `## [0.8.6]`". Measured: ~3,300 non-merge commits in `v0.8.4..HEAD`, ~200 touching a packaged tree with a task key or a squash-merge PR number, and 70 named nowhere in this file. The claim is replaced by the measurement.
 - **`npm run lint:release-coverage`** (`scripts/release-coverage.js`) reads `v<last tag>..HEAD`, grades the non-merge commits that touch a packaged tree and carry an identity, and fails when the identity is absent here. A keyless commit is not graded - it is written up through its round, which names the round's key. An unresolvable range (a shallow clone) refuses with the fetch that fixes it instead of passing. The step runs in the `ci` job with the tags fetched.
