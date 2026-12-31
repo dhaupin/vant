@@ -226,7 +226,7 @@ State entries are TTL-cached. Set `ttl` or `expiresAt` through the memory lib AP
 | `vant islands` | Island component boot |
 | `vant mcp` | HTTP JSON tool door on 3457, not MCP JSON-RPC: `GET /mcp/tools` (alias `GET /tools`), `POST /mcp/exec` (`{tool, args}` or `{method, params}`; method is the tool name, not JSON-RPC `tools/call`), `GET /mcp/events` (SSE stream; alias `GET /events`), `GET /health`; `GET /mcp` and `POST /mcp` return 404. `--stdio` runs the MCP JSON-RPC 2.0 stdio transport |
 | `vant play` | Drive a world through the gamestruct lane (`--door`, `--steps`, `--want`): observe -> act -> wait -> events, one act per turn, a JSONL session log; a gated verb (trade/drop/destroy/spend/purchase/sell) is refused locally until the world's gate covers its act path; a recovered transport drop reconnects at the cursor and still exits 0, while a door never reached exits 1 |
-| `vant headless` | Serving pod front door (#187): HTTP MCP door as THE API (default port 3457), a REST sidecar (default port 3456) that keeps `/health`, `POST /call` (any registered tool), `/bridges` and the registered routes while `/tools` and `/brain` answer 410, node registration, pairing code, one honest auth posture. A busy `--port` or `--api-port` is not a startup failure: the bind error is logged, the other listener starts, it still prints "Headless pod up" and never exits by itself; exit 0 for `--help` or a SIGINT/SIGTERM stop, 2 for usage errors, and no non-zero exit for a port conflict - check the port and health yourself |
+| `vant headless` | Serving pod front door (#187): HTTP MCP door as THE API (default port 3457), a REST sidecar (default port 3456) that keeps `/health`, `POST /call` (any registered tool), `/bridges` and the registered routes while `/tools` and `/brain` answer 410, node registration, pairing code, one honest auth posture. A busy `--port` or `--api-port` is a REFUSAL, not a shrug: nothing is killed and no port is moved, the run exits 1 with one typed line (`[PORT_IN_USE 409]`) naming the port, the knob (`VANT_MCP_PORT` / `VANT_SERVER_PORT`) and `vant network port <n>` (the command that shows what holds it); exit 0 for `--help` or a SIGINT/SIGTERM stop, 1 for a port conflict or another start failure, 2 for usage errors |
 | `vant api` | Bare `vant api` starts the bare server face via `startFull({ mode: 'api' })`; `vant api status|routes|tools|call|docs` runs the utility CLI in `bin/api.js` |
 | `vant all` | Legacy combined server name: MCP door plus the bare server face (built-ins only); prefer `vant headless` |
 | `vant distributed` | Start as a distributed agent node (registry and consensus layers; inline handler) |
@@ -537,7 +537,7 @@ Guard rails, all fail-closed:
 | `vant server` | HTTP/HTTPS server with security chain |
 | `vant relay` | Relay posture and key generation (`status`, `gate`, `channel`; the route mounts from `relay.enabled`) |
 | `vant carrier` | The carrier lanes (roster/plates/encode/decode - the ops surface for the certified letter's transport lanes; passes 262-270) |
-| `vant network` | Network diagnostics (`status`, `probe`, `latency`, `ping <url>`, `domains`) |
+| `vant network` | Network diagnostics (`status`, `probe`, `latency`, `ping <url>`, `domains`, `port <n>` - the last one answers who holds a port: exit 0 when it is bindable now, 1 when something holds it, naming the holder from `ss` when the platform has it) |
 | `vant nodes` | Peer discovery view of the node registry (list/discover, ping, info, register, revoke, status, metrics) |
 | `vant remote` | Git provider posture (`list`/`status`). Host add/remove and remote exec/ssh/copy are REFUSED: lib/remote.js is the git-provider module (GitProvider/GitHub/GitLab/Bitbucket/Gitea/SelfHosted), with no host registry and no remote-exec transport |
 | `vant msg` | Messaging: `send`, `list`, `read <id>`, `channels`, `join <channel>`, `unread`; `leave` is refused (no leave operation exists) |
@@ -567,6 +567,7 @@ TELEGRAM_BOT_TOKEN=xxx vant bot   # polling bot
 vant carrier list                 # List the carrier lanes
 vant network status               # Show connectivity posture (instant)
 vant network probe                # Live outbound HTTP probe (5s)
+vant network port 3457            # Who holds a port (the busy-port refusal names this)
 vant remote list                  # Show configured git providers
 vant telegram status              # Placeholder Telegram status (use vant bot for the bot)
 ```
@@ -957,7 +958,7 @@ vant build-test    # Build verification (cwd-independent)
 vant format-test   # format.js test suite (cwd-independent)
 ```
 
-`bin/test-core.js` resolves the repo's `tests/` directory, so `vant test` runs its five smoke suites, `vant test core` runs the core set, and `vant test full` runs every `tests/*.test.js` file. The maintained sweep is `node tests/run-all.js` (`npm run sweep`), which runs every `tests/*.test.js` suite (1073 today) with a per-suite timeout.
+`bin/test-core.js` resolves the repo's `tests/` directory, so `vant test` runs its five smoke suites, `vant test core` runs the core set, and `vant test full` runs every `tests/*.test.js` file. The maintained sweep is `node tests/run-all.js` (`npm run sweep`), which runs every `tests/*.test.js` suite (1074 today) with a per-suite timeout.
 
 Some dev tools are invoked with node directly rather than through the `vant` dispatcher:
 

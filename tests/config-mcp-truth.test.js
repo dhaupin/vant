@@ -14,8 +14,8 @@
  *     unsupported method (`tools/list`) with a PARAMS error, so the pair was
  *     undocumented and unnameable at the point of failure.
  *
- * PINS: C1-C7 (config reads), S1-S5 (the start advice), E1-E6 (the endpoint
- * pair). C1, C2, C3, C4, C5, S1, S2, S4, S5, E3 and E5 fail against the
+ * PINS: C1-C8 (config reads + the documented-exception census), S1-S5 (the
+ * start advice), E1-E6 (the endpoint pair). C1, C2, C3, C4, C5, S1, S2, S4, S5, E3 and E5 fail against the
  * pre-fix tree; C6, C7b, S3b, E1, E2, E4 and E6 are the CONTROLS that hold
  * both ways (an absent key still refuses, a configured install still advises
  * sync, both spellings still run a tool).
@@ -226,6 +226,106 @@ pin('S5 a placeholder value is not a configured value', () => {
     assert.deepStrictEqual(cfg.missing, ['GITHUB_REPO', 'GITHUB_TOKEN'], 'the missing halves are wrong: ' + cfg.missing);
     const line = syncAdvice(cfg);
     assert.ok(/GITHUB_REPO is not set/.test(line), 'a placeholder repo is not named as missing: ' + line);
+});
+
+// ------------------------------------------------- documented exceptions (C8)
+//
+// C5 says a declared key must never answer absent. Two families legitimately
+// answer from somewhere else, and both are DOCUMENTED - the risk is that the
+// note rots and the next round "fixes" a working row (round-394's defect in
+// reverse) or drops a member silently. So the note is data in lib/config.js
+// (`domainGetterKeys`, `bespokeDefaultRows`) and this pin grades it in BOTH
+// directions, against the tree and against the docs.
+const CONFIG_DOC = path.join(ROOT, 'docs', 'reference', 'config.md');
+
+function measuredBespokeRows() {
+    // Re-derive the rule instead of trusting the list: a row is bespoke when its
+    // dedicated accessor answers a value with nothing configured while get()
+    // answers null. A scrubbed env is required - an ambient GITHUB_TOKEN makes
+    // `github.token` answer, which would hide it from (or add it to) the set.
+    const script = [
+        "const c = require(process.argv[1]);",
+        "const rows = c.envRegistry();",
+        "const camel = k => k.split('.').map((s, i) => i ? s.charAt(0).toUpperCase() + s.slice(1) : s).join('');",
+        "const out = [];",
+        "for (const row of rows) {",
+        "  const fn = c[camel(row.key)];",
+        "  if (typeof fn !== 'function') continue;",
+        "  let v = null; try { v = fn(); } catch (e) { v = null; }",
+        "  const got = c.get(row.key);",
+        "  if (v !== null && v !== undefined && (got === null || got === undefined)) out.push(row.key);",
+        "}",
+        "process.stdout.write('BESPOKE' + JSON.stringify(out.sort()));"
+    ].join('\n');
+    const r = spawnSync(process.execPath, ['-e', script, path.join(ROOT, 'lib', 'config.js')],
+        { cwd: ROOT, timeout: 60000, encoding: 'utf8',
+          env: { PATH: process.env.PATH, HOME: process.env.HOME, VANT_BRAIN: SCRATCH, VANT_GATE_STRICT: '0' } });
+    const out = String(r.stdout || '');
+    const at = out.lastIndexOf('BESPOKE');
+    assert.ok(at !== -1, 'the bespoke census answered no verdict: ' + out.slice(-300) + String(r.stderr || '').slice(-300));
+    return JSON.parse(out.slice(at + 'BESPOKE'.length));
+}
+
+pin('C8a the documented domain-getter exceptions match the code and the docs', () => {
+    const config = require('../lib/config');
+    const declared = new Set(config.envRegistry().map((r) => r.key));
+    const keys = config.domainGetterKeys();
+    assert.ok(Array.isArray(keys) && keys.length > 0, 'the domain-getter exception list is empty');
+    for (const k of keys) {
+        assert.ok(declared.has(k), 'a documented exception is not a declared registry key: ' + k);
+    }
+    // The doc's rule 7 names the families by PATTERN; expand them and compare.
+    const doc = fs.readFileSync(CONFIG_DOC, 'utf8');
+    const rule = doc.split('\n').find((l) => /domain getter/i.test(l) && /clamp/i.test(l)) || '';
+    assert.ok(rule, 'docs/reference/config.md no longer carries the domain-getter rule');
+    // Every backticked token in the rule is a pattern (`rag.*`, `sync.*TimeoutMs`,
+    // `wal.enabled`): a `*` is a wildcard anywhere, not only at the end.
+    const patterns = (rule.match(/`([a-zA-Z0-9._*]+)`/g) || []).map((m) => m.replace(/`/g, ''));
+    assert.ok(patterns.length > 0, 'the domain-getter rule names no pattern: ' + rule);
+    const toRe = (pat) => new RegExp('^' + pat.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$');
+    const covered = new Set();
+    for (const pat of patterns) {
+        const re = toRe(pat);
+        const hits = [...declared].filter((k) => re.test(k));
+        assert.ok(hits.length > 0, 'config.md names a domain getter the code does not have: ' + pat);
+        for (const h of hits) covered.add(h);
+    }
+    const undocumented = keys.filter((k) => !covered.has(k) && !doc.includes('`' + k + '`'));
+    assert.deepStrictEqual(undocumented, [],
+        'a domain-getter exception is documented nowhere in config.md: ' + undocumented.join(', '));
+    const notGetter = [...covered].filter((k) => !keys.includes(k));
+    assert.deepStrictEqual(notGetter, [],
+        'config.md names a clamped knob that is not a domain getter: ' + notGetter.join(', '));
+});
+
+pin('C8b the documented bespoke-default rows are exactly the measured set', () => {
+    const config = require('../lib/config');
+    const declared = new Set(config.envRegistry().map((r) => r.key));
+    const listed = [...config.bespokeDefaultRows()].sort();
+    assert.ok(listed.length > 0, 'the bespoke-default exception list is empty');
+    for (const k of listed) {
+        assert.ok(declared.has(k), 'a documented exception is not a declared registry key: ' + k);
+    }
+    // The list must also be ON the page, or the note exists only in code.
+    const doc = fs.readFileSync(CONFIG_DOC, 'utf8');
+    const undocumented = listed.filter((k) => !doc.includes('`' + k + '`'));
+    assert.deepStrictEqual(undocumented, [],
+        'a bespoke-default exception is documented nowhere in config.md: ' + undocumented.join(', '));
+    const measured = measuredBespokeRows();
+    assert.deepStrictEqual(measured, listed,
+        'the bespoke-default note and the tree disagree - measured ' + measured.join(', ')
+        + ' | listed ' + listed.join(', '));
+});
+
+pin('C8c CONTROL: every documented exception still answers a value', () => {
+    // The point of the note is that these rows WORK without the generic channel.
+    // If one starts answering null, it is a defect, not an exception.
+    const config = require('../lib/config');
+    for (const k of config.bespokeDefaultRows()) {
+        const v = config[k.replace(/\.(\w)/g, (m, c) => c.toUpperCase()).replace(/^./, (c) => c)]();
+        assert.notStrictEqual(v, null, 'a documented exception answers null: ' + k);
+        assert.notStrictEqual(v, undefined, 'a documented exception answers undefined: ' + k);
+    }
 });
 
 // ---------------------------------------------------------------- endpoint pair

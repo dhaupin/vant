@@ -1260,10 +1260,22 @@ if (!script) {
         // registration, pairing code, ONE honest
         // auth posture. Runs STARTUP ONLY here - the long-lived pod keeps
         // the event loop alive through the same leash below.
+        // (T1281-VANT-X80ZQ) A busy port is a REFUSAL with a code, not a stack line: the
+        // message lib/port-guard built already names the port, the knob and the
+        // command that shows the holder, so the CLI only has to say which class
+        // it is and exit non-zero.
+        const _failStart = (what, e) => {
+            if (e && e.code === 'PORT_IN_USE') {
+                console.error('[PORT_IN_USE 409] ' + e.message);
+            } else {
+                console.error(what + ':', e && e.message);
+            }
+            process.exit(1);
+        };
         if (cmd === 'headless') {
             if (args.slice(1).some((a) => a === '-h' || a === '--help')) {
                 console.log(`\nHeadless serving pod (issue #187): the pod, not "REST without MCP".\n\nUsage: vant headless [--port <mcp>] [--api-port <rest>] [--bind <addr>]\n\nBoots the combined pod:\n\n  - the MCP door IS the headless API (the same 300+ tools any client gets -\n    no privileged dashboard surface exists)\n  - the REST listener keeps /health, POST /call (any registered tool) and the
-    registered routes; only /tools and /brain are retired (both 410)\n  - the node registers for discovery\n  - the ONE auth posture prints, and a pairing code is handed out\n\nPer-identity multi-guest auth (H1) is LIVE: guest tokens gate the door by\nrole (observer/human/agent), revoke is denylist-backed, and the pairing\ncode redeems single-use via 'vant guest pair --code ...'.\n\nPorts: VANT_MCP_PORT (default 3457), VANT_SERVER_PORT (default 3456),\nbind: VANT_SERVER_BIND (default 127.0.0.1).\n\nExit codes and busy ports:\n  --help exits 0; usage errors exit 2. A normal start is long-lived: it does not\n  exit by itself, and SIGINT/SIGTERM stops it with exit 0. A busy --port or\n  --api-port is NOT a startup failure: the bind error is logged, the other\n  listener starts, the command still prints "Headless pod up" and keeps running\n  (no non-zero exit for the conflict). Check the port and /health yourself.\n`);
+    registered routes; only /tools and /brain are retired (both 410)\n  - the node registers for discovery\n  - the ONE auth posture prints, and a pairing code is handed out\n\nPer-identity multi-guest auth (H1) is LIVE: guest tokens gate the door by\nrole (observer/human/agent), revoke is denylist-backed, and the pairing\ncode redeems single-use via 'vant guest pair --code ...'.\n\nPorts: VANT_MCP_PORT (default 3457), VANT_SERVER_PORT (default 3456),\nbind: VANT_SERVER_BIND (default 127.0.0.1).\n\nExit codes and busy ports:\n  --help and a SIGINT/SIGTERM stop exit 0; usage errors exit 2. A normal start is\n  long-lived: it does not exit by itself. A busy --port or --api-port is a\n  REFUSAL, not a shrug: nothing is killed and no port is moved, and the run\n  exits 1 with one typed line naming the port, the knob (VANT_MCP_PORT /\n  VANT_SERVER_PORT) and the holder command: vant network port <n>.\n`);
                 process.exit(0);
             }
             const opts = { debug: true };
@@ -1318,10 +1330,7 @@ if (!script) {
                 console.log('  Health:', r.endpoints && r.endpoints.health);
                 console.log('  Node registry:', r.registered ? 'registered (' + (r.registered.id || r.registered.name || 'ok') + ')' : 'skipped');
                 console.log('\n🛑 Press Ctrl+C to stop\n');
-            }).catch(e => {
-                console.error('Failed to start headless pod:', e.message);
-                process.exit(1);
-            });
+            }).catch(e => _failStart('Failed to start headless pod', e));
             return;
         }
         vant.startFull({ mode, debug: true }).then(r => {
@@ -1329,10 +1338,7 @@ if (!script) {
             console.log('  Ports:', r.ports);
             console.log('  Status:', r.status);
             console.log('\n🛑 Press Ctrl+C to stop\n');
-        }).catch(e => {
-            console.error('Failed to start:', e.message);
-            process.exit(1);
-        });
+        }).catch(e => _failStart('Failed to start', e));
     } else {
         _unknownCommandExit(cmd, 1);
     }
