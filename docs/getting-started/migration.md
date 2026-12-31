@@ -103,9 +103,12 @@ Copy it out **before** the old package goes away:
 cd "$(npm root -g)"                 # or your project's node_modules
 cp -a vant/models ./models          # 0.8.4 ships as "vant"; 0.8.5+ ship as "vant-os"
 npm i vant-os@latest                # or -g
+vant init                           # writes config.ini, .env, .gitignore and the operator grant
 vant migrate --status               # should report the legacy import pending
 vant migrate --apply                # or let `vant start` run it
 ```
+
+`vant init` writes `config.ini`, a `0600` `.env` with generated `VANT_TOKEN_SECRET`, `VANT_STORAGE_KEY` and `VANT_AUDIT_HEAD_SECRET` keys, `.gitignore` and the operator grant, leaves the existing plaintext encryption posture unchanged, and gives `vant doctor` the secret files it checks for.
 
 What the import does with that tree:
 
@@ -127,7 +130,7 @@ found". Both surfaces name it so you are not left guessing:
 
 Copy what you need into `models/private/<brain>/` by hand (any `.md` there is read as brain
 content), then remove the directory. `vant start` prints the same list under its migration
-banner.
+banner. When a brain already has content on either the public or private side, `vant start` does not seed a starter brain over it and names the side that holds the content.
 
 If `vant migrate --apply` refuses with `STORAGE_BRAIN_PLAINTEXT_MIGRATION_REQUIRED`, the brain
 holds files written before encryption was on. Seal them first, then retry:
