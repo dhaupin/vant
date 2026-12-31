@@ -4861,7 +4861,7 @@ The first five minutes were walked as a stranger from `npm pack` -> `npm i` in a
 
 ### Testing laws learned this round
 - **A new pin id must be declared in the file that claims it.** `claims-tests` G10 refused my CHANGELOG line ("F1-F16 is not declared in tests/first-run-help-text.test.js") because the pins were named as prose. Label every pin `F1`, `F2`, ... as you write it; the claim gate reads the labels, not the intent.
-- **A new `lib/` module owes four ledgers, and the wall names all four.** `scripts/adversarial-row-map.json` (a `not-sensitive` row with a reason), `scripts/crashtest-coverage.js` `BASELINE_UNREACHED` (with the reason and the pin), `web/home/src/generated/stats.json` (`gen-stats.mjs`), and `labs/TASKS.md`. Skip one and the shard that reads it reds for a module that is twelve lines of string padding.
+- **A new `lib/` module owes four ledgers, and the wall names all four.** `scripts/adversarial-row-map.json` (a `not-sensitive` row with a reason), `scripts/crashtest-coverage.js` `BASELINE_UNREACHED` (with the reason and the pin), `web/home/src/generated/stats.json` (`gen-stats.mjs`), and the task store (`labs/tasks/<LANE>.md`; `labs/TASKS.md` is the pointer). Skip one and the shard that reads it reds for a module that is twelve lines of string padding.
 - **A doc `file:line` citation moves with the file.** `docs/security/threat-model.md` cites `bin/vant.js:80` for the command table; adding a `require` moved it to 82 and `threat-model` T1 failed on a blank line. Re-resolve citations in the same commit as the edit (round 346b's law, met again from the `bin/` side).
 - **Triage an environmental red with one command each.** `which ssh-keygen` (absent -> `known-gap-brain-history` cannot pass here, and this container is not root) and `git cat-file -e <sha>` (absent -> `red-team-log` cited a commit on a branch this single-branch clone never fetched; `git fetch origin '+refs/heads/*:refs/remotes/origin/*'` turned it green without touching a line). Neither was mine; both looked like mine in the summary.
 - **The wall's summary is a list of names, not verdicts.** 1039 suites / 1033 passed / 6 failed: four were mine and fixed (claims-tests, repo-gates-hardening, threat-model, crashtest-coverage - each re-run green), one was a clone artifact, one needs a binary this box lacks.
@@ -4916,6 +4916,30 @@ The cause is one default with two meanings. `lib/migrations.js _projectRoot()` f
 - **A fixture that loads a copied tree must pin it.** `tests/audit-round59-healthmarker.test.js` copied `lib` into a temp tree and relied on MODULE_ROOT; it now calls `setProjectRoot(dir)`, the same seam `bin/migrate.js` uses.
 - **Grade a posture, not a checkout.** The pin (`tests/layout-verdict-agreement.test.js` P0-P6) builds an INSTALLED-posture fixture - copied `bin`+`lib`+`package.json`, `models/public` only, no layout marker - and runs one tree through `init`/`start`/`onboard status`/`migrate --status`/`doctor`. P1/P2/P4 flip against the pre-fix module; P3 (`migrate`) and P6 (a genuinely pre-multibrain tree still reads LEGACY) hold both ways, which is the honest shape: the verdict was never wrong, the root it read was.
 - **Run the suite a user runs.** The repo checkout masked this for months; the tarball did not. Any default that resolves from `__dirname` needs one pin that runs the code from somewhere else.
+
+## Discovery: 2026-12-31 - the box nobody measured (T1273-VANT-R7Y22)
+
+Round 424 aligned the banner's command rows and left the frame above them alone. It was off by one: the top and bottom borders were 41 columns, the title row 40, so the closing `║` sat one column inside the box. The `vant distributed` node banner was off the other way (42 inside 41). Both were hardcoded literals, so nothing could notice.
+
+- **A rendered width is a property, not a byte.** The pin measures the ROWS (`boxTitle(...).map(l => l.length)` must collapse to one value) instead of comparing the banner text, so a longer version (`0.8.6-rc.1`), a reworded title, or a title wider than the box all stay framed. `boxTitle()` derives all three rows from one width and keeps the authored left offset, so the look did not change while the defect went away.
+- **The second box is the one nobody renders in a test.** `vant distributed` starts a node, so no pin spawns it; the structural pin (no `║`/`╔`/`╚` line in `bin/vant.js` that does not call `boxTitle`) is what covers it. When a surface cannot be rendered in a test, grade the SHAPE that produced it.
+- **Aligning a table does not align the frame around it.** The two are separate properties of the same output, and the pass that fixed the first made the second look intentional. When you fix the rows, measure the border too - one `length` per line is the whole check.
+
+## Receipt: 2026-12-31 - one `smoke:migrate` kill at the 5s smoke budget (open, not reproduced)
+
+`ci` failed on PR #913 at step "Coverage floor", whose first command is `node tests/ci.js --seed`. The log names it exactly:
+
+```
+✓ smoke:islands-boot
+✗ smoke:migrate: hung past 5000ms watchdog (not a known server)
+✓ smoke:prune
+```
+
+`migrate` is the only bin in that run that went over budget (the ten neighbours took 0.1-0.5s). Measured afterwards, `node bin/migrate.js --apply` on a fresh worktree (no `models/` history) takes **44-45 ms** on node 22.20.0 and **28 ms** on node 24, six runs each, and the whole 358-check seed finishes in ~4s locally. So this was not a slow bin.
+
+What is left: the only multi-second wait on that path is a lock - `installLock.acquire` waits 1.5s, and the brain lock's stale window is ~5s, which matches a SIGKILL at exactly 5000ms. The suspect is a lock left behind by the bin that ran immediately before (`islands-boot`), reclaimed only after the stale window.
+
+Not fixed here, and deliberately not papered over: raising `BIN_BUDGETS.migrate` would hide a hang rather than pay for a cost, which is the round-2 law ("a timeout is a claim about cost, and it must be measured"). The next sighting should instrument the lock wait (log holder pid + held ms at acquire) rather than widen the budget.
 
 - **A renumbered key leaves dangling pointers, and the ledger is what says so.** The key this round started with (`T1265-VANT-3TYCW`) had to move because `T1265` was already taken by a landed round; `lint:task-ids` passed after the ledger edit, and twenty-two code comments still cited the dead key. A gate that grades the ledger cannot see a comment, so the same pass has to grep the old key across `lib/ bin/ tests/ docs/` - a pointer that resolves to nothing is the rumour class `check-claims-tests` and `check-issue-refs` exist for.
 

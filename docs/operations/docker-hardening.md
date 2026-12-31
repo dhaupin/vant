@@ -29,7 +29,7 @@ docker run -d --name vant \
   --tmpfs /tmp:rw,noexec,nosuid,size=256m \
   -v vant-models:/app/models \
   -p 127.0.0.1:3456:3456 -p 127.0.0.1:3457:3457 \
-  dhaupin/vant:0.8.6
+  dhaupin/vant:latest
 ```
 
 ## The writable path census
@@ -79,7 +79,7 @@ The CI `verify` job in `.github/workflows/docker.yml` boots the image under thes
 docker run -d --name vant-hardened \
   --read-only --cap-drop=ALL --security-opt no-new-privileges:true \
   --tmpfs /tmp:rw,noexec,nosuid,size=256m \
-  -v vant-models:/app/models -p 127.0.0.1:3456:3456 dhaupin/vant:0.8.6
+  -v vant-models:/app/models -p 127.0.0.1:3456:3456 dhaupin/vant:latest
 docker exec vant-hardened node -e \
   "require('http').get('http://127.0.0.1:3456/health', r => process.exit(r.statusCode === 200 ? 0 : 1))"
 

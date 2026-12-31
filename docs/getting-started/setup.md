@@ -24,7 +24,7 @@ vant init
 vant setup
 ```
 
-If `vant` is not on your PATH yet, install it with `npm install -g vant-os`, run the same commands inside `dhaupin/vant:0.8.6`, or run `node bin/vant.js init` and `node bin/vant.js setup` from a source checkout. The npm package named `vant` is an unrelated Vue UI library.
+If `vant` is not on your PATH yet, install it with `npm install -g vant-os`, run the same commands inside `dhaupin/vant:latest`, or run `node bin/vant.js init` and `node bin/vant.js setup` from a source checkout. The npm package named `vant` is an unrelated Vue UI library.
 
 ## Dashboard Onboarding
 
@@ -150,7 +150,7 @@ vant server --cert /etc/letsencrypt/live/yourdomain.com/fullchain.pem \
 
 ## Docker Setup
 
-Pull the published image (`docker pull dhaupin/vant:0.8.6`) or use the repo `Dockerfile` directly. The image pins Node 26 Alpine, installs production dependencies with `npm ci --omit=dev`, runs as a non-root `vant` user, exposes ports 3456 and 3457, and starts `node bin/vant.js all`.
+Pull the published image (`docker pull dhaupin/vant:latest`) or use the repo `Dockerfile` directly. The image pins Node 26 Alpine, installs production dependencies with `npm ci --omit=dev`, runs as a non-root `vant` user, exposes ports 3456 and 3457, and starts `node bin/vant.js all`.
 
 The shipped compose file starts the same runtime:
 
