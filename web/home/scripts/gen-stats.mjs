@@ -34,15 +34,21 @@ const OUT = path.join(HOME, 'src', 'generated', 'stats.json')
 const pkg = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8'))
 
 // `--check [file]` VERIFIES the committed feed instead of writing it (the
-// write mode stays the default and byte-identical). Without --check the
-// committed numbers are only believed: they were generated once, and a bin,
-// tool, doc page or suite added since then leaves the home page claiming a
-// number the repo no longer has. Wired into `lint:home`, which CI runs, so a
-// stale number fails a gate instead of a reader. The optional path exists so
-// a test can check a perturbed copy without regenerating the real file.
+// write mode stays the default and byte-identical). The check is a CONTRACT
+// check, not an equality check: `npm run build:home` runs this generator
+// before it builds, so the numbers a reader ever sees are computed from the
+// tree they ship with. Demanding the committed copy match byte-for-byte made
+// every branch that adds a bin, tool, doc page or suite restamp a generated
+// file - and a squash merge then landed a tree one suite ahead of the branch
+// that computed it, so the tip went red after the merge (vant#941, four
+// rounds in a row). The gate now refuses a feed it cannot read, a feed whose
+// shape is wrong, and a feed whose `version` disagrees with package.json
+// (release truth), and REPORTS a stale count with the one command that fixes
+// it. `--strict` restores exact equality for a lane that wants it.
 const ARGS = process.argv.slice(2)
 const CHECK_AT = ARGS.indexOf('--check')
 const CHECK = CHECK_AT !== -1
+const STRICT = ARGS.includes('--strict')
 const CHECK_TARGET = CHECK && ARGS[CHECK_AT + 1] && !ARGS[CHECK_AT + 1].startsWith('-')
     ? path.resolve(ARGS[CHECK_AT + 1])
     : OUT
@@ -114,22 +120,45 @@ if (CHECK) {
         console.error('  generate it: node web/home/scripts/gen-stats.mjs')
         process.exit(1)
     }
-    const keys = [...new Set([...Object.keys(committed), ...Object.keys(stats)])].sort()
-    const drift = []
-    for (const k of keys) {
-        const a = committed[k]
-        const b = stats[k]
-        if (JSON.stringify(a) !== JSON.stringify(b)) {
-            drift.push(`${k}: committed=${JSON.stringify(a)} computed=${JSON.stringify(b)}`)
+    const KEYS = Object.keys(stats)
+    const shape = []
+    for (const k of KEYS) {
+        if (!(k in committed)) shape.push(`${k}: missing from the committed feed`)
+        else if (typeof committed[k] !== typeof stats[k]) {
+            shape.push(`${k}: committed=${JSON.stringify(committed[k])} is a ${typeof committed[k]}, expected a ${typeof stats[k]}`)
         }
     }
-    if (drift.length) {
-        console.error('STATS: DRIFT - the committed feed does not match the repo:')
-        for (const d of drift) console.error('  ' + d)
+    for (const k of Object.keys(committed)) {
+        if (!KEYS.includes(k)) shape.push(`${k}: not a key this generator writes`)
+    }
+    if (shape.length) {
+        console.error('STATS: MALFORMED - the committed feed is not the shape this generator writes:')
+        for (const d of shape) console.error('  ' + d)
         console.error('  regenerate: node web/home/scripts/gen-stats.mjs')
         process.exit(1)
     }
-    console.log(`STATS: up to date (${summary})`)
+    if (committed.version !== stats.version) {
+        console.error('STATS: DRIFT - the committed feed names a version this tree no longer ships:')
+        console.error(`  version: committed=${JSON.stringify(committed.version)} computed=${JSON.stringify(stats.version)}`)
+        console.error('  regenerate: node web/home/scripts/gen-stats.mjs')
+        process.exit(1)
+    }
+    const drift = KEYS
+        .filter((k) => k !== 'version')
+        .filter((k) => JSON.stringify(committed[k]) !== JSON.stringify(stats[k]))
+        .map((k) => `${k}: committed=${JSON.stringify(committed[k])} computed=${JSON.stringify(stats[k])}`)
+    if (drift.length) {
+        if (STRICT) {
+            console.error('STATS: DRIFT - the committed feed does not match the repo (--strict):')
+            for (const d of drift) console.error('  ' + d)
+            console.error('  regenerate: node web/home/scripts/gen-stats.mjs')
+            process.exit(1)
+        }
+        console.error('STATS: counts differ from the tree (the build regenerates this feed):')
+        for (const d of drift) console.error('  ' + d)
+        console.error('  refresh the committed copy: node web/home/scripts/gen-stats.mjs')
+    }
+    console.log(`STATS: ${drift.length ? 'advisory' : 'up to date'} (${summary})`)
 } else {
     writeFileSync(OUT, JSON.stringify(stats, null, 2) + '\n')
     console.log(`STATS: generated (${summary})`)

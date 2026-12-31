@@ -204,6 +204,8 @@
     url: /vant/operations/events
   - title: Federation Playbooks
     url: /vant/operations/federation-playbooks
+  - title: Generated Feeds
+    url: /vant/operations/generated-feeds
   - title: Health
     url: /vant/operations/health
   - title: Incident Response
