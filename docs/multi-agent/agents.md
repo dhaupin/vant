@@ -8,7 +8,7 @@ nav_order: 49
 ---
 # Agent Branch Workflow
 
-When multiple agents work in the same brain, use branches.
+When multiple agents work in the same brain, use branches. Branches and the lease coordinate writes; a peer that is already running still reads its cached copy of a key, so it sees your write after it restarts.
 
 ---
 
@@ -52,7 +52,7 @@ git push origin agent-yourname
 | When | Do This |
 |------|--------|
 | You are the only writer | A branch is enough; no lock needed |
-| Other agents can write the same brain | One branch per agent; take the lock before overlapping writes |
+| Other agents can write the same brain | One branch per agent; take the lock before overlapping writes. Reads do not refresh: a running peer sees a write after it restarts |
 
 If the lock is held, wait or work on your branch.
 
@@ -87,7 +87,7 @@ const branches = await provider.listBranches();
 
 ## Coordination in code
 
-When multiple agents can write the same brain, isolate their work on branches and take the brain lease before a shared write:
+When multiple agents can write the same brain, isolate their work on branches and take the brain lease before a shared write. The lease orders writes; it does not push a change into a peer that is already running - that peer keeps its cached copy until it restarts:
 
 ```javascript
 const branch = require('./lib/branch');

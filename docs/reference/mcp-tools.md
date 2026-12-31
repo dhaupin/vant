@@ -464,6 +464,8 @@ vant_memory_address(data="...")                      # store at an NSC9 geometri
 vant_memory_locate(barcode="bc")                     # retrieve from an NSC9 geometric address
 ```
 
+These tools answer from the door process's own cache. A value another process wrote (a CLI command, a second door) is not visible here until this door restarts, so `vant memory recall` in a fresh process is the check. See [Memory store](/vant/memory/memory-store#who-sees-a-write-and-when).
+
 ### Network (fetch/whitelist layer)
 
 ```bash

@@ -94,7 +94,7 @@ After those two commands, `vant health` and `vant doctor` pass again. The 0.8.6 
 
 ## Your first board
 
-The live board at `/` is the home page. It has:
+The live board at `/` is the home page. It shows the events this pod produces; work another process does (a CLI command, a second pod) appears in the records, not here. It has:
 
 - **Pod today** cards for the current era, agents, open votes, budgets, and recent audit. Cards that need an operator seat say so instead of calling the pod.
 - **Pause** and **Resume**. Pause holds the visible list while events keep arriving. The browser tab title shows the unread count while paused.

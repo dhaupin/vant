@@ -16,7 +16,8 @@ describe("truthful UI copy pins", () => {
     expect(text).toContain("Memory and note panels show the pod's cached copy");
     expect(text).toContain("stays invisible until the pod restarts or writes that key or note itself");
     expect(text).toContain("only events the pod emits itself");
-    expect(text).toContain("CLI commands and other processes does not appear here");
+    expect(text).toContain("Work another process does appears in the records");
+    expect(text).toContain("CLI commands and other processes do not appear here");
     expect(text).not.toContain("watched live");
     expect(text).not.toContain("as it happens");
     expect(text).not.toContain(">Live sessions<");

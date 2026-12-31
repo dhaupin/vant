@@ -180,8 +180,9 @@ function BuiltInGloss() {
         <div className="rounded-lg border border-line bg-surface p-4">
           <p className="text-sm font-semibold">Pod events</p>
           <p className="mt-1 text-xs text-ink-soft">
-            Actions, budgets, and blocked calls the pod itself reports. Work from
-            CLI commands and other processes does not appear here.
+            Actions, budgets, and blocked calls the pod itself reports.
+            Work another process does appears in the records, not on the live board;
+            CLI commands and other processes do not appear here.
           </p>
         </div>
         <div className="rounded-lg border border-line bg-surface p-4">

@@ -10,6 +10,17 @@
       "title": "product links everywhere and typed relay edge errors",
       "sections": [
         {
+          "name": "Round 428: the docs promised a write would be seen, and the measurement said otherwise (vant#902)",
+          "items": [
+            "Nothing in the docs, the banner, `vant doctor` or the CLI help stated the actual law, and one public page promised the opposite: a memory write is **durable at once** and **visible to a running reader only after that reader restarts**. Measured on `32a85931`: a process that had read a key served the old value after another process wrote it, and `recall(key, { fresh: true })` served the new one; the disk file held the new one the whole time. The event bus is per process too - a CLI write produced 0 events on the pod's `GET /mcp/events` tap.",
+            "`docs/memory/memory-store.md` loses \"read later by anything with access\" and gains a **Who sees a write, and when** section: the bytes land immediately, a process that already read the key answers from its own cache for the rest of its life, a new process reads the file (so `vant memory recall` is the check), and `{ fresh: true }` re-reads a state row.",
+            "The live board is scoped wherever a reader meets it: `docs/index.md` (\"watched live\" -> the board streams the events the pod itself produces), `docs/dashboard/modules.md`, `docs/dashboard/hobbyist.md`, `docs/dashboard/agent.md`, `docs/getting-started/setup.md` step 3, and the dashboard's own copy - the lander no longer promises \"See agent work as it happens\" for every process, and the note panel says \"as this pod last read them\".",
+            "`docs/multi-agent/agents.md` says what branching and the lease actually coordinate: writes. A peer that is already running reads its cached copy until it restarts, so a shared brain needs a fresh process for the read half.",
+            "The learned-document half is asymmetric and is now written down: `recall(key, { fresh: true })` re-reads a state row, and `query()` has no `fresh` option, so a new process is the only way to see another writer's change. `vant memory learn` also accepts a bare key (`notes` -> `notes/default.md`), which the page had not said. The code-side items are in `labs/reports/memory-visibility-2026-12-31.md` for the memory and dashboard lanes.",
+            "Pins: `tests/memory-visibility-truth.test.js` (V1-V3 measure the cache law with a real second process; V4-V6 grade the sentences, so a future cross-process invalidation fails here and forces the docs to be trued in the same change)."
+          ]
+        },
+        {
           "name": "Round 427: the guests roster obeys the at-rest posture it is graded by (vant#902)",
           "items": [
             "On a packed 0.8.6 install, following the documented first run (`vant init --yes`, then `vant headless`, then `vant doctor`), doctor FAILed `brain-at-rest`: `models/private/vant/.guests.json` was plaintext at mode 0644 while the install ran `VANT_STORAGE_ENCRYPT=required`. The install was healthy; the ledger was not. `lib/guests.js` wrote it with raw `fs` + `atomicWriteFile`, bypassing the seal its own header promises (\"the .audit.json precedent\" — and `.audit.json` is sealed).",
