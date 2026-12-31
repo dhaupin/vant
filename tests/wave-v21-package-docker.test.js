@@ -52,7 +52,10 @@ check('P1 release note records the package, clean-install and Docker results', (
     assert.ok(text.includes('vant-os-0.8.6.tgz'), 'note does not name the tarball');
     assert.ok(/Entries:.*files/.test(text), 'note does not record the tarball entry count');
     assert.ok(/vant init/.test(text) && /vant start/.test(text), 'note does not record init/start results');
-    assert.ok(/Docker/.test(text) && /(blocked|not run|command not found)/i.test(text), 'note does not record the Docker status honestly');
+    // The status this grades is HONESTY, not a particular answer: the first
+    // version of this sheet said the engine was unavailable, and the sheet now
+    // carries real measurements. Either statement is honest; silence is not.
+    assert.ok(/Docker/.test(text) && /(blocked|not run|command not found|Measured at head|build exit 0)/i.test(text), 'note does not record the Docker status honestly');
     assert.ok(/docker build --build-arg VERSION=0\.8\.6/.test(text), 'note does not give the owner Docker build command');
 });
 

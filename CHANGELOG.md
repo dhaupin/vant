@@ -6123,6 +6123,27 @@ The pass-191 coverage crosschecks were one-off node snippets. Now durable gates 
 - framework.js: _configFlag not defined
 - test/coverage.js: horcrux require → stego
 
+### Round 425: release sheets measured again at the current head, the Docker image measured for real, and the missing burger-menu entry (T1273-VANT-Y565F, T1259-VANT-EV2Q7)
+
+- Release sheets (`T1273-VANT-Y565F`): `release/v0.8.6-owner-steps.md`, `release/v0.8.6-rc-package-docker.md` and `release/v0.8.6-release-notes.md` were re-measured at `axolotl` head `de5867da37cbf19ca1205b7c0e0b9eb907de0fcc`. `npm pack` answers `942` entries, `6,623,352` bytes packed, `19,397,423` bytes unpacked and SHA-256 `2203101bcd4367cde3500a3ba2f20232748702aaae0863d7012f646175019e36` - byte-identical to the `33c05380` measure, because `labs/TASKS.md` and `release/` are the only paths that moved and neither is packaged. `scripts/repro-build.js` agrees on the same digest for both clean builds. Both sheets now state that a final `npm pack` measure must be run at the final head before the hand publish.
+- Docker, measured rather than simulated: the image builds on `node:26-alpine` (`0.8.6` in `VANT_VERSION`, `vant --version` and the OCI label), `models/state.json` ships as a file, the container boots `all` mode, `GET /health` answers `{"version":"0.8.6","status":"ok"}` and reports `healthy`, and the `docker.yml` hardened boot (read-only root, `--cap-drop=ALL`, `no-new-privileges`, noexec `/tmp`, seeded `models/` volume) passes locally. The sheets' older "blocked, no engine" section is replaced by those commands and results.
+- Two things the measurement corrected in the sheets, not in the code: a bare-image `vant doctor` exits `1` (three posture FAILs from the container's own `0.0.0.0` binds and missing auth key - the loopback form exits `0` with WARN), and `VANT_AUTH_KEY` alone does not close the REST door (it needs `VANT_SERVER_AUTH_REQUIRED=1`; the REST door reads `x-api-key`, not `Authorization: Bearer`) while `doctor`'s `auth-door` row reports `ok` on key presence alone. Both are recorded as pre-publish caveats for the owner.
+- `T1259-VANT-EV2Q7`: the home-site fix that shows the burger menu at every width (#883) shipped without an entry in this log. It is recorded here rather than left out of the release notes, which already name it.
+- Re-measured twice, because the head moved: at `de5867da` the tarball was 942 entries / 6,623,352 B / `2203101b...` (still byte-identical to `33c05380`), and at the current head `7d572be4` it is 942 entries / 6,629,500 B packed / 19,416,937 B unpacked / `fdac93d9...`, because #896, #898 and #901 changed `lib/`, which is packaged. Both clean builds (a detached worktree and a `git archive` extraction) answer the same digest, so the number is a property of the tree. The rc sheet now carries a per-head table, and both sheets say plainly that a FINAL measure is required at the final head before the tag.
+- `tests/wave-v21-package-docker.test.js` P1 graded the Docker line by requiring the words "blocked / not run", which was true when the sheet had no engine and false once the sheet carried real measurements - a pin that would have refused the better answer. It now requires the sheet to STATE its Docker status (either the unavailable wording or a measured build), and the rc sheet's entry-count line keeps the `Entries: <n> files` form the pin reads.
+=======
+## [0.8.6] - a configured key is not a closed door
+
+### Round 426: `vant doctor` grades auth enforcement, not key presence (T1272-VANT-M5XBJ)
+
+- `config.authPosture()` returned key presence and nothing else, so three surfaces reported a closed door on an install that had none: its `line` said "transport doors accept x-api-key / Bearer with this key", `vant server`/`vant mcp`/`vant headless` printed that line at boot, and `vant doctor`'s `auth-door` row answered `ok "doors require a key (source: VANT_AUTH_KEY)"`. `lib/server.js` authenticates only when `server.authRequired` (`VANT_SERVER_AUTH_REQUIRED=1`) is set and the MCP door only when `mcp.requireKey` (`VANT_MCP_REQUIRE_KEY=1`) is; measured on the 0.8.6 image with only `VANT_AUTH_KEY` set, `POST /call` answered `200` with no credential and `200` with a wrong one.
+- The posture now carries `restRequired`/`mcpRequired`, its line names which door actually requires the key (or says plainly that none does), and `auth-door` answers `ok` only when a key resolves *and* a door requires it, `warn` naming the flags otherwise. The remedy no longer claims `vant init` mints an auth key (it does not; it mints the storage, audit-head and token secrets). `docs/operations/doctor-security.md` states the distinction; `docs/reference/rest-api.md` and `docs/openapi.yaml` already documented the flag, which is why this was a doctor over-report rather than a wire change.
+- Pins: `tests/doctor-security.test.js` D7b/D7c (both fail against the pre-fix `lib/`, pass after; the D7 controls and the other 32 pins hold on both trees).
+>>>>>>> 173ddd17 (fix: vant doctor grades auth enforcement, not key presence (T1272-VANT-M5XBJ))
+
+## [0.8.6] - product links everywhere and typed relay edge errors
+
+
 ## [0.8.5] - 2026-05-07
 ### Added
 - **Encrypt Class**
