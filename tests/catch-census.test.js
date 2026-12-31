@@ -72,7 +72,14 @@ function closeBrace(s, open) {
     return -1;
 }
 
-const WRITE = /\b(writeFile|appendFile|writeFileSync|save|persist|mkdir|unlink|rename|fsync|execFile|execSync|spawn|fetch|request|set\(|commit|anchor|emit\()|\bbrain\.write\(|\.writeSync\(/;
+// A DURABLE write, named by its callee shape. The first version matched the
+// bare words (`persist` matched "persistence", `set(` matched a cache set) and
+// missed the one row that matters (`getBrain().write(`), so the list was noise
+// plus a blind spot. Grade the call, not the vocabulary.
+const WRITE = /\.write\(|\.state\(|\bsave\(|\bpersist\b|atomicWrite/;
+// A comment that mentions save() is not a write (habitat's restore says
+// "see save()" in prose). Grade the code the try body runs.
+const writesIn = (body) => WRITE.test(stripComments(body));
 
 function scan() {
     const rows = [];
@@ -107,7 +114,7 @@ function scan() {
                 commented,
                 commentedInPlace,
                 awaits: /\bawait\b/.test(tryBody),
-                writes: WRITE.test(tryBody),
+                writes: writesIn(tryBody),
                 probe: /require\s*\(|typeof\s+\w+/.test(tryBody) && stripComments(tryBody).trim().split('\n').length <= 3,
                 parse: /JSON\.parse|decodeURIComponent|Number\(|parseFloat|parseInt|new URL|Buffer\.from/.test(tryBody),
             });
@@ -167,8 +174,66 @@ const CENSUS_TOTAL = 782;          // swallow-shaped catches measured 2026-12-30
 // has to either explain itself or be added here with a reason.
 const UNDOCUMENTED_MAX = 0;          // uncommented, non-probe, non-parse sites
 
+// The evidence file: what the census names, why each row is in or out, and the
+// three run-time shapes measured on the tree (not guessed from the source).
+function report(rows, highRisk) {
+    const named = highRisk.map((r) => `${r.file}:${r.line}`);
+    const byLine = (f, l) => rows.find((r) => r.file === f && r.line === l);
+    const says = (f, l, what) => {
+        const row = byLine(f, l);
+        return row ? `| \`${f}:${l}\` | ${what} | ${row.commentedInPlace ? 'yes' : '**no**'} |` : '';
+    };
+    return `# The swallow census, re-measured 2026-12-31
+
+Read-only measurement. Nothing here is a fix; it is the list and the receipts a
+durability pass starts from.
+
+## Counts
+
+| | rows | which |
+|---|---|---|
+| before (loose token) | 6 | \`forum.js:969\`, \`habitat.js:1395\`, \`habitat.js:1471\`, \`nature.js:234\`, \`nature.js:323\`, \`vant.js:865\` |
+| after (callee token) | ${highRisk.length} | ${named.join(', ')} |
+| swallows total | ${rows.length} | unchanged: the token picks the LIST, not the count |
+
+The loose token matched the bare words, so \`persistence.recall(\` and a cache
+\`set(\` counted as writes, a comment saying "see save()" counted as a write, and
+\`getBrain().write(\` counted as nothing. The token is now
+\`\\.write\\(|\\.state\\(|\\bsave\\(|\\bpersist\\b|atomicWrite\` applied to the
+try body with comments stripped.
+
+## The rows, and whether a person would see a wrong answer
+
+| row | what the try body does | documented in place |
+|---|---|---|
+${says('lib/vant.js', 842, '**a real durable write** — \`getBrain().write(\` — and the call still returns \`{ success: true }\`')}
+${says('lib/nature.js', 234, 'a real durable write — \`this.save()\` on a spark')}
+${says('lib/forum.js', 969, 'a real durable write — \`brain.write("forum:invite:…")\` that **no reader anywhere consumes**')}
+${says('lib/context.js', 564, '**a store read**, still flagged: \`memory.state(key, undefined)\` is the get form of the same call (known noise, next pass)')}
+
+Ranking for the daylight fix, worst first: \`vant.js:842\` (a success claim over a
+failed durable write, in a documented API), \`habitat.js:1471\` + \`habitat.js:1395\`
+(a read failure becomes an empty model, and the next write persists the emptiness —
+both leave the list with this token because their try bodies read the store),
+\`nature.js:234\` (a dropped beat, self-healing), \`forum.js:969\` (write-only row).
+
+## The three run-time shapes measured
+
+1. **A retryable throw, swallowed into an absence.** \`brain.load\` raises
+   \`BRAIN_CIRCUIT_OPEN\` (retryable) when the load circuit is open; \`vant.remember(key)\`
+   catches it and returns \`undefined\` — the same answer as "never stored".
+2. **A typed refusal rethrown, then eaten one layer up.** \`_readStateEntry\`
+   deliberately rethrows \`E_CLOCK_UNTRUSTED\`; \`habitat.restore()\` and \`habitat.save()\`
+   catch everything, so the refusal becomes "no saved state" and "merge skipped".
+3. **A corrupt row that never enters a catch at all.** \`_readStateEntry\` returns
+   \`null\` on a parse failure, so an unreadable \`_habitat\` row reads as absent, no
+   catch fires, and the next whole-snapshot save writes the seed over it. Fixing the
+   two catches does not close this shape; that is the has()/null seam in
+   \`lib/memory.js\`.
+`;
+}
+
 (async () => {
-    console.log('catch census');
     const rows = scan();
     const highRisk = rows.filter((r) => r.awaits && r.writes && !r.probe && !r.parse);
 
@@ -188,6 +253,37 @@ const UNDOCUMENTED_MAX = 0;          // uncommented, non-probe, non-parse sites
         assert.ok(undocumented.length <= UNDOCUMENTED_MAX,
             `undocumented swallows: ${undocumented.length} > ${UNDOCUMENTED_MAX} — new: ` +
             undocumented.slice(UNDOCUMENTED_MAX).map((r) => r.file + ':' + r.line).join(', '));
+    });
+
+    // ==================== the token's own pins ====================
+    // The list is only useful if the token names the CALL. Before this pass the
+    // token matched the bare words, so `persistence.recall(` counted as a write,
+    // a cache `set(` counted as a write, a comment saying "see save()" counted
+    // as a write, and `getBrain().write(` counted as nothing. W2/W3/W4 fail on
+    // that token; W1 is the row it dropped.
+
+    await test('W1: a stub row with a real durable write is flagged', () => {
+        assert.strictEqual(writesIn("await getBrain().write('memory', key + '.md', content);"), true,
+            'getBrain().write( is the row this pass exists for');
+        assert.strictEqual(writesIn("await this.save();"), true);
+        assert.strictEqual(writesIn("await memory.state(key, value, { ttl });"), true);
+        assert.strictEqual(writesIn("await atomicWriteFile(p, body);"), true);
+    });
+
+    await test('W2: a stub row that only READS the store is not flagged', () => {
+        assert.strictEqual(writesIn("await this.persistence.recall('_habitat', { fresh: true });"), false,
+            '"persistence" is the store, recall is a read');
+        assert.strictEqual(writesIn("const state = await this.persistence.recall('_flywheel', {});"), false);
+    });
+
+    await test('W3: a cache set is not a durable write', () => {
+        assert.strictEqual(writesIn("getMemoize().set('memory:' + key, content, { ttl });"), false,
+            'an in-memory cache write leaves nothing to recover');
+    });
+
+    await test('W4: a comment that mentions save() is not a write', () => {
+        assert.strictEqual(writesIn("// workspace: null - see save(); flat row\nreturn state;"), false,
+            'prose is not code; the census grades the statement the try body runs');
     });
 
     // ==================== behavioural pins ====================
@@ -237,6 +333,16 @@ const UNDOCUMENTED_MAX = 0;          // uncommented, non-probe, non-parse sites
     console.log(`\n  high-risk: ${highRisk.map((r) => r.file + ':' + r.line).join(', ')}`);
     console.log(`\n  census: ${rows.length} swallows, ${highRisk.length} high-risk (awaited write), ` +
         `${rows.filter((r) => !r.commented && !r.probe && !r.parse).length} undocumented`);
+
+    // `--report` writes the evidence file tomorrow's durability fix reads. It is
+    // opt-in on purpose: a suite that rewrites a tracked page on every run makes
+    // the tree dirty and the wall dishonest (the docs-build lesson).
+    if (process.argv.includes('--report')) {
+        const file = path.join(ROOT, 'labs', 'reports', 'swallow-census-2026-12-31.md');
+        fs.writeFileSync(file, report(rows, highRisk), 'utf8');
+        console.log(`\n  report: ${path.relative(ROOT, file)}`);
+    }
+
     console.log(`\n  ${results.passed} passed, ${results.failed} failed`);
     process.exit(results.failed ? 1 : 0);
 })();
