@@ -57,38 +57,40 @@ const a = matrix.audit(result);
 const docPath = path.join(ROOT, DOC_REL);
 const committed = fs.existsSync(docPath) ? fs.readFileSync(docPath, 'utf8') : '';
 
-/** Every site row of the committed table: `| cap | mech | file:line | site |`. */
+/** Every site row of the committed table: `| cap | mech | file | site |`. */
 const rows = committed.split('\n').filter((line) =>
-    /^\| `[^`]+` \| [A-Za-z_.]+ \| `[^`]+:\d+` \| `/.test(line));
+    /^\| `[^`]+` \| [A-Za-z_.]+ \| `[^`]+` \| `/.test(line));
 
 /**
  * Resolve ONE committed row against the tree. The exact trimmed source line
- * must still be there, and it must still name the capability.
+ * must still be in that file, and it must still name the capability. The row
+ * carries NO line number on purpose: an insertion above a site moved the
+ * number, so every lib/ or bin/ edit restamped this file and a squash merge
+ * then landed a tree whose numbers had shifted again (vant#941). The text is
+ * the identity, which is what the check actually grades.
  * @returns {{ok: boolean, why?: string}}
  */
 function resolveRow(row) {
-    const m = /^\| `([^`]+)` \| ([A-Za-z_.]+) \| `([^`]+):(\d+)` \| `(.*)` \|$/.exec(row);
+    const m = /^\| `([^`]+)` \| ([A-Za-z_.]+) \| `([^`]+)` \| `(.*)` \|$/.exec(row);
     if (!m) return { ok: false, why: 'the row does not parse' };
     const capability = m[1];
     const mechanism = m[2];
     const file = m[3];
-    const line = m[4];
     // The table escapes a pipe so the markdown cell survives; the source does not.
-    const text = m[5].replace(/\\\|/g, '|');
+    const text = m[4].replace(/\\\|/g, '|');
     const full = path.join(ROOT, file);
     if (!fs.existsSync(full)) return { ok: false, why: file + ' is missing' };
-    const source = fs.readFileSync(full, 'utf8').split('\n');
-    const actual = (source[Number(line) - 1] || '').trim();
-    if (!actual) return { ok: false, why: file + ':' + line + ' is empty' };
-    if (actual !== text) return { ok: false, why: file + ':' + line + ' moved or changed' };
+    const source = fs.readFileSync(full, 'utf8').split('\n').map((l) => l.trim());
+    if (!source.includes(text)) return { ok: false, why: file + ' no longer holds the site: ' + text.slice(0, 60) };
+    const actual = text;
     const literal = mechanism === 'traveler._can'
         ? (capability === 'canWrite' ? "'write'" : "'read'")
         : capability.replace(/\s*\(.*$/, '');
     if (mechanism !== 'mcp.classifier' && !actual.includes(literal)) {
-        return { ok: false, why: capability + ' is not named at ' + file + ':' + line };
+        return { ok: false, why: capability + ' is not named at ' + file + ' :: ' + text.slice(0, 60) };
     }
     if (mechanism === 'mcp.classifier' && !actual.includes('_isMcpWriteMethod')) {
-        return { ok: false, why: 'the classifier is not called at ' + file + ':' + line };
+        return { ok: false, why: 'the classifier is not called at ' + file + ' :: ' + text.slice(0, 60) };
     }
     return { ok: true };
 }
@@ -108,7 +110,7 @@ console.log('\n\ud83e\udded  CAPABILITY MATRIX (#685)\n');
 // --------------------------------------------- M2 every row still resolves ---
 {
     const bad = rows.map((row) => ({ row, verdict: resolveRow(row) })).filter((x) => !x.verdict.ok);
-    ok('M2 every committed site resolves at its file:line', bad.length === 0,
+    ok('M2 every committed site resolves at its file and source text', bad.length === 0,
         bad.slice(0, 5).map((x) => x.verdict.why).join(' | '));
     const badMech = result.mechanisms.filter((m) => !m.resolved);
     ok('M2b every mechanism resolves against its source text', badMech.length === 0,
@@ -140,9 +142,14 @@ console.log('\n\ud83e\udded  CAPABILITY MATRIX (#685)\n');
     const tampered = rows[0].replace(/`([^`]*)` \|$/, '`function renamedGate(capability) {` |');
     ok('M4 a tampered site no longer resolves', tampered !== rows[0] && resolveRow(tampered).ok === false,
         resolveRow(tampered).why);
-    const moved = rows[0].replace(/:(\d+)`/, ':2`');
-    ok('M4b a moved line no longer resolves', moved !== rows[0] && resolveRow(moved).ok === false,
-        resolveRow(moved).why);
+    // A site the file no longer holds is the finding a census must never miss.
+    const gone = rows[0].replace(/`(.*)` \|$/, '`await gate.requireCapability(\'canTeleport\', { scope: \'nowhere\' })` |');
+    ok('M4b a site the file no longer holds does not resolve', gone !== rows[0] && resolveRow(gone).ok === false,
+        resolveRow(gone).why);
+    // And the churn this change removes: an insertion ABOVE a site is not drift.
+    const inserted = fs.readFileSync(path.join(ROOT, 'lib', 'vaf.js'), 'utf8');
+    ok('M4c the row format carries no line number to drift', !/:\d+` \|/.test(rows[0]),
+        'a file:line column restamps the file on every insertion above a site');
 }
 
 // --------------------------------------- M5 the doors are in the census too ---
@@ -196,7 +203,7 @@ console.log('\n\ud83e\udded  CAPABILITY MATRIX (#685)\n');
     ok('M8b the canRecurse site is the recursion gate', !!site && site.file === 'lib/recursion.js',
         site ? site.file + ':' + site.line : 'no site');
     ok('M8c the doc explains that a configured sandbox denies it',
-        /asked, not declared/.test(committed) && /lib\/recursion\.js:\d+/.test(committed),
+        /asked, not declared/.test(committed) && /`lib\/recursion\.js`/.test(committed),
         'the gap must be written down, not only printed');
 }
 
@@ -212,7 +219,7 @@ console.log('\n\ud83e\udded  CAPABILITY MATRIX (#685)\n');
         hooks.some((s) => s.file === 'lib/webhooks.js'),
         hooks.map((s) => s.file + ':' + s.line).join(', '));
     ok('M9b the committed matrix names the webhook site',
-        /\| `canWrite` \|[^\n]*`lib\/webhooks\.js:\d+`/.test(committed),
+        /\| `canWrite` \|[^\n]*`lib\/webhooks\.js`/.test(committed),
         'the doc must show where the write gate lives');
 }
 

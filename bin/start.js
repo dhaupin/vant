@@ -78,18 +78,58 @@ function _seedDecision(args) {
     return 'ask';
 }
 
-/** Is there ANY private brain with .md content to load? If so, never seed. */
-function _anyPrivateBrainExists() {
-    const root = path.join('models', 'private');
-    try {
-        if (!fs.existsSync(root)) return false;
-        return fs.readdirSync(root, { withFileTypes: true })
-            .filter((d) => d.isDirectory() && !d.name.startsWith('.'))
-            .some((d) => fs.readdirSync(path.join(root, d.name), { recursive: true })
-                .some((f) => String(f).endsWith('.md')));
-    } catch (e) {
-        return false;
+/**
+ * Which side of the tree holds .md content for this brain name, if any.
+ * Both sides count: the legacy import lands a flat `models/public/*.md`
+ * brain in `models/public/<name>/`, and a private seed written next to it
+ * shadows every read (dual mode reads private first) - the release blocker
+ * where `vant start` after an import replaced the user's identity, goals
+ * and lessons with "Fresh brain, seeded by vant start" and said nothing.
+ */
+function _brainContentSide(name) {
+    for (const side of ['private', 'public']) {
+        const dir = path.join('models', side, name);
+        try {
+            if (!fs.existsSync(dir)) continue;
+            const files = fs.readdirSync(dir, { recursive: true }).filter((f) => String(f).endsWith('.md'));
+            if (files.length) return side;
+        } catch (e) { /* unreadable side: the other side still answers */ }
     }
+    return null;
+}
+
+/**
+ * Flat (pre-multibrain) brain files still sitting at models/public or
+ * models/private root. Below the importer's own threshold (3 public / 1
+ * private .md) the tree is not detected as legacy, so nothing migrates it -
+ * and a private seed would then shadow the same names on every read. Counted
+ * here so the seed can refuse and name the migration instead.
+ */
+function _legacyFlatCount() {
+    let n = 0;
+    for (const side of ['private', 'public']) {
+        try {
+            const entries = fs.readdirSync(path.join('models', side));
+            n += entries.filter((f) => String(f).endsWith('.md')).length;
+        } catch (e) { /* no such side */ }
+    }
+    return n;
+}
+
+/** Is there ANY brain with .md content on either side? If so, never seed. */
+function _anyBrainWithContent() {
+    for (const side of ['private', 'public']) {
+        const root = path.join('models', side);
+        try {
+            if (!fs.existsSync(root)) continue;
+            const hit = fs.readdirSync(root, { withFileTypes: true })
+                .filter((d) => d.isDirectory() && !d.name.startsWith('.'))
+                .some((d) => fs.readdirSync(path.join(root, d.name), { recursive: true })
+                    .some((f) => String(f).endsWith('.md')));
+            if (hit) return true;
+        } catch (e) { /* unreadable side: the other side still answers */ }
+    }
+    return false;
 }
 
 /**
@@ -127,13 +167,9 @@ function _askUser(question) {
 function _seedStarterBrain(brainName) {
     const brainDir = path.join('models', 'private', brainName);
 
-    try {
-        if (fs.existsSync(brainDir)) {
-            const existing = fs.readdirSync(brainDir, { recursive: true })
-                .filter(f => String(f).endsWith('.md'));
-            if (existing.length > 0) return; // already has a brain
-        }
-    } catch (e) { /* unreadable dir: leave it alone */ }
+    // Never seed over a brain that already has content on EITHER side: a
+    // private starter file would shadow an imported public one on every read.
+    if (_brainContentSide(brainName)) return false;
 
     try {
         // (known-gaps encryption-at-rest) The seed used to write four plaintext
@@ -214,13 +250,27 @@ async function _maybeSeed(args) {
         defaultName = stateStore.currentBrain() || 'vant';
     } catch (e) { /* no state yet - default name */ }
 
-    const firstRun = !_anyPrivateBrainExists();
+    const firstRun = !_anyBrainWithContent();
     const interactive = process.stdin.isTTY && process.stdout.isTTY;
     const ask = (firstRun && _seedDecision(args) !== 'seed' && interactive) ? _askUser : null;
 
     const target = await _resolveSeedTarget(args, ask, defaultName);
     if (!target) {
         console.log('[Start] Skipped starter brain seed (run "vant start" again anytime).');
+        return false;
+    }
+    // Say it plainly: a brain with content is never seeded over, and the
+    // operator is told which side holds it.
+    const existingSide = _brainContentSide(target.name);
+    if (existingSide) {
+        console.log(`[Start] Brain "${target.name}" already has content (models/${existingSide}/${target.name}) — not seeding a starter brain.`);
+        return false;
+    }
+    // Same rule for a brain the importer left on the old flat layout: seeding
+    // over it would shadow it file for file.
+    const flat = _legacyFlatCount();
+    if (flat > 0) {
+        console.log(`[Start] Found ${flat} old-style brain file(s) at models/public or models/private root — not seeding a starter brain. Run \`vant migrate --apply\` to import them.`);
         return false;
     }
     const seeded = _seedStarterBrain(target.name); // idempotent: no-ops on a brain with content
@@ -364,12 +414,11 @@ function main() {
                 // Only advise a command that can run: `vant sync pull` refuses
                 // without GITHUB_REPO + GITHUB_TOKEN, and on a fresh install both
                 // are absent, so the old line sent a first-runner to a refusal.
-                const { syncConfigured } = require('../lib/sync-readiness');
-                const cfg = syncConfigured();
-                console.log(cfg.ready
-                    ? '[Start] Run "vant sync pull" manually when ready'
-                    : '[Start] Remote sync is not configured (' + cfg.missing.join(' and ') +
-                      '). Set GITHUB_REPO with `vant init --repo you/your-brain` (or "vant setup" in a terminal), add the token to .env, then run "vant sync".');
+                // (T1278) The line names ONLY the half that is missing and only
+                // that half's fix: telling an operator to set the repo they set
+                // is how a correct install reads as broken.
+                const { syncConfigured, syncAdvice } = require('../lib/sync-readiness');
+                console.log(syncAdvice(syncConfigured()));
             }
             console.log('');
             process.exitCode = 0;

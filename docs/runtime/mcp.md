@@ -38,6 +38,8 @@ The default port is **3457** and the default bind address is `127.0.0.1`.
 
 `GET /mcp` and `POST /mcp` are not endpoints: both answer HTTP 404 with `{"error":"not found","endpoints":["GET /mcp/tools","POST /mcp/exec","GET /mcp/events","GET /health"]}`. This HTTP door is a Vant JSON tool surface, not MCP JSON-RPC over HTTP. A client runs one tool with `POST /mcp/exec`; MCP JSON-RPC is only on `vant mcp --stdio`.
 
+Three names reach the same act - run one tool - and each has one spelling: `POST /mcp/exec` here (`{tool, args}` or `{method, params}` where `method` is the TOOL name), `POST /call` on the REST face (`{tool, args}` or the JSON-RPC `tools/call` envelope, see [the endpoint pair](/vant/reference/rest-api#the-endpoint-pair-call-and-toolscall)), and the JSON-RPC `tools/call` method on the stdio transport. `tools/list` and `initialize` exist only on the stdio transport and `GET /mcp/tools` here; a JSON-RPC body sent to `/call` with any other method is refused `400 API_CALL_METHOD_UNSUPPORTED` and says so.
+
 `GET /mcp/tools` returns `{ "tools": [...] }`. The legacy `GET /tools` returns the array directly. Each tool row carries `name`, `description`, `inputSchema`, and `guestClass` (`read`, `write`, or `admin`). A valid operator seat token in the `Authorization: Bearer` header adds an `allowed` flag for each tool. `GET /mcp/tools`, `GET /tools`, and `GET /health` stay readable when `mcp.requireKey` is on; they expose only the exposed tier and liveness fields.
 
 ### Execute a tool

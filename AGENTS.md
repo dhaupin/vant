@@ -5048,3 +5048,84 @@ The operator's only line was `[Traveler] RLS refused: [REDACTED:high-entropy-tok
 - Grade the CONTROL on both trees and say which pins cannot be clean controls: measured 16 of 20 fail pre-fix and 4 (M5/R4/T1/L4) hold both ways. M4/M6/M7 fail pre-fix only because the `context` field they pass was undeclared - a shape failure, not a behaviour flip - and R3/T5/L3 fail because the vocabulary, the typed refusal and the withheld-marker did not exist yet.
 - `spawnSync` is how a pin reads a child's STDERR; `execFileSync` with `stdio:['ignore','pipe','pipe']` returns stdout only, which made an assertion on the emitted line silently grade `''`.
 - A suite run BARE is not a suite the runner ran. Five suites looked red in this tree (`audit-round68-traveler` 3/10, `audit` 22/2, `tool-tiers` 3/3, `guest-policy` 5/1, `market` 10/13) and every one is **green** under the posture the runner gives it: `VANT_GATE_STRICT=0 VANT_BRAIN=<scratch> node tests/<suite>.test.js` -> 10/0, 24/0, 6/0, 6/0, 23/0. The tell is the message (`Read permission required`, `sandbox write capability required`), never the count - a bare run inherits the library's default-deny gate and grades the posture, not the branch.
+
+## Discovery: 2026-12-31 - Round 430 (the freshness law landed, and the base moved under it three times)
+
+`vant#918` merged as `86a92551` (squash): a memory read now answers the row on disk instead of
+this process's memo. The interesting part is not the fix - it is what the last two hours cost, and
+what would have cost the next agent the same time.
+
+### The base reworked the read path while the PR was open
+Hours after this branch was written, `vant#911` (memory keys are opaque) landed on the same
+module and replaced the learn query's `brain.load(category + '/' + key)` with
+`_readStored(category, key)` -> `brain.readRow(category, key)`. The conflict is a trap if you
+resolve it by side: my side was the OLDER read (`load`), so "keep mine" would have silently
+reverted an upstream fix. **Resolve a conflict in a shared seam toward the code that landed later,
+then re-prove the property** - the freshness suite passed 7/7 on the merged tree because
+`brain.stampOf('state/<key>.json')` and `brain.readRow('state', '<key>.json')` resolve through the
+same `_resolveRels` mapping (keymap + `~hash` names), so the change signature still describes the
+file the row is read from. If `readRow` had grown its own path builder, the memo would have
+stamped a file that never exists and every read would have gone to disk - correct, but silent
+perf loss.
+
+### The cache-hit pin had to change with the read path
+`memory-cross-process-freshness` F5 originally counted `brain.getMetrics().loads`. After the
+opaque-key pass memory reads rows through `brain.readRow` -> `store.get`, which that counter does
+not see, so the pin would have passed for ANY implementation - a pin that cannot fail. F5 now
+wraps `brain.readRow` on a COLD `Memory` instance and demands the first read reach the store and
+the second not. **When the seam a pin counts changes, recount at the new seam or the pin grades
+nothing** (the same lesson as round 300's fake clock: a pin is only as good as what it observes).
+The writer caches its own row, so the cold reader has to be a SECOND instance - `state()` then
+`recall()` on one instance never leaves the memo.
+
+### The squash-merge stats treadmill (four rounds, one cause)
+`web/home/src/generated/stats.json` counts the checkout, so every squash merge lands a tree with
+one more suite than the branch computed from, and `ci`/`sweep` go red on `gen-stats --check` after
+the merge. Measured four times in a row: rebase -> restamp -> 13 minutes of CI -> base moved ->
+repeat. Three things shorten it:
+- **Merge the base and restamp in the SAME commit as the push**, then watch only the required set
+  (`ci` + `crashtest-base` + the sweeps) instead of all 32 checks - `ci` is where the stats gate
+  lives, so a green `ci` on the branch predicts a green axolotl push.
+- **Right before merging, compare suite counts** (`git ls-tree -r --name-only origin/axolotl tests
+  | grep -c '\.test\.js$'`); a mismatch means the merge would drift, so merge the base first.
+- `git rebase --continue` can refuse with "You must edit all merge conflicts" while
+  `git ls-files -u` is EMPTY (stuck rebase-merge state after a generated-file conflict). Do not
+  fight it: `git rebase --abort`, `git merge origin/axolotl`, resolve the one generated file, and
+  squash-merge flattens the merge commit anyway.
+
+### Post-merge push CI can be CANCELLED, and that is not a failure
+On `86a92551` the six sweep shards show `cancelled` because another PR merged to `axolotl` seconds
+later and cancelled the concurrency group. `ci`, `crashtest (1..4)`, `ceiling`, `verify`, the web
+apps and the Pages builds were all `success` on that commit. Read a `cancelled` shard as
+supersession, and grade the gate you actually changed.
+
+## Discovery: 2026-12-31 - Round 434 (the dashboard promised a lane the door never served, and a sentence that named nothing)
+
+The owner's phrase was "the dashboard promises things it does not do, and a real user just measured it." Three promises, all reproduced on real servers with a real browser (`/usr/bin/chromium` + `puppeteer-core` are in this sandbox), and the shared cause is a surface that names a mechanism nobody built.
+
+**A refusal that names nothing is worse than a crash.** `POST /api/auth/request-otp` on a static-only Pages deploy (the built `dist` with no `functions/` beside it - the shape the README describes, since the repo ships no Wrangler config) answers a **bodyless 405**. The panel parsed it to `{}`, found no `detail`, and printed "The sign-in service did not accept this request." - measured verbatim in the browser. A refusal owes two things: what happened, and the lane that works. `web/dashboard/src/frame/signin-failure.ts` owns the first; the second always exists (the pasted pod token needs no Functions at all).
+
+**The static host answers an `/api/*` read with the SPA shell, so status is not the signal.** `GET /api/auth/session` on a static deploy is `200 text/html`; on a real deploy it is `401 application/json`. A probe keyed on 404/405 alone never fires. Key the "no API here" verdict on the ANSWER'S SHAPE (`text/html` on a path that must answer JSON), and pin both directions - a JSON 401 is a live deploy signed out.
+
+**A copy that names a knob is a receipt for a missing mechanism.** The Settings card told the operator to "add this site's address to the pod's allowed sites" and `docs/dashboard/runbook-connect.md` promised a browser-direct lane, while measured on a live door: `OPTIONS /mcp/exec` -> `404 {"error":"not found"}`, no answer carried `Access-Control-Allow-Origin`, and any non-loopback `Origin` was 403. Grep the copy of a security/connection surface for the control it names; if no module reads it, the copy is the only place that control exists. The fix mirrors the two precedents already in the tree (`lib/server.js` `_allowedCorsOrigin` R12, `VANT_WEBHOOK_CORS_ORIGINS` R4-7): exact-origin allow-list, empty default echoes nothing, no credentials mode, Host guard untouched, and the refusal names the env var.
+
+**`404` for a known path is a lie about the route.** An origin-less `OPTIONS /mcp/exec` answering "not found" sent the operator hunting for a missing route; it is `405 + Allow`. A browser preflight from a non-listed origin is `403` with the knob in the body. Neither may be a 200 and neither may be a 404.
+
+**The page that explains an outage cannot need a session.** `/status` was inside `AuthGate`, so a signed-out visitor asking "is this site up" got the sign-in lander - the one answer that cannot help them. It is a public page now (`frame/public-pages.ts`, the legal pages' rule), its three probe routes are public edge reads (measured 200 signed out), and its cards say "this site has no API" instead of "check that the pod is running" when the site answered with a shell page.
+
+**Measure with the browser, not the code.** All three defects were invisible to unit tests (each layer did what it said) and instant in a real browser: the harness is `/workspace/probes/browser-truth.js` (signin, status) and `/workspace/probes/pod-address.js` (a full email sign-in through the dev mail sink, then Settings -> Pod address), run against `wrangler pages dev` on a static tree and a full tree plus a live pod door. Re-run them after touching any connection or sign-in surface.
+
+**Laws this round, stated once:** a refusal names its cause and the lane that works; a probe judges the answer's shape when the host falls back to HTML; a copy may not name a control no module reads; a known path with an unsupported method is 405, not 404; and the page that explains an outage is public.
+
+**A shard red that is not yours: `smoke:build-test` read a hole in the public template.** Shard 2/6 failed `ci-seed.test.js` S1/S2/S5 with `--seed exited 1` in 4.5s. Run alone on an idle tree: 5/5 green, and `node tests/ci.js --seed` answers `359 passed, 0 failed, 1 skipped`. Reproduced deliberately by running the seed (and `bin/build-test.js`) while a wall shard was writing the same checkout: 1 of 10 runs, `✗ public model exists: identity.md or identity.txt not found in public model`, `Results: 14 passed, 1 failed`. The check reads a TRACKED shared path (`models/public/vant/identity.md`) that another vant process in the same tree can transiently move while the wall captures/restores the slate, and `models/public/vant/`'s mtime moved with it. Not fixed here (it is unrelated to this round and a retry would paper over a real fresh-install refusal); the reproduction is the receipt, and CI is safe because each lane owns its checkout. Grade a `build-test`/`ci-seed` red by reading WHICH check failed - the detail line names it now.
+## Discovery: 2026-12-31 - the config surface answered "no such key" for keys the operator had set (T1280-VANT-YJNE4)
+
+`vant config get github.repo` printed `no such key` for a repo set in `config.ini` or in the documented `VANT_GITHUB_REPO` channel, while `docs/reference/config.md` claimed `vant config` recognised it. Measured with a probe that exports each row's env var: **41 of 95 declared keys answered absent** (`webhook.port`, `qos.maxPerMinute`, `brain.name`, every git-provider token, ...). The cause is not the registry: `get()` walks flags -> brain config -> `load()` -> domain getter -> default, and `load()` only builds the leaves it happens to know (`github` carries a hardcoded `repo: null`), so a declared key whose reader is an ACCESSOR or the operator's flat ini had no path to `get()` at all. Two channels close it: `_registryEnvValue(key)` (the row's own env var, coerced by its declared type) and `_iniValue(key)` (`GITHUB_REPO`, the `VANT_`-stripped spelling, the upper-snake and the literal dotted key). The domain getter answers FIRST because it owns the clamp - `rag.limitMax` reports the enforced 100, not the raw text, and a census that asserts equality would grade the clamp instead of the channel.
+
+Laws: **a declared key has three read paths, not one** - the object `load()` builds, the env channel its registry row names, and the operator file - and `get()` must walk all three or the CLI lies about a key the runtime honours. **A section read must be the union of its leaves**: `config get github` printed `repo: null` while `config get github.repo` printed the value, and two reads of one tree disagreeing is worse than either being absent. **An accessor that invents a default is a lie in the safe direction**: `githubRepo()` answered `'dhaupin/vant'` on every install, so a fresh tree looked configured against upstream - resolve through `get()` and let `null` mean NOT CONFIGURED.
+
+The advice that follows a refusal is part of the refusal. `vant start` named both sync halves and both fixes whatever was missing, so an operator whose repo was set was told to set the repo again; `syncAdvice(cfg)` names only the missing half, only that half's fix, and confirms the half it read. A placeholder (`${GITHUB_TOKEN}`, the example's `your-username/your-repo`) is NOT a configured value for readiness while `config get` still prints the literal - the file says what it says.
+
+On the MCP side, `/call` and the JSON-RPC method `tools/call` are one act with two spellings, and an unsupported method (`tools/list`) answered "requires a string params.name" - a params error for a method the endpoint never served. It refuses `400 API_CALL_METHOD_UNSUPPORTED` whose DOOR SENTENCE says the endpoint runs one tool and points at the MCP door / stdio transport - it cannot spell the routes, because E1 in `tests/error-surface.test.js` refuses a path-shaped token on the wire (no `/`, no `at `, <=160 chars), so the exact pair lives in the THROWN message the log keeps and in `docs/reference/rest-api.md`. Two wire laws met in one sentence: a literal code answers the status-class sentence (round 347), and a DOOR sentence is not allowed to look like a path.
+
+Testing laws learned this round: **a pin that sets 95 env vars in-process poisons `load()`'s memo** - the REST block after it read `escrow.defaultBudget 17` instead of its own budget, so the census runs in a CHILD; **`startREST` answers `{port, url, server}` where `server` is a lib/server `Server` (verb `stop()`, not `close()`)** and an unhandled rejection in teardown silently swallowed the suite summary; **the endpoint block needs its own scratch brain** because `vant start` boots the first one and seeds the escrow the door then charges. Pre-fix the suite is 4 passed / 15 failed; post-fix 19/0, and C6/E1/E2/E6 are the controls that hold both ways. A new `lib/` module owes the ledgers: `scripts/adversarial-row-map.json` (class + a row that NAMES it - `lib/ini.js` is `parsing`, attacked by `vant-spine/config-ini-parser-is-data`), the `EXPECTED` table in `tests/crashtest-packs.test.js`, and `tests/crashtest-coverage.test.js` D5b's literal attacked count (116 -> 117).

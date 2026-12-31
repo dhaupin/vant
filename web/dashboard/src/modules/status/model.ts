@@ -28,13 +28,39 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
-/** Same rule for every probe card: unreachable and refused read differently. */
+/** The statuses (and the shape) that mean "this site has no API at all". */
+const NO_API_STATUSES = new Set([404, 405, 501]);
+
+/**
+ * Same rule for every probe card: unreachable and refused read differently.
+ *
+ * A THIRD answer exists and used to be blamed on the pod: a site that serves
+ * the built app without its `functions/` answers an `/api/*` read with the SPA
+ * shell (an HTML 200) or a bodyless 405. Measured on a static deploy: every
+ * card said "The pod sent a reply this page could not read", which sends the
+ * reader to a healthy pod. That is this site's missing API, and the page says
+ * so with the lane that works.
+ */
 export function probeFailure(err: unknown): CardKind {
-  if (err instanceof ApiError && err.kind !== "network") {
-    return { s: "refused", status: err.status, why: err.message };
+  if (err instanceof ApiError) {
+    if (err.kind === "network") return { s: "offline" };
+    const status = err.status;
+    const looksLikeShell = err.kind === "shape";
+    if (looksLikeShell || (typeof status === "number" && NO_API_STATUSES.has(status))) {
+      return {
+        s: "refused",
+        status,
+        why: `${NO_API_WHY}${typeof status === "number" ? ` (the request answered ${status})` : ""}.`,
+      };
+    }
+    return { s: "refused", status, why: err.message };
   }
   return { s: "offline" };
 }
+
+/** The sentence a card uses when the SITE has no API behind the route. */
+export const NO_API_WHY =
+  "This site is serving the dashboard without its API, so this check cannot run here";
 
 function strings(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
