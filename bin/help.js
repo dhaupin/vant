@@ -627,10 +627,12 @@ See: vant s3 --help`
   --api-port <n>    REST sidecar port (default VANT_SERVER_PORT || 3456)
   --bind <addr>     Bind address (default VANT_SERVER_BIND || 127.0.0.1)
 Registers the node, prints the one auth posture, hands out a pairing
-code. A busy --port or --api-port is not a startup failure: the bind error is
-logged, the other listener starts, the pod still prints "Headless pod up" and
-never exits by itself. Exit codes: --help 0, usage errors 2, SIGINT/SIGTERM
-stop 0; a busy port gives no non-zero exit - check the port and /health.
+code. A busy --port or --api-port is a REFUSAL, not a shrug: nothing is killed
+and no port is moved. The run exits 1 with one typed line naming the port, the
+knob (VANT_MCP_PORT / VANT_SERVER_PORT) and the holder command
+vant network port <n>, which says what holds it. Exit codes: --help and a
+SIGINT/SIGTERM stop exit 0, a port conflict or another start failure exits 1,
+usage errors exit 2.
 See: vant headless --help`
     },
 

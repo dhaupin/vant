@@ -157,10 +157,15 @@ check('mcp help and row say the HTTP door is not JSON-RPC at /mcp and returns 40
 {
     const h = helps.headless.replace(/\s+/g, ' ');
     const r = rows.headless.replace(/\s+/g, ' ');
-    check('headless help and row say a busy port still prints up, never exits, and exits are defined',
+    // T1281: this pin used to require the OLD wording ("a busy port still prints
+    // up, never exits"), which was the defect: the swallowed bind error printed
+    // "Headless pod up" over a pod with no door. The property is a refusal that
+    // names the knob and the hatch, plus defined exit codes.
+    check('headless help and row say a busy port is a refusal naming the knob and the holder command',
         /\bbusy\b/i.test(h) && /\bbusy\b/i.test(r) &&
-        /Headless pod up/.test(h) && /Headless pod up/.test(r) &&
-        /(?:never exits|does not exit) by itself/i.test(h) && /(?:never exits|does not exit) by itself/i.test(r) &&
+        /refus/i.test(h) && /refus/i.test(r) &&
+        /VANT_MCP_PORT/.test(h) && /VANT_MCP_PORT/.test(r) &&
+        /vant network port/.test(h) && /vant network port/.test(r) &&
         /exit 0/i.test(h) && /exit 0/i.test(r) &&
         /SIGINT\/SIGTERM/.test(h) && /SIGINT\/SIGTERM/.test(r),
         'headless busy-port or exit-code wording drifted');
