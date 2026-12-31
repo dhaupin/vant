@@ -140,6 +140,26 @@ vant migrate --apply
 An in-place reinstall over an already-current install is safe: the brain lives in `./models`,
 outside the package, and every file survives byte for byte.
 
+## If a secret was pushed
+
+`vant init` writes a `.gitignore` that keeps `.env` out of the repository, and `vant sync --push`
+refuses to publish one. A tree set up before that rule, or a `.env` committed by hand, can still
+have published the keys it holds. If `vant sync --status` says a `.env` is tracked, or you ever
+saw one on the remote:
+
+1. Stop publishing: `git rm --cached .env` (the local file stays).
+2. Rotate the three values it holds. Replace each with a fresh 32-byte key in `.env`:
+   `VANT_TOKEN_SECRET`, `VANT_STORAGE_KEY`, `VANT_AUDIT_HEAD_SECRET`. Rotating
+   `VANT_TOKEN_SECRET` invalidates issued tokens; rotating `VANT_STORAGE_KEY` makes files sealed
+   with the old key unreadable, so re-seal first if you need them
+   (`vant init --encrypt-existing` after the new key is in place). Rotating
+   `VANT_AUDIT_HEAD_SECRET` makes existing audit anchors unverifiable; the next `vant qc` or
+   `vant horcrux anchor` re-anchors the tree.
+3. Also rotate `GITHUB_TOKEN` if it was in that file, and remove the old history from the remote
+   if the repo is public (`git filter-repo`, then force-push; see `docs/security/history-paths`).
+
+There is no migration for this: the values are credentials, and a rewrite cannot un-publish them.
+
 ## Going back to an older release
 
 `docs/operations/downgrade` covers the layout gate a newer tree triggers. Releases before the
