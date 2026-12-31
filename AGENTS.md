@@ -4967,3 +4967,29 @@ A packed 0.8.6 install, following the documented first run (`vant init --yes`, `
 - **Grade the artifact, outside the repo.** `npm pack` -> `npm i <tgz>` in a fresh dir -> `init --yes` -> `headless` -> `doctor` is the only measurement that shows this class; the checkout always looks sealed because a suite's scratch brain is written by the fixed code.
 
 Pins: `tests/guests-at-rest.test.js` G1-G7. G1/G3/G4/G5 fail against the pre-fix `lib/guests.js` (G3 reproduces the reported `E_GUESTS_LEDGER_CORRUPT`); G2/G6/G7 are the controls, including doctor still failing a plaintext tree.
+
+## Discovery: 2026-12-31 - the release sheets after the store move (a treadmill, a marker, a digest)
+
+The release sheets in `release/` were verified against the tree after the task list moved into `@creadev.org/tasks` (#905), and the pass was mostly about what a *sheet* claims, not what the code does. T0G0FT-VANT-DXVVM, merged in #915 (`59c10c99`) and closed in the store by #921 (`99b23dec`).
+
+### `origin/axolotl` was carrying committed merge markers, and every gate passed
+`CHANGELOG.md` held `=======` and `>>>>>>> 173ddd17 (fix: vant doctor grades auth enforcement ...)` from a botched conflict resolution in the #914 merge. `lint:changelog`, the parity check, the feed generator and the whole wall were green: nothing reads the changelog for that shape. Two laws:
+- **A marker is a resolution nobody finished**, and it is invisible to every gate that parses the file for structure. Grep `^(<<<<<<< |>>>>>>> )` when you touch a contended append point, and grade it: R7 in `tests/release-sheet-truth.test.js` now scans the changelog, the generated feed, `release/*.md` and the store.
+- A bare `=======` is also a legal markdown setext underline, so the detector must require a `<`/`>` line with a ref, or a `=======` in a file that already carries one. The first version flagged every sheet with a setext heading.
+
+### A digest is a claim about a toolchain, and a 40-character value is not a SHA-256
+The rc sheet's `7d572be4` row carried `fdac93d9...` (40 chars) labelled SHA-256. A rebuild of that commit answered the same sizes and `92eba525...` (64), so the row was corrected and the toolchain named (`node v24.22.3`, `npm 12.2.2`). A tarball digest only compares to a build made the same way - a different npm major can answer different bytes for one tree, which is why the sizes agreeing is not proof the digest should.
+
+### Agreement is per head, not per file
+Two lanes measured the same sheets at different heads while the head kept moving (`33c05380`, `de5867da`, `7d572be4`, `1bb9a549`, `c43987b3`). A pin that compares "the first number in each file" fails on a legitimate second measurement. The property is: **the head one sheet measures must appear in the other's per-head table with identical numbers**. R4c3-R4c5 grade that, and R4c2 names the head it looked for.
+
+### The store's reservation lifecycle, and a log body that starts with `#`
+- `creadev-tasks close <KEY>` sets the row `done` but leaves `labs/tasks/reserved.json` at `state: "held"`, and `tasks:check` then warns `stale-reservation` (a finished task still holding its allocation). The row is not the reservation: set the entry to `"released"` (the validator skips `released`), which keeps the record of who allocated what.
+- `creadev-tasks log --body "..."` refuses a body that starts with `#` ("the body is prose; use --title for the heading"). Put the issue reference mid-sentence.
+- Hand-allocated serials still collide across parallel lanes even with the slot family: `T1268`, `T1271` and `T1273` each ended up on two merged keys, because those lanes minted by hand before #905 landed. No merged key moves; the store keeps one row per base and the dated log records the other key. The durable fix is the slot family itself - `npm run task-ids -- next --lane VANT` after #905, never a hand-written serial.
+
+### A docs lane on a moving trunk is a treadmill, and the merge is the work
+Three upstream merges landed inside one CI cycle, each conflicting on the same contended append points (`CHANGELOG.md`, `labs/tasks/VANT.md`, `web/home/src/generated/changelog.json`, `release/*.md`). What worked:
+- Resolve prose by **keeping both sides**, then regenerate the feed (`npm run build:home`) - never hand-edit a generated file, and never run `unwrap-prose.cjs` during a resolution.
+- Renumber your own unmerged round when a lane takes the number while you wait (this pass moved from 427 to 428); never renumber a merged one.
+- Merge **in the same command** as the green check (`gh pr merge --merge --admin` right after `pending=0 && fail=0`), or the next upstream push makes the PR dirty again before you press it.
