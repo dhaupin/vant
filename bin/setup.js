@@ -103,8 +103,8 @@ _checkRead();
 // nothing and exited 0, so a script read success from a no-op.
 if (!process.stdin.isTTY) {
     console.error('vant setup needs a terminal (stdin is not a TTY) — nothing was written.');
-    console.error('Non-interactive: `vant init --yes` writes config.ini, .env, the operator grant and a cheat sheet.');
-    console.error('It leaves GITHUB_REPO empty — set `GITHUB_REPO=you/your-brain` in config.ini before `vant sync`.');
+    console.error('Non-interactive: `vant init --yes --repo you/your-brain` writes config.ini (with the repo), .env, the operator grant and a cheat sheet.');
+    console.error('Without --repo it leaves GITHUB_REPO empty; `vant init --repo you/your-brain` fills just that line.');
     process.exit(2);
 }
 
@@ -210,7 +210,7 @@ async function setup() {
 setup().catch((e) => {
     if (e instanceof EofAbort) {
         console.error('\nvant setup: input ended before every question was answered — nothing was written.');
-        console.error('Non-interactive: `vant init --yes` writes config.ini, .env, the operator grant and a cheat sheet.');
+        console.error('Non-interactive: `vant init --yes --repo you/your-brain` writes config.ini (with the repo), .env, the operator grant and a cheat sheet.');
         process.exit(1);
     }
     console.error(e && e.stack ? e.stack : e);

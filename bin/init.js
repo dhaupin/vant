@@ -56,12 +56,19 @@ const CONFIG_FILE = 'config.ini';
 const ENV_FILE = '.env';
 const _args = process.argv.slice(2);
 if (_args.includes('-h') || _args.includes('--help')) {
-    console.log(`Usage: vant init [--yes] [--encrypt-existing] [-h|--help]
+    console.log(`Usage: vant init [--yes] [--repo <owner/name>] [--encrypt-existing] [-h|--help]
        vant init --reanchor-audit-head [--json] [-h|--help]
 
 First Five Minutes wizard. Writes config.ini, an .env skeleton, a persisted
 operator grant, and a cheat sheet. --yes uses non-interactive defaults; a
 non-terminal stdin also uses those defaults.
+
+--repo <owner/name> (or --repo=owner/name) records the brain repo in
+config.ini, which is what \`vant sync\` reads. Without it the non-interactive
+path leaves GITHUB_REPO empty for a hand edit. On an existing config.ini the
+flag updates just that line and leaves the rest of the file alone. Passing
+--repo also selects the non-interactive defaults, so
+\`vant init --repo you/your-brain\` is the complete scripted first run.
 
 --encrypt-existing migrates an existing plaintext install: mints any missing
 keys (never rotating existing ones), writes VANT_STORAGE_ENCRYPT=required when
@@ -85,16 +92,35 @@ environment. config.ini records only a placeholder.`);
 }
 // (T1246-VANT-9Y099) Validate the whole argv before any write. init flags are
 // booleans; unknown options, flag-like values and extra positionals refuse 2.
-const _initUsage = 'Usage: vant init [--yes] [--encrypt-existing] | vant init --reanchor-audit-head [--json]';
-const _initAllowed = new Set(['--yes', '--encrypt-existing', '--reanchor-audit-head', '--json']);
-const _badInitFlag = _args.find((a) => String(a).startsWith('-') && !_initAllowed.has(a));
+const _initUsage = 'Usage: vant init [--yes] [--repo <owner/name>] [--encrypt-existing] | vant init --reanchor-audit-head [--json]';
+const _initAllowed = new Set(['--yes', '--encrypt-existing', '--reanchor-audit-head', '--json', '--repo']);
+// --repo <owner/name> (or --repo=owner/name) completes the non-interactive
+// path: `init --yes` writes an EMPTY GITHUB_REPO, and the only way to fill it
+// used to be a hand edit of config.ini.
+const _repoFlagIdx = _args.indexOf('--repo');
+const _repoInline = _args.find((a) => String(a).startsWith('--repo='));
+const REPO = _repoFlagIdx >= 0
+    ? _args[_repoFlagIdx + 1]
+    : (_repoInline ? String(_repoInline).slice('--repo='.length) : null);
+const _repoValueIdx = _repoFlagIdx >= 0 ? _repoFlagIdx + 1 : -1;
+if (_repoFlagIdx >= 0 && (REPO === undefined || String(REPO).startsWith('-'))) {
+    console.error('Option --repo needs a value: --repo <owner/name>');
+    console.error(_initUsage);
+    process.exit(2);
+}
+if (REPO !== null && !/^[A-Za-z0-9][A-Za-z0-9_.-]*\/[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(String(REPO))) {
+    console.error('Invalid --repo "' + REPO + '": expected <owner>/<name>, e.g. you/your-brain');
+    console.error(_initUsage);
+    process.exit(2);
+}
+const _badInitFlag = _args.find((a) => String(a).startsWith('-') && !_initAllowed.has(a) && !String(a).startsWith('--repo='));
 if (_badInitFlag) {
     console.error('Unknown option: ' + _badInitFlag);
     console.error(_initUsage);
     console.error('Run `vant init --help` for usage.');
     process.exit(2);
 }
-const _extraInitArg = _args.find((a) => !String(a).startsWith('-'));
+const _extraInitArg = _args.find((a, i) => !String(a).startsWith('-') && i !== _repoValueIdx);
 if (_extraInitArg) {
     console.error('Unexpected argument: ' + _extraInitArg);
     console.error(_initUsage);
@@ -110,7 +136,7 @@ const REANCHOR_AUDIT_HEAD = process.argv.includes('--reanchor-audit-head');
 // ran, so `vant init < /dev/null` (and an agent driving the CLI) is never a
 // silent no-op.
 const NO_TTY = !YES && !process.stdin.isTTY;
-const NON_INTERACTIVE = YES || NO_TTY;
+const NON_INTERACTIVE = YES || NO_TTY || REPO !== null;
 
 // setup.js's template fields, mirrored verbatim so config.ini written by
 // either door parses identically (REPLACE_ME slots are intentionally
@@ -182,6 +208,17 @@ function warn(line) { warnings.push(line); summary.push('  ⚠ ' + line); }
 
 function question(rl, prompt) {
     return new Promise((resolve) => rl.question(prompt, resolve));
+}
+
+/** Rewrite just the GITHUB_REPO line of an existing config.ini. */
+function setRepoInConfig(file, repo) {
+    const body = fs.readFileSync(file, 'utf8');
+    const next = /^GITHUB_REPO=/m.test(body)
+        ? body.replace(/^GITHUB_REPO=.*$/m, 'GITHUB_REPO=' + repo)
+        : body.replace(/\n?$/, '\nGITHUB_REPO=' + repo + '\n');
+    if (next === body) return false;
+    require('../lib/primitives').atomicWriteFile(file, next);
+    return true;
 }
 
 function writeConfig(repo, room, passphrase) {
@@ -427,7 +464,7 @@ async function main() {
     console.log('└─────────────────────────────────────────┘\n');
     if (NO_TTY) {
         console.log('  No terminal detected (stdin is not a TTY) — running the --yes defaults.');
-        console.log('  Run `vant setup` in a terminal later to set the optional GitHub/transport values.\n');
+        console.log('  Set the brain repo with `vant init --repo you/your-brain` (non-interactive), or run\n  `vant setup` in a terminal for the optional GitHub/transport values.\n');
     }
 
     // (T1190-VANT-7QBTD) Refuse an explicit disabling posture before any write.
@@ -441,11 +478,16 @@ async function main() {
 
     // a. config.ini --------------------------------------------
     if (fs.existsSync(CONFIG_FILE)) {
-        ok(CONFIG_FILE + ' exists — kept (rerun `vant setup` to rewrite it)');
+        if (REPO) {
+            const changed = setRepoInConfig(CONFIG_FILE, REPO);
+            ok(CONFIG_FILE + ' kept; GITHUB_REPO=' + REPO + (changed ? ' written' : ' (already set)'));
+        } else {
+            ok(CONFIG_FILE + ' exists — kept (run `vant setup` in a terminal to rewrite it, or `vant init --repo <owner/name>` to set just the repo)');
+        }
     } else {
-        const answers = NON_INTERACTIVE ? { repo: '', room: '', passphrase: '' } : await interactiveSteps(rl);
+        const answers = NON_INTERACTIVE ? { repo: REPO || '', room: '', passphrase: '' } : await interactiveSteps(rl);
         writeConfig(answers.repo, answers.room, answers.passphrase);
-        ok(CONFIG_FILE + ' written' + (answers.repo ? ' (repo: ' + answers.repo + ')' : ' (repo TBD — set `GITHUB_REPO` before syncing)'));
+        ok(CONFIG_FILE + ' written' + (answers.repo ? ' (repo: ' + answers.repo + ')' : ' (repo TBD — `vant init --repo you/your-brain`, or set GITHUB_REPO in config.ini, before syncing)'));
     }
 
     // b. .env skeleton ------------------------------------------

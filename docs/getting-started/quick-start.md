@@ -39,10 +39,15 @@ On a fresh install, the wizard writes `config.ini`, a 0600 `.env` with generated
 With no terminal attached (an agent, a pipe, CI), `vant init` runs those same defaults instead of waiting on prompts you cannot answer:
 
 ```bash
-vant init --yes        # or simply: vant init < /dev/null
+vant init --yes                    # or simply: vant init < /dev/null
+vant init --repo you/your-brain    # the same defaults, and records the sync repo
 ```
 
-A piped stdin does the same thing. `vant setup` is an interactive-only wizard for sync and transport values: it prompts for the GitHub repo and optional stegoframe values, then writes `config.ini` only and does not create `.env` or the operator grant. It needs a terminal: with no TTY attached it refuses (exit 2) and names `vant init --yes` instead of printing a prompt it cannot read, and it writes nothing. Use `vant init --yes` (or `vant init < /dev/null`) for non-interactive setup, then set `GITHUB_REPO=owner/repo` in `config.ini` if you want `vant sync`.
+A piped stdin does the same thing. `--repo <owner/name>` (or `--repo=owner/name`) writes `GITHUB_REPO` into `config.ini`, which is the one value `vant sync` reads from it; without the flag that line stays empty for a hand edit. `--repo` also selects the non-interactive defaults, so `vant init --repo you/your-brain` is the whole first run in one command, and on an existing install it updates just that line and leaves the rest of `config.ini` alone.
+
+`vant setup` is an interactive-only wizard for sync and transport values: it prompts for the GitHub repo and optional stegoframe values, then writes `config.ini` only and does not create `.env` or the operator grant. It needs a terminal: with no TTY attached it refuses (exit 2) and names `vant init --yes --repo you/your-brain` instead of printing a prompt it cannot read, and it writes nothing.
+
+`vant sync` is git-backed: it reads `GITHUB_REPO` from `config.ini` and `GITHUB_TOKEN` (repo scope) from `.env` or your shell, and it refuses outside a git checkout (an npm install is not one).
 
 ## 3. Start
 
