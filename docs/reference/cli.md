@@ -586,7 +586,7 @@ vant telegram status              # Placeholder Telegram status (use vant bot fo
 | `vant security` | Security utilities: `audit` runs the lib self-test suite (rc 1 if any test fails), `report` prints layer/capability status, `signals` lists anomaly rows, and `metrics` summarizes audit counts; extra arguments are usage 2; `scan` is REFUSED - lib/security.js has no filesystem scanner |
 | `vant legal` | Legal module status, gate checks (`use`, `distribute`, `commercial`, `compliant`), license reference, compliance audit, status report, and LEGAL.md text; enforcement is dormant by default |
 | `vant escrow` | Escrow service for operations: budgets and holds (status, hold, release, list, pool, cap, pools, daily, reconcile) ([reference](/vant/reference/escrow)) |
-| `vant audit` | Generate an audit report |
+| `vant audit` | Generate an audit report; `tamper-status [--json] [--ack] [--by NAME]` reads the tamper journal (the durable record of every torn or tampered trail) and acknowledges the latest tear (`bin/audit.js`). Exit codes: 0 clean, 1 the trail is not clean (a tear, or a journal that cannot be read), 2 usage. The MCP door answers the same pair as `vant_audit_tamper` (`ack: true` writes the acknowledgement) |
 | `vant audit-ledger` | Inspect rotated audit-ledger archives in models/audit-rotate/ (pass 118) |
 | `vant conform` | Build a dated, hashed conformance evidence bundle from what this brain recorded (`--profile iso9001|iso27001 --since <date> --out <file.zip>`), or re-check one (`--verify <file.zip>`); every clause with no record in the window is reported `unevidenced` and exits 1, and a control with no mechanism is listed as a gap ([reference](/vant/conformance/evidence-bundle)) |
 | `vant erase` | Erase a subject's brain files and keep the proof: a dry run unless `--apply`, one `legal:erase` tombstone, a receipt in `<brain>/legal/erasures/` ([reference](/vant/security/erasure)) |
@@ -600,6 +600,7 @@ vant guest list
 vant guest revoke <id>
 vant guest pair --code <code-from-vant-headless>
 vant guest seat --name <name> [--expires 1h]
+vant guest repair [--yes]   # keep a corrupt roster as evidence, then start empty
 ```
 
 Guest tokens are `vguest_<id>_<secret>` randoms, hashed at rest; roles ride the sandbox capability vocabulary (observer read-only, human +write+spawn, agent +exec), never a fourth permission system.
@@ -956,7 +957,7 @@ vant build-test    # Build verification (cwd-independent)
 vant format-test   # format.js test suite (cwd-independent)
 ```
 
-`bin/test-core.js` resolves the repo's `tests/` directory, so `vant test` runs its five smoke suites, `vant test core` runs the core set, and `vant test full` runs every `tests/*.test.js` file. The maintained sweep is `node tests/run-all.js` (`npm run sweep`), which runs every `tests/*.test.js` suite (1064 today) with a per-suite timeout.
+`bin/test-core.js` resolves the repo's `tests/` directory, so `vant test` runs its five smoke suites, `vant test core` runs the core set, and `vant test full` runs every `tests/*.test.js` file. The maintained sweep is `node tests/run-all.js` (`npm run sweep`), which runs every `tests/*.test.js` suite (1068 today) with a per-suite timeout.
 
 Some dev tools are invoked with node directly rather than through the `vant` dispatcher:
 

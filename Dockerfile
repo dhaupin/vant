@@ -104,8 +104,12 @@ USER vant
 # Healthcheck: the REST server answers /health (lib/server.js). The default
 # CMD runs all mode (MCP + REST), so a healthy container answers this probe;
 # startup needs a brief grace period while both servers bind.
+#
+# (#902) A keyed pod has NO unauthenticated path, /health included, so the
+# probe sends the operator's key when one is set (VANT_AUTH_KEY in the
+# container's environment). An unkeyed pod sends no header and needs none.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-  CMD node -e "require('http').get('http://127.0.0.1:3456/health', r => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"
+  CMD node -e "const k=process.env.VANT_AUTH_KEY;require('http').get({host:'127.0.0.1',port:3456,path:'/health',headers:k?{'x-api-key':k}:{}}, r => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"
 
 # Long-running runtime: MCP (3457) + REST (3456) servers via startFull('all')
 # (pass 127 fixed 'all' mode - it previously started neither server).

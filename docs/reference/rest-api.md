@@ -68,7 +68,7 @@ await server.listen();
 | `VANT_SERVER_CERT` | TLS certificate path | unset |
 | `VANT_SERVER_KEY` | TLS key path | unset |
 | `VANT_SERVER_INSECURE` | Set to `1` to allow plain HTTP | unset |
-| `VANT_SERVER_AUTH_REQUIRED` | Set to `1` to require auth | unset |
+| `VANT_SERVER_AUTH_REQUIRED` | Set to `1` to require auth on the whole pod (the same posture `VANT_MCP_REQUIRE_KEY` sets) | unset |
 | `VANT_AUTH_KEY` | The API key callers must present | unset |
 | `VANT_SERVER_CORS_ORIGINS` | Comma-separated origins allowed to call this door from a browser | unset (no origin) |
 
@@ -80,7 +80,7 @@ Every request passes the server's security chain before a route runs:
 
 1. **VAF** - input validation on the URL and the body (path traversal, injection, size guards)
 2. **QoS** - rate limiting plus concurrency: per-client rate limit (60/min default), a circuit breaker that opens after 5 consecutive failures and retries after 60s, and a bulkhead capping concurrent requests at 10. Responses carry `X-RateLimit-Limit` and `X-RateLimit-Remaining` headers (remaining is always `0` today)
-3. **API key check** - when `VANT_SERVER_AUTH_REQUIRED=1`, the server starts with `--auth`, or the `server.authRequired` config is set, the `x-api-key` header must carry a valid key. `VANT_AUTH_KEY` is the canonical source; the optional OS keychain (`VANT_KEYCHAIN=1` or `true`) is consulted next; `VANT_API_KEY` and `VANT_MCP_API_KEY` still work as deprecated aliases (warn-once), and a persisted `mcp.apiKey` in the brain config is consulted last
+3. **API key check** - the transport posture (`config.transportAuthPosture()`), which is ON when any of `VANT_MCP_REQUIRE_KEY=true` / `mcp.requireKey`, `VANT_SERVER_AUTH_REQUIRED=1` / `server.authRequired`, or `vant server --auth` says so. Either knob keys the whole pod: this door and the MCP door read the same posture, so `VANT_MCP_REQUIRE_KEY=true` protects `POST /call` (the tool surface) as well as `/mcp/exec`. When it is on, **every** path requires the credential, `/health` included - there is no unauthenticated path on a keyed door, so a probe or monitor sends the key like any other client (the image HEALTHCHECK does). The check runs **before routing**, so an unauthenticated caller gets `401` and learns nothing about which routes, verbs or tools exist. Send the key as `x-api-key: <key>` or `Authorization: Bearer <key>`. `VANT_AUTH_KEY` is the canonical source; the optional OS keychain (`VANT_KEYCHAIN=1` or `true`) is consulted next; `VANT_API_KEY` and `VANT_MCP_API_KEY` still work as deprecated aliases (warn-once), and a persisted `mcp.apiKey` in the brain config is consulted last. A keyed posture with no resolvable key fails closed (every path is refused) rather than falling back to open.
 4. **Escrow** - budget tracking for mutating requests: every POST to `/call`, every POST to `/bridges` that `isWrite()` grades as a write, and every matched `POST`, `PUT`, `PATCH`, or `DELETE` route checks `canSpend('request', 10)` and is refused (`429`, `ESCROW_DENIED`) when the budget is exhausted. `GET` routes are not charged. For `/bridges`, `isWrite()` decodes the action segment as the handler does, so `POST /bridges/<lane>/%73end` (or `st%61rt`) is charged like `send` (or `start`). A segment that cannot be decoded is charged fail-closed.
 5. Every response carries an `X-Request-Id` header for tracing and the rate-limit headers above; every POST answer (2xx or refusal) also carries `Cache-Control: no-store` and `Pragma: no-cache`, so a mutated write can never be replayed from a shared cache
 

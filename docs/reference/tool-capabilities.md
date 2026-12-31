@@ -9,7 +9,7 @@ nav_order: 122
 
 # Tool capability contract
 
-Tool count: 354 (registry: 354). Generated: 2026-12-26.
+Tool count: 355 (registry: 355). Generated: 2026-12-31.
 
 Three questions per tool, each answered by the function the runtime asks:
 
@@ -231,6 +231,7 @@ Three questions per tool, each answered by the function the runtime asks:
 | `vant_agents_delegate_mcp` | write | write | `canExecute` |
 | `vant_audit_list` | read | read | `canExecute` |
 | `vant_audit_log` | write | admin | `canExecute` |
+| `vant_audit_tamper` | write | admin | `canExecute` |
 | `vant_boot_init` | write | admin | `canExecute` |
 | `vant_boot_layers` | write | write | `canExecute` |
 | `vant_boot_reset` | write | admin | `canExecute` |
@@ -383,11 +384,11 @@ Three questions per tool, each answered by the function the runtime asks:
 | Group | Value | Tools |
 |---|---|---|
 | Door class | read | 74 |
-| Door class | write | 280 |
+| Door class | write | 281 |
 | Guest verdict | read | 69 |
 | Guest verdict | write | 194 |
-| Guest verdict | admin | 91 |
-| Delegation capability | `canExecute` | 344 |
+| Guest verdict | admin | 92 |
+| Delegation capability | `canExecute` | 345 |
 | Delegation capability | `canRead` | 7 |
 | Delegation capability | `canSpawn` | 2 |
 | Delegation capability | `canWrite` | 1 |
@@ -403,7 +404,7 @@ node scripts/tool-contract.js --probe --sample agent_list,compute_list
 ```
 
 The rule: a tool is READ-ONLY when BOTH name-based classifiers answer `read`,
-the door class and the guest verdict. On this tree that is 65 of 354 tools.
+the door class and the guest verdict. On this tree that is 65 of 355 tools.
 
 The probe runs the sample through the real dispatch path, each call in its own
 child process with `VANT_BRAIN` pointed at a fresh temp directory, and
@@ -428,7 +429,7 @@ prints how many ran and how many were skipped.
 The probe sees the brain tree only. A write to a log outside it, to another
 directory, or over the network is invisible to the snapshot. It also grades one
 call per tool, so a write that fires on the second call, or only under a flag,
-is out of reach. The read-only class is 65 of 354 tools; the sample is 13.
+is out of reach. The read-only class is 65 of 355 tools; the sample is 13.
 
 ## What this proves
 
