@@ -18,7 +18,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **The pin was masking it.** `tests/audit-tamper-status.test.js` S3 called `audit.getLedger()` before the CLI to prove the fixture tore, which is exactly the pre-read the door was missing: it graded the reader and left the door free to answer clean. S3 no longer pre-reads, and asserts no journal exists before the run. Pre-fix bin: S3/S4/S5 fail with `a torn trail must exit 1, got 0 (Audit tamper journal: clean ...)`. Post-fix: 10/10.
 - **Docs now say what to do next.** `docs/reference/cli.md` and `docs/reference/mcp-tools.md` described what happens (exit codes) and not what an operator does with exit 1: keep the `.corrupt-<stamp>` evidence copy, `--ack` once you have seen it, and let the next `vant audit` append rewrite a valid file (`recoverLedger()` refuses a salvageable tear by design; `force: true` is the override).
 - **Housekeeping recorded here because it carried no entry of its own:** #979 renumbered the round headings so each has its own number and reattached four orphan headings (CHANGELOG only, no behaviour change).
-- **Also named here because it merged without an entry:** #976 a restore no longer lands a roster cut at the gather cap (T1285-VANT-GST1).
+- **And the pass that recorded all of this:** #983 measured the five first-contact claims and filed the one doctor remedy that is wrong (`labs/reports/first-contact-truth-pass.md`).
+- **Identities that merged without an entry while this pass was open:** #984 the mcp help derives the busy-port clause from the one builder; #980 gate B asks the lease the question the lease answers. Named here so `release-coverage` grades the tree rather than the merge order (see `labs/reports/first-contact-truth-pass.md`, "the squash-merge identity").
 
 ### Round 466: a restored roster cut at the gather cap broke the first guest command (T1285-VANT-GST1) (#976)
 

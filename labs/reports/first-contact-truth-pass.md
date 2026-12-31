@@ -123,3 +123,21 @@ The doc matches the code line for line, including the absence of a reminder — 
 The resumed task (`vant audit tamper-status` answering `clean` / exit 0 on a torn ledger) was a genuine defect and is fixed in **#974**: the door reads the ledger before answering (the read is the detector), a repeated read of the same torn bytes no longer appends a journal row or a second evidence copy, the pin no longer pre-reads the ledger, and both docs rows now say what to do on exit 1.
 
 The five claims above needed no doc edit; the receipts are here so the next pass starts from measurement rather than from the brief.
+
+---
+
+## Process finding: `release-coverage` R7 and the squash-merge identity
+
+`scripts/release-coverage.js` grades the REAL tree (`v0.8.4..HEAD`) and requires every commit that carries a PR identity to be named in `CHANGELOG.md`. A squash merge appends `(#N)` to the subject *after* the changelog entry was written, so the merge commit is always unnamed at the moment it lands:
+
+```
+$ git reset --hard origin/axolotl && node scripts/release-coverage.js
+RELEASE COVERAGE: FAIL - 1 commit(s) in v0.8.4..HEAD carry an identity but no CHANGELOG entry:
+  a21aa5479 #983 - docs: measure the five first-contact claims and report the one that is wrong (#983)
+```
+
+Measured while landing this very pass: the tip went red for #974, #979, #976 and then #983, one per merge, and each red blocks `sweep (N)` for every other open PR.
+
+The gate's own message names the remedy — "name the identity in the round that describes it" — and the naming commit must itself carry **no** `(#N)` in its subject, or the regress never terminates. That is what the repair commit for #983 does (pushed straight to `axolotl`, docs only).
+
+For the owning lane: either exempt a squash merge whose entry exists under a different identity (the round already names the work), or have the release lane append the identity to the round it already wrote. Until then, expect one docs-only naming commit after every merge that adds a round.
