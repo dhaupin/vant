@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.8.6] - product links everywhere and typed relay edge errors
 
+### Round 438: two identities landed without an entry (#943, #948)
+
+Named here so the release covers what the tree already carries - both commits were merged on `axolotl` without a changelog block naming their identity, and `tests/release-coverage.test.js` R7 refused the tree until they were named.
+
+- **#943 - the tamper door.** `vant audit tamper-status [--json] [--ack] [--by NAME]` (exit 0 clean, 1 not clean, 2 usage) and the `vant_audit_tamper` MCP tool read the tamper journal that three doctor remedies name; `--ack` records the acknowledgement as its own chained journal row. Admin-class at the guest door and write-class, so a locked sandbox gates the ack. Pins: `tests/audit-tamper-status.test.js` (10).
+- **#948 - a brain at the models root is brain content.** Measured on the packed artifact: a root-level `models/identity.md` was invisible to the v3 importer and `vant start` seeded a starter brain over it. `lib/migrations.js brainPresence()` is the one measurement the import and `vant start`'s seed guard both read, the import claims root-level `.md` files onto the public side (existing-wins), and `vant start` says what it found and did not do.
+
 ### Round 437: the tamper door - the advice names a command that now runs
 
 - **`vant audit tamper-status [--json] [--ack] [--by NAME]`** (`bin/audit.js`). Three remedies in `lib/doctor-security.js` tell the operator to run it when the trail is suspect, torn or tampered, and nothing implemented it: `lib/audit.js` has kept the journal (`.audit-tamper.json`) with `tamperStatus()` / `acknowledgeTamper()` since round 54, and no bin and no MCP tool called either one, so the advice dead-ended in the one scenario it exists for. Exit codes are the verdict: 0 clean, 1 the trail is not clean (a tear, or a journal that cannot be read), 2 usage. `--ack` records the acknowledgement as its own chained journal row, so the tear stays counted and "someone looked" is evidence too.
@@ -66,7 +73,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `labs/capability-matrix.md` no longer carries `file:line`. The row identity is the file plus the trimmed site text, which is what the check resolved against anyway, so an unrelated insertion above a site no longer restamps the census while a renamed, changed or dropped site still fails. `tests/capability-matrix.test.js` resolves by that text and pins that the row format carries no line number to drift.
 - The struct feeds were never per-pull-request: `struct:check` grades each `.sha256` pin and the byte identity between flavors, it does not re-measure the dist. The page says so, so the next agent does not restamp them for nothing.
 - `docs/operations/generated-feeds.md` is the survey: every feed, what regenerates it, what makes it stale, and the posture chosen for it and why. `tests/generated-feeds-treadmill.test.js` pins the property - add a suite, add a changelog bullet, insert a line above a capability site, and every gate still passes - with controls proving each check still bites when something real moves.
-### Round 437: a capability the operator declared was a claim, not a gate (vant#902 follow-up)
+### Round 439: a capability the operator declared was a claim, not a gate (vant#902 follow-up)
 
 - Measured in an install whose brain config held `orgchart.operatorCapabilities = {canRead:true, canWrite:false}`: `vant sandbox status` printed `canWrite: denied`, `vant org status` printed `canWrite: false`, and `vant succession log me x` exited 0 and wrote `_succession.json` and `.ledger.json`. The posture was reported and the write went through.
 - Cause: the shape of the grant, not the sandbox. Boot hydrates the persisted capabilities **widen-only** (a grant can never narrow a host's authority), so a declared `false` never reaches the sandbox; the capability gate then saw an untouched stub and took the standalone "allow with one advisory" branch that exists so a fresh install works.
