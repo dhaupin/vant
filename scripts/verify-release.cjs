@@ -620,8 +620,8 @@ function _parseDockerWorkflow(src) {
     let inTags = false
     let tagIndent = 0
     for (const line of lines) {
-      if (/^  push:\s*$/.test(line)) { inPush = true; inTags = false; continue }
-      if (inPush && /^  \S/.test(line)) { inPush = false; inTags = false }
+      if (/^ {2}push:\s*$/.test(line)) { inPush = true; inTags = false; continue }
+      if (inPush && /^ {2}\S/.test(line)) { inPush = false; inTags = false }
       if (inPush && /^\s+tags:\s*$/.test(line)) { inTags = true; tagIndent = line.match(/^\s*/)[0].length; continue }
       if (!inTags) continue
       const ind = line.match(/^\s*/)[0].length
