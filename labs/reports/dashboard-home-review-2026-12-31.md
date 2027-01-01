@@ -29,7 +29,17 @@ Measured on those ports: `GET /health` -> 200; `GET /` on 3456 -> **404**; `GET 
   `[MCP] Mode B serve requested ("web/dashboard") but its dist/index.html is missing`.
 - The shipped `docs/` never mentions the dashboard at all (`grep -rl -i dashboard docs` -> nothing), so "follow the shipped docs" gives no command and no port.
 
-Net: **the dashboard cannot be opened from the package.** A newcomer needs a checkout, `npm i` and `npm run build` inside `web/dashboard`, then `VANT_MCP_SERVE_WEB=web/dashboard` against `vant headless`.
+Net: **the dashboard is not runnable as shipped, but it does work from an npm install** once built. Measured, from `/workspace/exp/app`:
+
+```
+cd node_modules/vant-os/web/dashboard && npm ci && npm run build   # the package keeps a lockfile, so npm ci
+cd ../../..                                                        # back to the project
+VANT_MCP_SERVE_WEB=node_modules/vant-os/web/dashboard vant headless
+[MCP] Mode B: serving node_modules/vant-os/web/dashboard/dist at / 
+curl -s http://127.0.0.1:3457/  -> 200, <title>Bolete - the Vant dashboard</title>
+```
+
+Two traps on the way: the value resolves from the current directory (a bare `web/dashboard` only exists in a checkout), and the served app answers on the **MCP** port 3457, not the API port 3456.
 
 ## Signed out / token
 
@@ -48,15 +58,15 @@ There is no UI, so there are no empty states to read. The nearest thing a newcom
 
 | # | Class | Finding | Where |
 |---|---|---|---|
-| 1 | **wrong claim** | "A React dashboard … ships under `web/dashboard`" - the package ships sources only, and `VANT_MCP_SERVE_WEB` then refuses for a missing `dist/index.html` | `README.md:176` |
+| 1 | **wrong claim** (fixed) | "A React dashboard … ships under `web/dashboard`" - the package ships sources only, and `VANT_MCP_SERVE_WEB` then refuses for a missing `dist/index.html`; the README now names `npm ci && npm run build`, the `node_modules/vant-os/web/dashboard` value and port 3457 | `README.md:176` |
 | 2 | **wrong claim** | "The other shipped frontends are `web/home` … and `web/relay`" - `web/home` is not in `package.json` `files` | `README.md:178` |
 | 3 | dead end | No shipped doc names a dashboard command or port; the only instruction is the README's, which lands on finding 1 | `docs/**` (absent) |
 | 4 | dead end | `VANT_MCP_SERVE_WEB` documented as "frontend dir whose dist/ the MCP serves", but the package never contains a `dist/` | `config.example.ini:227` |
 | 5 | dead end | `vant docs build` in a package install updates 0 files and still says `Done.` | `bin/docs-build.js` (cwd-relative) |
-| 6 | unclear | `GET /` on 3456 and 3457 is a bare 404; nothing says "there is no web UI at these ports" | `lib/server.js`, `lib/mcp.js` |
+| 6 | unclear (documented) | `GET /` on 3456 and 3457 is a bare 404; the README now says so and points at the dashboard | `lib/server.js`, `lib/mcp.js` |
 | 7 | unclear | A fresh pod is `[auth] OPEN` and `/tools` answers 200 unauthenticated; the README calls the door the API without saying it is unprotected by default | `README.md:110` |
 | 8 | nice-to-have | `vant docs serve` needs docsify, which is not shipped and not mentioned in the quick start | `bin/docs.js` |
 
 ## Changed in this pass
 
-Only the two false claims: `README.md:176` and `README.md:178` now say the package ships the frontend **sources**, name the build step, and drop `web/home` from the shipped list. No feature work, no redesign, no version change.
+The two false claims (`README.md:176`, `README.md:178`): the package ships the frontend **sources**, the exact working commands are named (`npm ci && npm run build` in `node_modules/vant-os/web/dashboard`, `VANT_MCP_SERVE_WEB=node_modules/vant-os/web/dashboard`, port 3457), and `web/home` is out of the shipped list. Finding 6 also got its one line under the headless section. No feature work, no redesign, no version change.
