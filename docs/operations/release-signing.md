@@ -45,7 +45,7 @@ A consequence: **key rotation for a release is credential rotation plus a settin
 |------------|----------------|--------------|--------------------|---------------|
 | npm account password and second factor | the owner's password manager and authenticator | repository owner | claiming the package name, changing package settings | minutes; no consumer action |
 | npm **trusted publisher** row (`dhaupin/vant`, `release.yml`) | npmjs.com, package `vant-os`, Settings, Trusted Publishing | repository owner | every automated `npm publish` through OIDC | minutes; required after a workflow rename or a repository move |
-| GitHub repository admin and tag push rights | GitHub organisation and branch rules | owner and the collaborators the owner adds | the only publish path (a tag push) | minutes |
+| GitHub repository admin and tag push rights | GitHub organisation and branch rules | owner and the collaborators the owner adds | the release lane trigger (a tag push); the 0.8.6 npm package is hand-published | minutes |
 | `GITHUB_TOKEN` | minted per workflow run by Actions | nobody; it dies with the job | creating the release object, uploading the asset (`contents: write`) | none; it is per-run |
 | GitHub OIDC `id-token` | minted per job run by Actions | nobody; it expires with the run | the provenance mint at npm | none; it is per-run |
 | `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` | repository secrets | owner | pushing the image tags in `docker.yml` | minutes; re-run the image build |
