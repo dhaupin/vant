@@ -91,6 +91,8 @@ The MCP door does not refuse a non-loopback bind: it serves plaintext and relaxe
 
 Set `VANT_MCP_SERVE_WEB` (or `mcp.serveWeb`) to a frontend directory with a built `dist/index.html` to serve that build at `/` from the MCP door. A relative path resolves from the process working directory. The browser can then call `/mcp/*` on the same origin without a proxy hop. Static `GET` and `HEAD` requests run after the door's Host guard and rate limiter. Client routes fall back to `index.html`, while dot-led paths and paths outside `dist/` are refused. If `dist/index.html` is missing, serving stays off and the door logs a warning.
 
+For a local npm install of `vant-os`, build the shipped dashboard with `npm ci && npm run build` in `node_modules/vant-os/web/dashboard`, then start from the project root with `VANT_MCP_SERVE_WEB=node_modules/vant-os/web/dashboard npx vant headless`. The package ships sources only, so the build step is required; a relative `web/dashboard` path works only in a checkout.
+
 ### TLS
 
 The MCP door has no built-in TLS listener. For remote access, bind it to loopback and put a TLS reverse proxy in front of it. The REST sidecar (`vant server`) supports native TLS with `--cert` and `--key` (or `VANT_SERVER_CERT` and `VANT_SERVER_KEY`).

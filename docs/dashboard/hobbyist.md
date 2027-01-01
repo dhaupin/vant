@@ -37,7 +37,7 @@ The health answer should report `ok`. If you set `VANT_MCP_REQUIRE_KEY=true`, `P
 
 ## Step 2: open the dashboard
 
-Use the hosted dashboard ([Brain Dashboard](https://brain.creadev.org)) if it is available to you, or run the dashboard locally for development:
+Use the hosted dashboard ([Brain Dashboard](https://brain.creadev.org)) if it is available to you, or run the dashboard locally. From a repository checkout, run these commands inside `web/dashboard`:
 
 ```bash
 cd web/dashboard
@@ -45,7 +45,27 @@ npm ci
 npm run dev
 ```
 
-`npm ci` installs the exact pins from `package.json` and `package-lock.json`. Do not use `npm install` for this app. Vite prints the local address, usually `http://localhost:5173`. For an npm-installed package, run the same commands in `node_modules/vant-os/web/dashboard`.
+For a local npm install, run the same commands from the project that installed the package, in `node_modules/vant-os/web/dashboard`:
+
+```bash
+cd node_modules/vant-os/web/dashboard
+npm ci
+npm run dev
+```
+
+`npm ci` installs the exact pins from `package.json` and `package-lock.json`. Do not use `npm install` for this app. Vite prints the local address, usually `http://localhost:5173`.
+
+To build the dashboard and serve it from the pod door instead, stop the standalone `vant mcp` from Step 1 and run these commands from the project that installed the package:
+
+```bash
+cd node_modules/vant-os/web/dashboard
+npm ci
+npm run build
+cd ../../../..
+VANT_MCP_SERVE_WEB=node_modules/vant-os/web/dashboard npx vant headless
+```
+
+Open `http://localhost:3457/`. The built dashboard and the door share an origin, so that page needs no `VANT_MCP_CORS_ORIGINS` entry. The package ships sources only, never a prebuilt `dist/`. A global `npm install -g vant-os` has no project `node_modules/vant-os` path; use a source checkout at `web/dashboard` for the dashboard instead.
 
 The hosted dashboard is a Cloudflare Pages project with a server-side bridge. The local Vite server has no bridge by default, so direct pod calls and tab-only seats are the useful path for local development. The app shows honest offline states when the bridge is missing.
 

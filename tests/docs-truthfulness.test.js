@@ -206,6 +206,16 @@ async function main() {
         report('dashboard docs say a packed install can run the dashboard source',
             setupDoc.includes('A packed install has no built dashboard copy and no `vant` command for it, but it carries the `web/dashboard` source files, so from the project that installed it you can run `npm ci` and `npm run dev` in `node_modules/vant-os/web/dashboard` and open `http://localhost:5173/`.'),
             'packed-install dashboard paragraph drifted');
+        const dashboardInstallDocs = [
+            read('docs/getting-started/quick-start.md'),
+            setupDoc,
+            read('docs/dashboard/hobbyist.md'),
+            read('docs/runtime/mcp.md'),
+        ].join('\n');
+        report('dashboard install docs point VANT_MCP_SERVE_WEB at node_modules/vant-os/web/dashboard',
+            dashboardInstallDocs.includes('VANT_MCP_SERVE_WEB=node_modules/vant-os/web/dashboard') &&
+            !/VANT_MCP_SERVE_WEB\s*=\s*["']?(?:\.\/)?web\/dashboard/.test(dashboardInstallDocs),
+            'dashboard serve path drifted from node_modules/vant-os/web/dashboard');
         report('upgrade docs add vant init and pin no-seed start to the upgrade test',
             migrationDoc.includes('vant init                           # writes config.ini, .env, .gitignore and the operator grant') &&
             migrationDoc.includes('`vant init` writes `config.ini`, a `0600` `.env` with generated `VANT_TOKEN_SECRET`, `VANT_STORAGE_KEY` and `VANT_AUDIT_HEAD_SECRET` keys, `.gitignore` and the operator grant, leaves the existing plaintext encryption posture unchanged, and gives `vant doctor` the secret files it checks for.') &&
