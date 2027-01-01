@@ -40,62 +40,79 @@ Seven baseline rows, and the class each one belongs to:
 
 **So:** re-minting stops a new install from inheriting them. Rotating replaces them everywhere they are still trusted.
 
-## The scrub (once per source brain, before any mint)
+## The scrub (every brain the stone carries, before any mint)
 
-Run this in a **throwaway copy** of the tree, never in the live checkout. `$BRAIN` is the brain the stone is named for.
+Run this in a **throwaway copy** of the tree, never in the live checkout. A fresh clone has no `vant` command on `PATH` after `npm ci`: the package declares the bin (`package.json:28-30`), but npm does not link the root package into its own `node_modules/.bin`. Use `node bin/vant.js` below (or run `npm link` once).
+
+The shipped stones are multi-brain: the large stone carries 18 brains and the older stone 20 (table above). `vant horcrux restore <stone> <password>` takes the password as its second positional (`bin/horcrux.js:355-361`) and restores every brain in the payload (`lib/transform.js:3099`). It has no brain filter, and the same material is spread across brains: `relay.gateKey` is in `axolotl` and `pairing-ride-pilot`, seeds are in `p4`, and private keys are in `meshid-debug-h2` (`labs/shipped-secrets-baseline.json:20-75`). Scrubbing one `$BRAIN` is not enough; scrub every restored brain, in both `models/private` and `models/public`.
 
 ```bash
 # 1. A scratch tree, so the operator's models/ is never the thing being edited.
 git -C /workspace/project/vant worktree add --detach /workspace/remint-scratch origin/axolotl
 cd /workspace/remint-scratch && npm ci
 
-# 2. Land the brain you intend to ship, and nothing else.
-vant horcrux restore models/public/vant/boot/axolotl-p_axolotl-os-2026.svg axolotl-os-2026
+# 2. Land every brain in the stone. The second argument is the PASSWORD, not a brain name.
+node bin/vant.js horcrux restore models/public/vant/boot/axolotl-p_axolotl-os-2026.svg axolotl-os-2026
 
-# 3. Delete the three classes of material. Each line names what it removes.
-rm -f  models/private/$BRAIN/state/agent-keys.json        # agent private keys
-rm -f  models/private/$BRAIN/state/universe-manifests.json # universe seeds
-node -e 'const fs=require("fs"),p=process.argv[1];const j=JSON.parse(fs.readFileSync(p));delete j.universeSeed;if(j.relay){delete j.relay.gateKey;delete j.relay.channelKey;}fs.writeFileSync(p,JSON.stringify(j,null,2));' \
-       models/private/$BRAIN/config.json                   # gateKey / channelKey / universeSeed
+# 3. Delete the three classes of material from EVERY restored brain.
+for dir in models/private/* models/public/*; do
+  [ -d "$dir" ] || continue
+  rm -f  "$dir/state/agent-keys.json"         # agent private keys
+  rm -f  "$dir/state/universe-manifests.json" # universe seeds
+  if [ -f "$dir/config.json" ]; then
+    node -e 'const fs=require("fs"),p=process.argv[1];const j=JSON.parse(fs.readFileSync(p));delete j.universeSeed;if(j.relay){delete j.relay.gateKey;delete j.relay.channelKey;}fs.writeFileSync(p,JSON.stringify(j,null,2));' "$dir/config.json"
+  fi
+done
 ```
 
-The `config.json` edit is the one line that must not be a blind `rm`: `relay.channelKey` is the paired rider's binding key and goes with the gate key. Deleting the whole file is also correct if the brain carries no other config the owner wants to keep - inspect it first (`vant config get relay` in that brain).
+The `config.json` edit is not a blind `rm`: `relay.channelKey` is the paired rider's binding key and goes with the gate key. Deleting the whole file is also correct if the brain carries no other config the owner wants to keep - inspect it first (`node bin/vant.js config get relay` in that brain).
 
-If the brain must keep its history, `state/genesis.json` and `state/node-registry.json` stay: they carry PUBLIC keys and peer names, which is what the census expects to find in a healthy brain. Private material is the three lines above.
+If a brain must keep its history, `state/genesis.json` and `state/node-registry.json` stay: they carry PUBLIC keys and peer names, which is what the census expects to find in a healthy brain. Private material is the three lines above.
 
-## The mint (one stone, explicit scope)
+## The mint (same path, same brain list)
+
+Record the brain names in the stone before scrubbing; that comma list is the `--brains` value. `--brains "$BRAIN"` with one name mints a one-brain stone and drops the other 17 or 19 brains. To keep the `npm pack` file list unchanged, write the new stone over the exact existing path and keep the `-p_<password>.svg` filename matching the password. `create` refuses an existing stone unless `--force` is given; use `--force` only on that exact intended path.
 
 ```bash
-# 4. Mint with an EXPLICIT brain scope. In a multi-brain tree an unscoped mint
-#    is a refusal (#792), and `--brains all` is what produced the 20-brain stone.
-vant horcrux create models/public/vant/boot/axolotl-horcrux.svg '<new-password>' --brains "$BRAIN"
+# 4. Mint over the exact existing path. Replace <password> and <brain-list>.
+#    Use the other shipped path for the older stone.
+node bin/vant.js horcrux create models/public/vant/boot/axolotl-p_axolotl-os-2026.svg '<password>' --brains '<comma-separated-original-brains>' --force
 ```
 
-Two choices in that line, both the owner's:
+Writing a new name (such as `axolotl-horcrux.svg`) adds a file to `npm pack` (measured 949 -> 950 on `344bb1d`) and leaves the old stone packed, so its census rows still reproduce. Removing the old stone first and adding a new one changes the packed path list and makes the old baseline rows `STALE`; count that as a path change, not an unchanged pack list.
 
-- **Constant-label name.** `<brain>-horcrux.svg` carries NO password in the filename (`lib/boot.js` discovers `*-horcrux.svg` beside `*-p_*.svg` since pass 246 / issue #201). That closes the `filename-password` rows without changing the boot contract. Keeping `-p_<pw>.svg` is a legitimate choice - it is how a fresh install boots with no operator input - but then the password is public metadata forever, and the row stays as an accepted risk.
-- **`refresh` instead of `create`** re-seals the discovered stone IN PLACE with the same path and password. Use it only after the scrub, or it re-seals the credentials you just removed.
+Three choices in that line, all the owner's:
+
+- **Filename carries the password (`-p_<pw>.svg`).** This is how a fresh install opens the boot stone with no operator input (`lib/transform.js:2402-2420`); the `filename-password` row stays as an accepted risk. Same path means same password, or the filename no longer decrypts the stone.
+- **Constant-label name (`<brain>-horcrux.svg`).** `lib/boot.js:557-565` discovers it, but a fresh install has no password to open it: automatic restore raises `VAF_REQUIRED_FIELD` from `lib/transform.js:2402-2420` unless `VANT_BRAIN_PASSWORD` is set. `verify` also needs `VANT_BRAIN_PASSWORD` (`bin/horcrux.js:944-949`), `refresh` discovers only `-p_*.svg` (`bin/horcrux.js:182-198`), and `scripts/shipped-secret-census.js` returns no rows for a `-horcrux.svg` stone because its regex captures no password (`scripts/shipped-secret-census.js:205-208`). A test stone with `relay.gateKey` under `-horcrux.svg` produced 0 census findings; a `-p_` copy found the key. Do not use this form until those cases are fixed.
+- **`refresh` instead of `create`** re-seals the discovered stone in place with the same path and password. It discovers only the first `-p_*.svg` in the active stack and takes no stone path, so with two boot stones it can re-seal the wrong one; add `--brains <list>` or use the explicit `create --force` line above. Use it only after the scrub, or it re-seals the credentials you just removed.
 
 ## The proof (per stone, all four must hold)
 
 ```bash
-# 5a. The stone verifies against its own recorded digest.
-vant horcrux verify models/public/vant/boot/<stone>.svg
+# 5a. The stone verifies against its own recorded digest. A -p_ boot stone
+#     resolves its password from the filename; a constant-label stone needs the env.
+VANT_BRAIN_PASSWORD='<password>' node bin/vant.js horcrux verify models/public/vant/boot/<stone>.svg
 
 # 5b. The payload names the brains and files it carries, and nothing else.
-vant horcrux inspect models/public/vant/boot/<stone>.svg '<new-password>'
+VANT_BRAIN_PASSWORD='<password>' node bin/vant.js horcrux inspect models/public/vant/boot/<stone>.svg
 
 # 5c. The census no longer finds the rows. Run the gate the repo runs.
 node scripts/shipped-secret-census.js            # expect the stone's rows gone, exit 1 for STALE
 node scripts/shipped-secret-census.js --write    # record the new state AFTER the mint
 
-# 5d. The pins move with the baseline (S1 reads it by name).
+# 5d. S1 and S6b still assert the OLD rows exist. Update them with the baseline,
+#     then run the pins:
 node tests/shipped-secrets.test.js
 ```
 
-`5c` fails as `STALE` until `--write` runs: that is the gate doing its job - a baseline row that no longer reproduces is a blind spot, not a pass. The `--write` is the last step, after the stones are final.
+`5c` fails as `STALE` only after the old stone path is replaced or removed. If a new name was added and the old stone is still packed, the old rows still reproduce and the census reports 7 known findings with exit 0, not `STALE`. The `--write` is the last step, after the stones are final.
 
-The seal-time guard (`lib/stone-secrets.js`, called before the encrypt in `lib/transform.js`) refuses a payload that still holds a credential, so a mint that skipped the scrub fails at `5a`'s step with a typed refusal instead of shipping. **Do not pass `--allow-secrets`** to get past it: that flag exists for the private backup lanes (`lib/backup.js`, `lib/export-bundle.js`, `bin/snapshot.js`), and using it here re-opens exactly the finding this runbook closes.
+Large files are not clipped: a file over 100,000 characters is gathered as ordered chunks (`lib/transform.js:849-870`) and `_reassembleChunkedFiles` (`lib/transform.js:618`) proves the length and sha256 before restore writes it. Measured on `344bb1d` with a scratch brain and a valid 100,001-byte JSON record: the stone held 3 chunks and restore wrote the file back byte-for-byte (same sha256, valid JSON). The old stones' cut 100,000-byte JSON records are a different case: `lib/transform.js` skips those instead of writing a cut body.
+
+The pins in `tests/shipped-secrets.test.js` do not move by themselves: S1 reads the baseline by name and requires the old gate-key and private-key rows (`tests/shipped-secrets.test.js:68-71`), and S6b requires the decoded stone to carry `stone-gatekey` (`tests/shipped-secrets.test.js:185-187`). Update both with the new baseline before `5d` can pass. Update this page's "today" tables and `models/public/vant/boot/README.md` after the re-mint as well.
+
+The seal-time guard (`lib/transform.js:1802-1803` calls `_sealGuard` before encrypt) refuses a payload that still holds a credential during the mint (step 4), so a mint that skipped the scrub fails there with a typed refusal instead of reaching step 5. **Do not pass `--allow-secrets`** to get past it: that flag exists for the private backup lanes (`lib/backup.js`, `lib/export-bundle.js`, `bin/snapshot.js`), and using it here re-opens exactly the finding this runbook closes.
 
 ## What the exposed key actually lets a stranger do
 
