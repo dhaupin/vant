@@ -61,7 +61,7 @@ vant load              # Load active brain files from models/private/<brain>
 
 `vant start` seeds the starter brain on a fresh install: `identity.md`, `start.md`, `goals.md`, and `lessons.md`.
 
-To open the dashboard, there is no CLI command: in a repository checkout run `cd web/dashboard && npm ci && npm run dev` (for a packed install, run it in `node_modules/vant-os/web/dashboard`), then open `http://localhost:5173/`. A packed install does not include a built dashboard. See [Setup](/vant/getting-started/setup#run-the-dashboard-from-a-checkout) for details.
+To open the dashboard, there is no CLI command. In a repository checkout, run `cd web/dashboard && npm ci && npm run dev` and open `http://localhost:5173/`. In a packed install, run `cd node_modules/vant-os/web/dashboard && npm ci && npm run dev` from the project that installed it and open the same address. The package ships sources only, never a built `dist/`; to build and serve the dashboard from the pod door instead, run `npm ci && npm run build` in `node_modules/vant-os/web/dashboard`, then run `VANT_MCP_SERVE_WEB=node_modules/vant-os/web/dashboard npx vant headless` from the project root and open `http://localhost:3457/`. A global `npm install -g vant-os` has no project `node_modules/vant-os` path; use a source checkout at `web/dashboard` for the dashboard instead. See [Setup](/vant/getting-started/setup#run-the-dashboard-locally) for details.
 
 ## 4. Prove it works
 

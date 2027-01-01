@@ -36,7 +36,7 @@ Open the dashboard and follow its `/onboarding` page to connect a pod:
 
 The onboarding, Terms, Privacy, Status, and the 404 and error pages work signed out too. If another device shows a pairing code, redeem it on `/pairing`. `/status` checks the site connection, pod health, and pod actions. The [Dashboard guide](/vant/dashboard/) covers the account menu, seats, live board filters, tours, saved views, and audit exports; the [connect](/vant/dashboard/runbook-connect) and [auth](/vant/dashboard/runbook-auth) runbooks cover the errors.
 
-### Run the dashboard from a checkout
+### Run the dashboard locally
 
 The dashboard is not a Vant CLI command: `dashboard` and `web` are unknown `vant` verbs, and `vant server` is the HTTP API server: its `/` answers a JSON 404 (`{"error":"Not Found"}`), not the dashboard.
 
@@ -51,6 +51,18 @@ npm run dev
 Vite serves the dashboard at `http://localhost:5173/`.
 
 A packed install has no built dashboard copy and no `vant` command for it, but it carries the `web/dashboard` source files, so from the project that installed it you can run `npm ci` and `npm run dev` in `node_modules/vant-os/web/dashboard` and open `http://localhost:5173/`.
+
+To build the dashboard and serve it from the pod door instead of Vite, from the project that installed the package run these commands:
+
+```bash
+cd node_modules/vant-os/web/dashboard
+npm ci
+npm run build
+cd ../../../..
+VANT_MCP_SERVE_WEB=node_modules/vant-os/web/dashboard npx vant headless
+```
+
+Open `http://localhost:3457/`; the dashboard and the door share an origin, so no `VANT_MCP_CORS_ORIGINS` entry is needed for that page. `npm ci` installs the exact pins from `package-lock.json`; do not use `npm install` in that folder. A global `npm install -g vant-os` has no project `node_modules/vant-os` path; use a source checkout at `web/dashboard` for the dashboard instead.
 
 ## Upgrading an old (single-brain) install
 
