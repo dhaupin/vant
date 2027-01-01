@@ -1,56 +1,134 @@
 # Release preflight checklist
 
-Run this after the promotion PR merges and `main` is fast-forwarded, before the hand publish and the tag. It is read-only: it promotes nothing, publishes nothing, tags nothing and edits no sheet. Replace `<version>` with the version in `package.json`.
+Run the candidate checks on a clean clone of the commit to cut, before promotion. Run the final promotion and sheet gate after the promotion PR merges and `main` is fast-forwarded, before the hand publish and the tag. This checklist is read-only: it promotes nothing, publishes nothing, tags nothing and edits no sheet.
+
+Replace `<version>` with the version in `package.json` and `<sha>` with the commit to cut: the current tip before promotion, or the promoted `main` commit after promotion.
 
 Reading catches drift; execution catches hooks. Run every step: a sheet can agree with `main` while `prepublishOnly` fails on a clean machine.
 
-Set the shell variables once, then run the steps in order. If a command cannot start, stop; a later step cannot repair a missing tree or tool.
+Set shell variables once, then run the steps in order. If a command cannot start, stop; a later step cannot repair a missing tree or tool.
 
-## 1. Clone the promoted commit
+## 1. Clone the commit to cut
 
 ```bash
 V=<version>
-TAG=v$V
+CUT_SHA=<sha>
 WORK=$(mktemp -d)
 git clone https://github.com/dhaupin/vant.git "$WORK/vant"
 cd "$WORK/vant"
-git fetch origin main staging axolotl --tags
-MAIN_SHA=$(git rev-parse origin/main)
-git switch --detach "$MAIN_SHA"
+git fetch origin main staging axolotl --tags &&
+git switch --detach "$CUT_SHA" &&
+CUT_SHA=$(git rev-parse --verify 'HEAD^{commit}') &&
+echo "PASS: HEAD == $CUT_SHA" &&
 npm ci
 ```
 
-Red: clone, fetch, switch or `npm ci` fails. The tree, network or lockfile is not ready; do not measure a different checkout.
+Red: clone, fetch, switch, `CUT_SHA` resolution or `npm ci` fails. The commit may not exist, or the network or lockfile is not ready; do not measure a different checkout.
 
-## 2. Compare promotion and `release.yml` with reality
+## 2. Compare the manual-first path in `release.yml` with reality
 
 ```bash
-if [ "$(git rev-parse origin/staging)" = "$MAIN_SHA" ]; then
-  echo "PASS: staging == main"
-else
-  echo "RED: staging != main"
-fi
-if git merge-base --is-ancestor origin/axolotl "$MAIN_SHA"; then
-  echo "PASS: axolotl is in main"
-else
-  echo "RED: axolotl is not in main"
-fi
 V=$(node -p "require('./package.json').version")
 MANUAL=$(sed -n "s/^  MANUAL_FIRST_VERSION: '\([^']*\)'/\1/p" .github/workflows/release.yml)
-[ -n "$MANUAL" ] && echo "MANUAL_FIRST_VERSION=$MANUAL" || echo "RED: MANUAL_FIRST_VERSION unreadable"
-if [ "$V" = "$MANUAL" ]; then
+grep -nE 'MANUAL_FIRST_VERSION|already-served|allow-missing-npm-attestation' .github/workflows/release.yml
+if [ -z "$MANUAL" ]; then
+  echo "RED: MANUAL_FIRST_VERSION unreadable" >&2
+  false
+elif [ "$V" = "$MANUAL" ]; then
   echo "PATH: hand publish $V before the tag; release.yml skips its npm push"
 else
   echo "PATH: lane publish $V; trusted publisher and npm-release approval required"
 fi
-grep -nE 'MANUAL_FIRST_VERSION|already-served|allow-missing-npm-attestation' .github/workflows/release.yml
 ```
 
-Red: `staging` is not `main`, or `axolotl` is not in `main`: finish promotion before continuing. `MANUAL_FIRST_VERSION` missing means the workflow changed shape; stop and read it. A hand-publish path with a tag-first plan, or a lane-publish path without its trusted publisher, is red. `release.yml` does not enforce branch ancestry: the git checks above are the promotion gate.
+Red: `MANUAL_FIRST_VERSION` is unreadable (exit 1), or the plan does not match the printed path: hand-publish requires the hand publish before the tag, and lane-publish requires the trusted publisher and `npm-release` approval. `release.yml` does not enforce branch ancestry; Step 8 is the promotion gate.
 
-## 3. Compare both sheets with `main`
+## 3. Check release coverage
 
 ```bash
+npm run lint:release-coverage
+```
+
+Red: exit 1 means an identified commit touching a packaged tree has no `CHANGELOG.md` entry, or the frozen baseline is stale. Add or fix the entry; do not ship. Exit 2 means the range or tag cannot be resolved; fix the clone or tags, because this is not a pass.
+
+## 4. Census the shipped secret surface
+
+```bash
+npm run lint:shipped-secrets
+```
+
+Red: exit 1 means a new credential or finding appears in the packed file list, or a baseline row or exemption no longer reproduces. Rotate or re-mint the affected shipped stone before freeze, or record the owner's explicit decision in the baseline. Exit 2 means the scan could not measure; treat it as red.
+
+## 5. Rehearse the release path from a clean clone
+
+```bash
+bash scripts/release-rehearsal.sh --head "$CUT_SHA"
+```
+
+Red: exit 1 names the first failing step; exit 2 means a missing tool, bad option or a work directory inside the checkout. The packed release path is not green at this commit. Fix the failing step, or re-measure and paste both sheets before continuing.
+
+## 6. Run `npm publish --dry-run` on a clean checkout
+
+This uses a second clone at `$CUT_SHA` so `prepublishOnly` runs with no state from earlier steps. Do not add `--ignore-scripts`.
+
+```bash
+PUB=$(mktemp -d)
+git clone https://github.com/dhaupin/vant.git "$PUB/vant"
+git -C "$PUB/vant" switch --detach "$CUT_SHA"
+( cd "$PUB/vant" && npm ci && npm publish --dry-run --access public )
+```
+
+Red: any `prepublishOnly` (`check:battery`) failure aborts the dry run; publishing would fail the same way. A wrong name, version or `total files` count in the printed Tarball Details is red. `--dry-run` publishes nothing; Step 5 measures the exact bytes and digest.
+
+## 7. Guard the packed file list
+
+```bash
+npm pack --dry-run --json > "$WORK/pack.json"
+node - "$WORK/pack.json" "$V" "release/v${V}-owner-steps.md" <<'NODE'
+const fs = require('fs');
+const [packFile, wantVersion, ownerFile] = process.argv.slice(2);
+const raw = JSON.parse(fs.readFileSync(packFile, 'utf8'));
+const r = Array.isArray(raw) ? raw[0] : Object.values(raw)[0];
+const labs = r.files.filter((f) => f.path.startsWith('labs/'));
+if (labs.length) { console.error('PACKED: RED, labs/ entries: ' + labs.length); process.exit(1); }
+const sheet = fs.readFileSync(ownerFile, 'utf8');
+const m = sheet.match(/\*\*([\d,]+) entries\*\*/);
+const sheetEntries = m ? Number(m[1].replace(/,/g, '')) : NaN;
+if (r.version !== wantVersion) { console.error(`PACKED: RED, version ${r.version} != ${wantVersion}`); process.exit(1); }
+if (r.entryCount !== sheetEntries) { console.error(`PACKED: RED, entries ${r.entryCount} != sheet ${sheetEntries}`); process.exit(1); }
+console.log(`PACKED: ${r.entryCount} entries, labs/ absent, version ${r.version}`);
+NODE
+```
+
+Red: `labs/` entries appear in the pack list, `version` differs from `$V`, or entries differ from the owner sheet's pack statement; the command exits 1. Step 5 checks the exact packed and unpacked bytes and the SHA-256 digest.
+
+## 8. After promotion: confirm `main` and compare both sheets
+
+```bash
+bad=0
+if ! git fetch origin main staging axolotl --tags; then
+  echo "RED: fetch failed" >&2
+  bad=1
+fi
+MAIN_SHA=$(git rev-parse origin/main)
+if [ "$(git rev-parse origin/staging)" = "$MAIN_SHA" ]; then
+  echo "PASS: staging == main"
+else
+  echo "RED: staging != main" >&2
+  bad=1
+fi
+if git merge-base --is-ancestor origin/axolotl "$MAIN_SHA"; then
+  echo "PASS: axolotl is in main"
+else
+  echo "RED: axolotl is not in main" >&2
+  bad=1
+fi
+if git diff --quiet "$CUT_SHA" "$MAIN_SHA"; then
+  echo "PASS: main tree == CUT_SHA tree"
+else
+  echo "RED: main tree differs from CUT_SHA; re-run Steps 3-7 on main" >&2
+  bad=1
+fi
 node - "$MAIN_SHA" "release/v${V}-owner-steps.md" "release/v${V}-rc-package-docker.md" "v${V}" <<'NODE'
 const fs = require('fs');
 const [main, ownerFile, rcFile, tag] = process.argv.slice(2);
@@ -80,61 +158,11 @@ if (bad.length) {
 }
 console.log(`SHEET/MAIN: PASS (both sheets name main commit ${main.slice(0, 8)})`);
 NODE
+sheet_rc=$?
+[ "$bad" -eq 0 ] && [ "$sheet_rc" -eq 0 ]
 ```
 
-Red: a sheet is missing, its measured head or tag target does not match `$MAIN_SHA`, or it tells the reader to tag `axolotl`. Fix both sheets to the promoted commit and re-run; the rehearsal's `sheets` step separately checks their numbers against the tarball.
-
-## 4. Check release coverage
-
-```bash
-npm run lint:release-coverage
-```
-
-Red: exit 1 means an identified commit touching a packaged tree has no `CHANGELOG.md` entry, or the frozen baseline is stale. Add or fix the entry; do not ship. Exit 2 means the range or tag cannot be resolved; fix the clone or tags, because this is not a pass.
-
-## 5. Census the shipped secret surface
-
-```bash
-npm run lint:shipped-secrets
-```
-
-Red: exit 1 means a new credential or finding appears in the packed file list, or a baseline row or exemption no longer reproduces. Rotate or re-mint the affected shipped stone before freeze, or record the owner's explicit decision in the baseline. Exit 2 means the scan could not measure; treat it as red.
-
-## 6. Rehearse the release path from a clean clone
-
-```bash
-bash scripts/release-rehearsal.sh --head "$MAIN_SHA"
-```
-
-Red: exit 1 names the first failing step; exit 2 means a missing tool, bad option or a work directory inside the checkout. The packed release path is not green at this commit. Fix the failing step, or re-measure and paste both sheets before continuing.
-
-## 7. Run `npm publish --dry-run` on a clean checkout
-
-This uses a second clone at `$MAIN_SHA` so `prepublishOnly` runs with no state from earlier steps. Do not add `--ignore-scripts`.
-
-```bash
-PUB=$(mktemp -d)
-git clone https://github.com/dhaupin/vant.git "$PUB/vant"
-git -C "$PUB/vant" switch --detach "$MAIN_SHA"
-( cd "$PUB/vant" && npm ci && npm publish --dry-run --access public )
-```
-
-Red: any `prepublishOnly` (`check:battery`) failure aborts the dry run; publishing would fail the same way. A wrong version or pack number in the output is red. `--dry-run` publishes nothing.
-
-## 8. Guard the packed file list
-
-```bash
-npm pack --dry-run --json > "$WORK/pack.json"
-node -e '
-const raw = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
-const r = Array.isArray(raw) ? raw[0] : Object.values(raw)[0];
-const labs = r.files.filter((f) => f.path.startsWith("labs/"));
-if (labs.length) { console.error("PACKED: RED, labs/ entries: " + labs.length); process.exit(1); }
-console.log(`PACKED: ${r.entryCount} entries, labs/ absent, version ${r.version}`);
-' "$WORK/pack.json"
-```
-
-Red: `labs/` entries appear in the package, or the entry count or version disagrees with the pack statement. Fix `package.json` `files` before freeze; `labs/` work must not change the release artifact.
+Red: `staging` is not `main`, `axolotl` is not in `main`, the `main` tree differs from `CUT_SHA`, or either sheet names a head other than `main`. Promotion is unfinished, the measured tree changed, or the sheets are stale; finish promotion and fix both sheets before the tag. The workflow does not enforce this gate; this step does.
 
 ## Before freeze: state all six
 
