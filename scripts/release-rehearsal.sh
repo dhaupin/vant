@@ -28,10 +28,10 @@ TREE="$SCRIPT_TREE"
 # are the numbers a release is graded against; a change here is a decision, and
 # the failure message names the delta so the decision is visible.
 EXPECT_CHECKS=17
-# 4 since `93aabfc1` (T1281-VANT-VYW3K) opened the shipped-stone credentials row;
-# 3 was the count before that lane. A stated gap is a measurement, so a new one
-# moves this number deliberately rather than being absorbed by a loose match.
-EXPECT_GAPS=4
+# 3 since the boot stones left the package (#1020): the shipped-stone
+# credentials row left known-gaps.md with them. A stated gap is a measurement,
+# so a count change is deliberate and named.
+EXPECT_GAPS=3
 EXPECT_WARN_AFTER_INIT="audit-anchor auth-door brain-history memory-strict"
 # A stranger's first run on the artifact: the only warnings a newcomer's own
 # install may print, and the brain count the code predicts after boot.

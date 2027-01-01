@@ -21,6 +21,9 @@ const stego = require('../lib/stego');
 const HELP = `
 Vant Brain Unlock - Unlock brain from SVG horcrux
 
+A fresh install ships no boot stone. Create one with "vant horcrux create",
+or fetch one, then pass its path to this command.
+
 Usage:
   vant brain-unlock [svg-file]         Unlock a horcrux (prompts for password if needed)
   vant brain-unlock --status | -s      Check lock status
@@ -35,7 +38,7 @@ Uses lib/secret for password management:
 // (pass 74, multibrain census) Default horcrux location resolves through
 // the ACTIVE brain's public tree + the boot-dir scan, not a hardcoded
 // models/public/vant path that breaks if the default brain is renamed.
-// Falls back to the flat legacy path for pre-multibrain installs.
+// Falls back to the default boot directory when the public tree does not resolve.
 function _defaultHorcrux() {
     try {
         const brain = require('../lib/brain');
@@ -49,7 +52,7 @@ function _defaultHorcrux() {
         }
         if (fs.existsSync(publicRoot)) return path.join(publicRoot, 'boot');
     } catch (e) { /* fall through to legacy default */ }
-    return 'models/public/vant/boot/axolotl-p_axolotl2026.svg';
+    return path.join('models', 'public', 'vant', 'boot');
 }
 
 const args = process.argv.slice(2);

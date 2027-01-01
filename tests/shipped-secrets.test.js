@@ -199,9 +199,12 @@ async function main() {
         /horcrux create .*--brains/.test(runbook) &&
         /shipped-secret-census\.js --write/.test(runbook) &&
         /[Dd]o not pass `--allow-secrets`/.test(runbook));
-    ok('R4 it states which first-run path restores and which seeds',
+    ok('R4 it states what a fresh install has and how to get a stone',
         /vant start/.test(runbook) && /vant headless/.test(runbook) &&
-        /seeds a starter brain/.test(runbook) && /restores the shipped stone/.test(runbook));
+        /seeds a starter brain/.test(runbook) &&
+        /ships no boot stone/.test(runbook) &&
+        /vant horcrux create/.test(runbook) &&
+        !/restores the shipped stone/.test(runbook));
     // Every `file.ext:LINE` citation must land on a real, non-blank line - a
     // doc that cites the wrong line is the class the threat-model pin exists for.
     const cites = [...runbook.matchAll(/`?((?:lib|bin|scripts|web)\/[A-Za-z0-9_./-]+\.(?:js|ts|cjs|mjs)):(\d+)(?:-(\d+))?`?/g)];

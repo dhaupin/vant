@@ -61,10 +61,11 @@ Multibrain-aware: if no path is given, scans the brain stack
 (from models/state.json) and uses the first <agent>-p_*.svg
 found in models/public/<brain>/boot/.
 
+A fresh install ships no boot stone. Create your own with 'create',
+or restore a stone you fetched by passing its path to 'restore'.
 Filename convention (per models/public/vant/boot/README.md):
   <agent>-p_<password>.svg  → the literal text after p_ is the
-                              decryption key. So
-  axolotl-p_axolotl2026.svg  → password is 'axolotl2026'.
+                              decryption key.
 
 Usage:
   vant horcrux inspect [path] [password] Preview horcrux contents
@@ -130,10 +131,9 @@ Password resolution:
   drift/verify:    boot-convention p_<password> filename, or VANT_BRAIN_PASSWORD
 
 Examples:
-  vant horcrux inspect
-  vant horcrux inspect models/public/vant/boot/axolotl-p_axolotl2026.svg
-  vant horcrux restore models/public/vant/boot/axolotl-p_axolotl2026.svg
-  vant horcrux create models/public/vant/boot/axolotl-p_axolotl2026.svg axolotl2026
+  vant horcrux create models/public/vant/boot/vant-horcrux.svg
+  vant horcrux inspect models/public/vant/boot/vant-horcrux.svg
+  vant horcrux restore models/public/vant/boot/vant-horcrux.svg
   vant horcrux refresh
 `);
     process.exit(0);

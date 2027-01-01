@@ -67,7 +67,7 @@ Live state lives OUTSIDE the brain, in the repo. The brain is who you are; the r
 4. **labs/MEM.md** - cross-session memory for agent work.
 5. **Change history:** git log the axolotl branch. Passes are numbered and monotonic; `agent-axolotl:` prefix commits are the trail.
 
-The pass ledger rule: passes and pins only, no "day N". On sleep: append lessons to the private brain, refresh the boot stone (`vant horcrux refresh`), and leave TASKS.md top block truthful for the next wake.
+The pass ledger rule: passes and pins only, no "day N". On sleep: append lessons to the private brain, leave TASKS.md top block truthful for the next wake, and refresh your boot stone if you keep one (`vant horcrux refresh`). A fresh install ships no boot stone; create one first with `vant horcrux create`.
 
 ---
 
