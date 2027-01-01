@@ -67,6 +67,9 @@ CI covers the frontends in its own jobs. Repeat the same checks locally against 
 
 ```bash
 npm ci
+npm ci --prefix web/home
+npm ci --prefix web/dashboard
+npm ci --prefix web/relay
 npm run check                 # syntax across lib/bin/tests
 npm test                      # build-test battery
 npm run lint && npm run lint:web
