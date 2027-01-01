@@ -5,6 +5,11 @@ All notable changes to Vant will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.8.6] - product links everywhere and typed relay edge errors
+### Round 482: a restore skips the record the gather cap cut, not the file name (T1286-VANT-CAP2) (#988)
+
+- **The guard is the record, not the name.** `#976` skipped a guest roster cut at 100000 bytes; the shipped large stone carries a second one (`pairing-ride-pilot/.audit.json`), so restoring it left `vant health` FAIL (`audit trail unreadable`), `vant doctor` `audit-chain [critical]` UNKNOWN, and every later audit write in that brain refusing. `restore()` now skips any entry whose content is exactly 100000 bytes and does not parse as JSON, one line per file naming the brain and path. Narrow on purpose: JSON only (cut markdown is readable prose and lands), exactly the cap, and only the artifact being restored, so a local file is never touched.
+- Pins: `tests/restore-cut-json-guard.test.js`, `tests/guest-ledger-truncated-cap.test.js`.
+
 ### Round 468: the cap cut a second file, and the restore left it behind (T1286-VANT-CAP2)
 
 - **The same cap, a second victim.** `#976` skipped a guest roster cut at 100000 bytes. The shipped large stone carries two files at that size: `vant/.guests.json` and `pairing-ride-pilot/.audit.json`. Restoring the second one left `vant health` FAIL (`audit trail unreadable`), `vant doctor` `? audit-chain [critical]` (`status=UNKNOWN`), `vant audit tamper-status` `recoverable: no`, and every later audit write in that brain refusing.
