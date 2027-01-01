@@ -28,10 +28,10 @@ TREE="$SCRIPT_TREE"
 # are the numbers a release is graded against; a change here is a decision, and
 # the failure message names the delta so the decision is visible.
 EXPECT_CHECKS=17
-# 4 since `93aabfc1` (T1281-VANT-VYW3K) opened the shipped-stone credentials row;
-# 3 was the count before that lane. A stated gap is a measurement, so a new one
-# moves this number deliberately rather than being absorbed by a loose match.
-EXPECT_GAPS=4
+# 3 since the boot stones left the package (#1020): the shipped-stone
+# credentials row left known-gaps.md with them. A stated gap is a measurement,
+# so a count change is deliberate and named.
+EXPECT_GAPS=3
 EXPECT_WARN_AFTER_INIT="audit-anchor auth-door brain-history memory-strict"
 # A stranger's first run on the artifact: the only warnings a newcomer's own
 # install may print, and the brain count the code predicts after boot.
@@ -78,10 +78,11 @@ Steps, in order:
   qc                   vant qc: 0 failed
   test-all             vant test-all exits 0
   dashboard            build web/dashboard from the tarball, serve it, GET / is the app
-  fresh-install        a newcomer's install of the artifact: boot refuses the shipped stone,
-                       the tree stays small, /health answers, onboard refuses an empty brain
-  fresh-install-restore  the deliberate restore of the shipped stone (slow: minutes on a loaded
-                       box), its own timing; not in the default run
+  fresh-install        a newcomer's install of the artifact: boot lands in amnesia, no boot
+                       stone ships, the tree stays small, /health answers, onboard refuses
+                       an empty brain
+  fresh-install-restore  the deliberate restore of a user-minted stone, with its own timing;
+                       not in the default run
 
 Exit: 0 every step passed; 1 the first failing step, named with its failing
 sentence; 2 usage. The run never tags, publishes, promotes or edits a sheet.
@@ -511,10 +512,10 @@ assert_no_refusal() {
 # the install's own brain count comes from `vant brain list`, never from a number
 # written here, so a change to the default brain set moves the gate with it.
 EXPECT_FRESH_INSTALL_MODEL_FILES_MAX=8
-EXPECT_FRESH_INSTALL_SKIPS=2
-EXPECT_STONE_BRAINS=18
+EXPECT_FRESH_INSTALL_SKIPS=0
+EXPECT_RESTORE_BRAINS=1
 FRESH_STONE_FILE="axolotl-p_axolotl-os-2026.svg"
-FRESH_STONE_PW="axolotl-os-2026"
+USER_STONE_PW="userpw"
 
 # The install shape both fresh-install steps share: an empty directory outside
 # every checkout, its own package.json, the packed artifact, and nothing else.
@@ -527,7 +528,9 @@ fi_install() {
     FI_VAN="$FI_APP/node_modules/.bin/vant"
     FI_STONE="$FI_APP/node_modules/vant-os/models/public/vant/boot/$FRESH_STONE_FILE"
     [ -x "$FI_VAN" ] || fail "the installed artifact has no vant binary (00-install.log)"
-    [ -f "$FI_STONE" ] || fail "the tarball does not ship $FRESH_STONE_FILE, so the boot refusal cannot be graded"
+    local boot_stones
+    boot_stones="$(find "$FI_APP/node_modules/vant-os/models/public/vant/boot" -maxdepth 1 -type f -name '*.svg' 2>/dev/null | sort)"
+    [ -z "$boot_stones" ] || fail "the tarball still ships boot stone(s): $boot_stones"
     [ ! -e "$FI_APP/models" ] || fail "the install carries models/ before the first command (00-install.log)"
 }
 
@@ -567,24 +570,23 @@ step_fresh_install() {
     STEP_LOG="$LOG_DIR/$STEP_NO-fresh-install.log"; : >"$STEP_LOG"
     fi_install fresh-install
 
-    # 1. a fresh boot must NOT adopt the shipped stone: amnesia is the honest
-    #    answer, and nothing may be restored behind the newcomer's back.
+    # 1. a fresh boot must land in amnesia: no boot stone ships, and nothing may
+    #    be restored behind the newcomer's back.
     frun 01-boot boot
     assert_no_crash "$FI_LOG"; assert_no_refusal "$FI_LOG"
     [ "$FI_RC" -ne 0 ] || fail "$(where 01-boot 'vant boot exited 0 with no local state: the amnesia path is the honest answer')"
     grep -q 'AMNESIA MODE' "$FI_LOG" || fail "$(where 01-boot "boot did not name amnesia mode: $(tail -1 "$FI_LOG")")"
-    ! grep -q '\[transform\] Restored' "$FI_LOG" || fail "$(where 01-boot 'boot restored the shipped stone without being asked')"
+    grep -q 'vant horcrux restore' "$FI_LOG" || fail "$(where 01-boot 'amnesia did not name the deliberate horcrux restore')"
+    ! grep -q '\[transform\] Restored' "$FI_LOG" || fail "$(where 01-boot 'boot restored a stone without being asked')"
 
-    # 2. the boot sequence a first write-scoped command runs refuses the stone by
-    #    name - once per shipped stone - and names the deliberate restore.
+    # 2. the boot sequence a first command runs still runs cleanly and lands no
+    #    restore; with no shipped stone there is no restore attempt to skip.
     frun 02-layers tmp list
     assert_no_crash "$FI_LOG"; assert_no_refusal "$FI_LOG"
     [ "$FI_RC" -eq 0 ] || fail "$(where 02-layers "vant tmp list exited $FI_RC")"
     local skips; skips="$(grep -c 'Horcrux restore skipped:' "$FI_LOG" || true)"
     [ "$skips" = "$EXPECT_FRESH_INSTALL_SKIPS" ] \
-        || fail "$(where 02-layers "the boot sequence skipped $skips stone(s); the artifact ships $EXPECT_FRESH_INSTALL_SKIPS")"
-    grep -q 'restore deliberately with: vant horcrux restore' "$FI_LOG" \
-        || fail "$(where 02-layers 'the skip did not name the deliberate restore')"
+        || fail "$(where 02-layers "the boot sequence skipped $skips stone(s); no boot stone ships, so the expected count is $EXPECT_FRESH_INSTALL_SKIPS")"
     ! grep -q '\[transform\] Restored' "$FI_LOG" || fail "$(where 02-layers 'the boot sequence restored a stone without being asked')"
 
     # 3. the tree stays an install: its brain count is the code's count, the OS
@@ -613,36 +615,40 @@ step_fresh_install() {
     [ "$FI_RC" -ne 0 ] || fail "$(where 06-onboard-read 'onboard read identity.md exited 0 on an empty brain')"
     grep -q 'File not found' "$FI_LOG" || fail "$(where 06-onboard-read "the refusal did not name the missing file: $(tail -1 "$FI_LOG")")"
 
-    # 6. the stone is intact, and looking at it changes nothing
-    frun 07-inspect horcrux inspect "$FI_STONE" "$FRESH_STONE_PW"
-    assert_no_crash "$FI_LOG"; assert_no_refusal "$FI_LOG"
-    [ "$FI_RC" -eq 0 ] || fail "$(where 07-inspect "horcrux inspect exited $FI_RC")"
-    grep -q "Brains: $EXPECT_STONE_BRAINS" "$FI_LOG" \
-        || fail "$(where 07-inspect "the shipped stone does not report $EXPECT_STONE_BRAINS brains: $(grep -i '^Brains:' "$FI_LOG" || echo '(no Brains line)')")"
-    [ "$(fi_brains)" = "$code_brains" ] || fail "$(where 07-inspect "inspecting the stone changed the install's brain count")"
+    # 6. no shipped boot stone is present, and checking that changes nothing
+    [ ! -e "$FI_STONE" ] || fail "$(where 07-no-stone "the tarball still ships $FRESH_STONE_FILE")"
+    [ "$(fi_brains)" = "$code_brains" ] || fail "$(where 07-no-stone "checking the package changed the install's brain count")"
 
-    pass "boot refuses the shipped stone ($skips skips, 0 restores), brains $brains = the code's count, $files models file(s), /health 200, onboard refuses an empty brain, stone intact ($EXPECT_STONE_BRAINS brains)"
+    pass "boot lands in amnesia with no shipped stone ($skips skips, 0 restores), brains $brains = the code's count, $files models file(s), /health 200, onboard refuses an empty brain, no shipped boot stone"
 }
 
-# The deliberate restore is its own step: it adopted 993 files here in ~4s, but
-# the Experiences lane measured over 4 minutes on a loaded box, so it stays out
-# of the per-PR run and carries its own timing.
+# The deliberate restore is its own step: a fresh install mints a one-brain user
+# stone, then a second clean install restores it. It stays out of the per-PR run
+# and carries its own timing.
 step_fresh_install_restore() {
     begin_step fresh-install-restore
     STEP_LOG="$LOG_DIR/$STEP_NO-fresh-install-restore.log"; : >"$STEP_LOG"
+    fi_install fresh-install-restore-source
+    local started before after secs stone
+    stone="$WORK_DIR/fresh-install-user-p_${USER_STONE_PW}.svg"
+    rm -f "$stone"
+    ( cd "$FI_APP" && "$FI_VAN" start ) >"$FI_APP/00-start.log" 2>&1 \
+        || fail "$(where 00-start 'vant start failed while preparing a user stone')"
+    ( cd "$FI_APP" && VANT_BRAIN_PASSWORD="$USER_STONE_PW" "$FI_VAN" horcrux create "$stone" --brains vant ) >"$FI_APP/00-create.log" 2>&1 \
+        || fail "$(where 00-create 'the user stone could not be minted')"
+    [ -f "$stone" ] || fail "$(where 00-create 'the user stone was not written')"
     fi_install fresh-install-restore
-    local started before after secs
     started="$(date +%s)"
     before="$(fi_brains)"
-    ( cd "$FI_APP" && timeout 900 "$FI_VAN" horcrux restore "$FI_STONE" "$FRESH_STONE_PW" ) >"$FI_APP/01-restore.log" 2>&1
+    ( cd "$FI_APP" && VANT_BRAIN_PASSWORD="$USER_STONE_PW" timeout 900 "$FI_VAN" horcrux restore "$stone" ) >"$FI_APP/01-restore.log" 2>&1
     FI_RC=$?; FI_LOG="$FI_APP/01-restore.log"
     secs=$(( $(date +%s) - started ))
     [ "$FI_RC" -eq 0 ] || fail "$(where 01-restore "the deliberate restore exited $FI_RC after ${secs}s")"
     grep -q 'Restore complete' "$FI_LOG" || fail "$(where 01-restore "the restore did not report completion after ${secs}s")"
     after="$(fi_brains)"
-    [ "$after" = "$EXPECT_STONE_BRAINS" ] \
-        || fail "$(where 01-restore "the restore landed $after brain(s); the stone claims $EXPECT_STONE_BRAINS (before: $before)")"
-    pass "the deliberate restore adopted $after brains in ${secs}s (was $before)"
+    [ "$after" = "$EXPECT_RESTORE_BRAINS" ] \
+        || fail "$(where 01-restore "the restore landed $after brain(s); the user stone claims $EXPECT_RESTORE_BRAINS (before: $before)")"
+    pass "the deliberate restore adopted $after brain(s) from a user stone in ${secs}s (was $before)"
 }
 
 

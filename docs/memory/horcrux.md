@@ -122,13 +122,13 @@ vant horcrux refresh
 
 ## Restore
 
-On a fresh install:
+To restore a stone you created or fetched:
 
 ```bash
 vant horcrux restore [path] [password]
 ```
 
-For an npm-installed package, shipped stones live at `node_modules/vant-os/models/public/vant/boot/`; pass that path to `restore` (a checkout uses `models/public/vant/boot/`).
+An npm-installed package ships no boot stone: `node_modules/vant-os/models/public/vant/boot/` holds only `README.md`. Create your own with `vant horcrux create`, or fetch a stone from a checkout or backup, then pass its path to `restore` (a checkout uses `models/public/vant/boot/`).
 
 Without a path it scans the brain stack's boot dirs for `<agent>-p_*.svg`. It resolves the password from the sources below, extracts the payload, and restores the brain state. Validation runs before anything is written; a corrupt or wrong-password carrier refuses cleanly. On an at-rest encrypted install the payload holds `vant-enc:v1:` records sealed with that install's `VANT_STORAGE_KEY`; a target with a different key (or no key) refuses those files and reports a partial restore. Keep the storage key with the stone, or restore on the install that minted it.
 
@@ -158,7 +158,7 @@ Prints the format, version, timestamp and a contents preview (brain count, roste
 `inspect` proves the carrier decodes. `verify <stone>` proves the brain inside is the brain that was captured:
 
 ```bash
-vant horcrux verify models/public/vant/boot/axolotl-p_axolotl2026.svg
+vant horcrux verify models/public/<brain>/boot/<agent>-p_<pw>.svg
 ```
 
 If the stone filename does not carry the boot-convention password and it is not inside a `boot/` directory, set `VANT_BRAIN_PASSWORD` first. `verify` prints the carrier digest, the plaintext brain digest, the brain and file counts, then grades them against the claim the stone recorded at create:

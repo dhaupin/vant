@@ -162,8 +162,6 @@ check('H3 vant horcrux refresh refreshes the caller project boot stone in place'
     const stone = path.join(dir, 'models', 'public', 'vant', 'boot', 'vant-p_refreshpw.svg');
     const made = run(dir, ['horcrux', 'create', stone, 'refreshpw', '--brains', 'vant']);
     assert(made.code === 0, 'setup create exit ' + made.code + ': ' + made.out.slice(-240));
-    const packageStone = path.join(ROOT, 'models', 'public', 'vant', 'boot', 'axolotl-p_axolotl2026.svg');
-    const packageBefore = fs.existsSync(packageStone) ? sha256File(packageStone) : null;
     const before = sha256File(stone);
     write(dir, 'models/private/vant/identity.md', '# identity\n\nchanged after create\n');
 
@@ -171,7 +169,6 @@ check('H3 vant horcrux refresh refreshes the caller project boot stone in place'
     assert(r.code === 0, 'refresh exit ' + r.code + ': ' + r.out.slice(-300));
     assert(r.out.includes(path.resolve(stone)), 'refresh did not target the cwd boot stone: ' + r.out.slice(-240));
     assert(sha256File(stone) !== before, 'refresh left the scratch stone unchanged');
-    if (packageBefore) assert(sha256File(packageStone) === packageBefore, 'refresh modified the package checkout stone');
 });
 
 check('H4 vant horcrux drill passes on a fresh brain with empty .locks/.wal dirs', () => {

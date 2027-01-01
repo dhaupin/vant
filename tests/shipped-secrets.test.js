@@ -65,15 +65,14 @@ async function main() {
     // ---- S1: the tree's own receipt -------------------------------------
     const baseline = JSON.parse(fs.readFileSync(BASELINE, 'utf8'));
     const ids = baseline.findings.map((f) => f.id).sort();
-    ok('S1 baseline records the stone findings by name',
-        ids.includes('models/public/vant/boot/axolotl-p_axolotl-os-2026.svg:stone-gatekey') &&
-        ids.includes('models/public/vant/boot/axolotl-p_axolotl2026.svg:stone-privatekey'),
+    ok('S1 baseline records no shipped stone findings',
+        Array.isArray(baseline.findings) && baseline.findings.length === 0,
         JSON.stringify(ids));
     ok('S1b every baseline row names the decision it waits on',
         baseline.findings.every((f) => typeof f.decision === 'string' && f.decision.length > 20));
-    ok('S1c the gate-key finding is a 64-hex value in two brains',
-        baseline.findings.some((f) => f.rule === 'stone-gatekey' && f.shape === 'hex64' && f.count >= 2),
-        JSON.stringify(baseline.findings.find((f) => f.rule === 'stone-gatekey')));
+    ok('S1c the baseline no longer carries the stone gate-key row',
+        !baseline.findings.some((f) => f.rule === 'stone-gatekey'),
+        JSON.stringify(baseline.findings));
 
     // ---- S2: a real credential in shipped text is a finding --------------
     const dirty = fixtureTree({
@@ -161,8 +160,8 @@ async function main() {
     const realRun = spawnSync(process.execPath, [SCRIPT, '--json'], { encoding: 'utf8', timeout: 240000, env: realEnv });
     let real = null;
     try { real = JSON.parse(realRun.stdout); } catch (e) { /* reported below */ }
-    ok('S6 the shipped stones decode under the default gate posture (fresh 0, stale 0)',
-        realRun.status === 0 && real && real.fresh.length === 0 && real.stale.length === 0 && real.known.length > 0,
+    ok('S6 the packed tree excludes both boot stones (fresh 0, stale 0, known 0)',
+        realRun.status === 0 && real && real.fresh.length === 0 && real.stale.length === 0 && real.known.length === 0 && real.findings.length === 0,
         (realRun.stdout || '').slice(0, 300) + (realRun.stderr || '').slice(0, 300));
     ok('S6c a stone the scan cannot decode is a named failure, never a baseline row',
         (() => {
@@ -182,8 +181,8 @@ async function main() {
             fs.rmSync(blindBaseline, { force: true });
             return refused;
         })(), 'a blind scan must refuse to record; see stderr');
-    ok('S6b the decoded stone still names the relay gate key it carries',
-        !!(real && real.findings || []).some && (real.findings || []).some((f) => f.rule === 'stone-gatekey'),
+    ok('S6b the packed tree no longer exposes the relay gate key',
+        !(real && real.findings || []).some((f) => f.rule === 'stone-gatekey'),
         JSON.stringify((real && real.findings || []).map((f) => f.rule)));
     fs.rmSync(cliBaseline, { force: true });
 
@@ -200,9 +199,12 @@ async function main() {
         /horcrux create .*--brains/.test(runbook) &&
         /shipped-secret-census\.js --write/.test(runbook) &&
         /[Dd]o not pass `--allow-secrets`/.test(runbook));
-    ok('R4 it states which first-run path restores and which seeds',
+    ok('R4 it states what a fresh install has and how to get a stone',
         /vant start/.test(runbook) && /vant headless/.test(runbook) &&
-        /seeds a starter brain/.test(runbook) && /restores the shipped stone/.test(runbook));
+        /seeds a starter brain/.test(runbook) &&
+        /ships no boot stone/.test(runbook) &&
+        /vant horcrux create/.test(runbook) &&
+        !/restores the shipped stone/.test(runbook));
     // Every `file.ext:LINE` citation must land on a real, non-blank line - a
     // doc that cites the wrong line is the class the threat-model pin exists for.
     const cites = [...runbook.matchAll(/`?((?:lib|bin|scripts|web)\/[A-Za-z0-9_./-]+\.(?:js|ts|cjs|mjs)):(\d+)(?:-(\d+))?`?/g)];
