@@ -99,6 +99,19 @@ const WARNING_CENSUS_BASELINE = {
     '[webhooks] Sandbox not configured; allowing by default. Configure sandbox capabilities to enforce.': 2,
     '[WARN] [Traveler] RLS refused: <id> outside <id>/scope': 1,
 };
+// A clean checkout has no `.env`, so every child that loads lib/auth prints its
+// "no VANT_TOKEN_SECRET configured" posture notice - measured at 25 occurrences
+// in a full harness run against a 23 allowed, i.e. a RED gate at publish time
+// for a tree that is behaving correctly (owner's hand publish, 2026-12-31). The
+// count tracks HOW MANY CHILDREN THE HARNESS SPAWNS, not anything about the
+// code, so a baseline number for it would rot with every new suite. The census
+// therefore runs the battery HERMETICALLY: a fixed, obviously-fake secret so the
+// posture notice never fires and the census measures the code's warning surface
+// rather than whether the operator happens to have a `.env`. The class stays in
+// the baseline below, so a regression that emits it WITH a secret configured is
+// still caught.
+const HERMETIC_TOKEN_SECRET = 'census-hermetic-not-a-real-key-' + '0'.repeat(32);
+
 const WARNING_CENSUS = Object.fromEntries(
     Object.entries(WARNING_CENSUS_BASELINE).map(([cls, n]) => [cls, { max: Math.ceil(n * 1.2) + 20 }])
 );
@@ -157,13 +170,10 @@ function censusWarnings(text) {
 
 const PHASE_OUTPUT = [];
 
-function runWarningCensus() {
-    const counts = new Map();
-    for (const text of PHASE_OUTPUT) {
-        for (const [cls, n] of censusWarnings(text)) {
-            counts.set(cls, (counts.get(cls) || 0) + n);
-        }
-    }
+// The comparison is exported so a pin can feed it counts: the control that a
+// raised count still fails is only honest if the pin drives the SAME code the
+// gate runs, not a copy of the arithmetic.
+function censusProblems(counts) {
     const problems = [];
     let provoked = 0;
     for (const [cls, n] of counts) {
@@ -179,6 +189,17 @@ function runWarningCensus() {
         if (!spec) problems.push(`new warning class (${n}x): ${cls}`);
         else if (n > spec.max) problems.push(`warning count drift (${n} > ${spec.max}): ${cls}`);
     }
+    return { problems, provoked };
+}
+
+function runWarningCensus() {
+    const counts = new Map();
+    for (const text of PHASE_OUTPUT) {
+        for (const [cls, n] of censusWarnings(text)) {
+            counts.set(cls, (counts.get(cls) || 0) + n);
+        }
+    }
+    const { problems, provoked } = censusProblems(counts);
     return {
         name: 'C: warning census',
         ok: problems.length === 0,
@@ -222,7 +243,7 @@ function runPhaseA() {
         cwd: ROOT,
         encoding: 'utf8',
         timeout: SUITE_TIMEOUT_MS,
-        env: { ...process.env, CRASHTEST_PACKS_JSON: '1' },
+        env: { ...process.env, CRASHTEST_PACKS_JSON: '1', VANT_TOKEN_SECRET: HERMETIC_TOKEN_SECRET },
         maxBuffer: 64 * 1024 * 1024,
     });
     PHASE_OUTPUT.push(String(r.stdout || '') + '\n' + String(r.stderr || ''));
@@ -290,7 +311,7 @@ function runPhaseB() {
         encoding: 'utf8',
         timeout: RUNROOT_TIMEOUT_MS,
         killSignal: 'SIGKILL',
-        env: { ...process.env, CRASHTEST_RUN_POLICY: 'strict' },
+        env: { ...process.env, CRASHTEST_RUN_POLICY: 'strict', VANT_TOKEN_SECRET: HERMETIC_TOKEN_SECRET },
         maxBuffer: 64 * 1024 * 1024,
     });
     PHASE_OUTPUT.push(String(r.stdout || '') + '\n' + String(r.stderr || ''));
@@ -367,6 +388,8 @@ if (require.main === module) main();
 
 module.exports = {
     normalizeWarningClass,
+    censusProblems,
+    HERMETIC_TOKEN_SECRET,
     censusWarnings,
     isProvokedError,
     PROVOKED_WEDGE_MARKER,
