@@ -23,6 +23,8 @@
     "!web/*/node_modules",
     "!web/*/.*",
     "!web/*/tsconfig.tsbuildinfo",
+    "!models/public/vant/boot/axolotl-p_axolotl-os-2026.svg",
+    "!models/public/vant/boot/axolotl-p_axolotl2026.svg",
     "!models/public/*/.*"
   ],
   "bin": {

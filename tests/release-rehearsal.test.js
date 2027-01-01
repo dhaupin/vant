@@ -270,10 +270,10 @@ function sheetsRun(dir, tgz, extra = []) {
     await test('R9 the fresh-install step drives every command a newcomer runs', () => {
         const step = stepOf('fresh-install');
         for (const call of ['frun 01-boot boot', 'frun 02-layers tmp list', 'frun 03-brains brain list',
-            'frun 05-onboard-files onboard files', 'frun 06-onboard-read onboard read identity.md',
-            'frun 07-inspect horcrux inspect']) {
+            'frun 05-onboard-files onboard files', 'frun 06-onboard-read onboard read identity.md']) {
             assert.ok(step.includes(call), 'the fresh-install step no longer runs `vant ' + call.split(' ').slice(2).join(' ') + '`');
         }
+        assert.ok(step.includes('[ ! -e "$FI_STONE" ]'), 'the fresh-install step no longer checks that no boot stone ships');
         assert.match(step, /fi_health 04-health/, 'the fresh install no longer probes GET /health');
     });
 
@@ -281,11 +281,11 @@ function sheetsRun(dir, tgz, extra = []) {
         const step = stepOf('fresh-install');
         assert.ok(step.includes('AMNESIA MODE'), 'boot is no longer required to name amnesia mode');
         assert.ok(step.includes('Horcrux restore skipped:') && step.includes('EXPECT_FRESH_INSTALL_SKIPS'),
-            'the shipped stone is no longer required to be refused by name');
-        assert.ok(step.includes('restore deliberately with: vant horcrux restore'),
-            'the skip is no longer required to name the deliberate restore');
+            'the no-stone boot is no longer required to record zero restore skips');
+        assert.ok(step.includes('vant horcrux restore'),
+            'the amnesia path is no longer required to name the deliberate restore');
         assert.ok(step.includes("! grep -q '\\[transform\\] Restored'"), 'an unasked restore is no longer refused');
-        assert.ok(step.includes('fi_code_brains') && step.includes('EXPECT_STONE_BRAINS'),
+        assert.ok(step.includes('fi_code_brains'),
             'the brain counts are no longer graded');
         assert.ok(step.includes('EXPECT_FRESH_INSTALL_MODEL_FILES_MAX'), 'the models/ file bound is no longer graded');
         assert.ok(step.includes("'File not found'"), 'the empty-brain refusal is no longer graded');
@@ -304,7 +304,9 @@ function sheetsRun(dir, tgz, extra = []) {
         const step = stepOf('fresh-install-restore');
         assert.ok(step.includes('timeout 900'), 'the slow restore has no bound of its own');
         assert.ok(step.includes('secs=$(( $(date +%s) - started ))'), 'the restore step no longer reports its own timing');
-        assert.ok(step.includes('EXPECT_STONE_BRAINS'), 'the restore is no longer required to adopt the stone');
+        assert.ok(step.includes('EXPECT_RESTORE_BRAINS'), 'the restore is no longer required to adopt the user stone');
+        assert.ok(step.includes('horcrux create') && step.includes('horcrux restore'),
+            'the deliberate restore no longer mints and restores a user stone');
     });
 
     // ------------------------------------------------------------------ done
