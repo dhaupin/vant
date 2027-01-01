@@ -2,7 +2,7 @@
 
 Run the candidate checks on a clean clone of the commit to cut, before promotion. Run the final promotion and sheet gate after the promotion PR merges and `main` is fast-forwarded, before the hand publish and the tag. This checklist is read-only: it promotes nothing, publishes nothing, tags nothing and edits no sheet.
 
-Replace `<version>` with the version in `package.json` and `<sha>` with the commit to cut: the current tip before promotion, or the promoted `main` commit after promotion.
+Replace `<version>` with the version in `package.json`.
 
 Reading catches drift; execution catches hooks. Run every step: a sheet can agree with `main` while `prepublishOnly` fails on a clean machine.
 
@@ -10,20 +10,28 @@ Set shell variables once, then run the steps in order. If a command cannot start
 
 ## 1. Clone the commit to cut
 
+Selection rule: use the tip of `origin/axolotl` until promotion, and use `origin/main` once it contains `origin/axolotl`.
+
 ```bash
 V=<version>
-CUT_SHA=<sha>
 WORK=$(mktemp -d)
 git clone https://github.com/dhaupin/vant.git "$WORK/vant"
 cd "$WORK/vant"
 git fetch origin main staging axolotl --tags &&
+if git merge-base --is-ancestor origin/axolotl origin/main; then
+  CUT_SHA=$(git rev-parse origin/main)
+  echo "SELECT: promoted main $CUT_SHA"
+else
+  CUT_SHA=$(git rev-parse origin/axolotl)
+  echo "SELECT: axolotl tip $CUT_SHA"
+fi &&
 git switch --detach "$CUT_SHA" &&
 CUT_SHA=$(git rev-parse --verify 'HEAD^{commit}') &&
 echo "PASS: HEAD == $CUT_SHA" &&
 npm ci
 ```
 
-Red: clone, fetch, switch, `CUT_SHA` resolution or `npm ci` fails. The commit may not exist, or the network or lockfile is not ready; do not measure a different checkout.
+Red: clone, fetch, selection, switch, `CUT_SHA` resolution or `npm ci` fails. The commit may not exist, or the network or lockfile is not ready; do not measure a different checkout.
 
 ## 2. Compare the manual-first path in `release.yml` with reality
 
@@ -79,6 +87,8 @@ git -C "$PUB/vant" switch --detach "$CUT_SHA"
 ```
 
 Red: any `prepublishOnly` (`check:battery`) failure aborts the dry run; publishing would fail the same way. A wrong name, version or `total files` count in the printed Tarball Details is red. `--dry-run` publishes nothing; Step 5 measures the exact bytes and digest.
+
+Known `prepublishOnly` blocker: a red crashtest gate (unknown finding `vant-carriers/traveler-os-integration` and warning count drift `26 > 23`) stops the hand publish; Engineering owns it, and no publish or tag may proceed until Engineering closes it.
 
 ## 7. Guard the packed file list
 
@@ -166,9 +176,9 @@ Red: `staging` is not `main`, `axolotl` is not in `main`, the `main` tree differ
 
 ## Before freeze: state all six
 
-- Tag target branch: the promoted `main` commit `<sha>`; never `axolotl`.
+- Tag target branch: the selected commit `$CUT_SHA` (promoted `main`); never `axolotl`.
 - Hand-published version: `<version>` if it matches `MANUAL_FIRST_VERSION`, otherwise none; state which path publishes by hand.
 - Pack numbers and digest: `<entries>` entries, `<packed>` bytes packed, `<unpacked>` bytes unpacked, SHA-256 `<digest>`.
 - Shipped-stone secret position: clean, or each recorded finding with its owner decision to rotate or re-mint before freeze.
-- CI queue state: required checks green on `<sha>`, and the queue empty or named.
+- CI queue state: required checks green on `$CUT_SHA`, and the queue empty or named.
 - Permission holders: who holds npm publish rights, and who holds Docker Hub and `docker-release` approval.
