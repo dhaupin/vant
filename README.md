@@ -107,7 +107,7 @@ The full agent loop, written to be executed without a human, is [Agent Onboardin
 
 ## Headless Mode
 
-The serving pod (`vant headless`, issue #187): the MCP door IS the headless API (every registered tool any client gets - no privileged dashboard surface exists), with a small REST sidecar (`/health` and `POST /call`), node discovery registration, the one auth posture, and a pairing code that redeems once into an operator guest. Mode is NEVER inferred for an imported module - a library import claims no mode until a door is actually used - and `VANT_MODE` still forces explicitly:
+The serving pod (`vant headless`, issue #187): the MCP door IS the headless API (every registered tool any client gets - no privileged dashboard surface exists), with a small REST sidecar (`/health` and `POST /call`), node discovery registration, the one auth posture, and a pairing code that redeems once into an operator guest. Note: the pod's ports serve no web UI - `GET /` answers 404 on both. The browser experience is the separate dashboard (see [Web Dashboard](#web-dashboard)), which the package ships as sources you build first. Mode is NEVER inferred for an imported module - a library import claims no mode until a door is actually used - and `VANT_MODE` still forces explicitly:
 
 ```javascript
 const pkg = require('vant-os');
