@@ -97,7 +97,8 @@ await vant.remember(key)            // recall
 | options.ttl | number | TTL in milliseconds |
 | options.expiresAt | Date | Absolute expiry |
 
-**Store returns:** `{ success: true, key, content, ttl }` and writes `memory/<key>.md`.
+**Store returns:** `{ success: true, key, content, ttl }` once `memory/<key>.md` has landed. If that write fails the call answers
+`{ success: false, persisted: false, persistError, key, content, ttl }` — the value stays cached for this process, but it was not saved.
 **Recall returns:** the cached or brain-stored content string, or `undefined` on a miss.
 
 ---

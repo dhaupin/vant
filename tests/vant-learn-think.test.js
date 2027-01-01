@@ -7,6 +7,11 @@
  *    object as the action; learn:saved never fired.
  * L2 think() started islands.autoHydrate() without awaiting it, so the
  *    returned islands were a pending Promise instead of the hydrated list.
+ * R1 remember() returned `{ success: true }` after a failed durable
+ *    brain.write('memory', ...): the cache held the value, so the caller was
+ *    told a save had landed that the next process could not read. It now
+ *    answers `{ success: false, persisted: false, persistError }`, and R2 is
+ *    the control that the happy path keeps its documented shape.
  */
 
 'use strict';
@@ -73,6 +78,31 @@ async function main() {
             islands.autoHydrate = originals.autoHydrate;
             search.queryBrain = originals.queryBrain;
         }
+    });
+
+    await pin('R1: a failed durable write is not reported as a save', async () => {
+        const brain = require('../lib/brain');
+        const origWrite = brain.write;
+        brain.write = async () => { throw new Error('disk full (pin)'); };
+        try {
+            const out = await vant.remember('pin-remember-fail', 'value', { ttl: 60000 });
+            assert.notStrictEqual(out.success, true,
+                'remember() told the caller the write succeeded after brain.write threw: ' + JSON.stringify(out));
+            assert.strictEqual(out.persisted, false, 'a failed write must report persisted:false');
+            assert.ok(/disk full/.test(String(out.persistError || '')),
+                'the refusal must name the failure; saw ' + JSON.stringify(out.persistError));
+        } finally {
+            brain.write = origWrite;
+        }
+    });
+
+    await pin('R2: control — a landed write keeps the documented shape', async () => {
+        const out = await vant.remember('pin-remember-ok', 'value', { ttl: 60000 });
+        assert.strictEqual(out.success, true, 'the happy path must still succeed');
+        assert.strictEqual(Object.prototype.hasOwnProperty.call(out, 'persisted'), false,
+            'the happy path must not grow a persisted field (the lib/memory.js precedent)');
+        const recalled = await vant.remember('pin-remember-ok');
+        assert.strictEqual(recalled, 'value', 'a landed write must still recall');
     });
 
     console.log('\n' + passed + ' passed, ' + failed + ' failed\n');
