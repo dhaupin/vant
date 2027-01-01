@@ -2,6 +2,8 @@
 
 Base: `febff2fb` (`axolotl`), read-only inspection, 2027-01-01. No tag was cut or checked, no version or publish change was made, and no other lane's branch or PR was touched. Behind counts are commits on `febff2fb` not reachable from the PR head.
 
+Title note: #945, #953, #956 and #991 carry a task-key suffix on GitHub; that key is not in the `labs/tasks` lane files because those PRs are still open, so the suffix is omitted here. Their titles are otherwise verbatim.
+
 ## Snapshot
 
 | PR | Title | Draft | Last CI | Behind `febff2fb` | Merge state | What it does |
@@ -9,11 +11,11 @@ Base: `febff2fb` (`axolotl`), read-only inspection, 2027-01-01. No tag was cut o
 | #848 | deps: bump vite from 8.4.5 to 8.4.6 in /web/relay in the npm-minor-patch group | no | SUCCESS | 319 | CLEAN | Bumps `vite` 8.4.5 -> 8.4.6 in `web/relay/package.json` and lock. |
 | #849 | deps: bump vite from 8.4.5 to 8.4.6 in /web/home in the npm-minor-patch group | no | SUCCESS | 319 | CLEAN | Bumps `vite` 8.4.5 -> 8.4.6 in `web/home/package.json` and lock. |
 | #850 | deps: bump the npm-minor-patch group in /web/dashboard with 3 updates | no | FAILURE (`ci`) | 319 | MERGEABLE / UNSTABLE | Bumps `@tanstack/react-router` 1.171.0 -> 1.172.1, `lucide-react` 1.95.0 -> 1.96.0, and `vite` 8.4.5 -> 8.4.6 in `web/dashboard`. |
-| #945 | fix: the live-fire lane declares its sandbox posture, so the strict gate stops failing it (T1279-VANT-RY3DM) | yes | SUCCESS | 129 | DIRTY (conflicts) | Older live-fire draft: adds `tests/_posture.js` declarations and pins for the strict slow-timers lane; also carries release-sheet remeasures at `759b8213` and release-coverage scripts. |
-| #953 | fix: the live-fire lane declares its sandbox posture, so the strict gate stops failing it (T1279-VANT-RY3DM) | yes | SUCCESS | 98 | DIRTY (conflicts) | Second live-fire draft, says it supersedes #945: same posture fix plus release-sheet remeasures at `759b8213`, the #948 release-coverage naming fix, and a changelog renumber. |
-| #956 | fix: the live-fire lane declares its sandbox posture, so the strict gate stops failing it (T1279-VANT-RY3DM) | yes | FAILURE (`sweep (3)`, `sweep (4)`) | 88 | DIRTY (conflicts) | Latest live-fire draft, says it supersedes #945 and #953: code/tests/workflow only, with no release-sheet edits. |
+| #945 | fix: the live-fire lane declares its sandbox posture, so the strict gate stops failing it | yes | SUCCESS | 129 | DIRTY (conflicts) | Older live-fire draft: adds `tests/_posture.js` declarations and pins for the strict slow-timers lane; also carries release-sheet remeasures at `759b8213` and release-coverage scripts. |
+| #953 | fix: the live-fire lane declares its sandbox posture, so the strict gate stops failing it | yes | SUCCESS | 98 | DIRTY (conflicts) | Second live-fire draft, says it supersedes #945: same posture fix plus release-sheet remeasures at `759b8213`, the #948 release-coverage naming fix, and a changelog renumber. |
+| #956 | fix: the live-fire lane declares its sandbox posture, so the strict gate stops failing it | yes | FAILURE (`sweep (3)`, `sweep (4)`) | 88 | DIRTY (conflicts) | Latest live-fire draft, says it supersedes #945 and #953: code/tests/workflow only, with no release-sheet edits. |
 | #975 | fix: a restore that replaced the audit ledger now says why doctor is red (T1284-VANT-AUD1) | no | SUCCESS | 67 | DIRTY (conflicts) | Message-only: `restore()` notes once per replaced brain that the payload replaced audit evidence and prints the `vant audit tamper-status --ack` command; tests A1-A3. |
-| #991 | fix: a gathered body is never clipped, and over-limit is a refusal (T1285-VANT-BGBPV) | yes | FAILURE (`sweep (2)`) | 17 | DIRTY (conflicts) | Behavior change: adds a `_clippedCapture()` guard for JSON bodies at the gather bound and `E_GATHER_FILE_TOO_LARGE` (413) refusal above 64 MiB; touches transform/gather, error/status docs and dashboard status map; tests N1-N6. |
+| #991 | fix: a gathered body is never clipped, and over-limit is a refusal | yes | FAILURE (`sweep (2)`) | 17 | DIRTY (conflicts) | Behavior change: adds a `_clippedCapture()` guard for JSON bodies at the gather bound and `E_GATHER_FILE_TOO_LARGE` (413) refusal above 64 MiB; touches transform/gather, error/status docs and dashboard status map; tests N1-N6. |
 | #992 | fix: the first-run messages fit an 80-column terminal | no | SUCCESS | 18 | DIRTY (conflicts) | Message-only: wraps first-run sync advice and `vant doctor` row detail/remedy at 78 columns; tests F8/F9. |
 
 ## Land first tomorrow
