@@ -5,6 +5,11 @@ All notable changes to Vant will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [0.8.6] - product links everywhere and typed relay edge errors
+### Round 484: snapshot stops using a public default password
+
+- **`vant snapshot` no longer encrypts with a public default or names the agent `axolotl`.** The removed `DEFAULT_PASSWORD = 'axolotl2026'` fallback is gone: a password must come from `--password`, `VANT_BRAIN_PASSWORD`, or an interactive prompt, and a non-interactive run without one refuses and says how to supply it. The default agent name is the resolved active brain (or `--brain`), so the default output is `models/public/<brain>/boot/<brain>-p_<pw>.svg`.
+- Pins: `tests/snapshot-no-public-password.test.js`.
+
 ### Round 482: a restore skips the record the gather cap cut, not the file name (T1286-VANT-CAP2) (#988)
 
 - **The guard is the record, not the name.** `#976` skipped a guest roster cut at 100000 bytes; the shipped large stone carries a second one (`pairing-ride-pilot/.audit.json`), so restoring it left `vant health` FAIL (`audit trail unreadable`), `vant doctor` `audit-chain [critical]` UNKNOWN, and every later audit write in that brain refusing. `restore()` now skips any entry whose content is exactly 100000 bytes and does not parse as JSON, one line per file naming the brain and path. Narrow on purpose: JSON only (cut markdown is readable prose and lands), exactly the cap, and only the artifact being restored, so a local file is never touched.

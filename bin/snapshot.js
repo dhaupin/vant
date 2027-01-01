@@ -16,12 +16,12 @@
  *   filename is self-describing: agent identity + decryption key in one.
  *   Example: nova-p_nova2026.svg is the nova brain encrypted with "nova2026".
  *
- *   The default snapshot path follows this convention. Pass --agent and/or
- *   --password to override.
+ *   The default snapshot path follows this convention. Pass --agent to
+ *   override the agent name; a password is always required.
  *
  * Usage:
- *   vant snapshot                              # default: axolotl-p_axolotl2026.svg
- *                                              # password from env or secret.js
+ *   vant snapshot                              # default: models/public/<brain>/boot/<brain>-p_<pw>.svg
+ *                                              # password from --password, VANT_BRAIN_PASSWORD, or prompt
  *   vant snapshot --agent nova                 # nova-p_<pw>.svg
  *   vant snapshot --output <path>              # custom output path
  *   vant snapshot --password <pw>              # explicit (don't echo)
@@ -78,8 +78,9 @@ function _checkWrite() {
     }
 }
 
-const DEFAULT_AGENT = 'axolotl';
-const DEFAULT_PASSWORD = 'axolotl2026';
+// No public default password and no fixed agent name: the password comes from
+// --password, VANT_BRAIN_PASSWORD or an interactive prompt, and the default
+// agent is the active brain the CLI resolver returns.
 
 // (pass 23) The tmp→validate→rename backup-safety flow now lives in
 // lib/horcrux-safe.js (shared with `vant horcrux refresh`). snapshot keeps
@@ -102,8 +103,8 @@ Usage:
 
 Options:
   -o, --output <path>   Output file inside the repo (default: models/public/<brain>/boot/<agent>-p_<pw>.svg)
-  -a, --agent <name>    Agent name in the default filename (default: axolotl)
-  -p, --password <pw>   Explicit password (default: VANT_BRAIN_PASSWORD, then the agent convention or lib/secret)
+  -a, --agent <name>    Agent name in the default filename (default: the active brain)
+  -p, --password <pw>   Explicit password (default: VANT_BRAIN_PASSWORD, then interactive prompt)
   --brain <name>        Brain for the default output path; also scopes the payload to that brain
   --brains <a,b>        Seal only these brains (use --brains all for every brain)
   --no-verify           Skip round-trip verification
@@ -119,7 +120,7 @@ function parseArgs(argv) {
     const args = {
         output: null,
         password: null,
-        agent: DEFAULT_AGENT,
+        agent: null,
         verify: true
     };
     const needValue = (i, flag) => {
@@ -163,7 +164,7 @@ function parseArgs(argv) {
     return args;
 }
 
-function deriveOutput(args) {
+function deriveOutput(args, password) {
     // Keep paths REPO-RELATIVE (O-9 fix): vaf.checkPathTraversal blocks
     // absolute paths under /home/... as sensitive system paths, which made
     // every snapshot output "Path traversal blocked" (see labs/tasks/log/ R-5).
@@ -199,26 +200,35 @@ function deriveOutput(args) {
     // lib/brain — NOT the hardcoded models/public/vant/boot/ the old default
     // used, which only matched the 'vant' brain by coincidence.
     const brain = safeName(args.brain || _currentBrainName(), 'brain name');
-    const agent = safeName(args.agent, 'agent name');
-    const password = safeName(args.password || DEFAULT_PASSWORD, 'password');
-    return path.join('models', 'public', brain, 'boot', `${agent}-p_${password}.svg`);
+    const agent = safeName(args.agent || brain, 'agent name');
+    const pw = safeName(password, 'password');
+    return path.join('models', 'public', brain, 'boot', `${agent}-p_${pw}.svg`);
 }
 
 async function getPassword(args) {
     if (args.password) return args.password;
     if (process.env.VANT_BRAIN_PASSWORD) return process.env.VANT_BRAIN_PASSWORD;
-    // Default to the convention password for the agent
-    if (args.agent === DEFAULT_AGENT) return DEFAULT_PASSWORD;
-    try {
-        const secret = require(path.join(REPO_ROOT, 'lib', 'secret'));
-        return await secret.get('brain');
-    } catch (e) {
+    if (!process.stdin.isTTY) {
         throw new Error(
-            'Password required. Provide --password, set VANT_BRAIN_PASSWORD, ' +
-            'or configure lib/secret.js. Aborting to avoid writing an ' +
-            'un-decryptable snapshot.'
+            'Password required: no password was given and stdin is not a terminal. ' +
+            'Pass --password <pw>, set VANT_BRAIN_PASSWORD, or run in a terminal to be prompted.'
         );
     }
+    const readline = require('readline');
+    const rl = readline.createInterface({ input: process.stdin, output: process.stderr, terminal: true });
+    process.stderr.write('Brain password: ');
+    const answer = await new Promise((resolve) => {
+        rl.question('', (line) => {
+            rl.close();
+            process.stderr.write('\n');
+            resolve(String(line || '').trim());
+        });
+    });
+    if (answer) return answer;
+    throw new Error(
+        'Password required: pass --password <pw>, set VANT_BRAIN_PASSWORD, ' +
+        'or run in a terminal to be prompted.'
+    );
 }
 
 // (vant#765) Current brain name for the default output path.
@@ -274,11 +284,11 @@ async function run() {
     // (1b) capability gate AFTER arg parse so --help/usage stays available
     // and smoke runs see output; refusal still precedes ANY file write.
     _checkWrite();
-    const output = deriveOutput(args);
+    const password = await getPassword(args);
+    const output = deriveOutput(args, password);
     // Project paths resolve from the caller's cwd (PROJECT_ROOT). Do not
     // chdir to the package checkout: lib/transform gathers models/ relative
     // to cwd, and a scratch-folder snapshot must seal the scratch brain.
-    const password = await getPassword(args);
     const git = getGitContext();
     // (pass 22) Backup-safety plan: overwrite an existing horcrux via the
     // tmp→validate→rename flow (inside lib/horcrux-safe.js since pass 23);
